@@ -1,0 +1,836 @@
+/* ════════════════════════════════════════════════════════════════════════
+   Islamic TV · theme-sand-teal.css
+   Load AFTER rooms.css:  <link rel="stylesheet" href="css/theme-sand-teal.css">
+
+   1. Home parchment card — bigger, fuller typography + book-sources gear
+      + #books-modal (applies to ALL themes)
+   2. html[data-theme="andalus-sand"]  — الصحن الأموي (daylight limestone & cedar)
+   3. html[data-theme="damascus-teal"] — الليلي الفيروزي (twilight teal & champagne)
+
+   LG webOS rule: zero backdrop-filter in this file. Solid/alpha fills only.
+
+   Markup contract (Part 1):
+     .pc-controls > button.pc-gear[data-focusable][data-zone="card"]
+         (optional <i data-icon="…"></i>) <span>مصادر الكتب</span>
+     #books-modal.modal > .modal-scrim + .modal-card
+         > header.modal-head + .modal-body > .book-pick-grid
+         > button.book-pick[data-focusable] (+ .is-on | .is-checked |
+           [aria-checked="true"] | [aria-pressed="true"] when selected)
+             b|.bp-title   small|.bp-author   em|.bp-count
+         The check badge is drawn by CSS (::before/::after); no element needed.
+   Fit: text sizes use var(--pc-fit), falling back to the existing JS --fit.
+   ════════════════════════════════════════════════════════════════════════ */
+
+
+/* ════════════════════════════════════════════════════════════════════════
+   1 · HOME PARCHMENT — maximum reading area (all themes)
+   Geometry on 1920×1080: parchment ≈ 1208×678 (616 with Now Playing).
+   The geometric band on the left (~270px) and the tiled border at the
+   bottom (~45px) are kept clear; everything else is reading space.
+   ════════════════════════════════════════════════════════════════════════ */
+#room-home .parchment {
+  --pc-ink: #14241D;          /* matn ink              ≈ 14:1 on parchment */
+  --pc-sharh: #1F2A24;        /* sharh / benefit ink   ≈ 13:1 */
+  --pc-bronze: #6A4E1E;       /* intro / ref / controls ≈ 6.5:1 */
+  --pc-focus-bg: #0C1728;     /* navy fill on focus */
+  --pc-focus-fg: #E5C56B;     /* gold icon / ring on focus */
+}
+
+/* Badge: slimmer and higher so the text block can start sooner */
+#room-home .pc-badge {
+  top: 24px;
+  height: 54px;
+  padding: 0 30px 0 48px;
+  font-size: 28px;
+}
+#room-home .pc-pinned { top: 28px; left: 36px; }
+
+/* Text block: was 822×432 → now ≈ 880×528 (+34% area) */
+#room-home .pc-body {
+  --pcf: var(--pc-fit, var(--fit, 1));
+  top: 90px;
+  bottom: 60px;
+  right: 50px;
+  left: 278px;
+}
+#room-home.has-np .pc-badge { top: 18px; height: 50px; font-size: 26px; }
+#room-home.has-np .pc-pinned { top: 22px; }
+#room-home.has-np .pc-body { top: 78px; bottom: 56px; }
+
+#room-home .pc-intro {
+  font-size: calc(33px * var(--pcf));
+  line-height: 1.4;
+  color: var(--pc-bronze);
+  margin-bottom: calc(4px * var(--pcf));
+}
+/* Ayah (Scheherazade draws smaller than Amiri, so it gets 48px; hadith 44px) */
+#room-home .pc-text {
+  font-size: calc(48px * var(--pcf));
+  line-height: 1.72;
+  max-width: 96%;
+  color: var(--pc-ink);
+}
+#room-home .pc-text.is-hadith {
+  font-size: calc(44px * var(--pcf));
+  line-height: 1.72;
+}
+#room-home .pc-text .orn { color: #8A6A2E; }
+#room-home .pc-divider {
+  width: 300px;
+  margin: calc(8px * var(--pcf)) 0 calc(6px * var(--pcf));
+}
+#room-home .pc-divider i { background: linear-gradient(90deg, transparent, rgba(106, 78, 30, .65)); }
+#room-home .pc-meaning,
+#room-home .pc-benefit {
+  font-family: var(--f-classic);
+  font-size: calc(30px * var(--pcf));
+  line-height: 1.62;
+  color: var(--pc-sharh);
+  max-width: 96%;
+  text-wrap: pretty;
+}
+#room-home .pc-ref {
+  margin-top: calc(10px * var(--pcf));
+  font-size: calc(23px * var(--pcf));
+  font-weight: 700;
+  line-height: 1.4;
+  color: var(--pc-bronze);
+}
+
+/* Controls: a compact two-row cluster inside the geometric band
+   (gear on top, ‹ counter › below) — never over the text */
+#room-home .pc-controls {
+  left: 30px;
+  bottom: 60px;
+  width: 236px;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px 16px;
+}
+#room-home.has-np .pc-controls { bottom: 54px; }
+#room-home .pc-arrow {
+  color: var(--pc-bronze);
+  background: rgba(255, 250, 235, .8);
+  border: 1px solid rgba(106, 78, 30, .5);
+  box-shadow: 0 6px 14px -8px rgba(60, 40, 10, .45), inset 0 1px 0 rgba(255, 255, 255, .7);
+}
+#room-home .pc-arrow.is-focused {
+  color: var(--pc-focus-fg);
+  background: var(--pc-focus-bg);
+  border-color: var(--pc-focus-fg);
+  box-shadow: 0 0 0 3px var(--pc-focus-fg), 0 0 0 7px rgba(12, 23, 40, .3);
+  transform: scale(1.1);
+}
+#room-home .pc-counter { color: var(--pc-bronze); }
+#room-home .pc-timer { background: rgba(106, 78, 30, .22); }
+#room-home .pc-timer span { background: var(--pc-bronze); }
+
+/* ⚙ مصادر الكتب */
+#room-home .pc-gear {
+  order: -1;
+  flex: 0 0 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  height: 50px;
+  padding: 0 18px;
+  border-radius: 25px;
+  font-family: var(--f-ui);
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--pc-bronze);
+  background: rgba(255, 250, 235, .82);
+  border: 1px solid rgba(106, 78, 30, .5);
+  box-shadow: 0 6px 14px -8px rgba(60, 40, 10, .45), inset 0 1px 0 rgba(255, 255, 255, .7);
+}
+#room-home .pc-gear i[data-icon] { font-size: 22px; color: #8A6A2E; }
+#room-home .pc-gear.is-focused {
+  color: #FFF6DC;
+  background: var(--pc-focus-bg);
+  border-color: var(--pc-focus-fg);
+  box-shadow: 0 0 0 3px var(--pc-focus-fg), 0 0 0 7px rgba(12, 23, 40, .3);
+  transform: scale(1.05);
+}
+#room-home .pc-gear.is-focused i[data-icon] { color: var(--pc-focus-fg); }
+
+/* ── Books modal: 6-book checklist (2 rows × 3 columns) ────────────── */
+#books-modal .modal-card,
+.books-card { width: 1340px; }
+.book-pick-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 22px;
+  padding: 12px;
+}
+.book-pick {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+  min-height: 200px;
+  padding: 26px 30px 22px 92px;   /* left: room for the check badge (RTL end) */
+  border-radius: var(--r-l);
+  text-align: right;
+  color: var(--alabaster);
+  background: rgba(255, 255, 255, .035);
+  border: 1.5px solid var(--gold-line);
+  contain: layout style;
+}
+.book-pick::before {
+  /* check badge — hollow ring when off */
+  content: '';
+  position: absolute;
+  top: 22px;
+  left: 22px;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  border: 2px solid var(--gold-line-strong);
+  background: rgba(255, 255, 255, .04);
+}
+.book-pick .bp-check,
+.book-pick .book-pick-check { display: none; }
+.book-pick b,
+.book-pick .bp-title {
+  max-width: 100%;
+  font-family: var(--f-classic);
+  font-size: 34px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--alabaster-70);
+}
+.book-pick small,
+.book-pick .bp-author {
+  max-width: 100%;
+  font-size: 21px;
+  line-height: 1.45;
+  color: var(--alabaster-50);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.book-pick em,
+.book-pick .bp-count {
+  margin-top: auto;
+  display: inline-flex;
+  align-items: center;
+  height: 36px;
+  padding: 0 16px;
+  border-radius: 18px;
+  font-size: 19px;
+  font-weight: 700;
+  font-style: normal;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  color: var(--gold-hi);
+  background: var(--gold-wash);
+  border: 1px solid var(--gold-line);
+}
+
+/* selected */
+.book-pick.is-on,
+.book-pick.is-checked,
+.book-pick[aria-checked="true"],
+.book-pick[aria-pressed="true"] {
+  border-color: var(--gold);
+  background: linear-gradient(180deg, rgba(212, 175, 55, .14), rgba(31, 107, 79, .10));
+}
+.book-pick.is-on b, .book-pick.is-on .bp-title,
+.book-pick.is-checked b, .book-pick.is-checked .bp-title,
+.book-pick[aria-checked="true"] b, .book-pick[aria-checked="true"] .bp-title,
+.book-pick[aria-pressed="true"] b, .book-pick[aria-pressed="true"] .bp-title { color: var(--alabaster); }
+.book-pick.is-on::before,
+.book-pick.is-checked::before,
+.book-pick[aria-checked="true"]::before,
+.book-pick[aria-pressed="true"]::before {
+  /* emerald-gold medallion */
+  border-color: #E5C56B;
+  background: linear-gradient(180deg, #2FA57A 0%, #1A6E50 100%);
+  box-shadow: 0 0 0 3px rgba(212, 175, 55, .24), inset 0 1px 0 rgba(200, 255, 225, .35);
+}
+.book-pick.is-on::after,
+.book-pick.is-checked::after,
+.book-pick[aria-checked="true"]::after,
+.book-pick[aria-pressed="true"]::after {
+  /* ✓ tick */
+  content: '';
+  position: absolute;
+  top: 38px;
+  left: 37px;
+  width: 18px;
+  height: 10px;
+  border-left: 3.5px solid #FFF8E1;
+  border-bottom: 3.5px solid #FFF8E1;
+  transform: rotate(-45deg);
+}
+
+/* bold focus ring */
+.book-pick.is-focused {
+  transform: scale(1.035);
+  background: var(--glass-hi);
+  border-color: var(--gold-hi);
+  box-shadow: 0 0 0 3px var(--navy-900), 0 0 0 8px var(--gold-hi), 0 22px 40px -16px rgba(0, 0, 0, .6);
+}
+.book-pick.is-focused b,
+.book-pick.is-focused .bp-title { color: var(--gold-hi); }
+
+
+/* ════════════════════════════════════════════════════════════════════════
+   2 · ANDALUS SAND — الصحن الأموي (daylight limestone, cedar & bronze)
+   Light surfaces + dark cedar ink. Focused controls become deep-bronze
+   fills with ivory text (--navy-900 is ivory here, --gold-grad is bronze).
+   Night Dim, the dim Dhikr Focus, the Mihrab, the prayer banner, Mushaf
+   night/lamp modes and the night/off action cards keep dark tokens.
+   ════════════════════════════════════════════════════════════════════════ */
+html[data-theme="andalus-sand"] {
+  --navy-990: #F3ECE0;
+  --navy-950: #F6F0E6;
+  --navy-900: #FAF5EC;
+  --navy-850: #F3EBDD;
+  --navy-800: #EFE6D6;
+  --navy-700: #E3D6C0;
+  --glass: rgba(255, 252, 245, .88);
+  --glass-soft: rgba(255, 251, 243, .76);
+  --glass-hi: rgba(255, 255, 255, .97);
+
+  --gold: #875B16;
+  --gold-hi: #70490F;
+  --gold-pale: #FFF9EE;
+  --gold-lo: #8A6224;
+  --gold-deep: #5E3C0C;
+  --gold-line: rgba(138, 96, 34, .30);
+  --gold-line-strong: rgba(125, 82, 20, .56);
+  --gold-wash: rgba(154, 107, 34, .10);
+  --gold-grad: linear-gradient(180deg, #9A6620 0%, #7D5214 50%, #5E3C0C 100%);
+
+  --alabaster: #1E1711;
+  --alabaster-70: rgba(30, 23, 17, .78);
+  --alabaster-50: rgba(30, 23, 17, .66);
+  --alabaster-30: rgba(30, 23, 17, .34);
+
+  --emerald: #1A6E50;
+  --emerald-hi: #1F8A63;
+
+  --halo: 0 0 0 3px #FAF5EC, 0 0 0 7px #8A5A12;
+  --lift: 0 14px 28px -16px rgba(74, 50, 18, .42);
+
+  --sand-card: rgba(255, 252, 245, .88);
+  --sand-card-2: rgba(244, 236, 222, .92);
+  --sand-ring: 0 0 0 3px #FAF5EC, 0 0 0 7px #8A5A12;
+}
+
+/* ── Dark islands: restore the original midnight tokens ────────────── */
+html[data-theme="andalus-sand"] .nd,
+html[data-theme="andalus-sand"] #night-dim-overlay,
+html[data-theme="andalus-sand"] #dhikr-focus.is-dim,
+html[data-theme="andalus-sand"] .df-overlay.is-dim,
+html[data-theme="andalus-sand"] #room-mushaf.m-night,
+html[data-theme="andalus-sand"] #room-mushaf.m-lamp,
+html[data-theme="andalus-sand"] .prayer-banner,
+html[data-theme="andalus-sand"] .action-card {
+  --navy-990: #050B15;
+  --navy-950: #08111F;
+  --navy-900: #0C1728;
+  --navy-850: #0F1C31;
+  --navy-800: #13223A;
+  --navy-700: #1B2E4A;
+  --glass: rgba(10, 20, 36, 0.82);
+  --glass-soft: rgba(12, 23, 40, 0.66);
+  --glass-hi: rgba(22, 38, 62, 0.78);
+  --gold: #D4AF37;
+  --gold-hi: #E5C56B;
+  --gold-pale: #F0DC9C;
+  --gold-lo: #9E7B2E;
+  --gold-deep: #7A5C1E;
+  --gold-line: rgba(212, 175, 55, 0.28);
+  --gold-line-strong: rgba(212, 175, 55, 0.55);
+  --gold-wash: rgba(212, 175, 55, 0.10);
+  --gold-grad: linear-gradient(180deg, #F0D68A 0%, #D9B54A 46%, #B38A2C 100%);
+  --alabaster: #F4F1E8;
+  --alabaster-70: rgba(244, 241, 232, 0.72);
+  --alabaster-50: rgba(244, 241, 232, 0.52);
+  --alabaster-30: rgba(244, 241, 232, 0.30);
+  --emerald: #1F6B4F;
+  --emerald-hi: #36A07A;
+  color: var(--alabaster);
+}
+/* full-screen night layers also get the original gold halo */
+html[data-theme="andalus-sand"] .nd,
+html[data-theme="andalus-sand"] #night-dim-overlay,
+html[data-theme="andalus-sand"] .df-overlay.is-dim,
+html[data-theme="andalus-sand"] #room-mushaf.m-night,
+html[data-theme="andalus-sand"] #room-mushaf.m-lamp {
+  --halo: 0 0 0 3px #E5C56B, 0 0 0 7px rgba(232, 193, 106, .24);
+  --lift: 0 10px 24px -10px rgba(0, 0, 0, 0.65);
+}
+/* Mushaf night/lamp: the dock and modals sit outside the room and stay light */
+
+/* ── Deep cedar Mihrab: ivory/gold on #2B2017 (times ≈ 10:1, labels ≈ 13:1) */
+html[data-theme="andalus-sand"] .mihrab {
+  --alabaster: #F7EEDC;
+  --alabaster-70: rgba(247, 238, 220, .86);
+  --alabaster-50: rgba(247, 238, 220, .66);
+  --gold: #D9B25A;
+  --gold-hi: #EBCB7A;
+  --gold-lo: #C29A4A;
+  --gold-pale: #FFF1C8;
+  --gold-line: rgba(235, 203, 122, .28);
+  --gold-line-strong: rgba(235, 203, 122, .55);
+  --gold-grad: linear-gradient(180deg, #F6DE9E 0%, #EBCB78 50%, #E6C46E 100%); /* cedar text ≥ 9:1 across the row */
+  --navy-900: #2B2017;
+  --navy-800: #3A2C1F;
+  color: var(--alabaster);
+}
+html[data-theme="andalus-sand"] .mihrab-glass {
+  background:
+    radial-gradient(ellipse 70% 34% at 50% 18%, rgba(235, 203, 122, .18), transparent 70%),
+    linear-gradient(180deg, #36291D 0%, #2B2017 46%, #221810 100%);
+}
+html[data-theme="andalus-sand"] .pr-row + .pr-row::before { background: linear-gradient(90deg, transparent, rgba(235, 203, 122, .2), transparent); }
+
+/* ── Canvas ────────────────────────────────────────────────────────── */
+html[data-theme="andalus-sand"] #stage { background: #F3ECE0; }
+html[data-theme="andalus-sand"] .home-bg {
+  background:
+    url('../assets/img/bg-theme-sand.webp') center / cover no-repeat,
+    linear-gradient(180deg, #F3ECE0 0%, #E6DAC6 100%);
+}
+html[data-theme="andalus-sand"] .home-bg::after {
+  background:
+    linear-gradient(180deg, rgba(250, 245, 236, .72) 0%, rgba(250, 245, 236, 0) 15%),
+    linear-gradient(0deg, rgba(230, 218, 198, .78) 0%, rgba(230, 218, 198, 0) 20%);
+}
+html[data-theme="andalus-sand"] .room-bg {
+  background:
+    linear-gradient(180deg, rgba(250, 245, 236, .58) 0%, rgba(243, 236, 224, .74) 100%),
+    url('../assets/img/bg-theme-sand.webp') center / cover no-repeat,
+    linear-gradient(180deg, #F3ECE0 0%, #E6DAC6 100%);
+}
+
+/* ── Top strip ─────────────────────────────────────────────────────── */
+html[data-theme="andalus-sand"] .tb-hijri { text-shadow: 0 1px 0 rgba(255, 255, 255, .7); }
+html[data-theme="andalus-sand"] .emblem svg circle { fill: rgba(154, 107, 34, .14); }
+html[data-theme="andalus-sand"] .pill-btn:not(.is-focused) {
+  background: var(--sand-card);
+  border-color: var(--gold-line-strong);
+  box-shadow: 0 6px 16px -10px rgba(74, 50, 18, .5), inset 0 1px 0 #FFF;
+}
+
+/* ── Parchment frame (bronze + ivory instead of navy) ──────────────── */
+html[data-theme="andalus-sand"] .parchment {
+  box-shadow:
+    0 0 0 1px rgba(154, 107, 34, .72),
+    0 0 0 6px rgba(255, 251, 243, .92),
+    0 0 0 7px rgba(125, 82, 20, .42),
+    0 34px 70px -34px rgba(74, 50, 18, .55);
+}
+html[data-theme="andalus-sand"] #room-home .parchment {
+  --pc-focus-bg: #2B2017;
+  --pc-focus-fg: #EBCB7A;
+}
+
+/* ── Quick launch & Now Playing ────────────────────────────────────── */
+html[data-theme="andalus-sand"] .ql-card:not(.is-focused) {
+  background: linear-gradient(180deg, rgba(255, 252, 245, .93), rgba(244, 236, 222, .93));
+  box-shadow: var(--lift), inset 0 1px 0 #FFF;
+}
+html[data-theme="andalus-sand"] .ql-card.is-focused {
+  background: linear-gradient(180deg, #FFFDF8, #F6EEDF);
+  border-color: #8A5A12;
+}
+html[data-theme="andalus-sand"] .ql-art-bg { opacity: .10; }
+html[data-theme="andalus-sand"] .ql-card.is-focused .ql-art-bg { opacity: .16; }
+html[data-theme="andalus-sand"] .ql-card.has-art .ql-text b,
+html[data-theme="andalus-sand"] .ql-card .ql-text b {
+  color: #24190E;
+  text-shadow: none;
+}
+html[data-theme="andalus-sand"] .ql-card.has-art .ql-text small,
+html[data-theme="andalus-sand"] .ql-card .ql-text small {
+  color: #5C4730;
+  text-shadow: none;
+}
+html[data-theme="andalus-sand"] .ql-medal { box-shadow: 0 8px 18px -10px rgba(74, 50, 18, .55); }
+
+html[data-theme="andalus-sand"] .now-playing {
+  background: linear-gradient(90deg, rgba(255, 252, 245, .95), rgba(242, 233, 217, .95));
+  box-shadow: var(--lift), inset 0 1px 0 #FFF;
+}
+html[data-theme="andalus-sand"] .np-btn:not(.is-focused):not(.np-main) {
+  background: rgba(255, 255, 255, .72);
+  border-color: var(--gold-line-strong);
+}
+html[data-theme="andalus-sand"] .np-sleep::before { box-shadow: inset -4px 2px 0 0 #EBCB7A; }
+
+/* ── Dock ──────────────────────────────────────────────────────────── */
+html[data-theme="andalus-sand"] .dock {
+  background: linear-gradient(180deg, rgba(255, 252, 245, .97), rgba(240, 231, 214, .97));
+  border-color: var(--gold-line-strong);
+  box-shadow: 0 22px 50px -22px rgba(74, 50, 18, .6), inset 0 1px 0 #FFF;
+}
+html[data-theme="andalus-sand"] .dock-tab.is-active:not(.is-focused) { background: rgba(154, 107, 34, .12); box-shadow: inset 0 0 0 1px rgba(125, 82, 20, .4); }
+html[data-theme="andalus-sand"] .dock-tab.is-focused { box-shadow: var(--sand-ring); }
+
+/* ── Shared controls ───────────────────────────────────────────────── */
+html[data-theme="andalus-sand"] .m-icon-btn:not(.is-focused) {
+  background: rgba(255, 252, 245, .92);
+  border-color: var(--gold-line-strong);
+}
+html[data-theme="andalus-sand"] .m-chip:not(.is-focused) {
+  background: linear-gradient(180deg, #FFFDF8, #F1E8D8);
+  box-shadow: 0 10px 22px -14px rgba(74, 50, 18, .55), inset 0 1px 0 #FFF;
+}
+html[data-theme="andalus-sand"] .toast {
+  color: var(--alabaster);
+  background: rgba(255, 252, 245, .97);
+  box-shadow: 0 24px 50px -20px rgba(74, 50, 18, .6);
+}
+html[data-theme="andalus-sand"] .shimmer {
+  background: linear-gradient(100deg, rgba(138, 96, 34, .05) 30%, rgba(154, 107, 34, .16) 50%, rgba(138, 96, 34, .05) 70%) 0 0 / 220% 100%;
+}
+html[data-theme="andalus-sand"] .sec-title::before { box-shadow: 0 0 0 4px rgba(154, 107, 34, .12); }
+
+/* every "navy + pale-gold" ring becomes ivory + bronze */
+html[data-theme="andalus-sand"] .chip.is-on.is-focused,
+html[data-theme="andalus-sand"] .m-chip.is-focused,
+html[data-theme="andalus-sand"] .np-btn.np-main.is-focused,
+html[data-theme="andalus-sand"] .pl-go.is-focused,
+html[data-theme="andalus-sand"] .set-btn.is-on.is-focused,
+html[data-theme="andalus-sand"] .df-overlay:not(.is-dim) .df-close.is-focused,
+html[data-theme="andalus-sand"] .df-overlay:not(.is-dim) .df-nav.is-focused,
+html[data-theme="andalus-sand"] .df-overlay:not(.is-dim) .df-count.is-focused { box-shadow: var(--sand-ring); }
+
+/* ── Modals (settings / picker / books) ────────────────────────────── */
+html[data-theme="andalus-sand"] .modal-scrim {
+  background: radial-gradient(ellipse at 50% 40%, rgba(58, 42, 24, .46), rgba(30, 22, 12, .74));
+}
+html[data-theme="andalus-sand"] .modal-card {
+  background: linear-gradient(180deg, #FFFCF6, #F4ECDD);
+  border-color: var(--gold-line-strong);
+  box-shadow: 0 50px 120px -30px rgba(30, 20, 8, .72), inset 0 1px 0 #FFF;
+}
+html[data-theme="andalus-sand"] .modal-card::before { border-color: rgba(154, 107, 34, .18); }
+html[data-theme="andalus-sand"] .modal-head { border-bottom-color: rgba(154, 107, 34, .22); }
+html[data-theme="andalus-sand"] .pk-item:not(.is-focused):not(.is-selected) { background: rgba(255, 255, 255, .7); border-color: rgba(138, 96, 34, .24); }
+html[data-theme="andalus-sand"] .pk-item.is-selected:not(.is-focused) { background: rgba(154, 107, 34, .12); }
+html[data-theme="andalus-sand"] .pk-item.is-focused .pk-num { border-color: rgba(250, 245, 236, .55); }
+html[data-theme="andalus-sand"] .set-row { background: rgba(255, 255, 255, .62); border-color: rgba(138, 96, 34, .2); }
+html[data-theme="andalus-sand"] .set-btn:not(.is-focused):not(.is-on) { background: rgba(255, 255, 255, .82); border-color: var(--gold-line-strong); }
+html[data-theme="andalus-sand"] .set-btn.is-focused:not(.is-on) { border-color: #8A5A12; }
+html[data-theme="andalus-sand"] .adj { background: rgba(255, 255, 255, .6); border-color: rgba(138, 96, 34, .2); }
+html[data-theme="andalus-sand"] .step-btn:not(.is-focused) { background: rgba(255, 255, 255, .85); border-color: var(--gold-line-strong); }
+html[data-theme="andalus-sand"] .book-pick:not(.is-focused) { background: rgba(255, 255, 255, .72); }
+html[data-theme="andalus-sand"] .book-pick.is-on:not(.is-focused),
+html[data-theme="andalus-sand"] .book-pick.is-checked:not(.is-focused),
+html[data-theme="andalus-sand"] .book-pick[aria-checked="true"]:not(.is-focused),
+html[data-theme="andalus-sand"] .book-pick[aria-pressed="true"]:not(.is-focused) {
+  background: linear-gradient(180deg, rgba(232, 206, 150, .42), rgba(214, 236, 224, .55));
+}
+html[data-theme="andalus-sand"] .book-pick::before { background: #FFF; }
+html[data-theme="andalus-sand"] .book-pick.is-focused { box-shadow: 0 0 0 3px #FAF5EC, 0 0 0 8px #8A5A12, 0 22px 40px -16px rgba(74, 50, 18, .5); }
+
+/* ── Room heads, segments, YouTube, Radio, Channels ───────────────── */
+html[data-theme="andalus-sand"] .rh-emblem::before { background: rgba(154, 107, 34, .1); }
+html[data-theme="andalus-sand"] .rh-next,
+html[data-theme="andalus-sand"] .seg {
+  background: rgba(255, 252, 245, .86);
+  border-color: var(--gold-line-strong);
+}
+html[data-theme="andalus-sand"] .seg-btn.is-on:not(.is-focused) { background: rgba(154, 107, 34, .14); box-shadow: inset 0 0 0 1px rgba(125, 82, 20, .42); }
+html[data-theme="andalus-sand"] .seg-btn.is-focused { box-shadow: var(--sand-ring); }
+
+html[data-theme="andalus-sand"] .yt-card,
+html[data-theme="andalus-sand"] .radio-card,
+html[data-theme="andalus-sand"] .ch-card,
+html[data-theme="andalus-sand"] .app-tile,
+html[data-theme="andalus-sand"] .player-card {
+  background: linear-gradient(180deg, rgba(255, 252, 245, .94), rgba(244, 236, 222, .94));
+  box-shadow: var(--lift), inset 0 1px 0 #FFF;
+}
+html[data-theme="andalus-sand"] .yt-card.is-focused,
+html[data-theme="andalus-sand"] .radio-card.is-focused,
+html[data-theme="andalus-sand"] .ch-card.is-focused,
+html[data-theme="andalus-sand"] .app-tile.is-focused { border-color: #8A5A12; }
+html[data-theme="andalus-sand"] .yt-dur { color: #FFF8EC; }
+html[data-theme="andalus-sand"] .card-art-bg { opacity: .12; }
+html[data-theme="andalus-sand"] .radio-card.is-focused .card-art-bg,
+html[data-theme="andalus-sand"] .ch-card.is-focused .card-art-bg { opacity: .2; }
+html[data-theme="andalus-sand"] .rc-live { color: #A3271D; }
+html[data-theme="andalus-sand"] .rc-live::before { background: #C0392B; }
+html[data-theme="andalus-sand"] .radio-card.is-current {
+  background: linear-gradient(180deg, rgba(232, 206, 150, .6), rgba(255, 250, 240, .94));
+  border-color: var(--gold);
+}
+html[data-theme="andalus-sand"] .radio-card.is-current.is-focused { border-color: #8A5A12; }
+html[data-theme="andalus-sand"] .rc-medal,
+html[data-theme="andalus-sand"] .ch-logo { box-shadow: 0 8px 20px -10px rgba(74, 50, 18, .55); }
+html[data-theme="andalus-sand"] .ch-logo { background: radial-gradient(circle at 50% 30%, #FFFDF8, #EFE4D0); }
+html[data-theme="andalus-sand"] .ch-status { border-color: rgba(30, 23, 17, .2); }
+html[data-theme="andalus-sand"] .ch-status.is-sat { color: #12573F; background: rgba(31, 107, 79, .12); border-color: rgba(31, 107, 79, .5); }
+html[data-theme="andalus-sand"] .sat-item:not(.is-focused) { background: rgba(255, 252, 245, .86); border-color: rgba(138, 96, 34, .22); }
+html[data-theme="andalus-sand"] .sat-item.is-focused { border-color: #8A5A12; }
+html[data-theme="andalus-sand"] .sat-item.is-islamic:not(.is-focused) { border-color: rgba(31, 107, 79, .5); }
+html[data-theme="andalus-sand"] .pl-pick:not(.is-focused) { background: rgba(255, 255, 255, .7); }
+html[data-theme="andalus-sand"] .pl-pick.is-focused { border-color: #8A5A12; }
+html[data-theme="andalus-sand"] .action-card { box-shadow: 0 16px 30px -16px rgba(30, 20, 8, .6); }
+
+/* ── Adhkar cards ──────────────────────────────────────────────────── */
+html[data-theme="andalus-sand"] .dk-card:not(.is-focused) {
+  border-color: rgba(154, 107, 34, .55);
+  box-shadow: 0 0 0 5px rgba(255, 251, 243, .8), 0 0 0 6px rgba(154, 107, 34, .22), var(--lift);
+}
+html[data-theme="andalus-sand"] .dk-card.is-done:not(.is-focused) { border-color: rgba(31, 107, 79, .55); }
+html[data-theme="andalus-sand"] .dk-card.is-focused {
+  border-color: #8A5A12;
+  box-shadow: var(--sand-ring), 0 18px 34px -12px rgba(74, 50, 18, .5);
+}
+
+/* ── Mushaf (default mode): ivory rail & strip on the walnut desk ─── */
+html[data-theme="andalus-sand"] #room-mushaf:not(.m-night):not(.m-lamp) .m-title,
+html[data-theme="andalus-sand"] #room-mushaf:not(.m-night):not(.m-lamp) .m-rail {
+  background: linear-gradient(180deg, rgba(255, 252, 245, .96), rgba(242, 234, 219, .97));
+  border-color: var(--gold-line-strong);
+  box-shadow: 0 24px 50px -22px rgba(0, 0, 0, .75), inset 0 1px 0 #FFF;
+}
+html[data-theme="andalus-sand"] #room-mushaf:not(.m-night):not(.m-lamp) .mr-skip:not(.is-focused) { background: rgba(255, 255, 255, .8); }
+html[data-theme="andalus-sand"] #room-mushaf:not(.m-night):not(.m-lamp) .mr-now { background: rgba(154, 107, 34, .07); border-color: rgba(138, 96, 34, .26); }
+html[data-theme="andalus-sand"] #room-mushaf:not(.m-night):not(.m-lamp) .mb-text { color: var(--alabaster); }
+html[data-theme="andalus-sand"] #room-mushaf:not(.m-night):not(.m-lamp) .mr-btn:not(.is-focused):not(.is-on) { background: rgba(255, 255, 255, .74); }
+html[data-theme="andalus-sand"] #room-mushaf:not(.m-night):not(.m-lamp) .mr-util .mr-btn:not(.is-focused):not(.is-on) { background: rgba(255, 255, 255, .5); border-color: rgba(138, 96, 34, .22); }
+html[data-theme="andalus-sand"] #room-mushaf:not(.m-night):not(.m-lamp) .mr-btn.is-on:not(.is-focused) { background: rgba(154, 107, 34, .15); }
+html[data-theme="andalus-sand"] #room-mushaf:not(.m-night):not(.m-lamp) .m-btn.is-on:not(.is-focused) { background: linear-gradient(180deg, #4FC79A, #1F8A63); }
+html[data-theme="andalus-sand"] #room-mushaf:not(.m-night):not(.m-lamp) .mb-play.is-focused,
+html[data-theme="andalus-sand"] #room-mushaf:not(.m-night):not(.m-lamp) .mr-skip.is-focused,
+html[data-theme="andalus-sand"] #room-mushaf:not(.m-night):not(.m-lamp) .mr-btn.is-focused,
+html[data-theme="andalus-sand"] #room-mushaf:not(.m-night):not(.m-lamp) .m-return-chip.is-focused,
+html[data-theme="andalus-sand"] #room-mushaf:not(.m-night):not(.m-lamp) .m-btn.is-on.is-focused { box-shadow: var(--sand-ring); }
+html[data-theme="andalus-sand"] #room-mushaf:not(.m-night):not(.m-lamp) .book-hint { border-top-color: rgba(138, 96, 34, .26); }
+html[data-theme="andalus-sand"] #room-mushaf:not(.m-night):not(.m-lamp) .book-hint b { background: rgba(255, 255, 255, .85); }
+/* page-turn buttons sit on the dark desk: ivory discs, light labels */
+html[data-theme="andalus-sand"] #room-mushaf:not(.m-night):not(.m-lamp) .m-turn:not(.is-focused) i[data-icon] {
+  background: rgba(255, 252, 245, .94);
+  border-color: var(--gold-line-strong);
+}
+html[data-theme="andalus-sand"] #room-mushaf:not(.m-night):not(.m-lamp) .m-turn small { color: rgba(250, 243, 230, .86); }
+/* Tafsir drawer (parchment): crisp cedar focus */
+html[data-theme="andalus-sand"] #room-mushaf:not(.m-night):not(.m-lamp) .tf-close.is-focused {
+  color: #EBCB7A;
+  background: #2B2017;
+  border-color: #EBCB7A;
+  box-shadow: 0 0 0 3px #EBCB7A, 0 0 0 7px rgba(43, 32, 23, .3);
+}
+html[data-theme="andalus-sand"] #room-mushaf:not(.m-night):not(.m-lamp) .tf-text.is-focused { outline-color: #8A5A12; }
+
+/* ── Dhikr Focus (daylight). The .is-dim bedtime skin stays dark. ──── */
+html[data-theme="andalus-sand"] .df-overlay:not(.is-dim) .df-bg {
+  background:
+    url('../assets/img/bg-theme-sand.webp') center / cover no-repeat,
+    radial-gradient(ellipse 80% 70% at 50% 40%, #FBF6EC 0%, #EFE5D3 60%, #E3D6C0 100%);
+}
+html[data-theme="andalus-sand"] .df-overlay:not(.is-dim) .df-bg::after {
+  background: radial-gradient(ellipse 62% 70% at 50% 50%, rgba(250, 245, 236, .25), rgba(214, 198, 170, .55));
+}
+html[data-theme="andalus-sand"] .df-overlay:not(.is-dim) .df-card {
+  background:
+    radial-gradient(ellipse 70% 40% at 50% 0%, rgba(154, 107, 34, .1), transparent 70%),
+    linear-gradient(180deg, #FFFCF6, #F3EADA);
+  border-color: rgba(125, 82, 20, .5);
+  box-shadow:
+    0 0 0 6px rgba(255, 251, 243, .85),
+    0 0 0 7px rgba(125, 82, 20, .3),
+    0 50px 100px -30px rgba(60, 40, 15, .55),
+    inset 0 1px 0 #FFF;
+}
+html[data-theme="andalus-sand"] .df-overlay:not(.is-dim) .df-card::before { border-color: rgba(154, 107, 34, .18); }
+html[data-theme="andalus-sand"] .df-overlay:not(.is-dim) .df-text { color: var(--alabaster); }
+html[data-theme="andalus-sand"] .df-overlay:not(.is-dim) .df-virtue { color: #5A4320; border-top-color: rgba(154, 107, 34, .26); }
+html[data-theme="andalus-sand"] .df-overlay:not(.is-dim) .df-pos { color: var(--gold-hi); background: rgba(154, 107, 34, .08); }
+html[data-theme="andalus-sand"] .df-overlay:not(.is-dim) .df-nav:not(.is-focused) { background: rgba(255, 255, 255, .78); border-color: var(--gold-line-strong); }
+html[data-theme="andalus-sand"] .df-overlay:not(.is-dim) .df-count:not(.is-done) {
+  background: radial-gradient(circle at 50% 38%, #FFFDF8 0%, #F3EADA 62%, #E6D9C2 100%);
+  box-shadow: 0 18px 36px -14px rgba(74, 50, 18, .5), inset 0 0 0 1px rgba(154, 107, 34, .3);
+}
+html[data-theme="andalus-sand"] .df-overlay:not(.is-dim) .df-ring-bg { stroke: rgba(154, 107, 34, .2); }
+html[data-theme="andalus-sand"] .df-overlay:not(.is-dim) .df-count:not(.is-done) .df-ring-fill { stroke: #9A6B22; }
+html[data-theme="andalus-sand"] .df-overlay:not(.is-dim) .df-count:not(.is-done) .df-count-num b { color: var(--gold-hi); }
+html[data-theme="andalus-sand"] .df-overlay:not(.is-dim) .df-count.is-done .df-count-num small { color: rgba(245, 251, 247, .78); }
+
+
+/* ════════════════════════════════════════════════════════════════════════
+   3 · DAMASCUS TEAL — الليلي الفيروزي (twilight teal & champagne gold)
+   ════════════════════════════════════════════════════════════════════════ */
+html[data-theme="damascus-teal"] {
+  --navy-990: #020A0F;
+  --navy-950: #040F16;
+  --navy-900: #071923;
+  --navy-850: #0A202D;
+  --navy-800: #0D2938;
+  --navy-700: #153B4E;
+  --glass: rgba(6, 24, 33, .84);
+  --glass-soft: rgba(8, 28, 38, .68);
+  --glass-hi: rgba(18, 54, 70, .84);
+
+  --gold: #D5BA7E;
+  --gold-hi: #EFE0B4;
+  --gold-pale: #FFF8E3;
+  --gold-lo: #A88E56;
+  --gold-deep: #7C6838;
+  --gold-line: rgba(213, 186, 126, .28);
+  --gold-line-strong: rgba(213, 186, 126, .56);
+  --gold-wash: rgba(213, 186, 126, .10);
+  --gold-grad: linear-gradient(180deg, #F6EAC6 0%, #DCC287 46%, #B79B5E 100%);
+
+  --alabaster: #F1F5F2;
+  --alabaster-70: rgba(241, 245, 242, .74);
+  --alabaster-50: rgba(241, 245, 242, .55);
+  --alabaster-30: rgba(241, 245, 242, .32);
+
+  --emerald: #22989C;
+  --emerald-hi: #5CE1E6;
+
+  --halo: 0 0 0 3px #EFE0B4, 0 0 0 7px rgba(92, 225, 230, .26);
+  --lift: 0 10px 24px -10px rgba(0, 6, 10, .72);
+
+  --teal-card: linear-gradient(180deg, rgba(13, 41, 56, .82), rgba(6, 22, 31, .92));
+  --teal-card-hi: linear-gradient(180deg, rgba(24, 66, 84, .92), rgba(9, 32, 44, .94));
+}
+
+/* ── Canvas ────────────────────────────────────────────────────────── */
+html[data-theme="damascus-teal"] .home-bg {
+  background:
+    url('../assets/img/bg-theme-teal.webp') center / cover no-repeat,
+    radial-gradient(ellipse 90% 80% at 50% 30%, #0D2938 0%, #071923 55%, #040F16 100%);
+}
+html[data-theme="damascus-teal"] .home-bg::after {
+  background:
+    linear-gradient(180deg, rgba(4, 15, 22, .6) 0%, rgba(4, 15, 22, 0) 14%),
+    linear-gradient(0deg, rgba(4, 15, 22, .74) 0%, rgba(4, 15, 22, 0) 18%);
+}
+html[data-theme="damascus-teal"] .room-bg {
+  background:
+    linear-gradient(180deg, rgba(4, 15, 22, .6) 0%, rgba(4, 15, 22, .78) 100%),
+    url('../assets/img/bg-theme-teal.webp') center / cover no-repeat,
+    radial-gradient(ellipse 90% 80% at 50% 30%, #0D2938 0%, #071923 55%, #040F16 100%);
+}
+
+/* ── Home ──────────────────────────────────────────────────────────── */
+html[data-theme="damascus-teal"] .emblem svg circle { fill: rgba(92, 225, 230, .12); }
+html[data-theme="damascus-teal"] .pill-btn:not(.is-focused) { background: rgba(5, 20, 28, .66); }
+html[data-theme="damascus-teal"] .mihrab-glass {
+  background:
+    radial-gradient(ellipse 70% 34% at 50% 18%, rgba(213, 186, 126, .16), transparent 70%),
+    radial-gradient(ellipse 60% 40% at 50% 100%, rgba(34, 152, 156, .14), transparent 70%),
+    linear-gradient(180deg, rgba(10, 36, 50, .9) 0%, rgba(7, 25, 35, .88) 46%, rgba(4, 16, 23, .93) 100%);
+}
+html[data-theme="damascus-teal"] .parchment {
+  box-shadow:
+    0 0 0 1px rgba(213, 186, 126, .62),
+    0 0 0 6px rgba(4, 15, 22, .6),
+    0 0 0 7px rgba(92, 225, 230, .22),
+    0 44px 90px -34px rgba(0, 0, 0, .9);
+}
+html[data-theme="damascus-teal"] #room-home .parchment {
+  --pc-focus-bg: #071923;
+  --pc-focus-fg: #EFE0B4;
+}
+html[data-theme="damascus-teal"] .ql-card:not(.is-focused) { background: var(--teal-card); }
+html[data-theme="damascus-teal"] .ql-card.is-focused {
+  background: var(--teal-card-hi);
+  border-color: rgba(239, 224, 180, .85);
+}
+html[data-theme="damascus-teal"] .now-playing { background: linear-gradient(90deg, rgba(21, 59, 78, .9), rgba(6, 22, 31, .9)); }
+html[data-theme="damascus-teal"] .np-btn:not(.is-focused):not(.np-main) { background: rgba(5, 20, 28, .62); }
+html[data-theme="damascus-teal"] .prayer-banner:not(.is-soon) {
+  background:
+    radial-gradient(ellipse 60% 120% at 50% 0%, rgba(239, 224, 180, .16), transparent 70%),
+    linear-gradient(180deg, #0F4A4C 0%, #0A3336 55%, #062326 100%);
+}
+
+/* ── Dock, modals, shared controls ─────────────────────────────────── */
+html[data-theme="damascus-teal"] .dock {
+  background: linear-gradient(180deg, rgba(13, 41, 56, .95), rgba(5, 18, 26, .97));
+  box-shadow: 0 24px 60px -20px rgba(0, 0, 0, .85), inset 0 1px 0 rgba(239, 224, 180, .12);
+}
+html[data-theme="damascus-teal"] .dock-tab.is-active:not(.is-focused) { background: rgba(92, 225, 230, .1); box-shadow: inset 0 0 0 1px rgba(92, 225, 230, .32); }
+html[data-theme="damascus-teal"] .dock-tab.is-focused { box-shadow: 0 0 0 4px rgba(92, 225, 230, .2), 0 0 34px rgba(239, 224, 180, .32); }
+html[data-theme="damascus-teal"] .modal-scrim { background: radial-gradient(ellipse at 50% 40%, rgba(4, 15, 22, .72), rgba(1, 6, 10, .93)); }
+html[data-theme="damascus-teal"] .modal-card {
+  background: linear-gradient(180deg, rgba(14, 44, 60, .97), rgba(6, 22, 31, .98));
+  box-shadow: 0 50px 120px -30px rgba(0, 0, 0, .9), inset 0 1px 0 rgba(239, 224, 180, .12);
+}
+html[data-theme="damascus-teal"] .m-icon-btn:not(.is-focused) { background: rgba(5, 20, 28, .74); }
+html[data-theme="damascus-teal"] .m-chip:not(.is-focused) { background: linear-gradient(180deg, rgba(21, 59, 78, .92), rgba(6, 22, 31, .94)); }
+html[data-theme="damascus-teal"] .toast { background: rgba(5, 20, 28, .95); }
+
+/* ── Rooms ─────────────────────────────────────────────────────────── */
+html[data-theme="damascus-teal"] .rh-next,
+html[data-theme="damascus-teal"] .seg { background: rgba(5, 20, 28, .72); }
+html[data-theme="damascus-teal"] .yt-card,
+html[data-theme="damascus-teal"] .radio-card,
+html[data-theme="damascus-teal"] .ch-card,
+html[data-theme="damascus-teal"] .app-tile,
+html[data-theme="damascus-teal"] .player-card { background: var(--teal-card); }
+html[data-theme="damascus-teal"] .radio-card.is-current {
+  background: linear-gradient(180deg, rgba(34, 152, 156, .32), rgba(7, 25, 35, .92));
+  border-color: var(--gold);
+}
+html[data-theme="damascus-teal"] .radio-card.is-current.is-focused { border-color: var(--gold-hi); }
+html[data-theme="damascus-teal"] .ch-logo { background: radial-gradient(circle at 50% 30%, #1A4A5E, #06161F); }
+html[data-theme="damascus-teal"] .ch-status.is-sat { color: #9FEFF2; background: rgba(34, 152, 156, .26); border-color: rgba(92, 225, 230, .55); }
+html[data-theme="damascus-teal"] .sat-item:not(.is-focused) { background: rgba(7, 25, 35, .74); }
+html[data-theme="damascus-teal"] .sat-item.is-islamic:not(.is-focused) { border-color: rgba(92, 225, 230, .45); }
+html[data-theme="damascus-teal"] .set-btn:not(.is-focused):not(.is-on) { background: rgba(5, 20, 28, .62); }
+html[data-theme="damascus-teal"] .adj { background: rgba(5, 20, 28, .48); }
+html[data-theme="damascus-teal"] .yt-new {
+  background: linear-gradient(180deg, #2AA7AB 0%, #157377 100%);
+  box-shadow: 0 6px 14px -6px rgba(0, 0, 0, .8), inset 0 1px 0 rgba(200, 250, 252, .28);
+}
+html[data-theme="damascus-teal"] .ac-night { background: radial-gradient(circle at 20% 15%, rgba(239, 224, 180, .16), transparent 45%), linear-gradient(160deg, #0E2B3B, #030C12); }
+html[data-theme="damascus-teal"] .ac-off { background: radial-gradient(circle at 20% 15%, rgba(92, 225, 230, .16), transparent 45%), linear-gradient(160deg, #0C2A2B, #030B0C); }
+html[data-theme="damascus-teal"] .dk-card:not(.is-focused) { box-shadow: 0 0 0 5px rgba(4, 15, 22, .5), var(--lift); }
+html[data-theme="damascus-teal"] .book-pick.is-on:not(.is-focused),
+html[data-theme="damascus-teal"] .book-pick.is-checked:not(.is-focused),
+html[data-theme="damascus-teal"] .book-pick[aria-checked="true"]:not(.is-focused),
+html[data-theme="damascus-teal"] .book-pick[aria-pressed="true"]:not(.is-focused) {
+  background: linear-gradient(180deg, rgba(213, 186, 126, .14), rgba(34, 152, 156, .16));
+}
+
+/* ── Mushaf (default mode): teal rail & strip ──────────────────────── */
+html[data-theme="damascus-teal"] #room-mushaf:not(.m-night):not(.m-lamp) .m-title,
+html[data-theme="damascus-teal"] #room-mushaf:not(.m-night):not(.m-lamp) .m-rail {
+  background: linear-gradient(180deg, rgba(13, 41, 56, .92), rgba(5, 18, 26, .95));
+  box-shadow: 0 24px 50px -22px rgba(0, 0, 0, .95), inset 0 1px 0 rgba(239, 224, 180, .1);
+}
+html[data-theme="damascus-teal"] #room-mushaf:not(.m-night):not(.m-lamp) .mr-now { background: rgba(92, 225, 230, .05); border-color: rgba(92, 225, 230, .2); }
+html[data-theme="damascus-teal"] #room-mushaf:not(.m-night):not(.m-lamp) .m-turn:not(.is-focused) i[data-icon] { background: rgba(5, 20, 28, .74); }
+html[data-theme="damascus-teal"] #room-mushaf:not(.m-night):not(.m-lamp) .book-hint b { background: rgba(5, 20, 28, .74); }
+
+/* ── Dhikr Focus (non-dim) ─────────────────────────────────────────── */
+html[data-theme="damascus-teal"] .df-overlay:not(.is-dim) .df-bg {
+  background:
+    url('../assets/img/bg-theme-teal.webp') center / cover no-repeat,
+    radial-gradient(ellipse 80% 70% at 50% 40%, #0D2938 0%, #071923 55%, #040F16 100%);
+}
+html[data-theme="damascus-teal"] .df-overlay:not(.is-dim) .df-bg::after {
+  background: radial-gradient(ellipse 62% 70% at 50% 50%, rgba(4, 15, 22, .35), rgba(4, 15, 22, .8));
+}
+html[data-theme="damascus-teal"] .df-overlay:not(.is-dim) .df-card {
+  background:
+    radial-gradient(ellipse 70% 40% at 50% 0%, rgba(213, 186, 126, .1), transparent 70%),
+    linear-gradient(180deg, rgba(13, 41, 56, .95), rgba(5, 18, 26, .97));
+  box-shadow:
+    0 0 0 6px rgba(4, 15, 22, .55),
+    0 0 0 7px rgba(92, 225, 230, .2),
+    0 60px 120px -30px rgba(0, 0, 0, .92),
+    inset 0 1px 0 rgba(239, 224, 180, .16);
+}
+html[data-theme="damascus-teal"] .df-overlay:not(.is-dim) .df-nav:not(.is-focused) { background: rgba(5, 20, 28, .72); }
+html[data-theme="damascus-teal"] .df-overlay:not(.is-dim) .df-count:not(.is-done) {
+  background: radial-gradient(circle at 50% 38%, #1A4A5E 0%, #0D2938 62%, #071923 100%);
+}
+html[data-theme="damascus-teal"] .df-overlay:not(.is-dim) .df-count:not(.is-done) .df-ring-fill { stroke: #EFE0B4; }

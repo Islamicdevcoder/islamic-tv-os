@@ -1,0 +1,34 @@
+# Secrets, keys, and local household config (NEVER commit!)
+*.keystore
+*.jks
+*.p12
+*.pem
+*.key
+.env
+.env.*
+.keystore.env
+.deploy.local.json
+
+# Build artifacts & release packages (published via GitHub Releases)
+islamic-tv.zip
+dist/
+android-app/build/
+*.apk
+*.apk.idsig
+
+# Heavy media, raw artwork sources, and showcase video drafts
+assets/raw/
+Islamic-TV-Showcase.mp4
+showcase-video/
+_review_shots/
+review-report.html
+
+# Caches & OS/editor clutter
+.cache/
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log

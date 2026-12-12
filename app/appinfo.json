@@ -1,0 +1,9 @@
+{
+  "id": "org.islamictv.launcher",
+  "version": "3.0.0",
+  "vendor": "Islamic TV",
+  "type": "web",
+  "main": "index.html",
+  "title": "التلفاز الإسلامي",
+  "resolution": "1920x1080"
+}

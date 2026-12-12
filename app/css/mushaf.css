@@ -1,0 +1,816 @@
+/* ════════════════════════════════════════════════════════════════════════
+   Islamic TV · mushaf.css — The open 2-page bound Mushaf on a walnut desk
+   ════════════════════════════════════════════════════════════════════════ */
+
+.mushaf-bg {
+  position: absolute;
+  inset: 0;
+  background: url('../assets/img/mushaf-desk.webp') center / cover no-repeat, #120D0A;
+}
+.mushaf-bg::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse 46% 52% at 50% 50%, rgba(255, 196, 110, .10), transparent 70%);
+}
+#room-mushaf.m-night .mushaf-bg::after { background: rgba(5, 8, 14, .54); }
+
+/* ══════════════════════════════════════════════════════════════════════
+   Room layout (1920×1080, RTL)
+   ┌ slim title strip (54px) ─────────────────────────────────────────┐
+   │ rail 284px (right) │ gap 20 │ stage 1552×890 (open book, left)   │
+   └ 104px reserved for the global #dock (stays visible here) ────────┘
+   ══════════════════════════════════════════════════════════════════════ */
+#room-mushaf.is-active {
+  display: flex;
+  flex-direction: column;
+  padding: 18px 32px 104px;
+}
+#room-mushaf > .m-topbar,
+#room-mushaf > .m-workspace { position: relative; }
+
+/* The section dock stays on screen in the Mushaf (overrides theme.css). */
+#stage[data-room="mushaf"]:not(.nd-open) #dock {
+  opacity: 1;
+  visibility: visible;
+  transform: translateX(-50%);
+  transition: opacity 140ms var(--ease), transform 140ms var(--ease), visibility 0s;
+}
+
+/* ── Slim title strip ──────────────────────────────────────────────── */
+.m-topbar {
+  flex: none;
+  height: 54px;
+  margin-bottom: 14px;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  min-width: 0;
+}
+.m-title {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+  max-width: 1100px;
+  height: 54px;
+  padding: 0 28px;
+  border-radius: 27px;
+  background: linear-gradient(180deg, rgba(16, 26, 42, .88), rgba(8, 14, 24, .9));
+  border: 1px solid var(--gold-line);
+  box-shadow: 0 14px 32px -16px rgba(0, 0, 0, .9), inset 0 1px 0 rgba(240, 214, 138, .1);
+}
+.m-surah {
+  font-family: var(--f-classic);
+  font-weight: 700;
+  font-size: 29px;
+  line-height: 1.2;
+  color: var(--gold-hi);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.m-sep { flex: none; width: 1px; height: 26px; background: var(--gold-line-strong); }
+.m-meta { flex: none; display: flex; align-items: center; gap: 10px; font-size: 19px; font-weight: 600; color: var(--alabaster-70); white-space: nowrap; }
+.m-meta .dot { width: 5px; height: 5px; transform: rotate(45deg); background: var(--gold); }
+
+/* ── Workspace: rail (right) + stage (left) ────────────────────────── */
+.m-workspace {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: row;
+  gap: 20px;
+}
+
+/* ── Side control rail ─────────────────────────────────────────────── */
+.m-rail {
+  position: relative;
+  z-index: 5;
+  flex: none;
+  width: 284px;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 14px;
+  border-radius: 26px;
+  background: linear-gradient(180deg, rgba(16, 26, 42, .9), rgba(8, 14, 24, .94));
+  border: 1px solid var(--gold-line);
+  box-shadow: 0 24px 50px -22px rgba(0, 0, 0, .95), inset 0 1px 0 rgba(240, 214, 138, .1);
+  transition: opacity 260ms var(--ease);
+}
+
+.mr-transport {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  height: 84px;
+}
+.mb-play {
+  flex: none;
+  width: 76px;
+  height: 76px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 32px;
+  color: var(--navy-900);
+  background: var(--gold-grad);
+  box-shadow: 0 8px 20px -8px rgba(212, 175, 55, .8);
+}
+.mb-play.is-focused {
+  transform: scale(1.06);
+  box-shadow: 0 0 0 3px var(--navy-900), 0 0 0 7px var(--gold-pale);
+}
+.mr-skip {
+  flex: none;
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 24px;
+  color: var(--gold-hi);
+  background: rgba(255, 255, 255, .05);
+  border: 1px solid var(--gold-line);
+}
+.mr-skip.is-focused {
+  transform: none;
+  color: var(--navy-900);
+  background: var(--gold-grad);
+  border-color: transparent;
+  box-shadow: 0 0 0 3px var(--navy-900), 0 0 0 7px var(--gold-pale);
+}
+
+/* now-reciting ayah */
+.mr-now {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 10px 14px 8px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, .04);
+  border: 1px solid rgba(212, 175, 55, .18);
+}
+.mb-badge {
+  max-width: 100%;
+  padding: 2px 14px;
+  border-radius: 14px;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.5;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--navy-900);
+  background: var(--gold-hi);
+  font-variant-numeric: tabular-nums;
+}
+.mb-text {
+  align-self: stretch;
+  font-family: var(--f-quran);
+  font-size: 26px;
+  line-height: 1.75;
+  height: 3.5em; /* exactly 2 lines — no layout jump between ayahs */
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  color: var(--ivory-hi);
+  transition: opacity 120ms var(--ease);
+}
+.m-bar.is-loading .mb-text { opacity: .55; }
+
+/* rail buttons */
+.mr-row {
+  flex: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 10px;
+}
+.mr-btn {
+  position: relative;
+  min-width: 0;
+  height: 62px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 10px;
+  border-radius: 16px;
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--alabaster);
+  background: rgba(255, 255, 255, .045);
+  border: 1px solid var(--gold-line);
+}
+.mr-btn i[data-icon] { flex: none; font-size: 22px; color: var(--gold); }
+.mr-btn b,
+.mr-btn em,
+.mr-btn .mr-val {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mr-btn b { font-weight: 700; }
+.mr-btn em,
+.mr-btn .mr-val { font-style: normal; font-weight: 700; color: var(--gold-hi); }
+
+/* full-width reciter: icon beside [label / name] — the name gets the width */
+.mr-full {
+  flex: none;
+  height: 66px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  align-content: center;
+  justify-content: stretch;
+  column-gap: 12px;
+  padding: 0 16px;
+}
+.mr-full i[data-icon] { grid-row: 1 / span 2; align-self: center; font-size: 24px; }
+.mr-full b { font-size: 16px; line-height: 1.3; color: var(--alabaster-70); text-align: start; }
+.mr-full em { font-size: 20px; line-height: 1.35; text-align: start; }
+
+/* 2-column buttons: icon above label (value on a third line when present) */
+.mr-row .mr-btn {
+  flex-direction: column;
+  gap: 2px;
+  height: 72px;
+  padding: 0 6px;
+  font-size: 18px;
+}
+.mr-row .mr-btn b { max-width: 100%; line-height: 1.3; }
+.mr-row .mr-btn i[data-icon] { font-size: 21px; }
+.mr-row .mr-btn em,
+.mr-row .mr-btn .mr-val { max-width: 100%; font-size: 15px; line-height: 1.25; }
+.mr-stack { gap: 1px; }
+.mr-stack i[data-icon] { font-size: 19px; }
+
+/* utility row: quieter */
+.mr-util .mr-btn {
+  height: 66px;
+  font-size: 17px;
+  color: var(--alabaster-70);
+  background: rgba(255, 255, 255, .025);
+  border-color: rgba(212, 175, 55, .18);
+}
+
+.mr-btn.is-on { color: var(--gold-hi); background: rgba(212, 175, 55, .15); border-color: var(--gold-line-strong); }
+.mr-btn.is-focused {
+  transform: none;
+  color: var(--navy-900);
+  background: var(--gold-grad);
+  border-color: transparent;
+  box-shadow: 0 0 0 3px var(--navy-900), 0 0 0 7px var(--gold-pale);
+}
+.mr-btn.is-focused i[data-icon],
+.mr-btn.is-focused b,
+.mr-btn.is-focused em,
+.mr-btn.is-focused .mr-val { color: var(--navy-900); }
+
+/* ── Stage ─────────────────────────────────────────────────────────── */
+.m-stage {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.m-spread {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  gap: 30px;
+  transition: transform 160ms var(--ease);
+  will-change: transform;
+}
+/* Tafsir open: the spread eases right and scales to 86% (compositor-only)
+   so the whole book stays clear of the 470px drawer and the side rail. */
+.m-spread { transform-origin: 100% 50%; }
+.m-stage.tafsir-open .m-spread { transform: translateX(118px) scale(.86); }
+
+.m-turn {
+  flex: none;
+  width: 66px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  color: var(--gold-hi);
+  border-radius: 34px;
+  padding: 14px 0;
+  opacity: .7;
+}
+.m-turn i[data-icon] {
+  width: 66px;
+  height: 66px;
+  padding: 18px;
+  border-radius: 50%;
+  background: rgba(10, 16, 26, .7);
+  border: 1px solid var(--gold-line);
+  font-size: 30px;
+}
+.m-turn small { font-size: 17px; font-weight: 600; color: var(--alabaster-50); }
+.m-turn.is-focused { opacity: 1; box-shadow: none; }
+.m-turn.is-focused i[data-icon] { background: var(--gold-grad); color: var(--navy-900); box-shadow: var(--halo); }
+.m-turn:hover { opacity: 1; }
+
+/* ── The book ──────────────────────────────────────────────────────── */
+.book {
+  position: relative;
+  height: calc(100% - 26px);
+  display: flex;
+  direction: ltr;
+  border-radius: 6px;
+}
+.book::after {
+  /* soft cast shadow beneath the open book */
+  content: '';
+  position: absolute;
+  left: 3%;
+  right: 3%;
+  bottom: -18px;
+  height: 40px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse 50% 50% at 50% 50%, rgba(0, 0, 0, .58), transparent 72%);
+  z-index: -1;
+}
+.book::before {
+  /* the spine crease */
+  content: '';
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  left: 50%;
+  width: 6px;
+  transform: translateX(-50%);
+  z-index: 4;
+  pointer-events: none;
+  background: linear-gradient(90deg, rgba(60, 38, 12, .0), rgba(40, 24, 6, .55), rgba(60, 38, 12, .0));
+  border-radius: 3px;
+}
+.book.is-focused { transform: none; box-shadow: 0 0 0 2px var(--gold-hi); }
+.book.is-selecting { box-shadow: 0 0 0 2px var(--emerald-hi); }
+
+.page {
+  position: relative;
+  height: 100%;
+  aspect-ratio: 1447 / 2297;
+}
+.page-inner {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  isolation: isolate;
+  contain: strict;
+  background: linear-gradient(180deg, #FAF4E2, #F3EBD3);
+}
+.page-left .page-inner { border-radius: 8px 2px 2px 8px; }
+.page-right .page-inner { border-radius: 2px 8px 8px 2px; }
+
+/* gilded page-stack edges */
+.page-left {
+  box-shadow:
+    -1px 0 0 #E9E0C5, -3px 1px 0 #D7CAA6, -4px 1px 0 rgba(212, 175, 55, .75),
+    -6px 2px 0 #E2D6B6, -8px 3px 0 #CBBB92, -9px 3px 0 rgba(158, 123, 46, .85),
+    -24px 26px 50px -10px rgba(0, 0, 0, .7);
+  border-radius: 8px 2px 2px 8px;
+}
+.page-right {
+  box-shadow:
+    1px 0 0 #E9E0C5, 3px 1px 0 #D7CAA6, 4px 1px 0 rgba(212, 175, 55, .75),
+    6px 2px 0 #E2D6B6, 8px 3px 0 #CBBB92, 9px 3px 0 rgba(158, 123, 46, .85),
+    24px 26px 50px -10px rgba(0, 0, 0, .7);
+  border-radius: 2px 8px 8px 2px;
+}
+
+/* gutter shading toward the spine */
+.page-inner::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 14%;
+  pointer-events: none;
+  z-index: 1;
+}
+.page-left .page-inner::after { right: 0; background: linear-gradient(270deg, rgba(70, 46, 14, .34), rgba(70, 46, 14, .1) 35%, transparent); }
+.page-right .page-inner::after { left: 0; background: linear-gradient(90deg, rgba(70, 46, 14, .34), rgba(70, 46, 14, .1) 35%, transparent); }
+
+.page { will-change: transform, opacity; }
+.page img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  mix-blend-mode: multiply;
+  opacity: 0;
+  transition: none;
+}
+.page img.is-ready { opacity: 1; }
+
+.ayah-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 2;
+  will-change: transform;
+}
+.ayah-poly {
+  fill: rgba(212, 175, 55, 0);
+  stroke: transparent;
+  stroke-width: 3;
+  cursor: pointer;
+  transition: fill 80ms var(--ease), stroke 80ms var(--ease);
+}
+.ayah-poly:hover { fill: rgba(212, 175, 55, .13); }
+.ayah-poly.is-active {
+  fill: rgba(212, 175, 55, .2);
+  stroke: rgba(158, 123, 46, .6);
+  stroke-width: 3;
+}
+.book.is-playing .ayah-poly.is-active,
+.ayah-poly.is-playing {
+  fill: rgba(212, 165, 74, .28);
+  stroke: rgba(212, 165, 74, .75);
+  stroke-width: 2.5;
+}
+.ayah-poly.is-cursor {
+  fill: rgba(31, 107, 79, .14);
+  stroke: #1F6B4F;
+  stroke-width: 5;
+  stroke-dasharray: 16 10;
+}
+
+.page-no {
+  display: none; /* page numbers live in the top bar; the page art carries its own */
+  position: absolute;
+  bottom: -40px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 17px;
+  font-weight: 600;
+  color: rgba(229, 197, 107, .6);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* loading (GPU opacity pulse) */
+.page.is-loading .page-inner::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgba(212, 175, 55, .12);
+  opacity: 0;
+  animation: pulse 1.6s ease-in-out .25s infinite;
+  z-index: 1;
+}
+
+/* page turn */
+.book.turn-next .page { animation: turnNext 140ms var(--ease); }
+.book.turn-prev .page { animation: turnPrev 140ms var(--ease); }
+@keyframes turnNext { from { opacity: .35; transform: translateX(-18px); } to { opacity: 1; transform: none; } }
+@keyframes turnPrev { from { opacity: .35; transform: translateX(18px); } to { opacity: 1; transform: none; } }
+
+/* night reading */
+#room-mushaf.m-night .page-inner { background: #11161D; }
+#room-mushaf.m-night .page img { mix-blend-mode: normal; filter: invert(.9) hue-rotate(180deg) sepia(.28) brightness(.92); }
+#room-mushaf.m-night .ayah-poly.is-active { fill: rgba(229, 197, 107, .26); stroke: rgba(229, 197, 107, .8); }
+#room-mushaf.m-night .ayah-poly.is-cursor { fill: rgba(76, 217, 155, .28); stroke: #5CE0A8; }
+#room-mushaf.m-night .page-inner::after { opacity: .5; }
+#room-mushaf.m-night .page-left {
+  box-shadow:
+    -1px 0 0 #262E3A, -3px 1px 0 #1E2530, -4px 1px 0 rgba(158, 123, 46, .42),
+    -6px 2px 0 #1A202A, -8px 3px 0 #141922, -9px 3px 0 rgba(122, 92, 30, .48),
+    -24px 26px 50px -10px rgba(0, 0, 0, .85);
+}
+#room-mushaf.m-night .page-right {
+  box-shadow:
+    1px 0 0 #262E3A, 3px 1px 0 #1E2530, 4px 1px 0 rgba(158, 123, 46, .42),
+    6px 2px 0 #1A202A, 8px 3px 0 #141922, 9px 3px 0 rgba(122, 92, 30, .48),
+    24px 26px 50px -10px rgba(0, 0, 0, .85);
+}
+#room-mushaf.m-night .tafsir {
+  color: var(--alabaster);
+  background: linear-gradient(180deg, #0E1622, #0A101A);
+  border: 1px solid rgba(212, 175, 55, .32);
+  box-shadow: 0 0 0 1px rgba(212, 175, 55, .36), 0 0 0 6px rgba(4, 8, 14, .65), 0 40px 80px -30px rgba(0, 0, 0, .92);
+}
+#room-mushaf.m-night .tf-head h3 { color: var(--gold-hi); }
+#room-mushaf.m-night .tf-ref { color: var(--navy-900); background: var(--gold-hi); }
+#room-mushaf.m-night .tf-close { color: var(--gold-hi); background: rgba(255, 255, 255, .06); border-color: rgba(212, 175, 55, .35); }
+#room-mushaf.m-night .tf-close.is-focused {
+  background: var(--gold-grad);
+  color: var(--navy-900);
+  border-color: transparent;
+  box-shadow: 0 0 0 3px var(--navy-900), 0 0 0 7px var(--gold-pale);
+}
+#room-mushaf.m-night .tf-ayah { color: var(--ivory-hi); border-bottom-color: rgba(212, 175, 55, .24); }
+#room-mushaf.m-night .tf-text { color: rgba(244, 241, 232, .86); }
+#room-mushaf.m-night .tf-text.is-focused { outline: 2px solid var(--gold-hi); background: rgba(255, 255, 255, .05); }
+#room-mushaf.m-night .tf-foot { color: var(--gold-lo); }
+
+/* key legend — sits in the empty foot of the side rail (the stage's right
+   neighbour), so it never covers the page text */
+.book-hint {
+  position: absolute;
+  left: calc(100% + 34px);
+  bottom: 16px;
+  width: 256px;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 0 0;
+  border-top: 1px solid rgba(212, 175, 55, .2);
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--alabaster-70);
+  opacity: 0;
+  transform: translateY(8px);
+  transition: opacity .4s var(--ease), transform .5s var(--ease);
+  pointer-events: none;
+}
+.book-hint.is-on { opacity: 1; transform: none; }
+.m-stage.tafsir-open .book-hint { opacity: 0; }
+.book-hint div { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.book-hint span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.book-hint b {
+  flex: none;
+  direction: ltr;
+  unicode-bidi: isolate;
+  min-width: 52px;
+  height: 30px;
+  padding: 0 8px;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  font-size: 16px;
+  color: var(--gold-hi);
+  border: 1px solid var(--gold-line-strong);
+  background: rgba(10, 16, 26, .7);
+}
+
+/* ── Tafsir panel (parchment, slides from the left) ────────────────── */
+.tafsir {
+  position: absolute;
+  left: 0;
+  top: 4px;
+  bottom: 4px;
+  width: 470px;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--r-l);
+  color: var(--ink);
+  background:
+    linear-gradient(180deg, rgba(248, 243, 228, .92), rgba(238, 231, 210, .95)),
+    url('../assets/img/card-parchment.webp') 70% 40% / cover;
+  box-shadow: 0 0 0 1px rgba(212, 175, 55, .6), 0 0 0 6px rgba(20, 12, 6, .5), 0 0 0 7px rgba(212, 175, 55, .25), 0 40px 80px -30px rgba(0, 0, 0, .9);
+  transition: opacity 160ms var(--ease), transform 160ms var(--ease);
+  animation: tafsirIn 160ms var(--ease) both;
+}
+.tafsir.is-closed {
+  display: none;
+}
+@keyframes tafsirIn {
+  from { opacity: 0; transform: translateX(-28px); }
+  to { opacity: 1; transform: none; }
+}
+.tf-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 26px 28px 10px;
+}
+.tf-head h3 { font-family: var(--f-classic); font-size: 34px; color: var(--burgundy); line-height: 1.2; }
+.tf-ref {
+  display: inline-block;
+  margin-top: 6px;
+  padding: 3px 14px;
+  border-radius: 14px;
+  font-size: 18px;
+  font-weight: 700;
+  color: #F6E6B8;
+  background: var(--burgundy);
+}
+.tf-close { width: 48px; height: 48px; font-size: 22px; color: var(--bronze); background: rgba(255, 250, 235, .6); border-color: rgba(138, 106, 46, .4); }
+.m-icon-btn.tf-close.is-focused,
+.tf-close.is-focused {
+  background: var(--navy-900);
+  color: var(--gold-hi);
+  border-color: var(--gold-hi);
+  box-shadow: 0 0 0 3px var(--gold-hi), 0 0 0 7px rgba(12, 23, 40, .28);
+}
+.tf-ayah {
+  margin: 4px 28px 0;
+  padding-bottom: 14px;
+  font-family: var(--f-quran);
+  font-size: 30px;
+  line-height: 1.85;
+  color: var(--ink);
+  border-bottom: 1px solid rgba(138, 106, 46, .3);
+  max-height: 232px;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(to bottom, #000 84%, transparent);
+  mask-image: linear-gradient(to bottom, #000 84%, transparent);
+}
+.tf-text {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  margin: 10px 14px 0;
+  padding: 8px 14px 16px;
+  border-radius: 12px;
+  font-family: var(--f-classic);
+  font-size: 27px;
+  line-height: 1.85;
+  color: var(--ink-soft);
+  scrollbar-width: none;
+}
+.tf-text::-webkit-scrollbar { display: none; }
+.tf-text.is-focused {
+  transform: none;
+  outline: 2px solid var(--navy-900);
+  outline-offset: 2px;
+  box-shadow: none;
+  background: rgba(255, 250, 235, .52);
+}
+.tf-text.is-loading { opacity: .5; }
+.tf-foot { padding: 10px 28px 20px; font-size: 18px; color: var(--bronze); }
+
+/* ══════════════════════════════════════════════════════════════════════
+   Zen idle (#room-mushaf.m-zen)
+   Calm, not hidden: the title strip and rail fade to 42% (opacity only —
+   compositor-friendly, zero layout shift). The dock stays as-is.
+   ══════════════════════════════════════════════════════════════════════ */
+.m-topbar { transition: opacity 260ms var(--ease); }
+#room-mushaf.m-zen .m-topbar,
+#room-mushaf.m-zen .m-rail { opacity: .42; }
+#room-mushaf.m-zen .m-rail:has(.is-focused) { opacity: 1; }
+#room-mushaf.m-zen .book-hint.is-on { opacity: .42; }
+#room-mushaf.m-zen .m-turn { opacity: .38; }
+#room-mushaf.m-zen .m-turn.is-focused { opacity: 1; }
+
+/* ══════════════════════════════════════════════════════════════════════
+   Warm Lamp reading (#room-mushaf.m-lamp) — amber desk lamp, low glare
+   ══════════════════════════════════════════════════════════════════════ */
+#room-mushaf.m-lamp .mushaf-bg {
+  background:
+    url('../assets/img/mushaf-lamp.webp') center / cover no-repeat,
+    radial-gradient(ellipse 70% 70% at 50% 42%, #1C140A 0%, #100B05 100%);
+}
+#room-mushaf.m-lamp .mushaf-bg::after {
+  background:
+    radial-gradient(ellipse 48% 56% at 50% 46%, rgba(255, 176, 84, .10), transparent 72%),
+    radial-gradient(ellipse at 50% 50%, transparent 55%, rgba(8, 5, 2, .5) 100%);
+}
+
+/* Pages: the filter lives on the static <img> only (rasterised once) — never on
+   .page-inner, so ayah highlight updates don't re-filter the whole page. */
+#room-mushaf.m-lamp .page-inner { background: linear-gradient(180deg, #F1E6CA, #E7D9B8); }
+#room-mushaf.m-lamp .page img { mix-blend-mode: multiply; filter: sepia(.36) brightness(.78) contrast(1.04); }
+#room-mushaf.m-lamp .page-inner::after { opacity: .8; }
+#room-mushaf.m-lamp .page-left {
+  box-shadow:
+    -1px 0 0 #8E7B58, -3px 1px 0 #756445, -4px 1px 0 rgba(176, 134, 52, .6),
+    -6px 2px 0 #8E7B58, -8px 3px 0 #5C4E36, -9px 3px 0 rgba(122, 92, 30, .7),
+    -24px 26px 50px -10px rgba(0, 0, 0, .82);
+}
+#room-mushaf.m-lamp .page-right {
+  box-shadow:
+    1px 0 0 #8E7B58, 3px 1px 0 #756445, 4px 1px 0 rgba(176, 134, 52, .6),
+    6px 2px 0 #8E7B58, 8px 3px 0 #5C4E36, 9px 3px 0 rgba(122, 92, 30, .7),
+    24px 26px 50px -10px rgba(0, 0, 0, .82);
+}
+#room-mushaf.m-lamp .book::before { background: linear-gradient(90deg, rgba(50, 30, 8, 0), rgba(36, 20, 4, .62), rgba(50, 30, 8, 0)); }
+
+/* highlights tuned for the warm page */
+#room-mushaf.m-lamp .ayah-poly.is-active { fill: rgba(196, 128, 36, .22); stroke: rgba(150, 96, 22, .7); }
+#room-mushaf.m-lamp .book.is-playing .ayah-poly.is-active,
+#room-mushaf.m-lamp .ayah-poly.is-playing { fill: rgba(214, 140, 40, .28); stroke: rgba(170, 104, 20, .82); }
+/* crisp gold-emerald cursor */
+#room-mushaf.m-lamp .ayah-poly.is-cursor {
+  fill: rgba(212, 175, 55, .2);
+  stroke: #0F7A55;
+  stroke-width: 6;
+  stroke-dasharray: 18 9;
+}
+#room-mushaf.m-lamp .book.is-focused { box-shadow: 0 0 0 2px #E8B65A; }
+#room-mushaf.m-lamp .book.is-selecting { box-shadow: 0 0 0 2px #2FB583; }
+
+/* warm strip + rail */
+#room-mushaf.m-lamp .m-title,
+#room-mushaf.m-lamp .m-rail {
+  background: linear-gradient(180deg, rgba(38, 27, 14, .92), rgba(20, 14, 7, .94));
+  border-color: rgba(212, 160, 70, .32);
+}
+#room-mushaf.m-lamp .m-surah { color: #EBC478; }
+#room-mushaf.m-lamp .mr-now { background: rgba(255, 220, 160, .05); border-color: rgba(214, 168, 82, .22); }
+#room-mushaf.m-lamp .mb-text { color: #F7EDD8; }
+#room-mushaf.m-lamp .mb-badge { background: #E3B865; color: #211910; }
+#room-mushaf.m-lamp .mr-btn,
+#room-mushaf.m-lamp .mr-skip { border-color: rgba(214, 168, 82, .3); }
+#room-mushaf.m-lamp .mr-btn:not(.is-focused):not(.is-on),
+#room-mushaf.m-lamp .mr-skip:not(.is-focused) { background: rgba(255, 220, 160, .05); }
+#room-mushaf.m-lamp .mr-btn i[data-icon] { color: #E3B865; }
+#room-mushaf.m-lamp .mr-btn.is-focused i[data-icon] { color: var(--navy-900); }
+#room-mushaf.m-lamp .book-hint b { background: rgba(28, 19, 9, .75); border-color: rgba(214, 168, 82, .45); color: #EBC478; }
+#room-mushaf.m-lamp .m-turn i[data-icon] { background: rgba(28, 19, 9, .75); border-color: rgba(212, 160, 70, .32); }
+
+/* warm dark-amber Tafsir drawer */
+#room-mushaf.m-lamp .tafsir {
+  color: #F3E7CE;
+  background: linear-gradient(180deg, #261D12, #211910 40%, #1A140C);
+  border: 1px solid rgba(214, 168, 82, .34);
+  box-shadow: 0 0 0 1px rgba(214, 168, 82, .4), 0 0 0 6px rgba(12, 8, 3, .65), 0 40px 80px -30px rgba(0, 0, 0, .92);
+}
+#room-mushaf.m-lamp .tf-head h3 { color: #EBC478; }
+#room-mushaf.m-lamp .tf-ref { color: #211910; background: #E3B865; }
+#room-mushaf.m-lamp .tf-close { color: #EBC478; background: rgba(255, 220, 160, .06); border-color: rgba(214, 168, 82, .38); }
+#room-mushaf.m-lamp .tf-close.is-focused {
+  background: var(--gold-grad);
+  color: var(--navy-900);
+  border-color: transparent;
+  box-shadow: 0 0 0 3px var(--navy-900), 0 0 0 7px var(--gold-pale);
+}
+#room-mushaf.m-lamp .tf-ayah { color: #F7EDD8; border-bottom-color: rgba(214, 168, 82, .26); }
+#room-mushaf.m-lamp .tf-text { color: rgba(243, 231, 206, .88); }
+#room-mushaf.m-lamp .tf-text.is-focused { outline: 2px solid #E3B865; background: rgba(255, 220, 160, .05); }
+#room-mushaf.m-lamp .tf-foot { color: #B8945A; }
+
+/* night rail + strip: deeper, quieter gold */
+#room-mushaf.m-night .m-title,
+#room-mushaf.m-night .m-rail {
+  background: linear-gradient(180deg, rgba(10, 15, 24, .94), rgba(5, 8, 14, .96));
+  border-color: rgba(212, 175, 55, .22);
+}
+#room-mushaf.m-night .mr-now { background: rgba(255, 255, 255, .03); border-color: rgba(212, 175, 55, .14); }
+#room-mushaf.m-night .mb-text { color: rgba(244, 241, 232, .9); }
+#room-mushaf.m-night .mr-btn:not(.is-focused):not(.is-on) { background: rgba(255, 255, 255, .03); }
+
+/* ── Return-to-recitation chip (in the title strip, over the desk —
+      never over the page text) ─────────────────────────────────────── */
+.m-return-chip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 360px;
+  height: 50px;
+  padding: 0 26px 0 28px;
+  border-radius: 25px;
+  font-size: 21px;
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--navy-900);
+  background: var(--gold-grad);
+  border: 0;
+  box-shadow: 0 0 0 4px rgba(229, 197, 107, .18), 0 14px 32px -12px rgba(212, 175, 55, .85), inset 0 1px 0 rgba(255, 248, 220, .7);
+  animation: mReturnIn 220ms var(--ease) both;
+}
+.m-return-chip[hidden] { display: none; }
+.m-return-chip::before {
+  /* playing marker */
+  content: '';
+  flex: none;
+  width: 0;
+  height: 0;
+  border-top: 8px solid transparent;
+  border-bottom: 8px solid transparent;
+  border-right: 12px solid var(--navy-900);
+}
+.m-return-chip.is-focused {
+  transform: scale(1.04);
+  transform-origin: left center;
+  color: var(--navy-900);
+  background: var(--gold-grad);
+  box-shadow: 0 0 0 3px var(--navy-900), 0 0 0 7px var(--gold-pale);
+}
+@keyframes mReturnIn {
+  from { opacity: 0; transform: translateY(-8px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* ── Ayah-cursor button (rail) ─────────────────────────────────────── */
+.m-btn.is-on { color: #06140E; background: linear-gradient(180deg, #4FC79A, #1F8A63); border-color: transparent; }
+.m-btn.is-on i[data-icon],
+.m-btn.is-on b { color: #06140E; }
+.m-btn.is-on.is-focused { background: var(--gold-grad); box-shadow: 0 0 0 3px var(--navy-900), 0 0 0 7px var(--gold-pale); }

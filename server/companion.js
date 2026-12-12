@@ -1,0 +1,3767 @@
+'use strict';
+
+const http = require('http');
+const https = require('https');
+const fs = require('fs');
+const fsp = fs.promises;
+const os = require('os');
+const path = require('path');
+const dgram = require('dgram');
+const { execFile, execFileSync, spawn } = require('child_process');
+const { URL, URLSearchParams } = require('url');
+const data = require(fs.existsSync(path.join(__dirname, 'data.js')) ? './data.js' : '../app/js/data.js');
+let PrayerLib = null;
+try { PrayerLib = require(fs.existsSync(path.join(__dirname, 'prayer.js')) ? './prayer.js' : '../app/js/prayer.js'); } catch (_) {}
+
+let cacheDir = process.platform === 'win32' ? path.join(__dirname, '..', '.cache') : '/tmp/islamic-tv-cache';
+if (process.platform !== 'win32') {
+  try {
+    fs.mkdirSync('/var/lib/islamic-tv/cache', { recursive: true });
+    cacheDir = '/var/lib/islamic-tv/cache';
+  } catch (_) {
+    cacheDir = '/tmp/islamic-tv-cache';
+  }
+}
+function getFreeDiskMB(dir) {
+  if (process.platform === 'win32') return 2048;
+  try {
+    const out = execFileSync('/bin/df', ['-k', dir], { encoding: 'utf8', timeout: 2000 });
+    const lines = out.trim().split('\n');
+    const parts = (lines[lines.length - 1] || '').trim().split(/\s+/);
+    const availKb = Number(parts[3]);
+    if (Number.isFinite(availKb) && availKb > 0) return Math.floor(availKb / 1024);
+  } catch (_) {}
+  return 250;
+}
+const initialFreeMB = getFreeDiskMB(cacheDir);
+let cachedFreeMB = initialFreeMB;
+let cachedFreeAt = Date.now();
+function getFreeDiskMBAsync(dir) {
+  const now = Date.now();
+  if (now - cachedFreeAt < 60000) return Promise.resolve(cachedFreeMB);
+  if (process.platform === 'win32') { cachedFreeMB = 2048; cachedFreeAt = now; return Promise.resolve(2048); }
+  return new Promise(resolve => {
+    execFile('/bin/df', ['-k', dir], { encoding: 'utf8', timeout: 2000 }, (err, out) => {
+      if (!err && out) {
+        const lines = out.trim().split('\n');
+        const parts = (lines[lines.length - 1] || '').trim().split(/\s+/);
+        const availKb = Number(parts[3]);
+        if (Number.isFinite(availKb) && availKb > 0) {
+          cachedFreeMB = Math.floor(availKb / 1024);
+          cachedFreeAt = Date.now();
+        }
+      }
+      resolve(cachedFreeMB);
+    });
+  });
+}
+const budget = Math.max(40, Math.min(220, initialFreeMB - 110)) * 1000 * 1000;
+const MEM_BUDGET = 6 * 1024 * 1024;
+const PRUNE_INTERVAL_MS = 30000;
+const BLOCKED_AUDIO_RE = /(?:al?afasy|afasi|mishar[iy]|مشاري|العفاسي)/i;
+const week = 7 * 24 * 60 * 60 * 1000;
+const yearMs = 365 * 24 * 60 * 60 * 1000;
+const upstream = 'https://newapi.hefzmoyaser.net';
+const luna = '/usr/bin/luna-send';
+const hasLuna = fs.existsSync(luna);
+
+const httpAgent = new http.Agent({ keepAlive: true, maxSockets: 12, keepAliveMsecs: 15000 });
+const httpsAgent = new https.Agent({ keepAlive: true, maxSockets: 12, keepAliveMsecs: 15000 });
+
+const pending = new Map();
+const memCache = new Map();
+let memBytes = 0;
+
+const diskFileSizes = new Map();
+const diskWriteChains = new Map();
+let diskBytes = 0;
+let lastPruneAt = 0;
+let pruneRunning = null;
+let writeSeq = 0;
+
+fs.mkdirSync(cacheDir, { recursive: true });
+
+function memGet(key) {
+  const entry = memCache.get(key);
+  if (!entry) return null;
+  memCache.delete(key);
+  memCache.set(key, entry);
+  return entry;
+}
+
+function memSet(key, value, bytes, at, ttl) {
+  const prev = memCache.get(key);
+  if (prev) {
+    memBytes -= prev.bytes;
+    memCache.delete(key);
+  }
+  if (bytes > MEM_BUDGET) return;
+  memCache.set(key, { value, bytes, at, ttl, nextRetry: 0 });
+  memBytes += bytes;
+  while (memBytes > MEM_BUDGET && memCache.size > 0) {
+    const oldestKey = memCache.keys().next().value;
+    const oldest = memCache.get(oldestKey);
+    memCache.delete(oldestKey);
+    memBytes -= oldest.bytes;
+  }
+}
+
+async function prune(bytesNeeded) {
+  if (pruneRunning) return pruneRunning;
+  pruneRunning = (async () => {
+    try {
+      const names = await fsp.readdir(cacheDir);
+      const files = [];
+      for (const name of names) {
+        if (!name.startsWith('itv-') || name.endsWith('.part')) continue;
+        const file = path.join(cacheDir, name);
+        try {
+          const stat = await fsp.lstat(file);
+          if (stat.isFile()) {
+            files.push({ name, file, size: stat.size, age: stat.mtimeMs });
+          }
+        } catch (_) { /* File disappeared concurrently. */ }
+      }
+      files.sort((a, b) => a.age - b.age);
+      diskFileSizes.clear();
+      let used = 0;
+      for (const item of files) {
+        diskFileSizes.set(item.name, item.size);
+        used += item.size;
+      }
+      let projected = used + (bytesNeeded || 0);
+      for (const item of files) {
+        if (projected <= budget) break;
+        // Never prune explicitly downloaded Offline Mushaf pages/images during ordinary cache cleanup.
+        if (item.name.startsWith('itv-image-') || item.name.startsWith('itv-page-v2-') || item.name.startsWith('itv-tafsir-')) continue;
+        try {
+          await fsp.unlink(item.file);
+          diskFileSizes.delete(item.name);
+          used -= item.size;
+          projected -= item.size;
+        } catch (_) {}
+      }
+      diskBytes = used;
+      lastPruneAt = Date.now();
+    } catch (err) {
+      console.warn('Cache prune:', err.message);
+    } finally {
+      pruneRunning = null;
+    }
+  })();
+  return pruneRunning;
+}
+
+prune(0);
+
+async function writeCacheFile(file, buf) {
+  const name = path.basename(file);
+  const oldSize = diskFileSizes.get(name) || 0;
+  const projected = diskBytes - oldSize + buf.length;
+  const now = Date.now();
+  if (projected > budget) {
+    await prune(buf.length);
+  } else if (now - lastPruneAt >= PRUNE_INTERVAL_MS && projected > budget * 0.9) {
+    prune(0);
+  }
+  const tmp = file + '.' + process.pid + '.' + (++writeSeq) + '.part';
+  try {
+    await fsp.writeFile(tmp, buf, { mode: 0o600 });
+    await fsp.rename(tmp, file);
+    const prevSize = diskFileSizes.get(name) || 0;
+    diskFileSizes.set(name, buf.length);
+    diskBytes = Math.max(0, diskBytes - prevSize + buf.length);
+  } catch (err) {
+    await fsp.unlink(tmp).catch(() => {});
+    throw err;
+  }
+}
+
+function queueDiskWrite(key, file, buf) {
+  const prev = diskWriteChains.get(key) || Promise.resolve();
+  const next = prev.then(() => writeCacheFile(file, buf)).catch(err => {
+    console.warn('Cache write:', err.message);
+  });
+  diskWriteChains.set(key, next);
+  next.then(() => {
+    if (diskWriteChains.get(key) === next) diskWriteChains.delete(key);
+  });
+}
+
+function refresh(key, ttl, loader, binary, file, fallback, noMem) {
+  if (pending.has(key)) return pending.get(key);
+  const work = (async () => {
+    let value;
+    try {
+      value = await loader();
+    } catch (err) {
+      if (fallback !== undefined) {
+        const cur = memCache.get(key);
+        if (cur && cur.value === fallback) cur.nextRetry = Date.now() + 30000;
+        return fallback;
+      }
+      throw err;
+    }
+    const buf = binary ? value : Buffer.from(JSON.stringify(value));
+    if (!noMem) memSet(key, value, buf.length, Date.now(), ttl);
+    if (buf.length <= budget) {
+      queueDiskWrite(key, file, buf);
+    }
+    return value;
+  })();
+  pending.set(key, work);
+  work.then(
+    () => pending.delete(key),
+    () => pending.delete(key)
+  );
+  return work;
+}
+
+// 2-tier cache: 6 MB RAM LRU in front of async disk cache, with Stale-While-Revalidate (SWR).
+async function cached(key, ttl, loader, binary, noMem) {
+  const file = path.join(cacheDir, 'itv-' + key);
+  const now = Date.now();
+
+  // 1. RAM hit (<1ms, zero disk I/O, zero JSON.parse)
+  if (!noMem) {
+    const hit = memGet(key);
+    if (hit) {
+      if (now - hit.at >= ttl && (!hit.nextRetry || now >= hit.nextRetry) && !pending.has(key)) {
+        refresh(key, ttl, loader, binary, file, hit.value, false).catch(() => {});
+      }
+      return hit.value;
+    }
+  }
+
+  // 2. Deduplicate concurrent cold fetches
+  if (pending.has(key)) return pending.get(key);
+
+  // 3. Non-blocking disk lookup
+  try {
+    const stat = await fsp.stat(file);
+    const raw = await fsp.readFile(file);
+    const stale = binary ? raw : JSON.parse(raw.toString());
+    if (!noMem) memSet(key, stale, raw.length, stat.mtimeMs, ttl);
+    if (Date.now() - stat.mtimeMs >= ttl && !pending.has(key)) {
+      refresh(key, ttl, loader, binary, file, stale, noMem).catch(() => {});
+    }
+    return stale;
+  } catch (_) { /* First use, eviction, or an interrupted older cache entry. */ }
+
+  // 4. True cold miss
+  if (pending.has(key)) return pending.get(key);
+  return refresh(key, ttl, loader, binary, file, undefined, noMem);
+}
+
+function download(address, accept, timeoutMs, redirects) {
+  return new Promise((resolve, reject) => {
+    const ms = timeoutMs || 14000;
+    const urlObj = typeof address === 'string' ? new URL(address) : address;
+    const isHttps = urlObj.protocol === 'https:';
+    const transport = isHttps ? https : http;
+    const agent = isHttps ? httpsAgent : httpAgent;
+    let settled = false;
+    let timer;
+    const finish = (err, val) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      if (err) reject(err);
+      else resolve(val);
+    };
+    const req = transport.get(urlObj, { agent, headers: { 'User-Agent': 'Mozilla/5.0', Accept: accept } }, res => {
+      if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location && (redirects || 0) < 4) {
+        res.resume();
+        const next = new URL(res.headers.location, urlObj);
+        if (next.protocol !== 'https:') return finish(new Error('Invalid redirect'));
+        clearTimeout(timer);
+        settled = true;
+        return download(next, accept, ms, (redirects || 0) + 1).then(resolve, reject);
+      }
+      if (res.statusCode !== 200) {
+        res.resume();
+        return finish(new Error('Upstream HTTP ' + res.statusCode));
+      }
+      const parts = [];
+      let size = 0;
+      res.on('data', chunk => {
+        size += chunk.length;
+        if (size > 6 * 1024 * 1024) {
+          req.destroy(new Error('Upstream response too large'));
+          return;
+        }
+        parts.push(chunk);
+      });
+      res.on('end', () => finish(null, Buffer.concat(parts)));
+      res.on('aborted', () => finish(new Error('Incomplete upstream response')));
+      res.on('error', err => finish(err));
+    });
+    timer = setTimeout(() => {
+      const err = new Error('Upstream timed out');
+      req.destroy(err);
+      finish(err);
+    }, ms);
+    req.on('close', () => clearTimeout(timer));
+    req.on('error', err => finish(err));
+  });
+}
+async function json(address, timeoutMs) {
+  return JSON.parse((await download(address, 'application/json', timeoutMs || 10000)).toString());
+}
+
+function condition(code, day) {
+  if (code === 0 || code === 1) return [code === 0 ? 'صافي' : 'صافي غالبًا', day ? 'sun' : 'moon'];
+  if (code === 2) return ['غائم جزئياً', day ? 'cloud-sun' : 'cloud'];
+  if (code === 3) return ['غائم', 'cloud'];
+  if ([45,48].includes(code)) return ['ضباب', 'fog'];
+  if ([51,53,55,56,57].includes(code)) return ['رذاذ', 'rain'];
+  if ([61,80].includes(code)) return ['أمطار خفيفة', 'rain'];
+  if ([63,66,67,81].includes(code)) return ['أمطار', 'rain'];
+  if ([65,82].includes(code)) return ['أمطار غزيرة', 'rain'];
+  if ([71,73,75,77,85,86].includes(code)) return ['ثلوج', 'cloud'];
+  if ([95,96,99].includes(code)) return ['عواصف رعدية', 'storm'];
+  return ['حالة غير معروفة', 'cloud'];
+}
+function fail(status, message) { throw Object.assign(new Error(message), { status }); }
+function coord(params, key, fallback, max) {
+  const raw = params.get(key);
+  const n = raw === null ? fallback : Number(raw);
+  if (raw !== null && !raw.trim() || !Number.isFinite(n) || Math.abs(n) > max) fail(400, 'Invalid ' + key);
+  return Number(n.toFixed(4));
+}
+function weather(params) {
+  const lat = coord(params, 'lat', 30.0444, 90);
+  const lng = coord(params, 'lng', 31.2357, 180);
+  return cached('weather-' + lat + '_' + lng, 1800000, async () => {
+    const result = await json('https://api.open-meteo.com/v1/forecast?latitude=' + lat + '&longitude=' + lng +
+      '&current=temperature_2m,weather_code,is_day&timezone=auto', 8000);
+    const c = result.current;
+    if (!c || !Number.isFinite(c.temperature_2m)) throw new Error('Missing weather observation');
+    const [conditionAr, icon] = condition(c.weather_code, c.is_day);
+    return {ok:true, tempC:c.temperature_2m, conditionAr, icon};
+  });
+}
+
+function decode(text) {
+  const entities = {amp:'&',quot:'"',apos:"'",lt:'<',gt:'>',nbsp:' '};
+  return text.replace(/&(#x[\da-f]+|#\d+|amp|quot|apos|lt|gt|nbsp);/gi, (all, name) => {
+    if (name[0] !== '#') return entities[name.toLowerCase()];
+    const hex = name[1].toLowerCase() === 'x';
+    const code = parseInt(name.slice(hex ? 2 : 1), hex ? 16 : 10);
+    return code <= 0x10ffff ? String.fromCodePoint(code) : '\ufffd';
+  });
+}
+function tag(xml, name) {
+  const m = xml.match(new RegExp('<' + name + '>([\\s\\S]*?)</' + name + '>'));
+  return m ? decode(m[1].trim()) : '';
+}
+function channelVideos(sheikh) {
+  return cached('feed-' + sheikh.channelId, 1200000, async () => {
+    const feed = (await download('https://www.youtube.com/feeds/videos.xml?channel_id=' + sheikh.channelId, 'application/atom+xml', 5500)).toString();
+    if (!feed.includes('<feed ')) throw new Error('Invalid YouTube feed');
+    return (feed.match(/<entry>[\s\S]*?<\/entry>/g) || []).map(entry => {
+      const id = tag(entry, 'yt:videoId');
+      return { id, title:tag(entry,'title'), channelId:sheikh.channelId, sheikhName:sheikh.name,
+        category:sheikh.specialty, published:tag(entry,'published'),
+        thumbnail:'https://i.ytimg.com/vi/' + id + '/hqdefault.jpg', url:'https://www.youtube.com/watch?v=' + id };
+    }).filter(v => /^[A-Za-z0-9_-]{11}$/.test(v.id) && v.title);
+  });
+}
+async function feed(params) {
+  const id = params.get('channelId');
+  const activeSheikhs = CustomCtrl.getActiveSheikhs();
+  const channels = id ? activeSheikhs.filter(s => s.channelId === id || s.legacyChannelId === id) : activeSheikhs;
+  if (!channels.length) fail(400, 'Unknown channel');
+  const limit = Number(params.get('limit') || 36);
+  if (!Number.isInteger(limit) || limit < 1) fail(400, 'Invalid limit');
+  const lists = new Array(channels.length).fill(null);
+  let nextCh = 0;
+  const runWorker = async () => {
+    while (nextCh < channels.length) {
+      const i = nextCh++;
+      lists[i] = await channelVideos(channels[i]).catch(() => null);
+    }
+  };
+  await Promise.all([runWorker(), runWorker(), runWorker()]);
+  if (lists.every(list => !list)) throw new Error('YouTube feeds unavailable');
+  let videos;
+  if (id) {
+    videos = [].concat.apply([], lists.filter(Boolean)).sort((a,b) => Date.parse(b.published) - Date.parse(a.published));
+  } else {
+    // Round-robin newest videos across all favorite Sheikhs so high-frequency channels do not drown out others
+    const sorted = lists.filter(l => Array.isArray(l) && l.length).map(l => l.slice().sort((a,b) => Date.parse(b.published) - Date.parse(a.published)));
+    videos = [];
+    const seen = new Set();
+    let idx = 0, added = true;
+    while (added && videos.length < 165) {
+      added = false;
+      for (const bucket of sorted) {
+        if (idx < bucket.length) {
+          const item = bucket[idx];
+          if (!seen.has(item.id)) { seen.add(item.id); videos.push(item); }
+          added = true;
+        }
+      }
+      idx++;
+    }
+  }
+  return {ok:true, videos:videos.slice(0, Math.min(165, limit))};
+}
+function polygons(coords) {
+  const shape = typeof coords === 'string' ? JSON.parse(coords) : coords;
+  function collect(node) {
+    if (!Array.isArray(node) || !node.length) return [];
+    if (node.every(p => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite))) {
+      return node.length >= 3 ? [node.map(p => p.join(',')).join(' ')] : [];
+    }
+    return [].concat.apply([], node.map(collect));
+  }
+  return collect(shape);
+}
+function normVerseText(s) {
+  return String(s || '').replace(/\s+/g, ' ').trim();
+}
+function stripDiacritics(s) {
+  return normVerseText(s).replace(/[\u064B-\u065F\u0670]/g, '');
+}
+function remoteImage(p) { return upstream + '/storage/mushaf_images/hafs/' + p + '.webp'; }
+function mushaf(p) {
+  return cached('page-v2-' + p, yearMs, async () => {
+    const [v,c] = await Promise.all([json(upstream+'/api/verses?page='+p, 12000), json(upstream+'/api/page/coordinates?page='+p, 12000)]);
+    if (!Array.isArray(v.data) || !v.data.length || !Array.isArray(c.data)) throw new Error('Incomplete page');
+    // On multi-surah pages, c.data may be ordered by verse_number rather than surah order.
+    // Match by verse_id when present, otherwise require both verse_number and normalized text equality,
+    // tracking used coordinate indices so two ayahs never claim the same polygon.
+    const used = new Set();
+    const coordMeta = c.data.map(item => ({
+      item,
+      verseId: item && item.verse_id != null ? Number(item.verse_id) : null,
+      verseNumber: item ? Number(item.verse_number) : NaN,
+      normText: item ? normVerseText(item.text) : '',
+      plainText: item ? stripDiacritics(item.text) : ''
+    }));
+    const claim = idx => {
+      if (idx < 0 || used.has(idx)) return null;
+      used.add(idx);
+      return coordMeta[idx].item;
+    };
+    const verses = v.data.map((row,i) => {
+      const verseId = Number(row.verse_id);
+      const ref = data.verseIdToSurahAyah(verseId);
+      if (!ref || ref.ayah !== Number(row.verse_number)) throw new Error('Invalid verse reference');
+      const normText = normVerseText(row.text);
+      const plainText = stripDiacritics(row.text);
+      let coords = null;
+      const byId = coordMeta.findIndex((m, idx) => !used.has(idx) && m.verseId !== null && m.verseId === verseId);
+      if (byId !== -1) coords = claim(byId);
+      if (!coords && i < coordMeta.length && !used.has(i) && coordMeta[i].verseNumber === ref.ayah && coordMeta[i].normText === normText) {
+        coords = claim(i);
+      }
+      if (!coords) {
+        const byExact = coordMeta.findIndex((m, idx) => !used.has(idx) && m.verseNumber === ref.ayah && m.normText === normText);
+        if (byExact !== -1) coords = claim(byExact);
+      }
+      if (!coords) {
+        const byPlain = coordMeta.findIndex((m, idx) => !used.has(idx) && m.verseNumber === ref.ayah && m.plainText === plainText);
+        if (byPlain !== -1) coords = claim(byPlain);
+      }
+      const shapes = coords ? polygons(coords.coords) : [];
+      return Object.assign({verseId, text:row.text, polygons:shapes, points:shapes[0] || ''}, ref);
+    });
+    return {ok:true, page:p, viewBox:{w:1447,h:2297}, imageUrl:'/api/mushaf/image/'+p, remoteImageUrl:remoteImage(p), verses};
+  });
+}
+function tafsir(s,a) {
+  if (!data.surahAyahToVerseId(s,a)) fail(400, 'Invalid ayah');
+  return cached('tafsir-' + s + '-' + a, week * 4, async () => {
+    const result = await json('https://api.quran.com/api/v4/tafsirs/16/by_ayah/' + s + ':' + a, 10000);
+    const text = decode(result.tafsir.text.replace(/<[^>]*>/g,' ')).replace(/\s+/g,' ').trim();
+    if (!text) throw new Error('Empty tafsir');
+    return {ok:true,surah:s,ayah:a,text,source:'التفسير الميسر'};
+  });
+}
+const TRANSLATIONS = {
+  en: { id: 20,  name: 'Saheeh International',  dir: 'ltr' },
+  fr: { id: 31,  name: 'Muhammad Hamidullah',   dir: 'ltr' },
+  tr: { id: 77,  name: 'Diyanet İşleri',        dir: 'ltr' },
+  ur: { id: 234, name: 'فتح محمد جالندھری',      dir: 'rtl' },
+  id: { id: 33,  name: 'Kemenag RI',            dir: 'ltr' },
+  bn: { id: 161, name: 'Taisirul Quran',        dir: 'ltr' },
+  ms: { id: 39,  name: 'Abdullah Basmeih',      dir: 'ltr' },
+  ru: { id: 45,  name: 'Эльмир Кулиев',         dir: 'ltr' },
+  de: { id: 27,  name: 'Bubenheim & Elyas',     dir: 'ltr' },
+  zh: { id: 56,  name: '马坚 · Ma Jian',         dir: 'ltr' },
+  es: { id: 83,  name: 'Sheikh Isa García',     dir: 'ltr' },
+  fa: { id: 135, name: 'ترجمه فارسی',           dir: 'rtl' },
+  hi: { id: 122, name: 'अज़ीज़ुल हक़ उमरी',       dir: 'ltr' },
+  sw: { id: 49,  name: 'Ali Muhsin Al-Barwani', dir: 'ltr' }
+};
+function translation(s, a, lang) {
+  if (!data.surahAyahToVerseId(s, a)) fail(400, 'Invalid ayah');
+  const code = String(lang || 'en').toLowerCase().slice(0, 2);
+  const spec = TRANSLATIONS[code] || TRANSLATIONS.en;
+  return cached('tr-' + code + '-' + s + '-' + a, week * 4, async () => {
+    const result = await json('https://api.quran.com/api/v4/verses/by_key/' + s + ':' + a + '?translations=' + spec.id, 10000);
+    const row = result && result.verse && Array.isArray(result.verse.translations) && result.verse.translations[0];
+    const raw = row && row.text ? row.text : '';
+    const text = decode(raw.replace(/<sup[^>]*>.*?<\/sup>/gi, '').replace(/<[^>]*>/g, ' ')).replace(/\s+/g, ' ').trim();
+    if (!text) throw new Error('Empty translation');
+    return { ok: true, surah: s, ayah: a, lang: code, dir: spec.dir, text, source: spec.name };
+  });
+}
+function screen(on) {
+  if (!hasLuna) return {ok:true, simulated:true};
+  const uri = 'luna://com.webos.service.tvpower/power/' + (on ? 'turnOnScreen' : 'turnOffScreen');
+  return new Promise((resolve,reject) => {
+    execFile(luna, ['-n','1',uri, on ? '{}' : '{"standbyMode":"active"}'], {timeout:5000}, (err,out) => {
+      if (err) return reject(err);
+      try {
+        if (JSON.parse(out).returnValue !== true) throw new Error('TV power service rejected request');
+        resolve({ok:true});
+      } catch (e) { reject(e); }
+    });
+  });
+}
+
+function readBody(req, maxBytes) {
+  const limit = Number.isFinite(maxBytes) && maxBytes > 0 ? maxBytes : 8192;
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let size = 0;
+    let done = false;
+    req.on('data', chunk => {
+      if (done) return;
+      size += chunk.length;
+      if (size > limit) {
+        done = true;
+        reject(Object.assign(new Error('Body too large'), { status: 413 }));
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on('end', () => {
+      if (done) return;
+      done = true;
+      const raw = Buffer.concat(chunks).toString('utf8').trim();
+      if (!raw) return resolve({});
+      try {
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed !== 'object') {
+          return reject(Object.assign(new Error('Invalid JSON body'), { status: 400 }));
+        }
+        resolve(parsed);
+      } catch (_) {
+        reject(Object.assign(new Error('Invalid JSON body'), { status: 400 }));
+      }
+    });
+    req.on('error', err => {
+      if (done) return;
+      done = true;
+      reject(err);
+    });
+  });
+}
+
+function delay(ms) {
+  return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+function lunaCall(uri, payload) {
+  return new Promise((resolve, reject) => {
+    execFile(luna, ['-n', '1', uri, JSON.stringify(payload || {})], { timeout: 4000 }, (err, out) => {
+      if (err) return reject(err);
+      try {
+        resolve(JSON.parse(String(out || '').trim() || '{}'));
+      } catch (_) {
+        resolve({ raw: String(out || '') });
+      }
+    });
+  });
+}
+
+function createJsonStreamParser(onMessage) {
+  let buf = '';
+  let depth = 0;
+  let start = -1;
+  let inStr = false;
+  let escaped = false;
+  return function push(chunk) {
+    const text = typeof chunk === 'string' ? chunk : chunk.toString('utf8');
+    const offset = buf.length;
+    buf += text;
+    for (let i = offset; i < buf.length; i++) {
+      const ch = buf[i];
+      if (inStr) {
+        if (escaped) escaped = false;
+        else if (ch === '\\') escaped = true;
+        else if (ch === '"') inStr = false;
+        continue;
+      }
+      if (ch === '"') { inStr = true; continue; }
+      if (ch === '{') {
+        if (depth === 0) start = i;
+        depth++;
+      } else if (ch === '}') {
+        if (depth > 0) {
+          depth--;
+          if (depth === 0 && start !== -1) {
+            const slice = buf.slice(start, i + 1);
+            start = -1;
+            try { onMessage(JSON.parse(slice)); } catch (_) {}
+          }
+        }
+      }
+    }
+    if (depth === 0) {
+      buf = '';
+      start = -1;
+    } else if (start > 0) {
+      buf = buf.slice(start);
+      start = 0;
+    }
+    if (buf.length > 128 * 1024) {
+      buf = ''; depth = 0; start = -1; inStr = false; escaped = false;
+    }
+  };
+}
+
+// Shared persistent foreground-app subscription (replaces 14,400/night luna-send forks with 1).
+const FG_URI = 'luna://com.webos.applicationManager/getForegroundAppInfo';
+const FgApp = (() => {
+  const VERIFY_MS = 60000;
+  let proc = null, appId = null, freshMs = 0, restartTimer = null, stopped = false;
+  function start() {
+    if (!hasLuna || proc || stopped) return;
+    const child = spawn(luna, ['-i', FG_URI, JSON.stringify({ subscribe: true })],
+      { stdio: ['ignore', 'pipe', 'ignore'] });
+    proc = child;
+    const parse = createJsonStreamParser(msg => {
+      if (proc !== child || !msg || msg.returnValue === false || typeof msg.appId !== 'string') return;
+      appId = msg.appId;
+      freshMs = Date.now();
+    });
+    if (child.stdout) child.stdout.on('data', parse);
+    const gone = () => {
+      if (proc !== child) return;
+      proc = null;
+      appId = null;
+      if (stopped || restartTimer) return;
+      restartTimer = setTimeout(() => { restartTimer = null; start(); }, 5000);
+      if (restartTimer.unref) restartTimer.unref();
+    };
+    child.on('error', gone);
+    child.on('exit', gone);
+  }
+  function get() {
+    if (proc && appId !== null && Date.now() - freshMs < VERIFY_MS) return Promise.resolve({ appId });
+    return lunaCall(FG_URI, {}).then(res => {
+      if (proc && appId !== null && res && typeof res.appId === 'string') {
+        if (res.appId === appId) freshMs = Date.now();
+        else { try { proc.kill('SIGTERM'); } catch (_) {} }
+      }
+      return res;
+    });
+  }
+  function shutdown() {
+    stopped = true;
+    if (restartTimer) { clearTimeout(restartTimer); restartTimer = null; }
+    if (proc) { try { proc.kill('SIGTERM'); } catch (_) {} }
+  }
+  return { start, get, shutdown };
+})();
+
+// Native TV PCM audio controller using PulseAudio (pcm_output -> ALSA hw:0,6 -> TV speaker).
+// Bypasses LG webOS 25 com.webos.app.home audiooutputd routing lock where umediaserver decodes
+// MP3s with sourceSinkInfo: [] (silent). Active only on LG TV where curl+mpg123+paplay exist.
+const hasPcmAudio = hasLuna &&
+  fs.existsSync('/usr/bin/curl') &&
+  fs.existsSync('/usr/bin/mpg123') &&
+  fs.existsSync('/usr/bin/paplay');
+
+const TvMedia = (() => {
+  const PREFETCH_MAX_BYTES = 2 * 1024 * 1024;
+  const sseClients = new Set();
+  const prefetch = { url: '', buf: null, promise: null };
+  const cur = {
+    runId: 0,
+    token: 0,
+    rev: 0,
+    urls: [],
+    idx: 0,
+    url: '',
+    nextUrl: '',
+    isLive: false,
+    curlProc: null,
+    mpgProc: null,
+    paProc: null,
+    playing: false,
+    paused: false,
+    loading: false,
+    ended: false,
+    error: null,
+    stallTimer: null,
+    fgTimer: null,
+    fgMissCount: 0
+  };
+  const FG_WHITELIST = new Set(['com.webos.app.home', 'com.webos.app.screensaver', 'com.webos.app.notificationcenter', '']);
+
+  const pingTimer = setInterval(() => {
+    if (!sseClients.size) return;
+    for (const client of Array.from(sseClients)) {
+      try {
+        client.write(': ping\n\n');
+      } catch (_) {
+        sseClients.delete(client);
+      }
+    }
+  }, 25000);
+  if (pingTimer.unref) pingTimer.unref();
+
+  function logAudio(msg) {
+    if (process.env.ITV_DEBUG || /error|fail|stop/i.test(msg)) console.log('[audio] ' + msg);
+  }
+
+  function emitAudio(eventObj) {
+    if (!sseClients.size) return;
+    const line = 'data: ' + JSON.stringify(eventObj) + '\n\n';
+    for (const client of Array.from(sseClients)) {
+      try {
+        client.write(line);
+      } catch (_) {
+        sseClients.delete(client);
+      }
+    }
+  }
+
+  function killProc(proc, force) {
+    if (!proc) return;
+    try { proc.kill('SIGCONT'); } catch (_) {}
+    try { proc.kill(force ? 'SIGKILL' : 'SIGTERM'); } catch (_) {}
+    if (!force) {
+      const ref = proc;
+      const t = setTimeout(() => {
+        if (ref.exitCode === null && ref.signalCode === null) {
+          try { ref.kill('SIGKILL'); } catch (_) {}
+        }
+      }, 350);
+      if (t.unref) t.unref();
+    }
+  }
+
+  function stopFgWatch() {
+    if (cur.fgTimer) { clearInterval(cur.fgTimer); cur.fgTimer = null; }
+    cur.fgMissCount = 0;
+  }
+
+  function startFgWatch() {
+    if (cur.fgTimer || !hasLuna) return;
+    let checking = false;
+    cur.fgMissCount = 0;
+    cur.fgTimer = setInterval(() => {
+      if (checking) return;
+      if (!cur.playing && !cur.loading && !cur.paused) {
+        stopFgWatch();
+        return;
+      }
+      checking = true;
+      const watchRunId = cur.runId;
+      FgApp.get()
+        .then(res => {
+          checking = false;
+          if (cur.runId !== watchRunId) return;
+          const appId = res && typeof res.appId === 'string' ? res.appId : '';
+          if (FG_WHITELIST.has(appId)) {
+            cur.fgMissCount = 0;
+            return;
+          }
+          if (cur.playing || cur.loading || cur.paused) {
+            cur.fgMissCount++;
+            if (cur.fgMissCount >= 2) {
+              cur.fgMissCount = 0;
+              logAudio('auto-stop: foreground switched to ' + appId);
+              handleStop();
+            }
+          }
+        })
+        .catch(() => { checking = false; });
+    }, 2000);
+    if (cur.fgTimer.unref) cur.fgTimer.unref();
+  }
+
+  function teardownMedia(force) {
+    if (cur.stallTimer) { clearTimeout(cur.stallTimer); cur.stallTimer = null; }
+    stopFgWatch();
+    const prevPa = cur.paProc;
+    const prevMpg = cur.mpgProc;
+    const prevCurl = cur.curlProc;
+    cur.paProc = null;
+    cur.mpgProc = null;
+    cur.curlProc = null;
+    if (prevCurl && prevCurl.stdout) { try { prevCurl.stdout.destroy(); } catch (_) {} }
+    if (prevMpg && prevMpg.stdin) { try { prevMpg.stdin.destroy(); } catch (_) {} }
+    if (prevMpg && prevMpg.stdout) { try { prevMpg.stdout.destroy(); } catch (_) {} }
+    if (prevPa && prevPa.stdin) { try { prevPa.stdin.destroy(); } catch (_) {} }
+    killProc(prevPa, force);
+    killProc(prevMpg, force);
+    killProc(prevCurl, force);
+  }
+
+  function validUrl(raw) {
+    if (typeof raw !== 'string') return '';
+    const trimmed = raw.trim();
+    if (!trimmed) return '';
+    try {
+      const parsed = new URL(trimmed);
+      if (parsed.protocol === 'http:' || parsed.protocol === 'https:') return trimmed;
+    } catch (_) {}
+    return '';
+  }
+
+  function validUrls(body) {
+    const raw = Array.isArray(body.urls) ? body.urls : (typeof body.url === 'string' ? [body.url] : []);
+    const out = [];
+    for (const item of raw) {
+      const clean = validUrl(item);
+      if (clean && out.indexOf(clean) === -1) out.push(clean);
+    }
+    return out;
+  }
+
+  function triggerPrefetch(targetUrl) {
+    if (!targetUrl) return;
+    if (prefetch.url === targetUrl && (prefetch.buf || prefetch.promise)) return;
+    prefetch.url = targetUrl;
+    prefetch.buf = null;
+    const work = download(targetUrl, 'audio/mpeg', 12000)
+      .then(buf => {
+        if (prefetch.url !== targetUrl) return;
+        prefetch.promise = null;
+        if (Buffer.isBuffer(buf) && buf.length > 0 && buf.length <= PREFETCH_MAX_BYTES) {
+          prefetch.buf = buf;
+        }
+      })
+      .catch(() => {
+        if (prefetch.url === targetUrl) {
+          prefetch.promise = null;
+          prefetch.buf = null;
+        }
+      });
+    prefetch.promise = work;
+  }
+
+  function currentStateEvent() {
+    if (!(cur.token > 0)) return null;
+    if (cur.playing) return { type: 'playing', token: cur.token, url: cur.url, rev: cur.rev };
+    if (cur.paused) return { type: 'paused', token: cur.token, url: cur.url, rev: cur.rev };
+    if (cur.ended) return { type: 'ended', token: cur.token, url: cur.url, rev: cur.rev };
+    if (cur.error) return { type: 'error', token: cur.token, url: cur.url, error: cur.error, rev: cur.rev };
+    return null;
+  }
+
+  function loadCurrent(runId, token) {
+    if (cur.runId !== runId) return;
+    const url = cur.urls[cur.idx];
+    if (!url) return;
+    const prefetchedBuf = (!cur.isLive && prefetch.url === url && Buffer.isBuffer(prefetch.buf)) ? prefetch.buf : null;
+    cur.url = url;
+    cur.playing = false;
+    cur.paused = false;
+    cur.loading = true;
+    cur.ended = false;
+    cur.error = null;
+    logAudio('play token=' + token + ' live=' + cur.isLive + (prefetchedBuf ? ' prefetched=1' : '') + ' url=' + url);
+
+    let attemptDone = false;
+    let sawPcm = false;
+    let curlFailed = false;
+    let mpgFailed = false;
+    let curlExitCode = prefetchedBuf ? 0 : null;
+    let mpgExitCode = null;
+
+    const failAttempt = (reason) => {
+      if (attemptDone || cur.runId !== runId || cur.ended) return;
+      attemptDone = true;
+      if (cur.stallTimer) { clearTimeout(cur.stallTimer); cur.stallTimer = null; }
+      logAudio('error token=' + token + ' url=' + url + ' reason=' + reason);
+      teardownMedia(false);
+      if (cur.idx + 1 < cur.urls.length) {
+        cur.idx++;
+        cur.url = cur.urls[cur.idx];
+        cur.playing = false;
+        cur.paused = false;
+        cur.loading = true;
+        cur.error = null;
+        setTimeout(() => {
+          if (cur.runId === runId) loadCurrent(runId, token);
+        }, 80);
+        return;
+      }
+      cur.playing = false;
+      cur.paused = false;
+      cur.loading = false;
+      cur.error = String(reason || 'Audio playback failed');
+      emitAudio({ type: 'error', token, url, error: cur.error, rev: ++cur.rev });
+    };
+
+    const stallMs = cur.isLive ? 18000 : 12000;
+    cur.stallTimer = setTimeout(() => {
+      cur.stallTimer = null;
+      if (cur.runId !== runId || !cur.loading || cur.playing) return;
+      failAttempt('Audio stream timed out');
+    }, stallMs);
+
+    let curlProc = null;
+    if (!prefetchedBuf) {
+      const curlArgs = [
+        '-fsSL',
+        '--connect-timeout', '8',
+        '--speed-limit', '100',
+        '--speed-time', '15',
+        '-A', 'IslamicTV/2.0',
+        url
+      ];
+      curlProc = spawn('/usr/bin/curl', curlArgs, { stdio: ['ignore', 'pipe', 'pipe'] });
+    }
+    const mpgProc = spawn('/usr/bin/mpg123', ['-q', '-s', '--stereo', '-r', '44100', '-e', 's16', '-'], {
+      stdio: ['pipe', 'pipe', 'pipe']
+    });
+    const paProc = spawn('/usr/bin/paplay', [
+      '--raw', '--rate=44100', '--channels=2', '--format=s16le',
+      '--device=pcm_output', '--property=media.role=music', '--stream-name=IslamicTV'
+    ], { stdio: ['pipe', 'ignore', 'pipe'] });
+
+    cur.curlProc = curlProc;
+    cur.mpgProc = mpgProc;
+    cur.paProc = paProc;
+    startFgWatch();
+
+    let curlErr = '';
+    let mpgErr = '';
+    let paErr = '';
+    if (curlProc) curlProc.stderr.on('data', d => { if (curlErr.length < 240) curlErr += d.toString('utf8'); });
+    mpgProc.stderr.on('data', d => { if (mpgErr.length < 240) mpgErr += d.toString('utf8'); });
+    paProc.stderr.on('data', d => { if (paErr.length < 240) paErr += d.toString('utf8'); });
+
+    mpgProc.stdin.on('error', () => {});
+    paProc.stdin.on('error', () => {});
+    if (prefetchedBuf) {
+      mpgProc.stdin.end(prefetchedBuf);
+    } else {
+      curlProc.stdout.pipe(mpgProc.stdin);
+    }
+
+    mpgProc.stdout.on('data', chunk => {
+      if (cur.runId !== runId || cur.paProc !== paProc || attemptDone) return;
+      if (!sawPcm && chunk && chunk.length > 0) {
+        sawPcm = true;
+        if (cur.stallTimer) { clearTimeout(cur.stallTimer); cur.stallTimer = null; }
+        cur.playing = true;
+        cur.loading = false;
+        cur.paused = false;
+        cur.error = null;
+        logAudio('playing token=' + token + ' url=' + url);
+        emitAudio({ type: 'playing', token, url, rev: ++cur.rev });
+        if (cur.nextUrl && !cur.isLive) triggerPrefetch(cur.nextUrl);
+      }
+      if (paProc.stdin && !paProc.stdin.destroyed && paProc.stdin.writable) {
+        const ok = paProc.stdin.write(chunk);
+        if (!ok) {
+          mpgProc.stdout.pause();
+          paProc.stdin.once('drain', () => {
+            if (cur.runId === runId && cur.mpgProc === mpgProc && !cur.paused) {
+              mpgProc.stdout.resume();
+            }
+          });
+        }
+      }
+    });
+
+    mpgProc.stdout.on('end', () => {
+      if (cur.runId !== runId || cur.paProc !== paProc) return;
+      if (paProc.stdin && !paProc.stdin.destroyed) {
+        try { paProc.stdin.end(); } catch (_) {}
+      }
+    });
+
+    if (curlProc) {
+      curlProc.on('error', err => {
+        if (cur.runId === runId) failAttempt('curl error: ' + (err && err.message));
+      });
+    }
+    mpgProc.on('error', err => {
+      if (cur.runId === runId) failAttempt('mpg123 error: ' + (err && err.message));
+    });
+    paProc.on('error', err => {
+      if (cur.runId === runId) failAttempt('paplay error: ' + (err && err.message));
+    });
+
+    if (curlProc) {
+      curlProc.on('exit', (code, signal) => {
+        if (cur.runId !== runId || cur.curlProc !== curlProc || attemptDone) return;
+        curlExitCode = code;
+        if (code !== 0 || signal) {
+          curlFailed = true;
+          if (!sawPcm) failAttempt(curlErr.trim() || ('curl exited ' + (code != null ? code : signal)));
+        }
+      });
+    }
+
+    mpgProc.on('exit', (code, signal) => {
+      if (cur.runId !== runId || cur.mpgProc !== mpgProc || attemptDone) return;
+      mpgExitCode = code;
+      if (code !== 0 || signal) {
+        mpgFailed = true;
+        if (!sawPcm) failAttempt(mpgErr.trim() || ('mpg123 exited ' + (code != null ? code : signal)));
+      }
+    });
+
+    paProc.on('exit', (code, signal) => {
+      if (cur.runId !== runId || cur.paProc !== paProc || attemptDone) return;
+      const finalizePaExit = () => {
+        if (cur.runId !== runId || cur.paProc !== paProc || attemptDone) return;
+        const curlBad = curlFailed || (curlProc && curlExitCode !== null && curlExitCode !== 0);
+        const mpgBad = mpgFailed || (mpgExitCode !== null && mpgExitCode !== 0);
+        if (!sawPcm || code !== 0 || signal || curlBad || mpgBad) {
+          failAttempt(
+            paErr.trim() ||
+            curlErr.trim() ||
+            mpgErr.trim() ||
+            (curlBad ? ('curl exited ' + curlExitCode) :
+             mpgBad ? ('mpg123 exited ' + mpgExitCode) :
+             ('paplay exited ' + (code != null ? code : signal)))
+          );
+          return;
+        }
+        attemptDone = true;
+        cur.ended = true;
+        cur.playing = false;
+        cur.loading = false;
+        cur.paused = false;
+        teardownMedia(false);
+        logAudio('ended token=' + token + ' url=' + url);
+        emitAudio({ type: 'ended', token, url, rev: ++cur.rev });
+      };
+      if (code === 0 && !signal && ((curlProc && curlExitCode === null) || mpgExitCode === null)) {
+        const settleTimer = setTimeout(finalizePaExit, 60);
+        if (settleTimer.unref) settleTimer.unref();
+      } else {
+        finalizePaExit();
+      }
+    });
+  }
+
+  function playNative(urls, token, isLive, nextUrl) {
+    const runId = ++cur.runId;
+    teardownMedia(false);
+    cur.fgMissCount = 0;
+    cur.token = token;
+    cur.urls = urls;
+    cur.idx = 0;
+    cur.url = urls[0];
+    cur.nextUrl = isLive ? '' : (nextUrl || '');
+    cur.isLive = !!isLive;
+    cur.playing = false;
+    cur.paused = false;
+    cur.loading = true;
+    cur.ended = false;
+    cur.error = null;
+    loadCurrent(runId, token);
+  }
+
+  function isBlockedText(v) {
+    return BLOCKED_AUDIO_RE.test(String(v || ''));
+  }
+
+  function handlePlay(body) {
+    if (!hasPcmAudio) return { ok: false, useBrowserAudio: true };
+    const urls = validUrls(body || {});
+    if (!urls.length) fail(400, 'Invalid audio URL');
+    if (urls.some(isBlockedText)) fail(403, 'Blocked audio source');
+    const rawTok = body && body.token;
+    const token = Number.isFinite(Number(rawTok)) ? Number(rawTok) : (cur.token + 1);
+    const rawNext = validUrl(body && body.nextUrl);
+    const nextUrl = rawNext && !isBlockedText(rawNext) ? rawNext : null;
+    playNative(urls, token, !!(body && body.live), nextUrl);
+    return { ok: true, token };
+  }
+
+  async function handlePause() {
+    if (!hasPcmAudio) return { ok: false, useBrowserAudio: true };
+    if (cur.playing && cur.mpgProc && !cur.paused) {
+      if (cur.stallTimer) { clearTimeout(cur.stallTimer); cur.stallTimer = null; }
+      try { if (cur.mpgProc.stdout) cur.mpgProc.stdout.pause(); } catch (_) {}
+      try { if (cur.curlProc) cur.curlProc.kill('SIGSTOP'); } catch (_) {}
+      try { cur.mpgProc.kill('SIGSTOP'); } catch (_) {}
+      cur.playing = false;
+      cur.loading = false;
+      cur.paused = true;
+      logAudio('paused token=' + cur.token);
+      emitAudio({ type: 'paused', token: cur.token, url: cur.url, rev: ++cur.rev });
+    }
+    return { ok: true };
+  }
+
+  async function handleResume() {
+    if (!hasPcmAudio) return { ok: false, useBrowserAudio: true };
+    if (!cur.paused || !cur.mpgProc || !cur.paProc) {
+      if (cur.playing && cur.mpgProc && cur.paProc) return { ok: true, token: cur.token };
+      return { ok: false, error: 'No active media' };
+    }
+    cur.paused = false;
+    cur.playing = true;
+    cur.loading = false;
+    cur.error = null;
+    try { if (cur.curlProc) cur.curlProc.kill('SIGCONT'); } catch (_) {}
+    try { cur.mpgProc.kill('SIGCONT'); } catch (_) {}
+    try { if (cur.mpgProc.stdout) cur.mpgProc.stdout.resume(); } catch (_) {}
+    logAudio('resumed token=' + cur.token);
+    emitAudio({ type: 'playing', token: cur.token, url: cur.url, rev: ++cur.rev });
+    return { ok: true, token: cur.token };
+  }
+
+  function handleStop() {
+    if (!hasPcmAudio) return { ok: false, useBrowserAudio: true };
+    const hadActive = cur.playing || cur.loading || cur.paused || !!cur.paProc;
+    cur.runId++;
+    const stoppedToken = cur.token;
+    cur.token++;
+    teardownMedia(false);
+    cur.urls = [];
+    cur.idx = 0;
+    cur.url = '';
+    cur.nextUrl = '';
+    cur.isLive = false;
+    cur.playing = false;
+    cur.paused = false;
+    cur.loading = false;
+    cur.ended = false;
+    cur.error = null;
+    if (hadActive) logAudio('stopped token=' + stoppedToken);
+    emitAudio({ type: 'stopped', token: stoppedToken, rev: ++cur.rev });
+    return { ok: true };
+  }
+
+  function status() {
+    return {
+      ok: true,
+      tv: hasPcmAudio,
+      backend: hasPcmAudio ? 'pulse-pcm' : 'browser',
+      state: {
+        token: cur.token,
+        rev: cur.rev,
+        url: cur.url,
+        playing: cur.playing,
+        paused: cur.paused,
+        loading: cur.loading,
+        ended: cur.ended,
+        error: cur.error
+      }
+    };
+  }
+
+  function handleEvents(req, res) {
+    res.writeHead(200, {
+      'Content-Type': 'text/event-stream; charset=utf-8',
+      'Cache-Control': 'no-cache, no-transform',
+      'Connection': 'keep-alive',
+      'Access-Control-Allow-Origin': '*'
+    });
+    res.write(': connected\n\n');
+    const snap = currentStateEvent();
+    if (snap) {
+      try { res.write('data: ' + JSON.stringify(snap) + '\n\n'); } catch (_) {}
+    }
+    try {
+      const dm = DisplayCtrl.getStatus();
+      res.write('data: ' + JSON.stringify({ type: 'display-mode', step: dm.step, surface: dm.surface }) + '\n\n');
+    } catch (_) {}
+    try {
+      const sl = SleepCtrl.status();
+      if (sl && sl.remainingSec > 0) {
+        res.write('data: ' + JSON.stringify({ type: 'sleep-update', minutes: sl.minutes, remainingSec: sl.remainingSec, endsAt: sl.endsAt }) + '\n\n');
+      }
+    } catch (_) {}
+    const settingsEvent = RemoteCtrl.pendingEvent();
+    if (settingsEvent) res.write('data: ' + JSON.stringify(settingsEvent) + '\n\n');
+    sseClients.add(res);
+    const cleanup = () => { sseClients.delete(res); };
+    req.on('close', cleanup);
+    res.on('close', cleanup);
+    res.on('error', cleanup);
+  }
+
+  function shutdown() {
+    clearInterval(pingTimer);
+    cur.runId++;
+    prefetch.url = '';
+    prefetch.buf = null;
+    prefetch.promise = null;
+    teardownMedia(true);
+    for (const client of Array.from(sseClients)) {
+      try { client.end(); } catch (_) {}
+    }
+    sseClients.clear();
+  }
+
+  function playBuffer(buf, label) {
+    if (!hasPcmAudio) return { ok: true, simulated: true, label };
+    if (!Buffer.isBuffer(buf) || buf.length < 128) fail(400, 'Invalid audio buffer');
+    if (cur.token > 0 && (cur.playing || cur.loading || cur.paused)) {
+      emitAudio({ type: 'stopped', token: cur.token, url: cur.url, rev: ++cur.rev });
+    }
+    const runId = ++cur.runId;
+    const token = Math.floor(Date.now() % 100000000);
+    teardownMedia(true);
+    cur.token = token;
+    cur.urls = ['offline://' + (label || 'adhan')];
+    cur.idx = 0;
+    cur.isLive = false;
+    cur.url = cur.urls[0];
+    prefetch.url = cur.url;
+    prefetch.buf = buf;
+    prefetch.promise = null;
+    loadCurrent(runId, token);
+    return { ok: true, token, offline: true };
+  }
+
+  return { clientCount: () => sseClients.size, handlePlay, handlePause, handleResume, handleStop, playBuffer, status, handleEvents, emitEvent: emitAudio, shutdown };
+})();
+
+// LG webOS 25 Screensaver Manager (Neon + Fable fix):
+// tvpowerd rejects luna-send responseScreenSaverRequest NACKs because register (-i) and
+// reply (-n 1) use separate LS2 bus connections. Instead, use tvpowerd's built-in LCD
+// setting (general.screenSaverEnabled="off"), backing up the original value for uninstall.
+const ScreenSaverVeto = (() => {
+  let active = false;
+  let origPath = path.join(cacheDir, 'screensaver-orig.json');
+  if (process.platform !== 'win32') {
+    try {
+      fs.mkdirSync('/var/lib/islamic-tv', { recursive: true });
+      origPath = '/var/lib/islamic-tv/screensaver-orig.json';
+    } catch (_) {}
+  }
+
+  async function applyOff() {
+    if (!hasLuna) return;
+    try {
+      if (!fs.existsSync(origPath)) {
+        const cur = await lunaCall('luna://com.webos.settingsservice/getSystemSettings', {
+          category: 'general',
+          keys: ['screenSaverEnabled']
+        }).catch(() => null);
+        const prev = cur && cur.settings && cur.settings.screenSaverEnabled ? String(cur.settings.screenSaverEnabled) : 'on';
+        try {
+          fs.writeFileSync(origPath, JSON.stringify({ screenSaverEnabled: prev, savedAt: Date.now() }), { mode: 0o600 });
+        } catch (_) {}
+      }
+      const res = await lunaCall('luna://com.webos.settingsservice/setSystemSettings', {
+        category: 'general',
+        settings: { screenSaverEnabled: 'off' }
+      });
+      console.log('[saver] general.screenSaverEnabled=off returnValue=' + !!(res && res.returnValue));
+    } catch (err) {
+      console.warn('[saver] failed to set screenSaverEnabled=off:', err && err.message || err);
+    }
+  }
+
+  function enable() {
+    active = true;
+    applyOff();
+  }
+
+  // Do NOT restore "on" during normal companion shutdown/restart so LG's stock saver
+  // doesn't return when companion reloads. Restore only on explicit uninstall.
+  function disable() {
+    active = false;
+  }
+
+  async function restore() {
+    active = false;
+    if (!hasLuna) return;
+    let prev = 'on';
+    try {
+      const saved = JSON.parse(fs.readFileSync(origPath, 'utf8'));
+      if (saved && saved.screenSaverEnabled) prev = String(saved.screenSaverEnabled);
+    } catch (_) {}
+    await lunaCall('luna://com.webos.settingsservice/setSystemSettings', {
+      category: 'general',
+      settings: { screenSaverEnabled: prev }
+    }).catch(() => {});
+  }
+
+  return { enable, disable, restore, isActive: () => active };
+})();
+
+// Universal 3-State Display Controller (0=normal, 1=dim, 2=screen off).
+const DisplayCtrl = (() => {
+  let journalPath = path.join(cacheDir, 'display-journal.json');
+  if (hasLuna) {
+    try {
+      fs.mkdirSync('/var/lib/islamic-tv', { recursive: true });
+      journalPath = '/var/lib/islamic-tv/display-journal.json';
+    } catch (_) {
+      journalPath = path.join(cacheDir, 'display-journal.json');
+    }
+  }
+
+  const state = {
+    step: 0,
+    surface: 'home',
+    powerState: 'Active',
+    lastWakeMs: 0,
+    dimSinceMs: 0
+  };
+  let queue = Promise.resolve();
+  let powerProc = null;
+  let gapTimer = null;
+  let bootTimer = null;
+
+  function enqueue(fn) {
+    const p = queue.then(fn, fn);
+    queue = p.catch(() => {});
+    return p;
+  }
+
+  async function readBacklight() {
+    if (!hasLuna) return { value: 80, dimension: null, simulated: true };
+    const r = await lunaCall('luna://com.webos.service.settings/getSystemSettings', {
+      category: 'picture',
+      keys: ['backlight']
+    });
+    const raw = r && r.settings && r.settings.backlight;
+    const val = Number(raw);
+    return {
+      value: Number.isFinite(val) ? val : NaN,
+      dimension: (r && r.dimension) || null
+    };
+  }
+
+  async function writeBacklight(val, dimension) {
+    if (!hasLuna) return { ok: true, simulated: true };
+    const payload = Object.assign(
+      { category: 'picture', settings: { backlight: String(val) } },
+      dimension ? { dimension } : {}
+    );
+    return lunaCall('luna://com.webos.service.settings/setSystemSettings', payload);
+  }
+
+  async function saveJournalIfNeeded(info) {
+    if (!info || !Number.isFinite(info.value) || info.value <= 12) return false;
+    if (fs.existsSync(journalPath)) return false;
+    const payload = JSON.stringify({
+      value: info.value,
+      dimension: info.dimension || null,
+      savedAt: Date.now()
+    });
+    const tmp = journalPath + '.' + process.pid + '.tmp';
+    try {
+      await fsp.writeFile(tmp, payload, { mode: 0o600 });
+      await fsp.rename(tmp, journalPath);
+      console.log('[display] journaled backlight=' + info.value);
+      return true;
+    } catch (err) {
+      await fsp.unlink(tmp).catch(() => {});
+      console.warn('[display] journal save failed:', err.message);
+      return false;
+    }
+  }
+
+  async function restoreFromJournal() {
+    if (!fs.existsSync(journalPath)) return false;
+    try {
+      const raw = await fsp.readFile(journalPath, 'utf8');
+      const j = JSON.parse(raw);
+      if (j && Number.isFinite(Number(j.value))) {
+        await writeBacklight(Number(j.value), j.dimension || null).catch(err => {
+          console.warn('[display] restore backlight failed:', err.message);
+        });
+        console.log('[display] restored backlight=' + j.value + ' from journal');
+      }
+    } catch (err) {
+      console.warn('[display] journal read failed:', err.message);
+    }
+    await fsp.unlink(journalPath).catch(() => {});
+    return true;
+  }
+
+  function getStatus() {
+    return {
+      ok: true,
+      step: state.step,
+      surface: state.surface,
+      powerState: state.powerState,
+      lastWakeMs: state.lastWakeMs,
+      dimSinceMs: state.dimSinceMs
+    };
+  }
+
+  function setStep(targetStep, opts) {
+    const target = Number(targetStep);
+    if (target !== 0 && target !== 1 && target !== 2) {
+      return Promise.reject(Object.assign(new Error('Invalid display step'), { status: 400 }));
+    }
+    if (!(opts && opts.internal)) PowerSaverCtrl.markActivity();
+    return enqueue(async () => {
+      if (target === 1) {
+        let appId = '';
+        if (hasLuna) {
+          try {
+            const fg = await FgApp.get();
+            appId = fg && typeof fg.appId === 'string' ? fg.appId : '';
+          } catch (_) {}
+        }
+        const isHome = !appId || appId === 'com.webos.app.home' || appId === 'com.webos.app.screensaver';
+        const nightBl = PowerSaverCtrl.resolveNightBacklight();
+        const extBl = Math.min(5, nightBl || 5);
+        try {
+          const info = await readBacklight();
+          await saveJournalIfNeeded(info);
+          if (hasLuna) await writeBacklight(isHome ? nightBl : extBl, info.dimension);
+        } catch (err) {
+          console.warn('[display] dim backlight:', err.message);
+        }
+        if (isHome) {
+          ScreenSaverVeto.enable();
+          state.step = 1;
+          state.surface = 'home';
+          state.dimSinceMs = Date.now();
+          TvMedia.emitEvent({ type: 'display-mode', step: 1, surface: 'home' });
+        } else {
+          state.step = 1;
+          state.surface = 'external';
+          state.dimSinceMs = Date.now();
+          TvMedia.emitEvent({ type: 'display-mode', step: 1, surface: 'external' });
+          if (hasLuna) {
+            lunaCall('luna://com.webos.notification/createToast', {
+              message: 'الوضع الليلي الهادئ — اضغط Apps مرة أخرى لإطفاء الشاشة'
+            }).catch(() => {});
+          }
+        }
+        console.log('[display] step=1 surface=' + state.surface);
+        return getStatus();
+      }
+
+      if (target === 2) {
+        await delay(260);
+        try {
+          await screen(false);
+        } catch (err) {
+          console.warn('[display] screen off:', err.message);
+        }
+        state.step = 2;
+        TvMedia.emitEvent({ type: 'display-mode', step: 2, surface: state.surface });
+        await delay(450);
+        await restoreFromJournal();
+        console.log('[display] step=2 (screen off)');
+        return getStatus();
+      }
+
+      // Target 0: Back to Normal
+      ScreenSaverVeto.enable();
+      if (state.powerState === 'Screen Off') {
+        try {
+          await screen(true);
+        } catch (err) {
+          console.warn('[display] screen on:', err.message);
+        }
+      }
+      await restoreFromJournal();
+      state.step = 0;
+      state.surface = 'home';
+      state.dimSinceMs = 0;
+      TvMedia.emitEvent({ type: 'display-mode', step: 0, surface: 'home' });
+      console.log('[display] step=0 (normal)');
+      return getStatus();
+    });
+  }
+
+  function cycleAppsKey() {
+    if (Date.now() - state.lastWakeMs < 1500 && state.step === 0) return Promise.resolve(getStatus());
+    if (state.step === 0) return setStep(1);
+    if (state.step === 1) return setStep(2);
+    return setStep(0);
+  }
+
+  function handleSuspendOrOff(reason) {
+    console.log('[power] reset due to ' + reason);
+    PowerSaverCtrl.clearAutoWake();
+    TvMedia.handleStop();
+    ScreenSaverVeto.disable();
+    enqueue(async () => {
+      await restoreFromJournal();
+      state.step = 0;
+      state.surface = 'home';
+      state.dimSinceMs = 0;
+      TvMedia.emitEvent({ type: 'display-mode', step: 0, surface: 'home' });
+    }).catch(() => {});
+  }
+
+  function startWatchers() {
+    // Boot restore: if TV was powered off while dimmed, always restore normal backlight.
+    bootTimer = setTimeout(() => {
+      bootTimer = null;
+      enqueue(() => restoreFromJournal()).catch(() => {});
+    }, 1000);
+    if (bootTimer.unref) bootTimer.unref();
+
+    // Suspend-gap detector (Quick Start+ resume).
+    let lastTick = Date.now();
+    gapTimer = setInterval(() => {
+      const now = Date.now();
+      const gap = now - lastTick;
+      lastTick = now;
+      if (gap > 30000) {
+        handleSuspendOrOff('suspend-gap ' + gap + 'ms');
+      }
+    }, 5000);
+    if (gapTimer.unref) gapTimer.unref();
+
+    if (!hasLuna) return;
+    const child = spawn(luna, [
+      '-i',
+      'luna://com.webos.service.tvpower/power/getPowerState',
+      JSON.stringify({ subscribe: true })
+    ], { stdio: ['ignore', 'pipe', 'ignore'] });
+    powerProc = child;
+    const parse = createJsonStreamParser(msg => {
+      if (powerProc !== child) return;
+      const next = msg && typeof msg.state === 'string' ? msg.state : '';
+      if (!next) return;
+      const prev = state.powerState;
+      state.powerState = next;
+      if (prev !== next) console.log('[power] state ' + prev + ' -> ' + next);
+      if (prev === 'Screen Off' && next === 'Active') {
+        state.lastWakeMs = Date.now();
+        if (state.step === 2) {
+          setStep(0).catch(() => {});
+        } else {
+          enqueue(() => restoreFromJournal()).catch(() => {});
+        }
+      } else if ((prev === 'Suspend' || prev === 'Power Off' || prev === 'Always Ready') && next === 'Active') {
+        state.lastWakeMs = Date.now();
+        ScreenSaverVeto.enable();
+        PowerSaverCtrl.checkPrayerWakeOnBoot().catch(() => {});
+      } else if (next === 'Suspend' || next === 'Power Off' || next === 'Always Ready') {
+        handleSuspendOrOff('powerState=' + next);
+      }
+    });
+    if (child.stdout) child.stdout.on('data', parse);
+    child.on('error', () => { if (powerProc === child) powerProc = null; });
+    child.on('exit', () => { if (powerProc === child) powerProc = null; });
+  }
+
+  function shutdown() {
+    if (bootTimer) { clearTimeout(bootTimer); bootTimer = null; }
+    if (gapTimer) { clearInterval(gapTimer); gapTimer = null; }
+    const child = powerProc;
+    powerProc = null;
+    if (child) {
+      try { child.kill('SIGTERM'); } catch (_) {}
+      try { child.kill('SIGKILL'); } catch (_) {}
+    }
+    ScreenSaverVeto.disable();
+  }
+
+  function applyNightBacklight() {
+    return enqueue(async () => {
+      if (state.step !== 1 || state.surface !== 'home') return false;
+      if (!hasLuna) return true;
+      try {
+        const info = await readBacklight();
+        await writeBacklight(PowerSaverCtrl.resolveNightBacklight(), info.dimension);
+        return true;
+      } catch (err) {
+        console.warn('[display] apply night backlight:', err.message);
+        return false;
+      }
+    });
+  }
+
+  function restoreBacklight() {
+    return enqueue(() => restoreFromJournal());
+  }
+
+  function resetState() {
+    return enqueue(async () => {
+      state.step = 0;
+      state.surface = 'home';
+      state.dimSinceMs = 0;
+      TvMedia.emitEvent({ type: 'display-mode', step: 0, surface: 'home' });
+    });
+  }
+
+  return { setStep, cycleAppsKey, getStatus, applyNightBacklight, restoreBacklight, resetState, startWatchers, shutdown };
+})();
+
+// Power Optimization, Idle Auto-Off & Prayer-Window Auto-Wake (LG Hardware On Timer).
+const PowerSaverCtrl = (() => {
+  const DEFAULTS = {
+    nightBacklight: 'auto',
+    idleAction: 'off',
+    idleMinutes: 15,
+    prayerWake: false,
+    wakeBeforeMin: 15,
+    stayAfterMin: 30
+  };
+  const VALID_IDLE_ACTIONS = new Set(['off', 'screen_off', 'standby']);
+  const storageDir = fs.existsSync('/var/lib/islamic-tv') ? '/var/lib/islamic-tv' : cacheDir;
+  const configPath = path.join(storageDir, 'power-config.json');
+  const prayersPath = path.join(storageDir, 'prayers-schedule.json');
+
+  let cfg = Object.assign({}, DEFAULTS);
+  let prayers = [];
+  let nextWake = null;
+  let lastActivityMs = Date.now();
+  let autoWakeSession = false;
+  let autoWakeStartMs = 0;
+  let lastBootCheckMs = 0;
+  let standbyInFlight = false;
+  let idleTimer = null;
+  let bootWakeTimer = null;
+  let autoWakeDimTimer = null;
+  let timerQueue = Promise.resolve();
+  let persistSeq = 0;
+
+  function pad2(n) {
+    return String(n).padStart(2, '0');
+  }
+
+  function sanitizeConfigPatch(raw, strict) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+      if (strict) fail(400, 'Invalid power config');
+      return {};
+    }
+    const out = {};
+    if (Object.prototype.hasOwnProperty.call(raw, 'nightBacklight')) {
+      const v = raw.nightBacklight;
+      if (v === 'auto') {
+        out.nightBacklight = 'auto';
+      } else {
+        const n = typeof v === 'number' || (typeof v === 'string' && v.trim() !== '') ? Number(v) : NaN;
+        if (Number.isFinite(n) && n >= 0 && n <= 20) out.nightBacklight = Math.round(n);
+        else if (strict) fail(400, 'Invalid nightBacklight');
+      }
+    }
+    if (Object.prototype.hasOwnProperty.call(raw, 'idleAction')) {
+      const v = raw.idleAction;
+      if (typeof v === 'string' && VALID_IDLE_ACTIONS.has(v)) out.idleAction = v;
+      else if (strict) fail(400, 'Invalid idleAction');
+    }
+    if (Object.prototype.hasOwnProperty.call(raw, 'idleMinutes')) {
+      const n = Number(raw.idleMinutes);
+      if (Number.isInteger(n) && n >= 1 && n <= 240) out.idleMinutes = n;
+      else if (strict) fail(400, 'Invalid idleMinutes');
+    }
+    if (Object.prototype.hasOwnProperty.call(raw, 'prayerWake')) {
+      if (typeof raw.prayerWake === 'boolean') out.prayerWake = raw.prayerWake;
+      else if (strict) fail(400, 'Invalid prayerWake');
+    }
+    if (Object.prototype.hasOwnProperty.call(raw, 'wakeBeforeMin')) {
+      const n = Number(raw.wakeBeforeMin);
+      if (Number.isInteger(n) && n >= 1 && n <= 60) out.wakeBeforeMin = n;
+      else if (strict) fail(400, 'Invalid wakeBeforeMin');
+    }
+    if (Object.prototype.hasOwnProperty.call(raw, 'stayAfterMin')) {
+      const n = Number(raw.stayAfterMin);
+      if (Number.isInteger(n) && n >= 5 && n <= 180) out.stayAfterMin = n;
+      else if (strict) fail(400, 'Invalid stayAfterMin');
+    }
+    return out;
+  }
+
+  function sanitizePrayers(list, strict) {
+    if (!Array.isArray(list)) {
+      if (strict) fail(400, 'Invalid prayers list');
+      return [];
+    }
+    if (strict && (list.length < 5 || list.length > 15)) {
+      fail(400, 'Prayers list must contain 5 to 15 entries');
+    }
+    const clean = [];
+    for (const item of list) {
+      if (!item || typeof item !== 'object') {
+        if (strict) fail(400, 'Invalid prayer entry');
+        continue;
+      }
+      const key = typeof item.key === 'string' ? item.key.trim() : '';
+      const name = typeof item.name === 'string' ? item.name.trim() : '';
+      const timeMs = Number(item.timeMs);
+      if (!key || !name || !Number.isFinite(timeMs) || timeMs <= 0) {
+        if (strict) fail(400, 'Invalid prayer entry');
+        continue;
+      }
+      clean.push({ key, name, timeMs: Math.trunc(timeMs) });
+    }
+    clean.sort((a, b) => a.timeMs - b.timeMs);
+    return clean;
+  }
+
+  function loadFromDisk() {
+    try {
+      if (fs.existsSync(configPath)) {
+        const parsed = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+        cfg = Object.assign({}, DEFAULTS, sanitizeConfigPatch(parsed, false));
+      }
+    } catch (err) {
+      console.warn('[power] config load failed:', err.message);
+    }
+    try {
+      if (fs.existsSync(prayersPath)) {
+        const parsed = JSON.parse(fs.readFileSync(prayersPath, 'utf8'));
+        prayers = sanitizePrayers(Array.isArray(parsed) ? parsed : (parsed && parsed.prayers), false);
+      }
+    } catch (err) {
+      console.warn('[power] prayers load failed:', err.message);
+    }
+  }
+
+  async function writeJsonAtomic(filePath, value) {
+    const tmp = filePath + '.' + process.pid + '.' + (++persistSeq) + '.tmp';
+    try {
+      await fsp.writeFile(tmp, JSON.stringify(value, null, 2), { mode: 0o600 });
+      await fsp.rename(tmp, filePath);
+    } catch (err) {
+      await fsp.unlink(tmp).catch(() => {});
+      throw err;
+    }
+  }
+
+  function enqueueTimerOp(fn) {
+    const p = timerQueue.then(fn, fn);
+    timerQueue = p.catch(() => {});
+    return p;
+  }
+
+  function resolveNightBacklight() {
+    if (cfg.nightBacklight === 'auto') {
+      const h = new Date().getHours();
+      return (h >= 18 || h < 6) ? 0 : 10;
+    }
+    const n = Number(cfg.nightBacklight);
+    if (!Number.isFinite(n)) return 0;
+    return Math.max(0, Math.min(20, Math.round(n)));
+  }
+
+  async function armOnTimer(hour, minute) {
+    if (!hasLuna) return { ok: true, simulated: true };
+    await lunaCall('luna://com.webos.service.settings/setSystemSettings', {
+      category: 'time',
+      settings: { onTimerEnable: 'off' }
+    });
+    await lunaCall('luna://com.webos.service.settings/setSystemSettings', {
+      category: 'time',
+      settings: {
+        onTimerHour: String(hour),
+        onTimerMinute: String(minute),
+        onTimerWeekday: '0',
+        onTimerAppId: 'com.webos.app.home'
+      }
+    });
+    return lunaCall('luna://com.webos.service.settings/setSystemSettings', {
+      category: 'time',
+      settings: { onTimerEnable: 'on' }
+    });
+  }
+
+  async function disarmOnTimer() {
+    if (!hasLuna) return { ok: true, simulated: true };
+    return lunaCall('luna://com.webos.service.settings/setSystemSettings', {
+      category: 'time',
+      settings: { onTimerEnable: 'off' }
+    });
+  }
+
+  function armNextPrayerWake(opts) {
+    const forceDisarm = !!(opts && opts.forceDisarm);
+    return enqueueTimerOp(async () => {
+      if (!cfg.prayerWake) {
+        if (forceDisarm || nextWake) {
+          await disarmOnTimer().catch(err => console.warn('[power] disarm On Timer failed:', err && err.message));
+        }
+        nextWake = null;
+        return null;
+      }
+      const cutoff = Date.now() + 90000;
+      let chosen = null;
+      let chosenWakeMs = Infinity;
+      for (const p of prayers) {
+        const wakeMs = p.timeMs - cfg.wakeBeforeMin * 60000;
+        if (wakeMs > cutoff && wakeMs < chosenWakeMs) {
+          chosen = p;
+          chosenWakeMs = wakeMs;
+        }
+      }
+      if (!chosen) {
+        await disarmOnTimer().catch(err => console.warn('[power] disarm On Timer failed:', err && err.message));
+        nextWake = null;
+        return null;
+      }
+      const d = new Date(chosenWakeMs);
+      const hour = d.getHours();
+      const minute = d.getMinutes();
+      let armed = true;
+      try {
+        await armOnTimer(hour, minute);
+        console.log('[power] armed On Timer for ' + chosen.name + ' at ' + pad2(hour) + ':' + pad2(minute));
+      } catch (err) {
+        armed = false;
+        console.warn('[power] arm On Timer failed:', err && err.message);
+      }
+      nextWake = {
+        key: chosen.key,
+        name: chosen.name,
+        wakeMs: chosenWakeMs,
+        hour,
+        minute,
+        armed
+      };
+      return nextWake;
+    });
+  }
+
+  async function goStandby() {
+    if (standbyInFlight) return;
+    standbyInFlight = true;
+    try {
+      console.log('[power] entering safe standby');
+      TvMedia.handleStop();
+      ScreenSaverVeto.disable();
+      await DisplayCtrl.restoreBacklight().catch(() => {});
+      await delay(250);
+      if (cfg.prayerWake) {
+        await armNextPrayerWake().catch(() => {});
+      }
+      await DisplayCtrl.resetState().catch(() => {});
+      if (hasLuna) {
+        let res = null;
+        try {
+          res = await lunaCall('luna://com.webos.service.tvpower/power/powerOff', { reason: 'remoteKey' });
+        } catch (err) {
+          console.warn('[power] powerOff remoteKey failed:', err && err.message);
+        }
+        if (!res || res.returnValue !== true) {
+          await delay(600);
+          try {
+            await lunaCall('luna://com.webos.service.tvpower/power/powerOff', { reason: 'localKey' });
+          } catch (err) {
+            console.warn('[power] powerOff localKey failed:', err && err.message);
+          }
+        }
+      }
+    } finally {
+      standbyInFlight = false;
+    }
+  }
+
+  function clearAutoWake() {
+    autoWakeSession = false;
+    autoWakeStartMs = 0;
+    if (autoWakeDimTimer) { clearTimeout(autoWakeDimTimer); autoWakeDimTimer = null; }
+  }
+
+  function markActivity() {
+    lastActivityMs = Date.now();
+    if (autoWakeSession) {
+      clearAutoWake();
+      console.log('[power] auto-wake session cancelled by activity');
+    }
+  }
+
+  async function checkPrayerWakeOnBoot() {
+    if (!cfg.prayerWake || !hasLuna) return false;
+    const now = Date.now();
+    if (autoWakeSession || now - lastBootCheckMs < 10000) return false;
+    lastBootCheckMs = now;
+    let reasonText = '';
+    try {
+      const res = await lunaCall('luna://com.webos.service.tvpower/power/getPowerOnReason', {});
+      reasonText = String((res && (res.reason || res.powerOnReason || res.powerOnType)) || '');
+    } catch (_) {}
+    const timerReason = /timer/i.test(reasonText);
+    const withinNextWake = !!(nextWake && Math.abs(now - nextWake.wakeMs) < 5 * 60000);
+    const withinSavedPrayer = prayers.some(p => {
+      const wakeMs = p.timeMs - cfg.wakeBeforeMin * 60000;
+      return Math.abs(now - wakeMs) < 5 * 60000;
+    });
+    if (!timerReason && !withinNextWake && !withinSavedPrayer) return false;
+    console.log('[power] Prayer-Window wake detected; entering Night Dim');
+    autoWakeSession = true;
+    autoWakeStartMs = now;
+    lunaCall('luna://com.webos.applicationManager/launch', { id: 'com.webos.app.home' }).catch(() => {});
+    if (autoWakeDimTimer) { clearTimeout(autoWakeDimTimer); autoWakeDimTimer = null; }
+    autoWakeDimTimer = setTimeout(() => {
+      autoWakeDimTimer = null;
+      if (!autoWakeSession) return;
+      DisplayCtrl.setStep(1, { internal: true }).catch(err => {
+        console.warn('[power] auto-wake dim failed:', err && err.message);
+      });
+    }, 1500);
+    if (autoWakeDimTimer.unref) autoWakeDimTimer.unref();
+    return true;
+  }
+
+  function getConfig() {
+    return {
+      ok: true,
+      config: Object.assign({}, cfg),
+      nextWake: nextWake ? Object.assign({}, nextWake) : null
+    };
+  }
+
+  async function updateConfig(body) {
+    const patch = sanitizeConfigPatch(body, true);
+    const hadWake = !!cfg.prayerWake;
+    cfg = Object.assign({}, cfg, patch);
+    await writeJsonAtomic(configPath, cfg);
+    await armNextPrayerWake({ forceDisarm: hadWake && !cfg.prayerWake });
+    const dm = DisplayCtrl.getStatus();
+    if (dm.step === 1 && dm.surface === 'home') {
+      await DisplayCtrl.applyNightBacklight();
+    }
+    return getConfig();
+  }
+
+  async function updatePrayers(body) {
+    const list = sanitizePrayers(body && body.prayers, true);
+    prayers = list;
+    await writeJsonAtomic(prayersPath, { updatedAt: Date.now(), prayers });
+    await armNextPrayerWake();
+    return {
+      ok: true,
+      nextWake: nextWake ? Object.assign({}, nextWake) : null
+    };
+  }
+
+  function start() {
+    if (!idleTimer) {
+      idleTimer = setInterval(() => {
+        const now = Date.now();
+        if (cfg.prayerWake && nextWake && now > nextWake.wakeMs + 6 * 60000) {
+          armNextPrayerWake().catch(() => {});
+        }
+        const dm = DisplayCtrl.getStatus();
+        const audioState = TvMedia.status().state;
+        if (audioState.playing || audioState.loading) return;
+        if (dm.step === 0 && cfg.idleAction !== 'off' && now - lastActivityMs >= cfg.idleMinutes * 60000) {
+          if (hasLuna) {
+            FgApp.get()
+              .then(fg => {
+                const appId = fg && typeof fg.appId === 'string' ? fg.appId : '';
+                if (!appId || appId === 'com.webos.app.home') {
+                  lastActivityMs = Date.now();
+                  return DisplayCtrl.setStep(1, { internal: true });
+                }
+              })
+              .catch(() => {});
+          }
+          return;
+        }
+        if (dm.step !== 1 || dm.surface !== 'home') return;
+        if (autoWakeSession) {
+          if (now - autoWakeStartMs >= cfg.stayAfterMin * 60000) {
+            autoWakeSession = false;
+            autoWakeStartMs = 0;
+            goStandby().catch(err => console.warn('[power] auto-wake standby:', err && err.message));
+          }
+        } else if (cfg.idleAction !== 'off' && now - lastActivityMs >= cfg.idleMinutes * 60000) {
+          if (cfg.idleAction === 'screen_off') {
+            DisplayCtrl.setStep(2, { internal: true }).catch(err => console.warn('[power] idle screen_off:', err && err.message));
+          } else if (cfg.idleAction === 'standby') {
+            goStandby().catch(err => console.warn('[power] idle standby:', err && err.message));
+          }
+        }
+      }, 30000);
+      if (idleTimer.unref) idleTimer.unref();
+    }
+    if (!bootWakeTimer) {
+      bootWakeTimer = setTimeout(() => {
+        bootWakeTimer = null;
+        checkPrayerWakeOnBoot()
+          .catch(() => {})
+          .then(() => {
+            if (cfg.prayerWake) return armNextPrayerWake().catch(() => {});
+          });
+      }, 4000);
+      if (bootWakeTimer.unref) bootWakeTimer.unref();
+    }
+  }
+
+  function shutdown() {
+    if (idleTimer) { clearInterval(idleTimer); idleTimer = null; }
+    if (bootWakeTimer) { clearTimeout(bootWakeTimer); bootWakeTimer = null; }
+    if (autoWakeDimTimer) { clearTimeout(autoWakeDimTimer); autoWakeDimTimer = null; }
+  }
+
+  loadFromDisk();
+
+  return {
+    resolveNightBacklight,
+    armOnTimer,
+    disarmOnTimer,
+    armNextPrayerWake,
+    goStandby,
+    clearAutoWake,
+    markActivity,
+    checkPrayerWakeOnBoot,
+    getConfig,
+    updateConfig,
+    updatePrayers,
+    start,
+    shutdown
+  };
+})();
+
+// Companion-side Sleep Timer (immune to Chromium throttling during Screen Off).
+const SleepCtrl = (() => {
+  let minutes = 0;
+  let endsAt = 0;
+  let timer = null;
+
+  function status() {
+    const remainingSec = endsAt > 0 ? Math.max(0, Math.ceil((endsAt - Date.now()) / 1000)) : 0;
+    if (remainingSec <= 0 && endsAt > 0) {
+      minutes = 0;
+      endsAt = 0;
+    }
+    return { ok: true, minutes, remainingSec, endsAt };
+  }
+
+  function set(rawMinutes) {
+    const mins = Math.max(0, Math.trunc(Number(rawMinutes) || 0));
+    if (timer) { clearTimeout(timer); timer = null; }
+    if (!mins) {
+      minutes = 0;
+      endsAt = 0;
+      TvMedia.emitEvent({ type: 'sleep-update', minutes: 0, remainingSec: 0, endsAt: 0 });
+      return status();
+    }
+    minutes = mins;
+    endsAt = Date.now() + mins * 60000;
+    timer = setTimeout(() => {
+      timer = null;
+      minutes = 0;
+      endsAt = 0;
+      console.log('[sleep] timer expired -> stopping audio & turning off screen');
+      TvMedia.handleStop();
+      DisplayCtrl.setStep(2).catch(() => {});
+      TvMedia.emitEvent({ type: 'sleep-ended', ts: Date.now() });
+    }, mins * 60000);
+    if (timer.unref) timer.unref();
+    TvMedia.emitEvent({ type: 'sleep-update', minutes, remainingSec: mins * 60, endsAt });
+    return status();
+  }
+
+  function shutdown() {
+    if (timer) { clearTimeout(timer); timer = null; }
+  }
+
+  return { set, status, shutdown };
+})();
+
+// User Customization Store & Phone/PC Web Studio (/customize).
+const CustomCtrl = (() => {
+  const storageDir = fs.existsSync('/var/lib/islamic-tv') ? '/var/lib/islamic-tv' : cacheDir;
+  const customPath = path.join(storageDir, 'user-custom.json');
+  const pinPath = path.join(storageDir, 'studio-pin.txt');
+  const avatarsDir = path.join(storageDir, 'avatars');
+  const EMPTY = {
+    hiddenSheikhs: [],
+    customSheikhs: [],
+    hiddenChannels: [],
+    customChannels: [],
+    hiddenRadios: [],
+    customRadios: []
+  };
+  let store = Object.assign({}, EMPTY);
+  let tvChannels = [];
+  let writeCounter = 0;
+  let studioPin = String(require('crypto').randomInt ? require('crypto').randomInt(1000, 10000) : 1000 + require('crypto').randomBytes(2).readUInt16BE(0) % 9000);
+
+  try { fs.mkdirSync(avatarsDir, { recursive: true }); } catch (_) {}
+  try {
+    if (fs.existsSync(pinPath)) {
+      const savedPin = fs.readFileSync(pinPath, 'utf8').trim();
+      if (/^\d{4}$/.test(savedPin)) studioPin = savedPin;
+    } else {
+      fs.writeFileSync(pinPath, studioPin, { mode: 0o600 });
+    }
+  } catch (_) {}
+
+  function isLoopbackReq(req) {
+    const ra = String((req && req.socket && req.socket.remoteAddress) || '');
+    return ra === '127.0.0.1' || ra === '::1' || ra === '::ffff:127.0.0.1';
+  }
+
+  function isPrivateUrl(rawUrl) {
+    try {
+      const u = new URL(rawUrl);
+      if (u.protocol !== 'http:' && u.protocol !== 'https:') return true;
+      const h = (u.hostname || '').toLowerCase().replace(/^\[|\]$/g, '');
+      if (!h || h === 'localhost' || h === '::1' || h.endsWith('.local')) return true;
+      if (/^(127\.|10\.|192\.168\.|169\.254\.|0\.)/.test(h)) return true;
+      if (/^172\.(1[6-9]|2\d|3[01])\./.test(h)) return true;
+      return false;
+    } catch (_) {
+      return true;
+    }
+  }
+
+  const wrongPins = new Map();
+  function requirePin(req) {
+    if (isLoopbackReq(req)) return;
+    const provided = String((req.headers && req.headers['x-studio-pin']) || '').trim();
+    const ip = req.socket.remoteAddress;
+    const cutoff = Date.now() - 60000;
+    for (const [key, times] of wrongPins) {
+      if (times[times.length - 1] <= cutoff) wrongPins.delete(key);
+    }
+    const attempts = (wrongPins.get(ip) || []).filter(t => t > cutoff);
+    if (attempts.length >= 6) fail(429, 'Too many wrong PIN attempts');
+    if (provided !== studioPin) wrongPins.set(ip, attempts.concat(Date.now()));
+    if (provided !== studioPin) fail(401, 'رمز الاقتران (PIN) غير صحيح — انظر الإعدادات في التلفاز');
+  }
+
+  function cleanStr(v, maxLen) {
+    return typeof v === 'string' ? v.trim().slice(0, maxLen || 140) : '';
+  }
+
+  function cleanIdList(arr) {
+    if (!Array.isArray(arr)) return [];
+    const seen = new Set();
+    const out = [];
+    for (const item of arr) {
+      const s = cleanStr(item, 80);
+      if (s && !seen.has(s)) { seen.add(s); out.push(s); }
+    }
+    return out.slice(0, 120);
+  }
+
+  function isBlockedCustom(...vals) {
+    return vals.some(v => BLOCKED_AUDIO_RE.test(String(v || '')));
+  }
+
+  function sanitizeCustom(raw) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return Object.assign({}, EMPTY);
+    const customSheikhs = [];
+    const seenSh = new Set();
+    if (Array.isArray(raw.customSheikhs)) {
+      for (const s of raw.customSheikhs) {
+        if (!s || typeof s !== 'object') continue;
+        const channelId = cleanStr(s.channelId, 40);
+        const name = cleanStr(s.name, 90);
+        if (!/^UC[\w-]{20,28}$/.test(channelId) || !name || seenSh.has(channelId)) continue;
+        if (isBlockedCustom(name, s.id, s.title, s.specialty)) continue;
+        seenSh.add(channelId);
+        const id = cleanStr(s.id, 60) || ('custom-' + channelId.slice(-8));
+        const specialty = cleanStr(s.specialty, 60) || 'دروس ومحاضرات';
+        const title = cleanStr(s.title, 180) || specialty;
+        const accentColor = /^#[0-9a-fA-F]{6}$/.test(String(s.accentColor || '')) ? s.accentColor : '#436f71';
+        const initials = cleanStr(s.initials, 6) || name.slice(0, 2);
+        const hasAvatar = !!s.hasAvatar && fs.existsSync(path.join(avatarsDir, channelId + '.img'));
+        customSheikhs.push({ id, name, specialty, title, channelId, accentColor, initials, hasAvatar, custom: true });
+      }
+    }
+
+    const customChannels = [];
+    const seenCh = new Set();
+    if (Array.isArray(raw.customChannels)) {
+      for (const c of raw.customChannels) {
+        if (!c || typeof c !== 'object') continue;
+        const name = cleanStr(c.name, 90);
+        const channelNumber = cleanStr(c.channelNumber, 16).replace(/[^\d.-]/g, '');
+        const satKeywords = Array.isArray(c.satKeywords)
+          ? c.satKeywords.map(k => cleanStr(k, 80)).filter(Boolean).slice(0, 8)
+          : [];
+        if (!name || (!satKeywords.length && !channelNumber)) continue;
+        const id = cleanStr(c.id, 60) || ('custom-ch-' + customChannels.length);
+        if (seenCh.has(id)) continue;
+        seenCh.add(id);
+        const subtitle = cleanStr(c.subtitle, 90) || 'قناة إسلامية';
+        const art = /^assets\/img\/cards\/[\w.-]+\.webp$/.test(String(c.art || ''))
+          ? c.art
+          : 'assets/img/cards/art-makkah.webp';
+        const entry = { id, name, subtitle, satKeywords: satKeywords.length ? satKeywords : [name], art, badge: 'قمر صناعي', custom: true };
+        if (channelNumber) entry.channelNumber = channelNumber;
+        customChannels.push(entry);
+      }
+    }
+
+    const customRadios = [];
+    const seenRad = new Set();
+    if (Array.isArray(raw.customRadios)) {
+      for (const r of raw.customRadios) {
+        if (!r || typeof r !== 'object') continue;
+        const name = cleanStr(r.name, 90);
+        const urls = Array.isArray(r.urls)
+          ? r.urls.map(u => cleanStr(u, 400)).filter(u => /^https?:\/\/[^\s]+$/i.test(u) && !isPrivateUrl(u)).slice(0, 4)
+          : [];
+        if (!name || !urls.length) continue;
+        if (isBlockedCustom(name, r.id, r.subtitle, ...urls)) continue;
+        const id = cleanStr(r.id, 60) || ('custom-rad-' + customRadios.length);
+        if (seenRad.has(id)) continue;
+        seenRad.add(id);
+        const subtitle = cleanStr(r.subtitle, 90) || 'بث مباشر';
+        const category = cleanStr(r.category, 40) || 'إذاعات';
+        const art = /^assets\/img\/cards\/[\w.-]+\.webp$/.test(String(r.art || ''))
+          ? r.art
+          : 'assets/img/cards/art-cairo.webp';
+        customRadios.push({ id, name, subtitle, urls, category, art, custom: true });
+      }
+    }
+
+    return {
+      hiddenSheikhs: cleanIdList(raw.hiddenSheikhs),
+      customSheikhs: customSheikhs.slice(0, 40),
+      hiddenChannels: cleanIdList(raw.hiddenChannels),
+      customChannels: customChannels.slice(0, 40),
+      hiddenRadios: cleanIdList(raw.hiddenRadios),
+      customRadios: customRadios.slice(0, 40)
+    };
+  }
+
+  function load() {
+    try {
+      if (fs.existsSync(customPath)) {
+        store = sanitizeCustom(JSON.parse(fs.readFileSync(customPath, 'utf8')));
+      }
+    } catch (err) {
+      console.warn('[custom] load failed:', err.message);
+      store = Object.assign({}, EMPTY);
+    }
+  }
+
+  async function save(next) {
+    const clean = sanitizeCustom(next);
+    const tmp = customPath + '.' + process.pid + '.' + (++writeCounter) + '.tmp';
+    try {
+      await fsp.writeFile(tmp, JSON.stringify(clean, null, 2), { mode: 0o600 });
+      await fsp.rename(tmp, customPath);
+      store = clean;
+      TvMedia.emitEvent({ type: 'custom-updated', ts: Date.now() });
+      return store;
+    } catch (err) {
+      await fsp.unlink(tmp).catch(() => {});
+      throw err;
+    }
+  }
+
+  function getLanIp(req) {
+    const ifaces = os.networkInterfaces();
+    const candidates = [];
+    for (const list of Object.values(ifaces)) {
+      if (!Array.isArray(list)) continue;
+      for (const addr of list) {
+        if (addr && addr.family === 'IPv4' && !addr.internal && addr.address) {
+          candidates.push(addr.address);
+        }
+      }
+    }
+    const preferred = candidates.find(ip => ip.startsWith('192.168.') || ip.startsWith('10.') || ip.startsWith('172.'));
+    if (preferred) return preferred;
+    if (candidates.length) return candidates[0];
+    const hostHdr = req && req.headers && req.headers.host ? String(req.headers.host).split(':')[0] : '';
+    return hostHdr || '127.0.0.1';
+  }
+
+  function getActiveSheikhs() {
+    const hidden = new Set(store.hiddenSheikhs || []);
+    const baseList = data.SHEIKHS.filter(s => !hidden.has(s.id));
+    const extras = (store.customSheikhs || []).map(s => Object.assign({}, s, {
+      avatar: s.hasAvatar ? ('/api/custom/avatar/' + encodeURIComponent(s.channelId)) : '',
+      featuredVideos: []
+    }));
+    return baseList.concat(extras);
+  }
+
+  let tvChannelsAt = 0;
+  async function fetchLiveTvChannels(force) {
+    if (!hasLuna) return tvChannels;
+    const now = Date.now();
+    if (!force && tvChannels.length && now - tvChannelsAt < 10 * 60000) return tvChannels;
+    try {
+      const r = await lunaCall('luna://com.webos.service.apiadapter/tv/getChannelList', {});
+      const raw = r && Array.isArray(r.channelList) ? r.channelList : [];
+      if (raw.length) {
+        const out = [];
+        const seen = new Set();
+        for (const ch of raw) {
+          if (!ch || ch.skipped) continue;
+          const typeStr = String(ch.channelType || '').toLowerCase();
+          if (typeStr.includes('radio') || ch.radio) continue;
+          const name = cleanStr(ch.channelName || ch.name || '', 100);
+          const number = ch.channelNumber != null ? String(ch.channelNumber).trim() : (ch.majorNumber != null ? String(ch.majorNumber) : '');
+          const id = cleanStr(ch.channelId || '', 120);
+          if (!name && !number) continue;
+          const key = (number + '|' + name.toLowerCase());
+          if (seen.has(key)) continue;
+          seen.add(key);
+          out.push({ number, name, id });
+          if (out.length >= 2000) break;
+        }
+        if (out.length) { tvChannels = out; tvChannelsAt = now; }
+      }
+    } catch (_) {}
+    return tvChannels;
+  }
+  function normChStr(s) {
+    return String(s || '').toLowerCase()
+      .replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي')
+      .replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  }
+  function matchTvChannel(list, keywords, channelNumber) {
+    if (!Array.isArray(list) || !list.length) return null;
+    if (channelNumber) {
+      const want = String(channelNumber).trim();
+      const exact = list.find(c => String(c.number || '').trim() === want);
+      if (exact) return exact;
+    }
+    const kws = Array.isArray(keywords) ? keywords : [];
+    for (let i = 0; i < kws.length; i++) {
+      const term = normChStr(kws[i]);
+      if (!term) continue;
+      let partial = null;
+      for (let j = 0; j < list.length; j++) {
+        const cn = normChStr(list[j].name);
+        if (!cn) continue;
+        if (cn === term) return list[j];
+        if (!partial && cn.indexOf(term) >= 0) partial = list[j];
+      }
+      if (partial) return partial;
+    }
+    return null;
+  }
+  async function getPayload(req, forceCh) {
+    const lanIp = getLanIp(req);
+    const port = Number(process.env.PORT || 8085);
+    const loopback = isLoopbackReq(req);
+    await fetchLiveTvChannels(!!forceCh);
+    const enrichedCustom = Object.assign({}, store, {
+      customChannels: (store.customChannels || []).map(c => {
+        const m = matchTvChannel(tvChannels, c.satKeywords || [c.name], c.channelNumber);
+        return Object.assign({}, c, m ? { matchedNumber: m.number, matchedName: m.name, matchedId: m.id || '' } : {});
+      })
+    });
+    return Object.assign({
+      ok: true,
+      lanIp,
+      roomName: RemoteCtrl.getRoomName(),
+      customizeUrl: 'http://' + lanIp + ':' + port + '/customize',
+      pinRequired: !loopback,
+      custom: enrichedCustom,
+      tvChannels,
+      builtins: {
+        sheikhs: data.SHEIKHS.map(s => ({
+          id: s.id, name: s.name, specialty: s.specialty, channelId: s.channelId,
+          accentColor: s.accentColor, initials: s.initials
+        })),
+        channels: data.ISLAMIC_CHANNELS.map(c => {
+          const m = matchTvChannel(tvChannels, c.satKeywords || [c.name], c.channelNumber);
+          return Object.assign({ id: c.id, name: c.name, subtitle: c.subtitle, satKeywords: c.satKeywords || [] },
+            m ? { matchedNumber: m.number, matchedName: m.name, matchedId: m.id || '' } : {});
+        }),
+        radios: data.QURAN_RADIOS.map(r => ({
+          id: r.id, name: r.name, subtitle: r.subtitle
+        }))
+      }
+    }, loopback ? { pin: studioPin } : {});
+  }
+
+  function setTvChannels(list) {
+    if (!Array.isArray(list)) fail(400, 'Invalid channels list');
+    const out = [];
+    const seen = new Set();
+    for (const ch of list) {
+      if (!ch || typeof ch !== 'object' || ch.radio) continue;
+      const name = cleanStr(ch.name || ch.title, 100);
+      const number = ch.number != null ? String(ch.number).trim() : '';
+      const id = cleanStr(ch.id || ch.channelId || '', 120);
+      if (!name && !number) continue;
+      const key = number + '|' + name.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push({ number, name, id });
+      if (out.length >= 2000) break;
+    }
+    tvChannels = out;
+    tvChannelsAt = Date.now();
+    return { ok: true, count: tvChannels.length };
+  }
+
+  function isValidAvatar(buf) {
+    if (!Buffer.isBuffer(buf) || buf.length < 16 || buf.length > 1024 * 1024) return false;
+    const isJpeg = buf[0] === 0xff && buf[1] === 0xd8;
+    const isPng = buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47;
+    const isWebp = buf.toString('ascii', 0, 4) === 'RIFF' && buf.toString('ascii', 8, 12) === 'WEBP';
+    return isJpeg || isPng || isWebp;
+  }
+
+  async function resolveYouTube(rawInput) {
+    const text = cleanStr(rawInput, 300);
+    if (!text) fail(400, 'Missing YouTube channel input');
+    if (isBlockedCustom(text)) fail(403, 'هذه القناة محظورة حسب إعدادات البرنامج');
+    let targetUrl = '';
+    let directId = '';
+    if (/^UC[\w-]{20,28}$/.test(text)) {
+      directId = text;
+      targetUrl = 'https://www.youtube.com/channel/' + text;
+    } else if (/^@[\w.-]{2,80}$/.test(text)) {
+      targetUrl = 'https://www.youtube.com/' + text;
+    } else {
+      let u;
+      try {
+        u = new URL(text.startsWith('http') ? text : ('https://' + text));
+      } catch (_) {
+        fail(400, 'رابط يوتيوب غير صالح');
+      }
+      if (!/^(?:www\.|m\.)?youtube\.com$/i.test(u.hostname)) fail(400, 'الرجاء إدخال رابط youtube.com صحيح');
+      const cm = u.pathname.match(/^\/channel\/(UC[\w-]{20,28})/);
+      if (cm) directId = cm[1];
+      targetUrl = 'https://www.youtube.com' + u.pathname;
+    }
+
+    let channelId = directId;
+    let name = '';
+    let avatarUrl = '';
+    try {
+      const htmlBuf = await download(targetUrl, 'text/html,application/xhtml+xml', 9500);
+      const html = htmlBuf.toString('utf8');
+      if (!channelId) {
+        const mId = html.match(/<link\s+rel="canonical"\s+href="https:\/\/www\.youtube\.com\/channel\/(UC[\w-]{20,28})"/i)
+          || html.match(/"externalId"\s*:\s*"(UC[\w-]{20,28})"/)
+          || html.match(/"channelId"\s*:\s*"(UC[\w-]{20,28})"/)
+          || html.match(/<meta\s+itemprop="identifier"\s+content="(UC[\w-]{20,28})"/i);
+        if (mId) channelId = mId[1];
+      }
+      const mOgTitle = html.match(/<meta\s+property="og:title"\s+content="([^"]+)"/i)
+        || html.match(/<title>([^<]+)<\/title>/i);
+      if (mOgTitle) name = decode(mOgTitle[1]).replace(/\s*-\s*YouTube\s*$/i, '').trim();
+      const mOgImg = html.match(/<meta\s+property="og:image"\s+content="(https:\/\/yt3\.[^"]+)"/i);
+      if (mOgImg) avatarUrl = decode(mOgImg[1]);
+    } catch (err) {
+      if (!channelId) fail(502, 'تعذّر الوصول إلى صفحة القناة: ' + err.message);
+    }
+
+    if (!channelId || !/^UC[\w-]{20,28}$/.test(channelId)) {
+      fail(404, 'لم نتمكن من استخراج معرّف القناة (UC...) من هذا الرابط');
+    }
+
+    if (!name) {
+      try {
+        const rss = (await download('https://www.youtube.com/feeds/videos.xml?channel_id=' + channelId, 'application/atom+xml', 6000)).toString('utf8');
+        const t = tag(rss, 'title');
+        if (t) name = t;
+      } catch (_) {}
+    }
+    if (isBlockedCustom(name, targetUrl)) fail(403, 'هذه القناة محظورة حسب إعدادات البرنامج');
+
+    let hasAvatar = false;
+    if (avatarUrl && /^https:\/\/yt3\./i.test(avatarUrl)) {
+      try {
+        const img = await download(avatarUrl, 'image/*', 8000);
+        if (isValidAvatar(img)) {
+          const avFile = path.join(avatarsDir, channelId + '.img');
+          const tmp = avFile + '.' + process.pid + '.tmp';
+          await fsp.writeFile(tmp, img, { mode: 0o600 });
+          await fsp.rename(tmp, avFile);
+          hasAvatar = true;
+        }
+      } catch (_) {}
+    } else if (fs.existsSync(path.join(avatarsDir, channelId + '.img'))) {
+      hasAvatar = true;
+    }
+
+    return { ok: true, channelId, name: name || channelId, hasAvatar };
+  }
+
+  async function readAvatar(channelId) {
+    if (!/^UC[\w-]{20,28}$/.test(channelId)) fail(400, 'Invalid channel ID');
+    const avFile = path.join(avatarsDir, channelId + '.img');
+    if (!fs.existsSync(avFile)) fail(404, 'Avatar not found');
+    const bytes = await fsp.readFile(avFile);
+    let contentType = 'image/jpeg';
+    if (bytes.length >= 12 && bytes.toString('ascii', 0, 4) === 'RIFF' && bytes.toString('ascii', 8, 12) === 'WEBP') contentType = 'image/webp';
+    else if (bytes.length >= 4 && bytes[0] === 0x89 && bytes[1] === 0x50) contentType = 'image/png';
+    return { bytes, contentType };
+  }
+
+  function readStudioHtml() {
+    const p1 = path.join(__dirname, 'customize.html');
+    if (fs.existsSync(p1)) return fs.readFileSync(p1);
+    return Buffer.from('<!DOCTYPE html><html lang="ar" dir="rtl"><meta charset="utf-8"><body>customize.html missing</body></html>');
+  }
+
+  load();
+
+  return {
+    get: () => store,
+    localLanIp: getLanIp,
+    getActiveSheikhs,
+    getPayload,
+    save,
+    setTvChannels,
+    fetchLiveTvChannels,
+    resolveYouTube,
+    readAvatar,
+    readStudioHtml,
+    requirePin,
+    isLoopbackReq,
+    isPrivateUrl
+  };
+})();
+
+// Full Offline 604-Page Mushaf Downloader (low-priority, disk-safe, persistent in /var/lib/islamic-tv/cache).
+const OfflineMushafCtrl = (() => {
+  const TOTAL = 604;
+  let running = false;
+  let cancelReq = false;
+  let failed = 0;
+  let cachedCount = 0;
+
+  function scanCachedPages() {
+    let n = 0;
+    try {
+      const names = lastPruneAt ? diskFileSizes : new Set(fs.readdirSync(cacheDir));
+      for (let p = 1; p <= TOTAL; p++) {
+        if (names.has('itv-image-' + p) && names.has('itv-page-v2-' + p)) n++;
+      }
+    } catch (_) {}
+    cachedCount = n;
+    return n;
+  }
+
+  async function ensurePage(p) {
+    await mushaf(p);
+    await cached('image-' + p, yearMs, async () => {
+      const img = await download(remoteImage(p), 'image/webp', 16000);
+      if (img.toString('ascii', 0, 4) !== 'RIFF' || img.toString('ascii', 8, 12) !== 'WEBP') throw new Error('Invalid WebP');
+      return img;
+    }, true, true);
+  }
+
+  function status() {
+    const c = running ? cachedCount : scanCachedPages();
+    getFreeDiskMBAsync(cacheDir).catch(() => {});
+    return {
+      ok: true,
+      cachedPages: c,
+      totalPages: TOTAL,
+      percent: Math.round((c / TOTAL) * 100),
+      running,
+      failed,
+      freeMB: cachedFreeMB,
+      cacheMB: Math.round(diskBytes / (1024 * 1024))
+    };
+  }
+
+  function emitProgress() {
+    TvMedia.emitEvent(Object.assign({ type: 'mushaf-offline' }, status()));
+  }
+
+  function startDownload() {
+    if (running) return status();
+    const names = new Set();
+    try { fs.readdirSync(cacheDir).forEach(n => names.add(n)); } catch (_) {}
+    const missing = [];
+    for (let p = 1; p <= TOTAL; p++) {
+      if (!names.has('itv-image-' + p) || !names.has('itv-page-v2-' + p)) missing.push(p);
+    }
+    cachedCount = TOTAL - missing.length;
+    failed = 0;
+    if (!missing.length) {
+      emitProgress();
+      return status();
+    }
+    running = true;
+    cancelReq = false;
+    emitProgress();
+    (async () => {
+      let idx = 0;
+      const worker = async () => {
+        while (!cancelReq && idx < missing.length) {
+          if (idx % 10 === 0 && (await getFreeDiskMBAsync(cacheDir)) < 110) {
+            console.warn('[mushaf-offline] stopping: free disk below 110 MB');
+            cancelReq = true;
+            break;
+          }
+          const p = missing[idx++];
+          try {
+            await ensurePage(p);
+            cachedCount++;
+          } catch (_) {
+            failed++;
+          }
+          if (cachedCount % 4 === 0 || idx >= missing.length) emitProgress();
+          await delay(110);
+        }
+      };
+      await Promise.all([worker(), worker()]);
+      running = false;
+      scanCachedPages();
+      emitProgress();
+    })().catch(() => {
+      running = false;
+      emitProgress();
+    });
+    return status();
+  }
+
+  function cancelDownload() {
+    cancelReq = true;
+    return status();
+  }
+
+  return { status, startDownload, cancelDownload };
+})();
+
+// Persistent Offline Adhan & Eid Takbeerat Audio Engine.
+const AdhanCtrl = (() => {
+  const CATALOG = {
+    makkah:  { id: 'makkah',  nameAr: 'أذان المسجد الحرام (مكة)', nameEn: 'Makkah Al-Haram', urls: ['https://www.islamcan.com/audio/adhan/azan1.mp3'] },
+    madinah: { id: 'madinah', nameAr: 'أذان المسجد النبوي (المدينة)', nameEn: 'Madinah An-Nabawi', urls: ['https://www.islamcan.com/audio/adhan/azan2.mp3'] },
+    egypt:   { id: 'egypt',   nameAr: 'أذان مصر (القاهرة)', nameEn: 'Egypt (Cairo)', urls: ['https://www.islamcan.com/audio/adhan/azan3.mp3'] },
+    aqsa:    { id: 'aqsa',    nameAr: 'أذان المسجد الأقصى', nameEn: 'Al-Aqsa Mosque', urls: ['https://www.islamcan.com/audio/adhan/azan15.mp3'] },
+    fajr:    { id: 'fajr',    nameAr: 'أذان الفجر (الصلاة خير من النوم)', nameEn: 'Fajr Adhan', urls: ['https://www.islamcan.com/audio/adhan/azan20.mp3'] },
+    eid:     { id: 'eid',     nameAr: 'تكبيرات العيد (المسجد الحرام)', nameEn: 'Eid Takbeerat (Makkah)', urls: ['https://archive.org/download/EidTakbirBySheikhAliMullah/EidTakbirBySheikhAliMullah.mp3'] }
+  };
+  const adhanDir = path.join(cacheDir, 'adhan');
+  try { fs.mkdirSync(adhanDir, { recursive: true }); } catch (_) {}
+
+  function fileOf(id) {
+    return path.join(adhanDir, 'adhan-' + id + '.mp3');
+  }
+
+  async function ensureAudio(id) {
+    const item = Object.prototype.hasOwnProperty.call(CATALOG, id) && CATALOG[id];
+    if (!item) fail(404, 'Unknown adhan id');
+    const fp = fileOf(id);
+    try {
+      const stat = await fsp.stat(fp);
+      if (stat.size > 4096) return await fsp.readFile(fp);
+    } catch (_) {}
+    let lastErr = null;
+    for (const u of item.urls) {
+      try {
+        const buf = await download(u, 'audio/mpeg', 20000);
+        if (Buffer.isBuffer(buf) && buf.length > 4096) {
+          const tmp = fp + '.' + process.pid + '.tmp';
+          await fsp.writeFile(tmp, buf, { mode: 0o600 });
+          await fsp.rename(tmp, fp);
+          return buf;
+        }
+      } catch (err) {
+        lastErr = err;
+      }
+    }
+    throw lastErr || new Error('Adhan audio unavailable');
+  }
+
+  function catalog() {
+    const items = Object.values(CATALOG).map(it => ({
+      id: it.id,
+      nameAr: it.nameAr,
+      nameEn: it.nameEn,
+      cached: fs.existsSync(fileOf(it.id))
+    }));
+    return { ok: true, items };
+  }
+
+  async function prefetch(ids) {
+    const list = Array.isArray(ids) ? ids.filter(id => !!CATALOG[id]) : ['makkah', 'fajr', 'eid'];
+    const done = [];
+    for (const id of list.slice(0, 6)) {
+      try { await ensureAudio(id); done.push(id); } catch (_) {}
+    }
+    return { ok: true, cached: done };
+  }
+
+  async function play(id) {
+    const buf = await ensureAudio(id);
+    return TvMedia.playBuffer(buf, id);
+  }
+
+  const prayers = new Set(['fajr','dhuhr','asr','maghrib','isha']);
+  let scheduler = null;
+  const active = new Map();
+  function duePrayer(legacyId) {
+    const adhan = RemoteCtrl.settings().adhan;
+    if (!adhan || adhan.enabled !== true) return null;
+    const saved = readStored('prayers-schedule.json', []);
+    const now = Date.now();
+    for (const entry of (Array.isArray(saved) ? saved : saved.prayers || [])) {
+      if (!prayers.has(entry.key) || (adhan.prayers && adhan.prayers[entry.key] === false)) continue;
+      const age = now - entry.timeMs;
+      if (!Number.isFinite(age) || age < -5000 || age > (legacyId ? 65000 : 45000)) continue;
+      const id = entry.key === 'fajr' && adhan.fajrSpecial !== false ? 'fajr' : adhan.muezzin || 'makkah';
+      if (legacyId && id !== legacyId) continue;
+      const dayKey = new Date(entry.timeMs).toISOString().slice(0, 10);
+      return { key: dayKey + ':' + entry.key, prayer: entry.key, id };
+    }
+    return null;
+  }
+  function fire(occ) {
+    if (active.has(occ.key)) return active.get(occ.key);
+    const work = (async () => {
+      const file = path.join(storageDir, 'adhan-last-fired.txt');
+      if (fs.existsSync(file) && fs.readFileSync(file, 'utf8').trim() === occ.key) return { ok: true, alreadyFired: true };
+      const muted = (await getVolume()).muteStatus;
+      const buf = muted ? null : await ensureAudio(occ.id);
+      persist('adhan-last-fired.txt', occ.key);
+      const result = buf ? TvMedia.playBuffer(buf, 'adhan-' + occ.prayer) : { ok: true, muted: true };
+      TvMedia.emitEvent({ type: 'adhan-fired', prayer: occ.prayer, id: occ.id, at: Date.now() });
+      return result;
+    })();
+    active.set(occ.key, work);
+    work.then(() => active.delete(occ.key), () => active.delete(occ.key));
+    return work;
+  }
+  function launcherPlay(id) {
+    const occ = duePrayer(id);
+    return occ ? fire(occ) : play(id);
+  }
+  function startScheduler() {
+    if (scheduler) return;
+    const tick = async () => {
+      try { const occ = duePrayer(); if (occ) await fire(occ); }
+      catch (err) { console.warn('[adhan]', err.message); }
+    };
+    scheduler = setInterval(tick, 20000);
+    scheduler.unref();
+    tick();
+  }
+  function stopScheduler() { clearInterval(scheduler); scheduler = null; }
+  return { catalog, ensureAudio, prefetch, play, launcherPlay, startScheduler, stopScheduler };
+})();
+
+// Companion-Side Settings Mirror (survives launcher reinstalls).
+const SettingsMirrorCtrl = (() => {
+  const storageDir = fs.existsSync('/var/lib/islamic-tv') ? '/var/lib/islamic-tv' : cacheDir;
+  const settingsPath = path.join(storageDir, 'app-settings.json');
+  let seq = 0;
+
+  function load() {
+    try {
+      if (fs.existsSync(settingsPath)) {
+        const obj = JSON.parse(fs.readFileSync(settingsPath, 'utf8'));
+        if (obj && typeof obj === 'object' && !Array.isArray(obj)) return { ok: true, settings: obj };
+      }
+    } catch (_) {}
+    return { ok: true, settings: null };
+  }
+
+  async function save(body) {
+    if (!body || typeof body !== 'object' || Array.isArray(body)) fail(400, 'Invalid settings object');
+    const raw = JSON.stringify(body, null, 2);
+    if (raw.length > 32768) fail(413, 'Settings payload too large');
+    const tmp = settingsPath + '.' + process.pid + '.' + (++seq) + '.tmp';
+    try {
+      await fsp.writeFile(tmp, raw, { mode: 0o600 });
+      await fsp.rename(tmp, settingsPath);
+      return { ok: true };
+    } catch (err) {
+      await fsp.unlink(tmp).catch(() => {});
+      throw err;
+    }
+  }
+
+  return { load, save };
+})();
+
+function isValidThumb(buf) {
+  if (!Buffer.isBuffer(buf) || buf.length < 12) return false;
+  const isJpeg = buf[0] === 0xff && buf[1] === 0xd8;
+  const isWebp = buf.toString('ascii', 0, 4) === 'RIFF' && buf.toString('ascii', 8, 12) === 'WEBP';
+  return isJpeg || isWebp;
+}
+
+let remoteWatchTimer = null;
+function watchRemoteKeys() {
+  const logPath = '/var/log/messages';
+  if (!hasLuna || !fs.existsSync(logPath)) return;
+  const MAX_CHUNK = 64 * 1024;
+  const ANY_BUTTON_RE = /\bNL_BUTTON_CLICK\b/;
+  const ALEXA_RE = /NL_BUTTON_CLICK\b.*"button_type"\s*:\s*"KEY_ALEXAVOICE"/;
+  const APPS_RE = /NL_BUTTON_CLICK\b.*"button_type"\s*:\s*"KEY_APPS"/;
+  let offset = 0;
+  let ino = 0;
+  let partial = '';
+  let busy = false;
+  let lastAlexaMs = 0;
+  let lastAppsMs = 0;
+  try {
+    const initStat = fs.statSync(logPath);
+    offset = initStat.size;
+    ino = initStat.ino;
+  } catch (_) {
+    return;
+  }
+  const readBuf = Buffer.allocUnsafe(MAX_CHUNK);
+  const triggerAlexa = () => {
+    const now = Date.now();
+    if (now - lastAlexaMs < 400) return;
+    lastAlexaMs = now;
+    console.log('[remote] KEY_ALEXAVOICE pressed');
+    FgApp.get()
+      .then(res => {
+        if (res && res.appId && res.appId !== 'com.webos.app.home') {
+          return lunaCall('luna://com.webos.applicationManager/launch', { id: 'com.webos.app.home' });
+        }
+        TvMedia.emitEvent({ type: 'next-room', ts: Date.now() });
+      })
+      .catch(() => {});
+  };
+  const triggerApps = () => {
+    const now = Date.now();
+    if (now - lastAppsMs < 550) return;
+    lastAppsMs = now;
+    console.log('[remote] KEY_APPS pressed');
+    DisplayCtrl.cycleAppsKey().catch(err => {
+      console.warn('[remote] cycleAppsKey:', err && err.message);
+    });
+  };
+  const pollLog = () => {
+    if (busy) return;
+    busy = true;
+    fs.stat(logPath, (statErr, st) => {
+      if (statErr || !st) { busy = false; return; }
+      if (st.ino !== ino || st.size < offset) {
+        offset = 0;
+        ino = st.ino;
+        partial = '';
+      }
+      if (st.size <= offset) { busy = false; return; }
+      if (st.size - offset > MAX_CHUNK) {
+        offset = st.size - MAX_CHUNK;
+        partial = '';
+      }
+      const toRead = Math.min(MAX_CHUNK, st.size - offset);
+      fs.open(logPath, 'r', (openErr, fd) => {
+        if (openErr) { busy = false; return; }
+        fs.read(fd, readBuf, 0, toRead, offset, (readErr, bytesRead) => {
+          fs.close(fd, () => { busy = false; });
+          if (readErr || !bytesRead) return;
+          offset += bytesRead;
+          const text = partial + readBuf.toString('utf8', 0, bytesRead);
+          const lines = text.split('\n');
+          partial = lines.pop() || '';
+          if (partial.length > 8192) partial = partial.slice(-8192);
+          for (let i = 0; i < lines.length; i++) {
+            if (ANY_BUTTON_RE.test(lines[i])) {
+              PowerSaverCtrl.markActivity();
+              if (ALEXA_RE.test(lines[i])) triggerAlexa();
+              else if (APPS_RE.test(lines[i])) triggerApps();
+            }
+          }
+        });
+      });
+    });
+  };
+  remoteWatchTimer = setInterval(pollLog, 200);
+  if (remoteWatchTimer.unref) remoteWatchTimer.unref();
+  let lastWatchMs = 0;
+  try {
+    fs.watch(logPath, { persistent: false }, () => {
+      const now = Date.now();
+      if (now - lastWatchMs < 25) return;
+      lastWatchMs = now;
+      pollLog();
+    }).on('error', () => {});
+  } catch (_) {}
+}
+
+const storageDir = process.platform !== 'win32' && fs.existsSync('/var/lib/islamic-tv') ? '/var/lib/islamic-tv' : cacheDir;
+
+function readStored(name, fallback) {
+  try { return JSON.parse(fs.readFileSync(path.join(storageDir, name), 'utf8')); }
+  catch (err) { if (err.code === 'ENOENT') return fallback; throw err; }
+}
+
+function persist(name, value) {
+  const file = path.join(storageDir, name);
+  const tmp = file + '.' + process.pid + '.tmp';
+  try {
+    fs.writeFileSync(tmp, value, { mode: 0o600 });
+    fs.renameSync(tmp, file);
+  } finally {
+    if (fs.existsSync(tmp)) fs.unlinkSync(tmp);
+  }
+}
+
+function stripSecrets(obj) {
+  return JSON.parse(JSON.stringify(obj, (key, value) =>
+    ['safePin', '__proto__', 'constructor', 'prototype'].includes(key) ? undefined : value));
+}
+
+function objectBody(obj) {
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) fail(400, 'Expected an object');
+  return obj;
+}
+
+let simulatedVolume = { volume: 25, muteStatus: false };
+async function audioCall(method, payload) {
+  const r = await lunaCall('luna://com.webos.audio/' + method, payload);
+  if (r.returnValue === false) fail(502, 'Audio service rejected ' + method);
+  return r;
+}
+async function getVolume() {
+  if (!hasLuna) return Object.assign({}, simulatedVolume);
+  const r = await audioCall('getVolume', {});
+  if (!Number.isFinite(r.volume) || typeof r.muteStatus !== 'boolean') fail(502, 'Unknown volume status');
+  return { volume: r.volume, muteStatus: r.muteStatus };
+}
+async function setVolume({ delta, level, mute }) {
+  const current = await getVolume();
+  if (delta === 'mute') {
+    mute = !current.muteStatus;
+    delta = undefined;
+  }
+  if (level !== undefined || delta !== undefined) {
+    if (!Number.isFinite(level === undefined ? delta : level)) fail(400, 'Invalid volume');
+    current.volume = Math.max(0, Math.min(100, Math.round(level === undefined ? current.volume + delta : level)));
+    if (hasLuna) await audioCall('setVolume', { volume: current.volume });
+  }
+  if (mute !== undefined) {
+    current.muteStatus = !!mute;
+    if (hasLuna) await audioCall('setMuted', { muted: current.muteStatus });
+  }
+  if (!hasLuna) simulatedVolume = current;
+  return Object.assign({ ok: true, level: current.volume, muted: current.muteStatus }, current);
+}
+
+const OfflineTafsirCtrl = (() => {
+  let running = false;
+  let cancelled = false;
+  let completed = null;
+  function scan() {
+    const names = new Set(fs.readdirSync(cacheDir));
+    const chapters = new Set();
+    for (let s = 1; s <= 114; s++) {
+      const count = data.getSurahByNumber(s).ayahs;
+      let a = 1;
+      while (a <= count && names.has('itv-tafsir-' + s + '-' + a)) a++;
+      if (a > count) chapters.add(s);
+    }
+    return chapters;
+  }
+  function status() {
+    if (!completed) completed = scan();
+    return { ok: true, cachedSurahs: completed.size, totalSurahs: 114, running, percent: Math.round(completed.size * 100 / 114) };
+  }
+  function emit() { TvMedia.emitEvent(Object.assign({ type: 'offline-tafsir' }, status())); }
+  async function enoughSpace() {
+    if (typeof fsp.statfs === 'function') {
+      const st = await fsp.statfs(cacheDir);
+      return st.bavail * st.bsize >= 80 * 1048576;
+    }
+    return getFreeDiskMB(cacheDir) >= 80;
+  }
+  async function chapter(s) {
+    const raw = await json('https://api.quran.com/api/v4/tafsirs/16/by_chapter/' + s + '?per_page=300', 20000);
+    const rows = new Map();
+    for (const row of raw.tafsirs || []) {
+      const parts = String(row.verse_key).split(':').map(Number);
+      const text = typeof row.text === 'string' && decode(row.text.replace(/<[^>]*>/g,' ')).replace(/\s+/g,' ').trim();
+      if (parts[0] === s && text) rows.set(parts[1], text);
+    }
+    const count = data.getSurahByNumber(s).ayahs;
+    for (let a = 1; a <= count; a++) if (!rows.has(a)) throw new Error('Incomplete chapter ' + s);
+    for (let a = 1; a <= count; a++) {
+      if (cancelled) return;
+      if (a % 16 === 1 && !await enoughSpace()) { cancelled = true; return; }
+      const file = path.join(cacheDir, 'itv-tafsir-' + s + '-' + a);
+      const value = { ok: true, surah: s, ayah: a, text: rows.get(a), source: 'التفسير الميسر' };
+      await writeCacheFile(file, Buffer.from(JSON.stringify(value)));
+    }
+    completed.add(s);
+  }
+  function startDownload() {
+    if (running) return status();
+    completed = scan();
+    const missing = Array.from({length:114}, (_,i) => i+1).filter(s => !completed.has(s));
+    if (!missing.length) return status();
+    running = true;
+    cancelled = false;
+    emit();
+    async function worker() {
+      while (!cancelled && missing.length) {
+        const s = missing.shift();
+        try {
+          if (!await enoughSpace()) { cancelled = true; break; }
+          await chapter(s);
+        } catch (err) {
+          console.warn('[offline-tafsir]', s, err.message);
+          if (err.code === 'ENOSPC') cancelled = true;
+        }
+        emit();
+      }
+    }
+    Promise.all([worker(), worker()]).then(() => { running = false; emit(); });
+    return status();
+  }
+  function cancelDownload() { cancelled = true; return status(); }
+  return { status, startDownload, cancelDownload };
+})();
+
+const RemoteCtrl = (() => {
+  const keys = {
+    1: ['cityId','customLoc','method','madhab','adjust','hijriAdjust','tzAdjustHr','iqama','adhan'],
+    2: ['theme','lang','digits','clock24','uiMode','largePrint','books','mushafReciter','audioReciter'],
+    4: ['khatmah']
+  };
+  const ALLOWED_PATCH_KEYS = new Set([].concat(keys[1], keys[2], keys[4]));
+  const ip = CustomCtrl.localLanIp();
+  let fleet = readStored('fleet.json', null);
+  if (!fleet) {
+    fleet = { id: require('crypto').randomBytes(16).toString('hex'),
+      roomName: ip.endsWith('.20') ? 'تلفاز الصالة' : ip.endsWith('.49') ? 'تلفاز غرفة النوم' : 'التلفاز الإسلامي', peers: [] };
+    persist('fleet.json', JSON.stringify(fleet));
+  }
+  let pending = readStored('remote-pending.json', { rev: 0, patch: {} });
+  let launcher = { room: null, nowPlaying: null, catalog: {} };
+  function localLanMac() {
+    try {
+      const ip = CustomCtrl.localLanIp();
+      const ifs = os.networkInterfaces();
+      for (const list of Object.values(ifs)) {
+        for (const iface of list || []) {
+          if (iface && !iface.internal && iface.family === 'IPv4' && iface.mac && iface.mac !== '00:00:00:00:00:00') {
+            if (!ip || iface.address === ip) return iface.mac.toLowerCase();
+          }
+        }
+      }
+      for (const list of Object.values(ifs)) {
+        for (const iface of list || []) {
+          if (iface && !iface.internal && iface.mac && iface.mac !== '00:00:00:00:00:00') return iface.mac.toLowerCase();
+        }
+      }
+    } catch (_) {}
+    return '';
+  }
+  function normalizeMac(raw) {
+    const hex = String(raw || '').replace(/[^0-9a-fA-F]/g, '').toLowerCase();
+    if (hex.length !== 12) return '';
+    return hex.match(/../g).join(':');
+  }
+  function sendWakeOnLan(rawMac, targetIp) {
+    const mac = normalizeMac(rawMac);
+    if (!mac) fail(400, 'Invalid MAC address');
+    const bytes = Buffer.from(mac.replace(/:/g, ''), 'hex');
+    const pkt = Buffer.alloc(6 + 16 * 6, 0xff);
+    for (let i = 0; i < 16; i++) bytes.copy(pkt, 6 + i * 6);
+    const addrs = ['255.255.255.255'];
+    if (typeof targetIp === 'string' && /^\d+\.\d+\.\d+\.\d+$/.test(targetIp)) {
+      const p = targetIp.split('.');
+      addrs.push(p[0] + '.' + p[1] + '.' + p[2] + '.255');
+    }
+    const myIp = CustomCtrl.localLanIp();
+    if (myIp && /^\d+\.\d+\.\d+\.\d+$/.test(myIp)) {
+      const p = myIp.split('.');
+      const b = p[0] + '.' + p[1] + '.' + p[2] + '.255';
+      if (!addrs.includes(b)) addrs.push(b);
+    }
+    return new Promise((resolve) => {
+      const sock = dgram.createSocket('udp4');
+      sock.on('error', () => { try { sock.close(); } catch (_) {} resolve({ ok: true, mac, sent: false }); });
+      sock.bind(0, () => {
+        try { sock.setBroadcast(true); } catch (_) {}
+        const burst = () => {
+          for (const a of addrs) {
+            for (const port of [9, 7]) {
+              try { sock.send(pkt, 0, pkt.length, port, a); } catch (_) {}
+            }
+          }
+        };
+        burst();
+        setTimeout(burst, 100);
+        setTimeout(() => { burst(); setTimeout(() => { try { sock.close(); } catch (_) {} resolve({ ok: true, mac, sent: true }); }, 60); }, 220);
+      });
+    });
+  }
+  function self() {
+    return { id: fleet.id, roomName: fleet.roomName, ip: CustomCtrl.localLanIp(), mac: localLanMac(), port: Number(process.env.PORT || 8085) };
+  }
+  function peers() { return { ok: true, self: self(), peers: fleet.peers }; }
+  function updatePeers(body) {
+    const next = Object.assign({}, fleet);
+    if ('roomName' in body) {
+      if (typeof body.roomName !== 'string' || !body.roomName.trim()) fail(400, 'Invalid room name');
+      next.roomName = body.roomName.trim().slice(0, 100);
+    }
+    if ('peers' in body) {
+      if (!Array.isArray(body.peers)) fail(400, 'Invalid peers');
+      const byId = new Map(next.peers.map(p => [p.id, p]));
+      for (const p of body.peers) {
+        objectBody(p);
+        if (p.id === fleet.id) continue;
+        const port = p.port === undefined ? 8085 : p.port;
+        const updatedAt = p.updatedAt === undefined ? Date.now() : p.updatedAt;
+        if (typeof p.id !== 'string' || !p.id || p.id.length > 128 || typeof p.name !== 'string' ||
+            !require('net').isIP(p.ip) || !Number.isInteger(port) || port < 1 || port > 65535 ||
+            !Number.isSafeInteger(updatedAt)) fail(400, 'Invalid peer');
+        if (!byId.has(p.id) || byId.get(p.id).updatedAt <= updatedAt) {
+          const prev = byId.get(p.id) || {};
+          const mac = normalizeMac(p.mac || prev.mac || '');
+          byId.set(p.id, Object.assign({ id: p.id, name: p.name.slice(0,100), ip: p.ip, port, updatedAt }, mac ? { mac } : {}));
+        }
+      }
+      next.peers = Array.from(byId.values());
+    }
+    persist('fleet.json', JSON.stringify(next));
+    fleet = next;
+    return peers();
+  }
+  function settings() { return Object.assign({}, stripSecrets(SettingsMirrorCtrl.load().settings || {}), pending.patch); }
+  function pendingEvent() {
+    return Object.keys(pending.patch).length ? Object.assign({ type: 'settings-updated' }, pending) : null;
+  }
+  function cleanPatch(patch) {
+    for (const key of Object.keys(objectBody(patch))) if (!ALLOWED_PATCH_KEYS.has(key)) fail(400, 'Unsupported setting');
+    if (BLOCKED_AUDIO_RE.test(JSON.stringify(patch))) fail(400, 'Unsupported reciter');
+    return stripSecrets(patch);
+  }
+  function enqueue(patch) {
+    const next = { rev: pending.rev + 1, patch: Object.assign({}, pending.patch, patch) };
+    persist('remote-pending.json', JSON.stringify(next));
+    pending = next;
+    TvMedia.emitEvent(pendingEvent());
+  }
+  function report(body) {
+    if (BLOCKED_AUDIO_RE.test(JSON.stringify(body))) fail(400, 'Unsupported launcher media');
+    if (Number.isSafeInteger(body.ackRev) && body.ackRev >= pending.rev && pendingEvent()) {
+      const next = { rev: pending.rev, patch: {} };
+      persist('remote-pending.json', JSON.stringify(next));
+      pending = next;
+    }
+    for (const k of ['room','nowPlaying','catalog','prayers','mushaf']) if (k in body) launcher[k] = stripSecrets(body[k]);
+    TvMedia.emitEvent({ type: 'remote-state', room: launcher.room, nowPlaying: launcher.nowPlaying, prayers: launcher.prayers, mushaf: launcher.mushaf });
+    return { ok: true };
+  }
+  const HIJRI_MONTHS_AR = ['محرم','صفر','ربيع الأول','ربيع الآخر','جمادى الأولى','جمادى الآخرة','رجب','شعبان','رمضان','شوال','ذو القعدة','ذو الحجة'];
+  const PRAYER_NAMES_AR = { fajr: 'الفجر', dhuhr: 'الظهر', asr: 'العصر', maghrib: 'المغرب', isha: 'العشاء' };
+  function computeLocalPrayers() {
+    if (!PrayerLib) return null;
+    try {
+      const cfg = settings();
+      const baseCity = PrayerLib.cityById(cfg.cityId || 'cairo') || PrayerLib.CITIES[0];
+      if (!baseCity) return null;
+      const cl = cfg.customLoc && Number.isFinite(Number(cfg.customLoc.lat)) && Number.isFinite(Number(cfg.customLoc.lng))
+        ? Object.assign({}, baseCity, { lat: Number(cfg.customLoc.lat), lng: Number(cfg.customLoc.lng), ar: cfg.customLoc.name || baseCity.ar })
+        : baseCity;
+      const clock = PrayerLib.clockFor(cl);
+      const now = Date.now();
+      const pref = { method: cfg.method || cl.method, madhab: cfg.madhab || cl.madhab || 'shafi', adjust: cfg.adj || cfg.adjust || {} };
+      const T0 = PrayerLib.timesFor(pref, clock, now, 0);
+      const T1 = PrayerLib.timesFor(pref, clock, now, 1);
+      if (!Array.isArray(T0) || T0.length < 6) return null;
+      const w = clock.wall(now);
+      const isFri = w.getUTCDay() === 5;
+      const hij = PrayerLib.hijriOf(w.getUTCFullYear(), w.getUTCMonth(), w.getUTCDate());
+      const hijriStr = hij ? (hij.day + ' ' + (HIJRI_MONTHS_AR[(hij.month || 1) - 1] || '') + ' ' + hij.year + ' هـ') : '';
+      const fmtHm = (ms) => {
+        const d = clock.wall(ms);
+        let h = d.getUTCHours(), m = d.getUTCMinutes();
+        const pad2 = x => (x < 10 ? '0' : '') + x;
+        if (cfg.clock24) return pad2(h) + ':' + pad2(m);
+        const suf = h < 12 ? 'ص' : 'م';
+        h = h % 12 || 12;
+        return h + ':' + pad2(m) + ' ' + suf;
+      };
+      const idxMap = [['fajr', 0], ['dhuhr', 2], ['asr', 3], ['maghrib', 4], ['isha', 5]];
+      let nextKey = '', nextName = '', nextTime = 0;
+      for (const [k, idx] of idxMap) {
+        if (T0[idx] > now) { nextKey = k; nextName = (k === 'dhuhr' && isFri) ? 'الجمعة' : PRAYER_NAMES_AR[k]; nextTime = T0[idx]; break; }
+      }
+      if (!nextKey && Array.isArray(T1) && T1[0] > now) { nextKey = 'fajr'; nextName = PRAYER_NAMES_AR.fajr; nextTime = T1[0]; }
+      const rows = idxMap.map(([k, idx]) => ({
+        key: k,
+        name: (k === 'dhuhr' && isFri) ? 'الجمعة' : PRAYER_NAMES_AR[k],
+        time: fmtHm(T0[idx]),
+        ms: Math.trunc(T0[idx]),
+        next: nextKey === k && T0[idx] > now,
+        past: T0[idx] <= now
+      }));
+      return { city: cl.ar || cl.en || '', hijri: hijriStr, nextKey, nextName, nextTime: Math.trunc(nextTime), rows };
+    } catch (_) { return null; }
+  }
+  let cachedPowerState = 'Active', cachedPowerAt = 0;
+  async function getPowerStateCached() {
+    if (!hasLuna) return 'Active';
+    const now = Date.now();
+    if (now - cachedPowerAt < 5000) return cachedPowerState;
+    try {
+      const r = await lunaCall('luna://com.webos.service.tvpower/power/getPowerState', {});
+      if (r && r.state) { cachedPowerState = String(r.state); cachedPowerAt = now; }
+    } catch (_) {}
+    return cachedPowerState;
+  }
+  let cachedBacklight = null, cachedBacklightAt = 0;
+  async function getBacklightCached() {
+    if (!hasLuna) return cachedBacklight != null ? cachedBacklight : 50;
+    const now = Date.now();
+    if (cachedBacklight != null && now - cachedBacklightAt < 15000) return cachedBacklight;
+    try {
+      const r = await lunaCall('luna://com.webos.settingsservice/getSystemSettings', { category: 'picture', keys: ['backlight'] });
+      const v = Number(r && r.settings && r.settings.backlight);
+      if (Number.isFinite(v)) { cachedBacklight = Math.max(0, Math.min(100, Math.round(v))); cachedBacklightAt = now; }
+    } catch (_) {}
+    return cachedBacklight != null ? cachedBacklight : 50;
+  }
+  async function state() {
+    const [vol, backlight, powerState, diskMb] = await Promise.all([getVolume(), getBacklightCached(), getPowerStateCached(), getFreeDiskMBAsync(cacheDir)]);
+    const aud = TvMedia.status();
+    const om = OfflineMushafCtrl.status();
+    const ot = OfflineTafsirCtrl.status();
+    const totalMb = Math.floor(os.totalmem() / 1048576);
+    const freeMb = Math.floor(os.freemem() / 1048576);
+    const np = launcher.nowPlaying || (aud.playing || aud.paused ? { title: aud.url || 'تلاوة', reciter: '', playing: !!aud.playing, paused: !!aud.paused, live: !!aud.isLive } : null);
+    const prayersNow = launcher.prayers || computeLocalPrayers();
+    return {
+      ok: true,
+      roomName: fleet.roomName,
+      tv: Object.assign(self(), { version: '4.5.0' }),
+      audio: aud,
+      nowPlaying: np,
+      display: Object.assign({}, DisplayCtrl.getStatus(), { backlight, powerState }),
+      backlight,
+      powerState,
+      sleep: SleepCtrl.status(),
+      volume: Object.assign({ level: vol.volume, muted: vol.muteStatus }, vol),
+      launcher: { room: launcher.room, nowPlaying: launcher.nowPlaying, prayers: prayersNow, mushaf: launcher.mushaf || null, connected: TvMedia.clientCount() > 0 },
+      prayers: prayersNow,
+      mushaf: launcher.mushaf || null,
+      settings: settings(),
+      power: PowerSaverCtrl.getConfig(),
+      catalog: launcher.catalog,
+      health: {
+        freeMemMB: freeMb, totalMemMB: totalMb,
+        ramUsedMb: Math.max(0, totalMb - freeMb), ramTotalMb: totalMb,
+        freeDiskMB: diskMb, freeDiskMb: diskMb,
+        uptimeSec: Math.floor(os.uptime()),
+        mushafPages: om.cachedPages || 0,
+        tafsirSurahs: ot.cachedSurahs || 0,
+        tafsirDownloading: !!ot.running,
+        offlineMushaf: om, offlineTafsir: ot
+      }
+    };
+  }
+  const ALLOWED_KEYS = new Set([
+    'UP','DOWN','LEFT','RIGHT','ENTER','BACK','HOME','MENU','EXIT',
+    'VOLUMEUP','VOLUMEDOWN','MUTE','CHANNELUP','CHANNELDOWN',
+    'PLAY','PAUSE','STOP','REWIND','FASTFORWARD',
+    'RED','GREEN','YELLOW','BLUE','INFO','GUIDE','LIST','CC','ASTERISK','DASH',
+    '0','1','2','3','4','5','6','7','8','9'
+  ]);
+  const net = require('net');
+  let netSockPath = null;
+  let pointerSock = null;
+  let pointerConnecting = null;
+  function framePointerPacket(str) {
+    const body = Buffer.from(str, 'utf8');
+    const out = Buffer.allocUnsafe(4 + body.length);
+    out.writeUInt32BE(body.length, 0);
+    body.copy(out, 4);
+    return out;
+  }
+  async function getPointerSock() {
+    if (pointerSock && !pointerSock.destroyed && pointerSock.writable) return pointerSock;
+    if (pointerConnecting) return pointerConnecting;
+    pointerConnecting = (async () => {
+      if (!netSockPath) {
+        const info = await lunaCall('luna://com.webos.service.networkinput/getPointerInputSocket', {}).catch(() => null);
+        netSockPath = (info && info.socketPath) || '/tmp/netinput.pointer.sock';
+      }
+      return new Promise((resolve, reject) => {
+        let done = false;
+        const sock = net.createConnection(netSockPath);
+        const timer = setTimeout(() => {
+          if (!done) { done = true; try { sock.destroy(); } catch (_) {} netSockPath = null; reject(new Error('netinput timeout')); }
+        }, 1800);
+        sock.on('connect', () => {
+          if (done) return;
+          done = true;
+          clearTimeout(timer);
+          sock.setNoDelay(true);
+          pointerSock = sock;
+          resolve(sock);
+        });
+        sock.on('error', (err) => {
+          if (pointerSock === sock) pointerSock = null;
+          if (!done) { done = true; clearTimeout(timer); netSockPath = null; reject(err); }
+        });
+        sock.on('close', () => { if (pointerSock === sock) pointerSock = null; });
+      });
+    })();
+    try { return await pointerConnecting; } finally { pointerConnecting = null; }
+  }
+  async function writePointerFrame(pkt) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const sock = await getPointerSock();
+        await new Promise((res, rej) => sock.write(framePointerPacket(pkt), (err) => err ? rej(err) : res()));
+        return;
+      } catch (err) {
+        if (pointerSock) { try { pointerSock.destroy(); } catch (_) {} pointerSock = null; }
+        if (attempt === 1) throw err;
+      }
+    }
+  }
+  async function sendTvKey(rawName) {
+    const name = String(rawName || '').toUpperCase().trim();
+    if (!ALLOWED_KEYS.has(name)) fail(400, 'Invalid remote key');
+    if (!hasLuna) return { ok: true, simulated: true, key: name };
+    await writePointerFrame('type:button\nname:' + name + '\n\n');
+    return { ok: true, key: name };
+  }
+  async function sendTvPointer(payload) {
+    if (!hasLuna) return { ok: true, simulated: true };
+    const type = String(payload.type || 'move');
+    if (type === 'click') {
+      await writePointerFrame('type:click\n\n');
+    } else if (type === 'scroll') {
+      const dx = Math.max(-200, Math.min(200, Math.round(Number(payload.dx) || 0)));
+      const dy = Math.max(-200, Math.min(200, Math.round(Number(payload.dy) || 0)));
+      await writePointerFrame('type:scroll\ndx:' + dx + '\ndy:' + dy + '\n\n');
+    } else {
+      const dx = Math.max(-250, Math.min(250, Math.round(Number(payload.dx) || 0)));
+      const dy = Math.max(-250, Math.min(250, Math.round(Number(payload.dy) || 0)));
+      await writePointerFrame('type:move\ndx:' + dx + '\ndy:' + dy + '\ndown:0\n\n');
+    }
+    return { ok: true, type };
+  }
+  async function action(body) {
+    const { action, ...fields } = body;
+    const payload = stripSecrets(objectBody(body.payload || fields));
+    if (BLOCKED_AUDIO_RE.test(JSON.stringify(payload))) fail(400, 'Unsupported media');
+    switch (action) {
+      case 'toggle': return TvMedia.status().playing ? TvMedia.handlePause() : TvMedia.handleResume();
+      case 'pause': return TvMedia.handlePause();
+      case 'resume': return TvMedia.handleResume();
+      case 'stop': return TvMedia.handleStop();
+      case 'display': return DisplayCtrl.setStep(payload.step);
+      case 'sleep':
+        if (payload.minutes === 'surah' || payload.mode === 'surah') {
+          TvMedia.emitEvent({ type: 'remote-cmd', action: 'sleep-after-track', payload });
+          return { ok: true, delivered: TvMedia.clientCount() > 0 };
+        }
+        return SleepCtrl.set(payload.minutes);
+      case 'volume': return setVolume(payload);
+      case 'adhan-test': return AdhanCtrl.play(payload.id || 'makkah');
+      case 'key': return sendTvKey(payload.name || payload.key);
+      case 'pointer': return sendTvPointer(payload);
+      case 'backlight': {
+        const val = Math.max(0, Math.min(100, Math.round(Number(payload.value))));
+        if (!Number.isFinite(val)) fail(400, 'Invalid backlight');
+        cachedBacklight = val; cachedBacklightAt = Date.now();
+        if (!hasLuna) return { ok: true, simulated: true, value: val };
+        await lunaCall('luna://com.webos.settingsservice/setSystemSettings', {
+          category: 'picture',
+          settings: { backlight: String(val) }
+        });
+        return { ok: true, value: val };
+      }
+      case 'open-channel': {
+        if (!hasLuna) return { ok: true, simulated: true };
+        let chId = String(payload.channelId || '').trim();
+        const chNum = String(payload.channelNumber || payload.number || '').trim();
+        if (!chId && chNum) {
+          const list = await CustomCtrl.fetchLiveTvChannels(false);
+          const found = list.find(c => String(c.number || '').trim() === chNum);
+          if (found && found.id) chId = found.id;
+        }
+        const args = chId ? { channelId: chId } : (chNum ? { channelNumber: chNum } : null);
+        if (!args) fail(400, 'Missing channelId or channelNumber');
+        await lunaCall('luna://com.webos.service.apiadapter/tv/openChannel', args);
+        return { ok: true, channelId: chId, channelNumber: chNum };
+      }
+      case 'launch': {
+        const appId = String(payload.appId || '').trim();
+        if (!/^[a-zA-Z0-9._-]{2,80}$/.test(appId)) fail(400, 'Invalid appId');
+        if (!hasLuna) return { ok: true, simulated: true, appId };
+        await lunaCall('luna://com.webos.applicationManager/launch', { id: appId });
+        return { ok: true, appId };
+      }
+      case 'power-off': {
+        if (!hasLuna) return { ok: true, simulated: true };
+        cachedPowerAt = 0;
+        await lunaCall('luna://com.webos.service.tvpower/power/powerOff', { reason: 'remoteKey' }).catch(() =>
+          lunaCall('luna://com.webos.service.tvpower/power/turnOffScreen', { standbyMode: 'active' })
+        );
+        return { ok: true };
+      }
+      case 'power-on': {
+        if (!hasLuna) return { ok: true, simulated: true };
+        cachedPowerAt = 0;
+        await lunaCall('luna://com.webos.service.tvpower/power/powerOn', {}).catch(() => {});
+        await lunaCall('luna://com.webos.service.tvpower/power/turnOnScreen', {}).catch(() => {});
+        return { ok: true };
+      }
+      case 'ime-text': {
+        const text = String(payload.text || '').slice(0, 200);
+        if (!hasLuna) return { ok: true, simulated: true };
+        if (text) await lunaCall('luna://com.webos.service.ime/insertText', { text, replace: 0 }).catch(() => {});
+        if (payload.enter) await lunaCall('luna://com.webos.service.ime/sendEnterKey', {}).catch(() => {});
+        return { ok: true };
+      }
+      case 'room': case 'play-surah': case 'play-radio': case 'sleep-after-track':
+      case 'mushaf-jump': case 'mushaf-tafsir': case 'mushaf-play': case 'adhkar-open': case 'safe-mode': {
+        if (!TvMedia.clientCount() && hasLuna) await lunaCall('luna://com.webos.applicationManager/launch', { id: 'com.webos.app.home' });
+        TvMedia.emitEvent({ type: 'remote-cmd', action, payload });
+        return { ok: true, delivered: TvMedia.clientCount() > 0 };
+      }
+      default: fail(400, 'Unknown remote action');
+    }
+  }
+  async function update(body) {
+    const patch = 'patch' in body ? cleanPatch(body.patch) : {};
+    if ('power' in body) await PowerSaverCtrl.updateConfig(objectBody(body.power));
+    if (Object.keys(patch).length) enqueue(patch);
+    return { ok: true, rev: pending.rev, delivered: TvMedia.clientCount() > 0 };
+  }
+  function subset(obj, allowed) {
+    const out = {};
+    for (const key of allowed) if (Object.prototype.hasOwnProperty.call(obj, key)) out[key] = obj[key];
+    return out;
+  }
+  function exportSync(selected) {
+    const groups = {};
+    const cfg = settings();
+    for (const k of (selected || '1,2,3,4').split(',')) {
+      if (k === '3') groups[k] = CustomCtrl.get();
+      else if (Object.prototype.hasOwnProperty.call(keys,k)) groups[k] = subset(cfg, keys[k]);
+    }
+    return { ok: true, from: { id: fleet.id, roomName: fleet.roomName }, groups };
+  }
+  async function importSync(body) {
+    const groups = objectBody(body.groups);
+    const applied = Object.keys(groups);
+    for (const k of applied) {
+      if (!['1','2','3','4'].includes(k)) fail(400, 'Invalid sync group');
+      objectBody(groups[k]);
+    }
+    if ('3' in groups) await CustomCtrl.save(groups[3]);
+    const patch = {};
+    for (const k of ['1','2','4']) if (k in groups) Object.assign(patch, subset(groups[k], keys[k]));
+    if ('khatmah' in patch) {
+      const local = settings().khatmah || {};
+      const kh = objectBody(patch.khatmah);
+      const done = [].concat(local.doneJuz || [], kh.doneJuz || []).filter(n => Number.isInteger(n) && n >= 1 && n <= 30);
+      patch.khatmah = Object.assign({}, local, stripSecrets(kh), { doneJuz: Array.from(new Set(done)).sort((a,b) => a-b) });
+    }
+    if (Object.keys(patch).length) enqueue(cleanPatch(patch));
+    return { ok: true, applied };
+  }
+  return { getRoomName: () => fleet.roomName, peers, updatePeers, settings, pendingEvent, report, state, action, update, exportSync, importSync, wake: (b) => sendWakeOnLan(b.mac, b.ip) };
+})();
+
+const server = http.createServer(async (req,res) => {
+  res.setHeader('Access-Control-Allow-Origin','*');
+  res.setHeader('Access-Control-Allow-Methods','GET,POST,OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers','Content-Type, X-Studio-Pin');
+  res.setHeader('Access-Control-Max-Age','7200');
+  res.setHeader('Content-Type','application/json; charset=utf-8');
+  try {
+    const target = new URL(req.url, 'http://localhost');
+    const route = target.pathname;
+    let result;
+    let cacheControl = null;
+    if (req.method === 'OPTIONS') { res.statusCode = 204; return res.end(); }
+    if (req.method === 'POST') {
+      const origin = String((req.headers && req.headers.origin) || '');
+      if (origin && origin !== 'null' && !origin.startsWith('file://')) {
+        let okOrigin = false;
+        try {
+          const ou = new URL(origin);
+          const oh = (ou.hostname || '').toLowerCase();
+          if (oh === 'localhost' || oh === '127.0.0.1' || /^(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/.test(oh)) okOrigin = true;
+        } catch (_) {}
+        if (!okOrigin) fail(403, 'Forbidden origin');
+      }
+    }
+    if (req.method === 'GET' && route === '/api/audio/events') return TvMedia.handleEvents(req, res);
+    if (route === '/api/remote/report' && req.method === 'POST') {
+      if (!CustomCtrl.isLoopbackReq(req)) fail(403, 'Loopback only');
+      result = RemoteCtrl.report(objectBody(await readBody(req, 262144)));
+    } else if (route === '/api/fleet/peers' && req.method === 'GET') {
+      result = RemoteCtrl.peers();
+    } else if (route.startsWith('/api/remote/') || route.startsWith('/api/fleet/')) {
+      CustomCtrl.requirePin(req);
+      res.setHeader('Cache-Control', 'no-store');
+      if (req.method === 'GET') {
+        if (route === '/api/remote/state') result = await RemoteCtrl.state();
+        else if (route === '/api/remote/settings') result = { ok: true, settings: RemoteCtrl.settings(), power: PowerSaverCtrl.getConfig() };
+        else if (route === '/api/fleet/sync') result = RemoteCtrl.exportSync(target.searchParams.get('groups'));
+        else fail(404, 'Route not found');
+      } else if (req.method === 'POST') {
+        const body = objectBody(await readBody(req, 65536));
+        if (route === '/api/fleet/peers') result = RemoteCtrl.updatePeers(body);
+        else if (route === '/api/fleet/sync') result = await RemoteCtrl.importSync(body);
+        else if (route === '/api/fleet/wake') result = await RemoteCtrl.wake(body);
+        else if (route === '/api/remote/settings') result = await RemoteCtrl.update(body);
+        else if (route === '/api/remote/action') result = await RemoteCtrl.action(body);
+        else fail(404, 'Route not found');
+      } else fail(405, 'Method not allowed');
+    }
+    else if (req.method === 'POST' && route === '/api/offline/tafsir/start') result = OfflineTafsirCtrl.startDownload();
+    else if (req.method === 'POST' && route === '/api/offline/tafsir/cancel') result = OfflineTafsirCtrl.cancelDownload();
+    else if (req.method === 'GET' && route === '/api/offline/tafsir/status') result = OfflineTafsirCtrl.status();
+    else if (req.method === 'GET' && route === '/customize/manifest.webmanifest') {
+      res.setHeader('Content-Type', 'application/manifest+json');
+      result = { name: 'الواجهة الإسلامية · التحكم المنزلي', short_name: 'Islamic TV', display: 'standalone',
+        start_url: '/customize', dir: 'rtl', lang: 'ar', background_color: '#060D11', theme_color: '#060D11',
+        icons: [
+          { src: '/customize/assets/app-icon-192.png', sizes: '192x192', type: 'image/png' },
+          { src: '/customize/assets/app-icon-512.png', sizes: '512x512', type: 'image/png' }
+        ] };
+    }
+    else if (req.method === 'GET' && /^\/customize\/assets\/[a-zA-Z0-9._-]+\.(?:webp|png|svg)$/.test(route)) {
+      const fn = path.basename(route);
+      const fp = path.join(__dirname, 'mobile-assets', fn);
+      if (!fs.existsSync(fp)) fail(404, 'Asset not found');
+      const ct = fn.endsWith('.png') ? 'image/png' : fn.endsWith('.svg') ? 'image/svg+xml' : 'image/webp';
+      res.setHeader('Content-Type', ct);
+      res.setHeader('Cache-Control', 'public, max-age=86400');
+      return res.end(await fsp.readFile(fp));
+    }
+    else if (req.method === 'GET' && route === '/api/mobile/version') {
+      const apkPath = path.join(__dirname, 'Islamic-TV-Remote.apk');
+      const hasApk = fs.existsSync(apkPath);
+      result = { ok: true, uiVersion: '4.5.0', apkVersionCode: 4, apkVersionName: '1.3.0', hasApk, apkUrl: hasApk ? '/api/mobile/apk' : null };
+    }
+    else if (req.method === 'GET' && route === '/api/mobile/apk') {
+      const apkPath = path.join(__dirname, 'Islamic-TV-Remote.apk');
+      if (!fs.existsSync(apkPath)) fail(404, 'APK not deployed yet');
+      const bytes = await fsp.readFile(apkPath);
+      res.setHeader('Content-Type', 'application/vnd.android.package-archive');
+      res.setHeader('Content-Disposition', 'attachment; filename="Islamic-TV-Remote.apk"');
+      res.setHeader('Cache-Control', 'no-cache');
+      return res.end(bytes);
+    }
+    else if (req.method === 'GET' && route === '/customize/icon.webp') {
+      const pngIcon = path.join(__dirname, 'mobile-assets', 'app-icon-192.png');
+      const icon = path.join(__dirname, '../app/assets/img/cards/art-makkah.webp');
+      res.setHeader('Cache-Control','public, max-age=86400');
+      if (fs.existsSync(pngIcon)) {
+        res.setHeader('Content-Type','image/png');
+        return res.end(await fsp.readFile(pngIcon));
+      }
+      if (fs.existsSync(icon)) {
+        res.setHeader('Content-Type','image/webp');
+        return res.end(await fsp.readFile(icon));
+      }
+      res.setHeader('Content-Type','image/svg+xml');
+      return res.end('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 270"><rect width="480" height="270" fill="#060D11"/><path fill="#E6C373" d="M165 215v-65q0-28 75-78 75 50 75 78v65z"/></svg>');
+    }
+    else if (req.method === 'POST' && route === '/api/audio/play') {
+      PowerSaverCtrl.markActivity();
+      const body = await readBody(req);
+      if (body && Array.isArray(body.urls)) {
+        body.urls = body.urls.filter(u => typeof u === 'string' && !CustomCtrl.isPrivateUrl(u));
+      }
+      if (body && typeof body.nextUrl === 'string' && CustomCtrl.isPrivateUrl(body.nextUrl)) {
+        body.nextUrl = '';
+      }
+      result = TvMedia.handlePlay(body);
+    }
+    else if (req.method === 'POST' && route === '/api/audio/pause') result = await TvMedia.handlePause();
+    else if (req.method === 'POST' && route === '/api/audio/resume') result = await TvMedia.handleResume();
+    else if (req.method === 'POST' && route === '/api/audio/stop') result = TvMedia.handleStop();
+    else if (req.method === 'POST' && route === '/api/remote/next-room') {
+      TvMedia.emitEvent({ type: 'next-room', ts: Date.now() });
+      result = { ok: true };
+    }
+    else if (req.method === 'POST' && route === '/api/display/mode') {
+      const body = await readBody(req);
+      const step = Number(body && body.step);
+      if (step !== 0 && step !== 1 && step !== 2) fail(400, 'Invalid display step');
+      result = await DisplayCtrl.setStep(step);
+    }
+    else if (req.method === 'POST' && route === '/api/sleep/set') {
+      const body = await readBody(req);
+      result = SleepCtrl.set(body && body.minutes);
+    }
+    else if (req.method === 'POST' && route === '/api/power/config') {
+      result = await PowerSaverCtrl.updateConfig(await readBody(req));
+    }
+    else if (req.method === 'POST' && route === '/api/power/prayers') {
+      result = await PowerSaverCtrl.updatePrayers(await readBody(req));
+    }
+    else if (req.method === 'POST' && route === '/api/power/activity') {
+      PowerSaverCtrl.markActivity();
+      result = { ok: true };
+    }
+    else if (req.method === 'POST' && route === '/api/custom') {
+      CustomCtrl.requirePin(req);
+      const saved = await CustomCtrl.save(await readBody(req, 65536));
+      result = { ok: true, custom: saved };
+    }
+    else if (req.method === 'POST' && route === '/api/custom/tv-channels') {
+      if (!CustomCtrl.isLoopbackReq(req)) fail(403, 'Loopback only');
+      const body = await readBody(req, 262144);
+      result = CustomCtrl.setTvChannels(body && body.channels);
+    }
+    else if (req.method === 'POST' && route === '/api/custom/resolve-youtube') {
+      CustomCtrl.requirePin(req);
+      const body = await readBody(req);
+      result = await CustomCtrl.resolveYouTube(body && body.input);
+    }
+    else if (req.method === 'POST' && route === '/api/mushaf/download-all') {
+      result = OfflineMushafCtrl.startDownload();
+    }
+    else if (req.method === 'POST' && route === '/api/mushaf/download-cancel') {
+      result = OfflineMushafCtrl.cancelDownload();
+    }
+    else if (req.method === 'POST' && route === '/api/adhan/play') {
+      const body = await readBody(req);
+      const id = body && typeof body.id === 'string' ? body.id.trim() : 'makkah';
+      result = await AdhanCtrl.launcherPlay(id);
+    }
+    else if (req.method === 'POST' && route === '/api/adhan/prefetch') {
+      const body = await readBody(req);
+      result = await AdhanCtrl.prefetch(body && body.ids);
+    }
+    else if (req.method === 'POST' && route === '/api/settings') {
+      if (!CustomCtrl.isLoopbackReq(req)) fail(403, 'Loopback only');
+      result = await SettingsMirrorCtrl.save(await readBody(req, 32768));
+    }
+    else if (req.method === 'POST' && route === '/api/youtube/open') {
+      const body = await readBody(req);
+      const id = body && typeof body.id === 'string' ? body.id.trim() : '';
+      if (!/^[\w-]{11}$/.test(id)) fail(400, 'Invalid video ID');
+      if (!hasLuna) {
+        result = { ok: false, simulated: true };
+      } else {
+        TvMedia.handleStop();
+        const r = await lunaCall('luna://com.webos.applicationManager/launch', {
+          id: 'youtube.leanback.v4',
+          params: { contentTarget: 'v=' + id }
+        });
+        if (!r || r.returnValue !== true) fail(502, (r && r.errorText) || 'YouTube launch failed');
+        result = { ok: true, id, appId: 'youtube.leanback.v4' };
+      }
+    }
+    else if (req.method === 'POST' && /^\/api\/screen\/(on|off)$/.test(route)) result = await screen(route.endsWith('/on'));
+    else if (req.method !== 'GET') fail(405,'Method not allowed');
+    else if (route === '/customize' || route === '/customize/') {
+      res.setHeader('Content-Type', 'text/html; charset=utf-8');
+      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+      return res.end(CustomCtrl.readStudioHtml());
+    }
+    else if (route === '/api/custom') result = await CustomCtrl.getPayload(req, target.searchParams.get('refreshChannels') === '1');
+    else if (route === '/api/settings') {
+      if (!CustomCtrl.isLoopbackReq(req)) fail(403, 'Loopback only');
+      result = SettingsMirrorCtrl.load();
+    }
+    else if (route === '/api/mushaf/offline-status') result = OfflineMushafCtrl.status();
+    else if (route === '/api/adhan/catalog') result = AdhanCtrl.catalog();
+    else if (route === '/api/health') result = {ok:true, tv:hasPcmAudio, audioBackend:hasPcmAudio ? 'pulse-pcm' : 'browser', version:'4.0.0'};
+    else if (route === '/api/audio/status') result = TvMedia.status();
+    else if (route === '/api/display/status') result = DisplayCtrl.getStatus();
+    else if (route === '/api/sleep/status') result = SleepCtrl.status();
+    else if (route === '/api/power/config') result = PowerSaverCtrl.getConfig();
+    else if (route === '/api/weather') {
+      result = await weather(target.searchParams);
+      cacheControl = 'public, max-age=300';
+    } else if (route === '/api/youtube/feed') {
+      result = await feed(target.searchParams);
+      cacheControl = 'public, max-age=300';
+    } else {
+      const ytThumb = route.match(/^\/api\/youtube\/thumb\/([\w-]{11})$/);
+      const customAv = route.match(/^\/api\/custom\/avatar\/(UC[\w-]{20,28})$/);
+      const adhanAudio = route.match(/^\/api\/adhan\/audio\/([a-z]{2,12})$/);
+      const m = route.match(/^\/api\/mushaf\/(page|image)\/(\d+)$/);
+      const t = route.match(/^\/api\/mushaf\/tafsir\/(\d+)\/(\d+)$/);
+      const tr = route.match(/^\/api\/mushaf\/translation\/(\d+)\/(\d+)\/([a-z]{2})$/i);
+      if (adhanAudio) {
+        const bytes = await AdhanCtrl.ensureAudio(adhanAudio[1]);
+        res.setHeader('Content-Type', 'audio/mpeg');
+        res.setHeader('Cache-Control', 'public, max-age=2592000');
+        return res.end(bytes);
+      } else if (customAv) {
+        const av = await CustomCtrl.readAvatar(customAv[1]);
+        res.setHeader('Content-Type', av.contentType);
+        res.setHeader('Cache-Control', 'public, max-age=86400');
+        return res.end(av.bytes);
+      } else if (ytThumb) {
+        const id = ytThumb[1];
+        const bytes = await cached('yt-thumb-' + id, week, async () => {
+          let img;
+          try {
+            img = await download('https://i.ytimg.com/vi/' + id + '/mqdefault.jpg', 'image/jpeg', 10000);
+            if (!isValidThumb(img)) throw new Error('Invalid thumbnail');
+          } catch (_) {
+            img = await download('https://i.ytimg.com/vi/' + id + '/hqdefault.jpg', 'image/jpeg', 10000);
+            if (!isValidThumb(img)) throw new Error('Invalid thumbnail');
+          }
+          return img;
+        }, true, true);
+        const isWebp = bytes.length >= 12 && bytes.toString('ascii', 0, 4) === 'RIFF' && bytes.toString('ascii', 8, 12) === 'WEBP';
+        res.setHeader('Content-Type', isWebp ? 'image/webp' : 'image/jpeg');
+        res.setHeader('Cache-Control', 'public, max-age=604800');
+        res.setHeader('Access-Control-Allow-Origin', '*');
+        return res.end(bytes);
+      } else if (t) {
+        result = await tafsir(Number(t[1]), Number(t[2]));
+        cacheControl = 'public, max-age=86400';
+      } else if (tr) {
+        result = await translation(Number(tr[1]), Number(tr[2]), tr[3]);
+        cacheControl = 'public, max-age=86400';
+      } else if (m) {
+        const p = Number(m[2]);
+        if (p < 1 || p > 604) fail(400, 'Invalid page');
+        if (m[1] === 'page') {
+          result = await mushaf(p);
+          cacheControl = 'public, max-age=86400';
+        } else {
+          const bytes = await cached('image-' + p, yearMs, async () => {
+            const img = await download(remoteImage(p), 'image/webp', 14000);
+            if (img.toString('ascii',0,4) !== 'RIFF' || img.toString('ascii',8,12) !== 'WEBP') throw new Error('Invalid WebP');
+            return img;
+          }, true, true);
+          res.setHeader('Content-Type','image/webp');
+          res.setHeader('Cache-Control','public, max-age=604800');
+          return res.end(bytes);
+        }
+      } else fail(404,'Route not found');
+    }
+    if (cacheControl) res.setHeader('Cache-Control', cacheControl);
+    res.end(JSON.stringify(result, CustomCtrl.isLoopbackReq(req) ? undefined : (k,v) => k === 'safePin' ? undefined : v));
+  } catch (err) {
+    res.statusCode = err.status || 502;
+    res.end(JSON.stringify({ok:false,error:err.message}));
+  }
+});
+server.keepAliveTimeout = 120000;
+server.headersTimeout = 125000;
+server.listen(Number(process.env.PORT || 8085), '0.0.0.0', () => {
+  console.log('Islamic TV companion on port ' + server.address().port);
+  FgApp.start();
+  DisplayCtrl.startWatchers();
+  ScreenSaverVeto.enable();
+  PowerSaverCtrl.start();
+  AdhanCtrl.startScheduler();
+  watchRemoteKeys();
+  const warmTimer = setTimeout(() => {
+    weather(new URLSearchParams()).catch(() => {});
+    feed(new URLSearchParams('limit=36')).catch(() => {});
+  }, 6000);
+  if (warmTimer.unref) warmTimer.unref();
+});
+
+let shuttingDown = false;
+function gracefulExit() {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  if (remoteWatchTimer) { clearInterval(remoteWatchTimer); remoteWatchTimer = null; }
+  AdhanCtrl.stopScheduler();
+  OfflineTafsirCtrl.cancelDownload();
+  SleepCtrl.shutdown();
+  PowerSaverCtrl.shutdown();
+  DisplayCtrl.shutdown();
+  ScreenSaverVeto.disable();
+  FgApp.shutdown();
+  TvMedia.shutdown();
+  try { server.close(); } catch (_) {}
+  process.exit(0);
+}
+process.on('SIGTERM', gracefulExit);
+process.on('SIGINT', gracefulExit);

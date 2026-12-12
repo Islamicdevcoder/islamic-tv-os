@@ -1,0 +1,198 @@
+"""Package the launcher, install the TV companion and optionally select Custom Home."""
+import argparse
+import io
+import json
+import os
+from pathlib import Path
+import subprocess
+import tarfile
+import tempfile
+from urllib.parse import quote
+from urllib.request import Request, urlopen
+from zipfile import ZIP_DEFLATED, ZipFile
+
+ROOT = Path(__file__).resolve().parents[1]
+LOCAL_CFG = ROOT / ".deploy.local.json"
+_local = json.loads(LOCAL_CFG.read_text(encoding="utf-8")) if LOCAL_CFG.is_file() else {}
+GLASSHOUSE = os.environ.get("GLASSHOUSE_URL") or _local.get("glasshouse") or "http://192.168.1.100:8080"
+DEFAULT_SSH_HOST = os.environ.get("TV_SSH_HOST") or _local.get("ssh_host") or "lgtv"
+HOOK_NAME = "95-islamic-tv-companion"
+
+HOOK = """#!/bin/sh
+set -eu
+PATH=/usr/bin:/bin:/usr/sbin:/sbin
+export PATH
+app=/var/lib/islamic-tv/companion.js
+pidfile=/tmp/islamic-tv-companion.pid
+exec 9>/tmp/islamic-tv-companion.lock
+flock -x 9
+pid=$(cat "$pidfile" 2>/dev/null || true)
+ours() {
+    case "$pid" in ''|*[!0-9]*) return 1 ;; esac
+    [ -r "/proc/$pid/cmdline" ] &&
+        tr '\\000' '\\n' < "/proc/$pid/cmdline" | grep -Fxq "$app"
+}
+case "${1:-start}" in
+    stop|restart)
+        if ours; then
+            kill "$pid"
+            count=0
+            while ours && [ "$count" -lt 5 ]; do sleep 1; count=$((count+1)); done
+            if ours; then echo "Companion did not stop" >&2; exit 1; fi
+        fi
+        rm -f "$pidfile"
+        [ "$1" != stop ] || exit 0
+        ;;
+    start) if ours; then exit 0; fi ;;
+    *) exit 2 ;;
+esac
+umask 077
+nohup /usr/bin/node "$app" </dev/null >/tmp/islamic-tv-companion.log 2>&1 9>&- &
+pid=$!
+echo "$pid" > "$pidfile"
+count=0
+while [ "$count" -lt 8 ]; do
+    sleep 1
+    ours || { cat /tmp/islamic-tv-companion.log >&2; exit 1; }
+    health=$(wget -q -T 2 -O - http://127.0.0.1:8085/api/health || true)
+    if printf '%s' "$health" | grep -Fq '"ok":true' && printf '%s' "$health" | grep -Fq '"audioBackend":"pulse-pcm"'; then exit 0; fi
+    count=$((count+1))
+done
+echo "Companion health check failed" >&2
+exit 1
+"""
+
+# tar on stdin works on the TV even when its SSH server has no SFTP subsystem.
+INSTALL = """set -eu
+base=/var/lib/islamic-tv
+hook=/var/lib/webosbrew/init.d/95-islamic-tv-companion
+umask 077
+mkdir -p "$base" /var/lib/webosbrew/init.d
+exec 8>"$base/deploy.lock"
+flock -x 8
+stage=$(mktemp -d "$base/.install.XXXXXX")
+cleanup() {
+    rm -rf "$stage"
+}
+trap cleanup EXIT
+tar -xf - -C "$stage"
+/usr/bin/node --check "$stage/companion.js"
+/usr/bin/node --check "$stage/data.js"
+/usr/bin/node --check "$stage/prayer.js"
+/bin/sh -n "$stage/hook"
+for name in companion.js data.js adhan.js prayer.js customize.html; do
+    if [ -f "$base/$name" ]; then cp -p "$base/$name" "$stage/old-$name"; fi
+done
+if [ -f "$hook" ]; then cp -p "$hook" "$stage/old-hook"; fi
+install_files() {
+    mv "$stage/data.js" "$base/data.js" &&
+    mv "$stage/adhan.js" "$base/adhan.js" &&
+    mv "$stage/prayer.js" "$base/prayer.js" &&
+    mv "$stage/customize.html" "$base/customize.html" &&
+    mv "$stage/companion.js" "$base/companion.js" &&
+    if [ -d "$stage/mobile-assets" ]; then rm -rf "$base/mobile-assets" && mv "$stage/mobile-assets" "$base/mobile-assets"; fi &&
+    if [ -f "$stage/Islamic-TV-Remote.apk" ]; then mv "$stage/Islamic-TV-Remote.apk" "$base/Islamic-TV-Remote.apk"; fi &&
+    chmod 755 "$stage/hook" &&
+    mv "$stage/hook" "$hook" &&
+    "$hook" restart 8>&-
+}
+if ! install_files; then
+    if [ -x "$hook" ]; then "$hook" stop 8>&- || true; fi
+    for name in companion.js data.js adhan.js prayer.js customize.html; do
+        if [ -f "$stage/old-$name" ]; then mv "$stage/old-$name" "$base/$name"; else rm -f "$base/$name"; fi
+    done
+    if [ -f "$stage/old-hook" ]; then
+        mv "$stage/old-hook" "$hook"
+        "$hook" start 8>&-
+    else
+        rm -f "$hook"
+    fi
+    exit 1
+fi
+"""
+
+
+def package(destination):
+    app = ROOT / "app"
+    manifest = json.loads((app / "appinfo.json").read_text(encoding="utf-8"))
+    if not (app / manifest["main"]).is_file():
+        raise ValueError("Missing launcher entry point")
+    with tempfile.NamedTemporaryFile(dir=destination.parent, delete=False) as temp:
+        temp_path = Path(temp.name)
+    try:
+        with ZipFile(temp_path, "w", ZIP_DEFLATED) as archive:
+            for item in sorted(app.rglob("*")):
+                if item.is_file() and not item.is_symlink():
+                    archive.write(item, item.relative_to(app).as_posix())
+        os.replace(temp_path, destination)
+    finally:
+        if temp_path.exists():
+            temp_path.unlink()
+
+
+def install_companion(ssh_host):
+    bundle = io.BytesIO()
+    files = {
+        "companion.js": (ROOT / "server" / "companion.js").read_bytes(),
+        "data.js": (ROOT / "app" / "js" / "data.js").read_bytes(),
+        "adhan.js": (ROOT / "app" / "js" / "adhan.js").read_bytes(),
+        "prayer.js": (ROOT / "app" / "js" / "prayer.js").read_bytes(),
+        "customize.html": (ROOT / "server" / "customize.html").read_bytes(),
+        "hook": HOOK.encode(),
+    }
+    ma_dir = ROOT / "server" / "mobile-assets"
+    if ma_dir.is_dir():
+        for f in sorted(ma_dir.iterdir()):
+            if f.is_file():
+                files["mobile-assets/" + f.name] = f.read_bytes()
+    apk_file = ROOT / "dist" / "Islamic-TV-Remote.apk"
+    if apk_file.is_file():
+        files["Islamic-TV-Remote.apk"] = apk_file.read_bytes()
+    with tarfile.open(fileobj=bundle, mode="w", format=tarfile.USTAR_FORMAT) as archive:
+        for name, content in files.items():
+            entry = tarfile.TarInfo(name)
+            entry.size = len(content)
+            entry.mode = 0o600
+            archive.addfile(entry, io.BytesIO(content))
+    subprocess.run(["ssh", "-T", "-o", "ConnectTimeout=8", "--", ssh_host, INSTALL],
+                   input=bundle.getvalue(), check=True, timeout=100)
+
+
+def post(base, route, body, content_type="application/json"):
+    request = Request(base.rstrip("/") + route, data=body, method="POST",
+                      headers={"Content-Type": content_type})
+    with urlopen(request, timeout=60) as response:
+        reply = json.load(response)
+    if not reply.get("ok"):
+        raise RuntimeError(reply.get("error", "Glasshouse rejected the request"))
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--activate", action="store_true", help="Select the uploaded launcher and enable Glasshouse Home")
+    parser.add_argument("--glasshouse", default=GLASSHOUSE, help="Glasshouse HTTP origin (or set GLASSHOUSE_URL / .deploy.local.json)")
+    parser.add_argument("--ssh-host", default=DEFAULT_SSH_HOST, help="SSH host alias for the same TV (or set TV_SSH_HOST / .deploy.local.json)")
+    args = parser.parse_args()
+    destination = ROOT / "islamic-tv.zip"
+    package(destination)
+    install_companion(args.ssh_host)
+    post(args.glasshouse, "/api/apps/install/sideload", b'{"enabled":true}')
+    try:
+        post(args.glasshouse, "/api/home/launcher/upload?name=" + quote(destination.name),
+             destination.read_bytes(), "application/octet-stream")
+    finally:
+        try:
+            post(args.glasshouse, "/api/apps/install/sideload", b'{"enabled":false}')
+        except Exception:
+            pass
+    if args.activate:
+        post(args.glasshouse, "/api/home/launcher", b'{"choose":"own"}')
+        post(args.glasshouse, "/api/home/enable", b'{}')
+    print(f"Uploaded {destination.name} and verified the TV companion on port 8085.")
+    if args.activate:
+        print("Glasshouse Custom Home activated.")
+
+
+if __name__ == "__main__":
+    main()
+

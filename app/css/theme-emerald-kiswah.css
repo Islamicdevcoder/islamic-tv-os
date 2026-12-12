@@ -1,0 +1,743 @@
+/* ════════════════════════════════════════════════════════════════════════
+   Islamic TV · theme-emerald-kiswah.css
+   Two full-app TV themes, scoped by <html data-theme="…">:
+
+     madinah-emerald  الروضة النبوية — Madinah Emerald & Gold
+     makkah-kiswah    كسوة الكعبة   — Royal Obsidian & Kiswah Gold
+
+   Load AFTER theme.css, home.css, mushaf.css and rooms.css. Every selector is
+   prefixed with the theme scope, so it outranks the base files regardless of
+   order and never leaks when no data-theme is set.
+
+   LG webOS 25 rules honoured here:
+     · no blur-based glass anywhere — only solid / low-alpha fills
+     · primary text >= 7:1 against its surface; secondary text >= 6.5:1
+     · focus = dark inner ring + bright gold ring + dark outer ring, readable
+       on obsidian, emerald, ivory parchment and on gold-filled buttons alike
+     · state rules of the base CSS (is-on, is-soon, is-done, is-current, m-night,
+       m-lamp, is-dim …) are preserved via :not() guards, never clobbered
+   Art: ../assets/img/bg-theme-emerald.webp · ../assets/img/bg-theme-kiswah.webp
+   (each layered over a pure-CSS radial fallback, so a missing file degrades
+   gracefully instead of leaving a flat colour)
+   ════════════════════════════════════════════════════════════════════════ */
+
+/* ══════════════════════════════════════════════════════════════════════
+   1 · TOKENS — palettes, halos and shared surface recipes
+   ══════════════════════════════════════════════════════════════════════ */
+
+html[data-theme="madinah-emerald"] {
+  color-scheme: dark;
+
+  --navy-990: #020A07;
+  --navy-950: #03110D;
+  --navy-900: #051A14;
+  --navy-850: #07221A;
+  --navy-800: #0A2920;
+  --navy-700: #113C30;
+  --glass: rgba(4, 22, 17, .88);
+  --glass-soft: rgba(5, 26, 20, .74);
+  --glass-hi: rgba(17, 60, 48, .92);
+
+  --gold: #DFB958;
+  --gold-hi: #F4D883;
+  --gold-pale: #FFF1C2;
+  --gold-lo: #C9A24A;
+  --gold-deep: #8A6A25;
+  --gold-line: rgba(223, 185, 88, .34);
+  --gold-line-strong: rgba(223, 185, 88, .66);
+  --gold-wash: rgba(223, 185, 88, .12);
+  --gold-grad: linear-gradient(180deg, #F8E3A0 0%, #DFB958 52%, #CBA245 100%);
+
+  --ivory: #F2EDD7;
+  --ivory-hi: #FAF6E4;
+  --alabaster: #F6F3E8;
+  --alabaster-70: rgba(246, 243, 232, .86);
+  --alabaster-50: rgba(246, 243, 232, .72);
+  --alabaster-30: rgba(246, 243, 232, .40);
+  --ink: #0E2119;
+  --ink-soft: #243A2F;
+  --bronze: #5F430F;
+
+  --burgundy: #0D4635;
+  --burgundy-hi: #14604A;
+  --emerald: #1F8A62;
+  --emerald-hi: #3FD49A;
+
+  --halo: 0 0 0 3px #03110D, 0 0 0 7px #F4D883, 0 0 0 10px rgba(3, 17, 13, .78);
+  --lift: 0 12px 26px -12px rgba(0, 0, 0, .72);
+
+  --t-gold-rgb: 223, 185, 88;
+  --t-deep-rgb: 3, 17, 13;
+  --t-mid-rgb: 10, 41, 32;
+  --t-hi-rgb: 17, 60, 48;
+}
+
+html[data-theme="makkah-kiswah"] {
+  color-scheme: dark;
+
+  --navy-990: #020203;
+  --navy-950: #040406;
+  --navy-900: #09090D;
+  --navy-850: #0E0E14;
+  --navy-800: #121218;
+  --navy-700: #1C1B24;
+  --glass: rgba(9, 9, 13, .92);
+  --glass-soft: rgba(9, 9, 13, .78);
+  --glass-hi: rgba(36, 33, 46, .94);
+
+  --gold: #E3B542;
+  --gold-hi: #F7D46B;
+  --gold-pale: #FFF2C4;
+  --gold-lo: #D2A63A;
+  --gold-deep: #8F6C1A;
+  --gold-line: rgba(227, 181, 66, .40);
+  --gold-line-strong: rgba(227, 181, 66, .74);
+  --gold-wash: rgba(227, 181, 66, .12);
+  --gold-grad: linear-gradient(180deg, #FBE49A 0%, #E3B542 52%, #C99A2B 100%);
+
+  --ivory: #FAF5E6;
+  --ivory-hi: #FFFBEF;
+  --alabaster: #FFFDF6;
+  --alabaster-70: rgba(255, 253, 246, .88);
+  --alabaster-50: rgba(255, 253, 246, .74);
+  --alabaster-30: rgba(255, 253, 246, .42);
+  /* the "paper" cards turn into black silk, so ink/bronze flip to ivory/gold */
+  --ink: #FFF8E3;
+  --ink-soft: #EDE3C6;
+  --bronze: #E3B542;
+
+  --burgundy: #F7D46B;
+  --burgundy-hi: #FFE48F;
+  --emerald: #B88B2E;
+  --emerald-hi: #F0C75E;
+
+  --halo: 0 0 0 3px #040406, 0 0 0 6px #F7D46B, 0 0 0 8px #FFFBEA, 0 0 0 11px rgba(4, 4, 6, .82);
+  --lift: 0 12px 26px -12px rgba(0, 0, 0, .85);
+
+  --t-gold-rgb: 227, 181, 66;
+  --t-deep-rgb: 4, 4, 6;
+  --t-mid-rgb: 18, 18, 24;
+  --t-hi-rgb: 34, 31, 46;
+}
+
+html:is([data-theme="madinah-emerald"], [data-theme="makkah-kiswah"]) {
+  --t-fill: rgba(var(--t-deep-rgb), .72);
+  --t-fill-soft: rgba(var(--t-deep-rgb), .55);
+  --t-card: linear-gradient(180deg, rgba(var(--t-mid-rgb), .88), rgba(var(--t-deep-rgb), .95));
+  --t-card-hi: linear-gradient(180deg, rgba(var(--t-hi-rgb), .95), rgba(var(--t-mid-rgb), .96));
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+   2 · BACKGROUNDS — themed art with a pure-CSS fallback underneath
+   (if the .webp is missing the radial layers below simply show through)
+   ══════════════════════════════════════════════════════════════════════ */
+
+html:is([data-theme="madinah-emerald"], [data-theme="makkah-kiswah"]) .sanctuary-bg {
+  position: absolute;
+  inset: 0;
+}
+html:is([data-theme="madinah-emerald"], [data-theme="makkah-kiswah"]) .sanctuary-bg::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+/* ── Madinah ── */
+html[data-theme="madinah-emerald"] .home-bg,
+html[data-theme="madinah-emerald"] .sanctuary-bg {
+  background:
+    url('../assets/img/bg-theme-emerald.webp') center / cover no-repeat,
+    radial-gradient(ellipse 70% 55% at 72% 24%, rgba(31, 138, 98, .42) 0%, transparent 68%),
+    radial-gradient(ellipse 55% 45% at 12% 90%, rgba(223, 185, 88, .15) 0%, transparent 70%),
+    radial-gradient(ellipse 120% 100% at 50% 50%, #0A2920 0%, #051A14 56%, #03110D 100%);
+}
+html[data-theme="madinah-emerald"] .home-bg::after,
+html[data-theme="madinah-emerald"] .sanctuary-bg::after {
+  background:
+    linear-gradient(180deg, rgba(3, 17, 13, .74) 0%, rgba(3, 17, 13, 0) 18%),
+    linear-gradient(0deg, rgba(3, 17, 13, .80) 0%, rgba(3, 17, 13, 0) 22%),
+    radial-gradient(ellipse 90% 80% at 50% 50%, rgba(3, 17, 13, .08), rgba(3, 17, 13, .36) 100%);
+}
+html[data-theme="madinah-emerald"] .room-bg,
+html[data-theme="madinah-emerald"] .sanctuary-bg.room-bg {
+  background:
+    linear-gradient(180deg, rgba(3, 17, 13, .60) 0%, rgba(3, 17, 13, .82) 100%),
+    url('../assets/img/bg-theme-emerald.webp') center / cover no-repeat,
+    radial-gradient(ellipse 80% 60% at 70% 18%, rgba(31, 138, 98, .34) 0%, transparent 66%),
+    linear-gradient(180deg, #07241B 0%, #03110D 100%);
+}
+html[data-theme="madinah-emerald"] .mushaf-bg {
+  background:
+    radial-gradient(ellipse 62% 56% at 50% 48%, rgba(63, 212, 154, .12), transparent 72%),
+    url('../assets/img/bg-theme-emerald.webp') center / cover no-repeat,
+    radial-gradient(ellipse 110% 90% at 50% 40%, #0A2920 0%, #051A14 60%, #03110D 100%);
+}
+html[data-theme="madinah-emerald"] .mushaf-bg::after {
+  background:
+    radial-gradient(ellipse 46% 52% at 50% 50%, rgba(244, 216, 131, .10), transparent 70%),
+    linear-gradient(rgba(3, 17, 13, .42), rgba(3, 17, 13, .42));
+}
+html[data-theme="madinah-emerald"] .df-overlay:not(.is-dim) .df-bg {
+  background:
+    url('../assets/img/bg-theme-emerald.webp') center / cover no-repeat,
+    radial-gradient(ellipse 80% 70% at 50% 40%, #113C30 0%, #051A14 58%, #03110D 100%);
+}
+html[data-theme="madinah-emerald"] .df-overlay:not(.is-dim) .df-bg::after {
+  background: radial-gradient(ellipse 62% 70% at 50% 50%, rgba(3, 17, 13, .38), rgba(3, 17, 13, .82));
+}
+html[data-theme="madinah-emerald"] .nd-bg::after {
+  background: radial-gradient(ellipse at 50% 46%, rgba(2, 10, 7, .52), rgba(2, 10, 7, .80));
+}
+
+/* ── Makkah ── */
+html[data-theme="makkah-kiswah"] .home-bg,
+html[data-theme="makkah-kiswah"] .sanctuary-bg {
+  background:
+    url('../assets/img/bg-theme-kiswah.webp') center / cover no-repeat,
+    radial-gradient(ellipse 60% 48% at 72% 20%, rgba(227, 181, 66, .20) 0%, transparent 68%),
+    radial-gradient(ellipse 55% 45% at 10% 92%, rgba(227, 181, 66, .12) 0%, transparent 70%),
+    radial-gradient(ellipse 120% 100% at 50% 50%, #121218 0%, #09090D 58%, #040406 100%);
+}
+html[data-theme="makkah-kiswah"] .home-bg::after,
+html[data-theme="makkah-kiswah"] .sanctuary-bg::after {
+  background:
+    linear-gradient(180deg, rgba(4, 4, 6, .78) 0%, rgba(4, 4, 6, 0) 18%),
+    linear-gradient(0deg, rgba(4, 4, 6, .84) 0%, rgba(4, 4, 6, 0) 22%),
+    radial-gradient(ellipse 90% 80% at 50% 50%, rgba(4, 4, 6, .08), rgba(4, 4, 6, .40) 100%);
+}
+html[data-theme="makkah-kiswah"] .room-bg,
+html[data-theme="makkah-kiswah"] .sanctuary-bg.room-bg {
+  background:
+    linear-gradient(180deg, rgba(4, 4, 6, .64) 0%, rgba(4, 4, 6, .85) 100%),
+    url('../assets/img/bg-theme-kiswah.webp') center / cover no-repeat,
+    radial-gradient(ellipse 80% 60% at 70% 16%, rgba(227, 181, 66, .16) 0%, transparent 66%),
+    linear-gradient(180deg, #0E0E14 0%, #040406 100%);
+}
+html[data-theme="makkah-kiswah"] .mushaf-bg {
+  background:
+    radial-gradient(ellipse 62% 56% at 50% 48%, rgba(227, 181, 66, .10), transparent 72%),
+    url('../assets/img/bg-theme-kiswah.webp') center / cover no-repeat,
+    radial-gradient(ellipse 110% 90% at 50% 40%, #121218 0%, #09090D 60%, #040406 100%);
+}
+html[data-theme="makkah-kiswah"] .mushaf-bg::after {
+  background:
+    radial-gradient(ellipse 46% 52% at 50% 50%, rgba(247, 212, 107, .09), transparent 70%),
+    linear-gradient(rgba(4, 4, 6, .46), rgba(4, 4, 6, .46));
+}
+html[data-theme="makkah-kiswah"] .df-overlay:not(.is-dim) .df-bg {
+  background:
+    url('../assets/img/bg-theme-kiswah.webp') center / cover no-repeat,
+    radial-gradient(ellipse 80% 70% at 50% 40%, #1C1B24 0%, #09090D 58%, #040406 100%);
+}
+html[data-theme="makkah-kiswah"] .df-overlay:not(.is-dim) .df-bg::after {
+  background: radial-gradient(ellipse 62% 70% at 50% 50%, rgba(4, 4, 6, .42), rgba(4, 4, 6, .84));
+}
+html[data-theme="makkah-kiswah"] .nd-bg::after {
+  background: radial-gradient(ellipse at 50% 46%, rgba(2, 2, 3, .54), rgba(2, 2, 3, .82));
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+   3 · HOME — topbar, Mihrab, clock dial, prayer list
+   ══════════════════════════════════════════════════════════════════════ */
+
+html:is([data-theme="madinah-emerald"], [data-theme="makkah-kiswah"]) .emblem svg circle { fill: rgba(var(--t-gold-rgb), .20); }
+html:is([data-theme="madinah-emerald"], [data-theme="makkah-kiswah"]) .tb-hijri { text-shadow: 0 2px 12px rgba(0, 0, 0, .75); }
+html:is([data-theme="madinah-emerald"], [data-theme="makkah-kiswah"]) .tb-greg,
+html:is([data-theme="madinah-emerald"], [data-theme="makkah-kiswah"]) .tb-loc,
+html:is([data-theme="madinah-emerald"], [data-theme="makkah-kiswah"]) .tb-temp { text-shadow: 0 2px 10px rgba(0, 0, 0, .7); }
+html:is([data-theme="madinah-emerald"], [data-theme="makkah-kiswah"]) .sec-title::before { box-shadow: 0 0 0 4px rgba(var(--t-gold-rgb), .14); }
+
+html[data-theme="madinah-emerald"] .sb-badge {
+  color: var(--gold-pale);
+  background: linear-gradient(180deg, #14604A, #0A3A2C);
+  border-color: rgba(244, 216, 131, .58);
+}
+html[data-theme="makkah-kiswah"] .sb-badge {
+  color: var(--gold-hi);
+  background: linear-gradient(180deg, #1E1D27, #09090D);
+  border-color: rgba(247, 212, 107, .74);
+}
+
+html:is([data-theme="madinah-emerald"], [data-theme="makkah-kiswah"]) .pill-btn:not(.is-focused) { background: var(--t-fill); }
+
+/* ── Mihrab arch ── */
+html[data-theme="madinah-emerald"] .mihrab-glass {
+  background:
+    radial-gradient(ellipse 70% 34% at 50% 16%, rgba(244, 216, 131, .22), transparent 70%),
+    radial-gradient(ellipse 90% 40% at 50% 100%, rgba(63, 212, 154, .12), transparent 72%),
+    linear-gradient(180deg, rgba(15, 58, 45, .92) 0%, rgba(8, 38, 30, .92) 46%, rgba(3, 18, 14, .95) 100%);
+}
+html[data-theme="madinah-emerald"] .mihrab-glass::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    repeating-linear-gradient(45deg, rgba(244, 216, 131, .05) 0 1px, transparent 1px 28px),
+    repeating-linear-gradient(-45deg, rgba(244, 216, 131, .05) 0 1px, transparent 1px 28px);
+}
+html[data-theme="madinah-emerald"] #gold-stroke stop:nth-child(1) { stop-color: #FFF1C2; }
+html[data-theme="madinah-emerald"] #gold-stroke stop:nth-child(2) { stop-color: #DFB958; }
+html[data-theme="madinah-emerald"] #gold-stroke stop:nth-child(3) { stop-color: #8F6D22; }
+html[data-theme="madinah-emerald"] #mihrab-outer { stroke-width: 3; }
+html[data-theme="madinah-emerald"] #mihrab-inner { stroke: rgba(244, 216, 131, .58); stroke-width: 1.4; }
+
+html[data-theme="makkah-kiswah"] .mihrab-glass {
+  background:
+    radial-gradient(ellipse 70% 34% at 50% 16%, rgba(247, 212, 107, .16), transparent 70%),
+    linear-gradient(180deg, rgba(24, 23, 31, .95) 0%, rgba(11, 11, 16, .95) 46%, rgba(4, 4, 6, .97) 100%);
+}
+html[data-theme="makkah-kiswah"] .mihrab-glass::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    repeating-linear-gradient(45deg, rgba(247, 212, 107, .07) 0 1px, transparent 1px 22px),
+    repeating-linear-gradient(-45deg, rgba(247, 212, 107, .07) 0 1px, transparent 1px 22px);
+}
+html[data-theme="makkah-kiswah"] #gold-stroke stop:nth-child(1) { stop-color: #FFF2C4; }
+html[data-theme="makkah-kiswah"] #gold-stroke stop:nth-child(2) { stop-color: #E3B542; }
+html[data-theme="makkah-kiswah"] #gold-stroke stop:nth-child(3) { stop-color: #9A7418; }
+html[data-theme="makkah-kiswah"] #mihrab-outer { stroke-width: 3.4; }
+html[data-theme="makkah-kiswah"] #mihrab-inner { stroke: #F7D46B; stroke-width: 1.8; stroke-dasharray: 3 8; stroke-linecap: round; }
+html[data-theme="makkah-kiswah"] .mihrab-finial svg { fill: var(--gold); stroke: var(--navy-950); }
+
+/* ── Analog dial ── */
+html[data-theme="madinah-emerald"] #dial-face stop:nth-child(1) { stop-color: #17624C; }
+html[data-theme="madinah-emerald"] #dial-face stop:nth-child(2) { stop-color: #0C3B2D; }
+html[data-theme="madinah-emerald"] #dial-face stop:nth-child(3) { stop-color: #041A13; }
+html[data-theme="madinah-emerald"] #dial-rim stop:nth-child(1) { stop-color: #FFF1C2; }
+html[data-theme="madinah-emerald"] #dial-rim stop:nth-child(2) { stop-color: #B8923A; }
+html[data-theme="madinah-emerald"] #dial-rim stop:nth-child(3) { stop-color: #F4D883; }
+html[data-theme="makkah-kiswah"] #dial-face stop:nth-child(1) { stop-color: #2A2835; }
+html[data-theme="makkah-kiswah"] #dial-face stop:nth-child(2) { stop-color: #121218; }
+html[data-theme="makkah-kiswah"] #dial-face stop:nth-child(3) { stop-color: #040406; }
+html[data-theme="makkah-kiswah"] #dial-rim stop:nth-child(1) { stop-color: #FFF2C4; }
+html[data-theme="makkah-kiswah"] #dial-rim stop:nth-child(2) { stop-color: #C99A2B; }
+html[data-theme="makkah-kiswah"] #dial-rim stop:nth-child(3) { stop-color: #F7D46B; }
+
+html:is([data-theme="madinah-emerald"], [data-theme="makkah-kiswah"]) .analog .tick { stroke: rgba(255, 248, 224, .46); }
+html:is([data-theme="madinah-emerald"], [data-theme="makkah-kiswah"]) .analog .tick.major { stroke: var(--gold-hi); stroke-width: 2.8; }
+html:is([data-theme="madinah-emerald"], [data-theme="makkah-kiswah"]) .analog-num text { fill: var(--gold-pale); }
+html:is([data-theme="madinah-emerald"], [data-theme="makkah-kiswah"]) .hand-h path,
+html:is([data-theme="madinah-emerald"], [data-theme="makkah-kiswah"]) .hand-m path { stroke: #FFF8E3; }
+html:is([data-theme="madinah-emerald"], [data-theme="makkah-kiswah"]) .hand-s path { stroke: var(--gold-hi); }
+html:is([data-theme="madinah-emerald"], [data-theme="makkah-kiswah"]) .hand-s circle { fill: var(--gold-hi); }
+html:is([data-theme="madinah-emerald"], [data-theme="makkah-kiswah"]) #analog circle[r="84"] { stroke: rgba(var(--t-gold-rgb), .38); }
+html:is([data-theme="madinah-emerald"], [data-theme="makkah-kiswah"]) #analog circle[r="6"] { fill: var(--gold-hi); stroke: var(--navy-950); }
+html:is([data-theme="madinah-emerald"], [data-theme="makkah-kiswah"]) #analog circle[r="2"] { fill: var(--navy-950); }
+html:is([data-theme="madinah-emerald"], [data-theme="makkah-kiswah"]) .clock-arc-bg { stroke: rgba(var(--t-deep-rgb), .88); }
+html:is([data-theme="madinah-emerald"], [data-theme="makkah-kiswah"]) .analog { box-shadow: 0 12px 22px rgba(0, 0, 0, .6), 0 0 0 3px rgba(var(--t-deep-rgb), .7), 0 0 0 4px rgba(var(--t-gold-rgb), .5); }
+
+/* ── Next-prayer ribbon (state-safe) ── */
+html:is([data-theme="madinah-emerald"], [data-theme="makkah-kiswah"]) .next-ribbon:not(.is-now):not(.is-soon):not(.is-iqama) {
+  background: linear-gradient(90deg, rgba(var(--t-gold-rgb), 0), rgba(var(--t-gold-rgb), .16) 22%, rgba(var(--t-gold-rgb), .16) 78%, rgba(var(--t-gold-rgb), 0));
+}
+html:is([data-theme="madinah-emerald"], [data-theme="makkah-kiswah"]) .nr-progress { background: rgba(var(--t-gold-rgb), .22); }
+
+/* ── Parchment showcase card ── */
+html[data-theme="madinah-emerald"] .parchment {
+  background:
+    linear-gradient(180deg, rgba(238, 250, 238, .22), rgba(214, 232, 208, .18)),
+    url('../assets/img/card-parchment.webp') center bottom / cover no-repeat,
+    var(--ivory);
+  box-shadow:
+    0 0 0 1px rgba(223, 185, 88, .78),
+    0 0 0 6px rgba(3, 17, 13, .70),
+    0 0 0 7px rgba(223, 185, 88, .46),
+    0 44px 90px -34px rgba(0, 0, 0, .92);
+}
+html[data-theme="madinah-emerald"] .parchment::after {
+  box-shadow: inset 0 0 90px rgba(31, 110, 80, .16), inset 0 0 0 1px rgba(255, 250, 235, .5);
+}
+html[data-theme="madinah-emerald"] .pc-badge {
+  color: var(--gold-pale);
+  background: linear-gradient(180deg, #17694F 0%, #0F4C39 55%, #0A3528 100%);
+  filter: drop-shadow(0 10px 14px rgba(0, 0, 0, .4));
+}
+html[data-theme="madinah-emerald"] .pc-badge::after { border-top-color: #041A12; }
+
+html[data-theme="makkah-kiswah"] .parchment {
+  background:
+    radial-gradient(ellipse 80% 55% at 50% 0%, rgba(227, 181, 66, .15), transparent 70%),
+    linear-gradient(180deg, #17161F 0%, #0D0D12 55%, #07070A 100%);
+  box-shadow:
+    0 0 0 1px rgba(247, 212, 107, .88),
+    0 0 0 6px rgba(4, 4, 6, .82),
+    0 0 0 7px rgba(227, 181, 66, .52),
+    0 44px 90px -34px rgba(0, 0, 0, .96);
+}
+html[data-theme="makkah-kiswah"] .parchment::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background-image:
+    repeating-linear-gradient(45deg, rgba(247, 212, 107, .05) 0 1px, transparent 1px 30px),
+    repeating-linear-gradient(-45deg, rgba(247, 212, 107, .05) 0 1px, transparent 1px 30px);
+}
+html[data-theme="makkah-kiswah"] .parchment::after {
+  inset: 12px;
+  border-radius: 12px;
+  box-shadow: none;
+  border: 1px solid rgba(227, 181, 66, .52);
+}
+html[data-theme="makkah-kiswah"] .pc-badge {
+  color: var(--navy-900);
+  background: var(--gold-grad);
+  filter: drop-shadow(0 10px 14px rgba(0, 0, 0, .55));
+}
+html[data-theme="makkah-kiswah"] .pc-badge::before { border-top-color: rgba(9, 9, 13, .55); border-bottom-color: rgba(9, 9, 13, .55); }
+html[data-theme="makkah-kiswah"] .pc-badge::after { border-top-color: #6B4D0E; }
+html[data-theme="makkah-kiswah"] .pc-pinned { background: rgba(227, 181, 66, .12); border-color: var(--gold-line-strong); color: var(--gold-hi); }
+html[data-theme="makkah-kiswah"] .pc-arrow:not(.is-focused) { background: rgba(227, 181, 66, .10); border-color: var(--gold-line-strong); color: var(--gold-hi); }
+html[data-theme="makkah-kiswah"] .pc-divider i { background: linear-gradient(90deg, transparent, rgba(227, 181, 66, .78)); }
+html[data-theme="makkah-kiswah"] .pc-timer { background: rgba(227, 181, 66, .22); }
+
+/* ── Quick Launch · Now Playing ── */
+html:is([data-theme="madinah-emerald"], [data-theme="makkah-kiswah"]) .ql-card:not(.is-focused) { background: var(--t-card); }
+html:is([data-theme="madinah-emerald"], [data-theme="makkah-kiswah"]) .ql-card.is-focused { background: var(--t-card-hi); border-color: var(--gold-hi); }
+html:is([data-theme="madinah-emerald"], [data-theme="makkah-kiswah"]) .now-playing {
+  background: linear-gradient(90deg, rgba(var(--t-hi-rgb), .94), rgba(var(--t-deep-rgb), .94));
+}
+html:is([data-theme="madinah-emerald"], [data-theme="makkah-kiswah"]) .np-btn:not(.np-main):not(.is-focused) { background: var(--t-fill); }
+html[data-theme="madinah-emerald"] .np-sleep {
+  background: linear-gradient(180deg, #14604A 0%, #0A3A2C 100%);
+  box-shadow: 0 6px 16px -8px rgba(0, 0, 0, .85), inset 0 1px 0 rgba(200, 255, 225, .16);
+}
+html[data-theme="makkah-kiswah"] .np-sleep {
+  background: linear-gradient(180deg, #1E1D27 0%, #09090D 100%);
+  border-color: rgba(247, 212, 107, .74);
+  box-shadow: 0 6px 16px -8px rgba(0, 0, 0, .9), inset 0 1px 0 rgba(255, 242, 196, .18);
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+   4 · SHARED CHROME — chips, dock, modals, toast, prayer banner
+   ══════════════════════════════════════════════════════════════════════ */
+
+html:is([data-theme="madinah-emerald"], [data-theme="makkah-kiswah"]) .chip.is-on { box-shadow: 0 8px 22px -10px rgba(var(--t-gold-rgb), .7); }
+html:is([data-theme="madinah-emerald"], [data-theme="makkah-kiswah"]) .chip.is-focused:not(.is-on) { color: var(--alabaster); background: var(--glass-hi); border-color: var(--gold-hi); }
+html:is([data-theme="madinah-emerald"], [data-theme="makkah-kiswah"]) .m-icon-btn:not(.tf-close):not(.is-focused) { background: var(--t-fill); }
+html:is([data-theme="madinah-emerald"], [data-theme="makkah-kiswah"]) .m-chip:not(.is-focused) {
+  background: linear-gradient(180deg, rgba(var(--t-hi-rgb), .92), rgba(var(--t-deep-rgb), .94));
+}
+
+html:is([data-theme="madinah-emerald"], [data-theme="makkah-kiswah"]) .dock {
+  background: linear-gradient(180deg, rgba(var(--t-hi-rgb), .96), rgba(var(--t-deep-rgb), .98));
+  border-color: var(--gold-line-strong);
+  box-shadow: 0 24px 60px -20px rgba(0, 0, 0, .88), inset 0 1px 0 rgba(var(--t-gold-rgb), .18);
+}
+html[data-theme="makkah-kiswah"] .dock {
+  box-shadow:
+    0 0 0 4px rgba(4, 4, 6, .78),
+    0 0 0 5px rgba(227, 181, 66, .46),
+    0 24px 60px -20px rgba(0, 0, 0, .92),
+    inset 0 1px 0 rgba(255, 242, 196, .16);
+}
+html:is([data-theme="madinah-emerald"], [data-theme="makkah-kiswah"]) .dock-tab.is-active:not(.is-focused) {
+  background: rgba(var(--t-gold-rgb), .16);
+  box-shadow: inset 0 0 0 1px rgba(var(--t-gold-rgb), .55);
+}
+html[data-theme="madinah-emerald"] .dock-tab.is-active:not(.is-focused) { background: rgba(63, 212, 154, .14); box-shadow: inset 0 0 0 1px rgba(244, 216, 131, .55); }
+
+html:is([data-theme="madinah-emerald"], [data-theme="makkah-kiswah"]) .modal-scrim {
+  background: radial-gradient(ellipse at 50% 40%, rgba(var(--t-deep-rgb), .74), rgba(var(--t-deep-rgb), .95));
+}
+html:is([data-theme="madinah-emerald"], [data-theme="makkah-kiswah"]) .modal-card {
+  background: linear-gradient(180deg, rgba(var(--t-hi-rgb), .97), rgba(var(--t-deep-rgb), .985));
+  border-color: var(--gold-line-strong);
+  box-shadow: 0 50px 120px -30px rgba(0, 0, 0, .92), inset 0 1px 0 rgba(var(--t-gold-rgb), .16);
+}
+html[data-theme="makkah-kiswah"] .modal-card {
+  box-shadow:
+    0 0 0 5px rgba(4, 4, 6, .82),
+    0 0 0 6px rgba(227, 181, 66, .48),
+    0 50px 120px -30px rgba(0, 0, 0, .95),
+    inset 0 1px 0 rgba(255, 242, 196, .16);
+}
+html:is([data-theme="madinah-emerald"], [data-theme="makkah-kiswah"]) .modal-card::before { border-color: rgba(var(--t-gold-rgb), .24); }
+html:is([data-theme="madinah-emerald"], [data-theme="makkah-kiswah"]) .modal-head { border-bottom-color: rgba(var(--t-gold-rgb), .26); }
+
+html:is([data-theme="madinah-emerald"], [data-theme="makkah-kiswah"]) .pk-item:not(.is-selected):not(.is-focused) { border-color: rgba(var(--t-gold-rgb), .28); }
+html:is([data-theme="madinah-emerald"], [data-theme="makkah-kiswah"]) .pk-item.is-selected:not(.is-focused) { background: rgba(var(--t-gold-rgb), .14); border-color: var(--gold); }
+html:is([data-theme="madinah-emerald"], [data-theme="makkah-kiswah"]) .pk-item.is-focused .pk-text small,
+html:is([data-theme="madinah-emerald"], [data-theme="makkah-kiswah"]) .pk-item.is-focused .pk-text b { color: var(--navy-900); }
+
+html:is([data-theme="madinah-emerald"], [data-theme="makkah-kiswah"]) .toast {
+  background: rgba(var(--t-deep-rgb), .96);
+  border-color: var(--gold-line-strong);
+}
+
+html[data-theme="madinah-emerald"] .prayer-banner:not(.is-soon) {
+  background:
+    radial-gradient(ellipse 60% 120% at 50% 0%, rgba(244, 216, 131, .20), transparent 70%),
+    linear-gradient(180deg, #145A42 0%, #0B3A2B 55%, #062218 100%);
+}
+html[data-theme="madinah-emerald"] .prayer-banner {
+  box-shadow:
+    0 0 0 5px rgba(3, 17, 13, .66),
+    0 0 0 6px rgba(223, 185, 88, .40),
+    0 26px 60px -18px rgba(0, 0, 0, .9),
+    inset 0 1px 0 rgba(255, 236, 180, .24);
+}
+html[data-theme="makkah-kiswah"] .prayer-banner:not(.is-soon) {
+  background:
+    radial-gradient(ellipse 60% 120% at 50% 0%, rgba(247, 212, 107, .20), transparent 70%),
+    linear-gradient(180deg, #1C1B24 0%, #0E0E14 55%, #050507 100%);
+}
+html[data-theme="makkah-kiswah"] .prayer-banner:not(.is-iqama) { border-color: rgba(247, 212, 107, .88); }
+html[data-theme="makkah-kiswah"] .prayer-banner {
+  box-shadow:
+    0 0 0 5px rgba(4, 4, 6, .82),
+    0 0 0 6px rgba(227, 181, 66, .56),
+    0 26px 60px -18px rgba(0, 0, 0, .92),
+    inset 0 1px 0 rgba(255, 242, 196, .22);
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+   5 · MUSHAF — desk, title strip, side rail, Tafsir drawer
+   (m-night / m-lamp keep their own reading palettes: their ID selectors win)
+   ══════════════════════════════════════════════════════════════════════ */
+
+html:is([data-theme="madinah-emerald"], [data-theme="makkah-kiswah"]) .m-title,
+html:is([data-theme="madinah-emerald"], [data-theme="makkah-kiswah"]) .m-rail {
+  background: linear-gradient(180deg, rgba(var(--t-hi-rgb), .92), rgba(var(--t-deep-rgb), .96));
+  border-color: var(--gold-line-strong);
+}
+html[data-theme="makkah-kiswah"] .m-title,
+html[data-theme="makkah-kiswah"] .m-rail {
+  box-shadow: 0 0 0 3px rgba(4, 4, 6, .72), 0 0 0 4px rgba(227, 181, 66, .38), 0 24px 50px -22px rgba(0, 0, 0, .95);
+}
+html:is([data-theme="madinah-emerald"], [data-theme="makkah-kiswah"]) .book-hint b { background: rgba(var(--t-deep-rgb), .78); }
+html:is([data-theme="madinah-emerald"], [data-theme="makkah-kiswah"]) .m-turn i[data-icon] { background: rgba(var(--t-deep-rgb), .78); }
+html[data-theme="makkah-kiswah"] .ayah-poly.is-cursor { fill: rgba(227, 181, 66, .20); stroke: #09090D; stroke-width: 5; }
+html[data-theme="madinah-emerald"] .ayah-poly.is-cursor { stroke: #0F7A55; }
+html[data-theme="makkah-kiswah"] .m-btn.is-on:not(.is-focused) { color: var(--navy-900); background: linear-gradient(180deg, #F0C75E, #B88B2E); }
+
+html[data-theme="madinah-emerald"] .tafsir {
+  background:
+    linear-gradient(180deg, rgba(247, 245, 229, .94), rgba(233, 237, 215, .96)),
+    url('../assets/img/card-parchment.webp') 70% 40% / cover;
+  box-shadow:
+    0 0 0 1px rgba(223, 185, 88, .78),
+    0 0 0 6px rgba(3, 17, 13, .64),
+    0 0 0 7px rgba(223, 185, 88, .42),
+    0 40px 80px -30px rgba(0, 0, 0, .92);
+}
+html[data-theme="makkah-kiswah"] .tafsir {
+  background:
+    radial-gradient(ellipse 90% 40% at 50% 0%, rgba(227, 181, 66, .15), transparent 70%),
+    linear-gradient(180deg, #17161F 0%, #0C0C11 100%);
+  box-shadow:
+    0 0 0 1px rgba(247, 212, 107, .88),
+    0 0 0 6px rgba(4, 4, 6, .84),
+    0 0 0 7px rgba(227, 181, 66, .52),
+    0 40px 80px -30px rgba(0, 0, 0, .96);
+}
+html[data-theme="makkah-kiswah"] .tf-ref { color: var(--navy-900); background: var(--gold-hi); }
+html[data-theme="makkah-kiswah"] .tf-ayah { border-bottom-color: rgba(227, 181, 66, .42); }
+html[data-theme="makkah-kiswah"] .tf-text.is-focused { outline-color: var(--gold-hi); background: rgba(227, 181, 66, .10); }
+html[data-theme="makkah-kiswah"] .tf-close:not(.is-focused) { color: var(--gold-hi); background: rgba(227, 181, 66, .10); border-color: var(--gold-line-strong); }
+
+/* ══════════════════════════════════════════════════════════════════════
+   6 · ROOMS — Sheikhs · Audio & Adhkar · Channels · Settings
+   ══════════════════════════════════════════════════════════════════════ */
+
+html:is([data-theme="madinah-emerald"], [data-theme="makkah-kiswah"]) .rh-next { background: var(--t-fill-soft); }
+html:is([data-theme="madinah-emerald"], [data-theme="makkah-kiswah"]) .seg { background: var(--t-fill); border-color: var(--gold-line-strong); }
+html:is([data-theme="madinah-emerald"], [data-theme="makkah-kiswah"]) .seg-btn.is-on:not(.is-focused) { background: rgba(var(--t-gold-rgb), .18); box-shadow: inset 0 0 0 1px rgba(var(--t-gold-rgb), .5); }
+html[data-theme="madinah-emerald"] .rh-emblem::before { background: rgba(63, 212, 154, .10); }
+
+html:is([data-theme="madinah-emerald"], [data-theme="makkah-kiswah"]) .yt-card,
+html:is([data-theme="madinah-emerald"], [data-theme="makkah-kiswah"]) .radio-card:not(.is-current),
+html:is([data-theme="madinah-emerald"], [data-theme="makkah-kiswah"]) .ch-card,
+html:is([data-theme="madinah-emerald"], [data-theme="makkah-kiswah"]) .player-card,
+html:is([data-theme="madinah-emerald"], [data-theme="makkah-kiswah"]) .app-tile {
+  background: var(--t-card);
+}
+html:is([data-theme="madinah-emerald"], [data-theme="makkah-kiswah"]) .radio-card.is-current {
+  background: linear-gradient(180deg, rgba(var(--t-gold-rgb), .26), rgba(var(--t-deep-rgb), .94));
+}
+html:is([data-theme="madinah-emerald"], [data-theme="makkah-kiswah"]) .yt-thumb::after { background: linear-gradient(0deg, rgba(var(--t-deep-rgb), .62), transparent 45%); }
+html:is([data-theme="madinah-emerald"], [data-theme="makkah-kiswah"]) .rc-medal .eq { background: rgba(var(--t-deep-rgb), .74); }
+html:is([data-theme="madinah-emerald"], [data-theme="makkah-kiswah"]) .sat-item:not(.is-focused) { background: var(--t-fill); }
+
+html[data-theme="madinah-emerald"] .yt-new {
+  color: var(--gold-pale);
+  background: linear-gradient(180deg, #0C5239 0%, #08392A 100%);
+  border-color: rgba(244, 216, 131, .85);
+}
+html[data-theme="makkah-kiswah"] .yt-new {
+  color: var(--navy-900);
+  background: var(--gold-grad);
+  border-color: #09090D;
+}
+html[data-theme="makkah-kiswah"] .yt-new::before { background: var(--navy-900); }
+
+html[data-theme="madinah-emerald"] .ac-night {
+  background:
+    radial-gradient(circle at 20% 15%, rgba(244, 216, 131, .18), transparent 45%),
+    linear-gradient(160deg, #0F3A2D, #03110D);
+}
+html[data-theme="madinah-emerald"] .ac-off {
+  background:
+    radial-gradient(circle at 20% 15%, rgba(63, 212, 154, .18), transparent 45%),
+    linear-gradient(160deg, #0B2E22, #020A07);
+}
+html[data-theme="makkah-kiswah"] .ac-night {
+  background:
+    radial-gradient(circle at 20% 15%, rgba(247, 212, 107, .20), transparent 45%),
+    linear-gradient(160deg, #22202D, #040406);
+}
+html[data-theme="makkah-kiswah"] .ac-off {
+  background:
+    radial-gradient(circle at 20% 15%, rgba(247, 212, 107, .10), transparent 45%),
+    linear-gradient(160deg, #15120A, #040406);
+}
+
+html[data-theme="madinah-emerald"] .ch-logo { background: radial-gradient(circle at 50% 30%, #17604A, #07241B); }
+html[data-theme="makkah-kiswah"] .ch-logo { background: radial-gradient(circle at 50% 30%, #2A2735, #0A0A0F); }
+html[data-theme="makkah-kiswah"] .ch-status.is-sat { color: var(--gold-pale); background: rgba(227, 181, 66, .18); border-color: rgba(227, 181, 66, .7); }
+html[data-theme="makkah-kiswah"] .sat-item.is-islamic { border-color: rgba(227, 181, 66, .62); }
+html[data-theme="madinah-emerald"] .sat-item.is-islamic { border-color: rgba(63, 212, 154, .55); }
+
+/* ── Adhkar paper cards ── */
+html[data-theme="madinah-emerald"] .dk-card:not(.is-done) {
+  background: linear-gradient(180deg, #F5F3E1, #E4E9D2);
+  border-color: rgba(223, 185, 88, .72);
+  box-shadow: 0 0 0 5px rgba(3, 17, 13, .52), var(--lift);
+}
+html[data-theme="makkah-kiswah"] .dk-card:not(.is-done) {
+  background:
+    radial-gradient(ellipse 80% 40% at 50% 0%, rgba(227, 181, 66, .12), transparent 70%),
+    linear-gradient(180deg, #17161F, #0C0C11);
+  border-color: rgba(247, 212, 107, .72);
+  box-shadow: 0 0 0 4px rgba(4, 4, 6, .8), 0 0 0 5px rgba(227, 181, 66, .38), var(--lift);
+}
+html[data-theme="makkah-kiswah"] .dk-count { border-color: rgba(227, 181, 66, .72); }
+html[data-theme="makkah-kiswah"] .dk-card.is-done {
+  background: linear-gradient(180deg, #1D1A0D, #0F0D06);
+  border-color: rgba(247, 212, 107, .92);
+}
+html[data-theme="makkah-kiswah"] .dk-card.is-done .dk-count { color: var(--navy-900); background: linear-gradient(180deg, #FFF2C4, #F0C75E); }
+html[data-theme="makkah-kiswah"] .dk-card.is-done .dk-text { color: rgba(255, 248, 227, .76); }
+html[data-theme="madinah-emerald"] .dk-card.is-focused {
+  background: linear-gradient(180deg, #FAF8EA, #ECEFD9);
+  border-color: var(--navy-950);
+}
+html[data-theme="makkah-kiswah"] .dk-card.is-focused {
+  background:
+    radial-gradient(ellipse 85% 45% at 50% 0%, rgba(247, 212, 107, .24), transparent 72%),
+    linear-gradient(180deg, #242130, #121119);
+  border-color: var(--gold-hi);
+}
+html[data-theme="makkah-kiswah"] .dk-card.is-done.is-focused {
+  background: linear-gradient(180deg, #292412, #151208);
+  border-color: var(--gold-hi);
+}
+
+/* ── Settings ── */
+html:is([data-theme="madinah-emerald"], [data-theme="makkah-kiswah"]) .set-btn:not(.is-on):not(.is-focused) { background: var(--t-fill); }
+html:is([data-theme="madinah-emerald"], [data-theme="makkah-kiswah"]) .adj { background: rgba(var(--t-deep-rgb), .5); }
+html:is([data-theme="madinah-emerald"], [data-theme="makkah-kiswah"]) .set-row { border-color: rgba(var(--t-gold-rgb), .24); }
+
+/* ══════════════════════════════════════════════════════════════════════
+   7 · NIGHT DIM & DHIKR FOCUS
+   ══════════════════════════════════════════════════════════════════════ */
+
+html:is([data-theme="madinah-emerald"], [data-theme="makkah-kiswah"]) .nd-tbtn:not(.is-focused),
+html:is([data-theme="madinah-emerald"], [data-theme="makkah-kiswah"]) .nd-qs:not(.is-focused),
+html:is([data-theme="madinah-emerald"], [data-theme="makkah-kiswah"]) .nd-act-btn:not(.is-focused) {
+  background: rgba(var(--t-mid-rgb), .84);
+}
+html:is([data-theme="madinah-emerald"], [data-theme="makkah-kiswah"]) .nd-sleep-chip {
+  color: var(--gold-pale);
+  background: rgba(var(--t-mid-rgb), .62);
+  border-color: rgba(var(--t-gold-rgb), .34);
+}
+html:is([data-theme="madinah-emerald"], [data-theme="makkah-kiswah"]) .nd-sleep-btn:not(.is-focused):not(.is-on) {
+  color: rgba(255, 245, 214, .84);
+  background: rgba(var(--t-mid-rgb), .78);
+  border-color: rgba(var(--t-gold-rgb), .26);
+}
+html:is([data-theme="madinah-emerald"], [data-theme="makkah-kiswah"]) .nd-sleep-btn.is-on:not(.is-focused) { background: rgba(var(--t-hi-rgb), .86); }
+
+html:is([data-theme="madinah-emerald"], [data-theme="makkah-kiswah"]) .df-overlay:not(.is-dim) .df-card {
+  background:
+    radial-gradient(ellipse 70% 40% at 50% 0%, rgba(var(--t-gold-rgb), .14), transparent 70%),
+    linear-gradient(180deg, rgba(var(--t-hi-rgb), .96), rgba(var(--t-deep-rgb), .98));
+  border-color: var(--gold-line-strong);
+}
+html[data-theme="madinah-emerald"] .df-overlay:not(.is-dim) .df-card {
+  box-shadow:
+    0 0 0 6px rgba(3, 17, 13, .66),
+    0 0 0 7px rgba(223, 185, 88, .40),
+    0 60px 120px -30px rgba(0, 0, 0, .92),
+    inset 0 1px 0 rgba(244, 216, 131, .18);
+}
+html[data-theme="makkah-kiswah"] .df-overlay:not(.is-dim) .df-card {
+  box-shadow:
+    0 0 0 6px rgba(4, 4, 6, .84),
+    0 0 0 7px rgba(227, 181, 66, .56),
+    0 60px 120px -30px rgba(0, 0, 0, .95),
+    inset 0 1px 0 rgba(255, 242, 196, .18);
+}
+html:is([data-theme="madinah-emerald"], [data-theme="makkah-kiswah"]) .df-overlay:not(.is-dim) .df-nav:not(.is-focused) { background: var(--t-fill); }
+html:is([data-theme="madinah-emerald"], [data-theme="makkah-kiswah"]) .df-overlay:not(.is-dim) .df-count:not(.is-done) {
+  background: radial-gradient(circle at 50% 38%, var(--navy-700) 0%, var(--navy-800) 62%, var(--navy-950) 100%);
+}
+html[data-theme="makkah-kiswah"] .df-overlay:not(.is-dim) .df-count.is-done {
+  background: radial-gradient(circle at 50% 38%, #6B4F12 0%, #3C2C0A 62%, #1B1405 100%);
+}
+html[data-theme="makkah-kiswah"] .df-overlay:not(.is-dim) .df-count.is-done .df-ring-fill { stroke: #FFF2C4; }
+html[data-theme="makkah-kiswah"] .df-overlay:not(.is-dim) .df-count.is-done .df-count-num b { color: #FFF2C4; }
+
+/* ══════════════════════════════════════════════════════════════════════
+   8 · FOCUS — unmistakable double-ring halo (dark inner ring separates the
+   gold ring from gold-filled buttons; dark outer ring separates it from
+   ivory cards). Declared last so it outranks every per-component ring.
+   ══════════════════════════════════════════════════════════════════════ */
+
+html:is([data-theme="madinah-emerald"], [data-theme="makkah-kiswah"]) [data-focusable].is-focused { box-shadow: var(--halo); }
+html:is([data-theme="madinah-emerald"], [data-theme="makkah-kiswah"]) .m-turn.is-focused,
+html:is([data-theme="madinah-emerald"], [data-theme="makkah-kiswah"]) .tf-text.is-focused { box-shadow: none; }
+html:is([data-theme="madinah-emerald"], [data-theme="makkah-kiswah"]) .book.is-focused.is-selecting { box-shadow: 0 0 0 3px var(--navy-950), 0 0 0 7px var(--emerald-hi), 0 0 0 10px rgba(var(--t-deep-rgb), .8); }
+html:is([data-theme="madinah-emerald"], [data-theme="makkah-kiswah"]) .dk-card.is-focused { box-shadow: var(--halo), 0 18px 34px -12px rgba(0, 0, 0, .75); }
+html:is([data-theme="madinah-emerald"], [data-theme="makkah-kiswah"]) .dock-tab.is-focused { box-shadow: var(--halo); }
+
+/* ── Harmony with maximized parchment card & gear button ── */
+html[data-theme="madinah-emerald"] #room-home .parchment {
+  --pc-focus-bg: #07221B;
+  --pc-focus-fg: #F4D883;
+}
+html[data-theme="makkah-kiswah"] #room-home .parchment {
+  --pc-ink: #FFFDF7;
+  --pc-sharh: #F0E6CC;
+  --pc-bronze: #F0CA67;
+  --pc-focus-bg: #E3B542;
+  --pc-focus-fg: #09090D;
+}
+html[data-theme="makkah-kiswah"] #room-home .pc-text .orn { color: #F7D46B; }
+html[data-theme="makkah-kiswah"] #room-home .pc-arrow,
+html[data-theme="makkah-kiswah"] #room-home .pc-gear {
+  color: #F7D46B;
+  background: rgba(227, 181, 66, .12);
+  border-color: rgba(227, 181, 66, .62);
+  box-shadow: 0 8px 18px -8px rgba(0, 0, 0, .85), inset 0 1px 0 rgba(255, 242, 196, .18);
+}
+html[data-theme="makkah-kiswah"] #room-home .pc-gear i[data-icon] { color: #F7D46B; }
+html[data-theme="makkah-kiswah"] #room-home .pc-gear.is-focused,
+html[data-theme="makkah-kiswah"] #room-home .pc-arrow.is-focused {
+  color: #09090D;
+  background: var(--gold-grad);
+  border-color: #FFF2C4;
+  box-shadow: var(--halo);
+}
+html[data-theme="makkah-kiswah"] #room-home .pc-gear.is-focused i[data-icon] { color: #09090D; }
+html[data-theme="makkah-kiswah"] .book-pick.is-on,
+html[data-theme="makkah-kiswah"] .book-pick.is-checked {
+  border-color: #F7D46B;
+  background: linear-gradient(180deg, rgba(227, 181, 66, .18), rgba(14, 14, 20, .85));
+}

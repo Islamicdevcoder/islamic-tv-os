@@ -1,0 +1,4427 @@
+/*
+ * Islamic TV · app.js — the UI controller for «الواجهة الإسلامية».
+ * Owns rooms, D-pad focus, the Mihrab prayer pillar, the parchment showcase, the 2-page Mushaf view,
+ * Sheikhs/YouTube, Quran audio & adhkar, channels, Night Dim and Settings.
+ * Talks only to the contracts in ARCHITECTURE.md: Prayer, IslamicData, TvBridge, AudioEngine, MushafEngine.
+ * Every external call is guarded, so the page still renders in a plain PC browser preview.
+ */
+(function () {
+  'use strict';
+
+  /* ══════════════════════════════════════════════════════════ helpers */
+  const $ = (sel, root) => (root || document).querySelector(sel);
+  const $$ = (sel, root) => Array.prototype.slice.call((root || document).querySelectorAll(sel));
+  const stage = $('#stage');
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const pad = (n) => (n < 10 ? '0' : '') + n;
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+  /* ══════════════════════════════════════════════════════════ icons */
+  const ICONS = {
+    home: '<path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5.5h4V20"/>',
+    mushaf: '<path d="M12 6.5C10 5 7 4.4 3.5 5v13.2c3.5-.6 6.5 0 8.5 1.5 2-1.5 5-2.1 8.5-1.5V5C17 4.4 14 5 12 6.5Z"/><path d="M12 6.5v13.2"/>',
+    youtube: '<rect x="2.8" y="5" width="18.4" height="14" rx="4"/><path class="f" d="M10 9.2v5.6l4.8-2.8Z"/>',
+    headphones: '<path d="M4 15.5V12a8 8 0 0 1 16 0v3.5"/><rect x="3.5" y="13.5" width="4" height="6.5" rx="1.6"/><rect x="16.5" y="13.5" width="4" height="6.5" rx="1.6"/>',
+    tv: '<rect x="3" y="6.5" width="18" height="12" rx="2"/><path d="M8.5 3 12 6.5 15.5 3M8 21.5h8"/>',
+    moon: '<path d="M19.5 14.6A7.8 7.8 0 0 1 9.4 4.5a7.8 7.8 0 1 0 10.1 10.1Z"/>',
+    power: '<path d="M12 3.5v8"/><path d="M6.6 7a7.5 7.5 0 1 0 10.8 0"/>',
+    sliders: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
+    play: '<path class="f" d="M8 5.2v13.6a.8.8 0 0 0 1.2.7l10.6-6.8a.8.8 0 0 0 0-1.4L9.2 4.5A.8.8 0 0 0 8 5.2Z"/>',
+    pause: '<rect class="f" x="6.5" y="5" width="4" height="14" rx="1"/><rect class="f" x="13.5" y="5" width="4" height="14" rx="1"/>',
+    stop: '<rect class="f" x="6" y="6" width="12" height="12" rx="2"/>',
+    'skip-l': '<path class="f" d="M17 6.2v11.6a.7.7 0 0 1-1.1.6L8 12.6a.7.7 0 0 1 0-1.2l7.9-5.8a.7.7 0 0 1 1.1.6Z"/><path d="M6 6v12"/>',
+    'skip-r': '<path class="f" d="M7 6.2v11.6a.7.7 0 0 0 1.1.6l7.9-5.8a.7.7 0 0 0 0-1.2L8.1 5.6A.7.7 0 0 0 7 6.2Z"/><path d="M18 6v12"/>',
+    'chev-l': '<path d="M14.5 5.5 8 12l6.5 6.5"/>',
+    'chev-r': '<path d="M9.5 5.5 16 12l-6.5 6.5"/>',
+    'chev-d': '<path d="M5.5 9.5 12 16l6.5-6.5"/>',
+    back: '<path d="M4.5 12h15M13.5 6l6 6-6 6"/>',
+    close: '<path d="M6 6l12 12M18 6 6 18"/>',
+    repeat: '<path d="M4 11.5V10a3.5 3.5 0 0 1 3.5-3.5H19"/><path d="M16 3.5 19 6.5l-3 3"/><path d="M20 12.5V14a3.5 3.5 0 0 1-3.5 3.5H5"/><path d="M8 20.5 5 17.5l3-3"/>',
+    mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>',
+    list: '<path d="M9 6.5h11M9 12h11M9 17.5h11"/><circle class="f" cx="4.8" cy="6.5" r="1.2"/><circle class="f" cx="4.8" cy="12" r="1.2"/><circle class="f" cx="4.8" cy="17.5" r="1.2"/>',
+    layers: '<path d="M12 3.5 3 8.2l9 4.7 9-4.7Z"/><path d="m3 12.2 9 4.7 9-4.7"/><path d="m3 16.2 9 4.7 9-4.7"/>',
+    scroll: '<path d="M7 4h10.5A2.5 2.5 0 0 1 20 6.5V7h-3.5"/><path d="M16.5 7v11a2.5 2.5 0 0 1-2.5 2.5H6.5A2.5 2.5 0 0 1 4 18v-.5h10V18a2.5 2.5 0 0 0 2.5 2.5"/><path d="M7 4a2.5 2.5 0 0 0-2.5 2.5v11"/><path d="M8.5 9.5h5M8.5 13h5"/>',
+    pin: '<path d="M12 21s-6.5-5.7-6.5-11a6.5 6.5 0 0 1 13 0c0 5.3-6.5 11-6.5 11Z"/><circle cx="12" cy="10" r="2.4"/>',
+    pushpin: '<path d="M9 3.5h6l-1 6.2 3.2 3.3H6.8L10 9.7Z"/><path d="M12 13v7.5"/>',
+    sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.8V5M12 19v2.2M2.8 12H5M19 12h2.2M5.5 5.5l1.6 1.6M16.9 16.9l1.6 1.6M5.5 18.5l1.6-1.6M16.9 7.1l1.6-1.6"/>',
+    cloud: '<path d="M7 18.5h10.2a4.2 4.2 0 0 0 .5-8.4A5.6 5.6 0 0 0 6.9 11 3.8 3.8 0 0 0 7 18.5Z"/>',
+    partly: '<path d="M8.5 3.2v1.5M3.2 8.5h1.5M4.8 4.8l1 1M12.2 4.8l-1 1"/><path d="M5.7 11a3.4 3.4 0 0 1 6.2-2.6"/><path d="M8.6 19.5h8.9a3.7 3.7 0 0 0 .4-7.4 5 5 0 0 0-9.6.8 3.3 3.3 0 0 0 .3 6.6Z"/>',
+    rain: '<path d="M7 15h10.2a4.2 4.2 0 0 0 .5-8.4A5.6 5.6 0 0 0 6.9 7.5 3.8 3.8 0 0 0 7 15Z"/><path d="M8.5 18l-1 2.5M12.5 18l-1 2.5M16.5 18l-1 2.5"/>',
+    fog: '<path d="M4 9h16M6 13h12M4 17h16"/>',
+    radio: '<rect x="3.5" y="8.5" width="17" height="11.5" rx="2"/><path d="M7 8.5 16.5 4"/><circle cx="15.5" cy="14.2" r="2.6"/><path d="M6.8 12.5h3.6M6.8 16h3.6"/>',
+    beads: '<circle cx="12" cy="4.6" r="1.6"/><circle cx="17.2" cy="6.8" r="1.6"/><circle cx="19.4" cy="12" r="1.6"/><circle cx="17.2" cy="17.2" r="1.6"/><circle cx="6.8" cy="6.8" r="1.6"/><circle cx="4.6" cy="12" r="1.6"/><circle cx="6.8" cy="17.2" r="1.6"/><path d="M12 18v3.5M10.4 21.5h3.2"/>',
+    check: '<path d="M5 12.5 10 17.5 19.5 7"/>',
+    refresh: '<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4.5v4h-4"/>',
+    satellite: '<path d="M4.5 19.5a9 9 0 0 1 0-12.7l12.7 12.7a9 9 0 0 1-12.7 0Z"/><path d="m10.8 13.2 4.2-4.2"/><path d="M14.5 3.5a6 6 0 0 1 6 6M14.5 6.8a2.7 2.7 0 0 1 2.7 2.7"/>',
+    globe: '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.4 2.4 3.6 5.2 3.6 8.5s-1.2 6.1-3.6 8.5c-2.4-2.4-3.6-5.2-3.6-8.5S9.6 5.9 12 3.5Z"/>',
+    hdmi: '<path d="M3 8.5h18v4.2l-2.5 2.8h-13L3 12.7Z"/><path d="M7 11.5h10"/>',
+    apps: '<rect x="4" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.8"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.8"/>',
+    star: '<rect x="6.2" y="6.2" width="11.6" height="11.6"/><rect x="6.2" y="6.2" width="11.6" height="11.6" transform="rotate(45 12 12)"/>',
+    book: '<path d="M12 6.5C10 5 7 4.4 3.5 5v13.2c3.5-.6 6.5 0 8.5 1.5 2-1.5 5-2.1 8.5-1.5V5C17 4.4 14 5 12 6.5Z"/><path d="M12 6.5v13.2"/>',
+    mosque: '<path d="M3.5 20h17"/><path d="M6.5 20v-6.5c0-3 2.5-5 5.5-7 3 2 5.5 4 5.5 7V20"/><path d="M12 4.5v2"/><path d="M4.5 20v-8.5l1-1.5 1 1.5"/><path d="M17.5 11.5l1-1.5 1 1.5V20"/>',
+    sparkles: '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3Z"/><path d="M18.5 3.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7.7-1.8Z"/>'
+  };
+  const svgOf = (name) => '<svg viewBox="0 0 24 24" aria-hidden="true">' + (ICONS[name] || '') + '</svg>';
+  const ic = (name, cls) => '<i data-icon="' + name + '" data-drawn="' + name + '"' + (cls ? ' class="' + cls + '"' : '') + '>' + svgOf(name) + '</i>';
+  function setIcon(el, name) {
+    if (!el || el.getAttribute('data-drawn') === name) return;
+    el.setAttribute('data-icon', name);
+    el.setAttribute('data-drawn', name);
+    el.innerHTML = svgOf(name);
+  }
+  function hydrateIcons(root) { $$('i[data-icon]', root).forEach((el) => setIcon(el, el.getAttribute('data-icon'))); }
+
+  /* ══════════════════════════════════════════════════════════ data (with offline fallbacks) */
+  const FB_SURAH_NAMES = ('الفاتحة|البقرة|آل عمران|النساء|المائدة|الأنعام|الأعراف|الأنفال|التوبة|يونس|هود|يوسف|الرعد|إبراهيم|الحجر|النحل|الإسراء|الكهف|مريم|طه|الأنبياء|الحج|المؤمنون|النور|الفرقان|الشعراء|النمل|القصص|العنكبوت|الروم|لقمان|السجدة|الأحزاب|سبأ|فاطر|يس|الصافات|ص|الزمر|غافر|فصلت|الشورى|الزخرف|الدخان|الجاثية|الأحقاف|محمد|الفتح|الحجرات|ق|الذاريات|الطور|النجم|القمر|الرحمن|الواقعة|الحديد|المجادلة|الحشر|الممتحنة|الصف|الجمعة|المنافقون|التغابن|الطلاق|التحريم|الملك|القلم|الحاقة|المعارج|نوح|الجن|المزمل|المدثر|القيامة|الإنسان|المرسلات|النبأ|النازعات|عبس|التكوير|الانفطار|المطففين|الانشقاق|البروج|الطارق|الأعلى|الغاشية|الفجر|البلد|الشمس|الليل|الضحى|الشرح|التين|العلق|القدر|البينة|الزلزلة|العاديات|القارعة|التكاثر|العصر|الهمزة|الفيل|قريش|الماعون|الكوثر|الكافرون|النصر|المسد|الإخلاص|الفلق|الناس').split('|');
+  const FB = {
+    AYAH_CARDS: [
+      { id: 'fb-a1', badge: 'آية ومعنى', intro: 'قال تعالى :', ayah: 'الَّذِينَ آمَنُوا وَتَطْمَئِنُّ قُلُوبُهُم بِذِكْرِ اللَّهِ ۗ أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ', surahRef: 'سورة الرعد · الآية ٢٨', meaning: 'بذكر الله وطاعته تسكن القلوب وتأنس، ويزول عنها القلق والاضطراب.' },
+      { id: 'fb-a2', badge: 'آية ومعنى', intro: 'قال تعالى :', ayah: 'فَاذْكُرُونِي أَذْكُرْكُمْ وَاشْكُرُوا لِي وَلَا تَكْفُرُونِ', surahRef: 'سورة البقرة · الآية ١٥٢', meaning: 'اذكروا الله بالطاعة يذكركم بالثواب والمغفرة، واشكروا نعمه ولا تجحدوها.' },
+      { id: 'fb-a3', badge: 'آية ومعنى', intro: 'قال تعالى :', ayah: 'قَالَ رَبِّ إِنِّي وَهَنَ الْعَظْمُ مِنِّي وَاشْتَعَلَ الرَّأْسُ شَيْبًا وَلَمْ أَكُن بِدُعَائِكَ رَبِّ شَقِيًّا', surahRef: 'سورة مريم · الآية ٤', meaning: 'اشتكى زكريا عليه السلام وهن العظم وشيب الرأس، وتوسّل إلى ربه بإحسانه السابق؛ فما خاب عبدٌ أكثر من الدعاء.' }
+    ],
+    HADITH_CARDS: [
+      { id: 'fb-h1', badge: 'حديث وفائدة', intro: 'قال رسول الله ﷺ :', text: 'كَلِمَتَانِ خَفِيفَتَانِ عَلَى اللِّسَانِ، ثَقِيلَتَانِ فِي الْمِيزَانِ، حَبِيبَتَانِ إِلَى الرَّحْمَنِ: سُبْحَانَ اللَّهِ وَبِحَمْدِهِ، سُبْحَانَ اللَّهِ الْعَظِيمِ', narrator: 'عن أبي هريرة رضي الله عنه', source: 'متفق عليه', benefit: 'عمل يسير وأجر عظيم؛ فلا تحقرنّ من الذكر شيئاً.' },
+      { id: 'fb-h2', badge: 'حديث وفائدة', intro: 'قال رسول الله ﷺ :', text: 'أَحَبُّ الْأَعْمَالِ إِلَى اللَّهِ أَدْوَمُهَا وَإِنْ قَلَّ', narrator: 'عن عائشة رضي الله عنها', source: 'متفق عليه', benefit: 'المداومة على العمل القليل خيرٌ من الانقطاع عن الكثير.' }
+    ],
+    JUZ_PAGES: [1, 22, 42, 62, 82, 102, 121, 142, 162, 182, 201, 222, 242, 262, 282, 302, 322, 342, 362, 382, 402, 422, 442, 462, 482, 502, 522, 542, 562, 582],
+    SURAHS: FB_SURAH_NAMES.map((name, i) => ({ num: i + 1, name: name, ayahs: null, type: '' }))
+  };
+  const RAW = window.IslamicData || {};
+  const LIB = window.IslamicLibrary || null;
+  const I18N = window.IslamicI18n || null;
+  const T = (k, vars) => (I18N && typeof I18N.t === 'function' ? I18N.t(k, vars) : k);
+  const list = (a, fb) => (Array.isArray(a) && a.length ? a : (fb || []));
+  const BASE_DATA = {
+    sheikhs: list(RAW.SHEIKHS).slice(),
+    radios: list(RAW.QURAN_RADIOS).slice(),
+    channels: list(RAW.ISLAMIC_CHANNELS).slice()
+  };
+  const DATA = {
+    sheikhs: BASE_DATA.sheikhs.slice(),
+    ayahs: list(RAW.AYAH_CARDS, FB.AYAH_CARDS),
+    hadiths: list(RAW.HADITH_CARDS, FB.HADITH_CARDS),
+    adhkar: list(RAW.ADHKAR_GROUPS),
+    reciters: list(RAW.RECITERS),
+    radios: BASE_DATA.radios.slice(),
+    channels: BASE_DATA.channels.slice(),
+    surahs: list(RAW.SURAHS, FB.SURAHS),
+    juz: list(RAW.JUZ_PAGES, FB.JUZ_PAGES)
+  };
+  const THEMES = [
+    { id: 'royal-navy',      label: 'الأزرق الملكي',  bg: '#081224', ring: '#D4AF37', acc: '#1A345C' },
+    { id: 'madinah-emerald', label: 'الروضة النبوية', bg: '#062019', ring: '#DFB958', acc: '#17694F' },
+    { id: 'makkah-kiswah',   label: 'كسوة الكعبة',    bg: '#09090D', ring: '#F7D46B', acc: '#262115' },
+    { id: 'andalus-sand',    label: 'الصحن الأموي',   bg: '#F3ECE0', ring: '#8C6822', acc: '#D8C7A8' },
+    { id: 'damascus-teal',   label: 'الليلي الفيروزي', bg: '#081C24', ring: '#DFC085', acc: '#184A58' }
+  ];
+  const VALID_THEMES = new Set(THEMES.map((t) => t.id));
+  const ALL_BOOK_IDS = LIB && Array.isArray(LIB.BOOKS) ? LIB.BOOKS.map((b) => b.id) : ['ayah', 'riyad', 'raqaq', 'nawawi', 'adab', 'hisn'];
+  const CUSTOM_INFO = { customizeUrl: '', pin: '', lanIp: '', roomName: '' };
+  const surahByNum = (n) => DATA.surahs.find((s) => +s.num === +n) || null;
+  const surahName = (n) => { const s = surahByNum(n); return s ? s.name : ''; };
+  const reciterById = (id) => DATA.reciters.find((r) => r.id === id) || null;
+  const sheikhById = (id) => DATA.sheikhs.find((s) => s.id === id) || null;
+
+  const HIJRI_MONTHS = ['محرم', 'صفر', 'ربيع الأول', 'ربيع الآخر', 'جمادى الأولى', 'جمادى الآخرة', 'رجب', 'شعبان', 'رمضان', 'شوال', 'ذو القعدة', 'ذو الحجة'];
+  const WEEKDAYS = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+  const EN_WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const EN_MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const JUZ_ORD = ['الأول', 'الثاني', 'الثالث', 'الرابع', 'الخامس', 'السادس', 'السابع', 'الثامن', 'التاسع', 'العاشر',
+    'الحادي عشر', 'الثاني عشر', 'الثالث عشر', 'الرابع عشر', 'الخامس عشر', 'السادس عشر', 'السابع عشر', 'الثامن عشر', 'التاسع عشر', 'العشرون',
+    'الحادي والعشرون', 'الثاني والعشرون', 'الثالث والعشرون', 'الرابع والعشرون', 'الخامس والعشرون', 'السادس والعشرون', 'السابع والعشرون', 'الثامن والعشرون', 'التاسع والعشرون', 'الثلاثون'];
+  const METHOD_AR = {
+    EGYPTIAN: 'الهيئة المصرية العامة للمساحة', UMM_AL_QURA: 'تقويم أم القرى', MUSLIM_WORLD_LEAGUE: 'رابطة العالم الإسلامي',
+    KARACHI: 'جامعة العلوم الإسلامية بكراتشي', DUBAI: 'دبي', KUWAIT: 'الكويت', QATAR: 'قطر', NORTH_AMERICA: 'أمريكا الشمالية (ISNA)',
+    MOON_SIGHTING_COMMITTEE: 'لجنة رؤية الهلال', SINGAPORE: 'سنغافورة', OMAN_AWQAF: 'وزارة الأوقاف العُمانية',
+    DIYANET: 'رئاسة الشؤون الدينية التركية (ديانت)', TEHRAN: 'معهد الجيوفيزياء بطهران'
+  };
+  const REPEAT_LABELS = { off: 'إيقاف', ayah3: 'تكرار الآية ٣×', ayahInf: 'تكرار مستمر', page: 'تكرار الصفحة', range: 'تكرار نطاق آيات' };
+
+  /* ══════════════════════════════════════════════════════════ bridge & storage */
+  function bridge(name) {
+    const args = Array.prototype.slice.call(arguments, 1);
+    const b = window.TvBridge;
+    if (!b || typeof b[name] !== 'function') return Promise.resolve(null);
+    try {
+      return Promise.resolve(b[name].apply(b, args)).catch((err) => { console.warn('[TvBridge.' + name + ']', err); return null; });
+    } catch (err) {
+      console.warn('[TvBridge.' + name + ']', err);
+      return Promise.resolve(null);
+    }
+  }
+  const hasBridge = (name) => !!(window.TvBridge && typeof window.TvBridge[name] === 'function');
+
+  function storeGet(key, def) {
+    if (hasBridge('storageGet')) return bridge('storageGet', key, def).then((v) => (v == null ? def : v));
+    try { const raw = localStorage.getItem('itv.' + key); return Promise.resolve(raw ? JSON.parse(raw) : def); } catch (e) { return Promise.resolve(def); }
+  }
+  function storeSet(key, value) {
+    if (hasBridge('storageSet')) return bridge('storageSet', key, value);
+    try { localStorage.setItem('itv.' + key, JSON.stringify(value)); } catch (e) { /* private mode */ }
+    return Promise.resolve(true);
+  }
+
+  const AE = window.AudioEngine || null;
+  const ME = window.MushafEngine || null;
+  function call(engine, label, name, args) {
+    if (!engine || typeof engine[name] !== 'function') { toast(label + ' غير جاهز بعد'); return null; }
+    try {
+      const r = engine[name].apply(engine, args || []);
+      if (r && typeof r.catch === 'function') r.catch((e) => console.warn('[' + name + ']', e));
+      return r;
+    } catch (e) { console.warn('[' + name + ']', e); return null; }
+  }
+  function me(name) { return call(ME, 'محرك المصحف', name, Array.prototype.slice.call(arguments, 1)); }
+  function ae(name) { return call(AE, 'مشغّل الصوت', name, Array.prototype.slice.call(arguments, 1)); }
+  const audioState = () => { try { return AE && AE.getState ? AE.getState() : null; } catch (e) { return null; } };
+  const mushafState = () => { try { return ME && ME.getState ? ME.getState() : null; } catch (e) { return null; } };
+
+  /* ══════════════════════════════════════════════════════════ settings */
+  const DEFAULT_IQAMA = { fajr: 20, dhuhr: 15, asr: 15, maghrib: 10, isha: 15 };
+  const DEFAULT_ADHAN = { enabled: false, muezzin: 'makkah', fajrSpecial: true, prayers: { fajr: true, dhuhr: true, asr: true, maghrib: true, isha: true } };
+  const DEFAULTS = {
+    cityId: 'cairo', customLoc: null, method: '', madhab: '', adjust: [0, 0, 0, 0, 0, 0], hijriAdjust: 0, tzAdjustHr: 0,
+    digits: 'ar', clock24: false, mushafReciter: '', audioReciter: '', pinnedHadith: '', autoContinue: true,
+    theme: 'royal-navy', lang: 'ar', uiMode: 'advanced', largePrint: false, books: ALL_BOOK_IDS.slice(),
+    iqama: Object.assign({}, DEFAULT_IQAMA),
+    adhan: JSON.parse(JSON.stringify(DEFAULT_ADHAN)),
+    khatmah: { doneJuz: [], lastPage: 1 },
+    safeMode: false, safePin: '', wizardDone: false, wizardPending: false
+  };
+  let S = JSON.parse(JSON.stringify(DEFAULTS));
+  function normalizeSettings(raw) {
+    const s = Object.assign(JSON.parse(JSON.stringify(DEFAULTS)), raw && typeof raw === 'object' ? raw : {});
+    if (!Array.isArray(s.adjust) || s.adjust.length !== 6) s.adjust = [0, 0, 0, 0, 0, 0];
+    s.adjust = s.adjust.map((v) => clamp(v | 0, -30, 30));
+    s.hijriAdjust = clamp(s.hijriAdjust | 0, -2, 2);
+    s.tzAdjustHr = clamp(s.tzAdjustHr | 0, -1, 1);
+    s.autoContinue = s.autoContinue !== false;
+    s.theme = VALID_THEMES.has(s.theme) ? s.theme : 'royal-navy';
+    s.lang = (I18N && I18N.LANGS && I18N.LANGS.some((l) => l.code === s.lang)) ? s.lang : 'ar';
+    s.uiMode = s.uiMode === 'simple' ? 'simple' : 'advanced';
+    s.largePrint = !!s.largePrint;
+    const kh = (s.khatmah && typeof s.khatmah === 'object') ? s.khatmah : {};
+    const doneJuz = Array.isArray(kh.doneJuz) ? Array.from(new Set(kh.doneJuz.map((n) => clamp(n | 0, 1, 30)))).sort((a, b) => a - b) : [];
+    s.khatmah = { doneJuz, lastPage: clamp(kh.lastPage | 0 || 1, 1, 604) };
+    const cl = s.customLoc;
+    if (cl && typeof cl === 'object' && Number.isFinite(Number(cl.lat)) && Number.isFinite(Number(cl.lng)) && Math.abs(Number(cl.lat)) <= 85 && Math.abs(Number(cl.lng)) <= 180) {
+      s.customLoc = { lat: Number(Number(cl.lat).toFixed(4)), lng: Number(Number(cl.lng).toFixed(4)), name: String(cl.name || '').trim().slice(0, 60) };
+    } else {
+      s.customLoc = null;
+    }
+    s.wizardPending = !!s.wizardPending;
+    if (!Array.isArray(s.books) || !s.books.length) {
+      s.books = ALL_BOOK_IDS.slice();
+    } else {
+      const cleanBooks = s.books.filter((id) => ALL_BOOK_IDS.indexOf(id) >= 0);
+      s.books = cleanBooks.length ? cleanBooks : ALL_BOOK_IDS.slice();
+    }
+    const iq = (s.iqama && typeof s.iqama === 'object') ? s.iqama : {};
+    s.iqama = {
+      fajr: clamp(iq.fajr != null ? (iq.fajr | 0) : 20, 0, 45),
+      dhuhr: clamp(iq.dhuhr != null ? (iq.dhuhr | 0) : 15, 0, 45),
+      asr: clamp(iq.asr != null ? (iq.asr | 0) : 15, 0, 45),
+      maghrib: clamp(iq.maghrib != null ? (iq.maghrib | 0) : 10, 0, 45),
+      isha: clamp(iq.isha != null ? (iq.isha | 0) : 15, 0, 45)
+    };
+    const ad = (s.adhan && typeof s.adhan === 'object') ? s.adhan : {};
+    const ap = (ad.prayers && typeof ad.prayers === 'object') ? ad.prayers : {};
+    s.adhan = {
+      enabled: !!ad.enabled,
+      muezzin: ['makkah', 'madinah', 'egypt', 'aqsa'].indexOf(ad.muezzin) >= 0 ? ad.muezzin : 'makkah',
+      fajrSpecial: ad.fajrSpecial !== false,
+      prayers: {
+        fajr: ap.fajr !== false, dhuhr: ap.dhuhr !== false, asr: ap.asr !== false,
+        maghrib: ap.maghrib !== false, isha: ap.isha !== false
+      }
+    };
+    s.safePin = /^\d{4}$/.test(String(s.safePin || '')) ? String(s.safePin) : '';
+    s.safeMode = !!(s.safeMode && s.safePin);
+    s.wizardDone = !!s.wizardDone;
+    if (!DATA || !Array.isArray(DATA.reciters) || !DATA.reciters.some((r) => r.id === s.mushafReciter && r.everyayahFolder)) {
+      s.mushafReciter = 'husary';
+    }
+    return s;
+  }
+  const saveSettings = () => {
+    try { localStorage.setItem('itv.settings.fast', JSON.stringify(S)); } catch (_) {}
+    if (hasBridge('saveSettingsBackup')) bridge('saveSettingsBackup', S);
+    return storeSet('settings', S);
+  };
+  function applyLang(langCode) {
+    if (!I18N) return;
+    I18N.setLang(langCode || 'ar');
+    I18N.applyDom(document);
+    const lObj = I18N.LANGS && I18N.LANGS.find((l) => l.code === S.lang);
+    if (lObj && lObj.digits === 'fa') S.digits = 'fa';
+    else if (S.lang !== 'ar' && S.lang !== 'ur') S.digits = 'latn';
+    else if (langCode === 'ar') S.digits = 'ar';
+  }
+  function updateSafeBadge() {
+    const b = $('#safe-badge');
+    if (b) b.hidden = !S.safeMode;
+  }
+  function applyUiMode(mode) {
+    const m = mode === 'simple' ? 'simple' : 'advanced';
+    stage.dataset.ui = m;
+    if (m === 'simple' && (activeRoom === 'youtube' || activeRoom === 'channels')) {
+      showRoom('home');
+    }
+  }
+  function applyLargePrint(on) {
+    if (on) document.documentElement.dataset.fs = 'large';
+    else document.documentElement.removeAttribute('data-fs');
+    fitCache.clear();
+  }
+  function applyTheme(themeId) {
+    const id = VALID_THEMES.has(themeId) ? themeId : 'royal-navy';
+    document.documentElement.dataset.theme = id;
+    const metaCs = document.querySelector('meta[name="color-scheme"]');
+    if (metaCs) metaCs.setAttribute('content', id === 'andalus-sand' ? 'light' : 'dark');
+    fitCache.clear();
+  }
+  let lastCustomSig = null;
+  function applyCustomPayload(res) {
+    if (!res || res.ok === false) return;
+    const sig = JSON.stringify([res.customizeUrl, res.lanIp, res.pin, res.roomName, res.custom]);
+    if (sig === lastCustomSig) return;
+    lastCustomSig = sig;
+    if (res.customizeUrl) CUSTOM_INFO.customizeUrl = String(res.customizeUrl);
+    if (res.lanIp) CUSTOM_INFO.lanIp = String(res.lanIp);
+    if (res.pin) CUSTOM_INFO.pin = String(res.pin);
+    if (res.roomName) CUSTOM_INFO.roomName = String(res.roomName);
+    const c = res.custom && typeof res.custom === 'object' ? res.custom : {};
+    const compBase = (window.TvBridge && window.TvBridge.companionBaseUrl) || '';
+
+    const hidSh = new Set(Array.isArray(c.hiddenSheikhs) ? c.hiddenSheikhs : []);
+    const extSh = (Array.isArray(c.customSheikhs) ? c.customSheikhs : []).map((s) => Object.assign({}, s, {
+      avatar: s.hasAvatar ? (compBase + '/api/custom/avatar/' + encodeURIComponent(s.channelId)) : '',
+      featuredVideos: []
+    }));
+    const mergedSh = BASE_DATA.sheikhs.filter((s) => !hidSh.has(s.id)).concat(extSh);
+    DATA.sheikhs = mergedSh.length ? mergedSh : BASE_DATA.sheikhs.slice();
+
+    const hidCh = new Set(Array.isArray(c.hiddenChannels) ? c.hiddenChannels : []);
+    const extCh = Array.isArray(c.customChannels) ? c.customChannels : [];
+    DATA.channels = BASE_DATA.channels.filter((x) => !hidCh.has(x.id)).concat(extCh);
+
+    const hidRad = new Set(Array.isArray(c.hiddenRadios) ? c.hiddenRadios : []);
+    const extRad = Array.isArray(c.customRadios) ? c.customRadios : [];
+    const mergedRad = BASE_DATA.radios.filter((x) => !hidRad.has(x.id)).concat(extRad);
+    DATA.radios = mergedRad.length ? mergedRad : BASE_DATA.radios.slice();
+
+    // Refresh open surfaces cleanly
+    YT.filtersBuilt = false;
+    YT.cache = {};
+    if (activeRoom === 'youtube') enterYouTube();
+    if (AU.built) { renderRadios(); markCurrentRadio(audioState()); }
+    if (CH.at) { CH.at = 0; if (activeRoom === 'channels') enterChannels(); }
+    refreshQuickLaunch();
+    if (topModal() === $('#settings-modal')) renderSettings();
+  }
+  function syncCustomFromCompanion() {
+    if (!hasBridge('getCustom')) return Promise.resolve(null);
+    return bridge('getCustom').then((res) => {
+      if (res && res.ok) applyCustomPayload(res);
+      return res;
+    });
+  }
+  function detectInitialCityId() {
+    if (!P || typeof P.deviceZoneName !== 'function') return 'cairo';
+    const zn = P.deviceZoneName();
+    if (!zn) return 'cairo';
+    const map = {
+      'Africa/Cairo': 'cairo', 'Asia/Riyadh': 'riyadh', 'Asia/Dubai': 'dubai',
+      'Asia/Kuwait': 'kuwait', 'Asia/Qatar': 'doha', 'Asia/Amman': 'amman',
+      'Asia/Beirut': 'beirut', 'Asia/Damascus': 'damascus', 'Asia/Baghdad': 'baghdad',
+      'Africa/Casablanca': 'casablanca', 'Africa/Algiers': 'algiers', 'Africa/Tunis': 'tunis',
+      'Africa/Tripoli': 'tripoli', 'Africa/Khartoum': 'khartoum',
+      'Europe/London': 'london', 'Europe/Paris': 'paris', 'Europe/Berlin': 'berlin',
+      'Europe/Istanbul': 'istanbul', 'America/Toronto': 'toronto', 'America/New_York': 'newyork',
+      'America/Chicago': 'chicago', 'America/Los_Angeles': 'losangeles',
+      'Asia/Karachi': 'karachi', 'Asia/Jakarta': 'jakarta', 'Asia/Kuala_Lumpur': 'kualalumpur',
+      'Australia/Sydney': 'sydney'
+    };
+    const guess = map[zn];
+    return (guess && P.CITIES.some((c) => c.id === guess)) ? guess : 'cairo';
+  }
+
+  /* ══════════════════════════════════════════════════════════ power saving */
+  const PW = {
+    nightBacklight: 'auto', // 'auto' | 0 | 5 | 10
+    idleAction: 'off',      // 'off' | 'screen_off' | 'standby'
+    idleMinutes: 15,        // 15 | 30 | 60
+    prayerWake: false,
+    wakeBeforeMin: 15,      // 10 | 15 | 20
+    stayAfterMin: 30,       // 20 | 30 | 45
+    nextWake: null
+  };
+  let lastPrayerSyncDay = '';
+  function applyPowerResponse(res) {
+    if (!res || res.ok === false) return false;
+    const cfg = (res.config && typeof res.config === 'object') ? res.config : res;
+    if (cfg.nightBacklight !== undefined) {
+      PW.nightBacklight = cfg.nightBacklight === 'auto' ? 'auto' : Number(cfg.nightBacklight);
+    }
+    if (cfg.idleAction !== undefined) PW.idleAction = String(cfg.idleAction || 'off');
+    if (cfg.idleMinutes !== undefined) PW.idleMinutes = Number(cfg.idleMinutes) || 15;
+    if (cfg.prayerWake !== undefined) PW.prayerWake = !!cfg.prayerWake;
+    if (cfg.wakeBeforeMin !== undefined) PW.wakeBeforeMin = Number(cfg.wakeBeforeMin) || 15;
+    if (cfg.stayAfterMin !== undefined) PW.stayAfterMin = Number(cfg.stayAfterMin) || 30;
+    if ('nextWake' in res) PW.nextWake = res.nextWake || null;
+    else if ('nextWake' in cfg) PW.nextWake = cfg.nextWake || null;
+    return true;
+  }
+  function formatNextWake(nw) {
+    if (!nw || typeof nw !== 'object') return '';
+    const wakeMs = Number(nw.wakeMs != null ? nw.wakeMs : (nw.wakeAt != null ? nw.wakeAt : (nw.timeMs != null ? nw.timeMs : NaN)));
+    const key = nw.key || '';
+    const row = key ? ROWS.find((r) => r.key === key) : null;
+    const name = nw.name || (row ? row.name : '');
+    let timeStr = '';
+    if (Number.isFinite(wakeMs) && wakeMs > 0 && clock) {
+      const t = hm(wakeMs);
+      timeStr = t.text + (t.suf ? ' ' + t.suf : '');
+    } else if (Number.isFinite(Number(nw.hour)) && Number.isFinite(Number(nw.minute))) {
+      let h = Number(nw.hour);
+      const m = Number(nw.minute);
+      let suf = '';
+      if (!S.clock24) { suf = h < 12 ? 'ص' : 'م'; h = h % 12 || 12; }
+      timeStr = N((S.clock24 ? pad(h) : h) + ':' + pad(m)) + (suf ? ' ' + suf : '');
+    }
+    return [name, timeStr].filter(Boolean).join(' ');
+  }
+  function syncPowerConfig() {
+    if (!hasBridge('getPowerConfig')) return Promise.resolve(null);
+    return bridge('getPowerConfig').then((res) => {
+      const before = JSON.stringify(PW);
+      if (applyPowerResponse(res) && JSON.stringify(PW) !== before && topModal() === $('#settings-modal')) {
+        renderSettings();
+      }
+      return res;
+    });
+  }
+  function pushPrayerScheduleToCompanion() {
+    if (!P || !clock) return Promise.resolve(null);
+    const now = Date.now();
+    lastPrayerSyncDay = todayKey(now);
+    const d0 = daySchedule(now);
+    const t0 = d0 && Array.isArray(d0.T0) ? d0.T0.slice() : [];
+    const d1 = daySchedule(now + 86400000);
+    const t1 = d1 && Array.isArray(d1.T0) ? d1.T0.slice() : [];
+    daySchedule(now);
+    const five = [
+      { key: 'fajr', idx: 0 },
+      { key: 'dhuhr', idx: 2 },
+      { key: 'asr', idx: 3 },
+      { key: 'maghrib', idx: 4 },
+      { key: 'isha', idx: 5 }
+    ];
+    const list = [];
+    const appendDay = (arr, refMs) => {
+      for (let i = 0; i < five.length; i++) {
+        const p = five[i];
+        const ts = arr[p.idx];
+        if (!Number.isFinite(ts) || ts <= 0) continue;
+        list.push({ key: p.key, name: rowName(p.key, refMs), timeMs: Math.trunc(ts) });
+      }
+    };
+    appendDay(t0, now);
+    appendDay(t1, now + 86400000);
+    list.sort((a, b) => a.timeMs - b.timeMs);
+    if (!list.length || !hasBridge('syncPrayerSchedule')) return Promise.resolve(null);
+    return bridge('syncPrayerSchedule', list).then((res) => {
+      if (applyPowerResponse(res) && topModal() === $('#settings-modal')) {
+        renderSettings();
+      }
+      return res;
+    });
+  }
+  function updatePowerConfig(patch, toastMsg) {
+    Object.assign(PW, patch);
+    if (topModal() === $('#settings-modal')) renderSettings();
+    if (toastMsg) toast(toastMsg);
+    if (!hasBridge('setPowerConfig')) return Promise.resolve(null);
+    return bridge('setPowerConfig', patch).then((res) => {
+      const before = JSON.stringify(PW);
+      if (applyPowerResponse(res) && JSON.stringify(PW) !== before && topModal() === $('#settings-modal')) {
+        renderSettings();
+      }
+      if (patch.prayerWake && !PW.nextWake) {
+        pushPrayerScheduleToCompanion();
+      }
+      return res;
+    });
+  }
+
+  /* ══════════════════════════════════════════════════════════ formatting */
+  const AR_DIGITS = '٠١٢٣٤٥٦٧٨٩';
+  const FA_DIGITS = '۰۱۲۳۴۵۶۷۸۹';
+  const N = (v) => {
+    if (S.digits === 'latn') return String(v);
+    const tbl = S.digits === 'fa' ? FA_DIGITS : AR_DIGITS;
+    return String(v).replace(/[0-9]/g, (d) => tbl[d]);
+  };
+  const isRtlLang = () => (I18N && typeof I18N.isRtl === 'function') ? I18N.isRtl() : (S.lang === 'ar' || S.lang === 'ur' || S.lang === 'fa');
+  const cityLabel = (c) => {
+    if (!c) return '—';
+    return isRtlLang() ? (c.ar + (c.countryAr ? ' · ' + c.countryAr : '')) : ((c.en || c.ar) + (c.countryEn ? ' · ' + c.countryEn : ''));
+  };
+  function hm(ms) {
+    const w = clock.wall(ms + (S.tzAdjustHr | 0) * 3600000);
+    let h = w.getUTCHours();
+    const m = w.getUTCMinutes();
+    let suf = '';
+    if (!S.clock24) {
+      suf = isRtlLang() ? (h < 12 ? 'ص' : 'م') : (h < 12 ? 'AM' : 'PM');
+      h = h % 12 || 12;
+    }
+    return { text: N((S.clock24 ? pad(h) : h) + ':' + pad(m)), suf: suf };
+  }
+  function hms(ms, withSec) {
+    let s = Math.max(0, Math.floor(ms / 1000));
+    const h = Math.floor(s / 3600); s -= h * 3600;
+    const m = Math.floor(s / 60); s -= m * 60;
+    if (withSec === false) {
+      if (h) return N(h + ':' + pad(m));
+      const mm = Math.max(1, m);
+      if (S.lang && S.lang !== 'ar') return N(mm) + ' ' + (T('minUnit') || 'min');
+      return mm === 1 ? 'دقيقة واحدة' : mm === 2 ? 'دقيقتان' : N(mm) + (mm <= 10 ? ' دقائق' : ' دقيقة');
+    }
+    return N(h ? h + ':' + pad(m) + ':' + pad(s) : m + ':' + pad(s));
+  }
+  const ornate = (t) => (/[﴿﴾]/.test(t) ? esc(t) : '<span class="orn">﴿</span>' + esc(t) + '<span class="orn">﴾</span>');
+  function textOf(html) {
+    const s = String(html == null ? '' : html);
+    if (!/[<&]/.test(s)) return s.trim();
+    try { return new DOMParser().parseFromString(s, 'text/html').body.textContent.trim(); } catch (e) { return s.trim(); }
+  }
+
+  /* ══════════════════════════════════════════════════════════ toast */
+  let toastTimer = null;
+  function toast(msg, ms) {
+    const t = $('#toast');
+    t.textContent = msg;
+    t.classList.add('is-on');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('is-on'), ms || 2800);
+  }
+
+  /* ══════════════════════════════════════════════════════════ stage scale */
+  let SCALE = 1;
+  function fitStage() {
+    const w = window.innerWidth, h = window.innerHeight;
+    if (w === 1920 && h === 1080) {
+      SCALE = 1;
+      stage.style.transform = 'none';
+      return;
+    }
+    SCALE = Math.min(w / 1920, h / 1080) || 1;
+    stage.style.transform = 'translate(' + (w - 1920 * SCALE) / 2 + 'px,' + (h - 1080 * SCALE) / 2 + 'px) scale(' + SCALE + ')';
+  }
+
+  /* ══════════════════════════════════════════════════════════ prayer engine */
+  const P = window.Prayer || null;
+  let city = null, clock = null, dayCache = { key: null };
+  const ROWS = [
+    { key: 'fajr', name: 'الفجر', idx: 0 },
+    { key: 'sunrise', name: 'الشروق', idx: 1 },
+    { key: 'dhuhr', name: 'الظهر', idx: 2 },
+    { key: 'asr', name: 'العصر', idx: 3 },
+    { key: 'maghrib', name: 'المغرب', idx: 4 },
+    { key: 'isha', name: 'العشاء', idx: 5 },
+    { key: 'third', name: 'الثلث الأخير', idx: -1 }
+  ];
+  const PRAYER_KEYS = { fajr: 1, dhuhr: 1, asr: 1, maghrib: 1, isha: 1 };
+  const IQAMA_MIN = { fajr: 20, dhuhr: 15, asr: 15, maghrib: 10, isha: 15 };
+  const iqamaOf = (key) => (S.iqama && S.iqama[key] != null ? (S.iqama[key] | 0) : (IQAMA_MIN[key] || 0));
+  const CLOCK_RING_C = 584.34;
+  const DHIKR_RING_C = 339.29;
+  const fmtMmSs = (ms) => {
+    const tot = Math.max(0, Math.ceil(ms / 1000));
+    const m = Math.floor(tot / 60);
+    const s = tot % 60;
+    return N(pad(m) + ':' + pad(s));
+  };
+
+  function nearestCityTo(lat, lng) {
+    let best = P.CITIES[0], bestD = Infinity;
+    for (let i = 0; i < P.CITIES.length; i++) {
+      const c = P.CITIES[i];
+      const d = Math.hypot(c.lat - lat, c.lng - lng);
+      if (d < bestD) { bestD = d; best = c; }
+    }
+    return best;
+  }
+  function initLocation() {
+    if (!P) return;
+    if (S.customLoc && Number.isFinite(S.customLoc.lat) && Number.isFinite(S.customLoc.lng)) {
+      const near = nearestCityTo(S.customLoc.lat, S.customLoc.lng);
+      const nm = S.customLoc.name || (isRtlLang() ? near.ar : (near.en || near.ar));
+      city = Object.assign({}, near, { lat: S.customLoc.lat, lng: S.customLoc.lng, ar: nm, en: nm });
+    } else {
+      city = P.cityById(S.cityId);
+    }
+    clock = P.clockFor(city);
+    dayCache = { key: null };
+    invalidatePrayerCache();
+    $('#loc-label').textContent = cityLabel(city);
+  }
+  const prayerParams = () => ({ method: S.method || city.method, madhab: S.madhab || city.madhab, adjust: S.adjust });
+
+  function daySchedule(now) {
+    const key = clock.dayStart(now, 0);
+    if (dayCache.key === key) return dayCache;
+    const p = prayerParams();
+    const T0 = P.timesFor(p, clock, now, 0);
+    const T1 = P.timesFor(p, clock, now, 1);
+    const Tm = P.timesFor(p, clock, now, -1);
+    // الثلث الأخير: Maghrib + 2/3 of the night up to the next Fajr.
+    const thirdTonight = T0[4] + Math.round((T1[0] - T0[4]) * 2 / 3);
+    const thirdLastNight = Tm[4] + Math.round((T0[0] - Tm[4]) * 2 / 3);
+    const events = [
+      { key: 'isha', t: Tm[5] }, { key: 'third', t: thirdLastNight },
+      { key: 'fajr', t: T0[0] }, { key: 'sunrise', t: T0[1] }, { key: 'dhuhr', t: T0[2] },
+      { key: 'asr', t: T0[3] }, { key: 'maghrib', t: T0[4] }, { key: 'isha', t: T0[5] },
+      { key: 'third', t: thirdTonight }, { key: 'fajr', t: T1[0] }
+    ].sort((a, b) => a.t - b.t);
+    dayCache = {
+      key: key, T0: T0, T1: T1, Tm: Tm,
+      thirdTonight: thirdTonight,
+      thirdLastNight: thirdLastNight,
+      events: events
+    };
+    return dayCache;
+  }
+  const rowName = (key, now) => {
+    const fri = !!(P && clock && P.isFriday(clock, now));
+    if (I18N && typeof I18N.prayerName === 'function') return I18N.prayerName(key, fri);
+    return key === 'dhuhr' && fri ? 'الجمعة' : (ROWS.find((r) => r.key === key) || {}).name;
+  };
+
+  function prayerState(now) {
+    const d = daySchedule(now);
+    // After midnight (before Fajr) the night in progress began with yesterday's Maghrib.
+    const third = now < d.T0[0] ? d.thirdLastNight : d.thirdTonight;
+    const events = d.events;
+    let i = -1;
+    for (let k = 0; k < events.length; k++) {
+      if (events[k].t > now) { i = k; break; }
+    }
+    if (i < 1) i = i < 0 ? events.length - 1 : 1;
+    const next = events[i], prev = events[i - 1];
+    const afterIsha = now >= d.T0[5];
+    const rows = ROWS.map((r) => {
+      let t = r.key === 'third' ? third : (r.key === 'fajr' && afterIsha ? d.T1[0] : d.T0[r.idx]);
+      const isNext = r.key === next.key;
+      return { key: r.key, name: rowName(r.key, now), t: t, next: isNext, past: !isNext && t <= now };
+    });
+    const sincePrev = now - prev.t;
+    const iqMin = iqamaOf(prev.key);
+    const iqamaRemMs = iqMin > 0 ? Math.max(0, iqMin * 60000 - sincePrev) : 0;
+    const isIqama = iqMin > 0 && sincePrev >= 0 && iqamaRemMs > 0;
+    const remNext = next.t - now;
+    const isSoon = !isIqama && remNext > 0 && remNext <= 15 * 60000;
+    return {
+      rows: rows, next: next, prev: prev, d: d,
+      progress: clamp(sincePrev / Math.max(1, next.t - prev.t), 0, 1),
+      sincePrev: sincePrev,
+      iqamaRemMs: iqamaRemMs,
+      isIqama: isIqama,
+      isSoon: isSoon,
+      isNow: isIqama
+    };
+  }
+  const psCache = { minute: null, cityId: null, value: null };
+  function invalidatePrayerCache() {
+    psCache.minute = null;
+    psCache.value = null;
+  }
+  function cachedPrayerState(now, minute) {
+    const min = minute != null ? minute : Math.floor(now / 60000);
+    const curCityId = city ? city.id : null;
+    if (psCache.value && psCache.minute === min && psCache.cityId === curCityId && now < psCache.value.next.t) {
+      const ps = psCache.value;
+      const sincePrev = now - ps.prev.t;
+      const iqMin = iqamaOf(ps.prev.key);
+      const iqamaRemMs = iqMin > 0 ? Math.max(0, iqMin * 60000 - sincePrev) : 0;
+      const isIqama = iqMin > 0 && sincePrev >= 0 && iqamaRemMs > 0;
+      const remNext = ps.next.t - now;
+      ps.progress = clamp(sincePrev / Math.max(1, ps.next.t - ps.prev.t), 0, 1);
+      ps.sincePrev = sincePrev;
+      ps.iqamaRemMs = iqamaRemMs;
+      ps.isIqama = isIqama;
+      ps.isSoon = !isIqama && remNext > 0 && remNext <= 15 * 60000;
+      ps.isNow = isIqama;
+      return { ps: ps, fresh: false };
+    }
+    const ps = prayerState(now);
+    psCache.minute = min;
+    psCache.cityId = curCityId;
+    psCache.value = ps;
+    return { ps: ps, fresh: true };
+  }
+
+  /* ══════════════════════════════════════════════════════════ home: mihrab, dial, clock */
+  function archPath(x, y, w, h, shoulder, r) {
+    const cx = x + w / 2, sy = y + shoulder, b = y + h;
+    return 'M' + x + ',' + (b - r) + ' L' + x + ',' + sy +
+      ' C' + x + ',' + (y + shoulder * 0.46) + ' ' + (x + w * 0.27) + ',' + (y + shoulder * 0.15) + ' ' + cx + ',' + y +
+      ' C' + (x + w * 0.73) + ',' + (y + shoulder * 0.15) + ' ' + (x + w) + ',' + (y + shoulder * 0.46) + ' ' + (x + w) + ',' + sy +
+      ' L' + (x + w) + ',' + (b - r) + ' Q' + (x + w) + ',' + b + ' ' + (x + w - r) + ',' + b +
+      ' L' + (x + r) + ',' + b + ' Q' + x + ',' + b + ' ' + x + ',' + (b - r) + ' Z';
+  }
+  function buildMihrab() {
+    const m = $('#mihrab');
+    const W = m.offsetWidth || 560, H = m.offsetHeight || 842, SH = 236;
+    if (W === 560 && H === 842) return;
+    $('#mihrab-glass').style.clipPath = "path('" + archPath(0, 0, W, H, SH, 18) + "')";
+    $('#mihrab-frame').setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+    $('#mihrab-outer').setAttribute('d', archPath(1.5, 1.5, W - 3, H - 3, SH, 17));
+    $('#mihrab-inner').setAttribute('d', archPath(11, 14, W - 22, H - 25, SH - 8, 10));
+  }
+  function buildDial() {
+    let ticks = '';
+    for (let i = 0; i < 60; i++) {
+      const major = i % 5 === 0, a = i * Math.PI / 30, r1 = major ? 76 : 80.5, r2 = 85;
+      ticks += '<line class="tick' + (major ? ' major' : '') + '" x1="' + (100 + r1 * Math.sin(a)).toFixed(2) + '" y1="' + (100 - r1 * Math.cos(a)).toFixed(2) +
+        '" x2="' + (100 + r2 * Math.sin(a)).toFixed(2) + '" y2="' + (100 - r2 * Math.cos(a)).toFixed(2) + '"/>';
+    }
+    $('#analog-ticks').innerHTML = ticks;
+    $('#analog-numerals').innerHTML = [[12, 0], [3, 90], [6, 180], [9, 270]].map((p) => {
+      const a = p[1] * Math.PI / 180;
+      return '<text x="' + (100 + 63 * Math.sin(a)).toFixed(1) + '" y="' + (100 - 63 * Math.cos(a)).toFixed(1) + '">' + N(p[0]) + '</text>';
+    }).join('');
+  }
+  let elHandS, elHandM, elHandH, elDigTime, elDigSec, elDigAmpm, elNextRibbon, elNextLabel, elNextCount, elNextProgress, elClockArc, elNdProgFill;
+  function cacheHomeRefs() {
+    elHandS = $('#hand-s');
+    elHandM = $('#hand-m');
+    elHandH = $('#hand-h');
+    elDigTime = $('#dig-time');
+    elDigSec = $('#dig-sec');
+    elDigAmpm = $('#dig-ampm');
+    elNextRibbon = $('#next-ribbon');
+    elNextLabel = $('#next-label');
+    elNextCount = $('#next-count');
+    elNextProgress = $('#next-progress');
+    elClockArc = $('#clock-arc');
+    elNdProgFill = $('#nd-prog-fill');
+    if (elNextProgress) {
+      elNextProgress.style.width = '100%';
+      elNextProgress.style.transformOrigin = 'right center';
+      elNextProgress.style.transform = 'scaleX(0)';
+    }
+    if (elNdProgFill) {
+      elNdProgFill.style.width = '100%';
+      elNdProgFill.style.transformOrigin = 'right center';
+      elNdProgFill.style.transform = 'scaleX(0)';
+    }
+  }
+  const handDeg = {};
+  function setHand(el, id, deg) {
+    if (!el) return;
+    const prev = handDeg[id];
+    if (prev != null) {
+      const base = prev - (((prev % 360) + 360) % 360);
+      deg = base + deg;
+      if (deg < prev - 0.01) deg += 360;
+    }
+    if (prev === deg) return;
+    handDeg[id] = deg;
+    el.style.transform = 'rotate(' + deg + 'deg)';
+  }
+  function buildPrayerList() {
+    $('#prayer-list').innerHTML = ROWS.map((r) =>
+      '<li class="pr-row' + (r.key === 'third' ? ' is-third' : '') + '" data-key="' + r.key + '">' +
+      '<span class="pr-name">' + (r.key === 'third' ? ic('moon') : '') + '<span class="pr-label">' + r.name + '</span></span>' +
+      '<span class="pr-time"><span class="pr-hm">--:--</span><small></small></span></li>').join('');
+  }
+
+  let lastClockMin = null, lastSecText = '';
+  function updateClocks(now) {
+    if (!clock) return;
+    const w = clock.wall(now);
+    const h = w.getUTCHours(), m = w.getUTCMinutes(), s = w.getUTCSeconds();
+    setHand(elHandS, 'hand-s', s * 6);
+    const secText = ':' + N(pad(s));
+    if (secText !== lastSecText) {
+      lastSecText = secText;
+      if (elDigSec) elDigSec.textContent = secText;
+    }
+    const minKey = Math.floor(now / 60000);
+    if (minKey !== lastClockMin) {
+      lastClockMin = minKey;
+      setHand(elHandM, 'hand-m', m * 6);
+      setHand(elHandH, 'hand-h', (h % 12) * 30 + m * 0.5);
+      const t = hm(now);
+      if (elDigTime) elDigTime.textContent = t.text;
+      if (elDigAmpm) elDigAmpm.textContent = t.suf;
+    }
+  }
+
+  let lastPrayerSig = '', lastPrayerSnapshot = null;
+  function renderPrayers(ps) {
+    lastPrayerSnapshot = ps;
+    const sig = ps.rows.map((r) => r.key + r.t + r.next + r.past + r.name).join('|') + S.digits + S.clock24;
+    if (sig === lastPrayerSig) return;
+    lastPrayerSig = sig;
+    ps.rows.forEach((r) => {
+      const li = $('.pr-row[data-key="' + r.key + '"]');
+      if (!li) return;
+      li.classList.toggle('is-next', r.next);
+      li.classList.toggle('is-past', r.past);
+      $('.pr-label', li).textContent = r.name;
+      const t = hm(r.t);
+      $('.pr-hm', li).textContent = t.text;
+      $('small', li).textContent = t.suf;
+    });
+  }
+
+  let lastLabelKey = '', lastCountText = '', lastProgressPct = '', lastIsNow = null, lastIsSoon = null, lastSoonKey = '';
+  function updateCountdown(ps, now) {
+    if (ps.isIqama !== lastIsNow) {
+      lastIsNow = ps.isIqama;
+      if (elNextRibbon) {
+        elNextRibbon.classList.toggle('is-now', !!ps.isIqama);
+        elNextRibbon.classList.toggle('is-iqama', !!ps.isIqama);
+      }
+      const mihrabEl = $('.mihrab');
+      if (mihrabEl) mihrabEl.classList.toggle('is-iqama', !!ps.isIqama);
+    }
+    const soonKey = ps.isSoon ? ps.next.key : '';
+    if (ps.isSoon !== lastIsSoon || soonKey !== lastSoonKey) {
+      lastIsSoon = ps.isSoon;
+      lastSoonKey = soonKey;
+      if (elNextRibbon) elNextRibbon.classList.toggle('is-soon', !!ps.isSoon);
+      const mihrabEl = $('.mihrab');
+      if (mihrabEl) mihrabEl.classList.toggle('is-soon', !!ps.isSoon);
+      $$('#prayer-list .pr-row').forEach((li) => {
+        li.classList.toggle('is-soon', !!ps.isSoon && li.dataset.key === ps.next.key);
+      });
+    }
+    let labelKey, countText;
+    if (ps.isIqama) {
+      const nm = rowName(ps.prev.key, now);
+      labelKey = 'iqama|' + nm + '|' + S.lang;
+      if (labelKey !== lastLabelKey) {
+        lastLabelKey = labelKey;
+        const iqLbl = (S.lang === 'ar' || !I18N) ? 'الإقامة بعد' : (T('iqamaAfter', { time: '' }).replace(/\s+$/, '') || 'Iqama in');
+        const tfLbl = T('timeForPrayer', { name: nm }) || ('حان وقت صلاة ' + nm);
+        if (elNextLabel) elNextLabel.innerHTML = esc(tfLbl) + ' · ' + esc(iqLbl);
+      }
+      countText = fmtMmSs(ps.iqamaRemMs);
+    } else {
+      const nm = rowName(ps.next.key, now);
+      labelKey = 'next|' + nm + '|' + S.lang;
+      if (labelKey !== lastLabelKey) {
+        lastLabelKey = labelKey;
+        const remPrefix = (S.lang === 'ar' || !I18N) ? 'المتبقي على' : (T('remainingTo', { name: '' }).replace(/\s+$/, '') || 'Remaining to');
+        if (elNextLabel) elNextLabel.innerHTML = esc(remPrefix) + ' <b>' + esc(nm) + '</b>';
+      }
+      countText = hms(ps.next.t - now);
+    }
+    if (countText !== lastCountText) {
+      lastCountText = countText;
+      if (elNextCount) elNextCount.textContent = countText;
+    }
+    const pct = ps.progress.toFixed(3);
+    if (pct !== lastProgressPct) {
+      lastProgressPct = pct;
+      if (elNextProgress) elNextProgress.style.transform = 'scaleX(' + pct + ')';
+      if (elClockArc) elClockArc.style.strokeDashoffset = (CLOCK_RING_C * (1 - ps.progress)).toFixed(2);
+    }
+  }
+
+  let dismissedBannerKey = '', bannerVisible = false;
+  function dismissPrayerBanner() {
+    const el = $('#prayer-banner');
+    if (el && el.dataset.occ) dismissedBannerKey = el.dataset.occ;
+    if (el) { el.classList.remove('is-open'); el.hidden = true; }
+    bannerVisible = false;
+    if (ND.open && !paused) scheduleTick();
+  }
+  let lastAdhanFiredKey = '';
+  let PREVIEW_RAMADAN = false, PREVIEW_EID = false, eidPlaying = false;
+  function stopSpecialAudio() {
+    eidPlaying = false;
+    const eb = $('#eid-btn');
+    if (eb) eb.classList.remove('is-playing');
+    if (hasBridge('audioStop') && window.TvBridge && window.TvBridge.hasNativeAudio && window.TvBridge.hasNativeAudio()) {
+      bridge('audioStop');
+    } else {
+      const el = $('#tvAudio');
+      if (el) { try { el.pause(); el.currentTime = 0; } catch (_) {} }
+    }
+  }
+  function playAdhanAudio(id, label) {
+    if (id === 'eid') {
+      if (eidPlaying) {
+        stopSpecialAudio();
+        toast('تم إيقاف تكبيرات العيد');
+        return;
+      }
+      eidPlaying = true;
+      const eb = $('#eid-btn');
+      if (eb) eb.classList.add('is-playing');
+    }
+    if (hasBridge('playAdhan') && window.TvBridge && window.TvBridge.hasNativeAudio && window.TvBridge.hasNativeAudio()) {
+      bridge('playAdhan', id).then((r) => {
+        if (r && r.ok) toast(label || 'الأذان الآن');
+      });
+    } else if (window.TvBridge && window.TvBridge.companionBaseUrl) {
+      const el = $('#tvAudio');
+      if (el) {
+        try {
+          el.src = window.TvBridge.companionBaseUrl + '/api/adhan/audio/' + encodeURIComponent(id);
+          el.play().catch(() => {});
+          toast(label || 'الأذان الآن');
+        } catch (_) {}
+      }
+    }
+  }
+  function updateRamadanAndEid(now, ps) {
+    if (!P || !clock) return;
+    const h = hijriOf(now);
+    const isRamadan = PREVIEW_RAMADAN || h.month === 8;
+    const isEid = PREVIEW_EID || (h.month === 9 && h.day === 1) || (h.month === 11 && h.day >= 10 && h.day <= 13);
+    const eidBtn = $('#eid-btn');
+    if (eidBtn) eidBtn.hidden = !isEid;
+    const strip = $('#ramadan-strip');
+    const mih = $('#mihrab');
+    if (!strip || !mih) return;
+    strip.hidden = !isRamadan;
+    mih.classList.toggle('is-ramadan', isRamadan);
+    if (!isRamadan || !ps || !ps.d || !ps.d.T0) return;
+    const imsakMs = ps.d.T0[0] - 10 * 60000;
+    const iftarMs = ps.d.T0[4];
+    const imT = hm(imsakMs);
+    const ifT = hm(iftarMs);
+    const elIm = $('#rs-imsak-time'), elIf = $('#rs-iftar-time'), elRem = $('#rs-iftar-rem');
+    if (elIm) elIm.textContent = imT.text + (imT.suf ? ' ' + imT.suf : '');
+    if (elIf) elIf.textContent = ifT.text + (ifT.suf ? ' ' + ifT.suf : '');
+    const beforeIftar = now >= ps.d.T0[0] && now < iftarMs;
+    $('#rs-imsak').classList.toggle('is-next', now < imsakMs);
+    $('#rs-iftar').classList.toggle('is-next', beforeIftar);
+    if (elRem) elRem.textContent = beforeIftar ? (' · ' + hms(iftarMs - now, false)) : '';
+  }
+  function checkAdhanTrigger(ps, now) {
+    if (!S.adhan || !S.adhan.enabled || !ps || !ps.prev) return;
+    const key = ps.prev.key;
+    if (!PRAYER_KEYS[key] || !(S.adhan.prayers && S.adhan.prayers[key])) return;
+    if (ps.sincePrev < 0 || ps.sincePrev > 65000) return;
+    const occKey = key + ':' + ps.prev.t;
+    if (occKey === lastAdhanFiredKey) return;
+    lastAdhanFiredKey = occKey;
+    const adhanId = (key === 'fajr' && S.adhan.fajrSpecial) ? 'fajr' : (S.adhan.muezzin || 'makkah');
+    // On rooted TVs, companion.js owns the universal Adhan scheduler (fires over Live TV/HDMI/YouTube too!)
+    if (window.TvBridge && window.TvBridge.hasNativeAudio && window.TvBridge.hasNativeAudio()) return;
+    playAdhanAudio(adhanId, 'حان الآن موعد أذان ' + rowName(key, now));
+    setTimeout(() => showPostAdhanDua(key), 15000);
+  }
+  let postAdhanTimer = null;
+  function showPostAdhanDua() {
+    const el = $('#post-adhan-dua');
+    if (!el) return;
+    el.hidden = false;
+    clearTimeout(postAdhanTimer);
+    postAdhanTimer = setTimeout(() => { el.hidden = true; }, 45000);
+  }
+  function updatePrayerBanner(ps, now) {
+    checkAdhanTrigger(ps, now);
+    updateRamadanAndEid(now, ps);
+    const el = $('#prayer-banner');
+    if (!el) return;
+    const isAdhanWindow = !!(ps && IQAMA_MIN[ps.prev.key] && ps.sincePrev >= 0 && ps.sincePrev < 120000);
+    const occKey = isAdhanWindow ? (ps.prev.key + ':' + ps.prev.t) : '';
+    const shouldShow = isAdhanWindow && (activeRoom !== 'home' || ND.open) && dismissedBannerKey !== occKey;
+    if (shouldShow) {
+      const nm = rowName(ps.prev.key, now);
+      const tEl = $('#pb-title'), sEl = $('#pb-sub');
+      if (tEl) tEl.textContent = T('timeForPrayer', { name: nm }) || ('حان الآن موعد أذان ' + nm);
+      if (sEl) sEl.textContent = ps.isIqama ? ((S.lang === 'ar' || !I18N) ? ('الإقامة بعد ' + fmtMmSs(ps.iqamaRemMs)) : T('iqamaAfter', { time: fmtMmSs(ps.iqamaRemMs) })) : '';
+      el.dataset.occ = occKey;
+      el.hidden = false;
+      el.classList.add('is-open');
+      bannerVisible = true;
+    } else if (bannerVisible || !el.hidden) {
+      el.classList.remove('is-open');
+      el.hidden = true;
+      bannerVisible = false;
+    }
+  }
+
+  const FAST_BADGE = {
+    0: 'الأيام البيض',
+    1: 'العشر من ذي الحجة',
+    2: 'صيام يوم عرفة',
+    3: 'صيام تاسوعاء',
+    4: 'صيام عاشوراء',
+    5: 'ستّ من شوال',
+    6: 'صيام الإثنين',
+    7: 'صيام الخميس'
+  };
+  function sunnahBadges(h, wd, now) {
+    const b = [];
+    const eidFitr = h.month === 9 && h.day === 1;
+    const eidAdha = h.month === 11 && h.day >= 10 && h.day <= 13;
+    if (eidFitr) b.push(T('eidFitr') || 'عيد الفطر المبارك');
+    else if (eidAdha) b.push(h.day === 10 ? (T('eidAdha') || 'عيد الأضحى المبارك') : 'أيام التشريق');
+    if (h.month === 8) {
+      b.push(T('ramadanKareem') || 'رمضان كريم');
+      if (h.day >= 21) b.push(T('lastTenNights') || 'العشر الأواخر');
+    }
+    // Exact Sunnah window for Surah Al-Kahf: Thursday Maghrib -> Friday Maghrib
+    let isKahfWindow = wd === 5;
+    if (P && clock && now != null) {
+      const d = daySchedule(now);
+      const maghrib = d && d.T0 ? d.T0[4] : NaN;
+      if (Number.isFinite(maghrib)) {
+        isKahfWindow = (wd === 4 && now >= maghrib) || (wd === 5 && now < maghrib);
+      }
+    }
+    if (isKahfWindow) b.push(S.lang === 'ar' ? 'الجمعة · سورة الكهف' : 'Jumu\'ah · Surah Al-Kahf');
+    if (P && typeof P.fastKind === 'function') {
+      const fk = P.fastKind(h.month, h.day, wd, P.FAST_DEFAULT);
+      if (fk >= 0 && FAST_BADGE[fk]) b.push(FAST_BADGE[fk]);
+    }
+    return b.slice(0, 2);
+  }
+
+  function hijriOf(now) {
+    const w = clock.wall(now);
+    return P.hijriOf(w.getUTCFullYear(), w.getUTCMonth(), w.getUTCDate() + (S.hijriAdjust | 0));
+  }
+  function hijriText(now) {
+    const h = hijriOf(now), wd = clock.wall(now).getUTCDay();
+    const wdName = (I18N && I18N.weekday) ? I18N.weekday(wd) : WEEKDAYS[wd];
+    const moName = (I18N && I18N.hijriMonth) ? I18N.hijriMonth(h.month) : HIJRI_MONTHS[h.month];
+    const era = (S.lang === 'ar' || S.lang === 'ur') ? 'هـ' : ' AH';
+    return wdName + ' ' + N(h.day) + ' ' + moName + ' ' + N(h.year) + era;
+  }
+  let PREVIEW_KAHF = false;
+  function isKahfWindowNow(wd, now) {
+    if (PREVIEW_KAHF) return true;
+    let ok = wd === 5;
+    if (P && clock && now != null) {
+      const d = daySchedule(now);
+      const maghrib = d && d.T0 ? d.T0[4] : NaN;
+      if (Number.isFinite(maghrib)) ok = (wd === 4 && now >= maghrib) || (wd === 5 && now < maghrib);
+    }
+    return ok;
+  }
+  function renderDates(now) {
+    const w = clock.wall(now), wd = w.getUTCDay();
+    $('#hijri-date').textContent = hijriText(now);
+    $('#greg-date').textContent = EN_WD[wd] + ' ' + w.getUTCDate() + ' ' + EN_MON[w.getUTCMonth()] + ' ' + w.getUTCFullYear();
+    $('#sunnah-badges').innerHTML = sunnahBadges(hijriOf(now), wd, now).map((t) => '<span class="sb-badge">' + esc(t) + '</span>').join('');
+    const kb = $('#kahf-btn');
+    if (kb) kb.hidden = !isKahfWindowNow(wd, now);
+    const tb = $('#room-home .topbar');
+    const eb = $('#eid-btn');
+    if (tb) tb.classList.toggle('has-special-pill', (kb && !kb.hidden) || (eb && !eb.hidden));
+  }
+
+  function renderStatusBinds(now, ps) {
+    const t = hm(now);
+    $$('[data-bind="time"]').forEach((el) => { el.innerHTML = esc(t.text) + (t.suf ? '<small>' + t.suf + '</small>' : ''); });
+    const txt = ps ? (T('nextPrefix') || 'القادمة:') + ' ' + (ps.next.key === 'third' ? ((I18N && I18N.prayerName) ? I18N.prayerName('third', false) : 'الثلث الأخير') : rowName(ps.next.key, now)) + ' · ' + hm(ps.next.t).text + ' ' + hm(ps.next.t).suf : '';
+    $$('[data-bind="next"]').forEach((el) => { el.textContent = txt; });
+  }
+
+  /* ══════════════════════════════════════════════════════════ tick loop */
+  let paused = false, tickTimer = null, lastTickMinute = null;
+  function tick() {
+    if (!P || !clock) return;
+    const now = Date.now();
+    const minute = Math.floor(now / 60000);
+    const minChanged = minute !== lastTickMinute;
+    const homeVisible = activeRoom === 'home' && !ND.open && !MJ.open;
+    const nearPrayerEdge = !!(psCache.value && (now >= psCache.value.next.t || (now - psCache.value.prev.t) < 125000));
+    if (!homeVisible && !MJ.open && !minChanged && !bannerVisible && !nearPrayerEdge) return;
+    const cached = cachedPrayerState(now, minute);
+    const ps = cached.ps;
+    if (homeVisible) {
+      updateClocks(now);
+      updateCountdown(ps, now);
+      if (cached.fresh && !minChanged) renderPrayers(ps);
+    }
+    if (MJ.open) renderMasjid(now, ps);
+    updatePrayerBanner(ps, now);
+    if (minChanged) {
+      lastTickMinute = minute;
+      renderPrayers(ps);
+      renderDates(now);
+      renderStatusBinds(now, ps);
+      if (ND.open) renderNightDim(now, ps);
+      updateSleepUi();
+      resetDayCounts(now);
+      const dayNow = todayKey(now);
+      if (lastPrayerSyncDay && lastPrayerSyncDay !== dayNow) {
+        pushPrayerScheduleToCompanion();
+      }
+    }
+  }
+  function scheduleTick() {
+    clearTimeout(tickTimer);
+    if (paused) return;
+    tick();
+    const now = Date.now();
+    const delay = (ND.open && !bannerVisible)
+      ? Math.max(500, 60000 - (now % 60000) + 60)
+      : (1000 - (now % 1000) + 10);
+    tickTimer = setTimeout(scheduleTick, delay);
+  }
+
+  /* ══════════════════════════════════════════════════════════ weather */
+  function weatherIcon(icon, cond) {
+    const code = typeof icon === 'number' ? icon : (/^\d+$/.test(String(icon || '')) ? parseInt(icon, 10) : NaN);
+    let kind = 'clear';
+    if (!isNaN(code)) kind = code <= 1 ? 'clear' : code <= 2 ? 'partly' : code <= 3 ? 'cloud' : code < 50 ? 'fog' : 'rain';
+    else {
+      const s = String(icon || '') + ' ' + String(cond || '');
+      if (/rain|drizzle|storm|thunder|shower|snow|مطر|رعد|أمطار|ثلج/i.test(s)) kind = 'rain';
+      else if (/fog|mist|haze|dust|sand|ضباب|غبار|شبورة/i.test(s)) kind = 'fog';
+      else if (/partly|few|scattered|غائم جزئ|سحب متفرقة/i.test(s)) kind = 'partly';
+      else if (/cloud|overcast|غائم|سحب|غيوم/i.test(s)) kind = 'cloud';
+    }
+    if (kind !== 'clear') return kind;
+    if (P && clock) { const d = daySchedule(Date.now()), now = Date.now(); if (now < d.T0[1] || now > d.T0[4]) return 'moon'; }
+    return 'sun';
+  }
+  function refreshWeather() {
+    if (!city) return;
+    const cityId = S.cityId;
+    bridge('fetchWeather', city.lat, city.lng).then((r) => {
+      if (S.cityId !== cityId) return;
+      const box = $('#weather');
+      if (!r || r.ok === false || r.tempC == null || isNaN(+r.tempC)) { box.hidden = true; return; }
+      box.hidden = false;
+      $('#weather-temp').textContent = N(Math.round(+r.tempC)) + '°';
+      $('#weather-cond').textContent = r.conditionAr || '';
+      setIcon($('#weather-icon'), weatherIcon(r.icon, r.conditionAr));
+    });
+  }
+
+  /* ══════════════════════════════════════════════════════════ parchment showcase */
+  const CARD_MS = 45000;
+  let cards = [], cardIdx = 0, cardTimer = null;
+  function buildCards() {
+    const enabled = Array.isArray(S.books) && S.books.length ? S.books : ALL_BOOK_IDS;
+    const buckets = [];
+    if (LIB && typeof LIB.getEntries === 'function') {
+      enabled.forEach((bookId) => {
+        const list = LIB.getEntries(bookId);
+        if (!list || !list.length) return;
+        const mapped = list.map((c) => {
+          if (bookId === 'ayah') {
+            return { kind: 'ayah', bookId, id: c.id, badge: c.badge || 'آية ومعنى', intro: c.intro || 'قال تعالى :', text: c.ayah || c.text || '', ref: c.surahRef || c.source || '', meaning: c.meaning || c.benefit || '' };
+          }
+          return { kind: 'hadith', bookId, id: c.id, badge: c.badge || 'حديث وفائدة', intro: c.intro || 'قال رسول الله ﷺ :', text: c.text || '', ref: [c.narrator, c.source].filter(Boolean).join(' · '), meaning: c.benefit || '' };
+        });
+        buckets.push(mapped);
+      });
+    }
+    // Always include pinned hadith from DATA.hadiths if user pinned one from Adhkar room
+    if (S.pinnedHadith) {
+      const pinObj = DATA.hadiths.find((h) => h.id === S.pinnedHadith);
+      if (pinObj && !buckets.some((b) => b.some((x) => x.id === pinObj.id))) {
+        buckets.unshift([{ kind: 'hadith', bookId: 'pinned', id: pinObj.id, badge: pinObj.badge || 'حديث وفائدة', intro: pinObj.intro || 'قال رسول الله ﷺ :', text: pinObj.text || '', ref: [pinObj.narrator, pinObj.source].filter(Boolean).join(' · '), meaning: pinObj.benefit || '' }]);
+      }
+    }
+    cards = [];
+    if (buckets.length) {
+      const maxLen = Math.max.apply(null, buckets.map((b) => b.length));
+      for (let i = 0; i < maxLen; i++) {
+        for (let b = 0; b < buckets.length; b++) {
+          if (buckets[b][i]) cards.push(buckets[b][i]);
+        }
+      }
+    } else {
+      const ay = DATA.ayahs.map((c) => ({ kind: 'ayah', id: c.id, badge: c.badge || 'آية ومعنى', intro: c.intro || 'قال تعالى :', text: c.ayah || c.text || '', ref: c.surahRef || c.ref || '', meaning: c.meaning || '' }));
+      const hd = DATA.hadiths.map((c) => ({ kind: 'hadith', id: c.id, badge: c.badge || 'حديث وفائدة', intro: c.intro || 'قال رسول الله ﷺ :', text: c.text || '', ref: [c.narrator, c.source].filter(Boolean).join(' · '), meaning: c.benefit || '' }));
+      for (let i = 0; i < Math.max(ay.length, hd.length); i++) { if (ay[i]) cards.push(ay[i]); if (hd[i]) cards.push(hd[i]); }
+    }
+    if (!cards.length) cards.push({ kind: 'ayah', id: 'x', badge: 'آية ومعنى', intro: 'قال تعالى :', text: 'إِنَّ مَعَ الْعُسْرِ يُسْرًا', ref: 'سورة الشرح · الآية ٦', meaning: '' });
+    const pinned = S.pinnedHadith ? cards.findIndex((c) => c.id === S.pinnedHadith) : -1;
+    const dayNo = Math.floor(Date.now() / 86400000);
+    cardIdx = pinned >= 0 ? pinned : (dayNo * 5) % cards.length;
+  }
+  const isPinnedCard = () => !!(S.pinnedHadith && cards[cardIdx] && cards[cardIdx].id === S.pinnedHadith);
+  function fillCard() {
+    const c = cards[cardIdx];
+    const body = $('#pc-body');
+    $('#pc-badge-text').textContent = c.badge;
+    $('#pc-intro').textContent = c.intro;
+    const t = $('#pc-text');
+    t.classList.toggle('is-hadith', c.kind === 'hadith');
+    t.innerHTML = c.kind === 'ayah' ? ornate(c.text) : '«' + esc(c.text) + '»';
+    $('#pc-meaning').textContent = c.meaning;
+    $('#pc-meaning').hidden = !c.meaning;
+    $('#pc-ref').textContent = c.ref;
+    $('#pc-count').textContent = N(cardIdx + 1) + ' / ' + N(cards.length);
+    $('#pc-pinned').hidden = !isPinnedCard();
+    body.classList.remove('is-out');
+    fitCard(c.id);
+  }
+  const fitCache = new Map();
+  function fitCard(cardId) {
+    const body = $('#pc-body');
+    const key = cardId != null ? cardId : (cards[cardIdx] && cards[cardIdx].id);
+    if (key != null && fitCache.has(key)) {
+      const cachedVal = fitCache.get(key);
+      body.style.setProperty('--fit', cachedVal);
+      body.style.setProperty('--pc-fit', cachedVal);
+      return;
+    }
+    body.style.setProperty('--fit', '1');
+    body.style.setProperty('--pc-fit', '1');
+    let f = 1;
+    const sh = body.scrollHeight, ch = body.clientHeight;
+    if (sh > ch + 2 && ch > 0) {
+      f = Math.min(1, Math.max(0.62, Math.floor((ch / sh) * 20) / 20));
+      body.style.setProperty('--fit', f.toFixed(2));
+      body.style.setProperty('--pc-fit', f.toFixed(2));
+      if (body.scrollHeight > body.clientHeight + 2 && f > 0.62) {
+        f = Math.max(0.62, +(f - 0.05).toFixed(2));
+        body.style.setProperty('--fit', f.toFixed(2));
+        body.style.setProperty('--pc-fit', f.toFixed(2));
+      }
+    } else if (ch > 0 && sh < ch * 0.72) {
+      // Short verses/hadiths scale up gently to fill the spacious parchment card
+      f = 1.08;
+      body.style.setProperty('--fit', f.toFixed(2));
+      body.style.setProperty('--pc-fit', f.toFixed(2));
+      if (body.scrollHeight > body.clientHeight + 2) {
+        f = 1;
+        body.style.setProperty('--fit', '1.00');
+        body.style.setProperty('--pc-fit', '1.00');
+      }
+    }
+    const val = f.toFixed(2);
+    if (key != null && ch > 0) fitCache.set(key, val);
+  }
+  function renderBooksModal() {
+    const grid = $('#books-grid');
+    if (!grid || !LIB || !Array.isArray(LIB.BOOKS)) return;
+    const active = new Set(Array.isArray(S.books) && S.books.length ? S.books : ALL_BOOK_IDS);
+    const keepId = Focus.cur && grid.contains(Focus.cur) ? Focus.cur.dataset.arg : null;
+    grid.innerHTML = LIB.BOOKS.map((b) => {
+      const on = active.has(b.id);
+      return '<button class="book-pick' + (on ? ' is-on is-checked' : '') + '" role="checkbox" aria-checked="' + (on ? 'true' : 'false') + '" data-focusable data-zone="books" data-action="toggleBook" data-arg="' + esc(b.id) + '">' +
+        '<img class="bp-cover" src="assets/img/books/emblem-' + esc(b.id) + '.webp" alt="" loading="lazy">' +
+        '<div class="bp-info"><b class="bp-title">' + esc(b.title) + '</b>' +
+        '<small class="bp-author">' + esc(b.author || '') + '</small>' +
+        '<em class="bp-count">' + N(b.count || 0) + ' بطاقة موثّقة</em></div></button>';
+    }).join('');
+    if (keepId) {
+      const el = grid.querySelector('[data-arg="' + keepId + '"]');
+      if (el) setFocus(el, { noScroll: true });
+    }
+  }
+  function openBooksModal() {
+    if (!LIB) { toast('مكتبة الكتب غير متاحة'); return; }
+    renderBooksModal();
+    openModal($('#books-modal'));
+  }
+  function toggleBook(bookId) {
+    if (!LIB || ALL_BOOK_IDS.indexOf(bookId) < 0) return;
+    const set = new Set(Array.isArray(S.books) && S.books.length ? S.books : ALL_BOOK_IDS);
+    if (set.has(bookId)) {
+      if (set.size <= 1) { toast('يجب إبقاء كتاب واحد على الأقل مفعّلًا'); return; }
+      set.delete(bookId);
+    } else {
+      set.add(bookId);
+    }
+    S.books = ALL_BOOK_IDS.filter((id) => set.has(id));
+    saveSettings();
+    fitCache.clear();
+    buildCards();
+    fillCard();
+    renderBooksModal();
+    const b = LIB.getBook ? LIB.getBook(bookId) : null;
+    toast((set.has(bookId) ? 'تم تفعيل: ' : 'تم إخفاء: ') + (b ? b.title : bookId));
+  }
+  let cardSwap = null;
+  function renderCard(animate) {
+    clearTimeout(cardSwap);
+    if (!animate) { fillCard(); return; }
+    $('#pc-body').classList.add('is-out');
+    cardSwap = setTimeout(fillCard, 110);
+  }
+  function stopCardTimer() {
+    clearTimeout(cardTimer);
+    const t = $('#pc-timer');
+    t.classList.remove('run');
+  }
+  function startCardTimer() {
+    stopCardTimer();
+    if (paused || activeRoom !== 'home' || ND.open || isPinnedCard() || cards.length < 2) return;
+    const t = $('#pc-timer');
+    void t.offsetWidth;
+    t.style.setProperty('--dur', CARD_MS + 'ms');
+    t.classList.add('run');
+    cardTimer = setTimeout(() => cycleCard(1), CARD_MS);
+  }
+  function cycleCard(dir) {
+    if (!cards.length) return;
+    cardIdx = (cardIdx + dir + cards.length) % cards.length;
+    renderCard(true);
+    startCardTimer();
+  }
+
+  /* ══════════════════════════════════════════════════════════ focus engine (spatial D-pad) */
+  const Focus = { cur: null, roomMem: {} };
+  const modalStack = [];
+  const topModal = () => modalStack[modalStack.length - 1] || null;
+  let activeRoom = 'home';
+
+  const bookEl = () => $('#m-book') || $('#book');
+  const playBtnEl = () => $('#mb-play') || $('#m-play');
+  const activeDockEl = () => $('#dock .dock-tab.is-active') || $('#dock .dock-btn.is-on') || $('#dock .dock-tab') || $('#dock .dock-btn') || firstUsable('[data-focusable]', $('#dock'));
+
+  const MJ = { open: false, prevFocus: null };
+  function layerRoots() {
+    const m = topModal();
+    if (m) return [m];
+    if (MJ.open) return [$('#masjid-overlay')];
+    if (DF.open) return [$('#dhikr-focus')];
+    if (ND.open) return [$('#night-dim-overlay')];
+    return [$('#room-' + activeRoom), $('#dock')];
+  }
+  const inLayer = (el) => layerRoots().some((r) => r && r.contains(el));
+  function isUsable(el) {
+    if (!el || !el.isConnected || el.disabled || el.offsetParent === null) return false;
+    if (el.dataset.zone === 'tafsir' && !M.tafsirOpen) return false;
+    const r = el.getBoundingClientRect();
+    return r.width > 0 && r.height > 0;
+  }
+  function measureFocusables() {
+    const out = [];
+    const roots = layerRoots();
+    const skipTafsir = !M.tafsirOpen;
+    for (let i = 0; i < roots.length; i++) {
+      const root = roots[i];
+      if (!root || root.hidden || root.offsetParent === null) continue;
+      const nodes = root.querySelectorAll('[data-focusable]');
+      for (let j = 0; j < nodes.length; j++) {
+        const el = nodes[j];
+        if (el.disabled || el.offsetParent === null) continue;
+        if (skipTafsir && el.dataset.zone === 'tafsir') continue;
+        const r = el.getBoundingClientRect();
+        if (r.width <= 0 || r.height <= 0) continue;
+        out.push({ el: el, r: r, cx: (r.left + r.right) * 0.5, cy: (r.top + r.bottom) * 0.5 });
+      }
+    }
+    return out;
+  }
+  function firstUsable(sel, root) { return $$(sel, root).find(isUsable) || null; }
+
+  function computeScrollDelta(el, rect) {
+    const sc = el.closest('[data-scroll]');
+    if (!sc) return null;
+    const s = SCALE || 1, padPx = 44 * s;
+    const c = sc.getBoundingClientRect();
+    const r = rect || el.getBoundingClientRect();
+    let dx = 0, dy = 0;
+    if (sc.scrollHeight > sc.clientHeight + 1) {
+      if (r.top < c.top + padPx) dy = (r.top - c.top - padPx) / s;
+      else if (r.bottom > c.bottom - padPx) dy = Math.min((r.bottom - c.bottom + padPx) / s, (r.top - c.top - padPx) / s);
+    }
+    if (sc.scrollWidth > sc.clientWidth + 1) {
+      if (r.left < c.left + padPx) dx = (r.left - c.left - padPx) / s;
+      else if (r.right > c.right - padPx) dx = (r.right - c.right + padPx) / s;
+    }
+    return (dx || dy) ? { sc: sc, dx: dx, dy: dy } : null;
+  }
+
+  function setFocus(el, opts) {
+    if (!el) return;
+    // Strict read-before-write to guarantee zero forced synchronous reflow per keypress.
+    const scrollOp = (!opts || !opts.noScroll) ? computeScrollDelta(el, opts && opts.rect) : null;
+    if (Focus.cur && Focus.cur !== el) Focus.cur.classList.remove('is-focused');
+    Focus.cur = el;
+    el.classList.add('is-focused');
+    const room = el.closest('.room');
+    if (room) Focus.roomMem[room.dataset.room] = el;
+    if (scrollOp) {
+      if (scrollOp.dy) scrollOp.sc.scrollTop += scrollOp.dy;
+      if (scrollOp.dx) scrollOp.sc.scrollLeft += scrollOp.dx;
+    }
+    onFocusChanged(el);
+  }
+
+  function findBest(curItem, items, dir) {
+    const cur = curItem.el, a = curItem.r, acx = curItem.cx, acy = curItem.cy;
+    const horiz = dir === 'left' || dir === 'right';
+    let best = null, bestScore = Infinity;
+    for (let k = 0; k < items.length; k++) {
+      const it = items[k];
+      const el = it.el;
+      if (el === cur || el.contains(cur) || cur.contains(el)) continue;
+      const b = it.r, bcx = it.cx, bcy = it.cy;
+      let primary, overlap, ortho;
+      if (horiz) {
+        const ok = dir === 'left' ? (bcx < acx - 1 && b.left < a.left - 1) : (bcx > acx + 1 && b.right > a.right + 1);
+        if (!ok) continue;
+        primary = dir === 'left' ? Math.max(0, a.left - b.right) : Math.max(0, b.left - a.right);
+        overlap = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+        ortho = Math.abs(bcy - acy);
+      } else {
+        const ok = dir === 'up' ? (bcy < acy - 1 && b.top < a.top - 1) : (bcy > acy + 1 && b.bottom > a.bottom + 1);
+        if (!ok) continue;
+        primary = dir === 'up' ? Math.max(0, a.top - b.bottom) : Math.max(0, b.top - a.bottom);
+        overlap = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+        ortho = Math.abs(bcx - acx);
+      }
+      const score = primary + (overlap > 0 ? 0 : 80 - overlap * 2) + ortho * 0.3;
+      if (score < bestScore) { bestScore = score; best = it; }
+    }
+    return best;
+  }
+
+  function moveFocus(dir) {
+    const items = measureFocusables();
+    const cur = Focus.cur;
+    let curItem = null;
+    for (let i = 0; i < items.length; i++) {
+      if (items[i].el === cur) { curItem = items[i]; break; }
+    }
+    if (!curItem) { setFocus(defaultFocus()); return; }
+    const best = findBest(curItem, items, dir);
+    if (!best) return;
+    let targetItem = best;
+    const curDock = cur.dataset.zone === 'dock', bestDock = best.el.dataset.zone === 'dock';
+    if (bestDock && !curDock) {
+      const act = activeDockEl();
+      if (act) {
+        for (let i = 0; i < items.length; i++) {
+          if (items[i].el === act) { targetItem = items[i]; break; }
+        }
+      }
+    } else if (curDock && !bestDock && dir === 'up') {
+      const mem = Focus.roomMem[activeRoom];
+      if (mem) {
+        for (let i = 0; i < items.length; i++) {
+          if (items[i].el === mem) {
+            if (items[i].r.bottom > 0 && items[i].r.top < window.innerHeight) targetItem = items[i];
+            break;
+          }
+        }
+      }
+    }
+    setFocus(targetItem.el, { rect: targetItem.r });
+  }
+
+  function defaultFocus() {
+    const m = topModal();
+    if (m) return firstUsable('.pk-item.is-selected', m) || firstUsable('.modal-body [data-focusable]', m) || firstUsable('[data-focusable]', m);
+    if (MJ.open) return $('#mj-exit') || firstUsable('[data-focusable]', $('#masjid-overlay'));
+    if (DF.open) return $('#df-count-btn') || firstUsable('[data-focusable]', $('#dhikr-focus'));
+    if (ND.open) {
+      const st = audioState();
+      return (st && st.active ? $('#nd-toggle') : $('#nd-qs-mushaf')) || firstUsable('[data-focusable]', $('#night-dim-overlay'));
+    }
+    const room = $('#room-' + activeRoom);
+    let el = null;
+    if (activeRoom === 'home') el = firstUsable('#quick-launch .ql-card') || firstUsable('#np-toggle');
+    else if (activeRoom === 'mushaf') el = bookEl();
+    else if (activeRoom === 'youtube') el = firstUsable('#yt-grid .yt-card') || firstUsable('#yt-filters .chip.is-on');
+    else if (activeRoom === 'audio') el = firstUsable('#audio-tabs .seg-btn.is-on');
+    else if (activeRoom === 'channels') el = firstUsable('#ch-fav [data-focusable]') || firstUsable('[data-focusable]', room);
+    return el || firstUsable('[data-focusable]', room) || $('#dock .dock-tab.is-active');
+  }
+
+  function onFocusChanged(el) {
+    if (activeRoom !== 'mushaf') return;
+    const book = bookEl();
+    if (el !== book && M.cursor >= 0) exitCursor();
+    updateHint();
+  }
+
+  function activate(el) {
+    if (!el) return;
+    el.classList.add('is-pressed');
+    setTimeout(() => el.classList.remove('is-pressed'), 85);
+    const act = el.dataset.action || el.dataset.act;
+    const fn = ACTIONS[act];
+    if (fn) fn(el.dataset.arg, el);
+  }
+
+  /* ══════════════════════════════════════════════════════════ rooms */
+  const ROOM_ENTER = {
+    home: () => { refreshQuickLaunch(); },
+    mushaf: () => enterMushaf(),
+    youtube: () => enterYouTube(),
+    audio: () => enterAudio(),
+    channels: () => enterChannels()
+  };
+  function reportRemoteNow(withCatalog) {
+    if (!hasBridge('reportRemote')) return;
+    const np = audioState();
+    const mst = M.st || (ME && typeof ME.getState === 'function' ? ME.getState() : null);
+    let prayersSummary = null;
+    if (lastPrayerSnapshot && Array.isArray(lastPrayerSnapshot.rows)) {
+      prayersSummary = {
+        city: (city && (city.ar || city.en)) || '',
+        hijri: $('#hijri-date') ? $('#hijri-date').textContent : '',
+        nextKey: lastPrayerSnapshot.next ? lastPrayerSnapshot.next.key : '',
+        nextName: lastPrayerSnapshot.next ? lastPrayerSnapshot.next.name : '',
+        nextTime: lastPrayerSnapshot.next ? lastPrayerSnapshot.next.t : 0,
+        rows: lastPrayerSnapshot.rows.map((r) => {
+          const ft = hm(r.t);
+          return { key: r.key, name: r.name, time: ft.text + (ft.suf ? ' ' + ft.suf : ''), ms: r.t, next: !!r.next, past: !!r.past };
+        })
+      };
+    }
+    const payload = {
+      room: MJ.open ? 'masjid' : activeRoom,
+      nowPlaying: np && np.active ? { title: np.title || '', sub: np.sub || '', playing: !!np.playing, mode: np.mode || '' } : null,
+      prayers: prayersSummary,
+      mushaf: mst ? { page: mst.rightPage || mst.page || 1, leftPage: mst.leftPage || 0, surah: currentSurahNum(), juz: mst.juzNumber || 1, tafsirOpen: !!M.tafsirOpen } : null
+    };
+    if (withCatalog) {
+      payload.catalog = {
+        themes: THEMES.map((t) => ({ id: t.id, label: t.label, bg: t.bg, acc: t.acc })),
+        langs: (I18N && I18N.LANGS) ? I18N.LANGS.map((l) => ({ code: l.code, name: l.name })) : [{ code: 'ar', name: 'العربية' }],
+        reciters: DATA.reciters.map((r) => ({ id: r.id, name: r.name })),
+        radios: DATA.radios.map((r) => ({ id: r.id, name: r.name })),
+        cities: P && Array.isArray(P.CITIES) ? P.CITIES.map((c) => ({ id: c.id, ar: c.ar, en: c.en, countryAr: c.countryAr, countryEn: c.countryEn })) : []
+      };
+    }
+    bridge('reportRemote', payload);
+  }
+  function showRoom(name, opts) {
+    const next = $('#room-' + name);
+    if (!next) return;
+    opts = opts || {};
+    if (name !== activeRoom) {
+      if (DF.open) closeDhikrFocus();
+      $('#room-' + activeRoom).classList.remove('is-active');
+      next.classList.add('is-active');
+      if (activeRoom === 'mushaf') {
+        exitCursor();
+        clearMushafZen();
+        if (ME && typeof ME.clearImageCache === 'function') ME.clearImageCache();
+      }
+      activeRoom = name;
+      stage.dataset.room = name;
+      $$('.dock-tab').forEach((t) => t.classList.toggle('is-active', t.dataset.arg === name));
+      if (ROOM_ENTER[name]) ROOM_ENTER[name]();
+      reportRemoteNow(false);
+    }
+    if (name === 'home') { tick(); startCardTimer(); } else { stopCardTimer(); if (P && clock) updatePrayerBanner(cachedPrayerState(Date.now()).ps, Date.now()); }
+    const keepDock = !!opts.fromDock;
+    if (keepDock) { setFocus(activeDockEl()); return; }
+    const mem = Focus.roomMem[name];
+    setFocus(mem && isUsable(mem) ? mem : defaultFocus());
+  }
+
+  const DOCK_ROOMS = ['home', 'mushaf', 'youtube', 'audio', 'channels'];
+  const DOCK_ROOM_LABELS = {
+    home: 'الرئيسية',
+    mushaf: 'المصحف',
+    youtube: 'المشايخ ويوتيوب',
+    audio: 'التلاوات والأذكار',
+    channels: 'القنوات والتطبيقات'
+  };
+  function cycleDockRoom() {
+    closeAllModals();
+    closeNightDim();
+    closeDhikrFocus();
+    exitCursor();
+    const rooms = S.uiMode === 'simple' ? ['home', 'mushaf', 'audio'] : DOCK_ROOMS;
+    const idx = rooms.indexOf(activeRoom);
+    const next = rooms[(idx >= 0 ? idx + 1 : 0) % rooms.length];
+    showRoom(next);
+    toast(T(next) || DOCK_ROOM_LABELS[next] || next);
+  }
+
+  function goBack() {
+    if (bannerVisible) { dismissPrayerBanner(); return; }
+    if (topModal()) { closeModal(); return; }
+    if (MJ.open) { closeMasjid(); return; }
+    if (DF.open) { closeDhikrFocus(); return; }
+    if (ND.open) { closeNightDim(); return; }
+    if (activeRoom === 'mushaf' && M.cursor >= 0) { exitCursor(); return; }
+    if (activeRoom === 'mushaf' && M.tafsirOpen) { toggleTafsir(false); return; }
+    if (activeRoom !== 'home') { showRoom('home'); return; }
+    setFocus(defaultFocus());
+  }
+
+  function updateSleepUi() {
+    const sm = AE && typeof AE.getSleepMode === 'function' ? AE.getSleepMode() : null;
+    const isEndOfSurah = !!(sm && sm.endOfSurah);
+    const info = AE && typeof AE.getSleepTimer === 'function' ? AE.getSleepTimer() : { minutes: 0, remainingSec: 0 };
+    const remSec = !isEndOfSurah && info && info.remainingSec > 0 ? info.remainingSec : 0;
+    const remMin = remSec > 0 ? Math.max(1, Math.ceil(remSec / 60)) : 0;
+    const hasSleep = isEndOfSurah || remMin > 0;
+    const npSleep = $('#np-sleep');
+    if (npSleep) {
+      npSleep.hidden = !hasSleep;
+      if (isEndOfSurah) npSleep.textContent = 'نوم: نهاية السورة';
+      else if (remMin > 0) npSleep.textContent = 'نوم بعد ' + N(remMin) + ' د';
+    }
+    const ndChip = $('#nd-sleep-chip');
+    if (ndChip) {
+      ndChip.hidden = !hasSleep;
+      if (isEndOfSurah) ndChip.textContent = 'نوم: نهاية السورة';
+      else if (remMin > 0) ndChip.textContent = 'نوم بعد ' + N(remMin) + ' د';
+    }
+    const ndLbl = $('#nd-sleep-lbl');
+    if (ndLbl) {
+      ndLbl.textContent = isEndOfSurah ? 'نهاية السورة' : (remMin > 0 ? ('نوم: ' + N(remMin) + ' د') : 'مؤقت النوم');
+      const ndBtn = ndLbl.closest('button');
+      if (ndBtn) ndBtn.classList.toggle('is-on', hasSleep);
+    }
+    const activeMin = (!isEndOfSurah && remMin > 0) ? (info.minutes || 0) : 0;
+    $$('#set-sleep [data-act="set-sleep"], #set-sleep [data-action="set-sleep"]').forEach((b) => {
+      b.classList.toggle('is-on', !isEndOfSurah && (parseInt(b.dataset.arg, 10) || 0) === activeMin);
+    });
+  }
+  function setSleepTimer(arg) {
+    const mins = Math.max(0, parseInt(arg, 10) || 0);
+    if (AE && typeof AE.setSleepTimer === 'function') AE.setSleepTimer(mins);
+    toast(mins > 0 ? ('مؤقت النوم: بعد ' + N(mins) + ' دقيقة (مع إطفاء الشاشة)') : 'تم إيقاف مؤقت النوم');
+    updateSleepUi();
+  }
+  function cycleNdSleep() {
+    const st = audioState();
+    const inSurah = !!(st && st.active && st.mode === 'surah');
+    const steps = inSurah ? [0, 30, 60, 90, 'surah'] : [0, 30, 60, 90];
+    const sm = AE && typeof AE.getSleepMode === 'function' ? AE.getSleepMode() : { mode: 'off', minutes: 0, remainingSec: 0, endOfSurah: false };
+    const cur = sm.endOfSurah ? 'surah' : (sm.remainingSec > 0 ? (sm.minutes || 0) : 0);
+    let next;
+    const idx = steps.indexOf(cur);
+    if (idx >= 0) {
+      next = steps[(idx + 1) % steps.length];
+    } else if (typeof cur === 'number') {
+      next = steps.find((m) => typeof m === 'number' && m > cur);
+      if (next == null) next = inSurah ? 'surah' : 0;
+    } else {
+      next = 0;
+    }
+    if (next === 'surah') {
+      if (AE && typeof AE.setSleepEndOfSurah === 'function') AE.setSleepEndOfSurah(true);
+      toast('مؤقت النوم: نهاية السورة الحالية (مع إطفاء الشاشة)');
+      updateSleepUi();
+      return;
+    }
+    if (AE && typeof AE.setSleepEndOfSurah === 'function') AE.setSleepEndOfSurah(false);
+    setSleepTimer(next);
+  }
+  function toggleAutoCont(el) {
+    S.autoContinue = !S.autoContinue;
+    saveSettings();
+    if (AE && typeof AE.setAutoContinue === 'function') AE.setAutoContinue(S.autoContinue);
+    const btn = el || $('#set-autocont') || $('[data-act="set-autocont"], [data-action="set-autocont"]');
+    if (btn) {
+      btn.classList.toggle('is-on', S.autoContinue);
+      const sp = btn.querySelector('span');
+      if (sp) sp.textContent = S.autoContinue ? 'مفعّل · تلاوة متواصلة' : 'متوقف · سورة واحدة';
+    }
+    toast(S.autoContinue ? 'الانتقال التلقائي للسورة التالية: مفعّل' : 'الانتقال التلقائي للسورة التالية: متوقف');
+  }
+
+  /* ══════════════════════════════════════════════════════════ now playing & transport */
+  const NP_KICKER = { radio: 'بث مباشر الآن', surah: 'يُتلى الآن', mushaf: 'تلاوة المصحف' };
+  const ND_MODE_LABEL = { mushaf: 'آية بآية', surah: 'سورة كاملة', radio: '● بث مباشر' };
+  const ND_SKIP_LABELS = {
+    mushaf: ['الآية السابقة', 'الآية التالية'],
+    surah: ['السورة السابقة', 'السورة التالية'],
+    radio: ['الإذاعة السابقة', 'الإذاعة التالية']
+  };
+  let lastSkipAt = 0;
+  function transport(cmd) {
+    if (cmd === 'prev' || cmd === 'next') {
+      const now = Date.now();
+      if (now - lastSkipAt < 300) return;
+      lastSkipAt = now;
+    }
+    const st = audioState();
+    const mode = st && st.active ? st.mode : null;
+    if (cmd === 'toggle') {
+      if (mode === 'mushaf' && ME) { me('togglePlay'); return; }
+      if (mode) { ae('togglePlay'); return; }
+      if (activeRoom === 'mushaf' && !ND.open && ME) { mPlay(); return; }
+      return;
+    }
+    if (cmd === 'stop') {
+      if (eidPlaying) { stopSpecialAudio(); return; }
+      if (mode === 'mushaf' && ME) { me('stop'); return; }
+      if (mode) { ae('stop'); return; }
+      if (activeRoom === 'mushaf' && ME) me('stop');
+      return;
+    }
+    const delta = cmd === 'next' ? 1 : -1;
+    if (mode === 'mushaf' && ME) {
+      me(delta > 0 ? 'nextAyah' : 'prevAyah');
+    } else if (mode === 'surah' && AE) {
+      ae('stepSurah', delta);
+    } else if (mode === 'radio' && AE) {
+      ae('stepRadio', delta);
+    } else if (activeRoom === 'mushaf' && !ND.open && ME) {
+      me(delta > 0 ? 'nextAyah' : 'prevAyah');
+    }
+  }
+  function updateNdQuickLaunch() {
+    const sub = $('#nd-qs-mushaf-sub');
+    if (!sub) return;
+    const ms = mushafState();
+    const pg = (ms && ms.savedPage > 1) ? ms.savedPage
+      : (ms && ms.rightPage > 1) ? ms.rightPage
+      : (savedMushafPrefs && savedMushafPrefs.page > 1) ? savedMushafPrefs.page
+      : 1;
+    sub.textContent = 'صفحة ' + N(pg);
+  }
+  function renderNightDimPanel(st) {
+    const active = !!(st && st.active);
+    const ndActive = $('#nd-active');
+    const ndIdle = $('#nd-idle');
+    const wasActive = ndActive ? !ndActive.hidden : false;
+    if (ndActive) ndActive.hidden = !active;
+    if (ndIdle) ndIdle.hidden = active;
+    if (active) {
+      const modeChip = $('#nd-mode-chip');
+      if (modeChip) {
+        modeChip.textContent = ND_MODE_LABEL[st.mode] || 'يُتلى الآن';
+        modeChip.classList.toggle('is-live', st.mode === 'radio');
+      }
+      const recEl = $('#nd-reciter');
+      if (recEl) recEl.textContent = st.subtitle || '';
+      const titleEl = $('#nd-np-title');
+      if (titleEl) titleEl.textContent = st.title || 'القرآن الكريم';
+      const subEl = $('#nd-np-sub');
+      if (subEl) {
+        if (st.loading) {
+          subEl.textContent = 'جارٍ التحميل…';
+        } else if (st.error) {
+          subEl.textContent = st.error;
+        } else if (st.mode === 'mushaf') {
+          const ms = mushafState();
+          const ref = (ms && (ms.playingAyah || ms.activeAyah)) || null;
+          if (ref && ref.text) {
+            const h = ornate(ref.text);
+            if (subEl.innerHTML !== h) subEl.innerHTML = h;
+          }
+          else subEl.textContent = st.playing ? '' : 'متوقف مؤقتاً';
+        } else if (st.mode === 'surah') {
+          const autoCont = AE && typeof AE.getAutoContinue === 'function' ? AE.getAutoContinue() : S.autoContinue;
+          if (autoCont && st.surahNum) {
+            const nextNum = st.surahNum < 114 ? st.surahNum + 1 : 1;
+            const nextName = surahName(nextNum);
+            subEl.textContent = nextName ? ('التالي: سورة ' + nextName) : '';
+          } else {
+            subEl.textContent = st.playing ? '' : 'متوقف مؤقتاً';
+          }
+        } else {
+          subEl.textContent = st.playing ? '' : 'متوقف مؤقتاً';
+        }
+      }
+      setIcon($('#nd-play-ic'), st.playing ? 'pause' : 'play');
+      const labels = ND_SKIP_LABELS[st.mode] || ['السابق', 'التالي'];
+      const prevLbl = $('#nd-prev-lbl');
+      const nextLbl = $('#nd-next-lbl');
+      if (prevLbl) prevLbl.textContent = labels[0];
+      if (nextLbl) nextLbl.textContent = labels[1];
+    } else {
+      updateNdQuickLaunch();
+    }
+    if (ND.open && !DF.open && !topModal() && (wasActive !== active || !isUsable(Focus.cur))) {
+      setFocus(active ? $('#nd-toggle') : $('#nd-qs-mushaf'));
+    }
+  }
+  function renderNowPlaying(st) {
+    const active = !!(st && st.active);
+    const np = $('#home-np'), ql = $('#quick-launch'), home = $('#room-home'), strip = $('#home-strip');
+    const wasActive = home ? home.classList.contains('has-np') : !np.hidden;
+    const hadFocus = Focus.cur && np.contains(Focus.cur);
+    np.hidden = !active;
+    if (ql) ql.hidden = false;
+    if (home) home.classList.toggle('has-np', active);
+    if (strip) strip.classList.toggle('has-np', active);
+    if (active) {
+      const playing = !!st.playing && !st.loading;
+      np.classList.toggle('is-playing', playing);
+      $('#np-kicker').textContent = st.loading ? 'جارٍ التحميل…' : st.error ? 'تعذّر التشغيل' : st.playing ? (NP_KICKER[st.mode] || 'يُتلى الآن') : 'متوقف مؤقتاً';
+      $('#np-title').textContent = st.title || 'القرآن الكريم';
+      $('#np-sub').textContent = st.error || st.subtitle || '';
+      setIcon($('#np-toggle-ic'), st.playing ? 'pause' : 'play');
+      const mushaf = st.mode === 'mushaf';
+      setIcon($('#np-open-ic'), mushaf ? 'mushaf' : 'headphones');
+      $('#np-open-label').textContent = mushaf ? 'المصحف' : 'التلاوات';
+    }
+    if (wasActive !== active && activeRoom === 'home') {
+      fitCache.clear();
+      requestAnimationFrame(() => fitCard());
+    }
+    if (hadFocus && activeRoom === 'home' && !ND.open && !topModal() && !isUsable(Focus.cur)) setFocus(defaultFocus());
+    renderNightDimPanel(st);
+    updateSleepUi();
+    markCurrentRadio(st);
+  }
+  function npToggle() { transport('toggle'); }
+  function npStop() { transport('stop'); }
+  let savedMushafPrefs = null;
+  function refreshQuickLaunch() {
+    const ms = mushafState();
+    const pg = (ms && ms.rightPage > 1) ? ms.rightPage : (savedMushafPrefs && savedMushafPrefs.page > 1 ? savedMushafPrefs.page : 1);
+    const lbl = (ms && ms.surahLabel) || (savedMushafPrefs && savedMushafPrefs.surahLabel) || '';
+    $('#ql-mushaf-sub').textContent = pg > 1 ? 'متابعة من صفحة ' + N(pg) + (lbl ? ' · ' + lbl : '') : 'صفحتان مفتوحتان بتزامن صوتي';
+    if (DATA.sheikhs.length) $('#ql-yt-sub').textContent = N(DATA.sheikhs.length) + ' عالماً · دروس بدون إعلانات';
+    if (DATA.radios.length) $('#ql-audio-sub').textContent = N(DATA.radios.length) + ' إذاعات مباشرة وتلاوات كاملة';
+    updateNdQuickLaunch();
+  }
+
+  /* ══════════════════════════════════════════════════════════ mushaf room */
+  const M = {
+    inited: false, st: null, cursor: -1, cursorPending: null,
+    tafsirOpen: false, tafsirKey: '', tafsirTab: 'ar', tafsirCache: {}, tafsirTimer: null,
+    zenTimer: null,
+    lastSpread: 0, hintMode: null,
+    activePolys: [], cursorPolys: [],
+    vsRight: false, vsLeft: false, vsList: []
+  };
+
+  function clearMushafZen() {
+    clearTimeout(M.zenTimer);
+    M.zenTimer = null;
+    const rm = $('#room-mushaf');
+    if (rm) rm.classList.remove('m-zen');
+  }
+  function wakeMushafZen() {
+    const rm = $('#room-mushaf');
+    if (rm) rm.classList.remove('m-zen');
+    clearTimeout(M.zenTimer);
+    M.zenTimer = null;
+    if (activeRoom !== 'mushaf') return;
+    M.zenTimer = setTimeout(() => {
+      M.zenTimer = null;
+      if (activeRoom === 'mushaf' && !M.tafsirOpen && M.cursor < 0 && !topModal() && !ND.open && !DF.open) {
+        const r = $('#room-mushaf');
+        if (r) r.classList.add('m-zen');
+      }
+    }, 6000);
+  }
+
+  function enterMushaf() {
+    if (!ME) { toast('محرك المصحف غير متاح بعد'); renderMushaf(null); return; }
+    if (!M.inited) {
+      M.inited = true;
+      Promise.resolve(call(ME, 'محرك المصحف', 'init')).then(() => {
+        if (S.mushafReciter && ME.setReciter) me('setReciter', S.mushafReciter);
+        renderMushaf(mushafState());
+      }).catch((e) => { console.warn(e); toast('تعذّر تحميل المصحف'); });
+    }
+    renderMushaf(mushafState());
+    wakeMushafZen();
+  }
+
+  function polygonsOf(v) {
+    const pairs = (nums) => { const out = []; for (let i = 0; i + 1 < nums.length; i += 2) out.push(nums[i] + ',' + nums[i + 1]); return out.join(' '); };
+    const ptStr = (p) => (Array.isArray(p) ? p.join(',') : (p && p.x != null ? p.x + ',' + p.y : ''));
+    let src = v.polygons || v.points || v.coords || [];
+    if (typeof src === 'string') return src.split(/\s*[|;]\s*/).filter(Boolean);
+    if (!Array.isArray(src) || !src.length) return [];
+    if (typeof src[0] === 'number') return [pairs(src)];
+    if ((Array.isArray(src[0]) && src[0].length === 2 && typeof src[0][0] === 'number') || (src[0] && src[0].x != null)) return [src.map(ptStr).join(' ')];
+    return src.map((p) => {
+      if (typeof p === 'string') return p;
+      if (Array.isArray(p)) return typeof p[0] === 'number' ? pairs(p) : p.map(ptStr).join(' ');
+      return (p && (p.points || p.d)) || '';
+    }).filter(Boolean);
+  }
+
+  function renderPage(pageEl, num, data) {
+    const img = $('img', pageEl), svg = $('svg', pageEl);
+    pageEl.classList.toggle('is-loading', !data);
+    const key = num + '|' + (data ? (data.imageUrl || '') + '|' + ((data.verses || []).length) : 'x');
+    if (pageEl.dataset.key === key) return;
+    pageEl.dataset.key = key;
+    $('.page-no', pageEl).textContent = num ? N(num) : '';
+    if (!data) { svg.innerHTML = ''; img.classList.remove('is-ready'); M.activePolys = []; M.cursorPolys = []; return; }
+    const vb = data.viewBox || { w: 1447, h: 2297 };
+    svg.setAttribute('viewBox', '0 0 ' + (vb.w || 1447) + ' ' + (vb.h || 2297));
+    const src = data.imageUrl || data.fallbackImageUrl;
+    if (src && img.getAttribute('src') !== src) {
+      img.decoding = 'async';
+      img.classList.remove('is-ready');
+      img.dataset.fb = '';
+      const gen = (img._gen = (img._gen || 0) + 1);
+      img.onload = () => {
+        if (typeof img.decode === 'function') {
+          img.decode().catch(() => {}).then(() => { if (img._gen === gen) img.classList.add('is-ready'); });
+        } else if (img._gen === gen) {
+          img.classList.add('is-ready');
+        }
+      };
+      img.onerror = () => {
+        if (data.fallbackImageUrl && !img.dataset.fb && src !== data.fallbackImageUrl) { img.dataset.fb = '1'; img.src = data.fallbackImageUrl; }
+      };
+      img.src = src;
+    } else if (src && img.getAttribute('src') === src && img.complete && img.naturalWidth > 0) {
+      img.classList.add('is-ready');
+    }
+    M.activePolys = [];
+    M.cursorPolys = [];
+    svg.innerHTML = (data.verses || []).map((v) => polygonsOf(v).map((pts) =>
+      '<polygon class="ayah-poly" points="' + esc(pts) + '" data-vid="' + esc(v.verseId) + '" data-s="' + (v.surah | 0) + '" data-a="' + (v.ayah | 0) + '" data-page="' + num + '"/>').join('')).join('');
+  }
+
+  function spreadVerses() {
+    const st = M.st;
+    if (!st) return [];
+    if (M.vsRight === st.rightData && M.vsLeft === st.leftData) return M.vsList;
+    M.vsRight = st.rightData;
+    M.vsLeft = st.leftData;
+    const tag = (arr, page) => (arr || []).map((v) => Object.assign({ page: page }, v));
+    M.vsList = tag(st.rightData && st.rightData.verses, st.rightPage).concat(tag(st.leftData && st.leftData.verses, st.leftPage));
+    return M.vsList;
+  }
+  const cursorVerse = () => (M.cursor >= 0 ? spreadVerses()[M.cursor] || null : null);
+
+  function paintAyahs() {
+    for (let i = 0; i < M.activePolys.length; i++) M.activePolys[i].classList.remove('is-active');
+    for (let i = 0; i < M.cursorPolys.length; i++) M.cursorPolys[i].classList.remove('is-cursor');
+    M.activePolys = [];
+    M.cursorPolys = [];
+    const book = bookEl();
+    if (!book) return;
+    const st = M.st;
+    const pa = st && st.playingAyah;
+    const paOnSpread = !!(pa && (pa.page === st.rightPage || pa.page === st.leftPage));
+    const act = (pa && paOnSpread) ? pa : (st && st.activeAyah);
+    if (act) {
+      const sel = act.surah && act.ayah
+        ? '.ayah-poly[data-s="' + (+act.surah) + '"][data-a="' + (+act.ayah) + '"]'
+        : (act.verseId != null ? '.ayah-poly[data-vid="' + String(act.verseId).replace(/"/g, '\\"') + '"]' : '');
+      if (sel) {
+        const list = book.querySelectorAll(sel);
+        for (let i = 0; i < list.length; i++) { list[i].classList.add('is-active'); M.activePolys.push(list[i]); }
+      }
+    }
+    const cur = cursorVerse();
+    if (cur) {
+      const list = book.querySelectorAll('.ayah-poly[data-s="' + (+cur.surah) + '"][data-a="' + (+cur.ayah) + '"]');
+      for (let i = 0; i < list.length; i++) { list[i].classList.add('is-cursor'); M.cursorPolys.push(list[i]); }
+    }
+  }
+
+  function updateBar() {
+    const st = M.st;
+    const a = cursorVerse() || (st && st.playing && st.playingAyah) || (st && st.activeAyah) || null;
+    const badgeEl = $('#mb-badge');
+    const textEl = $('#mb-text');
+    if (a) {
+      if (badgeEl) badgeEl.textContent = (a.surahName || surahName(a.surah)) + ' : ' + N(a.ayah);
+      if (textEl) textEl.textContent = a.text || '';
+    } else {
+      if (badgeEl) badgeEl.textContent = st && st.rightPage ? 'صفحة ' + N(st.rightPage) : '—';
+      if (textEl) textEl.textContent = 'اختر آية أو اضغط تشغيل لبدء التلاوة';
+    }
+    const barEl = $('.m-bar') || $('.m-rail');
+    if (barEl) barEl.classList.toggle('is-loading', !!(st && st.loading));
+    setIcon($('#mb-play-ic'), st && st.playing ? 'pause' : 'play');
+  }
+
+  const MUSHAF_THEME_LABELS = { day: 'نهاري', lamp: 'دافئ', night: 'ليلي' };
+  function renderMushaf(st) {
+    M.st = st;
+    if (!st) { updateBar(); return; }
+    if (st.rightPage) trackKhatmahPage(st.rightPage);
+    const rm = $('#room-mushaf');
+    const theme = st.theme || (st.nightMode || st.night ? 'night' : 'day');
+    rm.classList.toggle('m-lamp', theme === 'lamp');
+    rm.classList.toggle('m-night', theme === 'night');
+    const book = bookEl();
+    if (book) book.classList.toggle('is-playing', !!st.playing);
+    const nightBtn = $('#m-night-btn');
+    if (nightBtn) {
+      nightBtn.classList.toggle('is-on', theme !== 'day');
+      const sp = nightBtn.querySelector('span');
+      if (sp) sp.textContent = MUSHAF_THEME_LABELS[theme] || 'نهاري';
+    }
+    const retBtn = $('#m-return-recite');
+    if (retBtn) {
+      const pa = st.playingAyah;
+      const away = !!(pa && st.playing && pa.page && pa.page !== st.rightPage && pa.page !== st.leftPage);
+      retBtn.hidden = !away;
+      if (away) {
+        const lbl = retBtn.querySelector('span');
+        const txt = 'العودة للتلاوة · ص ' + N(pa.page);
+        if (lbl) lbl.textContent = txt;
+        else retBtn.textContent = txt;
+      }
+    }
+    const first = spreadVerses()[0];
+    let label = st.surahLabel || (st.activeAyah && st.activeAyah.surahName) || (first && (first.surahName || surahName(first.surah))) || '';
+    const elSurah = $('#m-surah');
+    if (elSurah) elSurah.textContent = label ? (/^سورة/.test(label) ? label : 'سورة ' + label) : 'مصحف الحفظ الميسر';
+    const elJuz = $('#m-juz');
+    if (elJuz) elJuz.textContent = st.juzNumber ? 'الجزء ' + (JUZ_ORD[st.juzNumber - 1] || N(st.juzNumber)) : 'مصحف الحفظ الميسر';
+    const elPages = $('#m-pages');
+    if (elPages) elPages.textContent = 'صفحة ' + N(st.rightPage || 1) + ' - ' + N(st.leftPage || 2);
+    const rc = reciterById(st.reciterId);
+    const elRecTop = $('#m-reciter-val');
+    if (elRecTop) elRecTop.textContent = rc ? rc.name : '—';
+    const elRecBar = $('#mb-reciter');
+    if (elRecBar) elRecBar.textContent = rc ? rc.name : '—';
+    const elRepVal = $('#m-repeat-val');
+    if (elRepVal) elRepVal.textContent = REPEAT_LABELS[st.repeatMode] || 'إيقاف';
+    const elRepBtn = $('#m-repeat-btn');
+    if (elRepBtn) elRepBtn.classList.toggle('is-on', !!st.repeatMode && st.repeatMode !== 'off');
+
+    let turned = null;
+    if (M.lastSpread && st.rightPage && st.rightPage !== M.lastSpread) turned = st.rightPage > M.lastSpread ? 'next' : 'prev';
+    if (st.rightPage) M.lastSpread = st.rightPage;
+    renderPage($('#page-right'), st.rightPage, st.rightData);
+    renderPage($('#page-left'), st.leftPage, st.leftData);
+    if (turned && book) {
+      const dx = turned === 'next' ? -18 : 18;
+      $$('.page', book).forEach((pg) => {
+        if (pg.animate) pg.animate([{ opacity: 0.45, transform: 'translateX(' + dx + 'px)' }, { opacity: 1, transform: 'none' }], { duration: 140, easing: 'cubic-bezier(.22,.8,.24,1)' });
+      });
+      if (M.cursor >= 0 && !M.cursorPending) M.cursorPending = 'first';
+    }
+    if (M.cursorPending) {
+      const vs = spreadVerses();
+      if (vs.length) { M.cursor = M.cursorPending === 'last' ? vs.length - 1 : 0; M.cursorPending = null; }
+    }
+    if (M.cursor >= 0) M.cursor = Math.min(M.cursor, Math.max(0, spreadVerses().length - 1));
+    paintAyahs();
+    updateBar();
+    if (M.tafsirOpen) queueTafsir();
+  }
+
+  function enterCursor() {
+    const vs = spreadVerses();
+    if (!vs.length) { toast('الصفحة لم تُحمَّل بعد'); return; }
+    let idx = 0;
+    const act = M.st && M.st.activeAyah;
+    if (act) { const k = vs.findIndex((v) => +v.surah === +act.surah && +v.ayah === +act.ayah); if (k >= 0) idx = k; }
+    M.cursor = idx;
+    const book = bookEl();
+    if (book) book.classList.add('is-selecting');
+    clearMushafZen();
+    paintAyahs(); updateBar(); updateHint();
+    if (M.tafsirOpen) queueTafsir();
+  }
+  function exitCursor() {
+    if (M.cursor < 0 && !M.cursorPending) return;
+    M.cursor = -1;
+    M.cursorPending = null;
+    const book = bookEl();
+    if (book) book.classList.remove('is-selecting');
+    paintAyahs(); updateBar(); updateHint();
+    if (activeRoom === 'mushaf') wakeMushafZen();
+  }
+  function moveCursor(delta) {
+    const vs = spreadVerses(), st = M.st;
+    const i = M.cursor + delta;
+    if (i < 0) { if (st && st.rightPage > 1) { M.cursorPending = 'last'; me('prevSpread'); } return; }
+    if (i >= vs.length) { if (st && st.leftPage < 604) { M.cursorPending = 'first'; me('nextSpread'); } return; }
+    M.cursor = i;
+    paintAyahs(); updateBar();
+    if (M.tafsirOpen) queueTafsir();
+  }
+  function playCursor() {
+    const v = cursorVerse();
+    exitCursor();
+    if (v) me('playFromAyah', +v.surah, +v.ayah, v.page);
+  }
+
+  function updateHint() {
+    const h = $('#book-hint');
+    if (!h) return;
+    const on = activeRoom === 'mushaf' && Focus.cur === bookEl();
+    h.classList.toggle('is-on', on);
+    const mode = M.cursor >= 0;
+    if (M.hintMode === mode) return;
+    M.hintMode = mode;
+    const rows = mode
+      ? [['▲ ▼', 'الآية السابقة / التالية'], ['OK', 'التلاوة من هذه الآية'], ['رجوع', 'إنهاء الاختيار']]
+      : [['OK', 'تشغيل / إيقاف مؤقت'], ['◀ ▶', 'تقليب الصفحات'], ['▲', 'شريط التلاوة'], ['▼', 'الأقسام']];
+    h.innerHTML = rows.map((r) => '<div><b>' + r[0] + '</b><span>' + r[1] + '</span></div>').join('');
+  }
+
+  function toggleTafsir(force) {
+    M.tafsirOpen = force == null ? !M.tafsirOpen : !!force;
+    if (ME && typeof ME.setTafsirOpen === 'function') ME.setTafsirOpen(M.tafsirOpen);
+    const panel = $('#tafsir-panel');
+    if (panel) panel.classList.toggle('is-closed', !M.tafsirOpen);
+    const mStage = $('#m-stage');
+    if (mStage) mStage.classList.toggle('tafsir-open', M.tafsirOpen);
+    const tfBtn = $('#m-tafsir-btn');
+    if (tfBtn) tfBtn.classList.toggle('is-on', M.tafsirOpen);
+    const mbTfBtn = $('#mb-tafsir');
+    if (mbTfBtn) mbTfBtn.classList.toggle('is-on', M.tafsirOpen);
+    if (M.tafsirOpen) { clearMushafZen(); M.tafsirKey = ''; queueTafsir(0); }
+    else {
+      if (Focus.cur && panel && panel.contains(Focus.cur)) setFocus(bookEl());
+      if (activeRoom === 'mushaf') wakeMushafZen();
+    }
+  }
+  function tafsirKeyNow() {
+    const v = cursorVerse() || (M.st && M.st.activeAyah) || spreadVerses()[0];
+    if (!v) return '';
+    const tr = (S.lang && S.lang !== 'ar') ? S.lang : 'en';
+    return v.surah + ':' + v.ayah + ':' + (M.tafsirTab === 'tr' ? ('tr-' + tr) : 'ar');
+  }
+  function queueTafsir(delay) {
+    clearTimeout(M.tafsirTimer);
+    if (delay == null && M.tafsirCache instanceof Map && M.tafsirCache.has(tafsirKeyNow())) {
+      syncTafsir();
+      return;
+    }
+    M.tafsirTimer = setTimeout(syncTafsir, delay == null ? 260 : delay);
+  }
+  function setTafsirTab(tab) {
+    M.tafsirTab = tab === 'tr' ? 'tr' : 'ar';
+    const bAr = $('#tf-tab-ar'), bTr = $('#tf-tab-tr');
+    if (bAr) bAr.classList.toggle('is-on', M.tafsirTab === 'ar');
+    if (bTr) bTr.classList.toggle('is-on', M.tafsirTab === 'tr');
+    M.tafsirKey = '';
+    if (M.tafsirOpen) syncTafsir();
+  }
+  function syncTafsir() {
+    const v = cursorVerse() || (M.st && M.st.activeAyah) || spreadVerses()[0] || null;
+    const box = $('#tf-text');
+    const titleEl = $('#tf-title');
+    if (!v) { $('#tf-ref').textContent = '—'; $('#tf-ayah').textContent = ''; box.textContent = 'افتح صفحة من المصحف لعرض التفسير.'; return; }
+    const wantTr = M.tafsirTab === 'tr';
+    const trLang = (S.lang && S.lang !== 'ar') ? S.lang : 'en';
+    const key = v.surah + ':' + v.ayah + ':' + (wantTr ? ('tr-' + trLang) : 'ar');
+    if (key === M.tafsirKey) return;
+    M.tafsirKey = key;
+    if (titleEl) titleEl.textContent = wantTr ? (T('tafsirTabTr') || 'Translation') : (T('tafsirTabAr') || 'التفسير الميسّر');
+    $('#tf-ref').textContent = (v.surahName || surahName(v.surah)) + ' · ' + N(v.ayah);
+    $('#tf-ayah').innerHTML = v.text ? ornate(v.text) : '';
+    box.scrollTop = 0;
+    const cachedVal = M.tafsirCache instanceof Map ? M.tafsirCache.get(key) : M.tafsirCache[key];
+    if (cachedVal) {
+      box.classList.remove('is-loading');
+      box.dir = cachedVal.dir || 'rtl';
+      box.textContent = cachedVal.text;
+      if (cachedVal.source) $('#tf-source').textContent = cachedVal.source;
+      return;
+    }
+    box.classList.add('is-loading');
+    box.dir = wantTr && trLang !== 'ur' ? 'ltr' : 'rtl';
+    box.textContent = wantTr ? (T('translationLoading') || 'Loading translation…') : 'جارٍ تحميل التفسير…';
+    const req = wantTr ? bridge('fetchTranslation', +v.surah, +v.ayah, trLang) : bridge('fetchTafsir', +v.surah, +v.ayah);
+    req.then((r) => {
+      if (M.tafsirKey !== key) return;
+      box.classList.remove('is-loading');
+      if (r && r.ok !== false && r.text) {
+        const text = textOf(r.text);
+        const entry = { text, dir: r.dir || (wantTr && trLang !== 'ur' ? 'ltr' : 'rtl'), source: r.source || (wantTr ? 'Quran.com' : 'التفسير الميسر') };
+        if (!(M.tafsirCache instanceof Map)) M.tafsirCache = new Map();
+        M.tafsirCache.delete(key);
+        M.tafsirCache.set(key, entry);
+        if (M.tafsirCache.size > 80) M.tafsirCache.delete(M.tafsirCache.keys().next().value);
+        box.dir = entry.dir;
+        box.textContent = entry.text;
+        $('#tf-source').textContent = entry.source;
+      } else {
+        box.textContent = wantTr ? (T('translationError') || 'Could not load translation.') : 'تعذّر تحميل التفسير الآن. تأكد من الاتصال ثم أعد المحاولة.';
+      }
+    });
+  }
+
+  function mPlay() {
+    const st = M.st || mushafState();
+    const bar = audioState();
+    if (bar && bar.mode === 'mushaf' && (bar.playing || bar.loading || (ME && typeof ME.isPaused === 'function' && ME.isPaused()))) {
+      return me('togglePlay');
+    }
+    if (!st) return me('playCurrentSpread');
+    if (!st.activeAyah && !st.playing) me('playCurrentSpread'); else me('togglePlay');
+  }
+
+  /* ══════════════════════════════════════════════════════════ sheikhs & youtube */
+  const YT = { filter: 'all', cache: {}, req: 0, filtersBuilt: false };
+  function initials(s) { return s.initials || String(s.name || '').replace(/^(الشيخ|الإمام|د\.|الدكتور)\s*/, '').trim().split(/\s+/).slice(0, 2).map((w) => w.charAt(0)).join(' '); }
+  function enterYouTube() {
+    if (!YT.filtersBuilt) {
+      YT.filtersBuilt = true;
+      $('#yt-filters').innerHTML = ['<button class="chip is-on" data-focusable data-zone="ytf" data-action="ytFilter" data-arg="all">' + ic('star') + 'الكل · أحدث الدروس</button>']
+        .concat(DATA.sheikhs.map((s) => '<button class="chip" data-focusable data-zone="ytf" data-action="ytFilter" data-arg="' + esc(s.id) + '">' +
+          '<span class="avatar' + (s.avatar ? ' has-img' : '') + '" style="--av:' + esc(s.accentColor || '#D4AF37') + '">' +
+          (s.avatar ? '<img alt="" decoding="async" src="' + esc(s.avatar) + '" onerror="this.remove()">' : esc(initials(s))) +
+          '</span>' + esc(s.name) + '</button>')).join('');
+      loadYt('all');
+      return;
+    }
+    const c = YT.cache[YT.filter];
+    if (!c || Date.now() - c.at > 20 * 60000) loadYt(YT.filter);
+  }
+  function normVideo(v) {
+    const id = v.id || v.videoId || '';
+    const chId = v.channelId || v.channel || '';
+    const sh = DATA.sheikhs.find((s) => (chId && s.channelId === chId) || (v.sheikhId && s.id === v.sheikhId)) || null;
+    const compBase = window.TvBridge && window.TvBridge.companionBaseUrl;
+    return {
+      id: id, title: v.title || '', published: v.published || v.publishedAt || v.date || v.updated || '',
+      thumb: id ? (compBase ? compBase + '/api/youtube/thumb/' + id : 'https://i.ytimg.com/vi/' + id + '/mqdefault.jpg') : '',
+      fallbackThumb: id ? 'https://i.ytimg.com/vi/' + id + '/mqdefault.jpg' : '',
+      duration: v.duration || '', sheikh: sh, author: v.author || v.channelTitle || ''
+    };
+  }
+  function featuredFor(sh) {
+    const compBase = window.TvBridge && window.TvBridge.companionBaseUrl;
+    return (sh ? [sh] : DATA.sheikhs).reduce((acc, s) => acc.concat((s.featuredVideos || []).map((fv) => {
+      const id = fv.id || '';
+      return {
+        id: id, title: fv.title, duration: fv.duration || '', published: '',
+        thumb: id ? (compBase ? compBase + '/api/youtube/thumb/' + id : 'https://i.ytimg.com/vi/' + id + '/mqdefault.jpg') : '',
+        fallbackThumb: id ? 'https://i.ytimg.com/vi/' + id + '/mqdefault.jpg' : '',
+        sheikh: s
+      };
+    })), []);
+  }
+  function relDate(v) {
+    const t = Date.parse(v);
+    if (!t) return '';
+    const days = Math.floor((Date.now() - t) / 86400000);
+    if (days <= 0) return 'اليوم';
+    if (days === 1) return 'أمس';
+    if (days === 2) return 'منذ يومين';
+    if (days <= 10) return 'منذ ' + N(days) + ' أيام';
+    if (days < 14) return 'منذ ' + N(days) + ' يوماً';
+    const w = Math.floor(days / 7);
+    if (days < 30) return w === 2 ? 'منذ أسبوعين' : 'منذ ' + N(w) + ' أسابيع';
+    const m = Math.floor(days / 30);
+    if (m < 12) return m === 1 ? 'منذ شهر' : m === 2 ? 'منذ شهرين' : m <= 10 ? 'منذ ' + N(m) + ' أشهر' : 'منذ ' + N(m) + ' شهراً';
+    const y = Math.floor(days / 365);
+    return y <= 1 ? 'منذ سنة' : y === 2 ? 'منذ سنتين' : 'منذ ' + N(y) + ' سنوات';
+  }
+  function skeletons(n) {
+    let s = '';
+    for (let i = 0; i < n; i++) s += '<div class="yt-card sk"><div class="yt-thumb shimmer"></div><div class="yt-body"><div class="sk-line shimmer"></div><div class="sk-line short shimmer"></div></div></div>';
+    return s;
+  }
+  function loadYt(filter) {
+    const sameFilter = YT.filter === filter;
+    YT.filter = filter;
+    $$('#yt-filters .chip').forEach((c) => c.classList.toggle('is-on', c.dataset.arg === filter));
+    const grid = $('#yt-grid');
+    const req = ++YT.req;
+    const cached = YT.cache[filter];
+    if (cached) renderYtGrid(cached.videos, cached.note, sameFilter); else { grid._html = ''; grid.innerHTML = skeletons(8); }
+    if (!sameFilter) $('#yt-scroll').scrollTop = 0;
+    if (cached && Date.now() - cached.at < 20 * 60000) return;
+    const sh = sheikhById(filter);
+    bridge('fetchYouTubeFeed', sh ? sh.channelId : undefined, sh ? 24 : 40).then((res) => {
+      if (req !== YT.req) return;
+      let videos = res && res.ok !== false && Array.isArray(res.videos) ? res.videos.map(normVideo).filter((v) => v.id) : [];
+      let note = '';
+      if (!videos.length) {
+        videos = featuredFor(sh);
+        note = 'لا يتوفر اتصال الآن · نعرض مختارات من دروس المشايخ';
+      } else if (res.fromCache) note = 'آخر نسخة محفوظة من الدروس';
+      YT.cache[filter] = { videos: videos, note: note, at: Date.now() };
+      renderYtGrid(videos, note, true);
+    });
+  }
+  function renderYtGrid(videos, note, preservePos) {
+    const grid = $('#yt-grid');
+    const sc = $('#yt-scroll') || grid.closest('.room-scroll');
+    const prevScroll = sc ? sc.scrollTop : 0;
+    const hadFocus = Focus.cur && grid.contains(Focus.cur);
+    const focusedId = hadFocus ? (Focus.cur.dataset.id || Focus.cur.dataset.arg || '') : '';
+    if (!videos.length) { grid._html = ''; grid.innerHTML = '<p class="room-note">لا توجد دروس متاحة الآن. حاول لاحقاً.</p>'; return; }
+    const nowMs = Date.now();
+    const html = (note ? '<p class="room-note inline">' + esc(note) + '</p>' : '') + videos.map((v) => {
+      const sh = v.sheikh || DATA.sheikhs.find((s) => (v.channelId && s.channelId === v.channelId) || (v.sheikhId && s.id === v.sheikhId)) || null;
+      const sheikhName = sh ? sh.name : (v.author || 'درس علمي');
+      const avatar = sh && sh.avatar ? sh.avatar : '';
+      const pubMs = v.published ? Date.parse(v.published) : NaN;
+      const isNew = !isNaN(pubMs) && (nowMs - pubMs) < 48 * 3600 * 1000;
+      return '<button class="yt-card" data-focusable data-zone="ytg" data-action="ytOpen" data-arg="' + esc(v.id) + '" data-id="' + esc(v.id) + '">' +
+        '<span class="yt-thumb"><img loading="lazy" decoding="async" width="320" height="180" alt="" src="' + esc(v.thumb) + '" data-fb="' + esc(v.fallbackThumb || '') + '">' +
+        (isNew ? '<span class="yt-new">جديد</span>' : '') +
+        '<span class="yt-play">' + ic('play') + '</span>' + (v.duration ? '<span class="yt-dur">' + esc(v.duration) + '</span>' : '') + '</span>' +
+        '<span class="yt-body"><span class="yt-title">' + esc(v.title) + '</span><span class="yt-meta">' +
+        '<span class="yt-sheikh" style="--av:' + esc((sh && sh.accentColor) || '#D4AF37') + '">' +
+        (avatar ? '<img class="yt-avatar" loading="lazy" src="' + esc(avatar) + '" alt="" decoding="async">' : '') +
+        '<span class="yt-sheikh-name">' + esc(sheikhName) + '</span></span>' +
+        '<span class="yt-date">' + esc(relDate(v.published)) + '</span></span></span></button>';
+    }).join('');
+    if (grid._html === html) return;
+    grid._html = html;
+    grid.innerHTML = html;
+    if (!grid._imgBound) {
+      grid._imgBound = true;
+      grid.addEventListener('load', (e) => { if (e.target && e.target.tagName === 'IMG') e.target.classList.add('is-ready'); }, true);
+      grid.addEventListener('error', (e) => {
+        const img = e.target;
+        if (!img || img.tagName !== 'IMG') return;
+        if (img.dataset.fb && img.src !== img.dataset.fb) {
+          const fb = img.dataset.fb;
+          img.dataset.fb = '';
+          img.src = fb;
+          return;
+        }
+        img.style.display = 'none';
+      }, true);
+    }
+    $$('img', grid).forEach((img) => { if (img.complete && img.naturalWidth) img.classList.add('is-ready'); });
+    if (preservePos && sc) sc.scrollTop = prevScroll;
+    if (hadFocus && activeRoom === 'youtube') {
+      let target = null;
+      if (focusedId) {
+        target = $$('#yt-grid .yt-card').find((el) => (el.dataset.id || el.dataset.arg) === focusedId) || null;
+      }
+      setFocus(target || firstUsable('#yt-grid .yt-card') || firstUsable('#yt-filters .chip.is-on'), { noScroll: !!(preservePos && target) });
+    }
+  }
+  function openVideo(id) {
+    guardSafeMode(() => {
+      toast('جارٍ فتح الدرس في يوتيوب…');
+      bridge('openYouTube', id).then((ok) => { if (!ok) toast('تعذّر فتح يوتيوب على التلفاز'); });
+    }, 'فتح فيديو في يوتيوب');
+  }
+
+  /* ══════════════════════════════════════════════════════════ quran audio & adhkar */
+  const AU = { built: false, tab: 'listen', reciterId: '', surah: 1, group: '', manualGroup: false, lastAutoGroup: '', counts: {}, countsDay: '' };
+  const QUICK_SURAHS = [1, 18, 36, 55, 56, 67, 2];
+  let adhkarSaveTimer = null;
+  function todayKey(now) {
+    const t = now != null ? now : Date.now();
+    if (clock) return String(clock.dayStart(t, 0));
+    const d = new Date(t);
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  }
+  function saveAdhkarCounts() {
+    clearTimeout(adhkarSaveTimer);
+    adhkarSaveTimer = setTimeout(() => {
+      adhkarSaveTimer = null;
+      const day = AU.countsDay || todayKey();
+      AU.countsDay = day;
+      storeSet('adhkarCounts', { day: day, counts: AU.counts });
+    }, 400);
+  }
+  function syncAutoAdhkarGroup() {
+    const auto = defaultGroup();
+    if (!AU.manualGroup || (AU.lastAutoGroup && AU.lastAutoGroup !== auto)) {
+      AU.group = auto;
+      AU.manualGroup = false;
+    }
+    AU.lastAutoGroup = auto;
+  }
+  function enterAudio() {
+    if (!AU.built) {
+      AU.built = true;
+      AU.reciterId = S.audioReciter || (DATA.reciters[0] && DATA.reciters[0].id) || '';
+      const now = Date.now();
+      AU.surah = P && clock && P.isFriday(clock, now) ? 18 : (P && clock && now >= daySchedule(now).T0[5] ? 67 : 1);
+      syncAutoAdhkarGroup();
+      renderRadios();
+      renderPlayer();
+      renderAdhkarSwitch();
+    } else {
+      syncAutoAdhkarGroup();
+    }
+    if (AU.tab === 'adhkar') renderAdhkar();
+    markCurrentRadio(audioState());
+  }
+  function renderRadios() {
+    $('#radio-grid').innerHTML = DATA.radios.length ? DATA.radios.map((r, i) =>
+      '<button class="radio-card' + (r.art ? ' has-art' : '') + '" data-focusable data-zone="radios" data-action="playRadio" data-arg="' + i + '">' +
+      (r.art ? '<span class="card-art-bg" style="background-image:url(\'' + esc(r.art) + '\')"></span>' : '') +
+      '<span class="rc-live">مباشر</span><span class="rc-medal' + (r.art ? ' has-art' : '') + '">' +
+      (r.art ? '<img class="rc-art" alt="" decoding="async" src="' + esc(r.art) + '">' : ic('radio')) +
+      '<span class="eq"><i></i><i></i><i></i><i></i></span></span>' +
+      '<span class="rc-text"><b>' + esc(r.name) + '</b><small>' + esc(r.subtitle || r.category || '') + '</small></span></button>').join('')
+      : '<p class="room-note">قائمة الإذاعات غير متاحة بعد.</p>';
+  }
+  function markCurrentRadio(st) {
+    $$('#radio-grid .radio-card').forEach((card) => {
+      const r = DATA.radios[+card.dataset.arg];
+      const cur = !!(st && st.active && st.mode === 'radio' && r && (st.title === r.name || st.radioId === r.id || st.id === r.id));
+      card.classList.toggle('is-current', cur);
+      card.classList.toggle('is-playing', cur && !!st.playing);
+    });
+  }
+  let plQuickBuilt = false;
+  function renderPlayer() {
+    const rc = reciterById(AU.reciterId);
+    $('#pl-reciter').textContent = rc ? rc.name : 'اختر القارئ';
+    $('#pl-surah').textContent = surahName(AU.surah) ? 'سورة ' + surahName(AU.surah) : '—';
+    const pq = $('#pl-quick');
+    if (!plQuickBuilt) {
+      plQuickBuilt = true;
+      pq.innerHTML = QUICK_SURAHS.map((n) =>
+        '<button class="chip' + (n === AU.surah ? ' is-on' : '') + '" data-focusable data-zone="plq" data-action="audioQuick" data-arg="' + n + '">' + esc(surahName(n)) + '</button>').join('');
+    } else {
+      const btns = pq.children;
+      for (let i = 0; i < btns.length; i++) {
+        btns[i].classList.toggle('is-on', +btns[i].dataset.arg === AU.surah);
+      }
+    }
+  }
+  function playSurah() {
+    const rc = reciterById(AU.reciterId);
+    if (!rc) { toast('اختر القارئ أولاً'); return; }
+    ae('playSurah', rc, AU.surah);
+    toast('سورة ' + surahName(AU.surah) + ' · ' + rc.name);
+  }
+
+  function adhkarGroups() {
+    return DATA.adhkar.concat([{ id: 'hadith', title: 'الأحاديث النبوية', subtitle: 'اضغط OK على أي حديث لتثبيته في الواجهة الرئيسية' }]);
+  }
+  function defaultGroup() {
+    if (!P || !clock) return (DATA.adhkar[0] && DATA.adhkar[0].id) || 'hadith';
+    const now = Date.now(), d = daySchedule(now);
+    const want = now >= d.T0[0] && now < d.T0[2] ? 'sabah' : now >= d.T0[2] && now < d.T0[3] ? 'prayer' : now >= d.T0[3] && now < d.T0[5] ? 'masa' : 'sleep';
+    return DATA.adhkar.some((g) => g.id === want) ? want : ((DATA.adhkar[0] && DATA.adhkar[0].id) || 'hadith');
+  }
+  function renderAdhkarSwitch() {
+    $('#adhkar-switch').innerHTML = adhkarGroups().map((g) =>
+      '<button class="chip' + (g.id === AU.group ? ' is-on' : '') + '" data-focusable data-zone="adk" data-action="adhkarGroup" data-arg="' + esc(g.id) + '">' + esc(g.title) + '</button>').join('');
+  }
+  function resetDayCounts(now) {
+    if (!clock) return;
+    const key = todayKey(now);
+    if (AU.countsDay !== key) {
+      const hadDay = !!AU.countsDay;
+      AU.countsDay = key;
+      AU.counts = {};
+      if (hadDay) {
+        saveAdhkarCounts();
+        if (AU.built && (activeRoom === 'adhkar' || (activeRoom === 'audio' && AU.tab === 'adhkar'))) {
+          renderAdhkar();
+        }
+      }
+    }
+  }
+  function dkCountHtml(done, total) {
+    return done >= total ? ic('check') + N(total) + ' / ' + N(total) : N(done) + ' / ' + N(total);
+  }
+  function renderAdhkar() {
+    const g = adhkarGroups().find((x) => x.id === AU.group) || adhkarGroups()[0];
+    if (!g) return;
+    AU.group = g.id;
+    const ra = $('#room-audio');
+    if (ra) ra.dataset.adhkar = g.id;
+    $$('#adhkar-switch .chip').forEach((c) => c.classList.toggle('is-on', c.dataset.arg === g.id));
+    $('#adhkar-sub').textContent = g.subtitle || '';
+    const focusOpenBtn = $('[data-act="dk-focus-open"], [data-action="dk-focus-open"], #dk-focus-open');
+    if (focusOpenBtn) focusOpenBtn.hidden = g.id === 'hadith';
+    const grid = $('#adhkar-grid');
+    const hadFocus = Focus.cur && grid.contains(Focus.cur);
+    const focusArg = hadFocus ? Focus.cur.dataset.arg : null;
+    if (g.id === 'hadith') {
+      grid.innerHTML = DATA.hadiths.map((h) => {
+        const pinned = S.pinnedHadith === h.id;
+        return '<button class="dk-card is-hadith' + (pinned ? ' is-pinned' : '') + '" data-focusable data-zone="dkg" data-action="hadithPin" data-arg="' + esc(h.id) + '">' +
+          '<span class="dk-text"><span class="dk-intro">' + esc(h.intro || 'قال رسول الله ﷺ :') + '</span> «' + esc(h.text) + '»</span>' +
+          (h.benefit ? '<span class="dk-benefit">' + esc(h.benefit) + '</span>' : '') +
+          '<span class="dk-foot"><span class="dk-ref">' + esc([h.narrator, h.source].filter(Boolean).join(' · ')) + '</span>' +
+          '<span class="dk-count">' + (pinned ? ic('check') + 'مثبّت في الرئيسية' : ic('pushpin') + 'تثبيت في الرئيسية') + '</span></span></button>';
+      }).join('') || '<p class="room-note">لا توجد أحاديث بعد.</p>';
+    } else {
+      const counts = AU.counts[g.id] || {};
+      grid.innerHTML = (g.items || []).map((it, i) => {
+        const total = Math.max(1, it.count | 0), done = Math.min(total, counts[i] | 0);
+        return '<button class="dk-card' + (done >= total ? ' is-done' : '') + '" data-focusable data-zone="dkg" data-action="dhikrTap" data-arg="' + i + '">' +
+          '<span class="dk-text">' + esc(it.text) + '</span>' +
+          (it.virtue ? '<span class="dk-benefit">' + esc(it.virtue) + '</span>' : '') +
+          '<span class="dk-foot"><span class="dk-ref">' + esc(it.ref || '') + '</span><span class="dk-count">' + dkCountHtml(done, total) + '</span></span></button>';
+      }).join('') || '<p class="room-note">لا توجد أذكار في هذا القسم بعد.</p>';
+    }
+    if (hadFocus && activeRoom === 'audio') {
+      const again = focusArg != null ? $('#adhkar-grid [data-arg="' + focusArg + '"]') : null;
+      setFocus(again || firstUsable('#adhkar-switch .chip.is-on'), { noScroll: !!again });
+    }
+  }
+  function dhikrTap(arg, el) {
+    const g = adhkarGroups().find((x) => x.id === AU.group);
+    if (!g || !g.items) return;
+    const i = +arg, it = g.items[i];
+    const total = Math.max(1, it.count | 0);
+    const counts = AU.counts[g.id] || (AU.counts[g.id] = {});
+    const done = Math.min(total, (counts[i] | 0) + 1);
+    counts[i] = done;
+    saveAdhkarCounts();
+    el.classList.remove('bump');
+    requestAnimationFrame(() => el.classList.add('bump'));
+    $('.dk-count', el).innerHTML = dkCountHtml(done, total);
+    if (done >= total && !el.classList.contains('is-done')) {
+      el.classList.add('is-done');
+      const allDone = g.items.every((x, k) => (counts[k] | 0) >= Math.max(1, x.count | 0));
+      if (allDone) toast('أتممت ' + g.title + ' · تقبّل الله منك');
+      setTimeout(() => {
+        if (Focus.cur !== el) return;
+        const nextCard = $$('#adhkar-grid .dk-card').find((c, k) => k > i && !c.classList.contains('is-done'));
+        if (nextCard) setFocus(nextCard);
+      }, 650);
+    }
+  }
+  function hadithPin(id) {
+    S.pinnedHadith = S.pinnedHadith === id ? '' : id;
+    saveSettings();
+    renderAdhkar();
+    if (S.pinnedHadith) {
+      const k = cards.findIndex((c) => c.id === id);
+      if (k >= 0) { cardIdx = k; renderCard(false); }
+      toast('ثُبّت الحديث في الواجهة الرئيسية');
+    } else {
+      $('#pc-pinned').hidden = true;
+      toast('أُلغي تثبيت الحديث');
+    }
+  }
+
+  /* ══════════════════════════════════════════════════════════ single-dhikr focus mode */
+  const DF = { open: false, groupId: null, idx: 0, prevFocus: null, advanceTimer: null, fromNightDim: false };
+  function openDhikrFocus(groupOverride, opts) {
+    const targetId = groupOverride || AU.group;
+    const g = DATA.adhkar.find((x) => x.id === targetId);
+    if (!g || !g.items || !g.items.length) { toast('اختر قسم أذكار أولاً'); return; }
+    const overlay = $('#dhikr-focus');
+    if (!overlay) return;
+    const isDim = !!(opts && opts.dim);
+    const counts = AU.counts[g.id] || {};
+    let idx = g.items.findIndex((it, k) => (counts[k] | 0) < Math.max(1, it.count | 0));
+    if (idx < 0) idx = 0;
+    clearTimeout(DF.advanceTimer);
+    DF.advanceTimer = null;
+    DF.open = true;
+    DF.groupId = g.id;
+    DF.idx = idx;
+    overlay.dataset.adhkar = g.id;
+    DF.prevFocus = Focus.cur;
+    DF.fromNightDim = isDim;
+    if (isDim) {
+      clearTimeout(ND.idleTimer);
+      clearTimeout(ND.deepTimer);
+    }
+    overlay.hidden = false;
+    overlay.classList.toggle('is-dim', isDim);
+    overlay.style.zIndex = isDim ? '75' : '';
+    overlay.classList.add('is-open');
+    overlay.setAttribute('aria-hidden', 'false');
+    renderDhikrFocus();
+    requestAnimationFrame(() => setFocus($('#df-count-btn') || firstUsable('[data-focusable]', overlay)));
+  }
+  function renderDhikrFocus() {
+    const g = DATA.adhkar.find((x) => x.id === DF.groupId);
+    if (!g || !g.items || !g.items.length) return;
+    DF.idx = clamp(DF.idx, 0, g.items.length - 1);
+    const it = g.items[DF.idx];
+    const max = Math.max(1, it.count | 0);
+    const counts = AU.counts[g.id] || {};
+    const cur = Math.min(max, counts[DF.idx] | 0);
+    const elGrp = $('#df-group'), elPos = $('#df-pos'), elText = $('#df-text'), elVirt = $('#df-virtue'), elRef = $('#df-ref');
+    const elCur = $('#df-count-cur'), elMax = $('#df-count-max'), elRing = $('#df-ring-fill');
+    if (elGrp) elGrp.textContent = g.title || '';
+    if (elPos) elPos.textContent = 'ذكر ' + N(DF.idx + 1) + ' من ' + N(g.items.length);
+    if (elText) elText.textContent = it.text || '';
+    if (elVirt) { elVirt.textContent = it.virtue || ''; elVirt.hidden = !it.virtue; }
+    if (elRef) { elRef.textContent = it.ref || ''; elRef.hidden = !it.ref; }
+    if (elCur) elCur.textContent = N(cur);
+    if (elMax) elMax.textContent = N(max);
+    if (elRing) elRing.style.strokeDashoffset = (DHIKR_RING_C * (1 - cur / max)).toFixed(2);
+    const done = cur >= max;
+    const overlay = $('#dhikr-focus'), btn = $('#df-count-btn');
+    if (overlay) overlay.classList.toggle('is-done', done);
+    if (btn) btn.classList.toggle('is-done', done);
+  }
+  function dhikrFocusTap() {
+    if (!DF.open) return;
+    clearTimeout(DF.advanceTimer);
+    DF.advanceTimer = null;
+    const g = DATA.adhkar.find((x) => x.id === DF.groupId);
+    if (!g || !g.items || !g.items[DF.idx]) return;
+    const it = g.items[DF.idx];
+    const max = Math.max(1, it.count | 0);
+    const counts = AU.counts[g.id] || (AU.counts[g.id] = {});
+    const cur = Math.min(max, (counts[DF.idx] | 0) + 1);
+    counts[DF.idx] = cur;
+    saveAdhkarCounts();
+    const btn = $('#df-count-btn');
+    if (btn) {
+      btn.classList.remove('bump');
+      requestAnimationFrame(() => btn.classList.add('bump'));
+    }
+    renderDhikrFocus();
+    if (cur >= max) {
+      if (DF.idx < g.items.length - 1) {
+        const nextIdx = DF.idx + 1;
+        DF.advanceTimer = setTimeout(() => {
+          DF.advanceTimer = null;
+          if (!DF.open) return;
+          DF.idx = nextIdx;
+          renderDhikrFocus();
+        }, 450);
+      } else {
+        toast('أتممت ' + g.title + ' · تقبّل الله منك');
+      }
+    }
+  }
+  function dhikrFocusStep(delta) {
+    if (!DF.open) return;
+    clearTimeout(DF.advanceTimer);
+    DF.advanceTimer = null;
+    const g = DATA.adhkar.find((x) => x.id === DF.groupId);
+    if (!g || !g.items || !g.items.length) return;
+    const next = clamp(DF.idx + delta, 0, g.items.length - 1);
+    if (next === DF.idx) return;
+    DF.idx = next;
+    renderDhikrFocus();
+  }
+  function closeDhikrFocus() {
+    if (!DF.open) return;
+    clearTimeout(DF.advanceTimer);
+    DF.advanceTimer = null;
+    const wasFromNd = DF.fromNightDim;
+    DF.open = false;
+    DF.fromNightDim = false;
+    const overlay = $('#dhikr-focus');
+    if (overlay) {
+      overlay.classList.remove('is-open', 'is-done', 'is-dim');
+      overlay.style.zIndex = '';
+      overlay.setAttribute('aria-hidden', 'true');
+      overlay.hidden = true;
+    }
+    if (AU.built) renderAdhkar();
+    if (wasFromNd && ND.open) wakeNightDim();
+    const pf = DF.prevFocus;
+    setFocus(pf && isUsable(pf) && inLayer(pf) ? pf : defaultFocus(), { noScroll: true });
+  }
+
+  /* ══════════════════════════════════════════════════════════ channels & apps */
+  const CH = { at: 0, sat: {}, list: [], filter: 'all', page: 0, per: 24, tiles: [] };
+  const normSat = (s) => String(s || '').toLowerCase().replace(/[\s_-]+/g, ' ').trim();
+  function matchSatChannel(tvList, keywords, channelNumber) {
+    if (channelNumber != null && String(channelNumber).trim() !== '') {
+      const want = String(channelNumber).trim();
+      for (let j = 0; j < tvList.length; j++) {
+        if (String(tvList[j].number || '').trim() === want) return tvList[j];
+      }
+    }
+    for (let i = 0; i < keywords.length; i++) {
+      const term = normSat(keywords[i]);
+      if (!term) continue;
+      let partial = null;
+      for (let j = 0; j < tvList.length; j++) {
+        const c = tvList[j];
+        if (c.norm === term) return c;
+        if (!partial && c.norm.indexOf(term) >= 0) partial = c;
+      }
+      if (partial) return partial;
+    }
+    return null;
+  }
+  function enterChannels() {
+    if (CH.at && Date.now() - CH.at < 10 * 60000) return;
+    CH.at = Date.now();
+    renderFav();
+    bridge('getCatalogue').then(renderTiles);
+    bridge('getChannels').then((res) => {
+      const arr = Array.isArray(res) ? res : (res && Array.isArray(res.channels) ? res.channels : []);
+      const kws = DATA.channels.reduce((a, c) => a.concat((c.satKeywords || []).map((k) => String(k).toLowerCase())), []);
+      const lit = kws.filter(Boolean).map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+      const kwRe = lit.length ? new RegExp(lit.join('|')) : null;
+      CH.list = arr.map((c) => {
+        const name = c.name || c.title || c.channelName || '';
+        const low = name.toLowerCase();
+        return {
+          id: c.id != null ? c.id : c.channelId,
+          number: c.number != null ? c.number : c.channelNumber,
+          name: name,
+          norm: normSat(name),
+          radio: !!c.radio,
+          islamic: kwRe ? kwRe.test(low) : false
+        };
+      });
+      const tvList = CH.list.filter((c) => !c.radio);
+      if (tvList.length) bridge('syncTvChannels', tvList);
+      DATA.channels.forEach((ch) => {
+        const m = matchSatChannel(tvList, ch.satKeywords || [ch.name], ch.channelNumber);
+        CH.sat[ch.id] = m && m.id != null ? m : null;
+      });
+      $('#sat-count').textContent = CH.list.length ? N(CH.list.length) + ' قناة مضبوطة على التلفاز' : 'تعذّر قراءة قنوات الدش (الخدمة المرافقة غير متصلة)';
+      renderFav();
+      renderSatFilter();
+      renderSatPage();
+    });
+  }
+  function satStatus(ch) {
+    const s = CH.sat[ch.id];
+    if (s === undefined) return '<span class="ch-status is-wait">' + ic('satellite') + 'جارٍ البحث في الدش…</span>';
+    if (s) return '<span class="ch-status is-sat">' + ic('satellite') + 'دش' + (/hd/i.test(s.name || '') ? ' HD' : '') + ' · قناة ' + N(s.number) + ' (بدون إنترنت)</span>';
+    if (ch.youtubeLiveId || ch.fallbackStreamUrl) return '<span class="ch-status is-net">' + ic('globe') + 'بث مباشر عبر الإنترنت</span>';
+    return '<span class="ch-status">' + ic('satellite') + 'غير موجودة في قنوات الدش</span>';
+  }
+  function renderFav() {
+    const grid = $('#ch-fav');
+    const focusArg = Focus.cur && grid.contains(Focus.cur) ? Focus.cur.dataset.arg : null;
+    grid.innerHTML = DATA.channels.length ? DATA.channels.map((ch, i) =>
+      '<button class="ch-card' + (ch.art ? ' has-art' : '') + '" data-focusable data-zone="chf" data-action="openFav" data-arg="' + i + '">' +
+      (ch.art ? '<span class="card-art-bg" style="background-image:url(\'' + esc(ch.art) + '\')"></span>' : '') +
+      '<span class="ch-logo' + (ch.art ? ' has-art' : '') + '">' +
+      (ch.art ? '<img class="ch-art" alt="" decoding="async" src="' + esc(ch.art) + '">' : esc(ch.logoText || String(ch.name || '').replace(/^قناة\s+/, '').split(/\s+/).slice(0, 2).join(' '))) +
+      '</span>' +
+      '<span class="ch-text"><b>' + esc(ch.name) + '</b><small>' + esc(ch.subtitle || '') + '</small>' + satStatus(ch) + '</span></button>').join('')
+      : '<p class="room-note">قائمة القنوات الإسلامية غير متاحة بعد.</p>';
+    hydrateIcons(grid);
+    if (focusArg != null && activeRoom === 'channels') setFocus($('#ch-fav [data-arg="' + focusArg + '"]'), { noScroll: true });
+  }
+  function openFav(i) {
+    const ch = DATA.channels[+i];
+    if (!ch) return;
+    const s = CH.sat[ch.id];
+    if (s) {
+      toast('فتح ' + ch.name + ' من الدش · قناة ' + N(s.number));
+      bridge('openChannel', s.id).then((ok) => { if (!ok) toast('تعذّر فتح القناة على التلفاز'); });
+    } else if (ch.youtubeLiveId) {
+      toast('فتح البث المباشر لـ ' + ch.name + ' عبر يوتيوب');
+      bridge('openYouTube', ch.youtubeLiveId);
+    } else toast('هذه القناة غير موجودة في قائمة قنوات الدش على التلفاز');
+  }
+  function renderTiles(res) {
+    const apps = (res && Array.isArray(res.apps) ? res.apps : []).filter((a) => a && !a.hidden && !a.folder).map((a) => ({ kind: 'app', id: a.id || a.appId, title: a.title || a.name || a.label || a.id, icon: a.icon || a.iconUrl || a.largeIcon || a.image || '' }));
+    const inputs = (res && Array.isArray(res.inputs) ? res.inputs : []).filter((a) => a && !a.hidden).map((a) => ({ kind: 'input', id: a.id || a.inputId || a.appId, title: a.label || a.title || a.name || a.id, icon: a.icon || a.iconUrl || '' }));
+    CH.tiles = [{ kind: 'lg', id: 'lg', title: 'واجهة LG الرئيسية', icon: '' }].concat(apps, inputs);
+    const row = $('#apps-row');
+    row.innerHTML = CH.tiles.map((t, i) => {
+      const glyph = t.kind === 'lg' ? ic('home') : t.kind === 'input' ? ic('hdmi') : esc(String(t.title || '?').trim().charAt(0));
+      return '<button class="app-tile" data-focusable data-zone="apps" data-action="openTile" data-arg="' + i + '">' +
+        '<span class="app-icon' + (t.icon ? ' has-img' : '') + '">' + (t.icon ? '<img alt="" decoding="async" src="' + esc(t.icon) + '">' : glyph) + '</span>' +
+        '<span>' + esc(t.title) + '</span></button>';
+    }).join('') + (apps.length || inputs.length ? '' : '<p class="room-note inline">تعذّر قراءة التطبيقات من التلفاز — تأكد من تشغيل الخدمة المرافقة.</p>');
+    $$('img', row).forEach((img) => img.addEventListener('error', () => {
+      const box = img.parentNode;
+      box.classList.remove('has-img');
+      box.textContent = String((CH.tiles[+box.parentNode.dataset.arg] || {}).title || '?').charAt(0);
+    }));
+  }
+  function openTile(i) {
+    const t = CH.tiles[+i];
+    if (!t) return;
+    guardSafeMode(() => {
+      if (t.kind === 'lg') { bridge('openLgHome'); return; }
+      toast('فتح ' + t.title + '…');
+      bridge(t.kind === 'input' ? 'openInput' : 'openApp', t.id).then((ok) => { if (!ok) toast('تعذّر فتح ' + t.title); });
+    }, 'فتح ' + t.title);
+  }
+  const SAT_FILTERS = [['all', 'الكل'], ['tv', 'تلفزيون'], ['radio', 'راديو'], ['islamic', 'القنوات الإسلامية']];
+  function satFiltered() {
+    return CH.list.filter((c) => CH.filter === 'all' || (CH.filter === 'tv' && !c.radio) || (CH.filter === 'radio' && c.radio) || (CH.filter === 'islamic' && c.islamic));
+  }
+  function renderSatFilter() {
+    $('#sat-filter').innerHTML = SAT_FILTERS.map((f) =>
+      '<button class="chip' + (f[0] === CH.filter ? ' is-on' : '') + '" data-focusable data-zone="satf" data-action="satFilter" data-arg="' + f[0] + '">' + f[1] + '</button>').join('');
+  }
+  function renderSatPage() {
+    const items = satFiltered();
+    const pages = Math.max(1, Math.ceil(items.length / CH.per));
+    CH.page = clamp(CH.page, 0, pages - 1);
+    $('#sat-page').textContent = 'صفحة ' + N(CH.page + 1) + ' من ' + N(pages);
+    const grid = $('#sat-grid');
+    const slice = items.slice(CH.page * CH.per, CH.page * CH.per + CH.per);
+    grid.innerHTML = slice.map((c) =>
+      '<button class="sat-item' + (c.islamic ? ' is-islamic' : '') + '" data-focusable data-zone="satg" data-action="openSat" data-arg="' + esc(c.id) + '">' +
+      '<span class="sat-num">' + N(c.number != null ? c.number : '—') + '</span><span class="sat-name">' + esc(c.name) + '</span>' + (c.radio ? ic('radio') : '') + '</button>').join('') ||
+      '<p class="room-note">' + (CH.list.length ? 'لا توجد قنوات في هذا التصنيف.' : 'لم تُقرأ قنوات الدش بعد.') + '</p>';
+  }
+  function openSat(id) {
+    const c = CH.list.find((x) => String(x.id) === String(id));
+    guardSafeMode(() => {
+      toast('فتح ' + (c ? c.name : 'القناة') + '…');
+      bridge('openChannel', c ? c.id : id).then((ok) => { if (!ok) toast('تعذّر فتح القناة على التلفاز'); });
+    }, 'فتح ' + (c ? c.name : 'قناة الدش'));
+  }
+
+  /* ══════════════════════════════════════════════════════════ night dim & display mode */
+  const DM = { step: 0, surface: 'home', blackFallback: false };
+  const ND = { open: false, idle: false, idleTimer: null, deepTimer: null, driftTimer: null, prevFocus: null };
+  let blackFallbackEl = null;
+  function showBlackFallback() {
+    DM.blackFallback = true;
+    if (!blackFallbackEl) {
+      blackFallbackEl = document.createElement('div');
+      blackFallbackEl.id = 'screen-off-fallback';
+      blackFallbackEl.style.cssText = 'position:absolute;inset:0;z-index:200;background:#000;cursor:none;';
+      stage.appendChild(blackFallbackEl);
+    }
+    blackFallbackEl.hidden = false;
+  }
+  function hideBlackFallback() {
+    DM.blackFallback = false;
+    if (blackFallbackEl) blackFallbackEl.hidden = true;
+  }
+  function renderNightDim(now, ps) {
+    if (!clock) return;
+    const t = hm(now);
+    $('#nd-time').textContent = t.text;
+    $('#nd-ampm').textContent = t.suf;
+    $('#nd-hijri').textContent = hijriText(now);
+    if (ps) {
+      if (ps.isIqama) {
+        const nm = rowName(ps.prev.key, now);
+        const iqMins = Math.max(1, Math.ceil(ps.iqamaRemMs / 60000));
+        $('#nd-next').textContent = 'حان وقت صلاة ' + nm + ' · الإقامة بعد ' + N(iqMins) + ' د';
+      } else {
+        const nm = ps.next.key === 'third' ? 'الثلث الأخير من الليل' : rowName(ps.next.key, now);
+        $('#nd-next').textContent = 'المتبقي على ' + nm + ' : ' + hms(ps.next.t - now, false);
+      }
+      if (elNdProgFill) elNdProgFill.style.transform = 'scaleX(' + clamp(ps.progress, 0, 1).toFixed(3) + ')';
+    }
+    updateSleepUi();
+  }
+  function drift() {
+    const el = $('#nd-drift');
+    el.style.setProperty('--dx', Math.round((Math.random() * 2 - 1) * 240) + 'px');
+    el.style.setProperty('--dy', Math.round((Math.random() * 2 - 1) * 120) + 'px');
+  }
+  function wakeNightDim() {
+    const o = $('#night-dim-overlay');
+    ND.idle = false;
+    o.classList.remove('is-idle', 'is-deep');
+    clearTimeout(ND.idleTimer);
+    clearTimeout(ND.deepTimer);
+    if (!ND.open) return;
+    ND.idleTimer = setTimeout(() => {
+      if (!ND.open || DF.open) return;
+      ND.idle = true;
+      o.classList.add('is-idle');
+    }, 9000);
+    ND.deepTimer = setTimeout(() => {
+      if (!ND.open || DF.open) return;
+      o.classList.add('is-deep');
+    }, 5 * 60 * 1000);
+  }
+  function openNightDimLocal() {
+    if (ND.open) return;
+    if (MJ.open) closeMasjid();
+    closeAllModals();
+    closeDhikrFocus();
+    clearMushafZen();
+    ND.open = true;
+    ND.idle = false;
+    ND.prevFocus = Focus.cur;
+    const o = $('#night-dim-overlay');
+    o.classList.add('is-open');
+    o.setAttribute('aria-hidden', 'false');
+    stage.classList.add('nd-open');
+    if (P && clock) {
+      const now = Date.now();
+      const ps = prayerState(now);
+      renderNightDim(now, ps);
+      updatePrayerBanner(ps, now);
+    }
+    updateNdQuickLaunch();
+    renderNowPlaying(audioState());
+    drift();
+    clearInterval(ND.driftTimer);
+    ND.driftTimer = setInterval(() => { if (!paused) drift(); }, 30 * 60000);
+    stopCardTimer();
+    wakeNightDim();
+    if (!paused) scheduleTick();
+    const st = audioState();
+    setFocus((st && st.active ? $('#nd-toggle') : $('#nd-qs-mushaf')) || firstUsable('[data-focusable]', o));
+  }
+  function closeNightDimLocal() {
+    if (!ND.open) return;
+    if (DF.open && DF.fromNightDim) closeDhikrFocus();
+    ND.open = false;
+    ND.idle = false;
+    const o = $('#night-dim-overlay');
+    o.classList.remove('is-open', 'is-idle', 'is-deep');
+    o.setAttribute('aria-hidden', 'true');
+    stage.classList.remove('nd-open');
+    clearInterval(ND.driftTimer);
+    clearTimeout(ND.idleTimer);
+    clearTimeout(ND.deepTimer);
+    const pf = ND.prevFocus;
+    setFocus(pf && isUsable(pf) && inLayer(pf) ? pf : defaultFocus());
+    if (!paused) scheduleTick();
+    if (activeRoom === 'home') startCardTimer();
+    else if (activeRoom === 'mushaf') wakeMushafZen();
+    if (P && clock) updatePrayerBanner(cachedPrayerState(Date.now()).ps, Date.now());
+  }
+  function openNightDim() {
+    openNightDimLocal();
+    DM.step = 1;
+    DM.surface = 'home';
+    bridge('setDisplayMode', 1);
+  }
+  function closeNightDim() {
+    closeNightDimLocal();
+    DM.step = 0;
+    DM.surface = 'home';
+    bridge('setDisplayMode', 0);
+  }
+  function goScreenOff() {
+    toast('تُطفأ الشاشة… اضغط أي زر لإعادتها', 3200);
+    DM.step = 2;
+    bridge('setDisplayMode', 2);
+    const native = !!(window.TvBridge && typeof window.TvBridge.hasNativeAudio === 'function' && window.TvBridge.hasNativeAudio());
+    if (!native) showBlackFallback();
+  }
+  function handleNdQuick(arg) {
+    if (arg === 'mushaf') {
+      toast('متابعة تلاوة المصحف…');
+      me('resumeAudio');
+      return;
+    }
+    if (arg === 'cairo' || arg === 'makkah') {
+      const r = DATA.radios.find((x) => x.id === arg);
+      if (r) {
+        ae('playRadio', r);
+        toast('إذاعة ' + r.name);
+      }
+      return;
+    }
+    if (arg === 'sleep-adhkar') {
+      openDhikrFocus('sleep', { dim: true });
+    }
+  }
+
+  /* ══════════════════════════════════════════════════════════ v3.0: Safe Mode PIN, Onboarding Wizard & Offline Mushaf */
+  const OFFLINE = { cachedPages: 0, totalPages: 604, percent: 0, running: false, freeMB: 0, cacheMB: 0 };
+  function syncOfflineStatus() {
+    if (!hasBridge('getOfflineMushafStatus')) return Promise.resolve(null);
+    return bridge('getOfflineMushafStatus').then((res) => {
+      if (res && res.ok) {
+        Object.assign(OFFLINE, res);
+        updateOfflineBoxUi();
+      }
+      return res;
+    });
+  }
+  function updateOfflineBoxUi() {
+    const box = $('#offline-box');
+    if (!box) return;
+    const p = clamp((OFFLINE.cachedPages || 0) / (OFFLINE.totalPages || 604), 0, 1);
+    box.style.setProperty('--p', p.toFixed(4));
+    box.classList.toggle('is-busy', !!OFFLINE.running);
+    box.classList.toggle('is-done', !OFFLINE.running && (OFFLINE.cachedPages || 0) >= (OFFLINE.totalPages || 604));
+    const cnt = $('#offline-count-b'), pct = $('#offline-pct'), note = $('#offline-note');
+    if (cnt) cnt.textContent = N(OFFLINE.cachedPages || 0);
+    if (pct) pct.textContent = N(OFFLINE.percent || 0) + '٪';
+    if (note) {
+      note.textContent = OFFLINE.running
+        ? ('جارٍ التحميل بالخلفية بدون التأثير على سرعة التلفاز…')
+        : ((OFFLINE.cachedPages >= OFFLINE.totalPages)
+          ? ('المصحف كاملًا (٦٠٤ صفحات) محفوظ على التلفاز ويعمل بدون إنترنت ✓')
+          : ('المساحة الحرة: ' + N(OFFLINE.freeMB || 0) + ' MB · حجم الكاش: ' + N(OFFLINE.cacheMB || 0) + ' MB'));
+    }
+  }
+
+  const PIN = { mode: 'verify', buf: '', onOk: null, label: '' };
+  function renderPinDots(isErr) {
+    const dots = $$('#pin-dots .pin-dot');
+    dots.forEach((d, i) => {
+      d.classList.toggle('is-filled', i < PIN.buf.length);
+      d.classList.toggle('is-err', !!isErr);
+    });
+    const card = $('#pin-card');
+    if (card) card.classList.toggle('is-err', !!isErr);
+  }
+  function openPinModal(mode, label, onOk) {
+    PIN.mode = mode || 'verify';
+    PIN.buf = '';
+    PIN.onOk = onOk || null;
+    PIN.label = label || '';
+    $('#pin-title').textContent = mode === 'set' ? (T('pinTitleSet') || 'اختر رمز حماية الأطفال (4 أرقام)') : (T('pinTitleEnter') || 'أدخل رمز الحماية (4 أرقام)');
+    $('#pin-sub').textContent = label || (mode === 'set' ? (T('pinHintSet') || 'يُطلب هذا الرمز عند الخروج إلى يوتيوب أو التطبيقات الخارجية') : (T('pinHintEnter') || 'حماية الأطفال مفعّلة'));
+    $('#pin-err').textContent = '';
+    renderPinDots(false);
+    openModal($('#pin-modal'));
+  }
+  function handlePinKey(arg) {
+    if (arg === 'cancel') { closeModal(); return; }
+    if (arg === 'clear') { PIN.buf = PIN.buf.slice(0, -1); $('#pin-err').textContent = ''; renderPinDots(false); return; }
+    if (!/^\d$/.test(arg) || PIN.buf.length >= 4) return;
+    PIN.buf += arg;
+    $('#pin-err').textContent = '';
+    renderPinDots(false);
+    if (PIN.buf.length < 4) return;
+    if (PIN.mode === 'set') {
+      const code = PIN.buf;
+      S.safePin = code;
+      S.safeMode = true;
+      saveSettings();
+      updateSafeBadge();
+      closeModal();
+      if (topModal() === $('#settings-modal')) renderSettings();
+      toast('تم تفعيل حماية الأطفال بنجاح ✓');
+      if (PIN.onOk) PIN.onOk(code);
+      return;
+    }
+    if (PIN.buf === S.safePin) {
+      const fn = PIN.onOk;
+      closeModal();
+      if (fn) fn();
+    } else {
+      $('#pin-err').textContent = T('pinWrong') || 'الرمز غير صحيح — حاول مرة أخرى';
+      renderPinDots(true);
+      setTimeout(() => { PIN.buf = ''; renderPinDots(false); }, 650);
+    }
+  }
+  function guardSafeMode(fn, label) {
+    if (!S.safeMode || !S.safePin) { fn(); return; }
+    openPinModal('verify', label || 'حماية الأطفال مفعّلة', fn);
+  }
+
+  const WIZ = { step: 0 };
+  function openWizard() {
+    WIZ.step = 0;
+    renderWizard();
+    openModal($('#wizard-modal'));
+  }
+  function renderWizard() {
+    const stepLabels = [
+      T('wizStep1') || 'اللغة والوضع والمدينة',
+      T('wizStep2') || 'تأكيد الساعة',
+      T('wizStep3') || 'المظهر والمذهب',
+      T('wizStep4') || 'التاريخ الهجري'
+    ];
+    $('#wiz-steps').innerHTML = stepLabels.map((lbl, i) =>
+      '<li class="wiz-step' + (i < WIZ.step ? ' is-done' : i === WIZ.step ? ' is-cur' : '') + '">' +
+      '<span class="wiz-step-num">' + (i < WIZ.step ? ic('check') : N(i + 1)) + '</span>' +
+      '<span class="wiz-step-label">' + esc(lbl) + '</span></li>'
+    ).join('');
+    $('#wiz-meta').textContent = N(WIZ.step + 1) + ' / ' + N(4);
+    const prevBtn = $('#wiz-prev');
+    if (prevBtn) prevBtn.disabled = WIZ.step === 0;
+    $('#wiz-next-lbl').textContent = WIZ.step === 3 ? (T('wizFinish') || 'ابدأ الاستخدام ✓') : (T('wizNext') || 'التالي');
+
+    const body = $('#wiz-body');
+    const c = city || { ar: 'القاهرة', countryAr: 'مصر', method: 'EGYPTIAN' };
+    const now = Date.now();
+    if (WIZ.step === 0) {
+      const langs = (I18N && I18N.LANGS) ? I18N.LANGS : [{ code: 'ar', name: 'العربية' }];
+      body.innerHTML =
+        '<div style="display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:12px;">' +
+          '<h3 class="wiz-title" style="margin:0">' + esc(stepLabels[0]) + '</h3>' +
+          '<button class="wiz-opt is-on" style="min-height:64px;padding-block:10px;padding-inline:22px 84px;flex:none;" data-focusable data-zone="wiz" data-action="setCity">' + ic('pin') +
+          '<span class="wiz-opt-text"><b style="font-size:21px">' + esc(c.ar + ' · ' + c.countryAr) + '</b><small>' + esc(T('cityLabel') || 'تغيير الدولة والمدينة') + '</small></span></button>' +
+        '</div>' +
+        '<div class="wiz-grid" style="--cols:5">' +
+        langs.map((l) =>
+          '<button class="wiz-opt' + (S.lang === l.code ? ' is-on' : '') + '" style="min-height:68px;padding-block:10px;padding-inline:16px 68px;" data-focusable data-zone="wiz" data-action="wizLang" data-arg="' + esc(l.code) + '">' +
+          '<span class="wiz-opt-text"><b style="font-size:21px">' + esc(l.name) + '</b><small>' + esc(l.code.toUpperCase()) + '</small></span></button>'
+        ).join('') +
+        '</div>' +
+        '<div class="wiz-mode-row">' +
+          '<button class="wiz-mode-card' + (S.uiMode === 'simple' ? ' is-on' : '') + '" data-focusable data-zone="wiz" data-action="setUiMode" data-arg="simple">' + ic('home') +
+          '<div><b>' + esc(S.lang === 'ar' ? 'الوضع البسيط (للعائلة وكبار السن)' : 'Simple Mode (Family & Elders)') + '</b><small>' + esc(S.lang === 'ar' ? 'مواقيت الصلاة والمصحف والأذكار بأزرار واضحة بدون تعقيد' : 'Prayer times, Quran, and Adhkar with calm, uncluttered controls') + '</small></div></button>' +
+          '<button class="wiz-mode-card' + (S.uiMode === 'advanced' ? ' is-on' : '') + '" data-focusable data-zone="wiz" data-action="setUiMode" data-arg="advanced">' + ic('sliders') +
+          '<div><b>' + esc(S.lang === 'ar' ? 'الوضع المتقدم (كامل المزايا)' : 'Advanced Mode (Full Control)') + '</b><small>' + esc(S.lang === 'ar' ? 'كل الأقسام: المشايخ، القنوات، التكرار، استوديو الهاتف وتوفير الطاقة' : 'All rooms, Scholars, Channels, Hifz repeat, Phone Studio & Power Saving') + '</small></div></button>' +
+        '</div>';
+    } else if (WIZ.step === 1) {
+      const t = clock ? hm(now) : { text: '--:--', suf: '' };
+      body.innerHTML =
+        '<h3 class="wiz-title">' + esc(T('wizClockConfirm') || 'هل الساعة المحلية صحيحة الآن؟') + '</h3>' +
+        '<div class="wiz-clock-big">' +
+        '<div class="wiz-clock-time">' + esc(t.text) + (t.suf ? ' <small>' + esc(t.suf) + '</small>' : '') + '</div>' +
+        '<p class="wiz-cap">' + esc(T('wizClockHint') || 'يمكنك تعديل التوقيت الصيفي ساعة للأمام أو للخلف') + '</p>' +
+        '<div class="wiz-pills">' +
+        [[-1, '−1 ساعة'], [0, 'تلقائي (0)'], [1, '+1 ساعة']].map((p) =>
+          '<button class="wiz-pill' + ((S.tzAdjustHr | 0) === p[0] ? ' is-on' : '') + '" data-focusable data-zone="wiz" data-action="wizTz" data-arg="' + p[0] + '">' + esc(p[1]) + '</button>'
+        ).join('') +
+        '</div></div>';
+    } else if (WIZ.step === 2) {
+      body.innerHTML =
+        '<h3 class="wiz-title">' + esc(T('wizStep3') || 'اختر المظهر ومذهب العصر') + '</h3>' +
+        '<div class="wiz-grid" style="--cols:3">' +
+        THEMES.map((t) =>
+          '<button class="wiz-opt' + (S.theme === t.id ? ' is-on' : '') + '" data-focusable data-zone="wiz" data-action="setTheme" data-arg="' + esc(t.id) + '">' +
+          '<span class="th-swatch" style="--th-bg:' + t.bg + ';--th-ring:' + t.ring + ';--th-acc:' + t.acc + '"></span>' +
+          '<span class="wiz-opt-text"><b>' + esc(t.label) + '</b></span></button>'
+        ).join('') +
+        '<button class="wiz-opt" data-focusable data-zone="wiz" data-action="setMethod">' + ic('layers') +
+        '<span class="wiz-opt-text"><b>' + esc(T('methodLabel') || 'طريقة الحساب') + '</b><small>' + esc(S.method ? (METHOD_AR[S.method] || S.method) : (METHOD_AR[c.method] || c.method)) + '</small></span></button>' +
+        '</div>';
+    } else {
+      body.innerHTML =
+        '<h3 class="wiz-title">' + esc(T('wizHijriConfirm') || 'هل التاريخ الهجري اليوم مطابق لبلدك؟') + '</h3>' +
+        '<div class="wiz-hijri-big">' +
+        '<div class="wiz-hijri-date">' + esc(clock ? hijriText(now) : '—') + '</div>' +
+        '<p class="wiz-cap">' + esc(T('wizHijriHint') || 'اضبط التاريخ الهجري حسب رؤية الهلال في بلدك') + '</p>' +
+        '<div class="wiz-pills">' +
+        [-2, -1, 0, 1, 2].map((d) =>
+          '<button class="wiz-pill' + ((S.hijriAdjust | 0) === d ? ' is-on' : '') + '" data-focusable data-zone="wiz" data-action="wizHijri" data-arg="' + d + '">' + esc((d > 0 ? '+' : '') + d) + '</button>'
+        ).join('') +
+        '</div></div>';
+    }
+    hydrateIcons(body);
+    requestAnimationFrame(() => {
+      const preferred = WIZ.step === 0
+        ? ($('#wiz-body [data-action="wizLang"].is-on') || $('#wiz-body [data-action="wizLang"]'))
+        : null;
+      setFocus((preferred && isUsable(preferred)) ? preferred : (firstUsable('#wiz-body [data-focusable]') || $('#wiz-next')), { noScroll: true });
+    });
+  }
+  function stepWizard(delta) {
+    const next = WIZ.step + (+delta || 0);
+    if (next < 0) return;
+    if (next >= 4) {
+      S.wizardDone = true;
+      S.wizardPending = false;
+      saveSettings();
+      closeModal();
+      toast('تم حفظ الإعدادات بنجاح ✓');
+      return;
+    }
+    WIZ.step = next;
+    renderWizard();
+  }
+
+  /* ══════════════════════════════════════════════════════════ modals: picker & settings */
+  function openModal(el) {
+    hydrateIcons(el);
+    if (modalStack.indexOf(el) < 0) { el._prevFocus = Focus.cur; modalStack.push(el); }
+    el.style.zIndex = String(80 + modalStack.length * 2);
+    clearMushafZen();
+    el.classList.add('is-open');
+    el.setAttribute('aria-hidden', 'false');
+    stopCardTimer();
+    requestAnimationFrame(() => setFocus(defaultFocus()));
+  }
+  function closeModal() {
+    const el = modalStack.pop();
+    if (!el) return;
+    el.classList.remove('is-open');
+    el.style.zIndex = '';
+    el.setAttribute('aria-hidden', 'true');
+    if (el.id === 'books-modal' && topModal() === $('#settings-modal')) {
+      renderSettings();
+    }
+    const pf = el._prevFocus;
+    setFocus(pf && isUsable(pf) && inLayer(pf) ? pf : defaultFocus(), { noScroll: true });
+    if (!modalStack.length && activeRoom === 'home' && !ND.open) startCardTimer();
+    if (!modalStack.length && activeRoom === 'mushaf' && !ND.open) wakeMushafZen();
+  }
+  function closeAllModals() { while (modalStack.length) closeModal(); }
+
+  const PK = { items: [], onPick: null };
+  function openPicker(o) {
+    PK.items = o.items;
+    PK.onPick = o.onPick;
+    $('#picker-title').textContent = o.title;
+    $('#picker-sub').textContent = o.sub || '';
+    const grid = $('#picker-grid');
+    grid.style.setProperty('--cols', o.cols || 4);
+    grid.innerHTML = o.items.map((it, i) =>
+      '<button class="pk-item' + (it.selected ? ' is-selected' : '') + '" data-focusable data-zone="pk" data-action="pickerPick" data-arg="' + i + '">' +
+      (it.num != null ? '<span class="pk-num"><span>' + N(it.num) + '</span></span>' : '') +
+      '<span class="pk-text"><b>' + esc(it.label) + '</b>' + (it.sub ? '<small>' + esc(it.sub) + '</small>' : '') + '</span></button>').join('');
+    $('#picker-scroll').scrollTop = 0;
+    const pm = $('#picker-modal');
+    if (topModal() === pm) setFocus(defaultFocus()); else openModal(pm);
+  }
+  function pickerPick(i) {
+    const it = PK.items[+i], fn = PK.onPick;
+    if (!it) return;
+    if (it.drill) { fn(it); return; }
+    closeModal();
+    if (fn) fn(it);
+  }
+
+  function currentSurahNum() {
+    const st = M.st || mushafState();
+    const a = st && st.activeAyah;
+    if (a && a.surah) return +a.surah;
+    const f = spreadVerses()[0];
+    return f ? +f.surah : 1;
+  }
+  function surahItems(selected) {
+    return DATA.surahs.map((s) => ({ num: +s.num, label: s.name, sub: [s.type, s.ayahs ? N(s.ayahs) + ' آية' : '', s.startPage ? 'ص ' + N(s.startPage) : ''].filter(Boolean).join(' · '), selected: +s.num === selected, value: +s.num }));
+  }
+  function pickSurah() {
+    openPicker({ title: 'فهرس السور', sub: 'اختر سورة لفتح صفحتها في المصحف', cols: 5, items: surahItems(currentSurahNum()), onPick: (it) => me('goToSurah', it.value) });
+  }
+  function pickJuz() {
+    const cur = (M.st && M.st.juzNumber) || 1;
+    openPicker({
+      title: 'أجزاء القرآن الكريم', sub: 'ثلاثون جزءاً', cols: 5,
+      items: DATA.juz.map((p, i) => ({ num: i + 1, label: 'الجزء ' + JUZ_ORD[i], sub: 'يبدأ من صفحة ' + N(p), selected: i + 1 === cur, value: i + 1 })),
+      onPick: (it) => me('goToJuz', it.value)
+    });
+  }
+  function reciterItems(selected, mushafOnly) {
+    const list = mushafOnly ? DATA.reciters.filter((r) => !!r.everyayahFolder) : DATA.reciters;
+    return list.map((r) => ({ label: r.name, sub: r.style || '', selected: r.id === selected, value: r.id }));
+  }
+  function pickReciter() {
+    const st = M.st || mushafState();
+    openPicker({
+      title: T('mushafReciterLabel') || 'قارئ المصحف', sub: 'تُتلى الآيات بصوت القارئ مع تظليل الآية', cols: 3, items: reciterItems(st && st.reciterId, true),
+      onPick: (it) => { me('setReciter', it.value); S.mushafReciter = it.value; saveSettings(); }
+    });
+  }
+
+  /* ══════════════════════════════════════════════════════════ v3.5: Khatmah & Masjid Board */
+  let khSaveTimer = null;
+  function juzForPage(p) {
+    const jp = DATA.juz || [];
+    let j = 1;
+    for (let i = 0; i < jp.length; i++) {
+      if (jp[i] <= p) j = i + 1;
+      else break;
+    }
+    return j;
+  }
+  function updateKhatmahBadge() {
+    const el = $('#khatmah-pill-txt');
+    if (!el) return;
+    const done = (S.khatmah && Array.isArray(S.khatmah.doneJuz)) ? S.khatmah.doneJuz.length : 0;
+    el.textContent = S.lang === 'ar'
+      ? ('الختمة · ' + N(done) + '/' + N(30))
+      : (T('khatmahJuzCount', { done: N(done) }) || (done + ' / 30 Juz'));
+  }
+  let khResetArmed = false, khResetTimer = null;
+  function juzEndPage(j) {
+    const jp = DATA.juz || [];
+    if (j >= 30) return 604;
+    return Math.max(1, (jp[j] || 605) - 1);
+  }
+  function trackKhatmahPage(page) {
+    const p = clamp(page | 0, 1, 604);
+    if (!S.khatmah) S.khatmah = { doneJuz: [], lastPage: 1 };
+    const prevP = S.khatmah.lastPage;
+    S.khatmah.lastPage = p;
+    // Calmly auto-mark a Juz done when reading its final page (or crossing into the next Juz)
+    const j = juzForPage(p);
+    let changed = prevP !== p;
+    if (p === juzEndPage(j) || (j > 1 && prevP && juzForPage(prevP) === j - 1 && prevP >= juzEndPage(j - 1) - 1)) {
+      const finishedJuz = p === juzEndPage(j) ? j : (j - 1);
+      if (S.khatmah.doneJuz.indexOf(finishedJuz) < 0) {
+        S.khatmah.doneJuz.push(finishedJuz);
+        S.khatmah.doneJuz.sort((a, b) => a - b);
+        updateKhatmahBadge();
+        changed = true;
+      }
+    }
+    if (!changed) return;
+    clearTimeout(khSaveTimer);
+    khSaveTimer = setTimeout(() => { saveSettings(); }, 2500);
+  }
+  function renderKhatmah() {
+    const kh = S.khatmah || { doneJuz: [], lastPage: 1 };
+    const doneSet = new Set(kh.doneJuz || []);
+    const doneCount = doneSet.size;
+    const curJuz = juzForPage(kh.lastPage || 1);
+    const meta = $('#kh-meta');
+    if (meta) {
+      meta.textContent = S.lang === 'ar'
+        ? ('صفحة ' + N(kh.lastPage || 1) + ' من ' + N(604) + ' · الجزء ' + N(curJuz) + '  ·  ' + N(doneCount) + ' / ' + N(30) + ' جزء')
+        : ((T('khatmahProgress', { page: N(kh.lastPage || 1), juz: N(curJuz) }) || ('Page ' + (kh.lastPage || 1) + ' of 604 · Juz ' + curJuz)) + '  ·  ' + (T('khatmahJuzCount', { done: N(doneCount) }) || (doneCount + ' / 30 Juz')));
+    }
+    const fill = $('#kh-fill');
+    if (fill) fill.style.setProperty('--p', (doneCount / 30).toFixed(4));
+    const grid = $('#kh-grid');
+    if (!grid) return;
+    const jp = DATA.juz || [];
+    grid.innerHTML = Array.from({ length: 30 }, (_, i) => {
+      const n = i + 1;
+      const on = doneSet.has(n);
+      const isCur = n === curJuz;
+      const startP = jp[i] || 1;
+      return '<button class="kh-juz' + (on ? ' is-done' : '') + (isCur ? ' is-cur' : '') + '" data-focusable data-zone="khatmah" data-action="khToggle" data-arg="' + n + '">' +
+        '<b>' + esc(S.lang === 'ar' ? ('الجزء ' + N(n)) : ('Juz ' + N(n))) + '</b>' +
+        '<small>' + (on ? '✓' : (isCur ? (S.lang === 'ar' ? 'الحالي' : 'Now') : (S.lang === 'ar' ? ('ص ' + N(startP)) : ('p. ' + N(startP))))) + '</small></button>';
+    }).join('');
+    updateKhatmahBadge();
+  }
+  function openKhatmah() {
+    renderKhatmah();
+    openModal($('#khatmah-modal'));
+  }
+  function openMasjid() {
+    if (MJ.open) return;
+    closeAllModals();
+    closeNightDim();
+    closeDhikrFocus();
+    MJ.prevFocus = Focus.cur;
+    MJ.open = true;
+    const ov = $('#masjid-overlay');
+    if (ov) {
+      ov.hidden = false;
+      ov.setAttribute('aria-hidden', 'false');
+      ov.classList.add('is-open');
+      hydrateIcons(ov);
+    }
+    stopCardTimer();
+    const now = Date.now();
+    renderMasjid(now, P && clock ? cachedPrayerState(now).ps : null);
+    scheduleTick();
+    requestAnimationFrame(() => setFocus($('#mj-exit'), { noScroll: true }));
+  }
+  function closeMasjid() {
+    if (!MJ.open) return;
+    MJ.open = false;
+    const ov = $('#masjid-overlay');
+    if (ov) {
+      ov.classList.remove('is-open');
+      ov.setAttribute('aria-hidden', 'true');
+      ov.hidden = true;
+    }
+    if (activeRoom === 'home') startCardTimer();
+    scheduleTick();
+    setFocus(MJ.prevFocus && isUsable(MJ.prevFocus) ? MJ.prevFocus : defaultFocus(), { noScroll: true });
+  }
+  function renderMasjid(now, ps) {
+    if (!MJ.open || !clock) return;
+    const c = city || { ar: 'القاهرة', countryAr: 'مصر' };
+    const cityEl = $('#mj-city');
+    if (cityEl) cityEl.textContent = c.ar + (c.countryAr ? ' · ' + c.countryAr : '');
+    const dateEl = $('#mj-date');
+    if (dateEl) {
+      const w = clock.wall(now), wd = w.getUTCDay();
+      const AR_GMON = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+      const greg = S.lang === 'ar'
+        ? (N(w.getUTCDate()) + ' ' + AR_GMON[w.getUTCMonth()] + ' ' + N(w.getUTCFullYear()))
+        : (EN_WD[wd] + ' ' + w.getUTCDate() + ' ' + EN_MON[w.getUTCMonth()] + ' ' + w.getUTCFullYear());
+      dateEl.textContent = hijriText(now) + '  ·  ' + greg;
+    }
+    const w = clock.wall(now);
+    let h = w.getUTCHours();
+    const m = w.getUTCMinutes(), s = w.getUTCSeconds();
+    let suf = '';
+    if (!S.clock24) {
+      suf = (S.lang === 'ar' || S.lang === 'ur') ? (h < 12 ? 'ص' : 'م') : (h < 12 ? 'AM' : 'PM');
+      h = h % 12 || 12;
+    }
+    const cEl = $('#mj-clock'), sEl = $('#mj-sec'), aEl = $('#mj-ampm');
+    if (cEl) cEl.textContent = N((S.clock24 ? pad(h) : h) + ':' + pad(m));
+    if (sEl) sEl.textContent = ':' + N(pad(s));
+    if (aEl) aEl.textContent = suf;
+    if (!ps) return;
+    const nl = $('#mj-next-label'), nc = $('#mj-next-count'), iqEl = $('#mj-iqama');
+    const nextName = ps.next.key === 'third'
+      ? ((I18N && I18N.prayerName) ? I18N.prayerName('third', false) : 'الثلث الأخير')
+      : rowName(ps.next.key, now);
+    if (nl) nl.textContent = (T('masjidNextLabel') || 'الصلاة القادمة') + ': ' + nextName;
+    if (nc) nc.textContent = hms(Math.max(0, ps.next.t - now), true);
+    if (iqEl) {
+      const iqMin = iqamaOf(ps.prev.key);
+      const iqAt = iqMin > 0 ? ps.prev.t + iqMin * 60000 : 0;
+      if (iqAt > now && now >= ps.prev.t) {
+        iqEl.hidden = false;
+        iqEl.textContent = (T('masjidIqamaLabel') || 'الإقامة بعد') + ' ' + hms(iqAt - now, true);
+      } else {
+        iqEl.hidden = true;
+      }
+    }
+    const grid = $('#mj-grid');
+    const ds = daySchedule(now);
+    const times = ds && Array.isArray(ds.T0) ? ds.T0 : null;
+    if (grid && times) {
+      const keys = ['fajr', 'sunrise', 'dhuhr', 'asr', 'maghrib', 'isha'];
+      const highlightKey = (ps.next && ps.next.key === 'third') ? 'fajr' : (ps.next && ps.next.key);
+      const mjHtml = keys.map((k, idx) => {
+        const t = times[idx];
+        const ft = hm(t);
+        const isNext = highlightKey === k;
+        const iq = iqamaOf(k);
+        return '<div class="mj-cell' + (isNext ? ' is-next' : '') + '">' +
+          '<span class="mj-name">' + esc(rowName(k, now)) + '</span>' +
+          '<strong class="mj-time"><span>' + esc(ft.text) + '</span>' + (ft.suf ? '<small>' + esc(ft.suf) + '</small>' : '') + '</strong>' +
+          (iq > 0 ? '<span class="mj-iq">' + esc((S.lang === 'ar' ? 'الإقامة +' : 'Iqama +') + N(iq)) + '</span>' : '<span class="mj-iq">&nbsp;</span>') +
+          '</div>';
+      }).join('');
+      if (grid._html !== mjHtml) { grid._html = mjHtml; grid.innerHTML = mjHtml; }
+    }
+  }
+  function pickRepeat() {
+    const cur = (M.st && M.st.repeatMode) || 'off';
+    const items = [
+      ['off', 'إيقاف', 'تلاوة متصلة'],
+      ['ayah3', 'تكرار الآية ٣×', 'كل آية ثلاث مرات'],
+      ['ayahInf', 'تكرار مستمر', 'الآية نفسها حتى الإيقاف'],
+      ['page', 'تكرار الصفحة', 'إعادة الصفحتين'],
+      ['range5', T('hifzRangeBtn') || 'تكرار نطاق (٥ آيات)', 'يبدأ من الآية الحالية ويكرر ٥ آيات للحفظ'],
+      ['hifzHide', M.hifzHidden ? (T('hifzShowText') || 'إظهار النص') : (T('hifzHideText') || 'إخفاء النص للاختبار'), 'اختبر حفظك ثم اضغط OK للإظهار'],
+      ['juzAmma', 'مراجعة جزء عمّ', 'الانتقال مباشرة إلى سورة النبأ (ص ٥٨٢)']
+    ].map((r) => ({ label: r[1], sub: r[2], value: r[0], selected: r[0] === cur || (r[0] === 'range5' && cur === 'range') }));
+    openPicker({
+      title: T('hifzModeTitle') || 'التكرار والتحفيظ', sub: 'لمراجعة الآيات وتثبيت الحفظ', cols: 3, items,
+      onPick: (it) => {
+        if (it.value === 'range5') {
+          const rows = spreadVerses();
+          const startRef = cursorVerse() || (M.st && (M.st.playingAyah || M.st.activeAyah)) || rows[0];
+          if (startRef && ME && typeof ME.setHifzRange === 'function') {
+            const startVid = startRef.verseId || DATA.surahAyahToVerseId(startRef.surah, startRef.ayah);
+            const endRef = DATA.verseIdToSurahAyah(Math.min(6236, startVid + 4));
+            if (endRef) {
+              ME.setHifzRange(startRef, Object.assign({ verseId: Math.min(6236, startVid + 4) }, endRef));
+              toast('تكرار نطاق ٥ آيات للحفظ ✓');
+            }
+          }
+        } else if (it.value === 'hifzHide') {
+          toggleHifzHide();
+        } else if (it.value === 'juzAmma') {
+          me('goToJuz', 30);
+          toast('الجزء الثلاثون · جزء عمّ');
+        } else {
+          me('setRepeatMode', it.value);
+        }
+      }
+    });
+  }
+  function toggleHifzHide(force) {
+    M.hifzHidden = force != null ? !!force : !M.hifzHidden;
+    const bk = bookEl();
+    if (bk) bk.classList.toggle('is-hifz-hidden', M.hifzHidden);
+    const btn = $('#m-hifz-hide');
+    if (btn) {
+      btn.classList.toggle('is-on', M.hifzHidden);
+      const b = $('b', btn);
+      if (b) b.textContent = M.hifzHidden ? (T('hifzShowText') || 'إظهار النص') : (T('hifzHideText') || 'إخفاء للحفظ');
+    }
+  }
+
+  /* settings */
+  function setRow(label, hint, controls, wide, ctlId) {
+    return '<div class="set-row' + (wide ? ' wide' : '') + '"><div class="set-label">' + label + (hint ? '<small>' + hint + '</small>' : '') + '</div><div class="set-controls"' + (ctlId ? ' id="' + ctlId + '"' : '') + '>' + controls + '</div></div>';
+  }
+  function setBtn(action, arg, text, icon, on, id) {
+    return '<button class="set-btn' + (on ? ' is-on' : '') + '"' + (id ? ' id="' + id + '"' : '') + ' data-focusable data-zone="set" data-action="' + action + '" data-act="' + action + '" data-arg="' + esc(arg) + '">' + (icon ? ic(icon) : '') + '<span>' + esc(text) + '</span></button>';
+  }
+  function renderSettings() {
+    const body = $('#settings-body');
+    const prevScroll = body.scrollTop;
+    const keep = Focus.cur && body.contains(Focus.cur) ? [Focus.cur.dataset.action || Focus.cur.dataset.act, Focus.cur.dataset.arg] : null;
+    const c = city || { ar: '—', countryAr: '', method: 'EGYPTIAN', madhab: 'shafi' };
+    const mr = reciterById(S.mushafReciter);
+    const sleepInfo = AE && typeof AE.getSleepTimer === 'function' ? AE.getSleepTimer() : { minutes: 0, remainingSec: 0 };
+    const activeSleep = sleepInfo && sleepInfo.remainingSec > 0 ? (sleepInfo.minutes || 0) : 0;
+    const sleepBtns = [[0, 'إيقاف'], [15, N(15) + ' د'], [30, N(30) + ' د'], [60, N(60) + ' د'], [90, N(90) + ' د']]
+      .map((p) => setBtn('set-sleep', String(p[0]), p[1], null, activeSleep === p[0])).join('');
+    const powerBlBtns = [
+      ['auto', 'ذكي (' + N(0) + ' ليلاً / ' + N(10) + ' نهاراً)', PW.nightBacklight === 'auto'],
+      ['0', N(0) + '٪ (أقصى توفير)', PW.nightBacklight === 0],
+      ['5', N(5) + '٪', PW.nightBacklight === 5],
+      ['10', N(10) + '٪', PW.nightBacklight === 10]
+    ].map((p) => setBtn('setPowerBl', p[0], p[1], null, p[2])).join('');
+    const powerIdleBtns = [
+      ['off', 'إيقاف', PW.idleAction === 'off'],
+      ['screen_off', 'سوداء وصوت فقط', PW.idleAction === 'screen_off'],
+      ['standby', 'Standby (< ' + N(1) + ' واط)', PW.idleAction === 'standby']
+    ].map((p) => setBtn('setPowerIdle', p[0], p[1], null, p[2])).join('');
+    const powerIdleMinRow = PW.idleAction !== 'off'
+      ? setRow('مدة الخمول قبل الإطفاء', '', [15, 30, 60].map((m) => setBtn('setPowerIdleMin', String(m), N(m) + ' د', null, PW.idleMinutes === m)).join(''), false, 'set-power-idle-min')
+      : '';
+    const nextWakeStr = PW.prayerWake ? formatNextWake(PW.nextWake) : '';
+    const wakeHint = PW.prayerWake
+      ? ('يصحو تلقائياً قبل كل صلاة ثم Standby' + (nextWakeStr ? ' · الصحوة القادمة: ' + nextWakeStr : ''))
+      : 'يصحو التلفاز تلقائياً قبل كل صلاة ثم يعود إلى Standby لتوفير الطاقة';
+    const powerWakeRows =
+      setRow('نمط نوافذ الصلاة (توفير < ' + N(5) + ' واط)', wakeHint, setBtn('setPowerWake', '', PW.prayerWake ? 'مفعّل · صحوة تلقائية قبل الصلاة' : 'متوقف', 'power', PW.prayerWake), true, 'set-power-wake') +
+      (PW.prayerWake
+        ? (setRow('الصحوة قبل الأذان بـ', '', [10, 15, 20].map((m) => setBtn('setPowerBefore', String(m), N(m) + ' د', null, PW.wakeBeforeMin === m)).join(''), false, 'set-power-before') +
+           setRow('البقاء مضاءً بعد الصحوة', '', [20, 30, 45].map((m) => setBtn('setPowerStay', String(m), N(m) + ' د', null, PW.stayAfterMin === m)).join(''), false, 'set-power-stay'))
+        : '');
+    const names = ['الفجر', 'الشروق', 'الظهر', 'العصر', 'المغرب', 'العشاء'];
+    const adj = '<div class="adj-grid" style="width:100%">' + names.map((n, i) =>
+      '<div class="adj"><span>' + n + '</span><div class="adj-ctl">' +
+      '<button class="step-btn" data-focusable data-zone="set" data-action="setAdj" data-arg="' + i + ':1">+</button>' +
+      '<span class="adj-val' + (S.adjust[i] ? ' nz' : '') + '" data-adj="' + i + '">' + N((S.adjust[i] > 0 ? '+' : '') + S.adjust[i]) + '</span>' +
+      '<button class="step-btn" data-focusable data-zone="set" data-action="setAdj" data-arg="' + i + ':-1">−</button></div></div>').join('') + '</div>';
+    const langBtns = ((I18N && I18N.LANGS) ? I18N.LANGS : [{ code: 'ar', name: 'العربية' }]).map((l) =>
+      setBtn('setLang', l.code, l.name, null, S.lang === l.code)
+    ).join('');
+    const themeBtns = THEMES.map((t) =>
+      '<button class="set-btn theme-btn' + (S.theme === t.id ? ' is-on' : '') + '" data-focusable data-zone="set" data-action="setTheme" data-act="setTheme" data-arg="' + esc(t.id) + '">' +
+      '<span class="th-swatch" style="--th-bg:' + t.bg + ';--th-ring:' + t.ring + ';--th-acc:' + t.acc + '"></span><span>' + esc(t.label) + '</span></button>'
+    ).join('');
+    const enabledCount = Array.isArray(S.books) ? S.books.length : ALL_BOOK_IDS.length;
+    const studioUrl = CUSTOM_INFO.customizeUrl || ((window.TvBridge && window.TvBridge.companionBaseUrl) ? window.TvBridge.companionBaseUrl + '/customize' : 'http://<TV-IP>:8085/customize');
+    const qrTarget = studioUrl + (CUSTOM_INFO.pin ? ('#pin=' + encodeURIComponent(CUSTOM_INFO.pin)) : '');
+    let qrSvg = '';
+    if (window.QrSvg && /^https?:\/\//i.test(studioUrl)) {
+      if (renderSettings._qrKey !== qrTarget) {
+        renderSettings._qrVal = window.QrSvg.toSvg(qrTarget);
+        renderSettings._qrKey = qrTarget;
+      }
+      qrSvg = renderSettings._qrVal;
+    }
+    const studioHtml = '<div class="studio-box">' +
+      (qrSvg ? '<div class="studio-qr" aria-label="QR Code">' + qrSvg + '</div>' : '') +
+      '<div class="studio-info">' +
+      (CUSTOM_INFO.roomName ? '<span class="studio-room">' + esc(CUSTOM_INFO.roomName) + '</span>' : '') +
+      '<span class="studio-url">' + esc(studioUrl) + '</span>' +
+      (CUSTOM_INFO.pin ? '<span class="studio-pin">رمز الاقتران: ' + esc(CUSTOM_INFO.pin) + '</span>' : '') +
+      '</div></div>';
+    const iqPrayers = [['fajr', 'الفجر'], ['dhuhr', 'الظهر'], ['asr', 'العصر'], ['maghrib', 'المغرب'], ['isha', 'العشاء']];
+    const iqamaHtml = '<div class="iqama-grid" style="width:100%">' + iqPrayers.map(([k, nm]) =>
+      '<div class="adj' + (iqamaOf(k) === 0 ? ' is-off' : '') + '"><span>' + nm + '</span><div class="adj-ctl">' +
+      '<button class="step-btn" data-focusable data-zone="set" data-action="setIqama" data-arg="' + k + ':5">+</button>' +
+      '<span class="adj-val' + (iqamaOf(k) ? ' nz' : '') + '">' + N(iqamaOf(k)) + '</span>' +
+      '<button class="step-btn" data-focusable data-zone="set" data-action="setIqama" data-arg="' + k + ':-5">−</button></div></div>'
+    ).join('') + '</div>';
+    const muezzins = [['makkah', 'مكة'], ['madinah', 'المدينة'], ['egypt', 'مصر'], ['aqsa', 'الأقصى']];
+    const adhanControls =
+      setBtn('toggleAdhan', '', S.adhan.enabled ? 'مفعّل ✓' : 'متوقف', 'headphones', S.adhan.enabled) +
+      muezzins.map(([id, nm]) => setBtn('setAdhanMuezzin', id, nm, null, S.adhan.muezzin === id)).join('') +
+      setBtn('testAdhan', '', 'تجربة الأذان', 'play') +
+      setBtn('playEidTakbeerat', '', 'تكبيرات العيد', 'sparkles');
+    const offPct = clamp((OFFLINE.cachedPages || 0) / (OFFLINE.totalPages || 604), 0, 1);
+    const offlineHtml =
+      '<div class="offline-box' + (OFFLINE.running ? ' is-busy' : (OFFLINE.cachedPages >= OFFLINE.totalPages ? ' is-done' : '')) + '" id="offline-box" style="--p:' + offPct.toFixed(4) + '">' +
+        '<div class="offline-meta"><span class="offline-count"><b id="offline-count-b">' + N(OFFLINE.cachedPages || 0) + '</b><small>/ ' + N(OFFLINE.totalPages || 604) + ' صفحة</small></span><span class="offline-pct" id="offline-pct">' + N(OFFLINE.percent || 0) + '٪</span></div>' +
+        '<div class="offline-bar"><span class="offline-fill"></span></div>' +
+        '<div class="offline-foot"><small class="offline-note" id="offline-note">' + (OFFLINE.running ? 'جارٍ التحميل بالخلفية…' : ('المساحة الحرة: ' + N(OFFLINE.freeMB || 0) + ' MB · الكاش: ' + N(OFFLINE.cacheMB || 0) + ' MB')) + '</small>' +
+        '<div class="offline-actions">' +
+          '<button class="set-btn offline-dl" data-focusable data-zone="set" data-action="offlineDownload"><i data-icon="mushaf"></i><span>تحميل المصحف كاملًا (أوفلاين)</span></button>' +
+          '<button class="set-btn offline-cancel" data-focusable data-zone="set" data-action="offlineCancel"><i data-icon="stop"></i><span>إيقاف التحميل</span></button>' +
+        '</div></div></div>';
+    const uiModeBtns =
+      setBtn('setUiMode', 'simple', T('uiSimple') || 'الوضع البسيط (للعائلة وكبار السن)', 'home', S.uiMode === 'simple') +
+      setBtn('setUiMode', 'advanced', T('uiAdvanced') || 'الوضع المتقدم (كامل الخيارات)', 'sliders', S.uiMode === 'advanced');
+    const largePrintBtns =
+      setBtn('toggleLargePrint', '', S.largePrint ? (T('largePrintOn') || 'مفعّل · خط كبير') : (T('largePrintOff') || 'عادي'), 'sparkles', S.largePrint) +
+      setBtn('openMasjid', '', T('masjidMode') || 'وضع شاشة المسجد', 'mosque') +
+      setBtn('openKhatmah', '', T('khatmahTitle') || 'متابع الختمة العائلي', 'book');
+    const isStandalone = hasBridge('isStandaloneMode') && window.TvBridge.isStandaloneMode();
+    const safeControls =
+      setBtn('toggleSafeMode', '', S.safeMode ? 'مفعّل · محمي برمز PIN ✓' : 'متوقف · تفعيل قفل الأطفال', 'power', S.safeMode) +
+      (S.safeMode ? setBtn('changeSafePin', '', 'تغيير رمز PIN', 'sliders') : '');
+    if (S.uiMode === 'simple') {
+      body.innerHTML = '<div class="set-grid">' +
+        setRow(T('uiModeLabel') || 'مستوى الواجهة (بسيط / متقدم)', T('uiSimpleDesc') || 'الوضع البسيط يخفي الإعدادات المعقدة لراحة كبار السن والعائلة', uiModeBtns, true, 'set-uimode') +
+        setRow(T('largePrintLabel') || 'الخط الكبير وشاشة المسجد والختمة', T('largePrintSub') || 'تكبير الخط لكبار السن أو فتح شاشة المسجد أو متابع الختمة', largePrintBtns, true, 'set-accessibility') +
+        setRow(T('langLabel') || 'اللغة · Language (10)', '', langBtns, true, 'set-lang') +
+        setRow(T('themeLabel') || 'المظهر والألوان (5 ثيمات)', '', themeBtns, true, 'set-theme') +
+        setRow(T('cityLabel') || 'المدينة', '', setBtn('setCity', '', c.ar + ' · ' + c.countryAr, 'pin'), true) +
+        setRow(T('adhanLabel') || 'صوت الأذان وتكبيرات العيد', '', adhanControls, true, 'set-adhan') +
+        setRow(T('safeModeLabel') || 'حماية الأطفال (Safe Mode)', '', safeControls, true, 'set-safe') +
+        setRow((T('openWizardBtn') || 'معالج الإعداد السريع') + ' · v3.5', '', setBtn('openWizard', '', T('openWizardBtn') || 'معالج الإعداد السريع', 'sparkles'), true) +
+        '</div>';
+    } else {
+      body.innerHTML = '<div class="set-grid">' +
+        setRow(T('uiModeLabel') || 'مستوى الواجهة (بسيط / متقدم)', T('uiAdvancedDesc') || 'بدّل إلى الوضع البسيط لواجهة هادئة خالية من التعقيد', uiModeBtns, true, 'set-uimode') +
+        setRow(T('largePrintLabel') || 'الخط الكبير وشاشة المسجد والختمة', T('largePrintSub') || 'تكبير الخط لكبار السن أو فتح شاشة المسجد أو متابع الختمة', largePrintBtns, true, 'set-accessibility') +
+        setRow(T('themeLabel') || 'المظهر والألوان (5 ثيمات)', T('themeHint') || 'يُطبَّق فورًا على كل شاشات البرنامج', themeBtns, true, 'set-theme') +
+        setRow(T('langLabel') || 'اللغة · Language (10)', T('langHint') || '10 لغات عالمية مع ترجمة معاني القرآن وعكس الاتجاه تلقائيًا', langBtns, true, 'set-lang') +
+        setRow(T('booksLabel') || 'مصادر كتب الواجهة الرئيسية', 'اختر الكتب الشرعية المعروضة في البطاقة الرئيسية (' + N(LIB && LIB.ENTRIES ? LIB.ENTRIES.length : 366) + ' بطاقة)', setBtn('openBooks', '', N(enabledCount) + ' من ' + N(ALL_BOOK_IDS.length) + ' كتب مفعّلة', 'book'), true) +
+        (isStandalone ? '' : setRow(T('studioLabel') || 'تخصيص الشيوخ والقنوات والإذاعات من الهاتف', T('studioSub') || 'افتح هذا الرابط من جوالك على نفس الشبكة لإضافة شيوخك وقنواتك وإذاعاتك فورًا', studioHtml, true, 'set-studio')) +
+        setRow(T('adhanLabel') || 'صوت الأذان وتكبيرات العيد', T('adhanHint') || 'يُحفظ محليًا على التلفاز ليعمل حتى بدون إنترنت (مع أذان خاص للفجر)', adhanControls, true, 'set-adhan') +
+        setRow(T('safeModeLabel') || 'حماية الأطفال (Safe Mode)', T('safeModeHint') || 'يطلب رمز PIN (4 أرقام) قبل فتح يوتيوب أو التطبيقات الخارجية أو الإعدادات', safeControls, true, 'set-safe') +
+        (isStandalone ? '' : setRow(T('offlineMushafLabel') || 'المصحف الأوفلاين الكامل (604 صفحات)', T('offlineMushafHint') || 'يُحفظ بشكل دائم في ذاكرة التلفاز ولا يُمسح عند إطفاء الكهرباء', offlineHtml, true, 'set-offline')) +
+        setRow(T('iqamaLabel') || 'دقائق الإقامة بعد الأذان', T('iqamaHint') || 'اضبط مدة الانتظار بين الأذان والإقامة لكل صلاة (بالدقائق)', iqamaHtml, true, 'set-iqama') +
+        setRow(T('cityLabel') || 'المدينة', 'تحدد مواقيت الصلاة والطقس', setBtn('setCity', '', c.ar + ' · ' + c.countryAr, 'pin')) +
+        setRow(T('methodLabel') || 'طريقة الحساب', '', setBtn('setMethod', '', S.method ? (METHOD_AR[S.method] || S.method) : 'تلقائي · ' + (METHOD_AR[c.method] || c.method), 'layers')) +
+        setRow(T('madhabLabel') || 'مذهب صلاة العصر', '', setBtn('setMadhab', '', 'تلقائي', null, !S.madhab) + setBtn('setMadhab', 'shafi', 'الجمهور', null, S.madhab === 'shafi') + setBtn('setMadhab', 'hanafi', 'الحنفي', null, S.madhab === 'hanafi')) +
+        setRow(T('hijriLabel') || 'تعديل التاريخ الهجري', 'بالأيام', setBtn('setHijri', '-1', '− يوم', null) + '<span class="adj-val' + (S.hijriAdjust ? ' nz' : '') + '" id="set-hijri-val">' + N((S.hijriAdjust > 0 ? '+' : '') + S.hijriAdjust) + '</span>' + setBtn('setHijri', '1', '+ يوم', null)) +
+        setRow(T('prayerAdjLabel') || 'تعديل مواقيت الصلاة', 'بالدقائق لمطابقة توقيت مسجدك', adj, true) +
+        setRow(T('sleepTimerLabel') || 'مؤقت النوم', T('sleepTimerSub') || 'إيقاف الصوت وإطفاء الشاشة تلقائياً', sleepBtns, false, 'set-sleep') +
+        setRow(T('autoContinueLabel') || 'الانتقال التلقائي للسورة التالية', T('autoContinueSub') || 'متابعة التلاوة عند انتهاء السورة', setBtn('set-autocont', '', S.autoContinue ? 'مفعّل · تلاوة متواصلة' : 'متوقف · سورة واحدة', 'repeat', S.autoContinue, 'set-autocont')) +
+        (isStandalone ? '' : (
+          setRow(T('nightBacklightLabel') || 'إضاءة الوضع الليلي', 'يُخفض إضاءة الـ LED تلقائياً ويوفر حتى ' + N(70) + '٪ من الطاقة', powerBlBtns, true, 'set-power-bl') +
+          setRow('إطفاء تلقائي بعد خمول الوضع الليلي', 'عند عدم تشغيل صوت في الوضع الليلي', powerIdleBtns, PW.idleAction === 'off', 'set-power-idle') +
+          powerIdleMinRow +
+          powerWakeRows
+        )) +
+        setRow(T('clockFormat') || 'صيغة الوقت', '', setBtn('setClock', '12', '١٢ ساعة (ص/م)', null, !S.clock24) + setBtn('setClock', '24', '٢٤ ساعة', null, S.clock24)) +
+        setRow(T('digitsLabel') || 'الأرقام', '', setBtn('setDigits', 'ar', '١٢٣ عربية', null, S.digits !== 'latn') + setBtn('setDigits', 'latn', '123 لاتينية', null, S.digits === 'latn')) +
+        setRow(T('mushafReciterLabel') || 'قارئ المصحف الافتراضي', '', setBtn('setMushafReciter', '', mr ? mr.name : 'حسب المصحف', 'mic')) +
+        setRow((isStandalone ? (T('standaloneBadge') || 'النسخة المستقلة') : 'التلفاز') + ' · v3.5.0', '', setBtn('openWizard', '', T('openWizardBtn') || 'معالج الإعداد السريع', 'sparkles') + (isStandalone ? '' : setBtn('lgHome', '', T('lgHome') || 'واجهة LG الرئيسية', 'tv')) + setBtn('refreshAll', '', T('refreshData') || 'تحديث البيانات', 'refresh')) +
+        '</div>';
+    }
+    body.scrollTop = prevScroll;
+    if (keep) {
+      const again = $$('[data-focusable]', body).find((el) => (el.dataset.action || el.dataset.act) === keep[0] && (el.dataset.arg || '') === (keep[1] || ''));
+      if (again) setFocus(again, { noScroll: true });
+    }
+  }
+  function openSettings() {
+    guardSafeMode(() => {
+      renderSettings();
+      openModal($('#settings-modal'));
+      syncPowerConfig();
+      syncCustomFromCompanion();
+      syncOfflineStatus();
+    }, 'فتح الإعدادات');
+  }
+  function applySettings(opts) {
+    opts = opts || {};
+    saveSettings();
+    if (opts.reciterOnly) {
+      if (topModal() === $('#settings-modal')) renderSettings();
+      return;
+    }
+    if (opts.adjIdx != null) {
+      dayCache = { key: null };
+      invalidatePrayerCache();
+      lastTickMinute = null;
+      lastPrayerSig = '';
+      lastLabelKey = ''; lastCountText = ''; lastProgressPct = ''; lastIsNow = null; lastIsSoon = null; lastSoonKey = '';
+      const v = S.adjust[opts.adjIdx];
+      const sp = $('#settings-body .adj-val[data-adj="' + opts.adjIdx + '"]');
+      if (sp) { sp.textContent = N((v > 0 ? '+' : '') + v); sp.classList.toggle('nz', !!v); }
+      scheduleTick();
+      pushPrayerScheduleToCompanion();
+      return;
+    }
+    if (opts.hijriOnly) {
+      lastTickMinute = null;
+      const v = S.hijriAdjust;
+      const sp = $('#set-hijri-val');
+      if (sp) { sp.textContent = N((v > 0 ? '+' : '') + v); sp.classList.toggle('nz', !!v); }
+      scheduleTick();
+      return;
+    }
+    const prevCityId = city && city.id;
+    initLocation();
+    lastTickMinute = null;
+    lastClockMin = null; lastSecText = '';
+    lastPrayerSig = '';
+    lastLabelKey = ''; lastCountText = ''; lastProgressPct = ''; lastIsNow = null; lastIsSoon = null; lastSoonKey = '';
+    if (opts.digitsChanged) buildDial();
+    scheduleTick();
+    if (opts.cityChanged || opts.prayerOnly || (city && city.id !== prevCityId)) pushPrayerScheduleToCompanion();
+    if (opts.cityChanged || (city && city.id !== prevCityId)) refreshWeather();
+    if (topModal() === $('#settings-modal')) renderSettings();
+    if (opts.digitsChanged) {
+      fillCard();
+      if (AU.built && AU.tab === 'adhkar') renderAdhkar();
+      if (CH.at) { renderFav(); renderSatPage(); }
+      if (M.st) renderMushaf(M.st);
+      refreshQuickLaunch();
+    }
+  }
+  function pickCity() {
+    const rtl = isRtlLang();
+    const pickCountryFromList = (list, title) => {
+      const seen = new Map();
+      list.forEach((c) => {
+        if (!seen.has(c.countryAr)) seen.set(c.countryAr, { ar: c.countryAr, en: c.countryEn || c.countryAr, count: 0 });
+        seen.get(c.countryAr).count++;
+      });
+      const countries = Array.from(seen.values());
+      openPicker({
+        title: title || T('pickCountryTitle') || 'اختر الدولة', sub: T('pickCityTitle') || 'ثم اختر المدينة', cols: 4,
+        items: countries.map((co) => ({
+          label: rtl ? co.ar : co.en,
+          sub: N(co.count) + (rtl ? ' مدينة' : ' cities'),
+          value: co.ar,
+          selected: city && city.countryAr === co.ar,
+          drill: true
+        })),
+        onPick: (it) => openPicker({
+          title: it.label, sub: T('pickCityTitle') || 'اختر المدينة', cols: 4,
+          items: list.filter((c) => c.countryAr === it.value).map((c) => ({
+            label: rtl ? c.ar : (c.en || c.ar),
+            sub: rtl ? (c.en || '') : c.ar,
+            value: c.id,
+            selected: city && city.id === c.id
+          })),
+          onPick: (ct) => {
+            S.cityId = ct.value; S.customLoc = null; S.method = ''; S.madhab = '';
+            applySettings({ cityChanged: true });
+            if (topModal() === $('#wizard-modal')) renderWizard();
+            toast(ct.label + ' ✓');
+          }
+        })
+      });
+    };
+    if (Array.isArray(P.REGIONS) && P.REGIONS.length) {
+      openPicker({
+        title: T('pickRegionTitle') || 'اختر المنطقة', sub: T('pickCountryTitle') || 'ثم الدولة والمدينة', cols: 3,
+        items: P.REGIONS.map((reg) => {
+          const list = P.CITIES.filter((c) => reg.countries.indexOf(c.countryAr) >= 0 || reg.countries.indexOf(c.countryEn) >= 0);
+          return {
+            label: rtl ? reg.ar : (reg.en || reg.ar),
+            sub: N(list.length) + (rtl ? ' مدينة' : ' cities'),
+            value: reg.id,
+            selected: city && list.some((c) => c.id === city.id),
+            drill: true
+          };
+        }),
+        onPick: (rIt) => {
+          const reg = P.REGIONS.find((r) => r.id === rIt.value);
+          const list = reg ? P.CITIES.filter((c) => reg.countries.indexOf(c.countryAr) >= 0 || reg.countries.indexOf(c.countryEn) >= 0) : P.CITIES;
+          pickCountryFromList(list, rIt.label);
+        }
+      });
+    } else {
+      pickCountryFromList(P.CITIES);
+    }
+  }
+  function pickMethod() {
+    openPicker({
+      title: 'طريقة حساب المواقيت', sub: '', cols: 3,
+      items: [{ label: 'تلقائي حسب المدينة', sub: METHOD_AR[city.method] || city.method, value: '', selected: !S.method }]
+        .concat(P.METHODS.map((m) => ({ label: METHOD_AR[m] || m, sub: m.replace(/_/g, ' ').toLowerCase(), value: m, selected: S.method === m }))),
+      onPick: (it) => { S.method = it.value; applySettings({ prayerOnly: true }); }
+    });
+  }
+
+  /* ══════════════════════════════════════════════════════════ actions */
+  const ACTIONS = {
+    room: (name, el) => showRoom(name, { fromDock: !!(el && el.dataset.zone === 'dock') }),
+    openLiveTv: () => {
+      guardSafeMode(() => {
+        toast('فتح البث التلفزيوني المباشر…');
+        bridge('getCatalogue').then((res) => {
+          const inputs = (res && Array.isArray(res.inputs)) ? res.inputs : [];
+          const tuner = inputs.find((i) => i && (i.tuner || i.id === 'com.webos.app.livetv' || i.id === 'tv'));
+          if (tuner) return bridge('openInput', tuner.id);
+          return bridge('openApp', 'com.webos.app.livetv');
+        }).then((ok) => { if (!ok) toast('تعذّر فتح البث المباشر'); });
+      }, 'فتح البث التلفزيوني');
+    },
+    nightDim: () => (ND.open ? closeNightDim() : openNightDim()),
+    nightDimExit: () => closeNightDim(),
+    ndPrev: () => transport('prev'),
+    ndNext: () => transport('next'),
+    ndToggle: () => transport('toggle'),
+    ndStop: () => transport('stop'),
+    ndQuick: (arg) => handleNdQuick(arg),
+    'nd-sleep': () => cycleNdSleep(),
+    ndSleep: () => cycleNdSleep(),
+    'set-sleep': (arg) => setSleepTimer(arg),
+    setSleep: (arg) => setSleepTimer(arg),
+    'set-autocont': (arg, el) => toggleAutoCont(el),
+    setAutocont: (arg, el) => toggleAutoCont(el),
+    'pb-dismiss': () => dismissPrayerBanner(),
+    pbDismiss: () => dismissPrayerBanner(),
+    screenOff: () => goScreenOff(),
+    settings: () => openSettings(),
+    openWizard: () => openWizard(),
+    wizStep: (d) => stepWizard(d),
+    wizSkip: () => { S.wizardDone = true; S.wizardPending = false; saveSettings(); closeModal(); },
+    setUiMode: (mode) => {
+      const targetMode = mode === 'simple' ? 'simple' : 'advanced';
+      const apply = () => {
+        S.uiMode = targetMode;
+        applyUiMode(targetMode);
+        saveSettings();
+        if (topModal() === $('#settings-modal')) renderSettings();
+        if (topModal() === $('#wizard-modal')) renderWizard();
+        toast(targetMode === 'simple' ? 'تم التبديل إلى الوضع البسيط ✓' : 'تم التبديل إلى الوضع المتقدم ✓');
+      };
+      if (targetMode === 'advanced' && S.safeMode && topModal() !== $('#wizard-modal')) {
+        guardSafeMode(apply, 'التبديل إلى الوضع المتقدم');
+      } else {
+        apply();
+      }
+    },
+    wizLang: (code) => {
+      S.lang = code;
+      applyLang(code);
+      applySettings({ digitsChanged: true });
+      renderWizard();
+    },
+    wizTz: (hr) => {
+      S.tzAdjustHr = clamp(parseInt(hr, 10) || 0, -1, 1);
+      applySettings({ formatChanged: true });
+      renderWizard();
+    },
+    wizHijri: (d) => {
+      S.hijriAdjust = clamp(parseInt(d, 10) || 0, -2, 2);
+      applySettings({ hijriOnly: true });
+      renderWizard();
+    },
+    mHifzHide: () => toggleHifzHide(),
+    setLang: (code) => {
+      S.lang = code;
+      applyLang(code);
+      setTafsirTab(code && code !== 'ar' ? 'tr' : 'ar');
+      updateKhatmahBadge();
+      applySettings({ digitsChanged: true });
+      toast(T('langChangedToast') || 'تم تغيير اللغة ✓');
+    },
+    setIqama: (arg) => {
+      const p = arg.split(':');
+      const k = p[0], d = parseInt(p[1], 10) || 0;
+      if (!S.iqama) S.iqama = Object.assign({}, DEFAULT_IQAMA);
+      S.iqama[k] = clamp((S.iqama[k] | 0) + d, 0, 45);
+      applySettings({ prayerOnly: true });
+    },
+    toggleAdhan: () => {
+      S.adhan.enabled = !S.adhan.enabled;
+      saveSettings();
+      if (S.adhan.enabled) bridge('prefetchAdhan', [S.adhan.muezzin, 'fajr', 'eid']);
+      if (topModal() === $('#settings-modal')) renderSettings();
+      toast(S.adhan.enabled ? 'تم تفعيل صوت الأذان التلقائي (وحفظه أوفلاين) ✓' : 'تم إيقاف صوت الأذان التلقائي');
+    },
+    setAdhanMuezzin: (id) => {
+      S.adhan.muezzin = id;
+      saveSettings();
+      bridge('prefetchAdhan', [id, 'fajr']);
+      if (topModal() === $('#settings-modal')) renderSettings();
+      toast('تم اختيار المؤذن وحفظ الأذان محليًا ✓');
+    },
+    testAdhan: () => playAdhanAudio(S.adhan.muezzin || 'makkah', 'تجربة صوت الأذان…'),
+    playEidTakbeerat: () => playAdhanAudio('eid', 'تكبيرات العيد من المسجد الحرام…'),
+    toggleSafeMode: () => {
+      if (S.safeMode) {
+        S.safeMode = false;
+        saveSettings();
+        updateSafeBadge();
+        if (topModal() === $('#settings-modal')) renderSettings();
+        toast('تم إيقاف حماية الأطفال');
+      } else {
+        openPinModal('set', 'اختر رمزًا من 4 أرقام لتفعيل حماية الأطفال');
+      }
+    },
+    changeSafePin: () => openPinModal('set', 'أدخل الرمز الجديد (4 أرقام)'),
+    pinKey: (arg) => handlePinKey(arg),
+    offlineDownload: () => {
+      toast('بدأ تحميل المصحف كاملًا (604 صفحات) بالخلفية…');
+      bridge('startOfflineMushafDownload').then((r) => {
+        if (r && r.ok) { Object.assign(OFFLINE, r); updateOfflineBoxUi(); }
+      });
+    },
+    offlineCancel: () => {
+      bridge('cancelOfflineMushafDownload').then((r) => {
+        if (r && r.ok) { Object.assign(OFFLINE, r); updateOfflineBoxUi(); toast('تم إيقاف التحميل'); }
+      });
+    },
+    openBooks: () => openBooksModal(),
+    toggleBook: (id) => toggleBook(id),
+    setTheme: (id) => {
+      if (!VALID_THEMES.has(id)) return;
+      S.theme = id;
+      applyTheme(id);
+      saveSettings();
+      const t = THEMES.find((x) => x.id === id);
+      if (topModal() === $('#settings-modal')) renderSettings();
+      if (topModal() === $('#wizard-modal')) renderWizard();
+      if (activeRoom === 'home') fitCard();
+      toast('تم التبديل إلى ثيم: ' + (t ? t.label : id));
+    },
+    closeModal: () => closeModal(),
+    cardPrev: () => cycleCard(-1),
+    cardNext: () => cycleCard(1),
+    npToggle: () => npToggle(),
+    npStop: () => npStop(),
+    npOpen: () => { const st = audioState(); showRoom(st && st.mode === 'mushaf' ? 'mushaf' : 'audio'); },
+
+    bookOk: () => (M.hifzHidden ? toggleHifzHide(false) : (M.cursor >= 0 ? playCursor() : mPlay())),
+    'm-cursor': () => { const b = bookEl(); if (b) setFocus(b, { noScroll: true }); enterCursor(); },
+    mCursor: () => { const b = bookEl(); if (b) setFocus(b, { noScroll: true }); enterCursor(); },
+    'm-return-recite': () => me('returnToRecitation'),
+    mReturnRecite: () => me('returnToRecitation'),
+    mNext: () => me('nextSpread'),
+    mPrev: () => me('prevSpread'),
+    mPlay: () => mPlay(),
+    mPrevAyah: () => me('prevAyah'),
+    mNextAyah: () => me('nextAyah'),
+    mNight: () => me('cycleTheme'),
+    mTafsir: () => toggleTafsir(),
+    pickSurah: () => pickSurah(),
+    pickJuz: () => pickJuz(),
+    pickReciter: () => pickReciter(),
+    pickRepeat: () => pickRepeat(),
+
+    ytFilter: (id) => loadYt(id),
+    ytOpen: (id) => openVideo(id),
+
+    audioTab: (tab) => {
+      AU.tab = tab;
+      $$('#audio-tabs .seg-btn').forEach((b) => b.classList.toggle('is-on', b.dataset.arg === tab));
+      $('#audio-listen').hidden = tab !== 'listen';
+      $('#audio-adhkar').hidden = tab !== 'adhkar';
+      if (tab === 'adhkar') {
+        syncAutoAdhkarGroup();
+        renderAdhkar();
+      }
+    },
+    playRadio: (i) => { const r = DATA.radios[+i]; if (r) { ae('playRadio', r); toast('إذاعة ' + r.name); } },
+    audioPickReciter: () => openPicker({
+      title: 'اختر القارئ', sub: 'للتلاوات الكاملة', cols: 3, items: reciterItems(AU.reciterId),
+      onPick: (it) => { AU.reciterId = it.value; S.audioReciter = it.value; saveSettings(); renderPlayer(); }
+    }),
+    audioPickSurah: () => openPicker({
+      title: 'اختر السورة', sub: 'تُشغَّل كاملة بصوت القارئ', cols: 5, items: surahItems(AU.surah),
+      onPick: (it) => { AU.surah = it.value; renderPlayer(); }
+    }),
+    audioPlaySurah: () => playSurah(),
+    audioQuick: (n, el) => { AU.surah = +n; renderPlayer(); if (el && Focus.cur !== el) setFocus(el, { noScroll: true }); playSurah(); },
+    adhkarGroup: (id) => { AU.manualGroup = true; AU.group = id; renderAdhkar(); },
+    adhkarReset: () => { AU.counts[AU.group] = {}; saveAdhkarCounts(); renderAdhkar(); toast('أُعيد العدّ'); },
+    dhikrTap: (i, el) => dhikrTap(i, el),
+    hadithPin: (id) => hadithPin(id),
+    'dk-focus-open': () => openDhikrFocus(),
+    dkFocusOpen: () => openDhikrFocus(),
+    'df-tap': () => dhikrFocusTap(),
+    dfTap: () => dhikrFocusTap(),
+    'df-prev': () => dhikrFocusStep(-1),
+    dfPrev: () => dhikrFocusStep(-1),
+    'df-next': () => dhikrFocusStep(1),
+    dfNext: () => dhikrFocusStep(1),
+    'df-close': () => closeDhikrFocus(),
+    dfClose: () => closeDhikrFocus(),
+
+    openFav: (i) => openFav(i),
+    openTile: (i) => openTile(i),
+    openSat: (id) => openSat(id),
+    satFilter: (f) => { CH.filter = f; CH.page = 0; renderSatFilter(); setFocus($('#sat-filter [data-arg="' + f + '"]'), { noScroll: true }); renderSatPage(); },
+    satPage: (d) => { CH.page += +d; renderSatPage(); },
+
+    pickerPick: (i) => pickerPick(i),
+
+    setCity: () => (P ? pickCity() : toast('بيانات المدن غير متاحة')),
+    setMethod: () => (P ? pickMethod() : null),
+    setMadhab: (v) => { S.madhab = v || ''; applySettings({ prayerOnly: true }); },
+    setAdj: (arg) => { const p = arg.split(':'); const i = +p[0]; S.adjust[i] = clamp((S.adjust[i] | 0) + (+p[1]), -30, 30); applySettings({ adjIdx: i }); },
+    setHijri: (d) => { S.hijriAdjust = clamp((S.hijriAdjust | 0) + (+d), -2, 2); applySettings({ hijriOnly: true }); },
+    setClock: (v) => { S.clock24 = v === '24'; applySettings({ formatChanged: true }); },
+    setDigits: (v) => { S.digits = v; applySettings({ digitsChanged: true }); },
+    openKahf: () => { closeAllModals(); showRoom('mushaf'); setTimeout(() => me('goToSurah', 18), 80); toast(T('kahfReminder') || 'سورة الكهف · الجمعة'); },
+    openKhatmah: () => openKhatmah(),
+    khToggle: (arg) => {
+      const n = clamp(parseInt(arg, 10) || 0, 1, 30);
+      if (!S.khatmah) S.khatmah = { doneJuz: [], lastPage: 1 };
+      const idx = S.khatmah.doneJuz.indexOf(n);
+      if (idx >= 0) S.khatmah.doneJuz.splice(idx, 1);
+      else S.khatmah.doneJuz.push(n);
+      S.khatmah.doneJuz.sort((a, b) => a - b);
+      saveSettings();
+      renderKhatmah();
+      setFocus($('#kh-grid [data-arg="' + n + '"]'), { noScroll: true });
+    },
+    khContinue: () => {
+      const p = (S.khatmah && S.khatmah.lastPage) || 1;
+      closeAllModals();
+      showRoom('mushaf');
+      setTimeout(() => me('goToPage', p), 80);
+    },
+    khReset: () => {
+      if (!khResetArmed) {
+        khResetArmed = true;
+        clearTimeout(khResetTimer);
+        khResetTimer = setTimeout(() => { khResetArmed = false; }, 5000);
+        toast(S.lang === 'ar' ? 'اضغط «بدء ختمة جديدة» مرة أخرى للتأكيد' : 'Press again within 5s to confirm reset');
+        return;
+      }
+      khResetArmed = false;
+      clearTimeout(khResetTimer);
+      S.khatmah = { doneJuz: [], lastPage: 1 };
+      saveSettings();
+      renderKhatmah();
+      toast(T('khatmahReset') || 'بدء ختمة جديدة ✓');
+    },
+    openMasjid: () => openMasjid(),
+    closeMasjid: () => closeMasjid(),
+    tfTab: (arg) => setTafsirTab(arg),
+    toggleLargePrint: () => {
+      S.largePrint = !S.largePrint;
+      applyLargePrint(S.largePrint);
+      saveSettings();
+      if (topModal() === $('#settings-modal')) renderSettings();
+      fitCard();
+      toast(S.largePrint ? (T('largePrintOn') || 'الخط الكبير مفعّل ✓') : (T('largePrintOff') || 'الخط العادي ✓'));
+    },
+    setMushafReciter: () => openPicker({
+      title: T('mushafReciterLabel') || 'قارئ المصحف الافتراضي', sub: '', cols: 3, items: reciterItems(S.mushafReciter, true),
+      onPick: (it) => { S.mushafReciter = it.value; if (M.inited) me('setReciter', it.value); applySettings({ reciterOnly: true }); }
+    }),
+    setPowerBl: (arg) => {
+      const val = arg === 'auto' ? 'auto' : clamp(parseInt(arg, 10) || 0, 0, 20);
+      const lbl = val === 'auto' ? 'ذكي (' + N(0) + ' ليلاً / ' + N(10) + ' نهاراً)' : N(val) + '٪';
+      updatePowerConfig({ nightBacklight: val }, 'إضاءة الوضع الليلي: ' + lbl);
+    },
+    setPowerIdle: (arg) => {
+      const val = (arg === 'screen_off' || arg === 'standby') ? arg : 'off';
+      const lbl = val === 'off' ? 'متوقف' : (val === 'screen_off' ? 'سوداء وصوت فقط' : 'Standby (< ' + N(1) + ' واط)');
+      updatePowerConfig({ idleAction: val }, 'الإطفاء التلقائي عند الخمول: ' + lbl);
+    },
+    setPowerIdleMin: (arg) => {
+      const mins = parseInt(arg, 10) || 15;
+      updatePowerConfig({ idleMinutes: mins }, 'مدة الخمول قبل الإطفاء: ' + N(mins) + ' دقيقة');
+    },
+    setPowerWake: () => {
+      const next = !PW.prayerWake;
+      updatePowerConfig({ prayerWake: next }, next ? 'تم تفعيل نمط نوافذ الصلاة (صحوة تلقائية قبل كل صلاة)' : 'تم إيقاف نمط نوافذ الصلاة');
+    },
+    setPowerBefore: (arg) => {
+      const mins = parseInt(arg, 10) || 15;
+      updatePowerConfig({ wakeBeforeMin: mins }, 'الصحوة قبل الأذان بـ ' + N(mins) + ' دقيقة');
+    },
+    setPowerStay: (arg) => {
+      const mins = parseInt(arg, 10) || 30;
+      updatePowerConfig({ stayAfterMin: mins }, 'البقاء مضاءً بعد الصحوة لمدة ' + N(mins) + ' دقيقة');
+    },
+    lgHome: () => bridge('openLgHome'),
+    refreshAll: () => { YT.cache = {}; CH.at = 0; bridge('invalidateCache'); refreshWeather(); syncPowerConfig(); pushPrayerScheduleToCompanion(); toast('جارٍ تحديث البيانات…'); }
+  };
+
+  /* ══════════════════════════════════════════════════════════ remote keys */
+  const DIRS = { 37: 'left', 38: 'up', 39: 'right', 40: 'down' };
+  function navigate(dir) {
+    const cur = Focus.cur;
+    if (DF.open && !topModal() && cur === $('#df-count-btn')) {
+      if (dir === 'left') { dhikrFocusStep(1); return; }
+      if (dir === 'right') { dhikrFocusStep(-1); return; }
+    }
+    if (!topModal() && !ND.open && !DF.open && activeRoom === 'mushaf') {
+      if (cur === bookEl()) {
+        if (M.cursor >= 0) { moveCursor(dir === 'left' || dir === 'down' ? 1 : -1); return; }
+        if (dir === 'left') { me('nextSpread'); return; }
+        if (dir === 'right') { me('prevSpread'); return; }
+        if (dir === 'down') {
+          const dk = activeDockEl();
+          if (dk && isUsable(dk)) { setFocus(dk); return; }
+        }
+        if (dir === 'up') {
+          const pb = playBtnEl();
+          if (pb && isUsable(pb)) { setFocus(pb); return; }
+        }
+      } else if (cur && cur.dataset.zone === 'dock' && dir === 'up') {
+        const bk = bookEl();
+        if (bk && isUsable(bk)) { setFocus(bk); return; }
+        const pb = playBtnEl();
+        if (pb && isUsable(pb)) { setFocus(pb); return; }
+      }
+    }
+    if (cur && cur.hasAttribute('data-scrollbox') && (dir === 'up' || dir === 'down')) {
+      const canDown = cur.scrollTop + cur.clientHeight < cur.scrollHeight - 4, canUp = cur.scrollTop > 2;
+      if (dir === 'down' && canDown) { cur.scrollTop += 170; return; }
+      if (dir === 'up' && canUp) { cur.scrollTop -= 170; return; }
+    }
+    moveFocus(dir);
+  }
+  let pointerEnabled = false, lastPtrX = -1, lastPtrY = -1, lastRepeatAt = 0;
+  const ND_IDLE_PASSTHROUGH = [461, 27, 8, 403, 404, 37, 39, 412, 413, 415, 417, 19, 10252, 179];
+  function onKey(e) {
+    let k = e.keyCode;
+    if (!e.ctrlKey && !e.altKey && !e.metaKey) {
+      // PC-preview shortcuts: R/G/Y/B = colour keys, Space = play/pause.
+      const map = { 82: 403, 71: 404, 89: 405, 66: 406, 32: 10252 };
+      if (map[k]) k = map[k];
+    }
+    if (DM.blackFallback) {
+      hideBlackFallback();
+      DM.step = 0;
+      bridge('setDisplayMode', 0);
+      bridge('reportActivity');
+      e.preventDefault();
+      return;
+    }
+    if (activeRoom === 'mushaf' && !ND.open) wakeMushafZen();
+    if (e.repeat && (k === 13 || k === 461 || k === 27 || k === 8 || (k >= 403 && k <= 406))) {
+      e.preventDefault();
+      return;
+    }
+    if (ND.open && !DF.open) {
+      const wasIdle = ND.idle || $('#night-dim-overlay').classList.contains('is-idle');
+      wakeNightDim();
+      bridge('reportActivity');
+      if (wasIdle && ND_IDLE_PASSTHROUGH.indexOf(k) < 0) { e.preventDefault(); return; }
+    }
+    let handled = true;
+    if (DIRS[k]) {
+      pointerEnabled = false;
+      const now = performance.now();
+      if (e.repeat) {
+        stage.classList.add('is-repeat');
+        if (now - lastRepeatAt < 55) { e.preventDefault(); return; }
+      }
+      lastRepeatAt = now;
+      navigate(DIRS[k]);
+    } else {
+      pointerEnabled = false;
+      switch (k) {
+        case 13:
+          if (DF.open && !topModal()) {
+            const act = Focus.cur && (Focus.cur.dataset.action || Focus.cur.dataset.act);
+            if (act === 'df-prev' || act === 'df-next' || act === 'df-close' || act === 'dfPrev' || act === 'dfNext' || act === 'dfClose') activate(Focus.cur);
+            else dhikrFocusTap();
+          } else if (activeRoom === 'mushaf' && Focus.cur === bookEl() && M.cursor >= 0 && !topModal() && !ND.open) playCursor();
+          else if (Focus.cur && isUsable(Focus.cur)) activate(Focus.cur);
+          else setFocus(defaultFocus());
+          break;
+        case 461: case 27: case 8: goBack(); break;
+        case 403: if (ND.open) closeNightDim(); else openNightDim(); break;
+        case 404: goScreenOff(); break;
+        case 405:
+          if (topModal() || ND.open || DF.open) break;
+          if (activeRoom === 'mushaf') toggleTafsir();
+          else if (activeRoom === 'home') cycleCard(1);
+          break;
+        case 406: closeAllModals(); closeDhikrFocus(); closeNightDim(); showRoom('mushaf'); break;
+        case 415: case 19: case 10252: case 179: transport('toggle'); break;
+        case 413: transport('stop'); break;
+        case 417: transport('next'); break;
+        case 412: transport('prev'); break;
+        case 33:
+          if (topModal() && topModal().id === 'picker-modal') {
+            const items = $$('#picker-grid .pk-item');
+            const idx = items.indexOf(Focus.cur);
+            if (items.length) setFocus(items[Math.max(0, (idx < 0 ? 0 : idx) - 12)]);
+          } else if (activeRoom === 'mushaf' && !topModal() && !ND.open && !DF.open) me('prevSpread');
+          else handled = false;
+          break;
+        case 34:
+          if (topModal() && topModal().id === 'picker-modal') {
+            const items = $$('#picker-grid .pk-item');
+            const idx = items.indexOf(Focus.cur);
+            if (items.length) setFocus(items[Math.min(items.length - 1, (idx < 0 ? 0 : idx) + 12)]);
+          } else if (activeRoom === 'mushaf' && !topModal() && !ND.open && !DF.open) me('nextSpread');
+          else handled = false;
+          break;
+        default: handled = false;
+      }
+    }
+    if (handled) {
+      if (ND.open || activeRoom) bridge('reportActivity');
+      e.preventDefault();
+    }
+  }
+
+  /* ══════════════════════════════════════════════════════════ pointer (Magic Remote / PC) */
+  function bindPointer() {
+    stage.addEventListener('mouseover', (e) => {
+      if (!pointerEnabled) return;
+      const el = e.target.closest && e.target.closest('[data-focusable]');
+      if (el && el !== Focus.cur && inLayer(el) && isUsable(el)) setFocus(el, { noScroll: true });
+    });
+    stage.addEventListener('click', (e) => {
+      if (DM.blackFallback) {
+        hideBlackFallback();
+        DM.step = 0;
+        bridge('setDisplayMode', 0);
+        return;
+      }
+      if (ND.open && !DF.open) wakeNightDim();
+      if (activeRoom === 'mushaf' && !ND.open) wakeMushafZen();
+      bridge('reportActivity');
+      if (bannerVisible && e.target.closest && e.target.closest('#prayer-banner')) {
+        dismissPrayerBanner();
+        return;
+      }
+      const poly = e.target.closest && e.target.closest('.ayah-poly');
+      if (poly && activeRoom === 'mushaf' && !topModal()) {
+        exitCursor();
+        me('playFromAyah', +poly.dataset.s, +poly.dataset.a, +poly.dataset.page);
+        return;
+      }
+      if (e.target.classList && e.target.classList.contains('modal-scrim')) { closeModal(); return; }
+      const el = e.target.closest && e.target.closest('[data-focusable]');
+      if (!el || !inLayer(el)) return;
+      if (el === bookEl() || el.hasAttribute('data-scrollbox')) { setFocus(el, { noScroll: true }); return; }
+      setFocus(el, { noScroll: true });
+      activate(el);
+    });
+    stage.addEventListener('mousemove', (e) => {
+      const x = e.clientX, y = e.clientY;
+      if (lastPtrX < 0) { lastPtrX = x; lastPtrY = y; return; }
+      const dx = x - lastPtrX, dy = y - lastPtrY;
+      if (dx * dx + dy * dy > 64) {
+        lastPtrX = x;
+        lastPtrY = y;
+        pointerEnabled = true;
+        if (ND.open && !DF.open) wakeNightDim();
+        if (activeRoom === 'mushaf' && !ND.open) wakeMushafZen();
+      }
+    });
+  }
+
+  /* ══════════════════════════════════════════════════════════ lifecycle */
+  function setCovered(covered) {
+    covered = !!covered;
+    if (covered === paused) return;
+    paused = covered;
+    stage.classList.toggle('paused', covered);
+    if (covered) {
+      clearTimeout(tickTimer);
+      stopCardTimer();
+      // Keep Quran recitation / radio playing under Screen Off & Screensaver.
+      // Leaving Home for Live TV / YouTube / another app stops audio via TvBridge
+      // and the companion's foreground-app guard.
+    } else {
+      invalidatePrayerCache();
+      lastTickMinute = null;
+      lastClockMin = null;
+      scheduleTick();
+      if (ND.open && !DF.open) wakeNightDim();
+      if (activeRoom === 'home' && !ND.open && !topModal()) startCardTimer();
+    }
+  }
+  function goHomeFromSystem() {
+    closeAllModals();
+    closeDhikrFocus();
+    closeNightDim();
+    exitCursor();
+    clearMushafZen();
+    showRoom('home');
+  }
+  function bindLifecycle() {
+    const b = window.TvBridge;
+    if (b && typeof b.onCovered === 'function') { try { b.onCovered(setCovered); } catch (e) { console.warn(e); } }
+    if (b && typeof b.onHome === 'function') { try { b.onHome(goHomeFromSystem); } catch (e) { console.warn(e); } }
+    if (b && typeof b.onNativeAudioEvent === 'function') {
+      try {
+        b.onNativeAudioEvent((ev) => {
+          if (!ev) return;
+          if (ev.type === 'next-room') {
+            cycleDockRoom();
+          } else if (ev.type === 'display-mode') {
+            const step = Number(ev.step) || 0;
+            const surface = ev.surface || 'home';
+            DM.step = step;
+            DM.surface = surface;
+            if (step === 1 && surface === 'home') {
+              hideBlackFallback();
+              openNightDimLocal();
+            } else if (step === 0) {
+              hideBlackFallback();
+              closeNightDimLocal();
+            } else if (step === 2) {
+              // Keep Night Dim open underneath if open; screen panel turns off via Companion.
+            }
+          } else if (ev.type === 'sleep-update' || ev.type === 'sleep-ended') {
+            updateSleepUi();
+          } else if (ev.type === 'custom-updated') {
+            syncCustomFromCompanion();
+            toast('تم تحديث الشيوخ والقنوات من الهاتف ✓');
+          } else if (ev.type === 'mushaf-offline') {
+            Object.assign(OFFLINE, ev);
+            updateOfflineBoxUi();
+            if (!ev.running && ev.cachedPages >= ev.totalPages) toast('اكتمل تحميل المصحف كاملًا (604 صفحات) للعمل أوفلاين ✓');
+          } else if (ev.type === 'adhan-fired') {
+            showPostAdhanDua(ev.prayer);
+          } else if (ev.type === 'settings-updated' && ev.patch && typeof ev.patch === 'object') {
+            const p = ev.patch;
+            const prevCity = S.cityId, prevTheme = S.theme, prevLang = S.lang;
+            const merged = Object.assign({}, S, p);
+            if (p.khatmah && S.khatmah) {
+              const u = Array.from(new Set([].concat(S.khatmah.doneJuz || [], p.khatmah.doneJuz || []))).sort((a, b) => a - b);
+              merged.khatmah = { doneJuz: u, lastPage: p.khatmah.lastPage || S.khatmah.lastPage || 1 };
+            }
+            if (p.adhan && S.adhan) merged.adhan = Object.assign({}, S.adhan, p.adhan);
+            if (p.iqama && S.iqama) merged.iqama = Object.assign({}, S.iqama, p.iqama);
+            S = normalizeSettings(merged);
+            if (S.theme !== prevTheme) applyTheme(S.theme);
+            if (S.lang !== prevLang) { applyLang(S.lang); setTafsirTab(S.lang !== 'ar' ? 'tr' : 'ar'); }
+            applyUiMode(S.uiMode);
+            applyLargePrint(S.largePrint);
+            updateKhatmahBadge();
+            applySettings({ cityChanged: S.cityId !== prevCity, prayerOnly: true, digitsChanged: true });
+            if (topModal() === $('#settings-modal')) renderSettings();
+            if (ev.rev) bridge('reportRemote', { ackRev: ev.rev, room: activeRoom });
+            toast(T('mobileRemoteTitle') || 'تم التحديث من الهاتف ✓');
+          } else if (ev.type === 'remote-cmd') {
+            const act = ev.action, pl = ev.payload || {};
+            if (act === 'room') {
+              closeAllModals(); closeNightDim(); closeDhikrFocus();
+              if (pl.room === 'masjid') { openMasjid(); }
+              else {
+                if (MJ.open) closeMasjid();
+                showRoom(pl.room || 'home');
+                if (pl.room === 'audio' && pl.view) ACTIONS.audioTab(pl.view);
+              }
+            } else if (act === 'play-surah') {
+              const recId = pl.reciter || S.audioReciter || (DATA.reciters[0] && DATA.reciters[0].id);
+              const sNum = clamp(parseInt(pl.surah, 10) || 1, 1, 114);
+              AU.reciterId = recId; AU.surah = sNum; S.audioReciter = recId;
+              saveSettings();
+              playSurah();
+            } else if (act === 'play-radio') {
+              const r = DATA.radios.find((x) => x.id === pl.id);
+              if (r) { ae('playRadio', r); toast('إذاعة ' + r.name); }
+            } else if (act === 'sleep-after-track') {
+              if (AE && typeof AE.setSleepAfterTrack === 'function') AE.setSleepAfterTrack(true);
+              updateSleepUi();
+            } else if (act === 'mushaf-jump') {
+              closeAllModals(); closeNightDim(); closeDhikrFocus();
+              if (MJ.open) closeMasjid();
+              if (activeRoom !== 'mushaf') showRoom('mushaf');
+              if (pl.delta === 1 || pl.delta === 'next') me('nextSpread');
+              else if (pl.delta === -1 || pl.delta === 'prev') me('prevSpread');
+              else if (pl.surah) me('goToSurah', clamp(parseInt(pl.surah, 10) || 1, 1, 114));
+              else if (pl.juz) {
+                const jp = DATA.juz[clamp(parseInt(pl.juz, 10) || 1, 1, 30) - 1] || 1;
+                me('goToPage', jp);
+              } else if (pl.page) me('goToPage', clamp(parseInt(pl.page, 10) || 1, 1, 604));
+            } else if (act === 'mushaf-tafsir') {
+              if (activeRoom !== 'mushaf') showRoom('mushaf');
+              toggleTafsir(pl.open == null ? undefined : !!pl.open);
+            } else if (act === 'mushaf-play') {
+              if (activeRoom !== 'mushaf') showRoom('mushaf');
+              if (pl.cmd === 'next') me('nextAyah');
+              else if (pl.cmd === 'prev') me('prevAyah');
+              else if (pl.cmd === 'theme') me('cycleTheme');
+              else mPlay();
+            } else if (act === 'adhkar-open') {
+              closeAllModals(); closeNightDim();
+              if (MJ.open) closeMasjid();
+              const catMap = { masaa: 'masa', afterPrayer: 'prayer', after: 'prayer' };
+              const catId = catMap[pl.cat] || pl.cat || 'sabah';
+              if (pl.focus) {
+                openDhikrFocus(catId);
+              } else {
+                showRoom('audio');
+                ACTIONS.audioTab('adhkar');
+                if (catId && DATA.adhkar.some((x) => x.id === catId)) { AU.group = catId; renderAdhkar(); }
+              }
+            } else if (act === 'safe-mode') {
+              S.safeMode = pl.enabled == null ? !S.safeMode : !!pl.enabled;
+              saveSettings();
+              updateSafeBadge();
+              toast(S.safeMode ? 'تم تفعيل وضع الأطفال ✓' : 'تم إيقاف وضع الأطفال');
+            }
+            reportRemoteNow();
+          }
+        });
+      } catch (e) { console.warn(e); }
+    }
+    document.addEventListener('visibilitychange', () => setCovered(document.hidden));
+    if (AE && typeof AE.subscribe === 'function') { try { AE.subscribe(renderNowPlaying); } catch (e) { console.warn(e); } }
+    if (ME && typeof ME.subscribe === 'function') {
+      try {
+        ME.subscribe((st) => {
+          if (M.inited || activeRoom === 'mushaf') renderMushaf(st);
+          if (activeRoom === 'home') refreshQuickLaunch();
+          updateNdQuickLaunch();
+          if (ND.open) {
+            const ast = audioState();
+            if (ast && ast.active && ast.mode === 'mushaf') renderNightDimPanel(ast);
+          }
+        });
+      } catch (e) { console.warn(e); }
+    }
+  }
+
+  /* ══════════════════════════════════════════════════════════ boot */
+  function boot() {
+    hydrateIcons($('#room-home'));
+    hydrateIcons($('#dock'));
+    const idleHydrate = () => hydrateIcons(document);
+    if (typeof requestIdleCallback === 'function') requestIdleCallback(idleHydrate, { timeout: 1200 });
+    else setTimeout(idleHydrate, 400);
+    cacheHomeRefs();
+    fitStage();
+    window.addEventListener('resize', fitStage);
+    document.addEventListener('keyup', () => stage.classList.remove('is-repeat'), true);
+    const mushafPrefPromise = (ME && typeof ME.loadPrefs === 'function')
+      ? Promise.resolve(ME.loadPrefs()).catch(() => null)
+      : storeGet('mushaf_prefs', null).then((p) => p || storeGet('mushafPrefs', null));
+    let fastLocal = null;
+    try { fastLocal = JSON.parse(localStorage.getItem('itv.settings.fast') || 'null'); } catch (_) {}
+    Promise.all([storeGet('settings', null), storeGet('adhkarCounts', null), mushafPrefPromise]).then(([saved, savedAdhkar, loadedMushaf]) => {
+      const effectiveSaved = saved || fastLocal;
+      const isFirstRun = effectiveSaved == null;
+      S = normalizeSettings(effectiveSaved);
+      if (isFirstRun) {
+        S.cityId = detectInitialCityId();
+        S.wizardPending = true;
+      }
+      // Allow preview overrides via ?theme=..., ?lang=..., ?ui=simple|advanced, ?ramadan=1, ?eid=1
+      try {
+        const qp = new URLSearchParams(location.search || '');
+        const qt = qp.get('theme');
+        if (qt && VALID_THEMES.has(qt)) S.theme = qt;
+        const ql = qp.get('lang');
+        if (ql && I18N && I18N.LANGS && I18N.LANGS.some((l) => l.code === ql)) S.lang = ql;
+        const qui = qp.get('ui');
+        if (qui === 'simple' || qui === 'advanced') S.uiMode = qui;
+        if (qp.get('fs') === 'large') S.largePrint = true;
+        if (qp.get('kahf') === '1') PREVIEW_KAHF = true;
+        if (qp.get('ramadan') === '1') PREVIEW_RAMADAN = true;
+        if (qp.get('eid') === '1') PREVIEW_EID = true;
+      } catch (_) {}
+      applyTheme(S.theme);
+      applyLang(S.lang);
+      applyUiMode(S.uiMode);
+      applyLargePrint(S.largePrint);
+      M.tafsirTab = (S.lang && S.lang !== 'ar') ? 'tr' : 'ar';
+      setTafsirTab(M.tafsirTab);
+      updateKhatmahBadge();
+      updateSafeBadge();
+      if (AE && typeof AE.setAutoContinue === 'function') AE.setAutoContinue(S.autoContinue);
+      if (loadedMushaf && typeof loadedMushaf === 'object') savedMushafPrefs = loadedMushaf;
+      if (P) initLocation();
+      else $('#next-label').textContent = 'تعذّر تحميل حساب المواقيت';
+      syncPowerConfig();
+      syncCustomFromCompanion();
+      pushPrayerScheduleToCompanion();
+      setTimeout(() => { syncOfflineStatus(); reportRemoteNow(true); }, 1400);
+      const today = todayKey();
+      if (savedAdhkar && savedAdhkar.day === today && savedAdhkar.counts && typeof savedAdhkar.counts === 'object') {
+        AU.countsDay = today;
+        AU.counts = savedAdhkar.counts;
+      } else {
+        AU.countsDay = today;
+      }
+      buildDial();
+      buildPrayerList();
+      buildCards();
+      fillCard();
+      refreshQuickLaunch();
+      renderNowPlaying(audioState());
+      bindLifecycle();
+      bindPointer();
+      document.addEventListener('keydown', onKey, true);
+      scheduleTick();
+      refreshWeather();
+      setInterval(() => { if (!paused) refreshWeather(); }, 30 * 60000);
+      setFocus(defaultFocus());
+      startCardTimer();
+      // Preview deep links: index.html#mushaf, #youtube, #audio, #adhkar, #channels, #night, #settings, #books, #wizard, #pin
+      const hash = (location.hash || '').slice(1);
+      if (ROOM_ENTER[hash]) showRoom(hash);
+      else if (hash === 'adhkar') { showRoom('audio'); ACTIONS.audioTab('adhkar'); }
+      else if (hash === 'night') openNightDim();
+      else if (hash === 'settings') openSettings();
+      else if (hash === 'books') openBooksModal();
+      else if (hash === 'wizard') openWizard();
+      else if (hash === 'pin') openPinModal('set', 'معاينة قفل حماية الأطفال (PIN)');
+      else if (hash === 'masjid') openMasjid();
+      else if (hash === 'khatmah') openKhatmah();
+      else if ((isFirstRun || S.wizardPending) && !S.wizardDone && hasBridge('isTvEnvironment') && window.TvBridge.isTvEnvironment()) {
+        // Brand-new TV household with no saved settings yet -> check companion backup first, else open 4-step wizard
+        bridge('getSettingsBackup').then((b) => {
+          if (b && b.ok && b.settings && typeof b.settings === 'object') {
+            S = normalizeSettings(b.settings);
+            applyTheme(S.theme);
+            applyLang(S.lang);
+            updateSafeBadge();
+            applySettings({ cityChanged: true, digitsChanged: true });
+          } else {
+            openWizard();
+          }
+        });
+      }
+      if (hasBridge('getDisplayStatus')) {
+        bridge('getDisplayStatus').then((ds) => {
+          if (!ds || ds.ok === false) return;
+          DM.step = Number(ds.step) || 0;
+          DM.surface = ds.surface || 'home';
+          if (DM.step === 1 && DM.surface === 'home') openNightDimLocal();
+        });
+      }
+      requestAnimationFrame(() => {
+        stage.classList.remove('is-booting');
+        buildMihrab();
+        fitCard();
+      });
+      if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(() => {
+          fitCache.clear();
+          fitCard();
+        });
+      }
+      // Background idle pre-warm so switching to YouTube or Channels is instant.
+      setTimeout(() => {
+        if (paused) return;
+        bridge('getCatalogue');
+        bridge('getChannels').then((res) => {
+          const arr = Array.isArray(res) ? res : (res && Array.isArray(res.channels) ? res.channels : []);
+          const tvList = arr.filter((c) => c && !c.radio).map((c) => ({ number: c.number != null ? c.number : c.channelNumber, name: c.name || c.title || '' })).filter((c) => c.name);
+          if (tvList.length) bridge('syncTvChannels', tvList);
+        });
+        if (!YT.cache.all) {
+          bridge('fetchYouTubeFeed', null, 36).then((res) => {
+            if (YT.cache.all || !res || res.ok === false || !Array.isArray(res.videos)) return;
+            const videos = res.videos.map(normVideo).filter((v) => v.id);
+            if (!videos.length) return;
+            YT.cache.all = { videos: videos, note: res.fromCache ? 'آخر نسخة محفوظة من الدروس' : '', at: Date.now() };
+          });
+        }
+      }, 1800);
+    });
+  }
+
+  boot();
+})();
