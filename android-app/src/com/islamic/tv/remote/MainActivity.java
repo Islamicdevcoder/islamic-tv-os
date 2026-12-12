@@ -35,9 +35,12 @@ import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 import android.widget.Toast;
 
+import android.text.TextUtils;
+import org.json.JSONArray;
+import org.json.JSONObject;
+import java.io.DataInputStream;
 import java.io.File;
 import java.io.FileOutputStream;
-import java.io.InputStream;
 import java.net.DatagramPacket;
 import java.net.DatagramSocket;
 import java.net.HttpURLConnection;
@@ -53,8 +56,8 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
 public class MainActivity extends Activity {
-    private static final int APP_VERSION_CODE = 4;
-    private static final String APP_VERSION_NAME = "1.3.0";
+    private static final int APP_VERSION_CODE = 5;
+    private static final String APP_VERSION_NAME = "1.4.0";
     private static final int REQ_LOC = 1001;
     private static final int REQ_FILE = 1002;
     private static final int REQ_CAM = 1003;
@@ -69,7 +72,16 @@ public class MainActivity extends Activity {
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final ExecutorService pool = Executors.newCachedThreadPool();
     private SharedPreferences prefs;
-    private String currentTvBase = "";
+    private static final String KEY_TVS = "known_tvs";
+    private static final String LOCAL_PAGE = "https://offline.invalid/";
+    private volatile String currentTvBase = "";
+    private LocationListener gpsListener;
+    private boolean updating;
+    private final Runnable gpsTimeout = () -> {
+        if (gpsListener == null) return;
+        cancelGps();
+        deliverGpsError("انتهت مهلة تحديد الموقع");
+    };
     private boolean pageLoaded = false;
 
     @Override
@@ -92,6 +104,8 @@ public class MainActivity extends Activity {
         WebSettings ws = webView.getSettings();
         ws.setJavaScriptEnabled(true);
         ws.setDomStorageEnabled(true);
+        ws.setAllowFileAccess(false);
+        ws.setAllowContentAccess(false);
         ws.setDatabaseEnabled(true);
         ws.setCacheMode(WebSettings.LOAD_DEFAULT);
         ws.setUseWideViewPort(true);
@@ -113,7 +127,7 @@ public class MainActivity extends Activity {
                     for (String r : res) {
                         if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(r)) { wantsCam = true; break; }
                     }
-                    if (!wantsCam) { request.deny(); return; }
+                    if (!trustedPage() || !isTvOrigin(request.getOrigin()) || !wantsCam) { request.deny(); return; }
                     if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
                         request.grant(new String[]{ PermissionRequest.RESOURCE_VIDEO_CAPTURE });
                     } else {
@@ -139,9 +153,14 @@ public class MainActivity extends Activity {
         });
         webView.setWebViewClient(new WebViewClient() {
             @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                return !request.isForMainFrame() || !isTvOrigin(request.getUrl());
+            }
+
+            @Override
             public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
-                if (url != null && url.startsWith("http")) {
+                if (url != null && isTvOrigin(Uri.parse(url))) {
                     pageLoaded = true;
                 }
             }
@@ -186,7 +205,7 @@ public class MainActivity extends Activity {
         if (intent != null && intent.getData() != null) {
             Uri uri = intent.getData();
             String urlStr = uri.toString();
-            if (urlStr.startsWith("http://") && urlStr.contains(":8085/customize")) {
+            if (isLanTv(uri) && "/customize".equals(uri.getEncodedPath())) {
                 String base = "http://" + uri.getHost() + ":" + (uri.getPort() > 0 ? uri.getPort() : 8085);
                 saveTvBase(base);
                 loadLiveUrl(urlStr);
@@ -194,6 +213,36 @@ public class MainActivity extends Activity {
             }
         }
         autoDiscoverAndLoad();
+    }
+
+    private static boolean lanIp(String ip) {
+        if (ip == null || !ip.matches("(?:[0-9]{1,3}\\.){3}[0-9]{1,3}")) return false;
+        String[] parts = ip.split("\\.");
+        for (String part : parts) {
+            if (Integer.parseInt(part) > 255 || (part.length() > 1 && part.startsWith("0"))) return false;
+        }
+        int a = Integer.parseInt(parts[0]), b = Integer.parseInt(parts[1]);
+        return a == 10 || (a == 172 && b >= 16 && b <= 31) || (a == 192 && b == 168);
+    }
+
+    private static boolean isLanTv(Uri uri) {
+        return uri != null && "http".equals(uri.getScheme()) && lanIp(uri.getHost())
+            && (uri.getHost() + ":8085").equals(uri.getEncodedAuthority());
+    }
+
+    private boolean isTvOrigin(Uri uri) {
+        return isLanTv(uri) && currentTvBase.equals("http://" + uri.getEncodedAuthority());
+    }
+
+    // WebView.getUrl() must run on the UI thread, including for bridge calls.
+    private boolean trustedPage() {
+        if (isDestroyed() || isFinishing() || webView == null) return false;
+        String url = webView.getUrl();
+        return url != null && (LOCAL_PAGE.equals(url) || isTvOrigin(Uri.parse(url)));
+    }
+
+    private void whenTrusted(Runnable task) {
+        mainHandler.post(() -> { if (trustedPage()) task.run(); });
     }
 
     private void saveTvBase(String base) {
@@ -209,6 +258,40 @@ public class MainActivity extends Activity {
         });
     }
 
+    private void storeKnownTvs(String json) {
+        try {
+            JSONArray entries = new JSONArray(json);
+            JSONArray clean = new JSONArray();
+            for (int i = 0; i < entries.length(); i++) {
+                JSONObject tv = entries.optJSONObject(i);
+                if (tv == null) continue;
+                String ip = tv.optString("ip");
+                if (!lanIp(ip)) continue;
+                String mac = tv.optString("mac").replaceAll("[:-]", "");
+                if (!mac.matches("[0-9a-fA-F]{12}") || mac.equals("000000000000")) mac = "";
+                clean.put(new JSONObject().put("ip", ip).put("name", tv.optString("name", ip)).put("mac", mac));
+            }
+            prefs.edit().putString(KEY_TVS, clean.toString()).apply();
+        } catch (org.json.JSONException ignored) {}
+    }
+
+    private String wakeButtons() {
+        StringBuilder buttons = new StringBuilder();
+        try {
+            JSONArray tvs = new JSONArray(prefs.getString(KEY_TVS, "[]"));
+            for (int i = 0; i < tvs.length(); i++) {
+                JSONObject tv = tvs.getJSONObject(i);
+                String ip = tv.optString("ip"), mac = tv.optString("mac");
+                if (!lanIp(ip) || !mac.matches("[0-9a-fA-F]{12}")) continue;
+                buttons.append("<button onclick=\"AndroidBridge.wakeOnLan('").append(mac)
+                    .append("','").append(ip).append("'); document.getElementById('ip').value='")
+                    .append(ip).append("'; this.textContent='أُرسل طلب التشغيل'\">تشغيل التلفاز · ")
+                    .append(TextUtils.htmlEncode(tv.optString("name", ip))).append("</button>");
+            }
+        } catch (org.json.JSONException ignored) {}
+        return buttons.toString();
+    }
+
     private void showOfflineDiscoveryScreen(String msg) {
         String saved = prefs.getString(KEY_HOST, "");
         String savedIp = saved.replace("http://", "").replace("https://", "").replace(":8085", "");
@@ -220,12 +303,12 @@ public class MainActivity extends Activity {
             + "input{width:100%;box-sizing:border-box;padding:14px;border-radius:14px;border:1px solid rgba(230,195,115,.3);background:#081217;color:#FFF;font-size:16px;text-align:center;direction:ltr;margin-bottom:12px;}"
             + "button{width:100%;padding:14px;border-radius:14px;border:none;background:linear-gradient(180deg,#F5DF9F,#C99A2B);color:#060D11;font-size:16px;font-weight:700;margin-bottom:10px;}"
             + ".sec{background:#182B34;color:#E6C373;border:1px solid rgba(230,195,115,.25);}</style></head><body><div class='card'>"
-            + "<h1>الواجهة الإسلامية</h1><p>" + msg + "</p>"
-            + "<input id='ip' value='" + savedIp + "' placeholder='192.168.1.100'>"
+            + "<h1>الواجهة الإسلامية</h1><p>" + TextUtils.htmlEncode(msg) + "</p>" + wakeButtons()
+            + "<input id='ip' value='" + TextUtils.htmlEncode(savedIp) + "' placeholder='192.168.1.100'>"
             + "<button onclick=\"AndroidBridge.connectIp(document.getElementById('ip').value)\">اتصال بالتلفاز</button>"
             + "<button class='sec' onclick='AndroidBridge.rescanLan()'>إعادة البحث التلقائي في الشبكة</button>"
             + "</div></body></html>";
-        mainHandler.post(() -> webView.loadDataWithBaseURL(null, html, "text/html", "utf-8", null));
+        mainHandler.post(() -> webView.loadDataWithBaseURL(LOCAL_PAGE, html, "text/html", "utf-8", null));
     }
 
     private void autoDiscoverAndLoad() {
@@ -233,7 +316,7 @@ public class MainActivity extends Activity {
         pool.execute(() -> {
             List<String> priority = new ArrayList<>();
             String saved = prefs.getString(KEY_HOST, "");
-            if (!saved.isEmpty()) priority.add(saved);
+            if (isLanTv(Uri.parse(saved))) priority.add(saved);
 
             for (String candidate : priority) {
                 if (isIslamicTv(candidate, 900)) {
@@ -283,13 +366,14 @@ public class MainActivity extends Activity {
             + ".spin{width:38px;height:38px;border:3px solid rgba(230,195,115,.2);border-top-color:#E6C373;border-radius:50%;animation:s .8s linear infinite;}"
             + "@keyframes s{to{transform:rotate(360deg)}}p{margin:0;font-size:15px;color:rgba(245,241,230,.8);}</style></head>"
             + "<body><div class='spin'></div><p>جارٍ الاتصال بالتلفاز…</p></body></html>";
-        mainHandler.post(() -> webView.loadDataWithBaseURL(null, html, "text/html", "utf-8", null));
+        mainHandler.post(() -> webView.loadDataWithBaseURL(LOCAL_PAGE, html, "text/html", "utf-8", null));
     }
 
     private boolean isIslamicTv(String base, int timeoutMs) {
         HttpURLConnection conn = null;
         try {
             conn = (HttpURLConnection) new URL(base + "/api/health").openConnection();
+            conn.setInstanceFollowRedirects(false);
             conn.setConnectTimeout(timeoutMs);
             conn.setReadTimeout(timeoutMs);
             return conn.getResponseCode() == 200;
@@ -343,7 +427,19 @@ public class MainActivity extends Activity {
         super.onBackPressed();
     }
 
+    private void cancelGps() {
+        mainHandler.removeCallbacks(gpsTimeout);
+        LocationListener listener = gpsListener;
+        gpsListener = null;
+        if (listener == null) return;
+        try {
+            LocationManager manager = (LocationManager) getSystemService(Context.LOCATION_SERVICE);
+            if (manager != null) manager.removeUpdates(listener);
+        } catch (SecurityException ignored) {}
+    }
+
     private void fetchGpsAndSend() {
+        cancelGps();
         if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED
             && checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{
@@ -374,30 +470,33 @@ public class MainActivity extends Activity {
                 else deliverGpsError("يرجى تفعيل خدمة الموقع (GPS) على الهاتف");
                 return;
             }
-            LocationListener listener = new LocationListener() {
+            gpsListener = new LocationListener() {
                 @Override public void onLocationChanged(Location loc) {
-                    lm.removeUpdates(this);
+                    if (this != gpsListener) return;
+                    cancelGps();
                     deliverGps(loc.getLatitude(), loc.getLongitude());
                 }
                 @Override public void onStatusChanged(String s, int i, Bundle b) {}
                 @Override public void onProviderEnabled(String s) {}
                 @Override public void onProviderDisabled(String s) {}
             };
-            lm.requestSingleUpdate(provider, listener, Looper.getMainLooper());
+            lm.requestSingleUpdate(provider, gpsListener, Looper.getMainLooper());
+            mainHandler.postDelayed(gpsTimeout, 15000);
         } catch (Exception e) {
+            cancelGps();
             deliverGpsError("تعذر قراءة موقع الهاتف");
         }
     }
 
     private void deliverGps(double lat, double lng) {
-        mainHandler.post(() -> webView.evaluateJavascript(
+        whenTrusted(() -> webView.evaluateJavascript(
             "if(window.__onGpsResult)window.__onGpsResult(" + lat + "," + lng + ");"
             + "else if(window.__onAndroidGps)window.__onAndroidGps(" + lat + "," + lng + ");", null));
     }
 
     private void deliverGpsError(String msg) {
         String safe = msg.replace("'", "");
-        mainHandler.post(() -> webView.evaluateJavascript(
+        whenTrusted(() -> webView.evaluateJavascript(
             "if(window.__onGpsError)window.__onGpsError('" + safe + "');"
             + "else if(window.__onAndroidGpsError)window.__onAndroidGpsError('" + safe + "');", null));
     }
@@ -416,7 +515,9 @@ public class MainActivity extends Activity {
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
         if (requestCode == REQ_LOC) {
-            if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+            if (!trustedPage()) return;
+            if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                || checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
                 fetchGpsAndSend();
             } else {
                 deliverGpsError("تم رفض إذن الموقع");
@@ -426,13 +527,13 @@ public class MainActivity extends Activity {
             if (pendingWebPerm != null) {
                 PermissionRequest req = pendingWebPerm;
                 pendingWebPerm = null;
-                if (granted) req.grant(new String[]{ PermissionRequest.RESOURCE_VIDEO_CAPTURE });
+                if (granted && trustedPage() && isTvOrigin(req.getOrigin())) req.grant(new String[]{ PermissionRequest.RESOURCE_VIDEO_CAPTURE });
                 else req.deny();
             }
             if (pendingQrOpen) {
                 pendingQrOpen = false;
                 if (granted) {
-                    mainHandler.post(() -> webView.evaluateJavascript("if(window.__openQrScanner)window.__openQrScanner();", null));
+                    whenTrusted(() -> webView.evaluateJavascript("if(window.__openQrScanner)window.__openQrScanner();", null));
                 } else {
                     mainHandler.post(() -> Toast.makeText(this, "يرجى السماح بإذن الكاميرا لمسح رمز QR", Toast.LENGTH_LONG).show());
                 }
@@ -480,7 +581,10 @@ public class MainActivity extends Activity {
     }
 
     private void downloadAndInstallOtaApk(String apkUrl) {
+        if (updating || currentTvBase.isEmpty() || !apkUrl.equals(currentTvBase + "/api/mobile/apk")) return;
+        updating = true;
         pool.execute(() -> {
+            File temp = new File(getCacheDir(), "update.apk.part");
             HttpURLConnection conn = null;
             try {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !getPackageManager().canRequestPackageInstalls()) {
@@ -493,24 +597,45 @@ public class MainActivity extends Activity {
                 }
                 mainHandler.post(() -> Toast.makeText(this, "جارٍ تحميل التحديث…", Toast.LENGTH_SHORT).show());
                 conn = (HttpURLConnection) new URL(apkUrl).openConnection();
+                conn.setInstanceFollowRedirects(false);
                 conn.setConnectTimeout(10000);
                 conn.setReadTimeout(25000);
                 if (conn.getResponseCode() != 200) throw new Exception("HTTP " + conn.getResponseCode());
                 File out = new File(getCacheDir(), "update.apk");
-                try (InputStream in = conn.getInputStream(); FileOutputStream fos = new FileOutputStream(out)) {
+                final int max = 25 * 1024 * 1024;
+                long expected = conn.getContentLengthLong();
+                if (expected >= max) throw new Exception("APK too large");
+                try (DataInputStream in = new DataInputStream(conn.getInputStream());
+                     FileOutputStream fos = new FileOutputStream(temp)) {
                     byte[] buf = new byte[16384];
-                    int n;
-                    while ((n = in.read(buf)) > 0) fos.write(buf, 0, n);
+                    in.readFully(buf, 0, 4);
+                    if (buf[0] != 'P' || buf[1] != 'K' || buf[2] != 3 || buf[3] != 4)
+                        throw new Exception("Invalid APK header");
+                    fos.write(buf, 0, 4);
+                    int n, size = 4;
+                    while ((n = in.read(buf)) != -1) {
+                        size += n;
+                        if (size >= max) throw new Exception("APK too large");
+                        fos.write(buf, 0, n);
+                    }
+                    if (size <= 50 * 1024 || (expected >= 0 && expected != size))
+                        throw new Exception("Invalid APK size");
                 }
+                if (!apkUrl.equals(currentTvBase + "/api/mobile/apk") || !temp.renameTo(out))
+                    throw new Exception("Unable to stage update");
                 Uri contentUri = Uri.parse("content://" + ApkFileProvider.AUTHORITY + "/update.apk");
                 Intent install = new Intent(Intent.ACTION_VIEW);
                 install.setDataAndType(contentUri, "application/vnd.android.package-archive");
                 install.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
-                mainHandler.post(() -> startActivity(install));
+                whenTrusted(() -> {
+                    if (apkUrl.equals(currentTvBase + "/api/mobile/apk")) startActivity(install);
+                });
             } catch (Exception e) {
                 mainHandler.post(() -> Toast.makeText(this, "تعذر تحميل التحديث: " + e.getMessage(), Toast.LENGTH_LONG).show());
             } finally {
                 if (conn != null) conn.disconnect();
+                if (temp.exists()) temp.delete();
+                mainHandler.post(() -> updating = false);
             }
         });
     }
@@ -534,7 +659,7 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void requestGps() {
-            mainHandler.post(() -> fetchGpsAndSend());
+            whenTrusted(MainActivity.this::fetchGpsAndSend);
         }
 
         @JavascriptInterface
@@ -542,7 +667,7 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void scanQr() {
-            mainHandler.post(() -> {
+            whenTrusted(() -> {
                 if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
                     webView.evaluateJavascript("if(window.__openQrScanner)window.__openQrScanner();", null);
                 } else {
@@ -555,13 +680,13 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public boolean wakeOnLan(String mac, String ip) {
             if (mac == null || mac.replaceAll("[^0-9a-fA-F]", "").length() != 12) return false;
-            sendWakeOnLanNative(mac, ip);
+            whenTrusted(() -> sendWakeOnLanNative(mac, ip));
             return true;
         }
 
         @JavascriptInterface
         public void setThemeColors(String bgHex, boolean lightBars) {
-            mainHandler.post(() -> {
+            whenTrusted(() -> {
                 try {
                     int color = Color.parseColor(bgHex);
                     Window w = getWindow();
@@ -588,31 +713,38 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void installApk(String url) {
-            if (url == null) return;
-            String target = url.startsWith("http://") ? url : (currentTvBase + (url.startsWith("/") ? url : "/" + url));
-            if (target.startsWith("http://")) {
-                downloadAndInstallOtaApk(target);
-            }
+            whenTrusted(() -> {
+                String target = currentTvBase + "/api/mobile/apk";
+                if (target.equals(url) || "/api/mobile/apk".equals(url)) downloadAndInstallOtaApk(target);
+            });
+        }
+
+        @JavascriptInterface
+        public void saveKnownTvs(String json) {
+            if (json != null) whenTrusted(() -> storeKnownTvs(json));
         }
 
         @JavascriptInterface
         public void connectIp(String rawIp) {
-            String clean = rawIp == null ? "" : rawIp.trim().replace("http://", "").replace("https://", "").split("/")[0].split(":")[0];
-            if (!clean.isEmpty()) {
+            whenTrusted(() -> {
+                String clean = rawIp == null ? "" : rawIp.trim();
+                if (!lanIp(clean)) return;
                 String base = "http://" + clean + ":8085";
                 saveTvBase(base);
                 loadLiveUrl(base + "/customize");
-            }
+            });
         }
 
         @JavascriptInterface
         public void rescanLan() {
-            autoDiscoverAndLoad();
+            whenTrusted(MainActivity.this::autoDiscoverAndLoad);
         }
     }
 
     @Override
     protected void onDestroy() {
+        cancelGps();
+        mainHandler.removeCallbacksAndMessages(null);
         pool.shutdownNow();
         super.onDestroy();
     }

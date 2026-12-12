@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tarfile
 import tempfile
 from urllib.parse import quote
@@ -51,11 +52,15 @@ nohup /usr/bin/node "$app" </dev/null >/tmp/islamic-tv-companion.log 2>&1 9>&- &
 pid=$!
 echo "$pid" > "$pidfile"
 count=0
+audio_check='"audioBackend":"pulse-pcm"'
+for tool in luna-send curl mpg123 paplay; do
+    if [ ! -x "/usr/bin/$tool" ]; then audio_check='"audioBackend":"browser"'; fi
+done
 while [ "$count" -lt 8 ]; do
     sleep 1
     ours || { cat /tmp/islamic-tv-companion.log >&2; exit 1; }
     health=$(wget -q -T 2 -O - http://127.0.0.1:8085/api/health || true)
-    if printf '%s' "$health" | grep -Fq '"ok":true' && printf '%s' "$health" | grep -Fq '"audioBackend":"pulse-pcm"'; then exit 0; fi
+    if printf '%s' "$health" | grep -Fq '"ok":true' && printf '%s' "$health" | grep -Fq "$audio_check"; then exit 0; fi
     count=$((count+1))
 done
 echo "Companion health check failed" >&2
@@ -78,11 +83,15 @@ trap cleanup EXIT
 tar -xf - -C "$stage"
 /usr/bin/node --check "$stage/companion.js"
 /usr/bin/node --check "$stage/data.js"
+/usr/bin/node --check "$stage/adhan.js"
 /usr/bin/node --check "$stage/prayer.js"
 /bin/sh -n "$stage/hook"
-for name in companion.js data.js adhan.js prayer.js customize.html; do
+test -d "$stage/mobile-assets"
+test -s "$stage/Islamic-TV-Remote.apk"
+for name in companion.js data.js adhan.js prayer.js customize.html Islamic-TV-Remote.apk; do
     if [ -f "$base/$name" ]; then cp -p "$base/$name" "$stage/old-$name"; fi
 done
+if [ -d "$base/mobile-assets" ]; then cp -Rp "$base/mobile-assets" "$stage/old-mobile-assets"; fi
 if [ -f "$hook" ]; then cp -p "$hook" "$stage/old-hook"; fi
 install_files() {
     mv "$stage/data.js" "$base/data.js" &&
@@ -90,17 +99,19 @@ install_files() {
     mv "$stage/prayer.js" "$base/prayer.js" &&
     mv "$stage/customize.html" "$base/customize.html" &&
     mv "$stage/companion.js" "$base/companion.js" &&
-    if [ -d "$stage/mobile-assets" ]; then rm -rf "$base/mobile-assets" && mv "$stage/mobile-assets" "$base/mobile-assets"; fi &&
-    if [ -f "$stage/Islamic-TV-Remote.apk" ]; then mv "$stage/Islamic-TV-Remote.apk" "$base/Islamic-TV-Remote.apk"; fi &&
+    rm -rf "$base/mobile-assets" && mv "$stage/mobile-assets" "$base/mobile-assets" &&
+    mv "$stage/Islamic-TV-Remote.apk" "$base/Islamic-TV-Remote.apk" &&
     chmod 755 "$stage/hook" &&
     mv "$stage/hook" "$hook" &&
     "$hook" restart 8>&-
 }
 if ! install_files; then
     if [ -x "$hook" ]; then "$hook" stop 8>&- || true; fi
-    for name in companion.js data.js adhan.js prayer.js customize.html; do
+    for name in companion.js data.js adhan.js prayer.js customize.html Islamic-TV-Remote.apk; do
         if [ -f "$stage/old-$name" ]; then mv "$stage/old-$name" "$base/$name"; else rm -f "$base/$name"; fi
     done
+    rm -rf "$base/mobile-assets"
+    if [ -d "$stage/old-mobile-assets" ]; then mv "$stage/old-mobile-assets" "$base/mobile-assets"; fi
     if [ -f "$stage/old-hook" ]; then
         mv "$stage/old-hook" "$hook"
         "$hook" start 8>&-
@@ -130,32 +141,40 @@ def package(destination):
             temp_path.unlink()
 
 
-def install_companion(ssh_host):
-    bundle = io.BytesIO()
+def companion_files():
     files = {
-        "companion.js": (ROOT / "server" / "companion.js").read_bytes(),
-        "data.js": (ROOT / "app" / "js" / "data.js").read_bytes(),
-        "adhan.js": (ROOT / "app" / "js" / "adhan.js").read_bytes(),
-        "prayer.js": (ROOT / "app" / "js" / "prayer.js").read_bytes(),
-        "customize.html": (ROOT / "server" / "customize.html").read_bytes(),
-        "hook": HOOK.encode(),
+        "companion.js": ROOT / "server/companion.js",
+        "data.js": ROOT / "app/js/data.js",
+        "adhan.js": ROOT / "app/js/adhan.js",
+        "prayer.js": ROOT / "app/js/prayer.js",
+        "customize.html": ROOT / "server/customize.html",
+        "Islamic-TV-Remote.apk": ROOT / "dist/Islamic-TV-Remote.apk",
     }
-    ma_dir = ROOT / "server" / "mobile-assets"
-    if ma_dir.is_dir():
-        for f in sorted(ma_dir.iterdir()):
-            if f.is_file():
-                files["mobile-assets/" + f.name] = f.read_bytes()
-    apk_file = ROOT / "dist" / "Islamic-TV-Remote.apk"
-    if apk_file.is_file():
-        files["Islamic-TV-Remote.apk"] = apk_file.read_bytes()
+    mobile = ROOT / "server/mobile-assets"
+    for asset in sorted(mobile.rglob("*")):
+        if asset.is_file() and not asset.is_symlink():
+            files[asset.relative_to(mobile.parent).as_posix()] = asset
+    return files
+
+
+def companion_bundle():
+    bundle = io.BytesIO()
+    files = {name: source.read_bytes() for name, source in companion_files().items()}
+    if not any(name.startswith("mobile-assets/") for name in files):
+        raise ValueError("Missing server/mobile-assets")
+    files["hook"] = HOOK.encode()
     with tarfile.open(fileobj=bundle, mode="w", format=tarfile.USTAR_FORMAT) as archive:
         for name, content in files.items():
             entry = tarfile.TarInfo(name)
             entry.size = len(content)
             entry.mode = 0o600
             archive.addfile(entry, io.BytesIO(content))
+    return bundle.getvalue()
+
+
+def install_companion(ssh_host):
     subprocess.run(["ssh", "-T", "-o", "ConnectTimeout=8", "--", ssh_host, INSTALL],
-                   input=bundle.getvalue(), check=True, timeout=100)
+                   input=companion_bundle(), check=True, timeout=100)
 
 
 def post(base, route, body, content_type="application/json"):
@@ -183,8 +202,8 @@ def main():
     finally:
         try:
             post(args.glasshouse, "/api/apps/install/sideload", b'{"enabled":false}')
-        except Exception:
-            pass
+        except Exception as exc:
+            print(f"WARNING: Failed to disable Glasshouse sideloading. Turn it off manually. {exc}", file=sys.stderr)
     if args.activate:
         post(args.glasshouse, "/api/home/launcher", b'{"choose":"own"}')
         post(args.glasshouse, "/api/home/enable", b'{}')

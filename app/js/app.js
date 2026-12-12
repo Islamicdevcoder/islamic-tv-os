@@ -59,7 +59,9 @@
     star: '<rect x="6.2" y="6.2" width="11.6" height="11.6"/><rect x="6.2" y="6.2" width="11.6" height="11.6" transform="rotate(45 12 12)"/>',
     book: '<path d="M12 6.5C10 5 7 4.4 3.5 5v13.2c3.5-.6 6.5 0 8.5 1.5 2-1.5 5-2.1 8.5-1.5V5C17 4.4 14 5 12 6.5Z"/><path d="M12 6.5v13.2"/>',
     mosque: '<path d="M3.5 20h17"/><path d="M6.5 20v-6.5c0-3 2.5-5 5.5-7 3 2 5.5 4 5.5 7V20"/><path d="M12 4.5v2"/><path d="M4.5 20v-8.5l1-1.5 1 1.5"/><path d="M17.5 11.5l1-1.5 1 1.5V20"/>',
-    sparkles: '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3Z"/><path d="M18.5 3.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7.7-1.8Z"/>'
+    sparkles: '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3Z"/><path d="M18.5 3.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7.7-1.8Z"/>',
+    expand: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
+    heart: '<path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.3a4.3 4.3 0 0 1 7.5 2.5C19.5 15.4 12 20 12 20Z"/>'
   };
   const svgOf = (name) => '<svg viewBox="0 0 24 24" aria-hidden="true">' + (ICONS[name] || '') + '</svg>';
   const ic = (name, cls) => '<i data-icon="' + name + '" data-drawn="' + name + '"' + (cls ? ' class="' + cls + '"' : '') + '>' + svgOf(name) + '</i>';
@@ -88,6 +90,8 @@
   };
   const RAW = window.IslamicData || {};
   const LIB = window.IslamicLibrary || null;
+  const LOADER = window.IslamicLibraryLoader || null;
+  const CL = window.CardLayout || null;
   const I18N = window.IslamicI18n || null;
   const T = (k, vars) => (I18N && typeof I18N.t === 'function' ? I18N.t(k, vars) : k);
   const list = (a, fb) => (Array.isArray(a) && a.length ? a : (fb || []));
@@ -115,7 +119,10 @@
     { id: 'damascus-teal',   label: 'الليلي الفيروزي', bg: '#081C24', ring: '#DFC085', acc: '#184A58' }
   ];
   const VALID_THEMES = new Set(THEMES.map((t) => t.id));
-  const ALL_BOOK_IDS = LIB && Array.isArray(LIB.BOOKS) ? LIB.BOOKS.map((b) => b.id) : ['ayah', 'riyad', 'raqaq', 'nawawi', 'adab', 'hisn'];
+  // v5 library: 10 books (851 entries) from assets/library/ via IslamicLibraryLoader; inline legacy books are merged in.
+  const V5_BOOK_IDS = ['ayah', 'riyad', 'raqaq', 'nawawi', 'adab', 'hisn', 'bukhari', 'muslim', 'saadi', 'fawaid'];
+  const V5_NEW_BOOK_IDS = ['bukhari', 'muslim', 'saadi', 'fawaid'];
+  const ALL_BOOK_IDS = V5_BOOK_IDS.concat((LIB && Array.isArray(LIB.BOOKS) ? LIB.BOOKS.map((b) => b.id) : []).filter((id) => V5_BOOK_IDS.indexOf(id) < 0));
   const CUSTOM_INFO = { customizeUrl: '', pin: '', lanIp: '', roomName: '' };
   const surahByNum = (n) => DATA.surahs.find((s) => +s.num === +n) || null;
   const surahName = (n) => { const s = surahByNum(n); return s ? s.name : ''; };
@@ -186,7 +193,8 @@
     iqama: Object.assign({}, DEFAULT_IQAMA),
     adhan: JSON.parse(JSON.stringify(DEFAULT_ADHAN)),
     khatmah: { doneJuz: [], lastPage: 1 },
-    safeMode: false, safePin: '', wizardDone: false, wizardPending: false
+    safeMode: false, safePin: '', wizardDone: false, wizardPending: false,
+    cardPalette: 'auto', readingIntervalSec: 45, favoriteIds: [], cardFilter: '', booksRev: 5
   };
   let S = JSON.parse(JSON.stringify(DEFAULTS));
   function normalizeSettings(raw) {
@@ -213,9 +221,19 @@
     if (!Array.isArray(s.books) || !s.books.length) {
       s.books = ALL_BOOK_IDS.slice();
     } else {
-      const cleanBooks = s.books.filter((id) => ALL_BOOK_IDS.indexOf(id) >= 0);
+      // v5 migration: saves from v4.x only knew the 6 inline books → switch the 4 new books on once
+      const raw0 = raw && typeof raw === 'object' ? raw : {};
+      const books0 = (raw0.booksRev | 0) < 5 ? s.books.concat(V5_NEW_BOOK_IDS) : s.books;
+      const cleanBooks = ALL_BOOK_IDS.filter((id) => books0.indexOf(id) >= 0);
       s.books = cleanBooks.length ? cleanBooks : ALL_BOOK_IDS.slice();
     }
+    s.booksRev = 5;
+    s.cardPalette = ['auto', 'parchment', 'night'].indexOf(s.cardPalette) >= 0 ? s.cardPalette : 'auto';
+    s.readingIntervalSec = [15, 30, 45, 60, 90, 120].indexOf(s.readingIntervalSec | 0) >= 0 ? (s.readingIntervalSec | 0) : 45;
+    s.favoriteIds = Array.isArray(s.favoriteIds)
+      ? Array.from(new Set(s.favoriteIds.filter((id) => typeof id === 'string' && id && id.length <= 80))).slice(-500)
+      : [];
+    s.cardFilter = (s.cardFilter === '__favorites__' || ALL_BOOK_IDS.indexOf(s.cardFilter) >= 0) ? s.cardFilter : '';
     const iq = (s.iqama && typeof s.iqama === 'object') ? s.iqama : {};
     s.iqama = {
       fajr: clamp(iq.fajr != null ? (iq.fajr | 0) : 20, 0, 45),
@@ -251,11 +269,19 @@
   function applyLang(langCode) {
     if (!I18N) return;
     I18N.setLang(langCode || 'ar');
-    I18N.applyDom(document);
+    applyI18n();
     const lObj = I18N.LANGS && I18N.LANGS.find((l) => l.code === S.lang);
     if (lObj && lObj.digits === 'fa') S.digits = 'fa';
     else if (S.lang !== 'ar' && S.lang !== 'ur') S.digits = 'latn';
     else if (langCode === 'ar') S.digits = 'ar';
+  }
+  /* Static labels via data-i18n (incl. scholarsCardSub / audioCardSub / liveTvSub and the v5 reading dock),
+     then the dynamic v5 reading / books labels. */
+  function applyI18n() {
+    if (I18N && typeof I18N.applyDom === 'function') I18N.applyDom(document);
+    if (typeof updateReadingChrome === 'function' && $('#reading-modal')) updateReadingChrome();
+    if (cards && cards.length) { fillCard(); if (RM.open) fillReading(); }
+    if (topModal && topModal() === $('#books-modal')) renderBooksModal();
   }
   function updateSafeBadge() {
     const b = $('#safe-badge');
@@ -271,14 +297,13 @@
   function applyLargePrint(on) {
     if (on) document.documentElement.dataset.fs = 'large';
     else document.documentElement.removeAttribute('data-fs');
-    fitCache.clear();
   }
   function applyTheme(themeId) {
     const id = VALID_THEMES.has(themeId) ? themeId : 'royal-navy';
     document.documentElement.dataset.theme = id;
     const metaCs = document.querySelector('meta[name="color-scheme"]');
     if (metaCs) metaCs.setAttribute('content', id === 'andalus-sand' ? 'light' : 'dark');
-    fitCache.clear();
+    applyCardPalette();
   }
   let lastCustomSig = null;
   function applyCustomPayload(res) {
@@ -915,6 +940,7 @@
     lastAdhanFiredKey = occKey;
     const adhanId = (key === 'fajr' && S.adhan.fajrSpecial) ? 'fajr' : (S.adhan.muezzin || 'makkah');
     // On rooted TVs, companion.js owns the universal Adhan scheduler (fires over Live TV/HDMI/YouTube too!)
+    pauseReadingAuto();
     if (window.TvBridge && window.TvBridge.hasNativeAudio && window.TvBridge.hasNativeAudio()) return;
     playAdhanAudio(adhanId, 'حان الآن موعد أذان ' + rowName(key, now));
     setTimeout(() => showPostAdhanDua(key), 15000);
@@ -1030,7 +1056,7 @@
   }
 
   /* ══════════════════════════════════════════════════════════ tick loop */
-  let paused = false, tickTimer = null, lastTickMinute = null;
+  let paused = false, tickTimer = null, lastTickMinute = null, lastReportDay = '';
   function tick() {
     if (!P || !clock) return;
     const now = Date.now();
@@ -1060,6 +1086,8 @@
       if (lastPrayerSyncDay && lastPrayerSyncDay !== dayNow) {
         pushPrayerScheduleToCompanion();
       }
+      if (lastReportDay && lastReportDay !== dayNow) reportRemoteNow(false);
+      lastReportDay = dayNow;
     }
   }
   function scheduleTick() {
@@ -1103,130 +1131,259 @@
     });
   }
 
-  /* ══════════════════════════════════════════════════════════ parchment showcase */
-  const CARD_MS = 45000;
+  /* ══════════════════════════════════════════════════════════ parchment showcase + v5 library pool */
+  const FAV_FILTER = '__favorites__';
+  const CARD_PALETTES = ['auto', 'parchment', 'night'];
+  const PALETTE_CYCLE = { auto: 'night', night: 'parchment', parchment: 'auto' };
+  const PALETTE_KEYS = { auto: 'cardPaletteAuto', parchment: 'cardPaletteParchment', night: 'cardPaletteNight' };
+  const READING_INTERVALS = [15, 30, 45, 60, 90, 120];
+  const MAX_FAVORITES = 500;
+  const KIND_INTRO_AR = {
+    ayah: 'قال تعالى :', hadith: 'قال رسول الله ﷺ :', hadith_qudsi: 'قال الله تعالى في الحديث القدسي :',
+    dhikr: 'من الأذكار المأثورة :', dua: 'من الدعاء المأثور :', athar: 'من آثار السلف :', scholar_quote: 'من فوائد العلماء :'
+  };
+  const KIND_INTRO_KEY = {
+    ayah: 'introAyah', hadith: 'introHadith', hadith_qudsi: 'introHadithQudsi', dhikr: 'introDhikr',
+    dua: 'introDua', athar: 'introAthar', scholar_quote: 'introScholar'
+  };
+  const LEGACY_DHIKR_INTRO = 'من الأذكار والدعوات الصحيحة :';
+  const cardMs = () => clamp((S.readingIntervalSec | 0) || 45, 15, 120) * 1000;
+  const TT = (key, fb) => { const v = T(key); return v && v !== key ? v : fb; };
   let cards = [], cardIdx = 0, cardTimer = null;
-  function buildCards() {
-    const enabled = Array.isArray(S.books) && S.books.length ? S.books : ALL_BOOK_IDS;
-    const buckets = [];
-    if (LIB && typeof LIB.getEntries === 'function') {
-      enabled.forEach((bookId) => {
-        const list = LIB.getEntries(bookId);
-        if (!list || !list.length) return;
-        const mapped = list.map((c) => {
-          if (bookId === 'ayah') {
-            return { kind: 'ayah', bookId, id: c.id, badge: c.badge || 'آية ومعنى', intro: c.intro || 'قال تعالى :', text: c.ayah || c.text || '', ref: c.surahRef || c.source || '', meaning: c.meaning || c.benefit || '' };
-          }
-          return { kind: 'hadith', bookId, id: c.id, badge: c.badge || 'حديث وفائدة', intro: c.intro || 'قال رسول الله ﷺ :', text: c.text || '', ref: [c.narrator, c.source].filter(Boolean).join(' · '), meaning: c.benefit || '' };
-        });
-        buckets.push(mapped);
-      });
+
+  function kindOf(e, bookId) {
+    if (e && e.kind && KIND_INTRO_AR[e.kind]) return e.kind;
+    if (bookId === 'ayah' || (e && e.ayah)) return 'ayah';
+    const intro = (e && e.intro) || '';
+    if (/عن ربه|يقول الله تعالى/.test(intro)) return 'hadith_qudsi';
+    if (intro === LEGACY_DHIKR_INTRO) return /^(اللَّهُمَّ|رَبِّ|رَبَّنَا|يَا مُقَلِّبَ)/.test((e && e.text) || '') ? 'dua' : 'dhikr';
+    return 'hadith';
+  }
+  function bookMetaList() {
+    const m = LOADER && typeof LOADER.getManifest === 'function' ? LOADER.getManifest() : null;
+    if (m && Array.isArray(m.books) && m.books.length) {
+      return m.books.map((b) => ({
+        id: b.id, title: b.title || b.id, author: b.subtitle || '', badge: b.badge || b.title || '',
+        emblem: b.emblem || ('assets/img/books/emblem-' + b.id + '.webp'),
+        count: LOADER.isLoaded && LOADER.isLoaded(b.id) ? LOADER.getEntriesForBooks([b.id]).length : (b.count || 0)
+      }));
     }
-    // Always include pinned hadith from DATA.hadiths if user pinned one from Adhkar room
-    if (S.pinnedHadith) {
-      const pinObj = DATA.hadiths.find((h) => h.id === S.pinnedHadith);
-      if (pinObj && !buckets.some((b) => b.some((x) => x.id === pinObj.id))) {
-        buckets.unshift([{ kind: 'hadith', bookId: 'pinned', id: pinObj.id, badge: pinObj.badge || 'حديث وفائدة', intro: pinObj.intro || 'قال رسول الله ﷺ :', text: pinObj.text || '', ref: [pinObj.narrator, pinObj.source].filter(Boolean).join(' · '), meaning: pinObj.benefit || '' }]);
-      }
+    return (LIB && Array.isArray(LIB.BOOKS) ? LIB.BOOKS : []).map((b) => ({
+      id: b.id, title: b.title || b.id, author: b.author || '', badge: b.badge || b.title || '',
+      emblem: 'assets/img/books/emblem-' + b.id + '.webp', count: b.count || 0
+    }));
+  }
+  const bookMeta = (id) => bookMetaList().find((b) => b.id === id) || null;
+  function libraryTotal() {
+    const m = LOADER && typeof LOADER.getManifest === 'function' ? LOADER.getManifest() : null;
+    if (m && m.total) return m.total;
+    return LIB && Array.isArray(LIB.ENTRIES) ? LIB.ENTRIES.length : 0;
+  }
+
+  /* One card shape for every source: v5 JSON entries, legacy inline entries and pinned adhkar hadiths */
+  function cardFromEntry(e, legacy) {
+    const bookId = e.bookId || '';
+    const kind = kindOf(e, bookId);
+    const isAyah = kind === 'ayah';
+    const text = (legacy ? (e.ayah || e.text) : e.text) || '';
+    let source;
+    if (legacy) source = isAyah ? (e.surahRef || e.source || '') : [e.narrator, e.source].filter(Boolean).join(' · ');
+    else source = e.source || (isAyah ? (e.surahRef || '') : [e.narrator, e.ref].filter(Boolean).join(' · '));
+    const meta = bookId ? bookMeta(bookId) : null;
+    return {
+      id: e.id, bookId, kind,
+      badge: e.badge || (meta && meta.badge) || (isAyah ? 'آية ومعنى' : 'حديث وفائدة'),
+      ownIntro: e.intro || '', text, source, benefit: e.benefit || e.meaning || ''
+    };
+  }
+  /* entry.intro (Arabic UI) → kind intro. Athar / scholar quotes are never attributed to the Prophet ﷺ. */
+  function introFor(c) {
+    if (!c) return '';
+    const kind = KIND_INTRO_AR[c.kind] ? c.kind : 'hadith';
+    let own = c.ownIntro || '';
+    if (own && (kind === 'athar' || kind === 'scholar_quote' || kind === 'ayah') && /رسول الله|النبي ﷺ/.test(own)) own = '';
+    if (!S.lang || S.lang === 'ar') {
+      if (own) return own;
+      if (LOADER && typeof LOADER.getIntroForKind === 'function') return LOADER.getIntroForKind(kind, 'ar');
+      return TT(KIND_INTRO_KEY[kind], KIND_INTRO_AR[kind]);
     }
-    cards = [];
-    if (buckets.length) {
-      const maxLen = Math.max.apply(null, buckets.map((b) => b.length));
-      for (let i = 0; i < maxLen; i++) {
-        for (let b = 0; b < buckets.length; b++) {
-          if (buckets[b][i]) cards.push(buckets[b][i]);
+    const v = TT(KIND_INTRO_KEY[kind], '');
+    if (v) return v;
+    return LOADER && typeof LOADER.getIntroForKind === 'function' ? LOADER.getIntroForKind(kind, S.lang) : KIND_INTRO_AR[kind];
+  }
+  function bookCards(bookId) {
+    if (LOADER && typeof LOADER.isLoaded === 'function' && LOADER.isLoaded(bookId)) {
+      return LOADER.getEntriesForBooks([bookId]).map((e) => cardFromEntry(e, false));
+    }
+    if (LIB && typeof LIB.getEntries === 'function') return (LIB.getEntries(bookId) || []).map((e) => cardFromEntry(Object.assign({ bookId }, e), true));
+    return [];
+  }
+  function resolveCard(id) {
+    if (!id) return null;
+    if (LOADER && typeof LOADER.getEntryById === 'function') {
+      const e = LOADER.getEntryById(id);
+      if (e) return cardFromEntry(e, false);
+    }
+    const hit = LIB && Array.isArray(LIB.ENTRIES) ? LIB.ENTRIES.find((e) => e.id === id) : null;
+    return hit ? cardFromEntry(hit, true) : null;
+  }
+  const activeBookIds = () => {
+    const on = Array.isArray(S.books) && S.books.length ? S.books : ALL_BOOK_IDS;
+    return ALL_BOOK_IDS.filter((id) => on.indexOf(id) >= 0);
+  };
+  const isFav = (id) => !!id && Array.isArray(S.favoriteIds) && S.favoriteIds.indexOf(id) >= 0;
+  const favoriteCards = () => (Array.isArray(S.favoriteIds) ? S.favoriteIds : []).map(resolveCard).filter(Boolean);
+
+  /* Rebuild the active pool (books / single book / favourites). opts.keepId keeps the visible entry. */
+  function buildCards(opts) {
+    opts = opts || {};
+    const filter = S.cardFilter || '';
+    let list = [];
+    if (filter === FAV_FILTER) {
+      list = favoriteCards();
+      if (!list.length) S.cardFilter = '';
+    } else if (filter && ALL_BOOK_IDS.indexOf(filter) >= 0) {
+      list = bookCards(filter);
+      if (!list.length && !(LOADER && LOADER.loadBook)) S.cardFilter = '';
+    }
+    if (!list.length) {
+      const buckets = activeBookIds().map(bookCards).filter((b) => b.length);
+      // Always include pinned hadith from DATA.hadiths if user pinned one from Adhkar room
+      if (S.pinnedHadith) {
+        const pinObj = DATA.hadiths.find((h) => h.id === S.pinnedHadith);
+        if (pinObj && !buckets.some((b) => b.some((x) => x.id === pinObj.id))) {
+          buckets.unshift([cardFromEntry(Object.assign({ bookId: 'pinned', kind: 'hadith' }, pinObj), true)]);
         }
       }
-    } else {
-      const ay = DATA.ayahs.map((c) => ({ kind: 'ayah', id: c.id, badge: c.badge || 'آية ومعنى', intro: c.intro || 'قال تعالى :', text: c.ayah || c.text || '', ref: c.surahRef || c.ref || '', meaning: c.meaning || '' }));
-      const hd = DATA.hadiths.map((c) => ({ kind: 'hadith', id: c.id, badge: c.badge || 'حديث وفائدة', intro: c.intro || 'قال رسول الله ﷺ :', text: c.text || '', ref: [c.narrator, c.source].filter(Boolean).join(' · '), meaning: c.benefit || '' }));
-      for (let i = 0; i < Math.max(ay.length, hd.length); i++) { if (ay[i]) cards.push(ay[i]); if (hd[i]) cards.push(hd[i]); }
+      if (buckets.length) {
+        const maxLen = Math.max.apply(null, buckets.map((b) => b.length));
+        for (let i = 0; i < maxLen; i++) for (let b = 0; b < buckets.length; b++) if (buckets[b][i]) list.push(buckets[b][i]);
+      } else {
+        const ay = DATA.ayahs.map((c) => cardFromEntry(Object.assign({ bookId: 'ayah', kind: 'ayah' }, c), true));
+        const hd = DATA.hadiths.map((c) => cardFromEntry(Object.assign({ kind: 'hadith' }, c), true));
+        for (let i = 0; i < Math.max(ay.length, hd.length); i++) { if (ay[i]) list.push(ay[i]); if (hd[i]) list.push(hd[i]); }
+      }
     }
-    if (!cards.length) cards.push({ kind: 'ayah', id: 'x', badge: 'آية ومعنى', intro: 'قال تعالى :', text: 'إِنَّ مَعَ الْعُسْرِ يُسْرًا', ref: 'سورة الشرح · الآية ٦', meaning: '' });
+    if (!list.length) list.push({ kind: 'ayah', id: 'x', bookId: 'ayah', badge: 'آية ومعنى', ownIntro: '', text: 'إِنَّ مَعَ الْعُسْرِ يُسْرًا', source: 'سورة الشرح · الآية ٦', benefit: '' });
+    const prevIdx = cardIdx;
+    cards = list;
+    const keep = opts.keepId != null ? cards.findIndex((c) => c.id === opts.keepId) : -1;
+    if (keep >= 0) { cardIdx = keep; return; }
+    if (opts.keepIndex) { cardIdx = clamp(prevIdx, 0, cards.length - 1); return; }
+    if (opts.start) { cardIdx = 0; return; }
     const pinned = S.pinnedHadith ? cards.findIndex((c) => c.id === S.pinnedHadith) : -1;
     const dayNo = Math.floor(Date.now() / 86400000);
     cardIdx = pinned >= 0 ? pinned : (dayNo * 5) % cards.length;
   }
   const isPinnedCard = () => !!(S.pinnedHadith && cards[cardIdx] && cards[cardIdx].id === S.pinnedHadith);
+  const currentCard = () => cards[cardIdx] || null;
+  const scriptureHtml = (c) => (c.kind === 'ayah' ? ornate(c.text) : '«' + esc(c.text) + '»');
   function fillCard() {
-    const c = cards[cardIdx];
+    const c = currentCard();
+    if (!c) return;
     const body = $('#pc-body');
     $('#pc-badge-text').textContent = c.badge;
-    $('#pc-intro').textContent = c.intro;
+    $('#pc-intro').textContent = introFor(c);
     const t = $('#pc-text');
-    t.classList.toggle('is-hadith', c.kind === 'hadith');
-    t.innerHTML = c.kind === 'ayah' ? ornate(c.text) : '«' + esc(c.text) + '»';
-    $('#pc-meaning').textContent = c.meaning;
-    $('#pc-meaning').hidden = !c.meaning;
-    $('#pc-ref').textContent = c.ref;
+    t.classList.toggle('is-hadith', c.kind !== 'ayah');
+    t.innerHTML = scriptureHtml(c);
+    $('#pc-meaning').textContent = c.benefit;
+    $('#pc-meaning').hidden = !c.benefit;
+    $('#pc-ref').textContent = c.source;
     $('#pc-count').textContent = N(cardIdx + 1) + ' / ' + N(cards.length);
     $('#pc-pinned').hidden = !isPinnedCard();
+    const sc = $('#showcase-card');
+    if (sc) sc.setAttribute('data-kind', c.kind);
     body.classList.remove('is-out');
-    fitCard(c.id);
+    fitCard();
   }
-  const fitCache = new Map();
-  function fitCard(cardId) {
+  /* Smart adaptive typography (CardLayout) — one write per card, no scrollHeight loop */
+  function homeLayoutKey() {
+    const home = $('#room-home');
+    return [S.theme, isRtlLang() ? 'rtl' : 'ltr', home && home.classList.contains('has-np') ? 'np' : '', S.largePrint ? 'L' : ''].join('|');
+  }
+  function fitCard() {
+    const c = currentCard();
     const body = $('#pc-body');
-    const key = cardId != null ? cardId : (cards[cardIdx] && cards[cardIdx].id);
-    if (key != null && fitCache.has(key)) {
-      const cachedVal = fitCache.get(key);
-      body.style.setProperty('--fit', cachedVal);
-      body.style.setProperty('--pc-fit', cachedVal);
-      return;
+    if (!c || !body) return null;
+    if (CL && typeof CL.applyToCard === 'function') {
+      try {
+        return CL.applyToCard(body, {
+          mode: 'home', kind: c.kind, text: c.text, benefit: c.benefit, source: c.source, intro: introFor(c),
+          largePrint: !!S.largePrint, layoutKey: homeLayoutKey()
+        });
+      } catch (e) { console.warn('[CardLayout]', e); }
     }
     body.style.setProperty('--fit', '1');
     body.style.setProperty('--pc-fit', '1');
-    let f = 1;
-    const sh = body.scrollHeight, ch = body.clientHeight;
-    if (sh > ch + 2 && ch > 0) {
-      f = Math.min(1, Math.max(0.62, Math.floor((ch / sh) * 20) / 20));
-      body.style.setProperty('--fit', f.toFixed(2));
-      body.style.setProperty('--pc-fit', f.toFixed(2));
-      if (body.scrollHeight > body.clientHeight + 2 && f > 0.62) {
-        f = Math.max(0.62, +(f - 0.05).toFixed(2));
-        body.style.setProperty('--fit', f.toFixed(2));
-        body.style.setProperty('--pc-fit', f.toFixed(2));
-      }
-    } else if (ch > 0 && sh < ch * 0.72) {
-      // Short verses/hadiths scale up gently to fill the spacious parchment card
-      f = 1.08;
-      body.style.setProperty('--fit', f.toFixed(2));
-      body.style.setProperty('--pc-fit', f.toFixed(2));
-      if (body.scrollHeight > body.clientHeight + 2) {
-        f = 1;
-        body.style.setProperty('--fit', '1.00');
-        body.style.setProperty('--pc-fit', '1.00');
-      }
-    }
-    const val = f.toFixed(2);
-    if (key != null && ch > 0) fitCache.set(key, val);
+    return null;
   }
+  function refitAll() {
+    if (CL && typeof CL.clearCache === 'function') CL.clearCache();
+    fitCard();
+    if (RM.open) fitReading();
+  }
+  function applyCardPalette() {
+    const p = CARD_PALETTES.indexOf(S.cardPalette) >= 0 ? S.cardPalette : 'auto';
+    stage.setAttribute('data-card-palette', p);
+    const rm = $('#reading-modal');
+    if (rm) rm.setAttribute('data-card-palette', p);
+  }
+
   function renderBooksModal() {
     const grid = $('#books-grid');
-    if (!grid || !LIB || !Array.isArray(LIB.BOOKS)) return;
-    const active = new Set(Array.isArray(S.books) && S.books.length ? S.books : ALL_BOOK_IDS);
-    const keepId = Focus.cur && grid.contains(Focus.cur) ? Focus.cur.dataset.arg : null;
-    grid.innerHTML = LIB.BOOKS.map((b) => {
+    if (!grid) return;
+    const books = bookMetaList();
+    if (!books.length) return;
+    const active = new Set(activeBookIds());
+    const focusIsGrid = Focus.cur && grid.contains(Focus.cur);
+    const keepAct = focusIsGrid ? (Focus.cur.dataset.action || '') : '';
+    const keepId = focusIsGrid ? (Focus.cur.dataset.arg || '') : null;
+    const favCount = favoriteCards().length;
+    const favOn = S.cardFilter === FAV_FILTER;
+    const favTile = '<button class="book-pick book-pick--fav' + (favOn ? ' is-on is-checked' : '') + '" role="checkbox" aria-checked="' + (favOn ? 'true' : 'false') + '" data-focusable data-zone="books" data-action="toggleFavFilter" data-arg="' + FAV_FILTER + '">' +
+      '<span class="bp-cover bp-cover--fav" aria-hidden="true" style="display:flex;align-items:center;justify-content:center;font-size:40px;line-height:1;color:var(--gold, #D4AF37);background:rgba(212,175,55,.12)">★</span>' +
+      '<b class="bp-title">' + esc(TT('readingFavsFilter', 'المفضلة')) + '</b>' +
+      '<small class="bp-author">' + esc(favCount ? (favOn ? TT('readingFavSaved', 'في المفضلة') : TT('readingTitle', 'وضع القراءة المتأمّلة')) : TT('readingNoFavs', 'لا توجد بطاقات محفوظة بعد')) + '</small>' +
+      '<em class="bp-count">' + N(favCount) + ' بطاقة محفوظة</em></button>';
+    grid.innerHTML = favTile + books.map((b) => {
       const on = active.has(b.id);
-      return '<button class="book-pick' + (on ? ' is-on is-checked' : '') + '" role="checkbox" aria-checked="' + (on ? 'true' : 'false') + '" data-focusable data-zone="books" data-action="toggleBook" data-arg="' + esc(b.id) + '">' +
-        '<img class="bp-cover" src="assets/img/books/emblem-' + esc(b.id) + '.webp" alt="" loading="lazy">' +
-        '<div class="bp-info"><b class="bp-title">' + esc(b.title) + '</b>' +
+      const solo = S.cardFilter === b.id;
+      return '<button class="book-pick' + (on ? ' is-on is-checked' : '') + (solo ? ' is-solo' : '') + '" role="checkbox" aria-checked="' + (on ? 'true' : 'false') + '" data-focusable data-zone="books" data-action="toggleBook" data-arg="' + esc(b.id) + '">' +
+        '<img class="bp-cover" src="' + esc(b.emblem) + '" alt="" loading="lazy">' +
+        '<b class="bp-title">' + esc(b.title) + '</b>' +
         '<small class="bp-author">' + esc(b.author || '') + '</small>' +
-        '<em class="bp-count">' + N(b.count || 0) + ' بطاقة موثّقة</em></div></button>';
+        '<em class="bp-count">' + N(b.count || 0) + ' بطاقة موثّقة</em></button>';
     }).join('');
-    if (keepId) {
-      const el = grid.querySelector('[data-arg="' + keepId + '"]');
+    hydrateIcons(grid);
+    if (keepId != null) {
+      const el = $$('[data-focusable]', grid).find((x) => (x.dataset.action || '') === keepAct && (x.dataset.arg || '') === keepId);
       if (el) setFocus(el, { noScroll: true });
     }
   }
   function openBooksModal() {
-    if (!LIB) { toast('مكتبة الكتب غير متاحة'); return; }
+    if (!LIB && !LOADER) { toast('مكتبة الكتب غير متاحة'); return; }
+    if (LOADER && typeof LOADER.init === 'function') LOADER.init().then(() => { if (topModal() === $('#books-modal')) renderBooksModal(); }).catch(() => {});
     renderBooksModal();
     openModal($('#books-modal'));
   }
+  /* Rebuild after any book / filter change, keeping the visible entry when it is still in the pool */
+  function rebuildPool(opts) {
+    const cur = currentCard();
+    buildCards(Object.assign({ keepId: cur ? cur.id : null, keepIndex: true }, opts || {}));
+    renderCard(false);
+    if (RM.open) fillReading();
+    if (topModal() === $('#books-modal')) renderBooksModal();
+    if (topModal() === $('#settings-modal')) renderSettings();
+    reportRemoteSoon();
+  }
+  function ensureBooksLoaded(ids) {
+    if (!LOADER || typeof LOADER.loadBook !== 'function') return;
+    (ids || []).forEach((id) => { if (!LOADER.isLoaded(id)) LOADER.loadBook(id).catch(() => {}); });
+  }
   function toggleBook(bookId) {
-    if (!LIB || ALL_BOOK_IDS.indexOf(bookId) < 0) return;
-    const set = new Set(Array.isArray(S.books) && S.books.length ? S.books : ALL_BOOK_IDS);
+    if (ALL_BOOK_IDS.indexOf(bookId) < 0) return;
+    const set = new Set(activeBookIds());
     if (set.has(bookId)) {
       if (set.size <= 1) { toast('يجب إبقاء كتاب واحد على الأقل مفعّلًا'); return; }
       set.delete(bookId);
@@ -1234,40 +1391,282 @@
       set.add(bookId);
     }
     S.books = ALL_BOOK_IDS.filter((id) => set.has(id));
+    if (S.cardFilter && S.cardFilter !== FAV_FILTER) S.cardFilter = '';
     saveSettings();
-    fitCache.clear();
-    buildCards();
-    fillCard();
-    renderBooksModal();
-    const b = LIB.getBook ? LIB.getBook(bookId) : null;
+    ensureBooksLoaded(S.books);
+    rebuildPool();
+    const b = bookMeta(bookId);
     toast((set.has(bookId) ? 'تم تفعيل: ' : 'تم إخفاء: ') + (b ? b.title : bookId));
   }
+  /* '' = all enabled books · '__favorites__' · a single bookId */
+  function setCardFilter(f) {
+    let next = f === 'all' || f == null ? '' : String(f);
+    if (next === FAV_FILTER) {
+      if (!favoriteCards().length) { toast(TT('readingNoFavs', 'لا توجد بطاقات محفوظة بعد')); return false; }
+    } else if (next && ALL_BOOK_IDS.indexOf(next) < 0) {
+      return false;
+    }
+    if (next && next !== FAV_FILTER && activeBookIds().indexOf(next) < 0) {
+      S.books = ALL_BOOK_IDS.filter((id) => id === next || activeBookIds().indexOf(id) >= 0);
+    }
+    const changed = (S.cardFilter || '') !== next;
+    S.cardFilter = next;
+    saveSettings();
+    if (next && next !== FAV_FILTER) ensureBooksLoaded([next]);
+    rebuildPool({ keepIndex: false, start: changed });
+    return true;
+  }
+  function toggleFavorite(id) {
+    const c = currentCard();
+    const target = id || (c && c.id);
+    if (!target || target === 'x') return;
+    const favs = Array.isArray(S.favoriteIds) ? S.favoriteIds.slice() : [];
+    const i = favs.indexOf(target);
+    const adding = i < 0;
+    if (adding) { favs.push(target); while (favs.length > MAX_FAVORITES) favs.shift(); } else favs.splice(i, 1);
+    S.favoriteIds = favs;
+    saveSettings();
+    if (!adding && S.cardFilter === FAV_FILTER) rebuildPool({ keepIndex: true });
+    updateReadingChrome();
+    if (topModal() === $('#books-modal')) renderBooksModal();
+    toast(adding ? ('★ ' + TT('readingFavSaved', 'في المفضلة')) : TT('readingFavAdd', 'إضافة للمفضلة') + ' ✕');
+    reportRemoteSoon();
+  }
+  function setCardPalette(p) {
+    if (CARD_PALETTES.indexOf(p) < 0) return;
+    S.cardPalette = p;
+    applyCardPalette();
+    saveSettings();
+    updateReadingChrome();
+    if (topModal() === $('#settings-modal')) renderSettings();
+    toast(TT('cardPaletteLabel', 'لون بطاقة القراءة') + ': ' + TT(PALETTE_KEYS[p], p));
+    reportRemoteSoon();
+  }
+
   let cardSwap = null;
   function renderCard(animate) {
     clearTimeout(cardSwap);
-    if (!animate) { fillCard(); return; }
+    if (!animate) { fillCard(); if (RM.open) fillReading(); return; }
     $('#pc-body').classList.add('is-out');
-    cardSwap = setTimeout(fillCard, 110);
+    if (RM.open) $('#rm-canvas').classList.add('is-out');
+    cardSwap = setTimeout(() => { fillCard(); if (RM.open) fillReading(); }, RM.open ? 180 : 110);
   }
   function stopCardTimer() {
     clearTimeout(cardTimer);
+    cardTimer = null;
     const t = $('#pc-timer');
-    t.classList.remove('run');
+    if (t) t.classList.remove('run');
   }
+  /* Single unified rotation timer: Home card when Home is visible, Reading Mode only when auto is on */
   function startCardTimer() {
     stopCardTimer();
-    if (paused || activeRoom !== 'home' || ND.open || isPinnedCard() || cards.length < 2) return;
+    if (paused || ND.open || MJ.open || DF.open || cards.length < 2) return;
+    const top = topModal();
+    if (RM.open) {
+      if (top !== $('#reading-modal') || !RM.auto) return;
+      cardTimer = setTimeout(() => cycleCard(1), cardMs());
+      return;
+    }
+    if (top || activeRoom !== 'home' || isPinnedCard()) return;
     const t = $('#pc-timer');
     void t.offsetWidth;
-    t.style.setProperty('--dur', CARD_MS + 'ms');
+    t.style.setProperty('--dur', cardMs() + 'ms');
     t.classList.add('run');
-    cardTimer = setTimeout(() => cycleCard(1), CARD_MS);
+    cardTimer = setTimeout(() => cycleCard(1), cardMs());
   }
   function cycleCard(dir) {
     if (!cards.length) return;
     cardIdx = (cardIdx + dir + cards.length) % cards.length;
     renderCard(true);
     startCardTimer();
+    reportRemoteSoon();
+  }
+  let libRebuildTimer = null;
+  function onLibraryUpdate() {
+    clearTimeout(libRebuildTimer);
+    libRebuildTimer = setTimeout(() => {
+      const m = LOADER && LOADER.getManifest ? LOADER.getManifest() : null;
+      if (m && Array.isArray(m.books)) m.books.forEach((b) => { if (ALL_BOOK_IDS.indexOf(b.id) < 0) ALL_BOOK_IDS.push(b.id); });
+      // Legacy ids (inline library / older saves) → canonical v5 ids
+      if (LOADER && Array.isArray(S.favoriteIds) && S.favoriteIds.length) {
+        const mapped = Array.from(new Set(S.favoriteIds.map((id) => { const e = LOADER.getEntryById(id); return e ? e.id : id; })));
+        if (mapped.join('|') !== S.favoriteIds.join('|')) { S.favoriteIds = mapped; saveSettings(); }
+      }
+      const cur = currentCard();
+      let keepId = cur ? cur.id : null;
+      if (keepId && LOADER) { const e = LOADER.getEntryById(keepId); if (e) keepId = e.id; }
+      const before = cur ? cur.id + '|' + cards.length : '';
+      buildCards({ keepId, keepIndex: true });
+      const after = currentCard() ? currentCard().id + '|' + cards.length : '';
+      if (before !== after) {
+        // The visible entry stays put; only counters / pool size change.
+        fillCard();
+        if (RM.open) fillReading();
+      }
+      if (topModal() === $('#books-modal')) renderBooksModal();
+      reportRemoteSoon();
+    }, 80);
+  }
+
+  /* ══════════════════════════════════════════════════════════ v5 full-screen contemplative reading */
+  const RM = { open: false, auto: false, hideTimer: null, lastDock: null };
+  const rmEl = () => $('#reading-modal');
+  function updateReadingChrome() {
+    const el = rmEl();
+    if (!el) return;
+    const c = currentCard();
+    const fav = !!(c && isFav(c.id));
+    el.classList.toggle('is-auto', RM.open && RM.auto);
+    el.classList.toggle('is-fav', fav);
+    const ab = $('#rm-auto-btn');
+    if (ab) {
+      ab.classList.toggle('is-on', RM.auto);
+      ab.setAttribute('aria-pressed', RM.auto ? 'true' : 'false');
+      setIcon($('#rm-auto-ic'), RM.auto ? 'pause' : 'play');
+      $('#rm-auto-label').textContent = RM.auto ? TT('readingPause', 'إيقاف التدوير') : TT('readingPlay', 'تشغيل تلقائي');
+    }
+    const fb = $('#rm-fav-btn');
+    if (fb) {
+      fb.classList.toggle('is-on', fav);
+      fb.setAttribute('aria-pressed', fav ? 'true' : 'false');
+      $('#rm-fav-label').textContent = fav ? TT('readingFavSaved', 'في المفضلة') : TT('readingFavAdd', 'إضافة للمفضلة');
+    }
+    const pl = $('#rm-palette-label');
+    const p = CARD_PALETTES.indexOf(S.cardPalette) >= 0 ? S.cardPalette : 'auto';
+    if (pl) pl.textContent = TT(PALETTE_KEYS[p], p);
+    const pb = $('#rm-palette-btn');
+    if (pb) pb.classList.toggle('is-on', p !== 'auto');
+  }
+  function fitReading() {
+    const c = currentCard();
+    const canvas = $('#rm-canvas');
+    if (!c || !canvas || !CL || typeof CL.applyToCard !== 'function') return null;
+    try {
+      return CL.applyToCard(canvas, {
+        mode: 'reading', kind: c.kind, text: c.text, benefit: c.benefit, source: c.source, intro: introFor(c),
+        largePrint: !!S.largePrint, layoutKey: S.largePrint ? 'L' : ''
+      });
+    } catch (e) { console.warn('[CardLayout]', e); return null; }
+  }
+  function fillReading() {
+    const el = rmEl();
+    const c = currentCard();
+    if (!el || !c) return;
+    el.setAttribute('data-kind', c.kind);
+    $('#rm-badge-text').textContent = c.badge;
+    $('#rm-progress').textContent = N(cardIdx + 1) + ' / ' + N(cards.length);
+    $('#rm-intro').textContent = introFor(c);
+    $('#rm-text').innerHTML = scriptureHtml(c);
+    const be = $('#rm-benefit');
+    be.textContent = c.benefit;
+    be.hidden = !c.benefit;
+    const dv = el.querySelector('.rm-divider');
+    if (dv) dv.style.display = c.benefit ? '' : 'none';
+    $('#rm-source').textContent = c.source;
+    $('#rm-canvas').classList.remove('is-out');
+    updateReadingChrome();
+    fitReading();
+  }
+  function wakeReadingControls() {
+    if (!RM.open) return;
+    const el = rmEl();
+    el.classList.remove('is-controls-hidden');
+    clearTimeout(RM.hideTimer);
+    RM.hideTimer = setTimeout(() => {
+      if (!RM.open || topModal() !== el) return;
+      if (Focus.cur && Focus.cur.dataset.zone === 'reading') return;   // never hide while the dock has focus
+      el.classList.add('is-controls-hidden');
+    }, 6000);
+  }
+  function openReading(opts) {
+    opts = opts || {};
+    const el = rmEl();
+    if (!el || !cards.length) return;
+    if (opts.entryId) {
+      const k = cards.findIndex((c) => c.id === opts.entryId);
+      if (k >= 0) cardIdx = k;
+    }
+    if (RM.open) {
+      if (opts.entryId) renderCard(false);
+      if (opts.auto != null) setReadingAuto(!!opts.auto);
+      return;
+    }
+    clearTimeout(cardSwap);
+    $('#pc-body').classList.remove('is-out');
+    RM.open = true;
+    RM.auto = !!opts.auto;
+    RM.lastDock = null;
+    applyCardPalette();
+    openModal(el);                       // pushes on the modal stack, stops the Home timer
+    el._prevFocus = $('#pc-read');
+    fillCard();
+    fillReading();
+    requestAnimationFrame(() => { if (RM.open && topModal() === el) setFocus($('#rm-canvas'), { noScroll: true }); });
+    wakeReadingControls();
+    startCardTimer();
+    reportRemoteSoon();
+  }
+  function onReadingClosed() {
+    RM.open = false;
+    RM.auto = false;
+    clearTimeout(RM.hideTimer);
+    const el = rmEl();
+    el.classList.remove('is-controls-hidden', 'is-auto');
+    el._prevFocus = $('#pc-read');
+    stopCardTimer();
+    clearTimeout(cardSwap);
+    fillCard();                          // Home shows the exact entry that was being read
+    reportRemoteSoon();
+  }
+  function closeReading() {
+    while (RM.open && modalStack.length) {
+      const top = topModal();
+      closeModal();
+      if (top === rmEl()) break;
+    }
+  }
+  function setReadingAuto(on) {
+    RM.auto = !!on;
+    updateReadingChrome();
+    if (RM.auto && RM.open) startCardTimer(); else if (RM.open) stopCardTimer();
+    reportRemoteSoon();
+  }
+  function pauseReadingAuto() {
+    if (RM.open && RM.auto) setReadingAuto(false);
+  }
+  function readingSummary() {
+    const c = currentCard();
+    if (!c) return { open: RM.open };
+    let snippet = String(c.text || '').replace(/\s+/g, ' ').trim();
+    if (snippet.length > 180) snippet = snippet.slice(0, 177) + '…';
+    const meta = bookMeta(c.bookId);
+    return {
+      open: RM.open, entryId: c.id, bookId: c.bookId, bookName: meta ? meta.title : '', badge: c.badge, kind: c.kind,
+      snippet, index: cardIdx + 1, total: cards.length, auto: RM.open ? RM.auto : false,
+      palette: CARD_PALETTES.indexOf(S.cardPalette) >= 0 ? S.cardPalette : 'auto', favorite: isFav(c.id),
+      filter: S.cardFilter || '', intervalSec: S.readingIntervalSec
+    };
+  }
+  let remoteSoonTimer = null;
+  function reportRemoteSoon() {
+    clearTimeout(remoteSoonTimer);
+    remoteSoonTimer = setTimeout(() => reportRemoteNow(false), 250);
+  }
+  function handleReadingRemote(act, pl) {
+    if (act === 'readingOpen' || (act === 'readingToggleAuto' && !RM.open)) {
+      if (!RM.open) {
+        closeAllModals(); closeNightDim(); closeDhikrFocus();
+        if (MJ.open) closeMasjid();
+        if (activeRoom !== 'home') showRoom('home');
+      }
+      openReading({ entryId: pl.entryId || pl.id, auto: act === 'readingToggleAuto' ? (pl.auto == null ? true : !!pl.auto) : (pl.auto == null ? undefined : !!pl.auto) });
+    } else if (act === 'readingClose') closeReading();
+    else if (act === 'readingNext') cycleCard(1);
+    else if (act === 'readingPrev') cycleCard(-1);
+    else if (act === 'readingToggleAuto') setReadingAuto(pl.auto == null ? !RM.auto : !!pl.auto);
+    else if (act === 'readingSetPalette') setCardPalette(pl.palette || pl.value);
+    else if (act === 'readingToggleFav') toggleFavorite(pl.entryId || pl.id);
+    else if (act === 'readingSetBook') setCardFilter(pl.bookId != null ? pl.bookId : (pl.book != null ? pl.book : (pl.id != null ? pl.id : pl.value)));
   }
 
   /* ══════════════════════════════════════════════════════════ focus engine (spatial D-pad) */
@@ -1415,6 +1814,7 @@
 
   function defaultFocus() {
     const m = topModal();
+    if (m && m.id === 'reading-modal') return $('#rm-canvas');
     if (m) return firstUsable('.pk-item.is-selected', m) || firstUsable('.modal-body [data-focusable]', m) || firstUsable('[data-focusable]', m);
     if (MJ.open) return $('#mj-exit') || firstUsable('[data-focusable]', $('#masjid-overlay'));
     if (DF.open) return $('#df-count-btn') || firstUsable('[data-focusable]', $('#dhikr-focus'));
@@ -1478,7 +1878,8 @@
       room: MJ.open ? 'masjid' : activeRoom,
       nowPlaying: np && np.active ? { title: np.title || '', sub: np.sub || '', playing: !!np.playing, mode: np.mode || '' } : null,
       prayers: prayersSummary,
-      mushaf: mst ? { page: mst.rightPage || mst.page || 1, leftPage: mst.leftPage || 0, surah: currentSurahNum(), juz: mst.juzNumber || 1, tafsirOpen: !!M.tafsirOpen } : null
+      mushaf: mst ? { page: mst.rightPage || mst.page || 1, leftPage: mst.leftPage || 0, surah: currentSurahNum(), juz: mst.juzNumber || 1, tafsirOpen: !!M.tafsirOpen } : null,
+      reading: readingSummary()
     };
     if (withCatalog) {
       payload.catalog = {
@@ -1731,6 +2132,7 @@
       setFocus(active ? $('#nd-toggle') : $('#nd-qs-mushaf'));
     }
   }
+  let lastNpReportSig = null;
   function renderNowPlaying(st) {
     const active = !!(st && st.active);
     const np = $('#home-np'), ql = $('#quick-launch'), home = $('#room-home'), strip = $('#home-strip');
@@ -1752,8 +2154,13 @@
       $('#np-open-label').textContent = mushaf ? 'المصحف' : 'التلاوات';
     }
     if (wasActive !== active && activeRoom === 'home') {
-      fitCache.clear();
       requestAnimationFrame(() => fitCard());
+    }
+    const npSig = active ? ['on', !!st.playing, st.mode || '', st.title || ''].join('|') : 'off';
+    if (npSig !== lastNpReportSig) {
+      const first = lastNpReportSig === null;
+      lastNpReportSig = npSig;
+      if (!first) reportRemoteSoon();
     }
     if (hadFocus && activeRoom === 'home' && !ND.open && !topModal() && !isUsable(Focus.cur)) setFocus(defaultFocus());
     renderNightDimPanel(st);
@@ -1768,8 +2175,10 @@
     const pg = (ms && ms.rightPage > 1) ? ms.rightPage : (savedMushafPrefs && savedMushafPrefs.page > 1 ? savedMushafPrefs.page : 1);
     const lbl = (ms && ms.surahLabel) || (savedMushafPrefs && savedMushafPrefs.surahLabel) || '';
     $('#ql-mushaf-sub').textContent = pg > 1 ? 'متابعة من صفحة ' + N(pg) + (lbl ? ' · ' + lbl : '') : 'صفحتان مفتوحتان بتزامن صوتي';
-    if (DATA.sheikhs.length) $('#ql-yt-sub').textContent = N(DATA.sheikhs.length) + ' عالماً · دروس بدون إعلانات';
-    if (DATA.radios.length) $('#ql-audio-sub').textContent = N(DATA.radios.length) + ' إذاعات مباشرة وتلاوات كاملة';
+    const qlYt = $('#ql-yt-sub'), qlAu = $('#ql-audio-sub'), qlTv = $('#ql-livetv-sub');
+    if (qlYt) qlYt.textContent = TT('scholarsCardSub', 'شيوخ مختارون · أضف ما تشاء من هاتفك');
+    if (qlAu) qlAu.textContent = TT('audioCardSub', 'إذاعات مختارة وتلاوات · قابلة للتخصيص');
+    if (qlTv) qlTv.textContent = TT('liveTvSub', 'قنوات الدش · أضف قنواتك من هاتفك');
     updateNdQuickLaunch();
   }
 
@@ -1928,7 +2337,11 @@
   function renderMushaf(st) {
     M.st = st;
     if (!st) { updateBar(); return; }
-    if (st.rightPage) trackKhatmahPage(st.rightPage);
+    if (st.rightPage && !st.loading && st.rightData) {
+      trackKhatmahPage(st.leftPage === 604 ? 604 : st.rightPage);
+      const settledKey = st.rightPage + ':' + (st.leftPage || 0);
+      if (settledKey !== M.reportedSpread) { M.reportedSpread = settledKey; reportRemoteSoon(); }
+    }
     const rm = $('#room-mushaf');
     const theme = st.theme || (st.nightMode || st.night ? 'night' : 'day');
     rm.classList.toggle('m-lamp', theme === 'lamp');
@@ -3076,7 +3489,8 @@
   function openModal(el) {
     hydrateIcons(el);
     if (modalStack.indexOf(el) < 0) { el._prevFocus = Focus.cur; modalStack.push(el); }
-    el.style.zIndex = String(80 + modalStack.length * 2);
+    // #reading-modal keeps its CSS z-index (96, above Masjid / post-Adhan); modals opened over it go higher
+    el.style.zIndex = el.id === 'reading-modal' ? '' : String((RM.open ? 100 : 80) + modalStack.length * 2);
     clearMushafZen();
     el.classList.add('is-open');
     el.setAttribute('aria-hidden', 'false');
@@ -3089,11 +3503,13 @@
     el.classList.remove('is-open');
     el.style.zIndex = '';
     el.setAttribute('aria-hidden', 'true');
+    if (el.id === 'reading-modal') onReadingClosed();
     if (el.id === 'books-modal' && topModal() === $('#settings-modal')) {
       renderSettings();
     }
     const pf = el._prevFocus;
     setFocus(pf && isUsable(pf) && inLayer(pf) ? pf : defaultFocus(), { noScroll: true });
+    if (topModal() === $('#reading-modal')) { startCardTimer(); wakeReadingControls(); }
     if (!modalStack.length && activeRoom === 'home' && !ND.open) startCardTimer();
     if (!modalStack.length && activeRoom === 'mushaf' && !ND.open) wakeMushafZen();
   }
@@ -3431,7 +3847,11 @@
       '<button class="set-btn theme-btn' + (S.theme === t.id ? ' is-on' : '') + '" data-focusable data-zone="set" data-action="setTheme" data-act="setTheme" data-arg="' + esc(t.id) + '">' +
       '<span class="th-swatch" style="--th-bg:' + t.bg + ';--th-ring:' + t.ring + ';--th-acc:' + t.acc + '"></span><span>' + esc(t.label) + '</span></button>'
     ).join('');
-    const enabledCount = Array.isArray(S.books) ? S.books.length : ALL_BOOK_IDS.length;
+    const enabledCount = activeBookIds().length;
+    const paletteBtns = ['auto', 'parchment', 'night'].map((p) =>
+      setBtn('setCardPalette', p, TT(PALETTE_KEYS[p], p), p === 'night' ? 'moon' : (p === 'parchment' ? 'scroll' : 'sparkles'), S.cardPalette === p)).join('');
+    const intervalBtns = READING_INTERVALS.map((n) =>
+      setBtn('setReadingInterval', String(n), N(n) + (S.lang === 'ar' ? ' ث' : ' s'), null, S.readingIntervalSec === n)).join('');
     const studioUrl = CUSTOM_INFO.customizeUrl || ((window.TvBridge && window.TvBridge.companionBaseUrl) ? window.TvBridge.companionBaseUrl + '/customize' : 'http://<TV-IP>:8085/customize');
     const qrTarget = studioUrl + (CUSTOM_INFO.pin ? ('#pin=' + encodeURIComponent(CUSTOM_INFO.pin)) : '');
     let qrSvg = '';
@@ -3492,7 +3912,8 @@
         setRow(T('cityLabel') || 'المدينة', '', setBtn('setCity', '', c.ar + ' · ' + c.countryAr, 'pin'), true) +
         setRow(T('adhanLabel') || 'صوت الأذان وتكبيرات العيد', '', adhanControls, true, 'set-adhan') +
         setRow(T('safeModeLabel') || 'حماية الأطفال (Safe Mode)', '', safeControls, true, 'set-safe') +
-        setRow((T('openWizardBtn') || 'معالج الإعداد السريع') + ' · v3.5', '', setBtn('openWizard', '', T('openWizardBtn') || 'معالج الإعداد السريع', 'sparkles'), true) +
+        setRow(T('cardPaletteLabel') || 'لون بطاقة القراءة', TT('readingTitle', 'وضع القراءة المتأمّلة'), paletteBtns, true, 'set-card-palette') +
+        setRow((T('openWizardBtn') || 'معالج الإعداد السريع') + ' · v5.0.0', '', setBtn('openWizard', '', T('openWizardBtn') || 'معالج الإعداد السريع', 'sparkles'), true) +
         '</div>';
     } else {
       body.innerHTML = '<div class="set-grid">' +
@@ -3500,7 +3921,9 @@
         setRow(T('largePrintLabel') || 'الخط الكبير وشاشة المسجد والختمة', T('largePrintSub') || 'تكبير الخط لكبار السن أو فتح شاشة المسجد أو متابع الختمة', largePrintBtns, true, 'set-accessibility') +
         setRow(T('themeLabel') || 'المظهر والألوان (5 ثيمات)', T('themeHint') || 'يُطبَّق فورًا على كل شاشات البرنامج', themeBtns, true, 'set-theme') +
         setRow(T('langLabel') || 'اللغة · Language (10)', T('langHint') || '10 لغات عالمية مع ترجمة معاني القرآن وعكس الاتجاه تلقائيًا', langBtns, true, 'set-lang') +
-        setRow(T('booksLabel') || 'مصادر كتب الواجهة الرئيسية', 'اختر الكتب الشرعية المعروضة في البطاقة الرئيسية (' + N(LIB && LIB.ENTRIES ? LIB.ENTRIES.length : 366) + ' بطاقة)', setBtn('openBooks', '', N(enabledCount) + ' من ' + N(ALL_BOOK_IDS.length) + ' كتب مفعّلة', 'book'), true) +
+        setRow(T('booksLabel') || 'مصادر كتب الواجهة الرئيسية', 'اختر الكتب الشرعية المعروضة في البطاقة الرئيسية (' + N(libraryTotal() || 851) + ' بطاقة)', setBtn('openBooks', '', N(enabledCount) + ' من ' + N(ALL_BOOK_IDS.length) + ' كتب مفعّلة', 'book'), true) +
+        setRow(T('cardPaletteLabel') || 'لون بطاقة القراءة', TT('readingTitle', 'وضع القراءة المتأمّلة'), paletteBtns, true, 'set-card-palette') +
+        setRow(T('readingIntervalLabel') || 'مدة العرض', TT('readingPlay', 'تشغيل تلقائي'), intervalBtns, true, 'set-reading-interval') +
         (isStandalone ? '' : setRow(T('studioLabel') || 'تخصيص الشيوخ والقنوات والإذاعات من الهاتف', T('studioSub') || 'افتح هذا الرابط من جوالك على نفس الشبكة لإضافة شيوخك وقنواتك وإذاعاتك فورًا', studioHtml, true, 'set-studio')) +
         setRow(T('adhanLabel') || 'صوت الأذان وتكبيرات العيد', T('adhanHint') || 'يُحفظ محليًا على التلفاز ليعمل حتى بدون إنترنت (مع أذان خاص للفجر)', adhanControls, true, 'set-adhan') +
         setRow(T('safeModeLabel') || 'حماية الأطفال (Safe Mode)', T('safeModeHint') || 'يطلب رمز PIN (4 أرقام) قبل فتح يوتيوب أو التطبيقات الخارجية أو الإعدادات', safeControls, true, 'set-safe') +
@@ -3522,7 +3945,7 @@
         setRow(T('clockFormat') || 'صيغة الوقت', '', setBtn('setClock', '12', '١٢ ساعة (ص/م)', null, !S.clock24) + setBtn('setClock', '24', '٢٤ ساعة', null, S.clock24)) +
         setRow(T('digitsLabel') || 'الأرقام', '', setBtn('setDigits', 'ar', '١٢٣ عربية', null, S.digits !== 'latn') + setBtn('setDigits', 'latn', '123 لاتينية', null, S.digits === 'latn')) +
         setRow(T('mushafReciterLabel') || 'قارئ المصحف الافتراضي', '', setBtn('setMushafReciter', '', mr ? mr.name : 'حسب المصحف', 'mic')) +
-        setRow((isStandalone ? (T('standaloneBadge') || 'النسخة المستقلة') : 'التلفاز') + ' · v3.5.0', '', setBtn('openWizard', '', T('openWizardBtn') || 'معالج الإعداد السريع', 'sparkles') + (isStandalone ? '' : setBtn('lgHome', '', T('lgHome') || 'واجهة LG الرئيسية', 'tv')) + setBtn('refreshAll', '', T('refreshData') || 'تحديث البيانات', 'refresh')) +
+        setRow((isStandalone ? (T('standaloneBadge') || 'النسخة المستقلة') : 'التلفاز') + ' · v5.0.0', '', setBtn('openWizard', '', T('openWizardBtn') || 'معالج الإعداد السريع', 'sparkles') + (isStandalone ? '' : setBtn('lgHome', '', T('lgHome') || 'واجهة LG الرئيسية', 'tv')) + setBtn('refreshAll', '', T('refreshData') || 'تحديث البيانات', 'refresh')) +
         '</div>';
     }
     body.scrollTop = prevScroll;
@@ -3581,6 +4004,7 @@
     if (topModal() === $('#settings-modal')) renderSettings();
     if (opts.digitsChanged) {
       fillCard();
+      if (RM.open) fillReading();
       if (AU.built && AU.tab === 'adhkar') renderAdhkar();
       if (CH.at) { renderFav(); renderSatPage(); }
       if (M.st) renderMushaf(M.st);
@@ -3778,6 +4202,23 @@
     },
     openBooks: () => openBooksModal(),
     toggleBook: (id) => toggleBook(id),
+    toggleFavFilter: () => setCardFilter(S.cardFilter === FAV_FILTER ? '' : FAV_FILTER),
+    openReading: () => openReading(),
+    closeReading: () => closeReading(),
+    readingPrev: () => cycleCard(-1),
+    readingNext: () => cycleCard(1),
+    readingAuto: () => { setReadingAuto(!RM.auto); toast(RM.auto ? TT('readingPlay', 'تشغيل تلقائي') : TT('readingPause', 'إيقاف التدوير'), 1400); },
+    readingPalette: () => setCardPalette(PALETTE_CYCLE[S.cardPalette] || 'night'),
+    readingFav: () => toggleFavorite(),
+    setCardPalette: (p) => setCardPalette(p),
+    setReadingInterval: (n) => {
+      const v = parseInt(n, 10) || 45;
+      if (READING_INTERVALS.indexOf(v) < 0) return;
+      S.readingIntervalSec = v;
+      saveSettings();
+      if (topModal() === $('#settings-modal')) renderSettings();
+      reportRemoteSoon();
+    },
     setTheme: (id) => {
       if (!VALID_THEMES.has(id)) return;
       S.theme = id;
@@ -3786,7 +4227,7 @@
       const t = THEMES.find((x) => x.id === id);
       if (topModal() === $('#settings-modal')) renderSettings();
       if (topModal() === $('#wizard-modal')) renderWizard();
-      if (activeRoom === 'home') fitCard();
+      refitAll();
       toast('تم التبديل إلى ثيم: ' + (t ? t.label : id));
     },
     closeModal: () => closeModal(),
@@ -3909,7 +4350,7 @@
       applyLargePrint(S.largePrint);
       saveSettings();
       if (topModal() === $('#settings-modal')) renderSettings();
-      fitCard();
+      refitAll();
       toast(S.largePrint ? (T('largePrintOn') || 'الخط الكبير مفعّل ✓') : (T('largePrintOff') || 'الخط العادي ✓'));
     },
     setMushafReciter: () => openPicker({
@@ -3950,6 +4391,29 @@
   const DIRS = { 37: 'left', 38: 'up', 39: 'right', 40: 'down' };
   function navigate(dir) {
     const cur = Focus.cur;
+    if (RM.open && topModal() === rmEl()) {
+      wakeReadingControls();
+      const canvas = $('#rm-canvas');
+      const inDock = !!(cur && cur.dataset.zone === 'reading');
+      if (!inDock) {
+        if (dir === 'left' || dir === 'right') {
+          // RTL: ◀ = next (reading direction), LTR mirrored: ▶ = next
+          const next = isRtlLang() ? dir === 'left' : dir === 'right';
+          cycleCard(next ? 1 : -1);
+          return;
+        }
+        if (dir === 'down') {
+          const t = RM.lastDock && isUsable(RM.lastDock) ? RM.lastDock : $('#rm-auto-btn');
+          if (t) setFocus(t, { noScroll: true });
+          wakeReadingControls();
+          return;
+        }
+        if (cur !== canvas) setFocus(canvas, { noScroll: true });
+        return;
+      }
+      if (dir === 'up') { RM.lastDock = cur; setFocus(canvas, { noScroll: true }); wakeReadingControls(); return; }
+      if (dir === 'down') return;
+    }
     if (DF.open && !topModal() && cur === $('#df-count-btn')) {
       if (dir === 'left') { dhikrFocusStep(1); return; }
       if (dir === 'right') { dhikrFocusStep(-1); return; }
@@ -3999,6 +4463,7 @@
       return;
     }
     if (activeRoom === 'mushaf' && !ND.open) wakeMushafZen();
+    if (RM.open) wakeReadingControls();
     if (e.repeat && (k === 13 || k === 461 || k === 27 || k === 8 || (k >= 403 && k <= 406))) {
       e.preventDefault();
       return;
@@ -4085,6 +4550,7 @@
       }
       if (ND.open && !DF.open) wakeNightDim();
       if (activeRoom === 'mushaf' && !ND.open) wakeMushafZen();
+      if (RM.open) wakeReadingControls();
       bridge('reportActivity');
       if (bannerVisible && e.target.closest && e.target.closest('#prayer-banner')) {
         dismissPrayerBanner();
@@ -4111,6 +4577,7 @@
         lastPtrX = x;
         lastPtrY = y;
         pointerEnabled = true;
+        if (RM.open) wakeReadingControls();
         if (ND.open && !DF.open) wakeNightDim();
         if (activeRoom === 'mushaf' && !ND.open) wakeMushafZen();
       }
@@ -4135,7 +4602,7 @@
       lastClockMin = null;
       scheduleTick();
       if (ND.open && !DF.open) wakeNightDim();
-      if (activeRoom === 'home' && !ND.open && !topModal()) startCardTimer();
+      if (!ND.open) startCardTimer();          // Home rotation, or Reading auto-rotate if it was on
     }
   }
   function goHomeFromSystem() {
@@ -4180,10 +4647,12 @@
             updateOfflineBoxUi();
             if (!ev.running && ev.cachedPages >= ev.totalPages) toast('اكتمل تحميل المصحف كاملًا (604 صفحات) للعمل أوفلاين ✓');
           } else if (ev.type === 'adhan-fired') {
+            pauseReadingAuto();
             showPostAdhanDua(ev.prayer);
           } else if (ev.type === 'settings-updated' && ev.patch && typeof ev.patch === 'object') {
             const p = ev.patch;
             const prevCity = S.cityId, prevTheme = S.theme, prevLang = S.lang;
+            const prevBooks = activeBookIds().join(','), prevFilter = S.cardFilter || '', prevPalette = S.cardPalette;
             const merged = Object.assign({}, S, p);
             if (p.khatmah && S.khatmah) {
               const u = Array.from(new Set([].concat(S.khatmah.doneJuz || [], p.khatmah.doneJuz || []))).sort((a, b) => a - b);
@@ -4196,8 +4665,14 @@
             if (S.lang !== prevLang) { applyLang(S.lang); setTafsirTab(S.lang !== 'ar' ? 'tr' : 'ar'); }
             applyUiMode(S.uiMode);
             applyLargePrint(S.largePrint);
+            if (S.cardPalette !== prevPalette) applyCardPalette();
             updateKhatmahBadge();
+            if (activeBookIds().join(',') !== prevBooks || (S.cardFilter || '') !== prevFilter) {
+              ensureBooksLoaded(activeBookIds());
+              rebuildPool();
+            }
             applySettings({ cityChanged: S.cityId !== prevCity, prayerOnly: true, digitsChanged: true });
+            refitAll();
             if (topModal() === $('#settings-modal')) renderSettings();
             if (ev.rev) bridge('reportRemote', { ackRev: ev.rev, room: activeRoom });
             toast(T('mobileRemoteTitle') || 'تم التحديث من الهاتف ✓');
@@ -4230,10 +4705,8 @@
               if (pl.delta === 1 || pl.delta === 'next') me('nextSpread');
               else if (pl.delta === -1 || pl.delta === 'prev') me('prevSpread');
               else if (pl.surah) me('goToSurah', clamp(parseInt(pl.surah, 10) || 1, 1, 114));
-              else if (pl.juz) {
-                const jp = DATA.juz[clamp(parseInt(pl.juz, 10) || 1, 1, 30) - 1] || 1;
-                me('goToPage', jp);
-              } else if (pl.page) me('goToPage', clamp(parseInt(pl.page, 10) || 1, 1, 604));
+              else if (pl.juz) me('goToJuz', clamp(parseInt(pl.juz, 10) || 1, 1, 30));
+              else if (pl.page) me('goToPage', clamp(parseInt(pl.page, 10) || 1, 1, 604));
             } else if (act === 'mushaf-tafsir') {
               if (activeRoom !== 'mushaf') showRoom('mushaf');
               toggleTafsir(pl.open == null ? undefined : !!pl.open);
@@ -4255,6 +4728,8 @@
                 ACTIONS.audioTab('adhkar');
                 if (catId && DATA.adhkar.some((x) => x.id === catId)) { AU.group = catId; renderAdhkar(); }
               }
+            } else if (typeof act === 'string' && /^reading[A-Z]/.test(act)) {
+              handleReadingRemote(act, pl);
             } else if (act === 'safe-mode') {
               S.safeMode = pl.enabled == null ? !S.safeMode : !!pl.enabled;
               saveSettings();
@@ -4322,6 +4797,7 @@
         if (qp.get('eid') === '1') PREVIEW_EID = true;
       } catch (_) {}
       applyTheme(S.theme);
+      applyCardPalette();
       applyLang(S.lang);
       applyUiMode(S.uiMode);
       applyLargePrint(S.largePrint);
@@ -4348,6 +4824,21 @@
       buildPrayerList();
       buildCards();
       fillCard();
+      // v5: lazy 851-entry library — enabled books first, the rest when idle; never blocks boot
+      window.addEventListener('islamic-library:update', onLibraryUpdate);
+      if (LOADER && typeof LOADER.init === 'function') {
+        try {
+          LOADER.init().then(() => {
+            onLibraryUpdate();
+            const first = S.cardFilter && S.cardFilter !== '__favorites__' ? activeBookIds().concat([S.cardFilter]) : activeBookIds();
+            return LOADER.loadBooks(first);
+          }).then(() => {
+            const rest = ALL_BOOK_IDS.filter((id) => !LOADER.isLoaded(id));
+            const later = () => { rest.forEach((id) => LOADER.loadBook(id).catch(() => {})); };
+            if (typeof requestIdleCallback === 'function') requestIdleCallback(later, { timeout: 2500 }); else setTimeout(later, 600);
+          }).catch((e) => console.warn('[library]', e));
+        } catch (e) { console.warn('[library]', e); }
+      }
       refreshQuickLaunch();
       renderNowPlaying(audioState());
       bindLifecycle();
@@ -4369,6 +4860,7 @@
       else if (hash === 'pin') openPinModal('set', 'معاينة قفل حماية الأطفال (PIN)');
       else if (hash === 'masjid') openMasjid();
       else if (hash === 'khatmah') openKhatmah();
+      else if (hash === 'reading') openReading();
       else if ((isFirstRun || S.wizardPending) && !S.wizardDone && hasBridge('isTvEnvironment') && window.TvBridge.isTvEnvironment()) {
         // Brand-new TV household with no saved settings yet -> check companion backup first, else open 4-step wizard
         bridge('getSettingsBackup').then((b) => {
@@ -4396,12 +4888,8 @@
         buildMihrab();
         fitCard();
       });
-      if (document.fonts && document.fonts.ready) {
-        document.fonts.ready.then(() => {
-          fitCache.clear();
-          fitCard();
-        });
-      }
+      const fontsReady = CL && typeof CL.ready === 'function' ? CL.ready() : (document.fonts && document.fonts.ready ? document.fonts.ready : null);
+      if (fontsReady && typeof fontsReady.then === 'function') fontsReady.then(() => refitAll()).catch(() => {});
       // Background idle pre-warm so switching to YouTube or Channels is instant.
       setTimeout(() => {
         if (paused) return;

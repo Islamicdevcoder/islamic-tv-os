@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Build the Non-Rooted Standalone Edition of Islamic TV OS v3.5.0.
+Build the Non-Rooted Standalone Edition of Islamic TV OS v5.0.0.
 
 Produces `dist/standalone/` containing:
   1. Ready-to-host Static Web / PWA app (works on GitHub Pages, Cloudflare Pages,
@@ -14,6 +14,7 @@ Usage:
 """
 import json
 import os
+from pathlib import Path
 import shutil
 import sys
 
@@ -30,10 +31,18 @@ def build():
     # 1. Copy full web frontend cleanly (HTML, CSS, JS, fonts, WebP artworks)
     shutil.copytree(APP_DIR, OUT_DIR, dirs_exist_ok=True)
 
+    # Keep each reading book at its original relative URL, including nested collections.
+    library = Path(APP_DIR) / "assets" / "library"
+    for book in library.rglob("*.json"):
+        packaged = Path(OUT_DIR) / book.relative_to(APP_DIR)
+        if packaged.read_bytes() != book.read_bytes():
+            raise ValueError(f"Incomplete standalone book: {book.name}")
+        json.loads(packaged.read_text(encoding="utf-8-sig"))
+
     # 2. LG webOS non-rooted appinfo.json (compatible with ares-package & Developer Mode)
     appinfo = {
         "id": "com.islamic.tv.sanctuary",
-        "version": "3.5.0",
+        "version": "5.0.0",
         "vendor": "Islamic TV OS",
         "type": "web",
         "main": "index.html",
@@ -85,7 +94,7 @@ def build():
             f.write(html)
 
     # 5. Concise deployment guide for Non-Rooted LG TV, Android TV, and Web Hosting
-    readme = """# Islamic TV OS v3.5.0 — Non-Rooted Standalone Edition
+    readme = """# Islamic TV OS v5.0.0 — Non-Rooted Standalone Edition
 
 Works on **any Smart TV, Android TV, non-rooted LG webOS TV (Developer Mode / Content Store), or modern browser** with zero root access and zero companion server required.
 
@@ -108,7 +117,7 @@ Works on **any Smart TV, Android TV, non-rooted LG webOS TV (Developer Mode / Co
 2. **Non-Rooted LG webOS TV (Official Developer Mode `.ipk`):**
    ```bash
    ares-package dist/standalone -o dist/
-   ares-install --device mytv dist/com.islamic.tv.sanctuary_3.5.0_all.ipk
+   ares-install --device mytv dist/com.islamic.tv.sanctuary_5.0.0_all.ipk
    ares-launch --device mytv com.islamic.tv.sanctuary
    ```
 3. **Static Web Hosting (GitHub Pages / Cloudflare Pages / Netlify):**

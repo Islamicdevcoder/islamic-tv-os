@@ -450,7 +450,7 @@
     if (_audioES || !_audioListeners.size || typeof EventSource === 'undefined') return;
     if (_audioReconnectTimer) { clearTimeout(_audioReconnectTimer); _audioReconnectTimer = null; }
     try {
-      const es = new EventSource(base + '/api/audio/events');
+      const es = new EventSource(base + '/api/audio/events?client=launcher');
       _audioES = es;
       es.onopen = () => {
         _audioReconnectMs = 2500;

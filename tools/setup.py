@@ -2,7 +2,6 @@
 import argparse
 from contextlib import closing
 from http.client import HTTPConnection, HTTPException
-import io
 import ipaddress
 import json
 import os
@@ -11,7 +10,6 @@ import re
 import shlex
 import subprocess
 import sys
-import tarfile
 import tempfile
 from zipfile import ZipFile
 
@@ -22,20 +20,10 @@ ROOT = Path(__file__).resolve().parents[1]
 ZIP = ROOT / "islamic-tv.zip"
 BASE = "/var/lib/islamic-tv"
 HOOK_PATH = "/var/lib/webosbrew/init.d/" + deploy.HOOK_NAME
-FILES = {"companion.js": ROOT / "server/companion.js", "data.js": ROOT / "app/js/data.js",
-         "customize.html": ROOT / "server/customize.html"}
+FILES = deploy.companion_files()
 HOME = "/api/home"
 UPLOAD = HOME + "/launcher/upload?name=islamic-tv.zip"
 SIDELOAD = "/api/apps/install/sideload"
-
-# Use the same PID ownership checks, staging and rollback as the maintenance installer.
-def public_hook():
-    old = """grep -Fq '"audioBackend":"pulse-pcm"'"""
-    new = """grep -Eq '"audioBackend":"(pulse-pcm|browser)"'"""
-    if old not in deploy.HOOK:
-        raise ValueError("The maintenance hook changed. Check the release health test.")
-    return deploy.HOOK.replace(old, new)
-
 
 PROBE = """export PATH=/usr/bin:/bin:/usr/sbin:/sbin
 echo "uid=$(id -u)"
@@ -179,16 +167,7 @@ def preflight(ssh, gh):
 
 
 def bundle():
-    stream = io.BytesIO()
-    with tarfile.open(fileobj=stream, mode="w", format=tarfile.USTAR_FORMAT) as archive:
-        entries = {name: path.read_bytes() for name, path in FILES.items()}
-        entries["hook"] = public_hook().encode()
-        for name, data in entries.items():
-            member = tarfile.TarInfo(name)
-            member.size = len(data)
-            member.mode = 0o600
-            archive.addfile(member, io.BytesIO(data))
-    return stream.getvalue()
+    return deploy.companion_bundle()
 
 
 def package():
@@ -205,7 +184,7 @@ def package():
 
 def uninstall_script(keep):
     # If a hook was manually removed, its stop routine can still identify our PID.
-    stop = shlex.quote(public_hook())
+    stop = shlex.quote(deploy.HOOK)
     script = f"""set -eu
 if [ -f {HOOK_PATH} ]; then
     /bin/sh {HOOK_PATH} stop
@@ -218,7 +197,7 @@ if [ -x /usr/bin/luna-send ]; then
 fi
 """
     if keep:
-        return script + "rm -f " + " ".join(BASE + "/" + name for name in FILES) + "\n"
+        return script + "rm -f " + " ".join(shlex.quote(BASE + "/" + name) for name in FILES) + "\n"
     return script + f"rm -rf {BASE} /tmp/islamic-tv-cache\n"
 
 
@@ -248,7 +227,7 @@ def show_plan(args, ssh, gh):
         print("  ", ROOT / "LICENSES.md", "-> LICENSES.txt")
         for name, path in FILES.items():
             print("Tar stdin:", path, "->", BASE + "/" + name)
-        print("Generated hook ->", HOOK_PATH, "\n" + public_hook())
+        print("Generated hook ->", HOOK_PATH, "\n" + deploy.HOOK)
         print("GET", gh.origin + "/api/apps/install/status")
         run_remote(ssh, serialized(deploy.INSTALL), dry=True)
         print("If sideloading is off: POST", gh.origin + SIDELOAD, '{"enabled":true}')

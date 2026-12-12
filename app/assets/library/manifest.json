@@ -1,0 +1,169 @@
+{
+ "version": "5.0.0",
+ "name": "مكتبة سكينة",
+ "total": 851,
+ "kinds": {
+  "ayah": "قال تعالى :",
+  "hadith": "قال رسول الله ﷺ :",
+  "hadith_qudsi": "قال الله تعالى في الحديث القدسي :",
+  "dhikr": "من الأذكار المأثورة :",
+  "dua": "من الدعاء المأثور :",
+  "athar": "من آثار السلف :",
+  "scholar_quote": "من فوائد العلماء :"
+ },
+ "books": [
+  {
+   "id": "ayah",
+   "title": "آية وتفسير ميسّر",
+   "subtitle": "القرآن الكريم · التفسير الميسّر",
+   "badge": "آية ومعنى",
+   "emblem": "assets/img/books/emblem-ayah.webp",
+   "count": 78,
+   "file": "ayah.json",
+   "defaultEnabled": true,
+   "kind": "ayah",
+   "kinds": {
+    "ayah": 78
+   }
+  },
+  {
+   "id": "riyad",
+   "title": "رياض الصالحين",
+   "subtitle": "الإمام النووي · شرح موجز",
+   "badge": "رياض الصالحين",
+   "emblem": "assets/img/books/emblem-riyad.webp",
+   "count": 70,
+   "file": "riyad.json",
+   "defaultEnabled": true,
+   "kind": "hadith",
+   "kinds": {
+    "hadith": 70
+   }
+  },
+  {
+   "id": "raqaq",
+   "title": "كتاب الرقاق",
+   "subtitle": "صحيح البخاري · الزهد والرقائق",
+   "badge": "الرقاق",
+   "emblem": "assets/img/books/emblem-raqaq.webp",
+   "count": 55,
+   "file": "raqaq.json",
+   "defaultEnabled": true,
+   "kind": "hadith",
+   "kinds": {
+    "hadith": 55
+   }
+  },
+  {
+   "id": "nawawi",
+   "title": "الأربعون النووية",
+   "subtitle": "الإمام النووي · جوامع الكلم",
+   "badge": "الأربعون النووية",
+   "emblem": "assets/img/books/emblem-nawawi.webp",
+   "count": 40,
+   "file": "nawawi.json",
+   "defaultEnabled": true,
+   "kind": "hadith",
+   "kinds": {
+    "hadith": 38,
+    "hadith_qudsi": 2
+   }
+  },
+  {
+   "id": "adab",
+   "title": "الأدب المفرد والآداب",
+   "subtitle": "الإمام البخاري · الأخلاق والبر",
+   "badge": "الأدب والأخلاق",
+   "emblem": "assets/img/books/emblem-adab.webp",
+   "count": 65,
+   "file": "adab.json",
+   "defaultEnabled": true,
+   "kind": "hadith",
+   "kinds": {
+    "hadith": 65
+   }
+  },
+  {
+   "id": "hisn",
+   "title": "فوائد الأذكار والدعاء",
+   "subtitle": "صحيح الأذكار والدعوات النبوية",
+   "badge": "ذكر ودعاء",
+   "emblem": "assets/img/books/emblem-hisn.webp",
+   "count": 64,
+   "file": "hisn.json",
+   "defaultEnabled": true,
+   "kind": "dua",
+   "kinds": {
+    "dua": 23,
+    "hadith": 21,
+    "dhikr": 19,
+    "hadith_qudsi": 1
+   }
+  },
+  {
+   "id": "bukhari",
+   "title": "صحيح البخاري",
+   "subtitle": "مختارات من أصح كتاب بعد كتاب الله",
+   "badge": "صحيح البخاري",
+   "emblem": "assets/img/books/emblem-bukhari.webp",
+   "count": 135,
+   "file": "bukhari.json",
+   "defaultEnabled": true,
+   "kind": "hadith",
+   "kinds": {
+    "hadith": 114,
+    "dua": 9,
+    "hadith_qudsi": 6,
+    "dhikr": 4,
+    "athar": 2
+   }
+  },
+  {
+   "id": "muslim",
+   "title": "صحيح مسلم",
+   "subtitle": "مختارات من صحيح الإمام مسلم",
+   "badge": "صحيح مسلم",
+   "emblem": "assets/img/books/emblem-muslim.webp",
+   "count": 125,
+   "file": "muslim.json",
+   "defaultEnabled": true,
+   "kind": "hadith",
+   "kinds": {
+    "hadith": 101,
+    "dua": 11,
+    "dhikr": 6,
+    "hadith_qudsi": 6,
+    "athar": 1
+   }
+  },
+  {
+   "id": "saadi",
+   "title": "تأملات السعدي",
+   "subtitle": "آيات مع معانٍ موجزة على طريقة تفسير السعدي",
+   "badge": "تأملات السعدي",
+   "emblem": "assets/img/books/emblem-saadi.webp",
+   "count": 125,
+   "file": "saadi.json",
+   "defaultEnabled": true,
+   "kind": "ayah",
+   "kinds": {
+    "ayah": 125
+   }
+  },
+  {
+   "id": "fawaid",
+   "title": "فوائد وحِكَم",
+   "subtitle": "من فوائد ابن القيم وآثار السلف",
+   "badge": "فوائد وحِكَم",
+   "emblem": "assets/img/books/emblem-fawaid.webp",
+   "count": 94,
+   "file": "fawaid.json",
+   "defaultEnabled": true,
+   "kind": "scholar_quote",
+   "kinds": {
+    "scholar_quote": 59,
+    "athar": 35
+   }
+  }
+ ]
+}

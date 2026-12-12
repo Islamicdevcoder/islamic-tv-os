@@ -19,7 +19,10 @@ android-app/build/
 # Heavy media, raw artwork sources, and showcase video drafts
 assets/raw/
 Islamic-TV-Showcase.mp4
+Islamic-TV-OS-*.mp4
 showcase-video/
+showcase-v45-*/
+showcase-shared-assets/
 _review_shots/
 review-report.html
 

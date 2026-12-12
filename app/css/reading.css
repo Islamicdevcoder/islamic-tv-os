@@ -1,0 +1,675 @@
+/* ════════════════════════════════════════════════════════════════════════
+   Islamic TV OS v5 «سَكِينَة» · reading.css
+   Full-screen Reading Mode + Calm Night card palette + focusable Home card.
+   Load AFTER theme-sand-teal.css, theme-emerald-kiswah.css and v3-features.css:
+     <link rel="stylesheet" href="css/reading.css">
+
+   webOS GPU rule: no backdrop effects and no CSS image effects in this file.
+   Motion uses opacity + transform only. Solid / alpha fills only.
+
+   ── MARKUP CONTRACT (Wave B: index.html + app.js) ─────────────────────────
+
+   A · Palette switch (one attribute, two hosts):
+       #stage[data-card-palette="auto|night|parchment"]          → Home card
+       #reading-modal[data-card-palette="auto|night|parchment"]  → Reading Mode
+       auto      = follow the theme (parchment on 4 themes, dark silk on makkah-kiswah)
+       night     = calm night eye-care palette, tinted per theme
+       parchment = warm parchment everywhere (also on makkah-kiswah)
+       Missing attribute behaves as "auto".
+
+   B · Focusable Home card (inside article.parchment#showcase-card, before .pc-controls):
+       <button class="parchment-click-target" id="pc-read"
+               data-focusable data-zone="card" data-action="openReading"
+               aria-label="اضغط OK للقراءة بملء الشاشة">
+         <span class="pct-hint"><i data-icon="expand"></i><span>اضغط OK للقراءة بملء الشاشة</span></span>
+       </button>
+       Focus state: .parchment-click-target.is-focused (golden halo + hint badge).
+       The overlay covers only the text area (.pc-body), never the Prev/Next/Books buttons.
+
+   C · Reading Mode overlay (direct child of #stage, after the other modals):
+       <div id="reading-modal" class="reading-modal" aria-hidden="true"
+            data-card-palette="auto" data-kind="ayah">
+         <div class="rm-frame">
+           <i class="rm-corner rm-corner--tr" aria-hidden="true"></i>
+           <i class="rm-corner rm-corner--tl" aria-hidden="true"></i>
+           <i class="rm-corner rm-corner--br" aria-hidden="true"></i>
+           <i class="rm-corner rm-corner--bl" aria-hidden="true"></i>
+           <header class="rm-status" id="rm-status">
+             <span class="rm-badge"><span id="rm-badge-text">صحيح البخاري</span></span>
+             <span class="rm-progress" id="rm-progress">٥٢ / ٧٧٠</span>
+             <span class="rm-spacer"></span>
+             <span class="rm-auto-badge" id="rm-auto-badge"><i data-icon="play"></i><span>تشغيل تلقائي</span></span>
+             <span class="rm-fav-badge" id="rm-fav-badge" aria-label="في المفضلة">★</span>
+           </header>
+           <main class="rm-canvas" id="rm-canvas">
+             <div class="rm-intro" id="rm-intro"></div>
+             <blockquote class="rm-text" id="rm-text"></blockquote>
+             <div class="rm-divider" aria-hidden="true"><i></i><b></b><i></i></div>
+             <p class="rm-benefit" id="rm-benefit"></p>
+             <div class="rm-source" id="rm-source"></div>
+           </main>
+           <footer class="rm-dock" id="rm-dock">
+             <button class="rm-btn" data-focusable data-zone="reading" data-action="readingPrev"><i data-icon="chev-r" class="flip-ltr"></i><span>السابق</span></button>
+             <button class="rm-btn" data-focusable data-zone="reading" data-action="readingAuto" aria-pressed="false"><i data-icon="play"></i><span>تشغيل تلقائي</span></button>
+             <button class="rm-btn" data-focusable data-zone="reading" data-action="openBooks"><i data-icon="book"></i><span>المصادر</span></button>
+             <button class="rm-btn" data-focusable data-zone="reading" data-action="readingPalette"><i data-icon="moon"></i><span>ليلي/ورقي</span></button>
+             <button class="rm-btn" data-focusable data-zone="reading" data-action="readingFav" aria-pressed="false"><i data-icon="heart"></i><span>المفضلة</span></button>
+             <button class="rm-btn" data-focusable data-zone="reading" data-action="readingNext"><i data-icon="chev-l" class="flip-ltr"></i><span>التالي</span></button>
+             <button class="rm-btn rm-btn--back" data-focusable data-zone="reading" data-action="closeReading"><i data-icon="back"></i><span>رجوع</span></button>
+           </footer>
+         </div>
+       </div>
+
+       States (classes on #reading-modal unless noted):
+         .is-open              shown (openModal() also sets aria-hidden="false")
+         .is-controls-hidden   dock + status fade out (opacity/transform); remove on any key
+         .is-auto              auto-rotate running → #rm-auto-badge visible
+         .is-fav               current entry is a favourite → #rm-fav-badge visible
+         #rm-canvas.is-out     outgoing entry (fade/slide), then swap content and remove
+         .rm-btn[aria-pressed="true"] / .rm-btn.is-on   toggled dock button
+         .rm-btn.is-focused    D-pad focus (shared Focus engine)
+       data-kind on #reading-modal = entry kind (ayah | hadith | hadith_qudsi | dhikr | dua |
+         athar | scholar_quote) — ayah uses the Qur'an face, other kinds the classic face.
+       #rm-text: ayah → innerHTML = ornate(text) (with .orn spans); others → «text».
+       Font sizes come from CardLayout.applyToCard(modalEl.querySelector('.rm-canvas'),
+         { mode: 'reading', kind, text, benefit, source, intro }) — canvas ≈ 1560×740.
+       Home card sizing: CardLayout.applyToCard($('#pc-body'), { mode: 'home', kind, ... }).
+   ════════════════════════════════════════════════════════════════════════ */
+
+
+/* ════════════════════════════════════════════════════════════════════════
+   1 · FOCUSABLE HOME READING CARD
+   ════════════════════════════════════════════════════════════════════════ */
+#room-home .parchment-click-target {
+  position: absolute;
+  z-index: 1;                         /* below .pc-controls (z 2) and .pc-badge */
+  top: 80px;
+  bottom: 48px;
+  right: 38px;
+  left: 266px;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 20px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  outline: none;
+  box-shadow: 0 0 0 0 rgba(229, 197, 107, 0);
+  transition: box-shadow 160ms var(--ease, ease);
+}
+#room-home.has-np .parchment-click-target { top: 68px; bottom: 44px; }
+html[dir="ltr"] #room-home .parchment-click-target { right: 266px; left: 38px; }
+html[data-fs="large"] #room-home .parchment-click-target { bottom: 40px; }
+#room-home .parchment .pc-controls { z-index: 2; }
+#room-home .parchment .pc-body { pointer-events: none; }
+
+#room-home .parchment-click-target.is-focused {
+  box-shadow:
+    0 0 0 3px #E5C56B,
+    0 0 0 8px rgba(229, 197, 107, .22),
+    inset 0 0 0 1px rgba(255, 246, 220, .55);
+}
+/* Hint badge: top-left corner of the text area, shown only while focused */
+#room-home .pct-hint {
+  position: absolute;
+  top: 10px;
+  left: 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 38px;
+  padding: 0 16px;
+  border-radius: 19px;
+  font-family: var(--f-ui, 'Cairo', sans-serif);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  color: #FFF6DC;
+  background: rgba(12, 23, 40, .9);
+  border: 1px solid rgba(229, 197, 107, .75);
+  box-shadow: 0 8px 18px -10px rgba(0, 0, 0, .7);
+  opacity: 0;
+  transform: translateY(-6px);
+  transition: opacity 160ms var(--ease, ease), transform 160ms var(--ease, ease);
+  pointer-events: none;
+}
+#room-home .pct-hint i[data-icon] { font-size: 18px; color: #E5C56B; }
+html[dir="ltr"] #room-home .pct-hint { left: auto; right: 14px; }
+#room-home .parchment-click-target.is-focused .pct-hint { opacity: 1; transform: none; }
+html[data-theme="makkah-kiswah"] #room-home .pct-hint { color: #09090D; background: #E3B542; border-color: #FFF2C4; }
+html[data-theme="makkah-kiswah"] #room-home .pct-hint i[data-icon] { color: #09090D; }
+
+
+/* ════════════════════════════════════════════════════════════════════════
+   2 · CALM NIGHT PALETTE — HOME CARD  (#stage[data-card-palette="night"])
+   Text #F3ECDD · benefit #DAD5C8 · gold #E4C68D on deep theme-tinted surfaces.
+   ════════════════════════════════════════════════════════════════════════ */
+#stage[data-card-palette="night"],
+#reading-modal[data-card-palette="night"] {
+  --night-bg: #162335;                /* royal-navy (default) */
+  --night-bg-hi: #1C2C42;
+  --night-bg-lo: #111B2A;
+  --night-ink: #F3ECDD;
+  --night-sharh: #DAD5C8;
+  --night-gold: #E4C68D;
+  --night-gold-line: rgba(228, 198, 141, .55);
+  --night-gold-soft: rgba(228, 198, 141, .14);
+  --night-btn: rgba(243, 236, 221, .07);
+}
+html[data-theme="andalus-sand"] #stage[data-card-palette="night"],
+html[data-theme="andalus-sand"] #reading-modal[data-card-palette="night"] {
+  --night-bg: #2E261F; --night-bg-hi: #372E26; --night-bg-lo: #261F19;
+}
+html[data-theme="damascus-teal"] #stage[data-card-palette="night"],
+html[data-theme="damascus-teal"] #reading-modal[data-card-palette="night"] {
+  --night-bg: #102D30; --night-bg-hi: #15373A; --night-bg-lo: #0C2427;
+}
+html[data-theme="madinah-emerald"] #stage[data-card-palette="night"],
+html[data-theme="madinah-emerald"] #reading-modal[data-card-palette="night"] {
+  --night-bg: #142D26; --night-bg-hi: #1A362E; --night-bg-lo: #10251F;
+}
+html[data-theme="makkah-kiswah"] #stage[data-card-palette="night"],
+html[data-theme="makkah-kiswah"] #reading-modal[data-card-palette="night"] {
+  --night-bg: #1E1D25; --night-bg-hi: #26252E; --night-bg-lo: #18171E;
+}
+
+#stage[data-card-palette="night"] #room-home .parchment {
+  --pc-ink: var(--night-ink);
+  --pc-sharh: var(--night-sharh);
+  --pc-bronze: var(--night-gold);
+  --pc-focus-bg: var(--night-gold);
+  --pc-focus-fg: #14110C;
+  color: var(--night-ink);
+  background:
+    radial-gradient(ellipse 80% 55% at 50% 0%, rgba(228, 198, 141, .09), transparent 70%),
+    linear-gradient(180deg, var(--night-bg-hi) 0%, var(--night-bg) 55%, var(--night-bg-lo) 100%);
+  box-shadow:
+    0 0 0 1px rgba(228, 198, 141, .62),
+    0 0 0 6px rgba(4, 6, 10, .55),
+    0 0 0 7px rgba(228, 198, 141, .24),
+    0 44px 90px -34px rgba(0, 0, 0, .9);
+}
+/* geometric lattice band where the parchment art used to be (replaces LTR mirror art too) */
+#stage[data-card-palette="night"] #room-home .parchment::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  transform: none;
+  background:
+    repeating-linear-gradient(45deg, rgba(228, 198, 141, .045) 0 1px, transparent 1px 30px),
+    repeating-linear-gradient(-45deg, rgba(228, 198, 141, .045) 0 1px, transparent 1px 30px);
+}
+#stage[data-card-palette="night"] #room-home .parchment::after {
+  inset: 12px;
+  border-radius: 12px;
+  box-shadow: none;
+  border: 1px solid rgba(228, 198, 141, .34);
+}
+#stage[data-card-palette="night"] #room-home .pc-text { color: var(--night-ink); }
+#stage[data-card-palette="night"] #room-home .pc-text .orn { color: var(--night-gold); }
+#stage[data-card-palette="night"] #room-home .pc-intro,
+#stage[data-card-palette="night"] #room-home .pc-ref { color: var(--night-gold); }
+#stage[data-card-palette="night"] #room-home .pc-meaning,
+#stage[data-card-palette="night"] #room-home .pc-benefit { color: var(--night-sharh); }
+#stage[data-card-palette="night"] #room-home .pc-divider i { background: linear-gradient(90deg, transparent, rgba(228, 198, 141, .7)); }
+#stage[data-card-palette="night"] #room-home .pc-divider svg { fill: rgba(228, 198, 141, .16); stroke: var(--night-gold); }
+#stage[data-card-palette="night"] #room-home .pc-badge { color: #14110C; background: linear-gradient(180deg, #F0D9A6 0%, #E4C68D 50%, #C9A866 100%); }
+#stage[data-card-palette="night"] #room-home .pc-badge::before { border-top-color: rgba(20, 17, 12, .45); border-bottom-color: rgba(20, 17, 12, .45); }
+#stage[data-card-palette="night"] #room-home .pc-badge::after { border-top-color: #6B5428; }
+#stage[data-card-palette="night"] #room-home .pc-pinned { color: var(--night-gold); background: var(--night-gold-soft); border-color: var(--night-gold-line); }
+#stage[data-card-palette="night"] #room-home .pc-arrow:not(.is-focused),
+#stage[data-card-palette="night"] #room-home .pc-gear:not(.is-focused) {
+  color: var(--night-gold);
+  background: var(--night-btn);
+  border-color: var(--night-gold-line);
+  box-shadow: 0 8px 18px -8px rgba(0, 0, 0, .8), inset 0 1px 0 rgba(243, 236, 221, .1);
+}
+#stage[data-card-palette="night"] #room-home .pc-gear:not(.is-focused) i[data-icon] { color: var(--night-gold); }
+#stage[data-card-palette="night"] #room-home .pc-arrow.is-focused,
+#stage[data-card-palette="night"] #room-home .pc-gear.is-focused {
+  color: #14110C;
+  background: var(--night-gold);
+  border-color: #FFF2D6;
+  box-shadow: 0 0 0 3px #FFF2D6, 0 0 0 8px rgba(228, 198, 141, .26);
+}
+#stage[data-card-palette="night"] #room-home .pc-gear.is-focused i[data-icon] { color: #14110C; }
+#stage[data-card-palette="night"] #room-home .pc-counter { color: var(--night-gold); }
+#stage[data-card-palette="night"] #room-home .pc-timer { background: rgba(228, 198, 141, .2); }
+#stage[data-card-palette="night"] #room-home .pc-timer span { background: var(--night-gold); }
+#stage[data-card-palette="night"] #room-home .pct-hint { color: #14110C; background: var(--night-gold); border-color: #FFF2D6; }
+#stage[data-card-palette="night"] #room-home .pct-hint i[data-icon] { color: #14110C; }
+#stage[data-card-palette="night"] #room-home .parchment-click-target.is-focused {
+  box-shadow: 0 0 0 3px var(--night-gold), 0 0 0 8px rgba(228, 198, 141, .2), inset 0 0 0 1px rgba(243, 236, 221, .3);
+}
+
+
+/* ════════════════════════════════════════════════════════════════════════
+   3 · FORCED PARCHMENT — HOME CARD (#stage[data-card-palette="parchment"])
+   Only makkah-kiswah differs from parchment by default, so only it is reverted.
+   ════════════════════════════════════════════════════════════════════════ */
+html[data-theme="makkah-kiswah"] #stage[data-card-palette="parchment"] #room-home .parchment {
+  --pc-ink: #14241D;
+  --pc-sharh: #1F2A24;
+  --pc-bronze: #6A4E1E;
+  --pc-focus-bg: #0C1728;
+  --pc-focus-fg: #E5C56B;
+  color: #14241D;
+  background: url('../assets/img/card-parchment.webp') center bottom / cover no-repeat, #EFEAD8;
+  box-shadow:
+    0 0 0 1px rgba(227, 181, 66, .8),
+    0 0 0 6px rgba(4, 4, 6, .82),
+    0 0 0 7px rgba(227, 181, 66, .34),
+    0 44px 90px -34px rgba(0, 0, 0, .95);
+}
+html[data-theme="makkah-kiswah"] #stage[data-card-palette="parchment"] #room-home .parchment::before { content: none; }
+html[data-theme="makkah-kiswah"][dir="ltr"] #stage[data-card-palette="parchment"] #room-home .parchment { background: #EFEAD8; }
+html[data-theme="makkah-kiswah"][dir="ltr"] #stage[data-card-palette="parchment"] #room-home .parchment::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: url('../assets/img/card-parchment.webp') center bottom / cover no-repeat;
+  transform: scaleX(-1);
+}
+html[data-theme="makkah-kiswah"] #stage[data-card-palette="parchment"] #room-home .parchment::after {
+  inset: 0;
+  border-radius: inherit;
+  border: 0;
+  box-shadow: inset 0 0 90px rgba(120, 88, 36, .2), inset 0 0 0 1px rgba(255, 250, 235, .45);
+}
+html[data-theme="makkah-kiswah"] #stage[data-card-palette="parchment"] #room-home .pc-text .orn { color: #8A6A2E; }
+html[data-theme="makkah-kiswah"] #stage[data-card-palette="parchment"] #room-home .pc-divider i { background: linear-gradient(90deg, transparent, rgba(106, 78, 30, .65)); }
+html[data-theme="makkah-kiswah"] #stage[data-card-palette="parchment"] #room-home .pc-badge { color: #F6E6B8; background: linear-gradient(180deg, #842D37 0%, #6E232B 55%, #561A21 100%); }
+html[data-theme="makkah-kiswah"] #stage[data-card-palette="parchment"] #room-home .pc-badge::before { border-top-color: rgba(229, 197, 107, .7); border-bottom-color: rgba(229, 197, 107, .7); }
+html[data-theme="makkah-kiswah"] #stage[data-card-palette="parchment"] #room-home .pc-badge::after { border-top-color: #3A0E14; }
+html[data-theme="makkah-kiswah"] #stage[data-card-palette="parchment"] #room-home .pc-pinned { color: #8A6A2E; background: rgba(255, 250, 235, .55); border-color: rgba(138, 106, 46, .45); }
+html[data-theme="makkah-kiswah"] #stage[data-card-palette="parchment"] #room-home .pc-arrow:not(.is-focused),
+html[data-theme="makkah-kiswah"] #stage[data-card-palette="parchment"] #room-home .pc-gear:not(.is-focused) {
+  color: #6A4E1E;
+  background: rgba(255, 250, 235, .82);
+  border-color: rgba(106, 78, 30, .5);
+  box-shadow: 0 6px 14px -8px rgba(60, 40, 10, .45), inset 0 1px 0 rgba(255, 255, 255, .7);
+}
+html[data-theme="makkah-kiswah"] #stage[data-card-palette="parchment"] #room-home .pc-gear:not(.is-focused) i[data-icon] { color: #8A6A2E; }
+html[data-theme="makkah-kiswah"] #stage[data-card-palette="parchment"] #room-home .pc-counter { color: #6A4E1E; }
+html[data-theme="makkah-kiswah"] #stage[data-card-palette="parchment"] #room-home .pc-timer { background: rgba(106, 78, 30, .22); }
+html[data-theme="makkah-kiswah"] #stage[data-card-palette="parchment"] #room-home .pc-timer span { background: #6A4E1E; }
+
+
+/* ════════════════════════════════════════════════════════════════════════
+   4 · FULL-SCREEN READING MODE  (#reading-modal)
+   1920×1080 sanctuary: outer theme field → gold-framed page → 1560×740 canvas.
+   ════════════════════════════════════════════════════════════════════════ */
+#reading-modal {
+  /* auto / parchment page (default) */
+  --rm-field: #0C1728;                /* outer sanctuary field (theme) */
+  --rm-field-hi: #13223A;
+  --rm-page: #F4EEDF;
+  --rm-page-hi: #FAF6EB;
+  --rm-page-lo: #EADFC6;
+  --rm-ink: #14241D;
+  --rm-sharh: #1F2A24;
+  --rm-accent: #6A4E1E;               /* intro / source / progress */
+  --rm-orn: #8A6A2E;
+  --rm-line: rgba(106, 78, 30, .55);
+  --rm-line-soft: rgba(106, 78, 30, .22);
+  --rm-frame: #C9A55A;
+  --rm-btn-bg: rgba(255, 250, 235, .86);
+  --rm-btn-fg: #4E3A16;
+  --rm-btn-line: rgba(106, 78, 30, .45);
+  --rm-focus-bg: #0C1728;
+  --rm-focus-fg: #E5C56B;
+  --rm-ribbon-a: #842D37;
+  --rm-ribbon-b: #6E232B;
+  --rm-ribbon-c: #561A21;
+  --rm-ribbon-fg: #F6E6B8;
+  --rm-quran: var(--f-quran, 'Scheherazade New', 'Amiri', serif);
+  --rm-classic: var(--f-classic, 'Amiri', 'Scheherazade New', serif);
+  --rm-ui: var(--f-ui, 'Cairo', 'Segoe UI', Tahoma, sans-serif);
+
+  position: absolute;
+  inset: 0;
+  z-index: 96;
+  display: none;
+  overflow: hidden;
+  color: var(--rm-ink);
+  background:
+    radial-gradient(ellipse 70% 60% at 50% 45%, var(--rm-field-hi), var(--rm-field) 75%);
+}
+#reading-modal.is-open { display: block; animation: rmIn 180ms var(--ease, ease) both; }
+@keyframes rmIn { from { opacity: 0; transform: scale(.985); } to { opacity: 1; transform: none; } }
+
+/* theme fields (auto) */
+html[data-theme="andalus-sand"] #reading-modal { --rm-field: #2B2017; --rm-field-hi: #3A2D21; --rm-focus-bg: #2B2017; --rm-focus-fg: #EBCB7A; }
+html[data-theme="damascus-teal"] #reading-modal { --rm-field: #071923; --rm-field-hi: #0E2A33; --rm-focus-bg: #071923; --rm-focus-fg: #EFE0B4; }
+html[data-theme="madinah-emerald"] #reading-modal {
+  --rm-field: #051A14; --rm-field-hi: #0B2B21; --rm-focus-bg: #07221B; --rm-focus-fg: #F4D883;
+  --rm-ribbon-a: #17694F; --rm-ribbon-b: #0F4C39; --rm-ribbon-c: #0A3528; --rm-ribbon-fg: #F0DC9C;
+}
+/* makkah-kiswah auto = dark silk page */
+html[data-theme="makkah-kiswah"] #reading-modal {
+  --rm-field: #07070A; --rm-field-hi: #121118;
+  --rm-page: #15141B; --rm-page-hi: #1C1B23; --rm-page-lo: #0E0E13;
+  --rm-ink: #FFFDF7; --rm-sharh: #F0E6CC; --rm-accent: #F0CA67; --rm-orn: #F7D46B;
+  --rm-line: rgba(227, 181, 66, .7); --rm-line-soft: rgba(227, 181, 66, .22); --rm-frame: #E3B542;
+  --rm-btn-bg: rgba(227, 181, 66, .1); --rm-btn-fg: #F7D46B; --rm-btn-line: rgba(227, 181, 66, .55);
+  --rm-focus-bg: #E3B542; --rm-focus-fg: #09090D;
+  --rm-ribbon-a: #F0D68A; --rm-ribbon-b: #D9B54A; --rm-ribbon-c: #B38A2C; --rm-ribbon-fg: #09090D;
+}
+/* forced parchment (beats the kiswah auto values) */
+html[data-theme] #reading-modal[data-card-palette="parchment"] {
+  --rm-page: #F4EEDF; --rm-page-hi: #FAF6EB; --rm-page-lo: #EADFC6;
+  --rm-ink: #14241D; --rm-sharh: #1F2A24; --rm-accent: #6A4E1E; --rm-orn: #8A6A2E;
+  --rm-line: rgba(106, 78, 30, .55); --rm-line-soft: rgba(106, 78, 30, .22); --rm-frame: #C9A55A;
+  --rm-btn-bg: rgba(255, 250, 235, .86); --rm-btn-fg: #4E3A16; --rm-btn-line: rgba(106, 78, 30, .45);
+}
+html[data-theme="makkah-kiswah"] #reading-modal[data-card-palette="parchment"] {
+  --rm-focus-bg: #09090D; --rm-focus-fg: #E3B542;
+  --rm-ribbon-a: #842D37; --rm-ribbon-b: #6E232B; --rm-ribbon-c: #561A21; --rm-ribbon-fg: #F6E6B8;
+}
+/* calm night (beats every theme) */
+html #reading-modal[data-card-palette="night"] {
+  --rm-field: var(--night-bg-lo);
+  --rm-field-hi: var(--night-bg);
+  --rm-page: var(--night-bg);
+  --rm-page-hi: var(--night-bg-hi);
+  --rm-page-lo: var(--night-bg-lo);
+  --rm-ink: var(--night-ink);
+  --rm-sharh: var(--night-sharh);
+  --rm-accent: var(--night-gold);
+  --rm-orn: var(--night-gold);
+  --rm-line: rgba(228, 198, 141, .62);
+  --rm-line-soft: rgba(228, 198, 141, .2);
+  --rm-frame: var(--night-gold);
+  --rm-btn-bg: var(--night-btn);
+  --rm-btn-fg: var(--night-gold);
+  --rm-btn-line: var(--night-gold-line);
+  --rm-focus-bg: var(--night-gold);
+  --rm-focus-fg: #14110C;
+  --rm-ribbon-a: #F0D9A6;
+  --rm-ribbon-b: #E4C68D;
+  --rm-ribbon-c: #C9A866;
+  --rm-ribbon-fg: #14110C;
+}
+
+/* page frame */
+#reading-modal .rm-frame {
+  position: absolute;
+  inset: 28px;
+  border-radius: 26px;
+  background:
+    radial-gradient(ellipse 75% 50% at 50% 0%, var(--rm-line-soft), transparent 70%),
+    linear-gradient(180deg, var(--rm-page-hi) 0%, var(--rm-page) 50%, var(--rm-page-lo) 100%);
+  box-shadow:
+    0 0 0 1px var(--rm-frame),
+    0 0 0 7px rgba(0, 0, 0, .32),
+    0 0 0 8px var(--rm-line-soft),
+    0 50px 120px -40px rgba(0, 0, 0, .85),
+    inset 0 0 120px rgba(0, 0, 0, .10);
+}
+/* inner hairline */
+#reading-modal .rm-frame::before {
+  content: '';
+  position: absolute;
+  inset: 16px;
+  border-radius: 16px;
+  border: 1px solid var(--rm-line-soft);
+  pointer-events: none;
+}
+
+/* geometric corner ornaments: double L-rule + eight-point star */
+#reading-modal .rm-corner {
+  position: absolute;
+  width: 92px;
+  height: 92px;
+  pointer-events: none;
+  border-top: 2px solid var(--rm-line);
+  border-right: 2px solid var(--rm-line);
+}
+#reading-modal .rm-corner::before {
+  content: '';
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 60px;
+  height: 60px;
+  border-top: 1px solid var(--rm-line);
+  border-right: 1px solid var(--rm-line);
+}
+#reading-modal .rm-corner::after {
+  content: '';
+  position: absolute;
+  top: 20px;
+  right: 20px;
+  width: 16px;
+  height: 16px;
+  border: 1.5px solid var(--rm-orn);
+  background: var(--rm-line-soft);
+  box-shadow: 0 0 0 0 transparent;
+  transform: rotate(45deg);
+}
+#reading-modal .rm-corner--tr { top: 26px; right: 26px; }
+#reading-modal .rm-corner--tl { top: 26px; left: 26px; transform: scaleX(-1); }
+#reading-modal .rm-corner--br { bottom: 26px; right: 26px; transform: scaleY(-1); }
+#reading-modal .rm-corner--bl { bottom: 26px; left: 26px; transform: scale(-1, -1); }
+
+/* ── top status strip ── */
+#reading-modal .rm-status {
+  position: absolute;
+  top: 40px;
+  right: 136px;
+  left: 136px;
+  height: 64px;
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  font-family: var(--rm-ui);
+  transition: opacity 260ms var(--ease, ease), transform 260ms var(--ease, ease);
+}
+#reading-modal .rm-badge {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  height: 56px;
+  padding: 0 34px 0 46px;
+  font-family: var(--rm-classic);
+  font-size: 30px;
+  font-weight: 700;
+  color: var(--rm-ribbon-fg);
+  background: linear-gradient(180deg, var(--rm-ribbon-a) 0%, var(--rm-ribbon-b) 55%, var(--rm-ribbon-c) 100%);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 18px 50%);
+}
+html[dir="ltr"] #reading-modal .rm-badge { padding: 0 46px 0 34px; clip-path: polygon(0 0, 100% 0, calc(100% - 18px) 50%, 100% 100%, 0 100%); }
+#reading-modal .rm-progress {
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: .02em;
+  color: var(--rm-accent);
+  padding: 6px 18px;
+  border-radius: 20px;
+  border: 1px solid var(--rm-line-soft);
+}
+#reading-modal .rm-spacer { flex: 1; }
+#reading-modal .rm-auto-badge,
+#reading-modal .rm-fav-badge {
+  display: none;
+  align-items: center;
+  gap: 8px;
+  height: 46px;
+  padding: 0 18px;
+  border-radius: 23px;
+  font-size: 21px;
+  font-weight: 700;
+  color: var(--rm-accent);
+  background: var(--rm-line-soft);
+  border: 1px solid var(--rm-line);
+}
+#reading-modal .rm-fav-badge { width: 46px; padding: 0; justify-content: center; font-size: 26px; }
+#reading-modal.is-auto .rm-auto-badge,
+#reading-modal.is-fav .rm-fav-badge { display: inline-flex; }
+#reading-modal .rm-auto-badge i[data-icon] { font-size: 20px; }
+
+/* ── centered adaptive reading canvas (≈1560×740) ── */
+#reading-modal .rm-canvas {
+  position: absolute;
+  top: 132px;
+  bottom: 176px;                      /* 1080 − 132 − 176 = 772 → ~740 usable after padding */
+  left: 180px;
+  right: 180px;                       /* 1920 − 360 = 1560 */
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  overflow: hidden;
+  padding: 16px 0;
+  transition: opacity 180ms var(--ease, ease), transform 180ms var(--ease, ease);
+}
+#reading-modal .rm-canvas.is-out { opacity: 0; transform: translateY(16px); }
+#reading-modal .rm-intro {
+  font-family: var(--rm-classic);
+  font-size: var(--cl-intro, 38px);
+  font-weight: 700;
+  line-height: 1.4;
+  color: var(--rm-accent);
+  margin-bottom: 8px;
+}
+#reading-modal .rm-text {
+  margin: 0;
+  max-width: 94%;
+  font-family: var(--rm-classic);
+  font-size: var(--cl-text, 74px);
+  line-height: 1.72;
+  color: var(--rm-ink);
+  text-wrap: balance;
+}
+#reading-modal[data-kind="ayah"] .rm-text {
+  font-family: var(--rm-quran);
+  font-size: var(--cl-text, 82px);
+  line-height: 1.8;
+}
+#reading-modal .rm-text .orn { color: var(--rm-orn); font-size: .92em; padding: 0 .14em; }
+#reading-modal .rm-divider {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 420px;
+  margin: 22px 0 16px;
+}
+#reading-modal .rm-divider i { flex: 1; height: 1px; background: linear-gradient(90deg, transparent, var(--rm-line)); }
+#reading-modal .rm-divider i:last-child { transform: scaleX(-1); }
+#reading-modal .rm-divider b {
+  width: 18px;
+  height: 18px;
+  border: 1.5px solid var(--rm-orn);
+  background: var(--rm-line-soft);
+  transform: rotate(45deg);
+}
+#reading-modal .rm-benefit {
+  margin: 0;
+  max-width: 94%;
+  font-family: var(--rm-classic);
+  font-size: var(--cl-benefit, 40px);
+  line-height: 1.6;
+  color: var(--rm-sharh);
+  text-wrap: pretty;
+}
+#reading-modal .rm-benefit:empty,
+#reading-modal .rm-benefit[hidden] { display: none; }
+#reading-modal .rm-benefit:empty ~ .rm-source { margin-top: 18px; }
+#reading-modal .rm-source {
+  margin-top: 14px;
+  font-family: var(--rm-ui);
+  font-size: var(--cl-source, 30px);
+  font-weight: 700;
+  line-height: 1.45;
+  color: var(--rm-accent);
+}
+#reading-modal .rm-source:empty { display: none; }
+/* kinds that are not the Prophet's words get a quieter intro tint */
+#reading-modal[data-kind="athar"] .rm-intro,
+#reading-modal[data-kind="scholar_quote"] .rm-intro { opacity: .86; }
+
+/* ── bottom control dock (auto-hiding) ── */
+#reading-modal .rm-dock {
+  position: absolute;
+  bottom: 50px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 16px;
+  border-radius: 40px;
+  background: var(--rm-line-soft);
+  border: 1px solid var(--rm-line-soft);
+  transform: translateX(-50%);
+  transition: opacity 260ms var(--ease, ease), transform 260ms var(--ease, ease);
+}
+#reading-modal .rm-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  height: 64px;
+  min-width: 64px;
+  padding: 0 26px;
+  border-radius: 32px;
+  font-family: var(--rm-ui);
+  font-size: 23px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--rm-btn-fg);
+  background: var(--rm-btn-bg);
+  border: 1px solid var(--rm-btn-line);
+  box-shadow: 0 8px 18px -10px rgba(0, 0, 0, .55);
+  transition: transform 120ms var(--ease, ease), background-color 120ms var(--ease, ease);
+}
+#reading-modal .rm-btn i[data-icon] { font-size: 24px; }
+#reading-modal .rm-btn[aria-pressed="true"],
+#reading-modal .rm-btn.is-on {
+  background: var(--rm-line-soft);
+  border-color: var(--rm-line);
+  box-shadow: inset 0 -3px 0 var(--rm-accent);
+}
+#reading-modal .rm-btn.is-focused {
+  color: var(--rm-focus-fg);
+  background: var(--rm-focus-bg);
+  border-color: var(--rm-focus-fg);
+  box-shadow: 0 0 0 3px var(--rm-focus-fg), 0 0 0 8px rgba(229, 197, 107, .24);
+  transform: scale(1.07);
+}
+#reading-modal .rm-btn--back { margin-inline-start: 8px; }
+
+#reading-modal.is-controls-hidden .rm-dock {
+  opacity: 0;
+  transform: translate(-50%, 36px);
+  pointer-events: none;
+}
+#reading-modal.is-controls-hidden .rm-status {
+  opacity: 0;
+  transform: translateY(-24px);
+}
+/* keep favourite / auto badges faintly visible while controls are hidden */
+#reading-modal.is-controls-hidden.is-auto .rm-status,
+#reading-modal.is-controls-hidden.is-fav .rm-status { opacity: .38; transform: none; }
+
+/* large print: roomier dock */
+html[data-fs="large"] #reading-modal .rm-btn { height: 72px; padding: 0 30px; font-size: 26px; }
+html[data-fs="large"] #reading-modal .rm-status { height: 70px; }
+html[data-fs="large"] #reading-modal .rm-progress { font-size: 29px; }
+
+/* reduced motion (also good for low-power TVs) */
+@media (prefers-reduced-motion: reduce) {
+  #reading-modal,
+  #reading-modal .rm-canvas,
+  #reading-modal .rm-dock,
+  #reading-modal .rm-status,
+  #room-home .pct-hint { transition: none; animation: none; }
+}

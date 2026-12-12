@@ -70,9 +70,25 @@ def latest_subdir(parent: Path) -> Path:
 
 
 def run(cmd):
-    print(">>", " ".join(str(x) for x in cmd))
-    r = subprocess.run([str(x) for x in cmd], capture_output=True, text=True)
+    args = [str(x) for x in cmd]
+    secrets = set()
+    display = []
+    for i, arg in enumerate(args):
+        if i and args[i - 1].lower() in {"-storepass", "-keypass", "--ks-pass", "--key-pass"}:
+            secrets.add(arg.removeprefix("pass:"))
+            display.append("***")
+        elif arg.startswith("pass:"):
+            secrets.add(arg[5:])
+            display.append("pass:***")
+        else:
+            display.append(arg)
+    print(">>", " ".join(display))
+    r = subprocess.run(args, capture_output=True, text=True)
     if r.returncode != 0:
+        for secret in secrets:
+            if secret:
+                r.stdout = r.stdout.replace(secret, "***")
+                r.stderr = r.stderr.replace(secret, "***")
         print(r.stdout)
         print(r.stderr, file=sys.stderr)
         raise SystemExit(r.returncode)

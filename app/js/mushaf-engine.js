@@ -328,7 +328,6 @@
       rightPage:right, leftPage:left, rightData:null, leftData:null, activeAyah:null,
       surahLabel:'', juzNumber:data.JUZ_PAGES.filter(p => p <= n).length, loading:true, error:null
     });
-    save();
     notify();
 
     try {
@@ -337,6 +336,7 @@
       Object.assign(state, {rightData:r, leftData:l, loading:false, error:null});
       const rows = verses();
       select((pick && pick(rows)) || rows.find(v => v.page === n) || rows[0]);
+      save();
       if (!silent) notify();
       predecodeImage(r.imageUrl);
       predecodeImage(l.imageUrl);
@@ -380,6 +380,8 @@
         if (!getCachedPage(n)) getPage(n).then(v => { if (v && v.imageUrl) predecodeImage(v.imageUrl); }).catch(() => {});
       }
     }
+    // Invalidate any in-flight spread immediately so stale responses cannot overwrite the new page
+    ++navigation;
     pendingSpreadPage = target;
     pendingSpreadDir = delta;
     Object.assign(state, {

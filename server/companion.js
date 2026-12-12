@@ -55,10 +55,13 @@ function getFreeDiskMBAsync(dir) {
     });
   });
 }
-const budget = Math.max(40, Math.min(220, initialFreeMB - 110)) * 1000 * 1000;
+// Existing cache bytes are already excluded from free space at startup.
+const budget = 220 * 1000 * 1000;
+const FREE_RESERVE = 110 * 1024 * 1024;
+const OFFLINE_PREFIX = 'itv-offline-';
 const MEM_BUDGET = 6 * 1024 * 1024;
 const PRUNE_INTERVAL_MS = 30000;
-const BLOCKED_AUDIO_RE = /(?:al?afasy|afasi|mishar[iy]|مشاري|العفاسي)/i;
+const BLOCKED_AUDIO_RE = /(?:al?afasy|afas[iy]|mishar[iy]|مشاري|العفاسي)/i;
 const week = 7 * 24 * 60 * 60 * 1000;
 const yearMs = 365 * 24 * 60 * 60 * 1000;
 const upstream = 'https://newapi.hefzmoyaser.net';
@@ -73,7 +76,6 @@ const memCache = new Map();
 let memBytes = 0;
 
 const diskFileSizes = new Map();
-const diskWriteChains = new Map();
 let diskBytes = 0;
 let lastPruneAt = 0;
 let pruneRunning = null;
@@ -133,7 +135,7 @@ async function prune(bytesNeeded) {
       for (const item of files) {
         if (projected <= budget) break;
         // Never prune explicitly downloaded Offline Mushaf pages/images during ordinary cache cleanup.
-        if (item.name.startsWith('itv-image-') || item.name.startsWith('itv-page-v2-') || item.name.startsWith('itv-tafsir-')) continue;
+        if (item.name.startsWith(OFFLINE_PREFIX)) continue;
         try {
           await fsp.unlink(item.file);
           diskFileSizes.delete(item.name);
@@ -152,43 +154,72 @@ async function prune(bytesNeeded) {
   return pruneRunning;
 }
 
-prune(0);
-
-async function writeCacheFile(file, buf) {
-  const name = path.basename(file);
-  const oldSize = diskFileSizes.get(name) || 0;
-  const projected = diskBytes - oldSize + buf.length;
-  const now = Date.now();
-  if (projected > budget) {
-    await prune(buf.length);
-  } else if (now - lastPruneAt >= PRUNE_INTERVAL_MS && projected > budget * 0.9) {
-    prune(0);
+// Network requests run in parallel. One writer holds the disk reservation from
+// the budget check through rename, so workers cannot spend the same free bytes.
+let diskQueue = prune(0);
+async function freeBytes() {
+  if (typeof fsp.statfs === 'function') {
+    const stat = await fsp.statfs(cacheDir);
+    return stat.bavail * stat.bsize;
   }
-  const tmp = file + '.' + process.pid + '.' + (++writeSeq) + '.part';
-  try {
-    await fsp.writeFile(tmp, buf, { mode: 0o600 });
-    await fsp.rename(tmp, file);
-    const prevSize = diskFileSizes.get(name) || 0;
-    diskFileSizes.set(name, buf.length);
-    diskBytes = Math.max(0, diskBytes - prevSize + buf.length);
-  } catch (err) {
-    await fsp.unlink(tmp).catch(() => {});
-    throw err;
-  }
-}
-
-function queueDiskWrite(key, file, buf) {
-  const prev = diskWriteChains.get(key) || Promise.resolve();
-  const next = prev.then(() => writeCacheFile(file, buf)).catch(err => {
-    console.warn('Cache write:', err.message);
-  });
-  diskWriteChains.set(key, next);
-  next.then(() => {
-    if (diskWriteChains.get(key) === next) diskWriteChains.delete(key);
+  return new Promise((resolve, reject) => {
+    execFile('/bin/df', ['-Pk', cacheDir], { encoding: 'utf8', timeout: 2000 }, (err, out) => {
+      if (err) return reject(err);
+      const kb = Number(out.trim().split('\n').pop().trim().split(/\s+/)[3]);
+      if (!Number.isFinite(kb)) return reject(new Error('Unable to check free space'));
+      resolve(kb * 1024);
+    });
   });
 }
 
-function refresh(key, ttl, loader, binary, file, fallback, noMem) {
+function writeCacheFile(key, buf, offline) {
+  const job = diskQueue.then(async () => {
+    const pinned = OFFLINE_PREFIX + key;
+    const casual = 'itv-' + key;
+    if (diskFileSizes.has(pinned)) return;
+    const name = offline ? pinned : casual;
+    const file = path.join(cacheDir, name);
+    const tmp = file + '.' + process.pid + '.' + (++writeSeq) + '.part';
+    const projected = () => diskBytes - (diskFileSizes.get(name) || 0) + buf.length;
+    if (projected() > budget) await prune(buf.length + 1024 * 1024);
+    else if (Date.now() - lastPruneAt >= PRUNE_INTERVAL_MS && projected() > budget * 0.9) await prune(0);
+    const full = () => Object.assign(new Error('Cache budget or free-space reserve reached'), { code: 'ENOSPC' });
+    if (projected() > budget || (await freeBytes()) < FREE_RESERVE + buf.length) throw full();
+    try {
+      const handle = await fsp.open(tmp, 'wx', 0o600);
+      try {
+        await handle.writeFile(buf);
+        if (offline) await handle.sync();
+      } finally { await handle.close(); }
+      // Include filesystem block rounding and unrelated writes during the download.
+      const remaining = await freeBytes();
+      if (remaining < FREE_RESERVE) throw full();
+      await fsp.rename(tmp, file);
+      if (offline && process.platform !== 'win32') {
+        const directory = await fsp.open(cacheDir, 'r');
+        try { await directory.sync(); } finally { await directory.close(); }
+      }
+      cachedFreeMB = Math.floor(remaining / 1048576);
+      cachedFreeAt = Date.now();
+      diskBytes = projected();
+      diskFileSizes.set(name, buf.length);
+      if (offline && diskFileSizes.has(casual)) {
+        try {
+          await fsp.unlink(path.join(cacheDir, casual));
+          diskBytes -= diskFileSizes.get(casual);
+          diskFileSizes.delete(casual);
+        } catch (_) { /* The ordinary copy remains eligible for pruning. */ }
+      }
+    } catch (err) {
+      await fsp.unlink(tmp).catch(() => {});
+      throw err;
+    }
+  });
+  diskQueue = job.catch(() => {});
+  return job;
+}
+
+function refresh(key, ttl, loader, binary, fallback, noMem) {
   if (pending.has(key)) return pending.get(key);
   const work = (async () => {
     let value;
@@ -205,7 +236,7 @@ function refresh(key, ttl, loader, binary, file, fallback, noMem) {
     const buf = binary ? value : Buffer.from(JSON.stringify(value));
     if (!noMem) memSet(key, value, buf.length, Date.now(), ttl);
     if (buf.length <= budget) {
-      queueDiskWrite(key, file, buf);
+      writeCacheFile(key, buf, false).catch(err => console.warn('Cache write:', err.message));
     }
     return value;
   })();
@@ -218,16 +249,32 @@ function refresh(key, ttl, loader, binary, file, fallback, noMem) {
 }
 
 // 2-tier cache: 6 MB RAM LRU in front of async disk cache, with Stale-While-Revalidate (SWR).
-async function cached(key, ttl, loader, binary, noMem) {
-  const file = path.join(cacheDir, 'itv-' + key);
+async function cached(key, ttl, loader, binary, noMem, offline) {
+  const pinned = OFFLINE_PREFIX + key;
+  if (!lastPruneAt) await diskQueue;
+  const isPinned = diskFileSizes.has(pinned);
+  const file = path.join(cacheDir, isPinned ? pinned : 'itv-' + key);
+  if (offline) {
+    if (isPinned) return;
+    // Promote an existing cached copy, but never treat a RAM hit as a completed write.
+    let value;
+    try {
+      const raw = await fsp.readFile(file);
+      value = binary ? raw : JSON.parse(raw.toString());
+    } catch (_) {
+      value = await (pending.get(key) || loader());
+    }
+    await writeCacheFile(key, binary ? value : Buffer.from(JSON.stringify(value)), true);
+    return;
+  }
   const now = Date.now();
 
   // 1. RAM hit (<1ms, zero disk I/O, zero JSON.parse)
   if (!noMem) {
     const hit = memGet(key);
     if (hit) {
-      if (now - hit.at >= ttl && (!hit.nextRetry || now >= hit.nextRetry) && !pending.has(key)) {
-        refresh(key, ttl, loader, binary, file, hit.value, false).catch(() => {});
+      if (!isPinned && now - hit.at >= ttl && (!hit.nextRetry || now >= hit.nextRetry) && !pending.has(key)) {
+        refresh(key, ttl, loader, binary, hit.value, false).catch(() => {});
       }
       return hit.value;
     }
@@ -242,15 +289,15 @@ async function cached(key, ttl, loader, binary, noMem) {
     const raw = await fsp.readFile(file);
     const stale = binary ? raw : JSON.parse(raw.toString());
     if (!noMem) memSet(key, stale, raw.length, stat.mtimeMs, ttl);
-    if (Date.now() - stat.mtimeMs >= ttl && !pending.has(key)) {
-      refresh(key, ttl, loader, binary, file, stale, noMem).catch(() => {});
+    if (!isPinned && Date.now() - stat.mtimeMs >= ttl && !pending.has(key)) {
+      refresh(key, ttl, loader, binary, stale, noMem).catch(() => {});
     }
     return stale;
   } catch (_) { /* First use, eviction, or an interrupted older cache entry. */ }
 
   // 4. True cold miss
   if (pending.has(key)) return pending.get(key);
-  return refresh(key, ttl, loader, binary, file, undefined, noMem);
+  return refresh(key, ttl, loader, binary, undefined, noMem);
 }
 
 function download(address, accept, timeoutMs, redirects) {
@@ -425,7 +472,7 @@ function stripDiacritics(s) {
   return normVerseText(s).replace(/[\u064B-\u065F\u0670]/g, '');
 }
 function remoteImage(p) { return upstream + '/storage/mushaf_images/hafs/' + p + '.webp'; }
-function mushaf(p) {
+function mushaf(p, offline) {
   return cached('page-v2-' + p, yearMs, async () => {
     const [v,c] = await Promise.all([json(upstream+'/api/verses?page='+p, 12000), json(upstream+'/api/page/coordinates?page='+p, 12000)]);
     if (!Array.isArray(v.data) || !v.data.length || !Array.isArray(c.data)) throw new Error('Incomplete page');
@@ -469,7 +516,7 @@ function mushaf(p) {
       return Object.assign({verseId, text:row.text, polygons:shapes, points:shapes[0] || ''}, ref);
     });
     return {ok:true, page:p, viewBox:{w:1447,h:2297}, imageUrl:'/api/mushaf/image/'+p, remoteImageUrl:remoteImage(p), verses};
-  });
+  }, false, false, offline);
 }
 function tafsir(s,a) {
   if (!data.surahAyahToVerseId(s,a)) fail(400, 'Invalid ayah');
@@ -535,7 +582,7 @@ function readBody(req, maxBytes) {
       if (size > limit) {
         done = true;
         reject(Object.assign(new Error('Body too large'), { status: 413 }));
-        req.destroy();
+        // Drain the request so the caller receives the HTTP 413 response.
         return;
       }
       chunks.push(chunk);
@@ -682,6 +729,29 @@ const hasPcmAudio = hasLuna &&
 const TvMedia = (() => {
   const PREFETCH_MAX_BYTES = 2 * 1024 * 1024;
   const sseClients = new Set();
+  const queuedCommands = [];
+  function launcherCount() {
+    let n = 0;
+    for (const client of sseClients) if (client.isLauncher) n++;
+    return n;
+  }
+  async function sendCommand(action, payload) {
+    const event = action === 'next-room' ? { type: 'next-room', ts: Date.now() } : { type: 'remote-cmd', action, payload };
+    if (launcherCount()) {
+      emitAudio(event);
+      return { ok: true, delivered: true };
+    }
+    // Enqueue before waking Home. Its EventSource may open while Luna is responding.
+    if (queuedCommands.length >= 100) fail(429, 'Launcher command queue full');
+    queuedCommands.push(event);
+    if (hasLuna) {
+      if (DisplayCtrl.getStatus().powerState === 'Screen Off') await DisplayCtrl.setStep(0);
+      const reply = await lunaCall('luna://com.webos.applicationManager/launch', { id: 'com.webos.app.home' });
+      if (reply.returnValue === false) fail(502, 'Unable to launch Home');
+    }
+    const queued = queuedCommands.includes(event);
+    return { ok: true, delivered: !queued, queued };
+  }
   const prefetch = { url: '', buf: null, promise: null };
   const cur = {
     runId: 0,
@@ -692,6 +762,8 @@ const TvMedia = (() => {
     url: '',
     nextUrl: '',
     isLive: false,
+    isAdhan: false,
+    pcmStartup: null,
     curlProc: null,
     mpgProc: null,
     paProc: null,
@@ -727,6 +799,7 @@ const TvMedia = (() => {
     const line = 'data: ' + JSON.stringify(eventObj) + '\n\n';
     for (const client of Array.from(sseClients)) {
       try {
+        if ((eventObj.type === 'remote-cmd' || eventObj.type === 'next-room') && !client.isLauncher) continue;
         client.write(line);
       } catch (_) {
         sseClients.delete(client);
@@ -755,7 +828,7 @@ const TvMedia = (() => {
   }
 
   function startFgWatch() {
-    if (cur.fgTimer || !hasLuna) return;
+    if (cur.isAdhan || cur.fgTimer || !hasLuna) return;
     let checking = false;
     cur.fgMissCount = 0;
     cur.fgTimer = setInterval(() => {
@@ -790,6 +863,10 @@ const TvMedia = (() => {
   }
 
   function teardownMedia(force) {
+    if (cur.pcmStartup) {
+      cur.pcmStartup.reject(new Error('Adhan stopped before PCM startup'));
+      cur.pcmStartup = null;
+    }
     if (cur.stallTimer) { clearTimeout(cur.stallTimer); cur.stallTimer = null; }
     stopFgWatch();
     const prevPa = cur.paProc;
@@ -944,7 +1021,9 @@ const TvMedia = (() => {
     paProc.stderr.on('data', d => { if (paErr.length < 240) paErr += d.toString('utf8'); });
 
     mpgProc.stdin.on('error', () => {});
-    paProc.stdin.on('error', () => {});
+    paProc.stdin.on('error', err => {
+      if (cur.paProc === paProc && cur.pcmStartup) failAttempt(err.message);
+    });
     if (prefetchedBuf) {
       mpgProc.stdin.end(prefetchedBuf);
     } else {
@@ -953,6 +1032,10 @@ const TvMedia = (() => {
 
     mpgProc.stdout.on('data', chunk => {
       if (cur.runId !== runId || cur.paProc !== paProc || attemptDone) return;
+      if (!paProc.stdin || paProc.stdin.destroyed || !paProc.stdin.writable) {
+        failAttempt('PCM output closed');
+        return;
+      }
       if (!sawPcm && chunk && chunk.length > 0) {
         sawPcm = true;
         if (cur.stallTimer) { clearTimeout(cur.stallTimer); cur.stallTimer = null; }
@@ -964,16 +1047,20 @@ const TvMedia = (() => {
         emitAudio({ type: 'playing', token, url, rev: ++cur.rev });
         if (cur.nextUrl && !cur.isLive) triggerPrefetch(cur.nextUrl);
       }
-      if (paProc.stdin && !paProc.stdin.destroyed && paProc.stdin.writable) {
-        const ok = paProc.stdin.write(chunk);
-        if (!ok) {
-          mpgProc.stdout.pause();
-          paProc.stdin.once('drain', () => {
-            if (cur.runId === runId && cur.mpgProc === mpgProc && !cur.paused) {
-              mpgProc.stdout.resume();
-            }
-          });
-        }
+      const startup = cur.pcmStartup;
+      const ok = paProc.stdin.write(chunk, startup ? err => {
+        if (cur.pcmStartup !== startup || cur.paProc !== paProc) return;
+        if (err) return failAttempt(err.message);
+        cur.pcmStartup = null;
+        startup.resolve({ ok: true, token, offline: true });
+      } : undefined);
+      if (!ok) {
+        mpgProc.stdout.pause();
+        paProc.stdin.once('drain', () => {
+          if (cur.runId === runId && cur.mpgProc === mpgProc && !cur.paused) {
+            mpgProc.stdout.resume();
+          }
+        });
       }
     });
 
@@ -1034,6 +1121,8 @@ const TvMedia = (() => {
           return;
         }
         attemptDone = true;
+        // Suppress "ended" so the launcher cannot auto-advance to another surah.
+        if (!cur.isLive && !cur.url.startsWith('offline://') && SleepCtrl.finishTrack()) return;
         cur.ended = true;
         cur.playing = false;
         cur.loading = false;
@@ -1060,6 +1149,7 @@ const TvMedia = (() => {
     cur.idx = 0;
     cur.url = urls[0];
     cur.nextUrl = isLive ? '' : (nextUrl || '');
+    cur.isAdhan = false;
     cur.isLive = !!isLive;
     cur.playing = false;
     cur.paused = false;
@@ -1132,6 +1222,7 @@ const TvMedia = (() => {
     cur.url = '';
     cur.nextUrl = '';
     cur.isLive = false;
+    cur.isAdhan = false;
     cur.playing = false;
     cur.paused = false;
     cur.loading = false;
@@ -1152,6 +1243,8 @@ const TvMedia = (() => {
         rev: cur.rev,
         url: cur.url,
         playing: cur.playing,
+        isLive: cur.isLive,
+        isAdhan: cur.isAdhan,
         paused: cur.paused,
         loading: cur.loading,
         ended: cur.ended,
@@ -1160,7 +1253,8 @@ const TvMedia = (() => {
     };
   }
 
-  function handleEvents(req, res) {
+  function handleEvents(req, res, client) {
+    res.isLauncher = client === 'launcher';
     res.writeHead(200, {
       'Content-Type': 'text/event-stream; charset=utf-8',
       'Cache-Control': 'no-cache, no-transform',
@@ -1178,12 +1272,18 @@ const TvMedia = (() => {
     } catch (_) {}
     try {
       const sl = SleepCtrl.status();
-      if (sl && sl.remainingSec > 0) {
-        res.write('data: ' + JSON.stringify({ type: 'sleep-update', minutes: sl.minutes, remainingSec: sl.remainingSec, endsAt: sl.endsAt }) + '\n\n');
+      if (sl && (sl.remainingSec > 0 || sl.endOfSurah)) {
+        res.write('data: ' + JSON.stringify(Object.assign({ type: 'sleep-update' }, sl)) + '\n\n');
       }
     } catch (_) {}
     const settingsEvent = RemoteCtrl.pendingEvent();
     if (settingsEvent) res.write('data: ' + JSON.stringify(settingsEvent) + '\n\n');
+    if (res.isLauncher) {
+      while (queuedCommands.length) {
+        res.write('data: ' + JSON.stringify(queuedCommands[0]) + '\n\n');
+        queuedCommands.shift();
+      }
+    }
     sseClients.add(res);
     const cleanup = () => { sseClients.delete(res); };
     req.on('close', cleanup);
@@ -1204,7 +1304,7 @@ const TvMedia = (() => {
     sseClients.clear();
   }
 
-  function playBuffer(buf, label) {
+  function playBuffer(buf, label, scheduledAdhan) {
     if (!hasPcmAudio) return { ok: true, simulated: true, label };
     if (!Buffer.isBuffer(buf) || buf.length < 128) fail(400, 'Invalid audio buffer');
     if (cur.token > 0 && (cur.playing || cur.loading || cur.paused)) {
@@ -1217,15 +1317,23 @@ const TvMedia = (() => {
     cur.urls = ['offline://' + (label || 'adhan')];
     cur.idx = 0;
     cur.isLive = false;
+    cur.isAdhan = !!scheduledAdhan;
+    cur.nextUrl = '';
     cur.url = cur.urls[0];
     prefetch.url = cur.url;
     prefetch.buf = buf;
     prefetch.promise = null;
+    if (scheduledAdhan) {
+      return new Promise((resolve, reject) => {
+        cur.pcmStartup = { resolve, reject };
+        loadCurrent(runId, token);
+      });
+    }
     loadCurrent(runId, token);
     return { ok: true, token, offline: true };
   }
 
-  return { clientCount: () => sseClients.size, handlePlay, handlePause, handleResume, handleStop, playBuffer, status, handleEvents, emitEvent: emitAudio, shutdown };
+  return { launcherCount, sendCommand, handlePlay, handlePause, handleResume, handleStop, playBuffer, status, handleEvents, emitEvent: emitAudio, shutdown };
 })();
 
 // LG webOS 25 Screensaver Manager (Neon + Fable fix):
@@ -1330,9 +1438,10 @@ const DisplayCtrl = (() => {
       keys: ['backlight']
     });
     const raw = r && r.settings && r.settings.backlight;
-    const val = Number(raw);
+    const val = typeof raw === 'number' || (typeof raw === 'string' && raw.trim()) ? Number(raw) : NaN;
+    if (!r || r.returnValue === false || !validBacklight(val)) throw new Error('Unable to read backlight');
     return {
-      value: Number.isFinite(val) ? val : NaN,
+      value: val,
       dimension: (r && r.dimension) || null
     };
   }
@@ -1343,11 +1452,17 @@ const DisplayCtrl = (() => {
       { category: 'picture', settings: { backlight: String(val) } },
       dimension ? { dimension } : {}
     );
-    return lunaCall('luna://com.webos.service.settings/setSystemSettings', payload);
+    const result = await lunaCall('luna://com.webos.service.settings/setSystemSettings', payload);
+    if (!result || result.returnValue !== true) throw new Error('TV rejected backlight change');
+    return result;
+  }
+
+  function validBacklight(value) {
+    return Number.isFinite(value) && value >= 0 && value <= 100;
   }
 
   async function saveJournalIfNeeded(info) {
-    if (!info || !Number.isFinite(info.value) || info.value <= 12) return false;
+    if (!info || !validBacklight(info.value)) throw new Error('Invalid original backlight');
     if (fs.existsSync(journalPath)) return false;
     const payload = JSON.stringify({
       value: info.value,
@@ -1362,33 +1477,44 @@ const DisplayCtrl = (() => {
       return true;
     } catch (err) {
       await fsp.unlink(tmp).catch(() => {});
-      console.warn('[display] journal save failed:', err.message);
-      return false;
+      throw err;
     }
   }
 
   async function restoreFromJournal() {
     if (!fs.existsSync(journalPath)) return false;
-    try {
-      const raw = await fsp.readFile(journalPath, 'utf8');
-      const j = JSON.parse(raw);
-      if (j && Number.isFinite(Number(j.value))) {
-        await writeBacklight(Number(j.value), j.dimension || null).catch(err => {
-          console.warn('[display] restore backlight failed:', err.message);
-        });
-        console.log('[display] restored backlight=' + j.value + ' from journal');
-      }
-    } catch (err) {
-      console.warn('[display] journal read failed:', err.message);
-    }
-    await fsp.unlink(journalPath).catch(() => {});
+    const j = JSON.parse(await fsp.readFile(journalPath, 'utf8'));
+    if (!j || !validBacklight(j.value)) throw new Error('Invalid backlight journal');
+    await writeBacklight(j.value, j.dimension || null);
+    await fsp.unlink(journalPath);
+    console.log('[display] restored backlight=' + j.value + ' from journal');
     return true;
+  }
+
+  function commitStep(step, surface) {
+    state.step = step;
+    state.surface = surface;
+    state.dimSinceMs = step === 1 ? Date.now() : 0;
+    TvMedia.emitEvent({ type: 'display-mode', step, surface });
+  }
+
+  async function reconcilePower() {
+    if (!hasLuna) return;
+    const result = await lunaCall('luna://com.webos.service.tvpower/power/getPowerState', {});
+    if (!result || !result.state || result.returnValue === false) return;
+    state.powerState = result.state;
+    if (result.state === 'Screen Off' && state.step !== 2) commitStep(2, state.surface);
+    if (result.state === 'Active' && state.step === 2) {
+      if (fs.existsSync(journalPath)) commitStep(1, state.surface);
+      else commitStep(0, 'home');
+    }
   }
 
   function getStatus() {
     return {
       ok: true,
       step: state.step,
+      mode: ['active', 'night_dim', 'screen_off'][state.step],
       surface: state.surface,
       powerState: state.powerState,
       lastWakeMs: state.lastWakeMs,
@@ -1403,76 +1529,43 @@ const DisplayCtrl = (() => {
     }
     if (!(opts && opts.internal)) PowerSaverCtrl.markActivity();
     return enqueue(async () => {
-      if (target === 1) {
-        let appId = '';
-        if (hasLuna) {
-          try {
-            const fg = await FgApp.get();
-            appId = fg && typeof fg.appId === 'string' ? fg.appId : '';
-          } catch (_) {}
+      try {
+        if (target !== 2 && (state.powerState === 'Screen Off' || state.step === 2)) {
+          await screen(true);
+          state.powerState = 'Active';
         }
-        const isHome = !appId || appId === 'com.webos.app.home' || appId === 'com.webos.app.screensaver';
-        const nightBl = PowerSaverCtrl.resolveNightBacklight();
-        const extBl = Math.min(5, nightBl || 5);
-        try {
+        if (target === 1) {
+          const fg = hasLuna ? await FgApp.get().catch(() => null) : null;
+          const appId = fg && fg.appId;
+          const home = !appId || appId === 'com.webos.app.home' || appId === 'com.webos.app.screensaver';
+          const nightBl = PowerSaverCtrl.resolveNightBacklight();
           const info = await readBacklight();
           await saveJournalIfNeeded(info);
-          if (hasLuna) await writeBacklight(isHome ? nightBl : extBl, info.dimension);
-        } catch (err) {
-          console.warn('[display] dim backlight:', err.message);
-        }
-        if (isHome) {
-          ScreenSaverVeto.enable();
-          state.step = 1;
-          state.surface = 'home';
-          state.dimSinceMs = Date.now();
-          TvMedia.emitEvent({ type: 'display-mode', step: 1, surface: 'home' });
-        } else {
-          state.step = 1;
-          state.surface = 'external';
-          state.dimSinceMs = Date.now();
-          TvMedia.emitEvent({ type: 'display-mode', step: 1, surface: 'external' });
-          if (hasLuna) {
+          await writeBacklight(home ? nightBl : Math.min(5, nightBl), info.dimension);
+          commitStep(1, home ? 'home' : 'external');
+          if (home) ScreenSaverVeto.enable();
+          else if (hasLuna) {
             lunaCall('luna://com.webos.notification/createToast', {
               message: 'الوضع الليلي الهادئ — اضغط Apps مرة أخرى لإطفاء الشاشة'
             }).catch(() => {});
           }
-        }
-        console.log('[display] step=1 surface=' + state.surface);
-        return getStatus();
-      }
-
-      if (target === 2) {
-        await delay(260);
-        try {
+        } else if (target === 2) {
+          await delay(260);
           await screen(false);
-        } catch (err) {
-          console.warn('[display] screen off:', err.message);
+          state.powerState = 'Screen Off';
+          commitStep(2, state.surface);
+          await delay(450);
+          await restoreFromJournal();
+        } else {
+          await restoreFromJournal();
+          ScreenSaverVeto.enable();
+          commitStep(0, 'home');
         }
-        state.step = 2;
-        TvMedia.emitEvent({ type: 'display-mode', step: 2, surface: state.surface });
-        await delay(450);
-        await restoreFromJournal();
-        console.log('[display] step=2 (screen off)');
         return getStatus();
+      } catch (err) {
+        await reconcilePower().catch(e => console.warn('[display] power query failed:', e.message));
+        throw err;
       }
-
-      // Target 0: Back to Normal
-      ScreenSaverVeto.enable();
-      if (state.powerState === 'Screen Off') {
-        try {
-          await screen(true);
-        } catch (err) {
-          console.warn('[display] screen on:', err.message);
-        }
-      }
-      await restoreFromJournal();
-      state.step = 0;
-      state.surface = 'home';
-      state.dimSinceMs = 0;
-      TvMedia.emitEvent({ type: 'display-mode', step: 0, surface: 'home' });
-      console.log('[display] step=0 (normal)');
-      return getStatus();
     });
   }
 
@@ -1490,18 +1583,16 @@ const DisplayCtrl = (() => {
     ScreenSaverVeto.disable();
     enqueue(async () => {
       await restoreFromJournal();
-      state.step = 0;
-      state.surface = 'home';
-      state.dimSinceMs = 0;
-      TvMedia.emitEvent({ type: 'display-mode', step: 0, surface: 'home' });
-    }).catch(() => {});
+      commitStep(0, 'home');
+    }).catch(err => console.warn('[display] suspend restore failed:', err.message));
   }
 
   function startWatchers() {
     // Boot restore: if TV was powered off while dimmed, always restore normal backlight.
     bootTimer = setTimeout(() => {
       bootTimer = null;
-      enqueue(() => restoreFromJournal()).catch(() => {});
+      enqueue(() => state.step !== 1 && restoreFromJournal())
+        .catch(err => console.warn('[display] boot restore failed:', err.message));
     }, 1000);
     if (bootTimer.unref) bootTimer.unref();
 
@@ -1525,18 +1616,20 @@ const DisplayCtrl = (() => {
     ], { stdio: ['ignore', 'pipe', 'ignore'] });
     powerProc = child;
     const parse = createJsonStreamParser(msg => {
-      if (powerProc !== child) return;
+      if (powerProc !== child || !msg || msg.returnValue === false) return;
       const next = msg && typeof msg.state === 'string' ? msg.state : '';
       if (!next) return;
       const prev = state.powerState;
       state.powerState = next;
       if (prev !== next) console.log('[power] state ' + prev + ' -> ' + next);
-      if (prev === 'Screen Off' && next === 'Active') {
+      if (next === 'Screen Off' && state.step !== 2) {
+        commitStep(2, state.surface);
+      } else if (prev === 'Screen Off' && next === 'Active') {
         state.lastWakeMs = Date.now();
         if (state.step === 2) {
           setStep(0).catch(() => {});
         } else {
-          enqueue(() => restoreFromJournal()).catch(() => {});
+          enqueue(() => state.step !== 1 && restoreFromJournal()).catch(() => {});
         }
       } else if ((prev === 'Suspend' || prev === 'Power Off' || prev === 'Always Ready') && next === 'Active') {
         state.lastWakeMs = Date.now();
@@ -1569,6 +1662,7 @@ const DisplayCtrl = (() => {
       if (!hasLuna) return true;
       try {
         const info = await readBacklight();
+        await saveJournalIfNeeded(info);
         await writeBacklight(PowerSaverCtrl.resolveNightBacklight(), info.dimension);
         return true;
       } catch (err) {
@@ -1582,16 +1676,7 @@ const DisplayCtrl = (() => {
     return enqueue(() => restoreFromJournal());
   }
 
-  function resetState() {
-    return enqueue(async () => {
-      state.step = 0;
-      state.surface = 'home';
-      state.dimSinceMs = 0;
-      TvMedia.emitEvent({ type: 'display-mode', step: 0, surface: 'home' });
-    });
-  }
-
-  return { setStep, cycleAppsKey, getStatus, applyNightBacklight, restoreBacklight, resetState, startWatchers, shutdown };
+  return { setStep, cycleAppsKey, getStatus, applyNightBacklight, restoreBacklight, startWatchers, shutdown };
 })();
 
 // Power Optimization, Idle Auto-Off & Prayer-Window Auto-Wake (LG Hardware On Timer).
@@ -1621,7 +1706,6 @@ const PowerSaverCtrl = (() => {
   let bootWakeTimer = null;
   let autoWakeDimTimer = null;
   let timerQueue = Promise.resolve();
-  let persistSeq = 0;
 
   function pad2(n) {
     return String(n).padStart(2, '0');
@@ -1648,7 +1732,14 @@ const PowerSaverCtrl = (() => {
       if (typeof v === 'string' && VALID_IDLE_ACTIONS.has(v)) out.idleAction = v;
       else if (strict) fail(400, 'Invalid idleAction');
     }
-    if (Object.prototype.hasOwnProperty.call(raw, 'idleMinutes')) {
+    if (Object.prototype.hasOwnProperty.call(raw, 'idleDimMin')) {
+      const n = Number(raw.idleDimMin);
+      if (Number.isInteger(n) && n >= 0 && n <= 240) {
+        if (n) out.idleMinutes = n;
+        if (!n) out.idleAction = 'off';
+        else if (!raw.idleAction && cfg.idleAction === 'off') out.idleAction = 'screen_off';
+      } else if (strict) fail(400, 'Invalid idleDimMin');
+    } else if (Object.prototype.hasOwnProperty.call(raw, 'idleMinutes')) {
       const n = Number(raw.idleMinutes);
       if (Number.isInteger(n) && n >= 1 && n <= 240) out.idleMinutes = n;
       else if (strict) fail(400, 'Invalid idleMinutes');
@@ -1675,8 +1766,8 @@ const PowerSaverCtrl = (() => {
       if (strict) fail(400, 'Invalid prayers list');
       return [];
     }
-    if (strict && (list.length < 5 || list.length > 15)) {
-      fail(400, 'Prayers list must contain 5 to 15 entries');
+    if (strict && (list.length < 5 || list.length > 35)) {
+      fail(400, 'Prayers list must contain 5 to 35 entries');
     }
     const clean = [];
     for (const item of list) {
@@ -1716,17 +1807,6 @@ const PowerSaverCtrl = (() => {
     }
   }
 
-  async function writeJsonAtomic(filePath, value) {
-    const tmp = filePath + '.' + process.pid + '.' + (++persistSeq) + '.tmp';
-    try {
-      await fsp.writeFile(tmp, JSON.stringify(value, null, 2), { mode: 0o600 });
-      await fsp.rename(tmp, filePath);
-    } catch (err) {
-      await fsp.unlink(tmp).catch(() => {});
-      throw err;
-    }
-  }
-
   function enqueueTimerOp(fn) {
     const p = timerQueue.then(fn, fn);
     timerQueue = p.catch(() => {});
@@ -1743,33 +1823,24 @@ const PowerSaverCtrl = (() => {
     return Math.max(0, Math.min(20, Math.round(n)));
   }
 
-  async function armOnTimer(hour, minute) {
+  async function setTimerSettings(settings) {
     if (!hasLuna) return { ok: true, simulated: true };
-    await lunaCall('luna://com.webos.service.settings/setSystemSettings', {
-      category: 'time',
-      settings: { onTimerEnable: 'off' }
-    });
-    await lunaCall('luna://com.webos.service.settings/setSystemSettings', {
-      category: 'time',
-      settings: {
-        onTimerHour: String(hour),
-        onTimerMinute: String(minute),
-        onTimerWeekday: '0',
-        onTimerAppId: 'com.webos.app.home'
-      }
-    });
-    return lunaCall('luna://com.webos.service.settings/setSystemSettings', {
-      category: 'time',
-      settings: { onTimerEnable: 'on' }
-    });
+    const result = await lunaCall('luna://com.webos.service.settings/setSystemSettings', { category: 'time', settings });
+    if (!result || result.returnValue !== true) throw new Error('TV rejected prayer wake timer');
+    return result;
   }
 
-  async function disarmOnTimer() {
-    if (!hasLuna) return { ok: true, simulated: true };
-    return lunaCall('luna://com.webos.service.settings/setSystemSettings', {
-      category: 'time',
-      settings: { onTimerEnable: 'off' }
+  async function armOnTimer(hour, minute) {
+    await disarmOnTimer();
+    await setTimerSettings({
+      onTimerHour: String(hour), onTimerMinute: String(minute),
+      onTimerWeekday: '0', onTimerAppId: 'com.webos.app.home'
     });
+    return setTimerSettings({ onTimerEnable: 'on' });
+  }
+
+  function disarmOnTimer() {
+    return setTimerSettings({ onTimerEnable: 'off' });
   }
 
   function armNextPrayerWake(opts) {
@@ -1827,12 +1898,11 @@ const PowerSaverCtrl = (() => {
       console.log('[power] entering safe standby');
       TvMedia.handleStop();
       ScreenSaverVeto.disable();
-      await DisplayCtrl.restoreBacklight().catch(() => {});
+      await DisplayCtrl.restoreBacklight().catch(err => console.warn('[display] standby restore failed:', err.message));
       await delay(250);
       if (cfg.prayerWake) {
         await armNextPrayerWake().catch(() => {});
       }
-      await DisplayCtrl.resetState().catch(() => {});
       if (hasLuna) {
         let res = null;
         try {
@@ -1902,18 +1972,16 @@ const PowerSaverCtrl = (() => {
   }
 
   function getConfig() {
-    return {
-      ok: true,
-      config: Object.assign({}, cfg),
-      nextWake: nextWake ? Object.assign({}, nextWake) : null
-    };
+    const config = Object.assign({}, cfg, { idleDimMin: cfg.idleAction === 'off' ? 0 : cfg.idleMinutes });
+    return Object.assign({ ok: true, config, nextWake: nextWake ? Object.assign({}, nextWake) : null }, config);
   }
 
   async function updateConfig(body) {
     const patch = sanitizeConfigPatch(body, true);
     const hadWake = !!cfg.prayerWake;
-    cfg = Object.assign({}, cfg, patch);
-    await writeJsonAtomic(configPath, cfg);
+    const next = Object.assign({}, cfg, patch);
+    persist('power-config.json', JSON.stringify(next));
+    cfg = next;
     await armNextPrayerWake({ forceDisarm: hadWake && !cfg.prayerWake });
     const dm = DisplayCtrl.getStatus();
     if (dm.step === 1 && dm.surface === 'home') {
@@ -1922,22 +1990,47 @@ const PowerSaverCtrl = (() => {
     return getConfig();
   }
 
+  let scheduleKey = '';
+  function refreshPrayers(fallback) {
+    const now = Date.now();
+    try {
+      const { clock, pref } = prayerContext(RemoteCtrl.settings());
+      const key = JSON.stringify([clock.dayStart(now), clock.city, pref]);
+      if (key === scheduleKey) return;
+      const list = [];
+      for (let day = 0; day < 7; day++) {
+        const times = PrayerLib.timesFor(pref, clock, now, day);
+        for (const [key, idx] of PRAYER_INDICES) {
+          const timeMs = times[idx];
+          const name = key === 'dhuhr' && PrayerLib.isFriday(clock, timeMs) ? 'الجمعة' : PRAYER_NAMES_AR[key];
+          list.push({ key, name, timeMs });
+        }
+      }
+      const clean = sanitizePrayers(list, true);
+      persist('prayers-schedule.json', JSON.stringify({ updatedAt: now, prayers: clean }));
+      prayers = clean;
+      scheduleKey = key;
+    } catch (err) {
+      console.warn('[power] prayer calculation failed:', err.message);
+      if (!fallback || (prayers.length === 35 && prayers[34].timeMs > now)) return;
+      prayers = fallback;
+      persist('prayers-schedule.json', JSON.stringify({ updatedAt: now, prayers }));
+    }
+    armNextPrayerWake().catch(err => console.warn('[power] prayer wake:', err.message));
+  }
+
   async function updatePrayers(body) {
-    const list = sanitizePrayers(body && body.prayers, true);
-    prayers = list;
-    await writeJsonAtomic(prayersPath, { updatedAt: Date.now(), prayers });
-    await armNextPrayerWake();
-    return {
-      ok: true,
-      nextWake: nextWake ? Object.assign({}, nextWake) : null
-    };
+    // Older launchers send only today and tomorrow. Never shorten a calculated week.
+    refreshPrayers(sanitizePrayers(body && body.prayers, true));
+    await timerQueue;
+    return { ok: true, nextWake: nextWake ? Object.assign({}, nextWake) : null };
   }
 
   function start() {
     if (!idleTimer) {
       idleTimer = setInterval(() => {
         const now = Date.now();
-        if (cfg.prayerWake && nextWake && now > nextWake.wakeMs + 6 * 60000) {
+        if (cfg.prayerWake && (!nextWake || !nextWake.armed || now > nextWake.wakeMs + 6 * 60000)) {
           armNextPrayerWake().catch(() => {});
         }
         const dm = DisplayCtrl.getStatus();
@@ -2007,6 +2100,8 @@ const PowerSaverCtrl = (() => {
     getConfig,
     updateConfig,
     updatePrayers,
+    refreshPrayers,
+    schedule: () => prayers,
     start,
     shutdown
   };
@@ -2017,6 +2112,7 @@ const SleepCtrl = (() => {
   let minutes = 0;
   let endsAt = 0;
   let timer = null;
+  let endOfSurah = false;
 
   function status() {
     const remainingSec = endsAt > 0 ? Math.max(0, Math.ceil((endsAt - Date.now()) / 1000)) : 0;
@@ -2024,16 +2120,29 @@ const SleepCtrl = (() => {
       minutes = 0;
       endsAt = 0;
     }
-    return { ok: true, minutes, remainingSec, endsAt };
+    return { ok: true, minutes, remainingSec, endsAt, endOfSurah, end_of_surah: endOfSurah, untilSurahEnd: endOfSurah,
+      mode: endOfSurah ? 'surah' : (endsAt ? 'minutes' : 'off') };
   }
 
-  function set(rawMinutes) {
-    const mins = Math.max(0, Math.trunc(Number(rawMinutes) || 0));
+  function finishTrack() {
+    if (!endOfSurah) return false;
+    endOfSurah = false;
+    TvMedia.handleStop();
+    DisplayCtrl.setStep(2).catch(() => {});
+    TvMedia.emitEvent({ type: 'sleep-ended', ts: Date.now() });
+    return true;
+  }
+
+  function set(payload) {
+    const rawMinutes = payload.minutes;
+    endOfSurah = payload.endOfSurah === true || payload.end_of_surah === true ||
+      [payload.mode, rawMinutes].some(v => ['surah', 'endOfSurah', 'end_of_surah'].includes(v));
+    const mins = endOfSurah ? 0 : Math.max(0, Math.trunc(Number(rawMinutes) || 0));
     if (timer) { clearTimeout(timer); timer = null; }
     if (!mins) {
       minutes = 0;
       endsAt = 0;
-      TvMedia.emitEvent({ type: 'sleep-update', minutes: 0, remainingSec: 0, endsAt: 0 });
+      TvMedia.emitEvent(Object.assign({ type: 'sleep-update' }, status()));
       return status();
     }
     minutes = mins;
@@ -2048,7 +2157,7 @@ const SleepCtrl = (() => {
       TvMedia.emitEvent({ type: 'sleep-ended', ts: Date.now() });
     }, mins * 60000);
     if (timer.unref) timer.unref();
-    TvMedia.emitEvent({ type: 'sleep-update', minutes, remainingSec: mins * 60, endsAt });
+    TvMedia.emitEvent(Object.assign({ type: 'sleep-update' }, status()));
     return status();
   }
 
@@ -2056,7 +2165,7 @@ const SleepCtrl = (() => {
     if (timer) { clearTimeout(timer); timer = null; }
   }
 
-  return { set, status, shutdown };
+  return { set, status, finishTrack, shutdown };
 })();
 
 // User Customization Store & Phone/PC Web Studio (/customize).
@@ -2143,6 +2252,9 @@ const CustomCtrl = (() => {
 
   function sanitizeCustom(raw) {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return Object.assign({}, EMPTY);
+    for (const key of ['customSheikhs', 'customChannels', 'customRadios']) {
+      if (Array.isArray(raw[key]) && raw[key].length > 500) fail(400, key + ' exceeds the limit of 500 entries');
+    }
     const customSheikhs = [];
     const seenSh = new Set();
     if (Array.isArray(raw.customSheikhs)) {
@@ -2212,11 +2324,11 @@ const CustomCtrl = (() => {
 
     return {
       hiddenSheikhs: cleanIdList(raw.hiddenSheikhs),
-      customSheikhs: customSheikhs.slice(0, 40),
+      customSheikhs,
       hiddenChannels: cleanIdList(raw.hiddenChannels),
-      customChannels: customChannels.slice(0, 40),
+      customChannels,
       hiddenRadios: cleanIdList(raw.hiddenRadios),
-      customRadios: customRadios.slice(0, 40)
+      customRadios
     };
   }
 
@@ -2523,7 +2635,7 @@ const OfflineMushafCtrl = (() => {
     try {
       const names = lastPruneAt ? diskFileSizes : new Set(fs.readdirSync(cacheDir));
       for (let p = 1; p <= TOTAL; p++) {
-        if (names.has('itv-image-' + p) && names.has('itv-page-v2-' + p)) n++;
+        if (names.has(OFFLINE_PREFIX + 'image-' + p) && names.has(OFFLINE_PREFIX + 'page-v2-' + p)) n++;
       }
     } catch (_) {}
     cachedCount = n;
@@ -2531,12 +2643,12 @@ const OfflineMushafCtrl = (() => {
   }
 
   async function ensurePage(p) {
-    await mushaf(p);
+    await mushaf(p, true);
     await cached('image-' + p, yearMs, async () => {
       const img = await download(remoteImage(p), 'image/webp', 16000);
       if (img.toString('ascii', 0, 4) !== 'RIFF' || img.toString('ascii', 8, 12) !== 'WEBP') throw new Error('Invalid WebP');
       return img;
-    }, true, true);
+    }, true, true, true);
   }
 
   function status() {
@@ -2564,7 +2676,7 @@ const OfflineMushafCtrl = (() => {
     try { fs.readdirSync(cacheDir).forEach(n => names.add(n)); } catch (_) {}
     const missing = [];
     for (let p = 1; p <= TOTAL; p++) {
-      if (!names.has('itv-image-' + p) || !names.has('itv-page-v2-' + p)) missing.push(p);
+      if (!names.has(OFFLINE_PREFIX + 'image-' + p) || !names.has(OFFLINE_PREFIX + 'page-v2-' + p)) missing.push(p);
     }
     cachedCount = TOTAL - missing.length;
     failed = 0;
@@ -2579,16 +2691,13 @@ const OfflineMushafCtrl = (() => {
       let idx = 0;
       const worker = async () => {
         while (!cancelReq && idx < missing.length) {
-          if (idx % 10 === 0 && (await getFreeDiskMBAsync(cacheDir)) < 110) {
-            console.warn('[mushaf-offline] stopping: free disk below 110 MB');
-            cancelReq = true;
-            break;
-          }
           const p = missing[idx++];
           try {
             await ensurePage(p);
             cachedCount++;
-          } catch (_) {
+          } catch (err) {
+            if (err.code === 'ENOSPC') cancelReq = true;
+            console.warn('[mushaf-offline]', p, err.message);
             failed++;
           }
           if (cachedCount % 4 === 0 || idx >= missing.length) emitProgress();
@@ -2686,9 +2795,8 @@ const AdhanCtrl = (() => {
   function duePrayer(legacyId) {
     const adhan = RemoteCtrl.settings().adhan;
     if (!adhan || adhan.enabled !== true) return null;
-    const saved = readStored('prayers-schedule.json', []);
     const now = Date.now();
-    for (const entry of (Array.isArray(saved) ? saved : saved.prayers || [])) {
+    for (const entry of PowerSaverCtrl.schedule()) {
       if (!prayers.has(entry.key) || (adhan.prayers && adhan.prayers[entry.key] === false)) continue;
       const age = now - entry.timeMs;
       if (!Number.isFinite(age) || age < -5000 || age > (legacyId ? 65000 : 45000)) continue;
@@ -2705,9 +2813,11 @@ const AdhanCtrl = (() => {
       const file = path.join(storageDir, 'adhan-last-fired.txt');
       if (fs.existsSync(file) && fs.readFileSync(file, 'utf8').trim() === occ.key) return { ok: true, alreadyFired: true };
       const muted = (await getVolume()).muteStatus;
-      const buf = muted ? null : await ensureAudio(occ.id);
+      if (muted) return { ok: true, muted: true };
+      const buf = await ensureAudio(occ.id);
+      const result = await TvMedia.playBuffer(buf, 'adhan-' + occ.prayer, true);
+      if (!result.ok || result.simulated) return result;
       persist('adhan-last-fired.txt', occ.key);
-      const result = buf ? TvMedia.playBuffer(buf, 'adhan-' + occ.prayer) : { ok: true, muted: true };
       TvMedia.emitEvent({ type: 'adhan-fired', prayer: occ.prayer, id: occ.id, at: Date.now() });
       return result;
     })();
@@ -2722,7 +2832,11 @@ const AdhanCtrl = (() => {
   function startScheduler() {
     if (scheduler) return;
     const tick = async () => {
-      try { const occ = duePrayer(); if (occ) await fire(occ); }
+      try {
+        PowerSaverCtrl.refreshPrayers();
+        const occ = duePrayer();
+        if (occ) await fire(occ);
+      }
       catch (err) { console.warn('[adhan]', err.message); }
     };
     scheduler = setInterval(tick, 20000);
@@ -2757,6 +2871,7 @@ const SettingsMirrorCtrl = (() => {
     try {
       await fsp.writeFile(tmp, raw, { mode: 0o600 });
       await fsp.rename(tmp, settingsPath);
+      PowerSaverCtrl.refreshPrayers();
       return { ok: true };
     } catch (err) {
       await fsp.unlink(tmp).catch(() => {});
@@ -2938,7 +3053,7 @@ const OfflineTafsirCtrl = (() => {
     for (let s = 1; s <= 114; s++) {
       const count = data.getSurahByNumber(s).ayahs;
       let a = 1;
-      while (a <= count && names.has('itv-tafsir-' + s + '-' + a)) a++;
+      while (a <= count && names.has(OFFLINE_PREFIX + 'tafsir-' + s + '-' + a)) a++;
       if (a > count) chapters.add(s);
     }
     return chapters;
@@ -2948,13 +3063,6 @@ const OfflineTafsirCtrl = (() => {
     return { ok: true, cachedSurahs: completed.size, totalSurahs: 114, running, percent: Math.round(completed.size * 100 / 114) };
   }
   function emit() { TvMedia.emitEvent(Object.assign({ type: 'offline-tafsir' }, status())); }
-  async function enoughSpace() {
-    if (typeof fsp.statfs === 'function') {
-      const st = await fsp.statfs(cacheDir);
-      return st.bavail * st.bsize >= 80 * 1048576;
-    }
-    return getFreeDiskMB(cacheDir) >= 80;
-  }
   async function chapter(s) {
     const raw = await json('https://api.quran.com/api/v4/tafsirs/16/by_chapter/' + s + '?per_page=300', 20000);
     const rows = new Map();
@@ -2967,10 +3075,10 @@ const OfflineTafsirCtrl = (() => {
     for (let a = 1; a <= count; a++) if (!rows.has(a)) throw new Error('Incomplete chapter ' + s);
     for (let a = 1; a <= count; a++) {
       if (cancelled) return;
-      if (a % 16 === 1 && !await enoughSpace()) { cancelled = true; return; }
-      const file = path.join(cacheDir, 'itv-tafsir-' + s + '-' + a);
+      const key = 'tafsir-' + s + '-' + a;
+      if (diskFileSizes.has(OFFLINE_PREFIX + key)) continue;
       const value = { ok: true, surah: s, ayah: a, text: rows.get(a), source: 'التفسير الميسر' };
-      await writeCacheFile(file, Buffer.from(JSON.stringify(value)));
+      await writeCacheFile(key, Buffer.from(JSON.stringify(value)), true);
     }
     completed.add(s);
   }
@@ -2986,7 +3094,6 @@ const OfflineTafsirCtrl = (() => {
       while (!cancelled && missing.length) {
         const s = missing.shift();
         try {
-          if (!await enoughSpace()) { cancelled = true; break; }
           await chapter(s);
         } catch (err) {
           console.warn('[offline-tafsir]', s, err.message);
@@ -3002,10 +3109,26 @@ const OfflineTafsirCtrl = (() => {
   return { status, startDownload, cancelDownload };
 })();
 
+const PRAYER_NAMES_AR = { fajr: 'الفجر', dhuhr: 'الظهر', asr: 'العصر', maghrib: 'المغرب', isha: 'العشاء' };
+const PRAYER_INDICES = [['fajr', 0], ['dhuhr', 2], ['asr', 3], ['maghrib', 4], ['isha', 5]];
+function prayerContext(cfg) {
+  if (!PrayerLib) throw new Error('Prayer library unavailable');
+  let city = PrayerLib.cityById(cfg.cityId || 'cairo') || PrayerLib.CITIES[0];
+  const loc = cfg.customLoc;
+  if (loc && Number.isFinite(loc.lat) && Number.isFinite(loc.lng) && Math.abs(loc.lat) <= 90 && Math.abs(loc.lng) <= 180) {
+    // Match the launcher's nearest-city defaults for GPS coordinates.
+    const distance = c => Math.hypot(c.lat - loc.lat, c.lng - loc.lng);
+    const near = PrayerLib.CITIES.reduce((best, c) => distance(c) < distance(best) ? c : best);
+    city = Object.assign({}, near, { lat: loc.lat, lng: loc.lng, ar: loc.name || near.ar });
+  }
+  const pref = { method: cfg.method || city.method, madhab: cfg.madhab || city.madhab, adjust: cfg.adjust || cfg.adj };
+  return { clock: PrayerLib.clockFor(city), pref };
+}
+
 const RemoteCtrl = (() => {
   const keys = {
     1: ['cityId','customLoc','method','madhab','adjust','hijriAdjust','tzAdjustHr','iqama','adhan'],
-    2: ['theme','lang','digits','clock24','uiMode','largePrint','books','mushafReciter','audioReciter'],
+    2: ['theme','lang','digits','clock24','uiMode','largePrint','books','mushafReciter','audioReciter','cardPalette','readingIntervalSec','favoriteIds','cardFilter'],
     4: ['khatmah']
   };
   const ALLOWED_PATCH_KEYS = new Set([].concat(keys[1], keys[2], keys[4]));
@@ -3123,6 +3246,7 @@ const RemoteCtrl = (() => {
     const next = { rev: pending.rev + 1, patch: Object.assign({}, pending.patch, patch) };
     persist('remote-pending.json', JSON.stringify(next));
     pending = next;
+    PowerSaverCtrl.refreshPrayers();
     TvMedia.emitEvent(pendingEvent());
   }
   function report(body) {
@@ -3132,31 +3256,25 @@ const RemoteCtrl = (() => {
       persist('remote-pending.json', JSON.stringify(next));
       pending = next;
     }
-    for (const k of ['room','nowPlaying','catalog','prayers','mushaf']) if (k in body) launcher[k] = stripSecrets(body[k]);
-    TvMedia.emitEvent({ type: 'remote-state', room: launcher.room, nowPlaying: launcher.nowPlaying, prayers: launcher.prayers, mushaf: launcher.mushaf });
+    for (const k of ['room','nowPlaying','catalog','prayers','mushaf','reading']) if (k in body) launcher[k] = stripSecrets(body[k]);
+    TvMedia.emitEvent({ type: 'remote-state', room: launcher.room, nowPlaying: launcher.nowPlaying, prayers: launcher.prayers, mushaf: launcher.mushaf, reading: launcher.reading || null });
     return { ok: true };
   }
   const HIJRI_MONTHS_AR = ['محرم','صفر','ربيع الأول','ربيع الآخر','جمادى الأولى','جمادى الآخرة','رجب','شعبان','رمضان','شوال','ذو القعدة','ذو الحجة'];
-  const PRAYER_NAMES_AR = { fajr: 'الفجر', dhuhr: 'الظهر', asr: 'العصر', maghrib: 'المغرب', isha: 'العشاء' };
   function computeLocalPrayers() {
     if (!PrayerLib) return null;
     try {
       const cfg = settings();
-      const baseCity = PrayerLib.cityById(cfg.cityId || 'cairo') || PrayerLib.CITIES[0];
-      if (!baseCity) return null;
-      const cl = cfg.customLoc && Number.isFinite(Number(cfg.customLoc.lat)) && Number.isFinite(Number(cfg.customLoc.lng))
-        ? Object.assign({}, baseCity, { lat: Number(cfg.customLoc.lat), lng: Number(cfg.customLoc.lng), ar: cfg.customLoc.name || baseCity.ar })
-        : baseCity;
-      const clock = PrayerLib.clockFor(cl);
+      const { clock, pref } = prayerContext(cfg);
+      const cl = clock.city;
       const now = Date.now();
-      const pref = { method: cfg.method || cl.method, madhab: cfg.madhab || cl.madhab || 'shafi', adjust: cfg.adj || cfg.adjust || {} };
       const T0 = PrayerLib.timesFor(pref, clock, now, 0);
       const T1 = PrayerLib.timesFor(pref, clock, now, 1);
       if (!Array.isArray(T0) || T0.length < 6) return null;
       const w = clock.wall(now);
       const isFri = w.getUTCDay() === 5;
       const hij = PrayerLib.hijriOf(w.getUTCFullYear(), w.getUTCMonth(), w.getUTCDate());
-      const hijriStr = hij ? (hij.day + ' ' + (HIJRI_MONTHS_AR[(hij.month || 1) - 1] || '') + ' ' + hij.year + ' هـ') : '';
+      const hijriStr = hij ? (hij.day + ' ' + (HIJRI_MONTHS_AR[hij.month] || '') + ' ' + hij.year + ' هـ') : '';
       const fmtHm = (ms) => {
         const d = clock.wall(ms);
         let h = d.getUTCHours(), m = d.getUTCMinutes();
@@ -3166,7 +3284,7 @@ const RemoteCtrl = (() => {
         h = h % 12 || 12;
         return h + ':' + pad2(m) + ' ' + suf;
       };
-      const idxMap = [['fajr', 0], ['dhuhr', 2], ['asr', 3], ['maghrib', 4], ['isha', 5]];
+      const idxMap = PRAYER_INDICES;
       let nextKey = '', nextName = '', nextTime = 0;
       for (const [k, idx] of idxMap) {
         if (T0[idx] > now) { nextKey = k; nextName = (k === 'dhuhr' && isFri) ? 'الجمعة' : PRAYER_NAMES_AR[k]; nextTime = T0[idx]; break; }
@@ -3183,17 +3301,6 @@ const RemoteCtrl = (() => {
       return { city: cl.ar || cl.en || '', hijri: hijriStr, nextKey, nextName, nextTime: Math.trunc(nextTime), rows };
     } catch (_) { return null; }
   }
-  let cachedPowerState = 'Active', cachedPowerAt = 0;
-  async function getPowerStateCached() {
-    if (!hasLuna) return 'Active';
-    const now = Date.now();
-    if (now - cachedPowerAt < 5000) return cachedPowerState;
-    try {
-      const r = await lunaCall('luna://com.webos.service.tvpower/power/getPowerState', {});
-      if (r && r.state) { cachedPowerState = String(r.state); cachedPowerAt = now; }
-    } catch (_) {}
-    return cachedPowerState;
-  }
   let cachedBacklight = null, cachedBacklightAt = 0;
   async function getBacklightCached() {
     if (!hasLuna) return cachedBacklight != null ? cachedBacklight : 50;
@@ -3207,18 +3314,23 @@ const RemoteCtrl = (() => {
     return cachedBacklight != null ? cachedBacklight : 50;
   }
   async function state() {
-    const [vol, backlight, powerState, diskMb] = await Promise.all([getVolume(), getBacklightCached(), getPowerStateCached(), getFreeDiskMBAsync(cacheDir)]);
+    const [vol, backlight, diskMb] = await Promise.all([getVolume(), getBacklightCached(), getFreeDiskMBAsync(cacheDir)]);
+    const powerState = DisplayCtrl.getStatus().powerState;
     const aud = TvMedia.status();
     const om = OfflineMushafCtrl.status();
     const ot = OfflineTafsirCtrl.status();
     const totalMb = Math.floor(os.totalmem() / 1048576);
     const freeMb = Math.floor(os.freemem() / 1048576);
-    const np = launcher.nowPlaying || (aud.playing || aud.paused ? { title: aud.url || 'تلاوة', reciter: '', playing: !!aud.playing, paused: !!aud.paused, live: !!aud.isLive } : null);
-    const prayersNow = launcher.prayers || computeLocalPrayers();
+    const media = aud.state;
+    const np = media.playing || media.paused
+      ? Object.assign({ title: media.url || 'تلاوة', reciter: '' }, launcher.nowPlaying,
+        { playing: media.playing, paused: media.paused, live: media.isLive })
+      : launcher.nowPlaying;
+    const prayersNow = (TvMedia.launcherCount() && launcher.prayers) || computeLocalPrayers();
     return {
       ok: true,
       roomName: fleet.roomName,
-      tv: Object.assign(self(), { version: '4.5.0' }),
+      tv: Object.assign(self(), { version: '5.0.0' }),
       audio: aud,
       nowPlaying: np,
       display: Object.assign({}, DisplayCtrl.getStatus(), { backlight, powerState }),
@@ -3226,9 +3338,10 @@ const RemoteCtrl = (() => {
       powerState,
       sleep: SleepCtrl.status(),
       volume: Object.assign({ level: vol.volume, muted: vol.muteStatus }, vol),
-      launcher: { room: launcher.room, nowPlaying: launcher.nowPlaying, prayers: prayersNow, mushaf: launcher.mushaf || null, connected: TvMedia.clientCount() > 0 },
+      launcher: { room: launcher.room, nowPlaying: launcher.nowPlaying, prayers: prayersNow, mushaf: launcher.mushaf || null, reading: launcher.reading || null, connected: TvMedia.launcherCount() > 0 },
       prayers: prayersNow,
       mushaf: launcher.mushaf || null,
+      reading: launcher.reading || null,
       settings: settings(),
       power: PowerSaverCtrl.getConfig(),
       catalog: launcher.catalog,
@@ -3333,17 +3446,20 @@ const RemoteCtrl = (() => {
     const payload = stripSecrets(objectBody(body.payload || fields));
     if (BLOCKED_AUDIO_RE.test(JSON.stringify(payload))) fail(400, 'Unsupported media');
     switch (action) {
-      case 'toggle': return TvMedia.status().playing ? TvMedia.handlePause() : TvMedia.handleResume();
-      case 'pause': return TvMedia.handlePause();
-      case 'resume': return TvMedia.handleResume();
+      case 'togglePlay': case 'toggle': case 'pause': case 'resume': {
+        const playing = TvMedia.status().state.playing;
+        const pause = action === 'pause' || (action !== 'resume' && playing);
+        const result = await (pause ? TvMedia.handlePause() : TvMedia.handleResume());
+        const state = TvMedia.status().state;
+        return Object.assign({}, result, { state, playing: state.playing, paused: state.paused });
+      }
       case 'stop': return TvMedia.handleStop();
       case 'display': return DisplayCtrl.setStep(payload.step);
-      case 'sleep':
-        if (payload.minutes === 'surah' || payload.mode === 'surah') {
-          TvMedia.emitEvent({ type: 'remote-cmd', action: 'sleep-after-track', payload });
-          return { ok: true, delivered: TvMedia.clientCount() > 0 };
-        }
-        return SleepCtrl.set(payload.minutes);
+      case 'sleep': case 'sleep-after-track': case 'endOfSurah': case 'end_of_surah': {
+        const sleep = SleepCtrl.set(action === 'sleep' ? payload : { endOfSurah: true });
+        if (sleep.endOfSurah && !hasPcmAudio) await TvMedia.sendCommand('sleep-after-track', payload);
+        return sleep;
+      }
       case 'volume': return setVolume(payload);
       case 'adhan-test': return AdhanCtrl.play(payload.id || 'makkah');
       case 'key': return sendTvKey(payload.name || payload.key);
@@ -3351,12 +3467,13 @@ const RemoteCtrl = (() => {
       case 'backlight': {
         const val = Math.max(0, Math.min(100, Math.round(Number(payload.value))));
         if (!Number.isFinite(val)) fail(400, 'Invalid backlight');
-        cachedBacklight = val; cachedBacklightAt = Date.now();
-        if (!hasLuna) return { ok: true, simulated: true, value: val };
-        await lunaCall('luna://com.webos.settingsservice/setSystemSettings', {
+        if (!hasLuna) { cachedBacklight = val; return { ok: true, simulated: true, value: val }; }
+        const result = await lunaCall('luna://com.webos.settingsservice/setSystemSettings', {
           category: 'picture',
           settings: { backlight: String(val) }
         });
+        if (!result || result.returnValue !== true) fail(502, 'TV rejected backlight change');
+        cachedBacklight = val; cachedBacklightAt = Date.now();
         return { ok: true, value: val };
       }
       case 'open-channel': {
@@ -3382,7 +3499,6 @@ const RemoteCtrl = (() => {
       }
       case 'power-off': {
         if (!hasLuna) return { ok: true, simulated: true };
-        cachedPowerAt = 0;
         await lunaCall('luna://com.webos.service.tvpower/power/powerOff', { reason: 'remoteKey' }).catch(() =>
           lunaCall('luna://com.webos.service.tvpower/power/turnOffScreen', { standbyMode: 'active' })
         );
@@ -3390,7 +3506,6 @@ const RemoteCtrl = (() => {
       }
       case 'power-on': {
         if (!hasLuna) return { ok: true, simulated: true };
-        cachedPowerAt = 0;
         await lunaCall('luna://com.webos.service.tvpower/power/powerOn', {}).catch(() => {});
         await lunaCall('luna://com.webos.service.tvpower/power/turnOnScreen', {}).catch(() => {});
         return { ok: true };
@@ -3402,11 +3517,15 @@ const RemoteCtrl = (() => {
         if (payload.enter) await lunaCall('luna://com.webos.service.ime/sendEnterKey', {}).catch(() => {});
         return { ok: true };
       }
-      case 'room': case 'play-surah': case 'play-radio': case 'sleep-after-track':
+      case 'readingOpen': case 'readingClose': case 'readingNext': case 'readingPrev':
+      case 'readingToggleAuto': case 'readingSetPalette': case 'readingToggleFav': case 'readingSetBook':
+      case 'room': case 'next-room': case 'play-surah': case 'play-radio':
       case 'mushaf-jump': case 'mushaf-tafsir': case 'mushaf-play': case 'adhkar-open': case 'safe-mode': {
-        if (!TvMedia.clientCount() && hasLuna) await lunaCall('luna://com.webos.applicationManager/launch', { id: 'com.webos.app.home' });
-        TvMedia.emitEvent({ type: 'remote-cmd', action, payload });
-        return { ok: true, delivered: TvMedia.clientCount() > 0 };
+        if (action === 'readingSetPalette') {
+          if (payload.palette === undefined) payload.palette = payload.value;
+          if (!['auto', 'parchment', 'night'].includes(payload.palette)) fail(400, 'Invalid reading palette');
+        }
+        return TvMedia.sendCommand(action, payload);
       }
       default: fail(400, 'Unknown remote action');
     }
@@ -3415,7 +3534,7 @@ const RemoteCtrl = (() => {
     const patch = 'patch' in body ? cleanPatch(body.patch) : {};
     if ('power' in body) await PowerSaverCtrl.updateConfig(objectBody(body.power));
     if (Object.keys(patch).length) enqueue(patch);
-    return { ok: true, rev: pending.rev, delivered: TvMedia.clientCount() > 0 };
+    return { ok: true, rev: pending.rev, delivered: TvMedia.launcherCount() > 0, power: PowerSaverCtrl.getConfig() };
   }
   function subset(obj, allowed) {
     const out = {};
@@ -3477,7 +3596,7 @@ const server = http.createServer(async (req,res) => {
         if (!okOrigin) fail(403, 'Forbidden origin');
       }
     }
-    if (req.method === 'GET' && route === '/api/audio/events') return TvMedia.handleEvents(req, res);
+    if (req.method === 'GET' && route === '/api/audio/events') return TvMedia.handleEvents(req, res, target.searchParams.get('client'));
     if (route === '/api/remote/report' && req.method === 'POST') {
       if (!CustomCtrl.isLoopbackReq(req)) fail(403, 'Loopback only');
       result = RemoteCtrl.report(objectBody(await readBody(req, 262144)));
@@ -3492,12 +3611,13 @@ const server = http.createServer(async (req,res) => {
         else if (route === '/api/fleet/sync') result = RemoteCtrl.exportSync(target.searchParams.get('groups'));
         else fail(404, 'Route not found');
       } else if (req.method === 'POST') {
-        const body = objectBody(await readBody(req, 65536));
+        const body = objectBody(await readBody(req, route === '/api/fleet/sync' ? 512 * 1024 : 65536));
         if (route === '/api/fleet/peers') result = RemoteCtrl.updatePeers(body);
         else if (route === '/api/fleet/sync') result = await RemoteCtrl.importSync(body);
         else if (route === '/api/fleet/wake') result = await RemoteCtrl.wake(body);
         else if (route === '/api/remote/settings') result = await RemoteCtrl.update(body);
         else if (route === '/api/remote/action') result = await RemoteCtrl.action(body);
+        else if (route === '/api/remote/next-room') result = await TvMedia.sendCommand('next-room');
         else fail(404, 'Route not found');
       } else fail(405, 'Method not allowed');
     }
@@ -3525,7 +3645,7 @@ const server = http.createServer(async (req,res) => {
     else if (req.method === 'GET' && route === '/api/mobile/version') {
       const apkPath = path.join(__dirname, 'Islamic-TV-Remote.apk');
       const hasApk = fs.existsSync(apkPath);
-      result = { ok: true, uiVersion: '4.5.0', apkVersionCode: 4, apkVersionName: '1.3.0', hasApk, apkUrl: hasApk ? '/api/mobile/apk' : null };
+      result = { ok: true, uiVersion: '5.0.0', apkVersionCode: 5, apkVersionName: '1.4.0', hasApk, apkUrl: hasApk ? '/api/mobile/apk' : null };
     }
     else if (req.method === 'GET' && route === '/api/mobile/apk') {
       const apkPath = path.join(__dirname, 'Islamic-TV-Remote.apk');
@@ -3565,10 +3685,6 @@ const server = http.createServer(async (req,res) => {
     else if (req.method === 'POST' && route === '/api/audio/pause') result = await TvMedia.handlePause();
     else if (req.method === 'POST' && route === '/api/audio/resume') result = await TvMedia.handleResume();
     else if (req.method === 'POST' && route === '/api/audio/stop') result = TvMedia.handleStop();
-    else if (req.method === 'POST' && route === '/api/remote/next-room') {
-      TvMedia.emitEvent({ type: 'next-room', ts: Date.now() });
-      result = { ok: true };
-    }
     else if (req.method === 'POST' && route === '/api/display/mode') {
       const body = await readBody(req);
       const step = Number(body && body.step);
@@ -3577,7 +3693,7 @@ const server = http.createServer(async (req,res) => {
     }
     else if (req.method === 'POST' && route === '/api/sleep/set') {
       const body = await readBody(req);
-      result = SleepCtrl.set(body && body.minutes);
+      result = SleepCtrl.set(objectBody(body));
     }
     else if (req.method === 'POST' && route === '/api/power/config') {
       result = await PowerSaverCtrl.updateConfig(await readBody(req));
@@ -3591,7 +3707,7 @@ const server = http.createServer(async (req,res) => {
     }
     else if (req.method === 'POST' && route === '/api/custom') {
       CustomCtrl.requirePin(req);
-      const saved = await CustomCtrl.save(await readBody(req, 65536));
+      const saved = await CustomCtrl.save(await readBody(req, 512 * 1024));
       result = { ok: true, custom: saved };
     }
     else if (req.method === 'POST' && route === '/api/custom/tv-channels') {
@@ -3639,9 +3755,10 @@ const server = http.createServer(async (req,res) => {
         result = { ok: true, id, appId: 'youtube.leanback.v4' };
       }
     }
-    else if (req.method === 'POST' && /^\/api\/screen\/(on|off)$/.test(route)) result = await screen(route.endsWith('/on'));
+    else if (req.method === 'POST' && /^\/api\/screen\/(on|off)$/.test(route)) result = await DisplayCtrl.setStep(route.endsWith('/on') ? 0 : 2);
     else if (req.method !== 'GET') fail(405,'Method not allowed');
     else if (route === '/customize' || route === '/customize/') {
+      res.setHeader('Content-Security-Policy', "frame-src 'none'; object-src 'none'");
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
       res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
       return res.end(CustomCtrl.readStudioHtml());
@@ -3653,7 +3770,7 @@ const server = http.createServer(async (req,res) => {
     }
     else if (route === '/api/mushaf/offline-status') result = OfflineMushafCtrl.status();
     else if (route === '/api/adhan/catalog') result = AdhanCtrl.catalog();
-    else if (route === '/api/health') result = {ok:true, tv:hasPcmAudio, audioBackend:hasPcmAudio ? 'pulse-pcm' : 'browser', version:'4.0.0'};
+    else if (route === '/api/health') result = {ok:true, tv:hasPcmAudio, audioBackend:hasPcmAudio ? 'pulse-pcm' : 'browser', version:'5.0.0'};
     else if (route === '/api/audio/status') result = TvMedia.status();
     else if (route === '/api/display/status') result = DisplayCtrl.getStatus();
     else if (route === '/api/sleep/status') result = SleepCtrl.status();
