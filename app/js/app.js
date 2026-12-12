@@ -1456,18 +1456,26 @@
     cardTimer = null;
     const t = $('#pc-timer');
     if (t) t.classList.remove('run');
+    const rt = $('#rm-timer');
+    if (rt) rt.classList.remove('run');
   }
   /* Single unified rotation timer: Home card when Home is visible, Reading Mode only when auto is on */
   function startCardTimer() {
     stopCardTimer();
-    if (paused || ND.open || MJ.open || DF.open || cards.length < 2) return;
+    if (document.hidden || ND.open || MJ.open || DF.open || cards.length < 2) return;
     const top = topModal();
     if (RM.open) {
       if (top !== $('#reading-modal') || !RM.auto) return;
+      const rt = $('#rm-timer');
+      if (rt) {
+        void rt.offsetWidth;
+        rt.style.setProperty('--dur', cardMs() + 'ms');
+        rt.classList.add('run');
+      }
       cardTimer = setTimeout(() => cycleCard(1), cardMs());
       return;
     }
-    if (top || activeRoom !== 'home' || isPinnedCard()) return;
+    if (paused || top || activeRoom !== 'home' || isPinnedCard()) return;
     const t = $('#pc-timer');
     void t.offsetWidth;
     t.style.setProperty('--dur', cardMs() + 'ms');
@@ -1525,6 +1533,8 @@
       setIcon($('#rm-auto-ic'), RM.auto ? 'pause' : 'play');
       $('#rm-auto-label').textContent = RM.auto ? TT('readingPause', 'إيقاف التدوير') : TT('readingPlay', 'تشغيل تلقائي');
     }
+    const as = $('#rm-auto-sec');
+    if (as) as.textContent = ' · ' + N((S.readingIntervalSec | 0) || 45) + (S.lang === 'ar' ? ' ث' : ' s');
     const fb = $('#rm-fav-btn');
     if (fb) {
       fb.classList.toggle('is-on', fav);
@@ -1627,6 +1637,7 @@
   }
   function setReadingAuto(on) {
     RM.auto = !!on;
+    if (RM.auto && !document.hidden) paused = false;
     updateReadingChrome();
     if (RM.auto && RM.open) startCardTimer(); else if (RM.open) stopCardTimer();
     reportRemoteSoon();
@@ -4587,6 +4598,9 @@
   /* ══════════════════════════════════════════════════════════ lifecycle */
   function setCovered(covered) {
     covered = !!covered;
+    // When previewing the launcher in a desktop/phone browser while the TV itself is covered,
+    // keep timers alive as long as the browser tab is visible!
+    if (covered && !document.hidden && !/web0s|webos/i.test(navigator.userAgent || '')) return;
     if (covered === paused) return;
     paused = covered;
     stage.classList.toggle('paused', covered);
