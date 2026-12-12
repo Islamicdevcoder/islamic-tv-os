@@ -6,12 +6,16 @@
 
 **[English README](README.md)** · **[برومت التثبيت التلقائي بالـ AI](AI_SETUP_PROMPT.md)** · **[البنية الهندسية](ARCHITECTURE.md)** · **[التراخيص والمصادر](LICENSES.md)**
 
+### الفيديو التعريفي الكامل (`2:52` · ٠٪ موسيقى)
+
+</div>
+
+https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
+
+<div dir="rtl">
+
 <p align="center">
-  <a href="https://github.com/Islamicdevcoder/islamic-tv-os/releases/download/v5.0.0/Islamic-TV-OS-Showcase-Final-Web.mp4">
-    <img src="docs/showcase-poster.webp" alt="شاهد الفيديو التعريفي الكامل للواجهة الإسلامية للتلفاز (1080p · بلا موسيقى)" width="820" />
-  </a>
-  <br />
-  <em>اضغط على الصورة لمشاهدة/تحميل الفيديو التعريفي الكامل (1080p · 2:52 · ٠٪ موسيقى — واجهة التلفاز، المصحف التفاعلي، مكتبة الـ 10 كتب، توفير الطاقة، وتطبيق الأندرويد بلا أشعة IR) · <a href="https://github.com/Islamicdevcoder/islamic-tv-os/releases/tag/v5.0.0">تحميل تطبيق الأندرويد وملفات الإصدار v5.0.0</a></em>
+  <em>يعمل مباشرة داخل المتصفح أعلاه · <a href="https://github.com/Islamicdevcoder/islamic-tv-os/releases/download/v5.0.0/Islamic-TV-OS-Showcase-Final-Web.mp4">تحميل النسخة الكاملة 1080p (34 MB)</a> · <a href="https://github.com/Islamicdevcoder/islamic-tv-os/releases/tag/v5.0.0">تحميل تطبيق الأندرويد وملفات الإصدار v5.0.0</a></em>
 </p>
 
 ---
