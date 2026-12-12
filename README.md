@@ -15,8 +15,8 @@
 
 ---
 
-> **Want your AI coding assistant to install and configure everything for you automatically?**  
-> Open **[AI_SETUP_PROMPT.md](AI_SETUP_PROMPT.md)**, copy the prompt into Claude Code, Codex, Cursor, or Antigravity, give it your TV's IP address, and let it walk you through setup from A to Z.
+> **Want your AI coding assistant to install, configure, and customize everything for you automatically?**  
+> Open **[AI_SETUP_PROMPT.md](AI_SETUP_PROMPT.md)**, copy the prompt into Claude Code, Codex, Cursor, or Antigravity, and give it your TV's IP address. Beyond installation, it also offers a full interactive menu to **remap physical TV remote buttons** (Netflix / Prime / Disney+ / Shahid / Apps / Alexa), install **Ad-Free YouTube**, enable **Glasshouse Adblock & telemetry blocking**, map your satellite channels, customize scholars/radios, and sync multiple TVs.
 
 ---
 
@@ -60,7 +60,9 @@ Designed specifically for real Smart TV hardware so it stays cool, responsive, a
 - **Real LG Hardware Panel Control (`Active → Night Dim → Panel Off`):** Directly dims the TV's physical LED backlight in **Night Dim** (with configurable brightness & safe restoration journal), or turns the physical **Panel Off** while Quran recitation or radio continues playing cleanly.
 - **Screensaver Control & Wake-on-Prayer:** Prevents intrusive default LG screensavers on Home, transitions smoothly into low-light Night Dim / Panel Off on idle, and supports hardware **Wake-on-Prayer** and **Wake-on-LAN**.
 - **Lightweight webOS Rendering:** Zero CSS `backdrop-filter` or `blur()` on the TV launcher, GPU-light transforms, bounded Mushaf/Tafsir memory caches, debounced page turns, throttled idle timers, and visible-only mobile polling.
-- **Hardware Remote Remapping:** Optional dedicated TV remote shortcuts (e.g., **Apps** button for the 3-state display cycle and **Alexa** button for instant room cycling).
+- **Hardware Remote Shortcuts (Islamic TV OS + Glasshouse):**
+  - **Built into Islamic TV OS (`server/companion.js`):** The physical **`Apps`** button cycles the 3-state hardware power mode (`Active → Night Dim → Panel Off with Audio On`), and the **`Alexa`** button jumps straight back to Islamic TV Home from any external app (or cycles rooms when on Home).
+  - **Powered by Glasshouse (`http://<TV_IP>:8080` → Remote Keys):** Remap branded streaming buttons (**Netflix, Prime Video, Disney+, Shahid**, etc.) to **Ad-Free YouTube**, **Satellite Live TV**, **Brightness Up/Down**, or any app — plus optional DNS Adblock and disabling heavy LG telemetry services. (Clearing `apps` and `alexa` in Glasshouse hands them cleanly to Islamic TV OS, and **[AI_SETUP_PROMPT.md](AI_SETUP_PROMPT.md)** lets your AI configure all of this for you!)
 
 ### 6. Themes, Languages & Family Accessibility
 - **5 Synced Sanctuary Themes** (applied live across both TV and Mobile): `Royal Navy`, `Madinah Emerald`, `Makkah Kiswah`, `Andalus Sand` (Daylight), and `Damascus Twilight Teal`.
