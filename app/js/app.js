@@ -1534,7 +1534,7 @@
       $('#rm-auto-label').textContent = RM.auto ? TT('readingPause', 'إيقاف التدوير') : TT('readingPlay', 'تشغيل تلقائي');
     }
     const as = $('#rm-auto-sec');
-    if (as) as.textContent = ' · ' + N((S.readingIntervalSec | 0) || 45) + (S.lang === 'ar' ? ' ث' : ' s');
+    if (as) as.textContent = ' (' + N((S.readingIntervalSec | 0) || 45) + (S.lang === 'ar' ? ' ث)' : 's)');
     const fb = $('#rm-fav-btn');
     if (fb) {
       fb.classList.toggle('is-on', fav);
