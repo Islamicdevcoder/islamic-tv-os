@@ -15,8 +15,8 @@
 
 ---
 
-> **Want your AI coding assistant to install, configure, and customize everything for you automatically?**  
-> Open **[AI_SETUP_PROMPT.md](AI_SETUP_PROMPT.md)**, copy the prompt into Claude Code, Codex, Cursor, or Antigravity, and give it your TV's IP address. Beyond installation, it also offers a full interactive menu to **remap physical TV remote buttons** (Netflix / Prime / Disney+ / Shahid / Apps / Alexa), install **Ad-Free YouTube**, enable **Glasshouse Adblock & telemetry blocking**, map your satellite channels, customize scholars/radios, and sync multiple TVs.
+> **Want your AI coding assistant to handle everything from a brand-new TV to a customized home sanctuary?**  
+> Open **[AI_SETUP_PROMPT.md](AI_SETUP_PROMPT.md)** and paste it into Claude Code, Codex, Cursor, or Antigravity. It checks your **TV model & webOS version**, tells you whether rooting is needed (or launches **No-Root Standalone Mode**), guides you step-by-step through **rooting, Homebrew Channel, SSH & Glasshouse**, deploys Islamic TV OS, and then offers an interactive menu to **remap physical TV remote buttons** (Netflix / Prime / Disney+ / Shahid / Apps / Alexa), install **Ad-Free YouTube**, enable **Glasshouse Adblock & telemetry blocking**, map satellite channels, customize scholars/radios/muezzins, and sync multiple TVs.
 
 ---
 
@@ -34,18 +34,19 @@ It also includes a **Standalone Web Mode** (`tools/build_standalone.py`) that ru
 - **Smart Adaptive Typography:** Each Ayah, Hadith, or scholarly reflection is dynamically measured and scaled to fill the reading surface cleanly for effortless 3-meter living-room legibility.
 - **Full-Screen Contemplative Reading Mode:** Press **OK** (or click with Magic Remote / tap on your phone) to expand the Home card into a distraction-free 1920×1080 reading view with Previous/Next navigation, configurable auto-rotation (`15–120s`), book/source filtering, Favorites, and auto-hiding controls.
 - **Calm Night Reading Palette:** Switch the reading card independently between **Match Theme**, **Warm Parchment**, and **Calm Night** (eye-care dark tones matched to all 5 themes) on both Home and Full-Screen Reading Mode — from either TV or phone.
-- **Expanded Curated Islamic Library:** **10 classical collections** (750+ curated, deduplicated entries across Qur'an Reflections, Tafsir al-Sa'di, Sahih al-Bukhari, Sahih Muslim, Riyad al-Salihin, Kitab al-Riqaq, Al-Nawawi's Forty, Al-Adab al-Mufrad, Hisn al-Muslim, and Ibn al-Qayyim's Al-Fawaid) with explicit content attribution (`ayah`, `hadith`, `athar`, `scholar_quote`) and lazy JSON loading for instant TV boot.
+- **Expanded Curated Islamic Library:** **10 classical collections** (**851 curated, deduplicated entries** across Qur'an Reflections, Tafsir al-Sa'di, Sahih al-Bukhari, Sahih Muslim, Riyad al-Salihin, Kitab al-Riqaq, Al-Nawawi's Forty, Al-Adab al-Mufrad, Hisn al-Muslim, and Ibn al-Qayyim's Al-Fawaid) with explicit content attribution (`ayah`, `hadith`, `athar`, `scholar_quote`), **Pinned Card on Home**, and lazy JSON loading for instant TV boot.
+- **Live Home Companions:** Local **Live Weather** badge and a persistent cross-room **Now Playing Bar** so Quran recitation or radio stays controllable from any room.
 
 ### 2. Global Prayer Engine & Reliable Universal Adhan
 - **263 global cities** + **13 prayer calculation methods** (Egyptian, Umm al-Qura, MWL, ISNA, Diyanet, Karachi, Tehran, Singapore, Kuwait, Qatar, Dubai, Moonsighting, etc.) + **exact GPS coordinate sync** from the Android app.
 - **Live Mihrab Clock & Countdown** with Hijri + Gregorian calendars, automatic Friday **Surah Al-Kahf** pill, Ramadan awareness, and **Eid Takbirat**.
-- **7-Day Self-Renewing Universal Adhan:** Companion-driven Adhan fires reliably across **Home, Live TV, HDMI, and YouTube**, regenerates its 7-day rolling schedule automatically even when the launcher stays covered, uses offline cached muezzin audio, supports Iqamah countdowns, and can wake the screen on prayer time.
+- **7-Day Self-Renewing Universal Adhan:** Companion-driven Adhan fires reliably across **Home, Live TV, HDMI, and YouTube**, regenerates its 7-day rolling schedule automatically even when the launcher stays covered, lets you choose your **Muezzin** (Makkah, Madinah, Al-Aqsa, Egypt, etc.) and per-prayer toggles (including Fajr Adhan), shows a **Cross-Room Prayer Approaching Banner**, displays the **Post-Adhan Dua** (Bukhari 614) automatically, supports **Iqamah countdowns**, and can wake the screen on prayer time.
 - **Full-Screen Masjid Board Mode:** Transforms your TV into a classic mosque prayer-time display board.
 
 ### 3. Interactive 604-Page Madinah Mushaf
 - High-resolution **2-page open Mushaf spread** (Hafs) with verse-by-verse active highlighting and local Arabic calligraphy (`Scheherazade New`, `Amiri`, `Cairo`).
-- **21 renowned reciters** with verse/surah playback, repeat modes (`×3`, `∞`, `Page`), Night Mushaf, and persistent navigation.
-- **Offline Caching:** One-click disk-aware offline download for Mushaf pages and **Al-Tafsir al-Muyassar** (all 6,236 ayahs).
+- **Curated Renowned Reciters** with verse/surah playback, repeat modes (`×3`, `∞`, `Page`), **Hifz Memorization Masking Mode** (hide text to test memorization while listening), **Tafsir + Multi-Language Translation Tabs**, Night Mushaf, and persistent navigation.
+- **Offline Caching:** One-click disk-aware offline download for all 604 Mushaf pages and **Al-Tafsir al-Muyassar** (all 6,236 ayahs).
 - **Khatmah Tracker:** Tracks reading progress (including automatic Juz 30 completion) and syncs across multiple household TVs.
 
 ### 4. Your Content, Your Choice — Open Personalization From Your Phone
@@ -53,13 +54,13 @@ Islamic TV OS ships with **curated starter collections** so it works out of the 
 - **Scholars & Lectures:** Start with curated ad-free YouTube scholar channels, then **add any scholar or channel** (by YouTube URL, `@handle`, or channel ID with automatic avatar lookup) or hide built-in items anytime from your phone's **Content Hub**.
 - **Satellite TV Channels (Zero Internet):** Reads your TV's real satellite/antenna tuner list, lets you search by channel number or broadcast name, map any channel to your Islamic TV room, and tune directly from the TV or phone with **zero internet usage**.
 - **Quran Radio Streams:** Start with curated live Quran stations and **add any public Quran stream** from your phone, with instant TV preview, hide/restore controls, and JSON backup/import.
-- **Adhkar & Remembrances:** 6 structured collections (**50 remembrances** including Morning, Evening, After Prayer, and a dark eye-care Sleep Adhkar skin) with interactive counters.
+- **Adhkar & Single-Dhikr Focus Ring:** 6 structured collections (**50 remembrances** including Morning, Evening, After Prayer, and a dark eye-care Sleep Adhkar skin) plus a full-screen **Single-Dhikr Focus Overlay** with an interactive circular SVG Tasbih counter.
 
 ### 5. Power Optimization & Smart-TV Performance Engineering
 Designed specifically for real Smart TV hardware so it stays cool, responsive, and energy-conscious during all-day household use:
-- **Real LG Hardware Panel Control (`Active → Night Dim → Panel Off`):** Directly dims the TV's physical LED backlight in **Night Dim** (with configurable brightness & safe restoration journal), or turns the physical **Panel Off** while Quran recitation or radio continues playing cleanly.
-- **Screensaver Control & Wake-on-Prayer:** Prevents intrusive default LG screensavers on Home, transitions smoothly into low-light Night Dim / Panel Off on idle, and supports hardware **Wake-on-Prayer** and **Wake-on-LAN**.
-- **Lightweight webOS Rendering:** Zero CSS `backdrop-filter` or `blur()` on the TV launcher, GPU-light transforms, bounded Mushaf/Tafsir memory caches, debounced page turns, throttled idle timers, and visible-only mobile polling.
+- **Real LG Hardware Panel Control (`Active → Night Dim → Panel Off`):** Directly dims the TV's physical LED backlight in **Night Dim** (with configurable brightness & safe restoration journal), or turns the physical **Panel Off** while Quran recitation or radio continues playing cleanly via the native **`pulse-pcm`** companion audio engine (also solving muted WebView HTML5 audio).
+- **Smart Sleep Timer & Screensaver Control:** Built-in **Sleep Timer** (by minutes or **at the End of the Current Surah**) from both Night Dim and Mobile; prevents intrusive default LG screensavers on Home, transitions smoothly into low-light Night Dim / Panel Off on idle, and supports hardware **Wake-on-Prayer** and **Wake-on-LAN**.
+- **Lightweight webOS Rendering & Automated Contrast QA:** Zero CSS `backdrop-filter` or `blur()` on the TV launcher, GPU-light transforms, bounded Mushaf/Tafsir memory caches, debounced page turns, throttled idle timers, visible-only mobile polling, and an automated 5-theme WCAG contrast guard (`tools/qa_contrast.py`).
 - **Hardware Remote Shortcuts (Islamic TV OS + Glasshouse):**
   - **Built into Islamic TV OS (`server/companion.js`):** The physical **`Apps`** button cycles the 3-state hardware power mode (`Active → Night Dim → Panel Off with Audio On`), and the **`Alexa`** button jumps straight back to Islamic TV Home from any external app (or cycles rooms when on Home).
   - **Powered by Glasshouse (`http://<TV_IP>:8080` → Remote Keys):** Remap branded streaming buttons (**Netflix, Prime Video, Disney+, Shahid**, etc.) to **Ad-Free YouTube**, **Satellite Live TV**, **Brightness Up/Down**, or any app — plus optional DNS Adblock and disabling heavy LG telemetry services. (Clearing `apps` and `alexa` in Glasshouse hands them cleanly to Islamic TV OS, and **[AI_SETUP_PROMPT.md](AI_SETUP_PROMPT.md)** lets your AI configure all of this for you!)

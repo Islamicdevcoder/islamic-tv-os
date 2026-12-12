@@ -1,170 +1,105 @@
-# Islamic TV OS — Architecture & Interface Contract
+# Islamic TV OS (`v5.0.0`) — System Architecture & Technical Reference
 
-Target hardware: **LG 55UA85006LA** (webOS 25 / Chromium 120+, 1920×1080 / 4K logical 16:9 viewport, TV Remote D-pad + OK + Back `461` + Color keys `403..406`), hosted via **Glasshouse Custom Launcher** (`http://localhost:8080/home/launcher/`) with a tiny local root companion Node service (`http://<host>:8085`).
-
-## Visual Aesthetic Direction (Approved by User)
-Inspired directly by classic Egyptian mosque displays (**جامع العدوي**):
-- **Primary Sanctuary Palette:** Deep midnight royal navy-slate (`#0D1829`, `#13223A`), warm brushed antique gold (`#D4AF37`, `#E8C96D`, `#A68232`), warm ivory parchment (`#EFEAD8`, `#F5F0E1`) for Quran/Hadith showcase cards, deep burgundy-crimson (`#6E232B`) category badges (`آية ومعنى`, `حديث وفائدة`), crisp charcoal-emerald ink (`#1A2E26`) on parchment, soft alabaster (`#F4F1E8`) on dark surfaces.
-- **Bespoke WebP Assets Already Ready in `app/assets/img/`:**
-  - `assets/img/bg-sanctuary.webp` — Deep midnight navy with antique-gold girih geometric pattern & right-side golden glow behind Mihrab.
-  - `assets/img/card-parchment.webp` — Warm cotton-paper parchment with left Islamic star watermark & gold/navy bottom illumination strip.
-  - `assets/img/bg-night-dim.webp` — Ultra-dark obsidian night sky with faint crescent moon & mosque dome silhouette (for **Night Dim Mode**).
-  - `assets/img/mushaf-desk.webp` — Carved dark walnut frame with subtle gold inlay, midnight navy velvet & soft warm center lamp glow behind the 2-page open Mushaf.
-- **Local Arabic Fonts Already Ready in `app/css/fonts.css`:**
-  - `'Scheherazade New'` (400, 700) — Quranic verses & Ayah calligraphy
-  - `'Amiri'` (400, 700) — Editorial Islamic headings, Hadith & classical elegance
-  - `'Cairo'` (400, 600, 700, 800) — UI labels, prayer times, clock, navigation
+A 100% local, zero-cloud Smart TV operating layer built for rooted **LG webOS Smart TVs** (webOS 6–25, 1920×1080 logical 16:9 viewport, D-Pad + Magic Remote + Color Keys), with a zero-root **Standalone Web Mode** (`tools/build_standalone.py`) for any modern browser.
 
 ---
 
-## Script Load Order in `app/index.html`
-Glasshouse automatically injects `/assets/home-kit.js` (`window.Glasshouse`) first in `<head>`.
-Scripts loaded in `app/index.html` (in exact order):
-1. `js/adhan.js` -> `window.adhan`
-2. `js/prayer.js` -> `window.Prayer`
-3. `js/data.js` -> `window.IslamicData` (owned by Codex)
-4. `js/tv-bridge.js` -> `window.TvBridge` (owned by Codex)
-5. `js/audio-engine.js` -> `window.AudioEngine` (owned by Codex)
-6. `js/mushaf-engine.js` -> `window.MushafEngine` (owned by Codex)
-7. `js/app.js` -> UI controller (owned by Claude Opus 5.5)
+## 1. High-Level Topology
 
----
-
-## Shared JavaScript Contracts (Exact Signatures)
-
-### 1. `window.IslamicData` (`app/js/data.js`)
-```js
-window.IslamicData = {
-  SHEIKHS: [
-    // { id, name, title, specialty, channelId, accentColor, initials, featuredVideos: [{ id, title, duration }] }
-    // Includes all 11 verified Ahl al-Sunnah channels:
-    // الحويني (UC43bHWI3eZwfxOONWdQBi-w), أحمد السيد (UC7AbKZa30XPMInZIsViiBOQ),
-    // د. أحمد العربي (UCF3kYy_SVFZVj5-YbFriKpQ), مصطفى العدوي (UCYW44APHfIo0GyAO9iosHjQ),
-    // عثمان الخميس (UCWjCSGhmSGu0VLf2mPFS0Kg), سمير مصطفى (UCU7_lxO9JT7D_pmU1xaAHvQ),
-    // الإمام الألباني (UC0zH4oMmj15ZfMyNSPmTxLg), علاء حامد (UCDsTgzLxgYrlj_RoDVQrheQ),
-    // حازم شومان (UCPuLTQ4ftEgpxfdSlN3Guhg), ياسر ممدوح (UC4a5m_aUZQ-PARanwoOKHAw),
-    // قناة زاد العلمية (UCOll3M-P7oKs5cSrQ9ytt6g)
-  ],
-  AYAH_CARDS: [
-    // { id, badge: 'آية ومعنى', intro: 'قال تعالى :', ayah, surahRef, meaning, theme }
-  ],
-  HADITH_CARDS: [
-    // { id, badge: 'حديث وفائدة', intro: 'قال رسول الله ﷺ :', text, narrator, source, benefit, category }
-  ],
-  ADHKAR_GROUPS: [
-    // { id: 'sabah'|'masa'|'prayer'|'sleep', title, subtitle, items: [{ text, count, ref, virtue }] }
-  ],
-  RECITERS: [
-    // { id, name, style, everyayahFolder, mp3quranBase }
-  ],
-  QURAN_RADIOS: [
-    // { id, name, subtitle, url, category }
-  ],
-  ISLAMIC_CHANNELS: [
-    // { id, name, subtitle, badge, satKeywords: [...], fallbackStreamUrl?, youtubeLiveId? }
-    // Maps to real satellite TV channels (0 internet!) when present on TV!
-  ],
-  SURAHS: [
-    // 114 items: { num, name, ayahs, startPage, type: 'مكية'|'مدنية' }
-  ],
-  JUZ_PAGES: [ /* 30 start page numbers: [1, 22, 42, ...] */ ],
-  getSurahByNumber(num),
-  verseIdToSurahAyah(verseId), // maps 1..6236 -> { surah, ayah, surahName }
-  surahAyahToVerseId(surah, ayah)
-};
 ```
-
-### 2. `window.TvBridge` (`app/js/tv-bridge.js`)
-```js
-window.TvBridge = {
-  companionBaseUrl: string, // auto-resolved http://<hostname>:8085
-  isTvEnvironment(): boolean,
-  getCatalogue(): Promise<{ apps: Array, inputs: Array }>,
-  getChannels(): Promise<Array<{ id, number, title, name, radio }>>,
-  findSatelliteChannel(satKeywords: string[]): Promise<{ id, number, name } | null>,
-  openApp(appId: string): Promise<boolean>,
-  openInput(inputId: string): Promise<boolean>,
-  openChannel(channelId: string): Promise<boolean>,
-  openYouTube(videoIdOrUrl: string): Promise<boolean>, // Launches YouTube AdFree (youtube.leanback.v4) on TV
-  openLgHome(): Promise<boolean>,
-  turnOffScreen(): Promise<boolean>, // Real panel backlight OFF via companion /api/screen/off
-  turnOnScreen(): Promise<boolean>,
-  storageGet(key: string, defaultValue: any): Promise<any>,
-  storageSet(key: string, value: any): Promise<boolean>,
-  fetchWeather(lat: number, lng: number): Promise<{ ok, tempC, conditionAr, icon }>,
-  fetchYouTubeFeed(channelId?: string, limit?: number): Promise<{ ok, videos: Array, fromCache?: boolean }>,
-  fetchMushafPage(page: number): Promise<{
-    ok: boolean, page: number, imageUrl: string, fallbackImageUrl: string,
-    viewBox: { w: 1447, h: 2297 },
-    verses: Array<{ verseId, surah, ayah, surahName, text, points: string }>
-  }>,
-  fetchTafsir(surah: number, ayah: number): Promise<{ ok, text, source }>,
-  onCovered(cb: (covered: boolean) => void): void,
-  onHome(cb: () => void): void,
-};
-```
-
-### 3. `window.AudioEngine` (`app/js/audio-engine.js`)
-```js
-window.AudioEngine = {
-  playRadio(radioObj): void,
-  playSurah(reciterObj, surahNum): void,
-  togglePlay(): void,
-  stop(): void,
-  getState(): { active: boolean, playing: boolean, loading: boolean, mode: 'radio'|'surah'|'mushaf'|null, title: string, subtitle: string, error: string|null },
-  setExternalState(partialState): void, // used by MushafEngine to show in persistent Now-Playing bar
-  subscribe(listener: (state) => void): () => void,
-};
-```
-
-### 4. `window.MushafEngine` (`app/js/mushaf-engine.js`)
-```js
-window.MushafEngine = {
-  init(): Promise<void>,
-  getState(): {
-    rightPage: number,   // odd page 1..603
-    leftPage: number,    // even page 2..604
-    rightData: object|null,
-    leftData: object|null,
-    loading: boolean,
-    playing: boolean,
-    reciterId: string,
-    activeAyah: { page, surah, ayah, verseId, surahName, text } | null,
-    repeatMode: 'off' | 'ayah3' | 'ayahInf' | 'page',
-    nightMode: boolean,
-    surahLabel: string,
-    juzNumber: number
-  },
-  goToPage(page: number): Promise<void>, // normalizes to (odd, even) book spread
-  nextSpread(): Promise<void>,           // +2 pages (RTL forward)
-  prevSpread(): Promise<void>,           // -2 pages (RTL backward)
-  goToSurah(surahNum: number): Promise<void>,
-  goToJuz(juzNum: number): Promise<void>,
-  setReciter(reciterId: string): void,
-  setRepeatMode(mode: 'off'|'ayah3'|'ayahInf'|'page'): void,
-  toggleNightMode(): void,
-  playFromAyah(surah: number, ayah: number, page?: number): Promise<void>,
-  playCurrentSpread(): Promise<void>,
-  togglePlay(): void,
-  stop(): void,
-  nextAyah(): void,
-  prevAyah(): void,
-  subscribe(listener: (state) => void): () => void,
-};
+┌─────────────────────────────────────────────────────────────────────────┐
+│                        LG webOS Smart TV (LAN)                          │
+│                                                                         │
+│  ┌────────────────────────────────────┐   loopback / LAN HTTP + SSE     │
+│  │  Glasshouse Custom Home (:8080)    │ ◄──────────────────────────────┐│
+│  │  app/index.html (Chromium WebView) │                                ││
+│  │  - 5 Rooms + 9 Modals/Overlays     │                                ││
+│  │  - 10-Book Lazy Library (851 cards)│                                ││
+│  │  - 604-Page Madinah Mushaf + Hifz  │                                ││
+│  │  - 5 Themes × 15 Languages         │                                ││
+│  └────────────────────────────────────┘                                ││
+│                     ▲                                                  ││
+│                     │ Luna Bus / PulseAudio / File System              ││
+│  ┌──────────────────┴────────────────────────────────────────────────┐ ││
+│  │  Local Node.js Companion (/var/lib/islamic-tv/companion.js :8085) │◄┘│
+│  │  - pulse-pcm Native Audio Engine (bypasses muted WebView audio)   │  │
+│  │  - 7-Day Self-Renewing Universal Adhan Scheduler (all TV inputs)  │  │
+│  │  - Real Hardware Display Control (Active → Night Dim → Panel Off) │  │
+│  │  - Hardware Remote Key Listener (KEY_APPS, KEY_ALEXAVOICE)        │  │
+│  │  - Offline Disk-Aware Cache (Mushaf 604p + 6,236-ayah Tafsir)     │  │
+│  │  - Sleep Timer (minutes & end-of-surah) + Multi-TV Fleet Sync     │  │
+│  │  - Serves Mobile Web UI (/customize) & Signed APK LAN OTA         │  │
+│  └───────────────────────────────────────────────────────────────────┘  │
+└──────────────────────────────────▲──────────────────────────────────────┘
+                                   │ Home Wi-Fi LAN (Zero Cloud)
+                                   ▼
+┌─────────────────────────────────────────────────────────────────────────┐
+│            Native Android Remote & Sync Hub (v1.4.0, ~220 KB)           │
+│  - Thin native WebView shell + trusted-origin JS bridge (MainActivity)  │
+│  - QR Camera Scanner, GPS Sync, Haptics, Hardware Volume → TV Volume    │
+│  - Cold-Start Wake-on-LAN (UDP magic packet even when all TVs are off)  │
+│  - 2-Layer LAN OTA: live UI from TV (:8085/customize) + signed APK OTA  │
+└─────────────────────────────────────────────────────────────────────────┘
 ```
 
 ---
 
-## Companion Server Endpoints (`server/companion.js`, Port `8085`)
-- `GET /api/health`
-- `GET /api/weather?lat=...&lng=...`
-- `GET /api/youtube/feed?channelId=...&limit=...`
-- `GET /api/mushaf/page/:page` (1..604)
-- `GET /api/mushaf/image/:page` (proxies & caches `newapi.hefzmoyaser.net/storage/mushaf_images/hafs/{page}.webp`)
-- `GET /api/mushaf/tafsir/:surah/:ayah` (proxies & caches `api.quran.com/api/v4/tafsirs/16/by_ayah/{s}:{a}`)
-- `POST /api/screen/off`
-- `POST /api/screen/on`
+## 2. TV Launcher (`app/`)
 
-## File Ownership (Zero Overlap!)
-- **Codex (`gpt-6.2-astra`)**: `server/companion.js`, `app/appinfo.json`, `app/js/data.js`, `app/js/tv-bridge.js`, `app/js/audio-engine.js`, `app/js/mushaf-engine.js`, `tools/preview.py`, `tools/deploy.py`
-- **Claude Opus 5.5 (`claude-opus-5-5`)**: `app/index.html`, `app/css/theme.css`, `app/css/home.css`, `app/css/mushaf.css`, `app/css/rooms.css`, `app/js/app.js`
+### Script Load Order (`app/index.html`)
+Glasshouse injects `/assets/home-kit.js` (`window.Glasshouse`) first in `<head>`. Application scripts then load in order:
+1. `js/adhan.js` — Offline astronomical prayer calculation library (`window.adhan`).
+2. `js/prayer.js` — **263 global cities**, **13 calculation methods**, region grouping, custom GPS coordinates, Hijri calendar & offset (`window.Prayer`).
+3. `js/i18n.js` — **15 global languages** (RTL + LTR, 219 keys each) with instant DOM binding (`window.IslamicI18n`).
+4. `js/data.js` — Curated starter collections (Surahs, Juz pages, Reciters, Radios, Scholars, Satellite channels, 50 Adhkar) (`window.IslamicData`).
+5. `js/library.js` & `js/library-loader.js` — Lazy JSON loader for **10 curated books / 851 deduplicated entries** (`app/assets/library/manifest.json` + `*.json`) with attribution (`ayah`, `hadith`, `hadith_qudsi`, `dua`, `dhikr`, `athar`, `scholar_quote`).
+6. `js/card-layout.js` — Dynamic typography fitter (scales Home cards up to `86px` and Full-Screen Reading cards up to `104px` cleanly without overflow).
+7. `js/qr-svg.js` — Offline local SVG QR code generator for instant phone pairing.
+8. `js/tv-bridge.js` — Unified bridge to Glasshouse + Companion HTTP/SSE (`?client=launcher`), satellite tuner lookup, YouTube Ad-Free launch (`youtube.leanback.v4`), and weather/Mushaf/Tafsir APIs.
+9. `js/audio-engine.js` — Synchronized audio controller delegating playback to the TV's `pulse-pcm` companion engine (with browser fallback for Standalone mode).
+10. `js/mushaf-engine.js` — 604-page 2-page spread renderer, SVG verse highlight polygons, repeat modes (`×3`, `∞`, `Page`), **Hifz Masking** (`mHifzHide`), **Tafsir + Multi-Language Translation** tabs, and Khatmah tracker.
+11. `js/app.js` — Room router, D-Pad spatial focus manager, modal stack, settings persistence, Child Safe PIN guard, Full-Screen Reading Mode (with live GPU-composited countdown bar), Single-Dhikr Focus Ring, Masjid Board, Post-Adhan Dua, and Cross-Room Prayer Banner.
+
+### Rooms & Overlays
+- **5 Rooms:** `home` · `mushaf` · `youtube` (Scholars) · `audio` (Quran Radios, Full-Surah Recitations & Adhkar) · `channels` (Zero-Internet Satellite TV & Apps).
+- **Overlays & Modals:** `reading-modal` (Full-Screen Contemplative Reading), `books-modal` (10 Books + Favorites), `masjid-overlay` (Masjid Board), `night-dim-overlay` (Active Clock + Quran Controls + Sleep Timer), `dhikr-focus` (Single-Dhikr Focus with circular SVG Tasbih counter), `khatmah-modal`, `settings-modal`, `wizard-modal` (First-Run 4-step Onboarding), `pin-modal` (Child Safe Mode), `post-adhan-dua` (Bukhari 614), `prayer-banner` (Cross-Room Approaching Prayer Alert).
+
+### Performance & Theme Engineering
+- **5 Themes:** `royal-navy`, `madinah-emerald`, `makkah-kiswah`, `andalus-sand`, `damascus-teal` — plus independent **Card Palettes** (`auto`, `parchment`, `night`) for Home and Full-Screen Reading.
+- **Zero `backdrop-filter` / `blur()`** anywhere in TV CSS (`app/css/*.css`) for smooth 60fps rendering on TV SoCs.
+- **Automated Contrast QA (`tools/qa_contrast.py`):** Headless Chrome verifier enforcing WCAG contrast across all 5 themes, rooms, modals, and focus states (`0` failures).
+
+---
+
+## 3. TV Companion Server (`server/companion.js`)
+
+Runs as a single lightweight Node.js daemon installed by `tools/deploy.py` to `/var/lib/islamic-tv/` with boot hook `/var/lib/webosbrew/init.d/95-islamic-tv-companion` (listening on `:8085`).
+
+### Key Subsystems
+- **Audio Backend (`pulse-pcm`):** Streams Quran recitations, live radios, Adhan, and Eid Takbirat directly through native PulseAudio PCM on the TV, solving the Glasshouse WebView muted HTML5 `<audio>` issue while keeping playback alive when the screen panel is off.
+- **Universal 7-Day Adhan Scheduler:** Stores a self-renewing 7-day rolling schedule (`prayers-schedule.json`), caches muezzin audio offline, fires reliably across **Home, Live TV, HDMI, and YouTube**, and deduplicates so reopening Home never double-plays.
+- **Hardware Display & Power Controller (`DisplayCtrl` & `PowerSaverCtrl`):** Manages real LG LED backlight dimming (`Active → Night Dim → Panel Off`) with a crash-safe brightness restoration journal, prevents stock LG screensavers on Home, and supports **Wake-on-Prayer**.
+- **Hardware Remote Key Watcher (`watchRemoteKeys`):** Watches `/var/log/messages` (`NL_BUTTON_CLICK`) for `KEY_APPS` (cycles the 3-state hardware power mode) and `KEY_ALEXAVOICE` (returns to Islamic TV Home from any app or cycles rooms). Works alongside **Glasshouse Remote Keys** (`/var/lib/tvweb/remotekeys.json`) which remaps branded buttons (`Netflix`, `Prime Video`, `Disney+`, `Shahid`, etc.).
+- **Offline Storage Manager:** Disk-space-aware downloader with safe atomic writes for all 604 Mushaf pages and all 6,236 ayahs of Al-Tafsir al-Muyassar.
+- **50 Local HTTP/SSE Endpoints:** Covers `/api/health`, `/api/audio/*`, `/api/adhan/*`, `/api/display/*`, `/api/power/*`, `/api/sleep/*`, `/api/mushaf/*`, `/api/offline/tafsir/*`, `/api/custom/*` (up to 500 custom items + YouTube handle resolver + live satellite channel tuner list), `/api/remote/*`, `/api/fleet/*` (Multi-TV Sync + Wake-on-LAN), `/api/weather`, `/api/youtube/*`, `/api/mobile/*` (LAN APK OTA), and `/customize` (Mobile Web UI + PWA manifest + assets).
+
+---
+
+## 4. Native Android Remote & Multi-TV Hub (`android-app/` + `server/customize.html`)
+
+- **Thin Native Shell (`MainActivity.java`, APK `v1.4.0`, ~220 KB):** Built with zero heavyweight frameworks via `tools/build_android_apk.py`.
+- **Trusted-Origin Native JS Bridge (`window.AndroidBridge`):** Exposes `getAppVersionCode`, `getAppVersionName`, `haptic`, `requestGps`, `isNative`, `scanQr`, `wakeOnLan`, `setThemeColors`, `installApk`, `saveKnownTvs`, `connectIp`, and `rescanLan` — gated strictly to paired LAN origins, with native APK validation before install.
+- **5-Tab Mobile UI (`server/customize.html`):** `Home` · `Remote` (D-Pad, Magic Touchpad, Numpad, Inputs, Hardware Volume Keys → TV Volume, Cold-Start WOL) · `Content Hub` (Channels with real tuner numbers, Scholars, Radios, JSON backup) · `Multi-TV Sync` · `Settings` (with synced 5-theme styling + Reading Mode, Mushaf, Adhan, GPS, Sleep Timer, QR, and Health sheets).
+
+---
+
+## 5. Developer & Deployment Tooling (`tools/`)
+
+| Tool | Purpose |
+|---|---|
+| `tools/deploy.py` | Packages `islamic-tv.zip`, atomically deploys companion + launcher to a TV via SSH & Glasshouse, verifies `:8085/api/health`, and rolls back on failure. |
+| `tools/setup.py` | Guided interactive CLI installer. |
+| `tools/build_android_apk.py` | Compiles and signs `dist/Islamic-TV-Remote.apk` using local JDK 11+ & Android SDK (`ISLAMIC_TV_KS_PASS` / gitignored `.keystore.env`). |
+| `tools/build_standalone.py` | Bundles a zero-root standalone web build for any Smart TV or PC browser. |
+| `tools/preview.py` | Local HTTP preview server for fast browser testing. |
+| `tools/qa_contrast.py` | Automated headless Chrome WCAG contrast guard across all 5 themes and rooms. |
