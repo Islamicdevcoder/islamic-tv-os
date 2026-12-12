@@ -11,6 +11,14 @@
 
 **[العربية (Arabic README)](README.ar.md)** · **[AI One-Shot Setup Prompt](AI_SETUP_PROMPT.md)** · **[Architecture](ARCHITECTURE.md)** · **[Licenses & Credits](LICENSES.md)**
 
+<br />
+
+<a href="https://github.com/Islamicdevcoder/islamic-tv-os/releases/download/v5.0.0/Islamic-TV-OS-Showcase-Final-Web.mp4">
+  <img src="docs/showcase-poster.webp" alt="Watch the Full Islamic TV OS Showcase Video (1080p, 0% Music)" width="820" />
+</a>
+
+*Click above to watch/download the full 1080p showcase walkthrough (`2:52`, 0% music — TV launcher, 604-page Mushaf, 10-book reading mode, power optimization, and IR-free Android remote) · **[Download APK & Package in Releases](https://github.com/Islamicdevcoder/islamic-tv-os/releases/tag/v5.0.0)***
+
 </div>
 
 ---
