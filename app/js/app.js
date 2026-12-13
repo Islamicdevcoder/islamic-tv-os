@@ -636,6 +636,26 @@
     }
     const aspect = w / (h || 1);
     const isNonTv = !hasBridge('isTvEnvironment') || !window.TvBridge.isTvEnvironment();
+    const isMobilePortrait = isNonTv
+      && !document.body.classList.contains('mode-wallpaper')
+      && !document.body.classList.contains('force-tv-view')
+      && w < 900 && h > w;
+    if (isMobilePortrait) {
+      const changed = !stage.classList.contains('is-mobile-portrait');
+      SCALE = 1;
+      stage.style.width = '100%';
+      stage.style.height = 'auto';
+      stage.style.transform = 'none';
+      stage.style.removeProperty('--uw-pad');
+      stage.classList.remove('is-ultrawide');
+      stage.classList.add('is-mobile-portrait');
+      document.documentElement.classList.add('is-mobile-portrait');
+      if (changed) { try { fitCard(); if (RM && RM.open) fitReading(); } catch (_) {} }
+      return;
+    }
+    const leftMobile = stage.classList.contains('is-mobile-portrait');
+    stage.classList.remove('is-mobile-portrait');
+    document.documentElement.classList.remove('is-mobile-portrait');
     if (isNonTv && aspect > (16 / 9 + 0.015)) {
       // Wide browser windows & 21:9 / 32:9 ultrawide monitors: fill 100% edge-to-edge with zero black bars
       SCALE = h / 1080 || 1;
@@ -646,6 +666,7 @@
       stage.style.setProperty('--uw-pad', uwPad + 'px');
       stage.classList.add('is-ultrawide');
       stage.style.transform = 'translate(' + Math.round((w - logicalW * SCALE) / 2) + 'px,0px) scale(' + SCALE + ')';
+      if (leftMobile) { try { refitAll(); } catch (_) {} }
       return;
     }
     stage.style.width = '1920px';
@@ -654,6 +675,7 @@
     stage.classList.remove('is-ultrawide');
     SCALE = Math.min(w / 1920, h / 1080) || 1;
     stage.style.transform = 'translate(' + (w - 1920 * SCALE) / 2 + 'px,' + (h - 1080 * SCALE) / 2 + 'px) scale(' + SCALE + ')';
+    if (leftMobile) { try { refitAll(); } catch (_) {} }
   }
 
   /* ══════════════════════════════════════════════════════════ prayer engine */
@@ -1519,6 +1541,10 @@
     const c = currentCard();
     const body = $('#pc-body');
     if (!c || !body) return null;
+    if (stage.classList.contains('is-mobile-portrait')) {
+      ['--cl-text', '--cl-benefit', '--cl-intro', '--cl-source', '--fit', '--pc-fit'].forEach((p) => body.style.removeProperty(p));
+      return null;
+    }
     if (CL && typeof CL.applyToCard === 'function') {
       try {
         return CL.applyToCard(body, {
@@ -1778,7 +1804,12 @@
   function fitReading(boxW, boxH) {
     const c = currentCard();
     const canvas = $('#rm-canvas');
-    if (!c || !canvas || !CL || typeof CL.applyToCard !== 'function') return null;
+    if (!c || !canvas) return null;
+    if (stage.classList.contains('is-mobile-portrait')) {
+      ['--cl-text', '--cl-benefit', '--cl-intro', '--cl-source', '--fit', '--pc-fit'].forEach((p) => canvas.style.removeProperty(p));
+      return null;
+    }
+    if (!CL || typeof CL.applyToCard !== 'function') return null;
     try {
       return CL.applyToCard(canvas, {
         mode: 'reading', kind: c.kind, text: c.text, benefit: c.benefit, source: c.source, intro: introFor(c),

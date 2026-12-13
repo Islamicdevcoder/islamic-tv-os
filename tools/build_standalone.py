@@ -21,7 +21,7 @@ import shutil
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 APP_DIR = os.path.join(ROOT, "app")
 OUT_DIR = os.path.join(ROOT, "dist", "standalone")
-VERSION = "5.1.1"
+VERSION = "5.1.2"
 TITLE = f"Islamic TV OS v{VERSION}"
 DESCRIPTION = (
     "15 Global Languages · 263 Global Cities · 10-Book 851-Entry Library · "
@@ -90,7 +90,7 @@ def build():
     with open(os.path.join(OUT_DIR, "manifest.webmanifest"), "w", encoding="utf-8") as f:
         json.dump(manifest, f, ensure_ascii=False, indent=2)
 
-    # 3b. Lightweight Offline-First Service Worker for Desktop & Mobile PWA
+    # 3b. Lightweight Offline-First Service Worker (Network-First + non-zero-byte guard)
     sw_js = f"""const CACHE = 'islamic-tv-pwa-v{VERSION}';
 const CORE = [
   './',
@@ -104,7 +104,16 @@ const CORE = [
   './css/desktop-modes.css'
 ];
 self.addEventListener('install', (e) => {{
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(CORE)).catch(() => {{}}));
+  e.waitUntil(
+    caches.open(CACHE).then((c) => Promise.all(
+      CORE.map((u) => fetch(u, {{ cache: 'no-store' }}).then((r) => {{
+        if (!r || !r.ok) return;
+        const cl = r.headers.get('content-length');
+        if (cl === '0') return;
+        return r.clone().blob().then((b) => {{ if (b.size > 0) return c.put(u, r); }});
+      }}).catch(() => {{}}))
+    )).catch(() => {{}})
+  );
   self.skipWaiting();
 }});
 self.addEventListener('activate', (e) => {{
@@ -118,17 +127,20 @@ self.addEventListener('fetch', (e) => {{
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
+  const matchOpts = {{ ignoreSearch: url.pathname.endsWith('/') || url.pathname.endsWith('/index.html') }};
   e.respondWith(
-    caches.match(req, {{ ignoreSearch: url.pathname.endsWith('/') || url.pathname.endsWith('/index.html') }}).then((cached) => {{
-      const net = fetch(req).then((res) => {{
-        if (res && res.ok && res.type === 'basic') {{
+    fetch(req).then((res) => {{
+      if (res && res.ok && res.type === 'basic') {{
+        const cl = res.headers.get('content-length');
+        if (cl !== '0') {{
           const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put(req, copy)).catch(() => {{}});
+          res.clone().blob().then((b) => {{
+            if (b.size > 0) caches.open(CACHE).then((c) => c.put(req, copy)).catch(() => {{}});
+          }}).catch(() => {{}});
         }}
-        return res;
-      }}).catch(() => cached);
-      return cached || net;
-    }})
+      }}
+      return res;
+    }}).catch(() => caches.match(req, matchOpts))
   );
 }});
 """
@@ -182,13 +194,20 @@ Works on **any Smart TV, Android TV, non-rooted LG webOS TV (Developer Mode / Co
     with open(os.path.join(OUT_DIR, "README-STANDALONE.md"), "w", encoding="utf-8") as f:
         f.write(readme)
 
-    # Count total files & size
+    # Count total files & size, and fail loudly if any real asset is 0 bytes
     files = 0
     total_bytes = 0
+    empty_files = []
     for r, _, fns in os.walk(OUT_DIR):
         for fn in fns:
+            fp = os.path.join(r, fn)
+            sz = os.path.getsize(fp)
+            if fn != ".nojekyll" and sz == 0:
+                empty_files.append(os.path.relpath(fp, OUT_DIR))
             files += 1
-            total_bytes += os.path.getsize(os.path.join(r, fn))
+            total_bytes += sz
+    if empty_files:
+        raise ValueError(f"Zero-byte files detected in standalone build: {empty_files}")
     print(f"Built Non-Rooted Standalone Edition -> {OUT_DIR}")
     print(f"Files: {files} | Total size: {total_bytes / (1024 * 1024):.2f} MB")
 
