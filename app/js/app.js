@@ -5559,6 +5559,10 @@
     const idleHydrate = () => hydrateIcons(document);
     if (typeof requestIdleCallback === 'function') requestIdleCallback(idleHydrate, { timeout: 1200 });
     else setTimeout(idleHydrate, 400);
+    const pcBodyEl = $('#pc-body');
+    if (pcBodyEl) pcBodyEl.addEventListener('click', () => {
+      if (!document.body.classList.contains('mode-wallpaper')) openReading();
+    });
     cacheHomeRefs();
     fitStage();
     window.addEventListener('resize', fitStage);

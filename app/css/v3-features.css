@@ -1147,13 +1147,13 @@ html[dir="ltr"] .pc-badge::after {
 html[dir="ltr"] .pc-pinned { left: auto; right: 64px; }
 html[dir="ltr"] #room-home .pc-pinned { left: auto; right: 36px; }
 
-/* ── Text block: swap the insets (band side is now the right) ──────── */
-html[dir="ltr"] .pc-body { right: 290px; left: 96px; }
-html[dir="ltr"] #room-home .pc-body { right: 278px; left: 50px; }
+/* ── Text block: full width in both RTL and LTR ────────────────────── */
+html[dir="ltr"] .pc-body { right: 48px; left: 48px; }
+html[dir="ltr"] #room-home .pc-body { right: 48px; left: 48px; }
 
-/* ── Controls cluster lives inside the right-hand decorative band ──── */
-html[dir="ltr"] .pc-controls { left: auto; right: 52px; }
-html[dir="ltr"] #room-home .pc-controls { left: auto; right: 30px; }
+/* ── Controls bar stays centered along the bottom edge inside the card ── */
+html[dir="ltr"] .pc-controls { left: 36px; right: 36px; }
+html[dir="ltr"] #room-home .pc-controls { left: 36px; right: 36px; }
 
 /* ── Mushaf: the book stays RTL (.book / .m-stage are dir=ltr spreads);
    only the rail swaps sides, so the key legend follows it ───────────── */

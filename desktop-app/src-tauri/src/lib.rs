@@ -1,11 +1,17 @@
+use std::io::{Read, Write};
+use std::net::{IpAddr, Ipv4Addr, SocketAddr, TcpStream, UdpSocket};
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Mutex;
+use std::time::Duration;
 
+use serde::Serialize;
 use tauri::{
     image::Image,
     menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
     webview::PageLoadEvent,
-    AppHandle, Emitter, Manager, State, WebviewWindow, WindowEvent, Wry,
+    AppHandle, Emitter, Manager, State, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
+    WindowEvent, Wry,
 };
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
 use tauri_plugin_notification::NotificationExt;
@@ -72,6 +78,147 @@ fn update_tray_status(
         .ok_or("Tray icon unavailable")?
         .set_tooltip(Some(format!("Islamic TV OS — {next_prayer}")))
         .map_err(|e| e.to_string())
+}
+
+#[derive(Clone, Serialize)]
+struct DiscoveredTv {
+    ip: String,
+    name: String,
+    version: String,
+}
+
+fn detect_local_ipv4() -> Option<Ipv4Addr> {
+    let sock = UdpSocket::bind("0.0.0.0:0").ok()?;
+    if sock.connect("8.8.8.8:80").is_err() && sock.connect("192.168.1.1:80").is_err() {
+        return None;
+    }
+    match sock.local_addr().ok()?.ip() {
+        IpAddr::V4(v4) if !v4.is_loopback() => Some(v4),
+        _ => None,
+    }
+}
+
+fn probe_tv(ip: Ipv4Addr) -> Option<DiscoveredTv> {
+    let addr = SocketAddr::new(IpAddr::V4(ip), 8085);
+    let mut stream = TcpStream::connect_timeout(&addr, Duration::from_millis(220)).ok()?;
+    let _ = stream.set_read_timeout(Some(Duration::from_millis(450)));
+    let _ = stream.set_write_timeout(Some(Duration::from_millis(300)));
+    let req = format!(
+        "GET /api/health HTTP/1.1\r\nHost: {ip}:8085\r\nConnection: close\r\n\r\n"
+    );
+    stream.write_all(req.as_bytes()).ok()?;
+    let mut buf = [0u8; 8192];
+    let mut total = 0;
+    while total < buf.len() {
+        match stream.read(&mut buf[total..]) {
+            Ok(0) => break,
+            Ok(n) => total += n,
+            Err(_) => break,
+        }
+    }
+    let resp = std::str::from_utf8(&buf[..total]).ok()?;
+    let (_, body) = resp.split_once("\r\n\r\n")?;
+    let val: serde_json::Value = serde_json::from_str(body.trim()).ok()?;
+    if val.get("ok").and_then(|v| v.as_bool()) != Some(true) {
+        return None;
+    }
+    let is_companion = val.get("audioBackend").is_some()
+        || val.get("uiVersion").is_some()
+        || val.get("roomName").is_some();
+    if !is_companion {
+        return None;
+    }
+    let name = val
+        .get("roomName")
+        .and_then(|v| v.as_str())
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string)
+        .unwrap_or_else(|| format!("LG TV ({ip})"));
+    let version = val
+        .get("version")
+        .or_else(|| val.get("uiVersion"))
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .to_string();
+    Some(DiscoveredTv {
+        ip: ip.to_string(),
+        name,
+        version,
+    })
+}
+
+#[tauri::command]
+async fn discover_lan_tvs() -> Result<Vec<DiscoveredTv>, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        let local = detect_local_ipv4().unwrap_or(Ipv4Addr::new(192, 168, 1, 100));
+        let [a, b, c, _] = local.octets();
+        let found: Mutex<Vec<DiscoveredTv>> = Mutex::new(Vec::new());
+        let hosts: Vec<Ipv4Addr> = (1u8..=254u8)
+            .map(|d| Ipv4Addr::new(a, b, c, d))
+            .collect();
+        std::thread::scope(|scope| {
+            for chunk in hosts.chunks(8) {
+                let found_ref = &found;
+                scope.spawn(move || {
+                    for &ip in chunk {
+                        if let Some(tv) = probe_tv(ip) {
+                            if let Ok(mut guard) = found_ref.lock() {
+                                guard.push(tv);
+                            }
+                        }
+                    }
+                });
+            }
+        });
+        let mut list = found.into_inner().unwrap_or_default();
+        list.sort_by(|x, y| x.ip.cmp(&y.ip));
+        list
+    })
+    .await
+    .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn open_tv_studio(app: AppHandle, ip: String, title: String) -> Result<(), String> {
+    let host = ip
+        .trim()
+        .trim_start_matches("http://")
+        .trim_start_matches("https://")
+        .split('/')
+        .next()
+        .unwrap_or("")
+        .split(':')
+        .next()
+        .unwrap_or("");
+    let parsed_ip: Ipv4Addr = host
+        .parse()
+        .map_err(|_| "Enter a valid local IPv4 address".to_string())?;
+    if !(parsed_ip.is_private() || parsed_ip.is_loopback()) {
+        return Err("Only local LAN IPv4 addresses are allowed".to_string());
+    }
+    let url_str = format!("http://{parsed_ip}:8085/customize");
+    let url = Url::parse(&url_str).map_err(|e| e.to_string())?;
+    if let Some(existing) = app.get_webview_window("tv-studio") {
+        let _ = existing.navigate(url);
+        let _ = existing.show();
+        let _ = existing.unminimize();
+        let _ = existing.set_focus();
+        return Ok(());
+    }
+    let win_title = if title.trim().is_empty() {
+        format!("LG TV Remote — {parsed_ip}")
+    } else {
+        title.trim().to_string()
+    };
+    WebviewWindowBuilder::new(&app, "tv-studio", WebviewUrl::External(url))
+        .title(win_title)
+        .inner_size(460.0, 840.0)
+        .min_inner_size(360.0, 620.0)
+        .center()
+        .build()
+        .map_err(|e| e.to_string())?;
+    Ok(())
 }
 
 #[tauri::command]
@@ -234,7 +381,9 @@ pub fn run() {
             get_autostart,
             set_autostart,
             toggle_fullscreen,
-            hide_to_tray
+            hide_to_tray,
+            discover_lan_tvs,
+            open_tv_studio
         ])
         .build(tauri::generate_context!())
         .expect("Failed to build Islamic TV OS")

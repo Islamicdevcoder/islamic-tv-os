@@ -45,17 +45,17 @@
 }
 #room-home .pc-pinned { top: 28px; left: 36px; }
 
-/* Text block: was 822×432 → now ≈ 880×528 (+34% area) */
+/* Text block: full width of the parchment card with a clean single-row bar underneath */
 #room-home .pc-body {
   --pcf: var(--pc-fit, var(--fit, 1));
-  top: 90px;
-  bottom: 60px;
-  right: 50px;
-  left: 278px;
+  top: 76px;
+  bottom: 88px;
+  right: 48px;
+  left: 48px;
 }
 #room-home.has-np .pc-badge { top: 18px; height: 50px; font-size: 26px; }
 #room-home.has-np .pc-pinned { top: 22px; }
-#room-home.has-np .pc-body { top: 78px; bottom: 56px; }
+#room-home.has-np .pc-body { top: 66px; bottom: 82px; }
 
 #room-home .pc-intro {
   font-size: calc(33px * var(--pcf));
@@ -97,18 +97,21 @@
   color: var(--pc-bronze);
 }
 
-/* Controls: a compact two-row cluster inside the geometric band
-   (gear on top, ‹ counter › below) — never over the text */
+/* Controls: single clean horizontal row centered along the bottom edge inside the card */
 #room-home .pc-controls {
-  left: 30px;
-  bottom: 60px;
-  width: 236px;
-  flex-wrap: wrap;
+  left: 36px;
+  right: 36px;
+  bottom: 20px;
+  width: auto;
+  flex-wrap: nowrap;
   justify-content: center;
-  gap: 12px 16px;
+  gap: 16px;
 }
-#room-home.has-np .pc-controls { bottom: 54px; }
+#room-home.has-np .pc-controls { bottom: 16px; }
 #room-home .pc-arrow {
+  width: 48px;
+  height: 48px;
+  font-size: 22px;
   color: var(--pc-bronze);
   background: rgba(255, 250, 235, .8);
   border: 1px solid rgba(106, 78, 30, .5);
@@ -121,21 +124,20 @@
   box-shadow: 0 0 0 3px var(--pc-focus-fg), 0 0 0 7px rgba(12, 23, 40, .3);
   transform: scale(1.1);
 }
-#room-home .pc-counter { color: var(--pc-bronze); }
+#room-home .pc-counter { color: var(--pc-bronze); min-width: 78px; }
 #room-home .pc-timer { background: rgba(106, 78, 30, .22); }
 #room-home .pc-timer span { background: var(--pc-bronze); }
 
-/* ⚙ مصادر الكتب */
+/* ⚙ مصادر الكتب & ⛶ قراءة بملء الشاشة */
 #room-home .pc-gear {
-  order: -1;
-  flex: 0 0 100%;
+  flex: none;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 10px;
-  height: 50px;
-  padding: 0 18px;
-  border-radius: 25px;
+  height: 48px;
+  padding: 0 20px;
+  border-radius: 24px;
   font-family: var(--f-ui);
   font-size: 19px;
   font-weight: 700;

@@ -78,67 +78,11 @@
 
 
 /* ════════════════════════════════════════════════════════════════════════
-   1 · FOCUSABLE HOME READING CARD
+   1 · HOME READING CARD — FULL-WIDTH CLICK + BOTTOM CONTROL ROW
    ════════════════════════════════════════════════════════════════════════ */
-#room-home .parchment-click-target {
-  position: absolute;
-  z-index: 1;                         /* below .pc-controls (z 2) and .pc-badge */
-  top: 80px;
-  bottom: 48px;
-  right: 38px;
-  left: 266px;
-  padding: 0;
-  margin: 0;
-  border: 0;
-  border-radius: 20px;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
-  outline: none;
-}
-#room-home.has-np .parchment-click-target { top: 68px; bottom: 44px; }
-html[dir="ltr"] #room-home .parchment-click-target { right: 266px; left: 38px; }
-html[data-fs="large"] #room-home .parchment-click-target { bottom: 40px; }
 #room-home .parchment .pc-controls { z-index: 2; }
-#room-home .parchment .pc-body { pointer-events: none; }
-
-#room-home .parchment-click-target.is-focused {
-  box-shadow:
-    0 0 0 3px #E5C56B,
-    0 0 0 8px rgba(229, 197, 107, .22),
-    inset 0 0 0 1px rgba(255, 246, 220, .55);
-}
-/* Hint badge: top-left corner of the text area, shown only while focused */
-#room-home .pct-hint {
-  position: absolute;
-  top: 10px;
-  left: 14px;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  height: 38px;
-  padding: 0 16px;
-  border-radius: 19px;
-  font-family: var(--f-ui, 'Cairo', sans-serif);
-  font-size: 18px;
-  font-weight: 700;
-  line-height: 1;
-  white-space: nowrap;
-  color: #FFF6DC;
-  background: rgba(12, 23, 40, .9);
-  border: 1px solid rgba(229, 197, 107, .75);
-  box-shadow: 0 8px 18px -10px rgba(0, 0, 0, .7);
-  opacity: 0;
-  transform: translateY(-6px);
-  transition: opacity 160ms var(--ease, ease), transform 160ms var(--ease, ease);
-  pointer-events: none;
-}
-#room-home .pct-hint i[data-icon] { font-size: 18px; color: #E5C56B; }
-html[dir="ltr"] #room-home .pct-hint { left: auto; right: 14px; }
-#room-home .parchment-click-target.is-focused .pct-hint { opacity: 1; transform: none; }
-html[data-theme="makkah-kiswah"] #room-home .pct-hint { color: #09090D; background: #E3B542; border-color: #FFF2C4; }
-html[data-theme="makkah-kiswah"] #room-home .pct-hint i[data-icon] { color: #09090D; }
+#room-home .parchment .pc-body { pointer-events: auto; cursor: pointer; }
+body.mode-wallpaper #room-home .parchment .pc-body { pointer-events: none; cursor: default; }
 
 
 /* ════════════════════════════════════════════════════════════════════════

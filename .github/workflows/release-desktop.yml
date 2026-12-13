@@ -134,3 +134,4 @@ jobs:
             gh release create "$RELEASE_TAG" --title "Islamic TV OS $RELEASE_TAG" --generate-notes
           fi
           gh release upload --clobber -- "$RELEASE_TAG" packages/*
+          gh release edit "$RELEASE_TAG" --draft=false --latest

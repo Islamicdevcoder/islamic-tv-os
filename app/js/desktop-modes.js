@@ -351,34 +351,9 @@
     }
   });
 
-  /* ═══════════════════════════ 5. POINTER-FRIENDLY HINT ON PC / BROWSER */
-  var CLICK_READ_HINTS = {
-    ar: 'اضغط للقراءة بملء الشاشة',
-    en: 'Click for full-screen reading',
-    fr: 'Cliquez pour lire en plein écran',
-    tr: 'Tam ekran okumak için tıklayın',
-    ur: 'فل اسکرین مطالعے کے لیے کلک کریں',
-    id: 'Klik untuk membaca layar penuh',
-    bn: 'পূর্ণ স্ক্রিনে পড়তে ক্লিক করুন',
-    ms: 'Klik untuk bacaan skrin penuh',
-    ru: 'Нажмите для чтения на весь экран',
-    de: 'Für Vollbild-Lesemodus klicken',
-    zh: '点击进入全屏阅读',
-    es: 'Haz clic para leer en pantalla completa',
-    fa: 'برای مطالعه تمام‌صفحه کلیک کنید',
-    hi: 'पूर्ण-स्क्रीन पढ़ने के लिए क्लिक करें',
-    sw: 'Bofya kusoma kwenye skrini nzima'
-  };
-
   function syncPointerHints() {
-    if (window.TvBridge && typeof window.TvBridge.isTvEnvironment === 'function' && window.TvBridge.isTvEnvironment()) return;
-    var el = document.getElementById('pc-read-hint');
-    var btn = document.getElementById('pc-read');
-    if (!el) return;
-    var lang = (document.documentElement.lang || 'en').slice(0, 2).toLowerCase();
-    var txt = CLICK_READ_HINTS[lang] || CLICK_READ_HINTS.en;
-    if (el.textContent !== txt) el.textContent = txt;
-    if (btn) btn.setAttribute('aria-label', txt);
+    // Home card now uses a clean dedicated button (#pc-read) with data-i18n="readingMode"
+    // inside the bottom .pc-controls row (zero yellow overlay box).
   }
 
   /* ══════════════════ 6. CLEAN PC HUB (LOCAL STUDIO + CONNECT TO TV) */
@@ -703,12 +678,122 @@
       tvForm.appendChild(tvIpIn);
       tvForm.appendChild(tvAddBtn);
 
-      function openTvStudio(ip) {
+      function openTvStudio(ip, name) {
         var clean = String(ip || '').trim().replace(/^https?:\/\//i, '').replace(/\/.*$/, '');
         if (!clean) return;
+        if (hasTauri) {
+          invokeTauri('open_tv_studio', { ip: clean, title: name || ('LG TV (' + clean + ')') }).then(function (res) {
+            if (res === null) {
+              var host = clean.indexOf(':') >= 0 ? clean : (clean + ':8085');
+              try { window.open('http://' + host + '/customize', '_blank', 'noopener'); } catch (_) {}
+            }
+          });
+          return;
+        }
         var host = clean.indexOf(':') >= 0 ? clean : (clean + ':8085');
         var url = 'http://' + host + '/customize';
         try { window.open(url, '_blank', 'noopener'); } catch (_) {}
+      }
+
+      // Auto-discover button (native Rust LAN scan in Desktop App; subnet probe in Extension/HTTP)
+      var scanRow = document.createElement('div');
+      scanRow.className = 'pc-tabs';
+      var scanBtn = document.createElement('button');
+      scanBtn.type = 'button';
+      scanBtn.className = 'pc-btn';
+      scanBtn.id = 'pc-scan-tv-btn';
+      scanBtn.textContent = ar ? 'بحث تلقائي عن تلفاز LG في الشبكة' : 'Auto-Discover LG TVs on Wi-Fi';
+      var scanStatus = document.createElement('small');
+      scanStatus.style.alignSelf = 'center';
+      scanStatus.style.fontSize = '16px';
+      scanStatus.style.opacity = '0.8';
+      scanRow.appendChild(scanBtn);
+      scanRow.appendChild(scanStatus);
+      tvCard.appendChild(scanRow);
+
+      function mergeDiscovered(foundList) {
+        if (!Array.isArray(foundList) || !foundList.length) return 0;
+        var existing = loadSavedTvs();
+        var byIp = {};
+        existing.forEach(function (t) { byIp[t.ip] = t; });
+        var added = 0;
+        foundList.forEach(function (tv) {
+          if (!tv || !tv.ip) return;
+          if (!byIp[tv.ip]) added++;
+          byIp[tv.ip] = { name: tv.name || ('LG TV (' + tv.ip + ')'), ip: tv.ip };
+        });
+        saveSavedTvs(Object.keys(byIp).map(function (k) { return byIp[k]; }));
+        return foundList.length;
+      }
+
+      function browserSubnetProbe(prefix) {
+        var found = [];
+        var ips = [];
+        for (var d = 1; d <= 254; d++) ips.push(prefix + '.' + d);
+        var idx = 0;
+        function worker() {
+          if (idx >= ips.length) return Promise.resolve();
+          var ip = ips[idx++];
+          var ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+          var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 320) : null;
+          return fetch('http://' + ip + ':8085/api/health', ctrl ? { signal: ctrl.signal } : {})
+            .then(function (r) { return r.ok ? r.json() : null; })
+            .then(function (j) {
+              if (j && j.ok && (j.audioBackend || j.uiVersion || j.roomName)) {
+                found.push({ ip: ip, name: j.roomName || ('LG TV (' + ip + ')') });
+              }
+            })
+            .catch(function () {})
+            .finally(function () { if (timer) clearTimeout(timer); return worker(); });
+        }
+        var pool = [];
+        for (var w = 0; w < 24; w++) pool.push(worker());
+        return Promise.all(pool).then(function () { return found; });
+      }
+
+      function runAutoDiscover(silent) {
+        scanBtn.disabled = true;
+        scanStatus.textContent = ar ? 'جارٍ البحث في الشبكة المحلية…' : 'Scanning home Wi-Fi…';
+        if (hasTauri) {
+          invokeTauri('discover_lan_tvs').then(function (list) {
+            scanBtn.disabled = false;
+            var count = mergeDiscovered(list || []);
+            if (count > 0) {
+              scanStatus.textContent = ar ? ('تم العثور على ' + count + ' تلفاز ✓') : ('Found ' + count + ' TV(s) ✓');
+              renderPcHub();
+            } else if (!silent) {
+              scanStatus.textContent = ar ? 'لم يُعثر على تلفاز يعمل الآن — تأكد من تشغيله أو أدخل IP يدوياً' : 'No active TV found — wake your TV or enter its IP below';
+            } else {
+              scanStatus.textContent = '';
+            }
+          });
+          return;
+        }
+        if (location.protocol === 'https:') {
+          scanBtn.disabled = false;
+          scanStatus.textContent = ar
+            ? 'المتصفح يمنع المسح التلقائي من HTTPS — أدخل IP التلفاز بالأسفل أو استخدم تطبيق الديسكتوب للبحث التلقائي'
+            : 'HTTPS browsers block LAN scans — enter TV IP below, or use the Desktop App for auto-discovery';
+          return;
+        }
+        browserSubnetProbe('192.168.1').then(function (list) {
+          return list.length ? list : browserSubnetProbe('192.168.0');
+        }).then(function (list) {
+          scanBtn.disabled = false;
+          var count = mergeDiscovered(list || []);
+          if (count > 0) {
+            scanStatus.textContent = ar ? ('تم العثور على ' + count + ' تلفاز ✓') : ('Found ' + count + ' TV(s) ✓');
+            renderPcHub();
+          } else if (!silent) {
+            scanStatus.textContent = ar ? 'لم يُعثر على تلفاز على 192.168.1.x — أدخل IP يدوياً بالأسفل' : 'No TV found on 192.168.1.x / 0.x — enter IP manually below';
+          }
+        });
+      }
+
+      scanBtn.addEventListener('click', function () { runAutoDiscover(false); });
+      if (hasTauri && !window.__ISLAMIC_AUTO_SCANNED__) {
+        window.__ISLAMIC_AUTO_SCANNED__ = true;
+        setTimeout(function () { runAutoDiscover(true); }, 800);
       }
 
       tvForm.addEventListener('submit', function (ev) {
@@ -719,7 +804,7 @@
         var list = loadSavedTvs().filter(function (x) { return x.ip !== ip; });
         list.unshift({ name: nm, ip: ip });
         saveSavedTvs(list);
-        openTvStudio(ip);
+        openTvStudio(ip, nm);
         renderPcHub();
       });
       tvCard.appendChild(tvForm);
@@ -751,7 +836,7 @@
           openBtn.type = 'button';
           openBtn.className = 'pc-btn-ghost';
           openBtn.textContent = ar ? 'فتح الريموت' : 'Open Remote';
-          openBtn.addEventListener('click', function () { openTvStudio(tv.ip); });
+          openBtn.addEventListener('click', function () { openTvStudio(tv.ip, tv.name); });
           var delBtn = document.createElement('button');
           delBtn.type = 'button';
           delBtn.className = 'pc-btn-ghost pc-btn-danger';
