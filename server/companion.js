@@ -1748,7 +1748,10 @@ const TvMedia = (() => {
     return { ok: true, token, offline: true };
   }
 
-  return { launcherCount, sendCommand, handlePlay, handlePause, handleResume, handleStop, playBuffer, status, handleEvents, emitEvent: emitAudio, shutdown };
+  function notifyPairPrompt(pin) {
+    if (launcherCount() && pin) emitAudio({ type: 'remote-cmd', action: 'pair-prompt', payload: { pin: String(pin) } });
+  }
+  return { launcherCount, sendCommand, notifyPairPrompt, handlePlay, handlePause, handleResume, handleStop, playBuffer, status, handleEvents, emitEvent: emitAudio, shutdown };
 })();
 
 // LG webOS 25 Screensaver Manager (Neon + Fable fix):
@@ -2612,6 +2615,7 @@ const SleepCtrl = (() => {
 const CustomCtrl = (() => {
   const customPath = path.join(storageDir, 'user-custom.json');
   const pinPath = path.join(storageDir, 'studio-pin.txt');
+  const deviceIdPath = path.join(storageDir, 'device-id.txt');
   const avatarsDir = path.join(storageDir, 'avatars');
   const EMPTY = {
     hiddenSheikhs: [],
@@ -2635,6 +2639,8 @@ const CustomCtrl = (() => {
   let matchMemo = null;
   const avatarSet = new Set();
   let studioPin = String(crypto.randomInt ? crypto.randomInt(1000, 10000) : 1000 + crypto.randomBytes(2).readUInt16BE(0) % 9000);
+  let deviceId = crypto.randomBytes(8).toString('hex');
+  const pairPromptTimes = new Map();
 
   try { fs.mkdirSync(avatarsDir, { recursive: true }); } catch (_) {}
   try {
@@ -2650,6 +2656,34 @@ const CustomCtrl = (() => {
       fs.writeFileSync(pinPath, studioPin, { mode: 0o600 });
     }
   } catch (_) {}
+  try {
+    if (fs.existsSync(deviceIdPath)) {
+      const savedId = fs.readFileSync(deviceIdPath, 'utf8').trim();
+      if (/^[a-f0-9]{12,32}$/i.test(savedId)) deviceId = savedId;
+    } else {
+      fs.writeFileSync(deviceIdPath, deviceId, { mode: 0o600 });
+    }
+  } catch (_) {}
+
+  function showPinOnTv(req) {
+    const ip = String((req && req.socket && req.socket.remoteAddress) || 'unknown');
+    const now = Date.now();
+    const last = pairPromptTimes.get(ip) || 0;
+    if (now - last < 4000) return { ok: true, shown: true, throttled: true };
+    pairPromptTimes.set(ip, now);
+    if (pairPromptTimes.size > 32) {
+      for (const [k, ts] of pairPromptTimes) if (now - ts > 60000) pairPromptTimes.delete(k);
+    }
+    if (hasLuna) {
+      lunaCall('luna://com.webos.notification/createToast', {
+        message: 'رمز اقتران تطبيق الهاتف: ' + studioPin
+      }).catch(() => {});
+    }
+    if (typeof TvMedia !== 'undefined' && TvMedia && typeof TvMedia.notifyPairPrompt === 'function') {
+      TvMedia.notifyPairPrompt(studioPin);
+    }
+    return { ok: true, shown: true };
+  }
 
   function isLoopbackReq(req) {
     const ra = String((req && req.socket && req.socket.remoteAddress) || '');
@@ -2976,6 +3010,7 @@ const CustomCtrl = (() => {
     const memo = getMatchedChannelsMemo();
     return Object.assign({
       ok: true,
+      deviceId,
       lanIp,
       roomName: RemoteCtrl.getRoomName(),
       customizeUrl: 'http://' + lanIp + ':' + port + '/customize',
@@ -3224,6 +3259,8 @@ const CustomCtrl = (() => {
     getStudioHtml,
     readStudioHtml,
     requirePin,
+    showPinOnTv,
+    getDeviceId: () => deviceId,
     isLoopbackReq,
     isPrivateUrl,
     shutdown
@@ -4425,6 +4462,8 @@ const server = http.createServer(async (req,res) => {
     if (route === '/api/remote/report' && req.method === 'POST') {
       if (!CustomCtrl.isLoopbackReq(req)) fail(403, 'Loopback only');
       result = await RemoteCtrl.report(objectBody(await readBody(req, 262144)));
+    } else if (route === '/api/remote/pair-prompt' && req.method === 'POST') {
+      result = CustomCtrl.showPinOnTv(req);
     } else if (route === '/api/fleet/peers' && req.method === 'GET') {
       result = RemoteCtrl.peers();
     } else if (route.startsWith('/api/remote/') || route.startsWith('/api/fleet/')) {
@@ -4484,7 +4523,7 @@ const server = http.createServer(async (req,res) => {
       const apkPath = path.join(__dirname, 'Islamic-TV-Remote.apk');
       let hasApk = false;
       try { await fsp.stat(apkPath); hasApk = true; } catch (_) {}
-      result = { ok: true, uiVersion: '5.1.0', apkVersionCode: 8, apkVersionName: '1.4.3', hasApk, apkUrl: hasApk ? '/api/mobile/apk' : null };
+      result = { ok: true, uiVersion: '5.1.0', apkVersionCode: 9, apkVersionName: '1.4.4', hasApk, apkUrl: hasApk ? '/api/mobile/apk' : null };
     }
     else if (req.method === 'GET' && route === '/api/mobile/apk') {
       const apkPath = path.join(__dirname, 'Islamic-TV-Remote.apk');
@@ -4679,7 +4718,7 @@ const server = http.createServer(async (req,res) => {
       result = OfflineMushafCtrl.status();
     }
     else if (route === '/api/adhan/catalog') result = AdhanCtrl.catalog();
-    else if (route === '/api/health') result = {ok:true, tv:hasPcmAudio, audioBackend:hasPcmAudio ? 'pulse-pcm' : 'browser', version:'5.0.0'};
+    else if (route === '/api/health') result = {ok:true, deviceId:CustomCtrl.getDeviceId(), roomName:RemoteCtrl.getRoomName(), tv:hasPcmAudio, audioBackend:hasPcmAudio ? 'pulse-pcm' : 'browser', version:'5.1.0'};
     else if (route === '/api/audio/status') result = TvMedia.status();
     else if (route === '/api/display/status') result = DisplayCtrl.getStatus();
     else if (route === '/api/sleep/status') result = SleepCtrl.status();

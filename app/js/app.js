@@ -5442,6 +5442,8 @@
             } else if (act === 'sleep-after-track') {
               if (AE && typeof AE.setSleepAfterTrack === 'function') AE.setSleepAfterTrack(true);
               updateSleepUi();
+            } else if (act === 'pair-prompt' && pl.pin) {
+              toast('رمز اقتران تطبيق الهاتف: ' + pl.pin, 20000);
             } else if (act === 'mushaf-jump') {
               closeAllModals(); closeNightDim(); closeDhikrFocus();
               if (MJ.open) closeMasjid();

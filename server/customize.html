@@ -3727,11 +3727,37 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
 
   /* ── pin ── */
   function buildPin() {
-    return '<p style="color:var(--muted);margin:0 0 16px;line-height:1.8;font-size:13.5px">افتح <b style="color:var(--gold2)">الإعدادات، ثم التحكم من الهاتف</b> على «<span id="pin-tv"></span>» لترى الرمز، أو امسح رمز QR الظاهر هناك للاقتران دون كتابة.</p>' +
+    return '<p style="color:var(--muted);margin:0 0 14px;line-height:1.8;font-size:13.5px">ظهر الرمز الآن تلقائيًا على شاشة «<span id="pin-tv"></span>» أمامك — أدخل الأرقام الأربعة مرة واحدة فقط دون الحاجة لفتح الإعدادات.</p>' +
       '<input class="pin-in" id="pin-in" inputmode="numeric" maxlength="4" autocomplete="one-time-code" placeholder="····">' +
-      '<p id="pin-status" style="text-align:center;color:var(--faint);font-size:12.5px;margin:12px 0 0">يُحفظ تلقائيًا على هذا الهاتف</p>';
+      '<p id="pin-status" style="text-align:center;color:var(--faint);font-size:12.5px;margin:12px 0 14px">يُحفظ تلقائيًا على هذا الهاتف حتى لو تغيّر IP التلفاز</p>' +
+      '<button class="btn btn-ghost wide" type="button" id="btn-show-pin-tv">إظهار الرمز على شاشة التلفاز مرة أخرى</button>';
   }
-  function renderPin() { const tv = activeTv(); $('pin-tv').textContent = tv ? tv.name : 'التلفاز'; const el = $('pin-in'); if (document.activeElement !== el) el.value = pinOf(tv); }
+  function triggerPinOnTv(tv, manual) {
+    const target = tv || activeTv();
+    if (!target) return;
+    fetch(url('/api/remote/pair-prompt', target), { method: 'POST' })
+      .then(() => {
+        const stEl = $('pin-status');
+        if (stEl && openId === 'pin' && (!pinOf(target) || pinOf(target).length < 4)) {
+          stEl.textContent = 'تم إرسال الرمز لشاشة التلفاز — انظر للشاشة الآن';
+          stEl.style.color = 'var(--gold2)';
+        }
+        if (manual) toast('أُرسل الرمز لشاشة التلفاز الآن');
+      })
+      .catch(() => { if (manual) toast('تعذّر إرسال التنبيه للشاشة', true); });
+  }
+  function renderPin() {
+    const tv = activeTv();
+    $('pin-tv').textContent = tv ? tv.name : 'التلفاز';
+    const el = $('pin-in');
+    if (document.activeElement !== el) el.value = pinOf(tv);
+    const btn = $('btn-show-pin-tv');
+    if (btn && !btn._bound) {
+      btn._bound = true;
+      btn.addEventListener('click', () => triggerPinOnTv(activeTv(), true));
+    }
+    if (tv && (!pinOf(tv) || pinOf(tv).length < 4)) triggerPinOnTv(tv, false);
+  }
 
   /* ══════════ tabs ══════════ */
   const TAB_TITLES = { home: 'التحكم المنزلي', remote: 'الريموت', content: 'المحتوى', sync: 'المزامنة', settings: 'الإعدادات' };
@@ -4087,6 +4113,9 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
     const session = tvSession();
     refreshRemote().then(st => {
       if (!st || !isCurrent(session)) return;
+      if (tv.deviceId && window.AndroidBridge && typeof window.AndroidBridge.saveDevicePin === 'function') {
+        try { window.AndroidBridge.saveDevicePin(tv.deviceId, v); } catch (_) {}
+      }
       stEl.textContent = 'تم الاقتران بنجاح'; stEl.style.color = 'var(--ok)';
       haptic('medium');
       loadStudio().catch(() => {}); openEvents();
@@ -4185,14 +4214,41 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
     copyText(link).then(() => toast('نُسخ رابط المشاركة'), () => { $('share-link').select(); toast('انسخ الرابط يدويًا', true); });
   }
 
+  async function restorePinByDeviceId(tv) {
+    if (!tv) return;
+    try {
+      const r = await fetch(url('/api/health', tv));
+      if (!r.ok) return;
+      const h = await r.json();
+      if (!h || !h.deviceId) return;
+      tv.deviceId = String(h.deviceId);
+      if (h.roomName && (tv.name === 'هذا التلفاز' || tv.name === 'تلفاز')) tv.name = String(h.roomName).slice(0, 32);
+      const ab = window.AndroidBridge;
+      if (ab && typeof ab.getSavedPin === 'function') {
+        const curPin = pinOf(tv);
+        if (curPin && /^\d{4}$/.test(curPin) && typeof ab.saveDevicePin === 'function') {
+          try { ab.saveDevicePin(tv.deviceId, curPin); } catch (_) {}
+        } else {
+          const restored = String(ab.getSavedPin(tv.deviceId) || '');
+          if (/^\d{4}$/.test(restored)) {
+            tv.pin = restored;
+            if (isOriginTv(tv)) lsSet(LEGACY_PIN_KEY, restored);
+            saveFleet();
+          }
+        }
+      }
+    } catch (_) {}
+  }
+
   /* ══════════ boot ══════════ */
-  function boot() {
+  async function boot() {
     initFleet();
     hydrateStateSnap(activeTv());
     applyMobileTheme(remote.settings.theme || lsGet('itv.theme'), true);
     dirty.home = dirty.sync = dirty.settings = true;
     showTab(lsGet('itv.tab') || 'home', true);
     renderFleet();
+    await restorePinByDeviceId(activeTv());
     loadActive();
     discoverPeers().then(pingAll);
     setInterval(() => { if (document.visibilityState === 'visible') pingAll(); }, 30000);

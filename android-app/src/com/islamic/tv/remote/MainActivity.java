@@ -101,6 +101,7 @@ public class MainActivity extends Activity {
     private final ExecutorService pool = Executors.newCachedThreadPool();
     private SharedPreferences prefs;
     private static final String KEY_TVS = "known_tvs";
+    private static final String KEY_PINS = "device_pins";
     private static final String KEY_THEME_BG = "theme_bg";
     private static final String KEY_THEME_LIGHT = "theme_light";
     private static final String LOCAL_PAGE = "https://offline.invalid/";
@@ -1128,6 +1129,33 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void saveKnownTvs(String json) {
             if (json != null) whenTrusted(() -> storeKnownTvs(json));
+        }
+
+        @JavascriptInterface
+        public String getSavedPin(String deviceId) {
+            if (deviceId == null || !deviceId.matches("[a-fA-F0-9]{12,32}")) return "";
+            try {
+                JSONObject map = new JSONObject(prefs.getString(KEY_PINS, "{}"));
+                String pin = map.optString(deviceId.toLowerCase(), "");
+                return pin.matches("\\d{4}") ? pin : "";
+            } catch (Exception ignored) {
+                return "";
+            }
+        }
+
+        @JavascriptInterface
+        public void saveDevicePin(String deviceId, String pin) {
+            if (deviceId == null || !deviceId.matches("[a-fA-F0-9]{12,32}")) return;
+            if (pin == null || !pin.matches("\\d{4}")) return;
+            final String k = deviceId.toLowerCase();
+            final String p = pin;
+            whenTrusted(() -> {
+                try {
+                    JSONObject map = new JSONObject(prefs.getString(KEY_PINS, "{}"));
+                    map.put(k, p);
+                    prefs.edit().putString(KEY_PINS, map.toString()).apply();
+                } catch (Exception ignored) {}
+            });
         }
 
         @JavascriptInterface
