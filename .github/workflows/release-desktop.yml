@@ -121,9 +121,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ inputs.release_tag != '' && inputs.release_tag || github.ref_name }}
         run: |
           zip -qr packages/islamic-tv.zip app server screensaver tools README.md README.ar.md LICENSE
-          gh release download v5.0.1 -p Islamic-TV-Remote.apk -D packages || true
+          if ! gh release view "$RELEASE_TAG" --json assets --jq '.assets[].name' 2>/dev/null | grep -qx 'Islamic-TV-Remote.apk'; then
+            gh release download --pattern Islamic-TV-Remote.apk -D packages || true
+          fi
       - name: Upload packages to release
         env:
           GH_TOKEN: ${{ github.token }}

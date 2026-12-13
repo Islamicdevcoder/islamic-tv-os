@@ -21,7 +21,7 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parent.parent
 STANDALONE_DIR = ROOT / "dist" / "standalone"
 ICON_SRC = ROOT / "server" / "mobile-assets" / "app-icon-512.png"
-VERSION = "5.1.0"
+VERSION = "5.1.1"
 
 SKIP_FILES = {"appinfo.json", "manifest.webmanifest", "sw.js", ".nojekyll", "README-STANDALONE.md"}
 

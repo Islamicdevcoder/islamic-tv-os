@@ -4523,7 +4523,7 @@ const server = http.createServer(async (req,res) => {
       const apkPath = path.join(__dirname, 'Islamic-TV-Remote.apk');
       let hasApk = false;
       try { await fsp.stat(apkPath); hasApk = true; } catch (_) {}
-      result = { ok: true, uiVersion: '5.1.0', apkVersionCode: 9, apkVersionName: '1.4.4', hasApk, apkUrl: hasApk ? '/api/mobile/apk' : null };
+      result = { ok: true, uiVersion: '5.1.1', apkVersionCode: 9, apkVersionName: '1.4.4', hasApk, apkUrl: hasApk ? '/api/mobile/apk' : null };
     }
     else if (req.method === 'GET' && route === '/api/mobile/apk') {
       const apkPath = path.join(__dirname, 'Islamic-TV-Remote.apk');
@@ -4718,7 +4718,7 @@ const server = http.createServer(async (req,res) => {
       result = OfflineMushafCtrl.status();
     }
     else if (route === '/api/adhan/catalog') result = AdhanCtrl.catalog();
-    else if (route === '/api/health') result = {ok:true, deviceId:CustomCtrl.getDeviceId(), roomName:RemoteCtrl.getRoomName(), tv:hasPcmAudio, audioBackend:hasPcmAudio ? 'pulse-pcm' : 'browser', version:'5.1.0'};
+    else if (route === '/api/health') result = {ok:true, deviceId:CustomCtrl.getDeviceId(), roomName:RemoteCtrl.getRoomName(), tv:hasPcmAudio, audioBackend:hasPcmAudio ? 'pulse-pcm' : 'browser', version:'5.1.1'};
     else if (route === '/api/audio/status') result = TvMedia.status();
     else if (route === '/api/display/status') result = DisplayCtrl.getStatus();
     else if (route === '/api/sleep/status') result = SleepCtrl.status();
