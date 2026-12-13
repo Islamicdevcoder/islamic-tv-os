@@ -4484,7 +4484,7 @@ const server = http.createServer(async (req,res) => {
       const apkPath = path.join(__dirname, 'Islamic-TV-Remote.apk');
       let hasApk = false;
       try { await fsp.stat(apkPath); hasApk = true; } catch (_) {}
-      result = { ok: true, uiVersion: '5.0.1', apkVersionCode: 7, apkVersionName: '1.4.2', hasApk, apkUrl: hasApk ? '/api/mobile/apk' : null };
+      result = { ok: true, uiVersion: '5.1.0', apkVersionCode: 8, apkVersionName: '1.4.3', hasApk, apkUrl: hasApk ? '/api/mobile/apk' : null };
     }
     else if (req.method === 'GET' && route === '/api/mobile/apk') {
       const apkPath = path.join(__dirname, 'Islamic-TV-Remote.apk');

@@ -118,6 +118,93 @@ public class MainActivity extends Activity {
     private boolean mainFrameError = false;
     private boolean optimisticAttempt = false;
     private final AtomicInteger loadGen = new AtomicInteger(0);
+    private Runnable offlineWatchTask = null;
+    private volatile boolean offlineScreenVisible = false;
+    private volatile int offlineScreenGen = 0;
+
+    private void cancelOfflineWatch() {
+        if (offlineWatchTask != null) {
+            mainHandler.removeCallbacks(offlineWatchTask);
+            offlineWatchTask = null;
+        }
+    }
+
+    private List<String> savedTvBases() {
+        List<String> out = new ArrayList<>();
+        String primary = prefs.getString(KEY_HOST, "");
+        if (isLanTv(Uri.parse(primary))) out.add(primary);
+        try {
+            JSONArray tvs = new JSONArray(prefs.getString(KEY_TVS, "[]"));
+            for (int i = 0; i < tvs.length(); i++) {
+                JSONObject tv = tvs.optJSONObject(i);
+                if (tv == null) continue;
+                String ip = tv.optString("ip", "").trim();
+                if (!lanIp(ip)) continue;
+                String b = "http://" + ip + ":8085";
+                if (!out.contains(b)) out.add(b);
+            }
+        } catch (org.json.JSONException ignored) {}
+        return out;
+    }
+
+    private void startOfflineAutoWatch(final int gen) {
+        cancelOfflineWatch();
+        offlineScreenVisible = true;
+        offlineScreenGen = gen;
+        offlineWatchTask = new Runnable() {
+            @Override public void run() {
+                if (!offlineScreenVisible || gen != loadGen.get() || isDestroyed() || isFinishing()) return;
+                final List<String> bases = savedTvBases();
+                if (bases.isEmpty()) return;
+                pool.execute(() -> {
+                    String found = probeParallel(bases, 350, 500, Math.min(4, bases.size()), 900);
+                    mainHandler.post(() -> {
+                        if (!offlineScreenVisible || gen != loadGen.get() || isDestroyed() || isFinishing()) return;
+                        if (found != null) {
+                            offlineScreenVisible = false;
+                            cancelOfflineWatch();
+                            saveTvBase(found);
+                            loadLiveUrl(found + "/customize", true);
+                        } else if (offlineWatchTask != null) {
+                            mainHandler.postDelayed(offlineWatchTask, 2800);
+                        }
+                    });
+                });
+            }
+        };
+        mainHandler.postDelayed(offlineWatchTask, 2500);
+    }
+
+    private void wakeAndAutoConnect(final String mac, final String ip) {
+        if (!lanIp(ip)) return;
+        final int gen = loadGen.get();
+        final String base = "http://" + ip + ":8085";
+        pool.execute(() -> {
+            // Send a short 3-packet Wake-on-LAN burst and poll until the TV companion is online
+            for (int attempt = 0; attempt < 25; attempt++) {
+                if (gen != loadGen.get() || isDestroyed() || isFinishing()) return;
+                if (attempt == 0 || attempt == 2 || attempt == 4) {
+                    sendWakeOnLanNative(mac, ip);
+                }
+                if (isIslamicTv(base, 700)) {
+                    mainHandler.post(() -> {
+                        if (gen != loadGen.get() || isDestroyed() || isFinishing()) return;
+                        offlineScreenVisible = false;
+                        cancelOfflineWatch();
+                        saveTvBase(base);
+                        loadLiveUrl(base + "/customize", true);
+                    });
+                    return;
+                }
+                try { Thread.sleep(1200); } catch (InterruptedException e) { return; }
+            }
+            mainHandler.post(() -> {
+                if (!offlineScreenVisible || gen != loadGen.get() || isDestroyed() || isFinishing()) return;
+                webView.evaluateJavascript(
+                    "if(window.__onWakeTimeout)window.__onWakeTimeout('" + ip + "');", null);
+            });
+        });
+    }
     private int activeLoadGen = 0;
     private Runnable loadWatchdog = null;
     private Runnable delayedSplash = null;
@@ -461,10 +548,12 @@ public class MainActivity extends Activity {
                 JSONObject tv = tvs.getJSONObject(i);
                 String ip = tv.optString("ip"), mac = tv.optString("mac");
                 if (!lanIp(ip) || !mac.matches("[0-9a-fA-F]{12}")) continue;
-                buttons.append("<button onclick=\"AndroidBridge.wakeOnLan('").append(mac)
-                    .append("','").append(ip).append("'); document.getElementById('ip').value='")
-                    .append(ip).append("'; this.textContent='أُرسل طلب التشغيل'\">تشغيل التلفاز · ")
-                    .append(TextUtils.htmlEncode(tv.optString("name", ip))).append("</button>");
+                String safeName = TextUtils.htmlEncode(tv.optString("name", ip));
+                buttons.append("<div class='tv-row' data-ip='").append(ip).append("'>")
+                    .append("<div class='tv-meta'><b>").append(safeName).append("</b><small dir='ltr'>")
+                    .append(ip).append("</small></div>")
+                    .append("<button class='wake-btn' onclick=\"wakeTv(this,'").append(mac)
+                    .append("','").append(ip).append("')\">تشغيل والاتصال</button></div>");
             }
         } catch (org.json.JSONException ignored) {}
         return buttons.toString();
@@ -473,19 +562,38 @@ public class MainActivity extends Activity {
     private void showOfflineDiscoveryScreen(int gen, String msg) {
         String saved = prefs.getString(KEY_HOST, "");
         String savedIp = saved.replace("http://", "").replace("https://", "").replace(":8085", "");
+        String wakes = wakeButtons();
+        boolean hasSavedTvs = !wakes.isEmpty();
+        String manualBlock = "<input id='ip' value='" + TextUtils.htmlEncode(savedIp) + "' placeholder='192.168.1.100'>"
+            + "<button onclick=\"AndroidBridge.connectIp(document.getElementById('ip').value)\">اتصال بالتلفاز</button>";
+        String manualSection = hasSavedTvs
+            ? "<details class='manual'><summary>إدخال عنوان IP يدوياً</summary><div class='m-in'>" + manualBlock + "</div></details>"
+            : manualBlock;
         String html = "<!doctype html><html lang='ar' dir='rtl'><head><meta charset='utf-8'>"
             + "<meta name='viewport' content='width=device-width,initial-scale=1'>"
-            + "<style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#060D11;color:#F5F1E6;font-family:sans-serif;padding:24px;}"
-            + ".card{width:100%;max-width:380px;background:#101E25;border:1px solid rgba(230,195,115,.25);border-radius:24px;padding:28px;text-align:center;}"
-            + "h1{margin:0 0 8px;font-size:22px;color:#E6C373;}p{margin:0 0 18px;font-size:14px;color:rgba(245,241,230,.75);line-height:1.6;}"
-            + "input{width:100%;box-sizing:border-box;padding:14px;border-radius:14px;border:1px solid rgba(230,195,115,.3);background:#081217;color:#FFF;font-size:16px;text-align:center;direction:ltr;margin-bottom:12px;}"
-            + "button{width:100%;padding:14px;border-radius:14px;border:none;background:linear-gradient(180deg,#F5DF9F,#C99A2B);color:#060D11;font-size:16px;font-weight:700;margin-bottom:10px;}"
-            + ".sec{background:#182B34;color:#E6C373;border:1px solid rgba(230,195,115,.25);}</style></head><body><div class='card'>"
-            + "<h1>الواجهة الإسلامية</h1><p>" + TextUtils.htmlEncode(msg) + "</p>" + wakeButtons()
-            + "<input id='ip' value='" + TextUtils.htmlEncode(savedIp) + "' placeholder='192.168.1.100'>"
-            + "<button onclick=\"AndroidBridge.connectIp(document.getElementById('ip').value)\">اتصال بالتلفاز</button>"
-            + "<button class='sec' onclick='AndroidBridge.rescanLan()'>إعادة البحث التلقائي في الشبكة</button>"
-            + "</div></body></html>";
+            + "<style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#060D11;color:#F5F1E6;font-family:sans-serif;padding:20px;box-sizing:border-box;}"
+            + ".card{width:100%;max-width:390px;background:#101E25;border:1px solid rgba(230,195,115,.25);border-radius:24px;padding:24px;text-align:center;box-sizing:border-box;}"
+            + "h1{margin:0 0 8px;font-size:22px;color:#E6C373;}p{margin:0 0 14px;font-size:14px;color:rgba(245,241,230,.78);line-height:1.6;}"
+            + ".watch{display:inline-flex;align-items:center;gap:8px;padding:6px 14px;border-radius:999px;background:rgba(230,195,115,.1);border:1px solid rgba(230,195,115,.22);font-size:12px;color:#E6C373;margin-bottom:16px;}"
+            + ".dot{width:8px;height:8px;border-radius:50%;background:#4CD98B;animation:p 1.6s infinite;}@keyframes p{0%,100%{opacity:1}50%{opacity:.3}}"
+            + ".tv-row{display:flex;align-items:center;justify-content:space-between;gap:12px;background:#0A151B;border:1px solid rgba(230,195,115,.22);border-radius:16px;padding:12px 14px;margin-bottom:10px;text-align:right;}"
+            + ".tv-meta{min-width:0;display:flex;flex-direction:column;gap:2px;}.tv-meta b{font-size:15px;color:#F5F1E6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}.tv-meta small{font-size:12px;color:rgba(245,241,230,.55);}"
+            + ".wake-btn{width:auto;flex:none;padding:10px 16px;border-radius:12px;margin:0;font-size:14px;}"
+            + "input{width:100%;box-sizing:border-box;padding:13px;border-radius:14px;border:1px solid rgba(230,195,115,.3);background:#081217;color:#FFF;font-size:16px;text-align:center;direction:ltr;margin-bottom:10px;}"
+            + "button{width:100%;padding:13px;border-radius:14px;border:none;background:linear-gradient(180deg,#F5DF9F,#C99A2B);color:#060D11;font-size:15px;font-weight:700;margin-bottom:10px;}"
+            + "button:disabled{opacity:.7;}"
+            + ".sec{background:#182B34;color:#E6C373;border:1px solid rgba(230,195,115,.25);}"
+            + ".manual{margin-top:8px;text-align:center;}.manual summary{cursor:pointer;font-size:13px;color:rgba(245,241,230,.65);padding:8px 0;list-style:none;}.m-in{margin-top:10px;}"
+            + "</style></head><body><div class='card'>"
+            + "<h1>الواجهة الإسلامية</h1><p id='st'>" + TextUtils.htmlEncode(msg) + "</p>"
+            + (hasSavedTvs ? "<div class='watch'><span class='dot'></span><span id='wt'>مراقبة تلقائية — سيتصل فوراً عند تشغيل التلفاز</span></div>" : "")
+            + wakes
+            + "<button class='sec' onclick='AndroidBridge.rescanLan()'>إعادة البحث في الشبكة</button>"
+            + manualSection
+            + "</div><script>"
+            + "function wakeTv(btn,mac,ip){btn.disabled=true;btn.textContent='جارٍ التشغيل…';var w=document.getElementById('wt');if(w)w.textContent='تم إرسال أمر التشغيل — جارٍ الاتصال تلقائياً…';AndroidBridge.wakeAndConnect(mac,ip);}"
+            + "window.__onWakeTimeout=function(ip){var row=document.querySelector(\".tv-row[data-ip='\"+ip+\"'] .wake-btn\");if(row){row.disabled=false;row.textContent='إعادة المحاولة';}var w=document.getElementById('wt');if(w)w.textContent='لم يستجب التلفاز بعد — تأكد من تفعيل Mobile TV On';};"
+            + "</script></body></html>";
         runOnUiThread(() -> {
             if (gen != loadGen.get() || isDestroyed() || isFinishing()) return;
             cancelDelayedSplash();
@@ -497,6 +605,7 @@ public class MainActivity extends Activity {
             pageFinished = false;
             optimisticAttempt = false;
             webView.loadDataWithBaseURL(LOCAL_PAGE, html, "text/html", "utf-8", null);
+            startOfflineAutoWatch(gen);
         });
     }
 
@@ -504,6 +613,8 @@ public class MainActivity extends Activity {
         final int gen = loadGen.incrementAndGet();
         runOnUiThread(() -> {
             if (gen != loadGen.get() || isDestroyed() || isFinishing()) return;
+            offlineScreenVisible = false;
+            cancelOfflineWatch();
             cancelLoadWatchdog();
             cancelDelayedSplash();
             currentTvBase = "";
@@ -989,6 +1100,13 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public boolean wakeAndConnect(String mac, String ip) {
+            if (mac == null || mac.replaceAll("[^0-9a-fA-F]", "").length() != 12 || !lanIp(ip)) return false;
+            whenTrusted(() -> wakeAndAutoConnect(mac, ip));
+            return true;
+        }
+
+        @JavascriptInterface
         public void setThemeColors(String bgHex, boolean lightBars) {
             whenTrusted(() -> {
                 try {
@@ -1030,7 +1148,23 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    protected void onPause() {
+        super.onPause();
+        cancelOfflineWatch();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (offlineScreenVisible && offlineScreenGen == loadGen.get()) {
+            startOfflineAutoWatch(offlineScreenGen);
+        }
+    }
+
+    @Override
     protected void onDestroy() {
+        offlineScreenVisible = false;
+        cancelOfflineWatch();
         loadGen.incrementAndGet();
         cancelGps();
         cancelDelayedSplash();
