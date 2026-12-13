@@ -59,7 +59,7 @@ Once Islamic TV OS is live and verified, present me with a concise numbered menu
 1. **Physical TV Remote Button Remapping (Glasshouse + Islamic TV Companion)**
    - Explain clearly how both work together:
      - **Glasshouse (`http://<TV_IP>:8080` → Remote Keys / `/var/lib/tvweb/remotekeys.json`)** remaps branded streaming buttons (`Netflix`, `Prime Video`, `Disney+`, `Shahid`, `Rakuten`, etc.) to useful targets — for example:
-       - `Netflix` → `youtube.leanback.v4` (Ad-Free YouTube)
+       - `Netflix` → `youtube.leanback.v4` (YouTube Cobalt AdFree)
        - `Prime Video` → `com.webos.app.livetv` (Satellite / Live TV)
        - `Disney+` → `action:brightnessDown` (Decrease Backlight)
        - `Shahid` → `action:brightnessUp` (Increase Backlight)
@@ -70,7 +70,7 @@ Once Islamic TV OS is live and verified, present me with a concise numbered menu
    - Ask which buttons I want remapped and apply my chosen Glasshouse mapping and/or `companion.js` actions.
 
 2. **Ad-Free YouTube, Privacy & Performance Hardening (Homebrew + Glasshouse)**
-   - Check if `youtube.leanback.v4` (Ad-Free YouTube via Homebrew Channel) is installed so Scholars & Lectures open with zero ads; install or guide me if missing.
+   - Check if `youtube.leanback.v4` is running **YouTube Cobalt AdFree** (`RF1705/youtube-webos-cobalt-adfree`, native Cobalt build with working playback speed via keys `1`/`3`, subtitles `0`, SponsorBlock, and settings via `GREEN`) rather than the older Chromium `webosbrew/youtube-webos` where playback speed is stuck at 1×; install or upgrade it if missing.
    - Offer to configure Glasshouse's built-in **DNS Adblock** and disable heavy LG telemetry/bloat services (`uploadd`, `rdxd`, `contentminer`, `nudge`, `remotelogger`, `servicelogger`) and ACR/LivePlus for a faster, quieter, lower-power TV.
 
 3. **Satellite Dish Channel Mapping (Zero Internet)**
@@ -145,7 +145,7 @@ Once Islamic TV OS is live and verified, present me with a concise numbered menu
 1. **تعديل أزرار ريموت التلفاز الحقيقية (Glasshouse + Islamic TV Companion)**
    - وضّح لي بدقة أن النظامين يكملان بعضهما:
      - **من خلال Glasshouse (`http://<TV_IP>:8080` ← Remote Keys / `/var/lib/tvweb/remotekeys.json`)**: إعادة برمجة أزرار التطبيقات المطبوعة على الريموت (`Netflix`، `Prime Video`، `Disney+`، `Shahid` وغيرها) لوظائف نافعة — مثلاً:
-       - `Netflix` ← فتح يوتيوب بدون إعلانات (`youtube.leanback.v4`)
+       - `Netflix` ← فتح يوتيوب كوبالت بدون إعلانات (`youtube.leanback.v4`)
        - `Prime Video` ← فتح قنوات الدش مباشرة (`com.webos.app.livetv`)
        - `Disney+` ← خفض إضاءة الشاشة (`action:brightnessDown`)
        - `Shahid` ← رفع إضاءة الشاشة (`action:brightnessUp`)
@@ -156,7 +156,7 @@ Once Islamic TV OS is live and verified, present me with a concise numbered menu
    - اسألني أي أزرار أريد تعديلها ونفّذها لي سواء في Glasshouse أو بتخصيص سلوك `companion.js`.
 
 2. **يوتيوب بدون إعلانات وحجب الإعلانات والتتبع (Homebrew + Glasshouse)**
-   - افحص وجود `youtube.leanback.v4` (يوتيوب بلا إعلانات عبر Homebrew Channel) لتشغيل دروس العلماء بدون أي إعلانات، وساعدني في تثبيته إن لم يكن موجوداً.
+   - افحص إن كان `youtube.leanback.v4` هو إصدار **YouTube Cobalt AdFree** (`RF1705/youtube-webos-cobalt-adfree` — النسخة الأصلية بـ Cobalt التي تدعم التحكم في سرعة التشغيل بالأزرار `1`/`3` والترجمة `0` وSponsorBlock والإعدادات بالزر الأخضر `GREEN`) بدلاً من النسخة القديمة `webosbrew/youtube-webos` التي لا تعمل فيها سرعة التشغيل؛ وساعدني في تثبيته أو ترقيته إن لم يكن مثبتاً.
    - اعرض عليّ تفعيل **حاجب الإعلانات المدمج في Glasshouse (Adblock)** وتعطيل خدمات التتبع والتليميتري الثقيلة في LG (`uploadd`, `rdxd`, `contentminer`, `nudge`, `remotelogger`, `servicelogger`) و ACR/LivePlus ليكون التلفاز أسرع وأهدأ وأقل استهلاكاً للطاقة.
 
 3. **ربط قنوات الدش الفضائية (بدون إنترنت)**

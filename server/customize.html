@@ -494,6 +494,10 @@ html[data-theme="makkah-kiswah"] .reading-preview { --night-bg: #1E1D25; }
 .r-act .ic { color: var(--gold2); width: 19px; height: 19px; }
 .r-act:active { transform: scale(.97); background: rgba(230,195,115,.08); }
 .jewels { position: relative; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 10px 2px 10px; direction: ltr; }
+.yt-speed { position: relative; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 8px 2px 2px; }
+.yt-speed[hidden] { display: none; }
+.yt-speed button { min-height: 44px; padding: 0 6px; border-radius: 14px; font-size: 12px; font-weight: 600; color: var(--gold2); background: rgba(var(--shade),.3); box-shadow: inset 0 0 0 1px var(--line); white-space: nowrap; transition: transform .14s, background .14s; }
+.yt-speed button:active { transform: scale(.95); background: rgba(230,195,115,.16); }
 .jewels button { height: 28px; border-radius: 999px; display: grid; place-items: center; background: rgba(var(--shade),.25); box-shadow: inset 0 0 0 1px var(--hair); transition: transform .14s; }
 .jewels button:active { transform: scale(.94); }
 .jewels i { width: 28px; height: 7px; border-radius: 8px; background: var(--c); box-shadow: 0 0 10px -1px var(--c), inset 0 1px 0 rgba(255,255,255,.4); }
@@ -967,6 +971,7 @@ html[data-theme="andalus-sand"] .dpad .ring path { opacity: .42; }
 html[data-theme="andalus-sand"] .ok { box-shadow: inset 0 0 0 1.5px rgba(154,112,32,.55), inset 0 2px 0 #FFFFFF, 0 0 20px -6px rgba(196,150,60,.45), 0 8px 16px -8px rgba(110,84,36,.40); }
 html[data-theme="andalus-sand"] .ok:active, html[data-theme="andalus-sand"] .ok.pressed { box-shadow: inset 0 0 0 1.5px var(--gold), inset 0 4px 10px rgba(110,84,36,.20); }
 html[data-theme="andalus-sand"] .jewels button { background: rgba(60,45,20,.05); }
+html[data-theme="andalus-sand"] .yt-speed button { background: rgba(60,45,20,.06); color: #795315; box-shadow: inset 0 0 0 1px rgba(154,112,32,.32); }
 html[data-theme="andalus-sand"] .tpad-scroll { box-shadow: inset 0 0 0 1px var(--line); }
 html[data-theme="andalus-sand"] input[type=range]::-webkit-slider-runnable-track { background: linear-gradient(to left, #C9A04E 0%, #9A7020 var(--p), #8D806B var(--p)); }
 html[data-theme="andalus-sand"] input[type=range]::-moz-range-track { background: #8D806B; }
@@ -1373,6 +1378,13 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
             <span>القناة</span>
             <button type="button" data-key="CHANNELDOWN" data-hold aria-label="القناة السابقة"><svg class="ic"><use href="#i-down"/></svg></button>
           </div>
+        </div>
+
+        <div class="yt-speed" id="yt-cobalt-bar" hidden aria-label="تحكم سرعة يوتيوب">
+          <button type="button" data-key="1" aria-label="إبطاء سرعة يوتيوب">سرعة −</button>
+          <button type="button" data-key="3" aria-label="تسريع سرعة يوتيوب">سرعة +</button>
+          <button type="button" data-key="0" aria-label="ترجمة يوتيوب">ترجمة</button>
+          <button type="button" data-key="GREEN" aria-label="إعدادات يوتيوب">إعدادات ⚙</button>
         </div>
 
         <div class="jewels">
@@ -2074,6 +2086,9 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
     remote.tvVersion = pick(st, 'tv.version', '');
     remote.prayers = st.prayers || pick(st, 'launcher.prayers', null);
     remote.mushaf = st.mushaf || pick(st, 'launcher.mushaf', null);
+    remote.fgApp = st.foregroundApp || '';
+    const ytBar = $('yt-cobalt-bar');
+    if (ytBar) ytBar.hidden = (remote.fgApp !== 'youtube.leanback.v4');
     remote.safeMode = !!remote.settings.safeMode;
     saveStateSnap(activeTv());
     $('offline').hidden = true;
