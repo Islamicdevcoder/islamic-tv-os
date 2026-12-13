@@ -5,8 +5,9 @@
 Read the Qur’an, follow prayer times and listen to recitations on your TV. On a compatible LG webOS TV, Islamic TV OS can also become your home screen, with a local companion service and an Android remote.
 
 [![Live demo ▶](https://img.shields.io/badge/Live%20demo-%E2%96%B6-13795B?style=for-the-badge)](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=en)
-[![Version v5.1.2](https://img.shields.io/badge/Version-v5.1.2-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
-[![Download Android APK v1.4.5](https://img.shields.io/badge/Download%20Android%20APK-v1.4.5-297342?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk)
+[![Version v5.2.0](https://img.shields.io/badge/Version-v5.2.0-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
+[![Android Remote v1.4.5](https://img.shields.io/badge/Android%20Remote-v1.4.5-297342?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk)
+[![Android TV APK v5.2.0](https://img.shields.io/badge/Android%20TV%20APK-v5.2.0-08665B?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk)
 ![Languages 15](https://img.shields.io/badge/Languages-15-465880?style=for-the-badge)
 ![Local control 100%](https://img.shields.io/badge/Local%20control-100%25-08665B?style=for-the-badge)
 [![License MIT](https://img.shields.io/badge/License-MIT-775511?style=for-the-badge)](LICENSE)
@@ -37,6 +38,7 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 
 | Mode | What you need | What you can do |
 |---|---|---|
+| **Android TV / Google TV / Fire TV** | [APK v5.2.0](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk) · No root required | D-Pad · Leanback · OTA (SHA-256) |
 | **Live demo / Desktop PWA** | Any Smart TV, PC or tablet with a modern browser. No root. | Installable offline PWA with the Madinah Mushaf, Hifz masking, tafsir and translations, 15 languages, prayer times for 263 cities, 851 cards from 10 books, the Masjid Board, adhkar and Qur’an radio. |
 | **Native Desktop App** | Windows, macOS or Linux ([Tauri v2 installers](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)). | Lightweight native app with System Tray, background Adhan & OS prayer notifications, launch at startup, fullscreen ambient mode (`F11`) and near-zero GPU use when minimized. |
 | **Browser New Tab Extension** | Chrome, Edge or Firefox (`islamic-tv-extension-*.zip`, Manifest V3, zero permissions). | Replaces every new tab with the calm prayer & reading dashboard plus a subtle switchable search bar (`/` shortcut, Google / DuckDuckGo / Bing / Startpage). |
@@ -44,7 +46,13 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 | **Rooted LG webOS** | Compatible firmware, Homebrew Channel, SSH and Glasshouse. | Everything above plus a replacement Home screen, universal Adhan over HDMI, Live TV and YouTube, real backlight dimming, Panel Off, internet-free satellite reception, physical button remapping and offline caching. |
 | **Android Remote v1.4.5** | Android 8.0+ and a TV running the companion on the same home network. No IR required. | Pair by QR code, control playback and volume, wake a TV from standby, manage content and sync multiple TVs. |
 
-## What’s in v5.1.2
+## What’s in v5.2.0
+
+- **Android TV, Google TV and Fire TV.** Install [`Islamic-TV-AndroidTV.apk`](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk) without root. Launch the app from its Leanback banner and use your remote’s D-Pad. All 851 entries and prayer calculations work offline. The built-in OTA updater verifies the APK with SHA-256.
+- **Over-the-air (OTA) updates.** After initial setup, update your LG TV with one tap in Mobile Studio, without a PC or SSH. The TV verifies SHA-256 checksums before updating the Glasshouse launcher, the companion and, when available, the Remote APK. If the companion fails to restart, the TV automatically restores its previous version. Android Remote updates over the LAN. Desktop and web users get release notifications. A service worker updates the mobile PWA automatically.
+- **[Home Assistant](docs/HOME_ASSISTANT.md) and smart homes.** The LG companion supports MQTT 3.1.1 auto-discovery without extra dependencies. Use HTTP/HTTPS webhooks to trigger automations for Adhan, Night Dim or Screen Off.
+- **Offline mobile PWA.** Open [the demo](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=en) on iOS or Android and choose **Add to Home Screen**. The portrait layout is designed for phones. Once cached, all 10 books (851 entries) and the prayer engine work offline.
+- **Publishing kit.** The Chrome, Edge and Firefox New Tab extensions request no permissions (`permissions: []`). See the [publishing checklist](docs/stores/PUBLISHING_CHECKLIST.md) and [privacy policy](docs/stores/PRIVACY_POLICY.md) for store submissions, plus manifests and packaging resources for [WinGet](docs/stores/winget/README.md), [Homebrew](docs/stores/homebrew/README.md), [webOS Homebrew](docs/stores/webosbrew/README.md), [Obtainium](docs/stores/obtainium/README.md) and [IzzyOnDroid](docs/stores/izzyondroid/README.md).
 
 ### Read comfortably from across the room
 
@@ -97,7 +105,7 @@ python tools/setup.py
 
 ## Privacy, architecture and credits
 
-Control, settings, PINs, tuner mappings and multi-TV sync stay on your home network. No cloud account is required. The hosted demo, weather, online media and first downloads use the internet. The Android bridge is restricted to the paired companion, and deployment can roll back if its health check fails.
+Control, settings, PINs, tuner mappings and multi-TV sync stay on your home network. No cloud account is required. The hosted demo, weather, online media, release checks and downloads use the internet. The Android bridge is restricted to the paired companion, and deployment can roll back if its health check fails.
 
 This independent project is unaffiliated with LG Electronics. Rooting and replacing Home carry risks. Check compatibility before changing your TV. Thanks to Glasshouse, adhan-js, Afnon LG, the Qur’an and tafsir providers, and the creators of Cairo, Amiri and Scheherazade New.
 

@@ -81,6 +81,9 @@
   }
 
   function initNewTab() {
+    // Chrome Web Store & Firefox AMO policy: keep New Tab single-purpose with permissions: []
+    // and rely on the browser's native Omnibox instead of custom search engine forms.
+    return;
     var showcase = document.querySelector('#room-home .showcase');
     var parchment = document.getElementById('showcase-card');
     if (!showcase || !parchment || document.getElementById('nt-search-bar')) return;

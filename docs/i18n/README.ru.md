@@ -4,14 +4,15 @@
 
 **Коран, время намаза и азан на главном экране умного телевизора LG с webOS. Читайте всей семьёй, слушайте Коран при выключенном экране и управляйте телевизором с телефона Android.**
 
-[![Islamic TV OS v5.1.2](https://img.shields.io/badge/Islamic%20TV%20OS-v5.1.2-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
-[![Android APK v1.4.5](https://img.shields.io/badge/Android%20APK-v1.4.5-1E5B48?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
+[![Islamic TV OS v5.2.0](https://img.shields.io/badge/Islamic%20TV%20OS-v5.2.0-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
+[![Пульт Android v1.4.5](https://img.shields.io/badge/%D0%9F%D1%83%D0%BB%D1%8C%D1%82%20Android-v1.4.5-297342?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk)
+[![Android TV APK v5.2.0](https://img.shields.io/badge/Android%20TV%20APK-v5.2.0-08665B?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk)
 [![Языки 15](https://img.shields.io/badge/%D0%AF%D0%B7%D1%8B%D0%BA%D0%B8-15-264653?style=for-the-badge)](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=ru)
 [![Лицензия MIT](https://img.shields.io/badge/%D0%9B%D0%B8%D1%86%D0%B5%D0%BD%D0%B7%D0%B8%D1%8F-MIT-8C641F?style=for-the-badge)](../../LICENSE)
 
 > **[Открыть демоверсию на русском в один клик](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=ru)** Демоверсия в браузере подстраивается под вертикальный экран смартфона и широкие экраны ПК и телевизоров. Установка и root-доступ не нужны.
 
-[Скачать пакет для ТВ и APK v1.4.5](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest) · [Инструкция для ИИ-помощника](../../AI_SETUP_PROMPT.md) · [Архитектура](../../ARCHITECTURE.md) · [Лицензии и источники](../../LICENSES.md) · [Лицензия MIT](../../LICENSE)
+[Скачать пакет для ТВ и Android Remote v1.4.5](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest) · [Инструкция для ИИ-помощника](../../AI_SETUP_PROMPT.md) · [Архитектура](../../ARCHITECTURE.md) · [Лицензии и источники](../../LICENSES.md) · [Лицензия MIT](../../LICENSE)
 
 ## Видеообзор за 2 минуты 52 секунды · без музыки
 
@@ -31,6 +32,7 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 
 | Вариант | Что понадобится | Что можно делать |
 | --- | --- | --- |
+| **Android TV / Google TV / Fire TV** | [APK v5.2.0](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk) · Без root-прав | D-Pad · Leanback · OTA (SHA-256) |
 | **Онлайн-демо / PWA для компьютера с офлайн-доступом** | Любой Smart TV или компьютер с современным браузером | Читайте Мединский мусхаф и скрывайте текст для заучивания. Без интернета доступны тафсир, переводы, расписание намазов, карточки для чтения, табло мечети и азкары. Есть и кораническое радио. |
 | **Нативное приложение для компьютера** | Windows / macOS / Linux ([Tauri v2](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)) | Лёгкое приложение работает в системном трее, воспроизводит азан в фоне и отправляет системные уведомления о намазе. Можно включить автозапуск при входе в систему. `F11` открывает полноэкранный фоновый режим. В свёрнутом виде приложение почти не нагружает GPU. |
 | **Расширение для новой вкладки** | Chrome / Edge / Firefox (`islamic-tv-extension-*.zip`, Manifest V3, без лишних разрешений) | На каждой новой вкладке открывается лаконичная панель с расписанием намазов и текстами для чтения. В компактной строке поиска можно сменить поисковую систему (`/` · Google / DuckDuckGo / Bing / Startpage). |
@@ -38,7 +40,13 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 | Полная версия для LG webOS | Совместимый телевизор с root-доступом, Homebrew Channel, SSH и Glasshouse | Заменить главный экран, слышать азан даже при просмотре через HDMI и управлять подсветкой. |
 | Пульт для Android | Android 8.0 или новее и служба Companion на телевизоре в той же домашней сети | Менять громкость, выбирать вход HDMI и синхронизировать несколько телевизоров. |
 
-## Возможности v5.1.2
+## Возможности v5.2.0
+
+- **Android TV, Google TV и Fire TV.** Установите [`Islamic-TV-AndroidTV.apk`](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk) без root-прав. Запустите приложение через баннер Leanback и используйте крестовину пульта (D-Pad). Без интернета доступны библиотека из 851 карточки и расчёт времени намаза. Встроенный модуль OTA проверяет контрольную сумму SHA-256 файла APK.
+- **Обновления на всех платформах.** После установки одним касанием в Mobile Studio можно обновить домашний экран Glasshouse на LG, фоновую службу и APK пульта при его наличии. ПК и SSH не нужны. Телевизор проверяет суммы SHA-256 и автоматически восстанавливает службу при сбое перезапуска. Android Remote обновляется по локальной сети. На компьютере и в браузере появляются уведомления о новых версиях. Service Worker автоматически обновляет мобильное PWA.
+- **[Home Assistant](../HOME_ASSISTANT.md) и умный дом.** Служба LG поддерживает автообнаружение по MQTT 3.1.1 без дополнительных зависимостей. Вебхуки HTTP/HTTPS запускают сценарии при азане, ночном затемнении или выключении экрана.
+- **Мобильное PWA.** Откройте [демоверсию](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=ru) на iOS или Android и выберите **На экран «Домой»**. Интерфейс рассчитан на портретную ориентацию. После сохранения в кеш все 10 книг (851 карточка) и расчёт времени намаза доступны без интернета.
+- **Публикация.** Расширения новой вкладки для Chrome, Edge и Firefox не запрашивают разрешений (`permissions: []`). См. [список проверок](../stores/PUBLISHING_CHECKLIST.md), [политику конфиденциальности](../stores/PRIVACY_POLICY.md), манифесты и материалы для распространения через [WinGet](../stores/winget/README.md), [Homebrew](../stores/homebrew/README.md), [webOS Homebrew](../stores/webosbrew/README.md), [Obtainium](../stores/obtainium/README.md) и [IzzyOnDroid](../stores/izzyondroid/README.md).
 
 ### Время намаза, азан и икамат
 
@@ -74,6 +82,6 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 
 ## Конфиденциальность, лицензия и ответственность
 
-Настройки, ПИН-коды, привязки каналов и данные синхронизации остаются в домашней сети. Облачный аккаунт не нужен. Для YouTube, погоды и интернет-радио устройство обращается к внешним сервисам.
+Настройки, ПИН-коды, привязки каналов и данные синхронизации остаются в домашней сети. Облачный аккаунт не нужен. Для YouTube, погоды, интернет-радио и проверки обновлений устройство обращается к внешним сервисам.
 
 Независимый проект сообщества распространяется по [лицензии MIT](../../LICENSE) без гарантий. Проект не связан с LG Electronics и не имеет её официальной поддержки. Получение root-доступа и замена главного экрана выполняются на ваш риск. [Источники и лицензии сторонних материалов](../../LICENSES.md).

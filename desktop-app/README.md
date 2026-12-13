@@ -1,6 +1,18 @@
-# Islamic TV OS 5.1.2 for desktop
+# Islamic TV OS v5.2.0 for desktop
 
-[Check the latest release](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest) for available installers. The build targets are Windows x64 (`.exe` or `.msi`), Apple Silicon Macs (`.dmg`) and Linux x64 (`.AppImage` or `.deb`). If your package is missing, follow the build steps below.
+Choose the installer for your system from the [v5.2.0 release](https://github.com/Islamicdevcoder/islamic-tv-os/releases/tag/v5.2.0). Compare the file’s SHA-256 digest with the matching line in `SHA256SUMS.txt` before installation.
+
+| Platform | Installer |
+| --- | --- |
+| Windows x64 | `Islamic.TV.OS_5.2.0_x64-setup.exe` or `Islamic.TV.OS_5.2.0_x64_en-US.msi` |
+| macOS on Apple silicon | `Islamic.TV.OS_5.2.0_aarch64.dmg` |
+| Linux x64 | `Islamic.TV.OS_5.2.0_amd64.AppImage` or `Islamic.TV.OS_5.2.0_amd64.deb` |
+
+For distribution through package managers, see the [WinGet manifest guide](../docs/stores/winget/README.md) and [Homebrew cask guide](../docs/stores/homebrew/README.md). Check the published package version before installing.
+
+## OTA update notifications
+
+The [built-in checker](../app/js/ota-check.js) checks GitHub for a newer stable release once a day while the app is running. Choose **Download Update** in the banner to open the matching installer or release page, then run the installer yourself. Dismissing the banner hides it for that release.
 
 The Tauri v2 shell embeds the standalone site and opens `index.html?desktop=1` in the system WebView. Node.js supplies the build CLI only. The installed app needs no Node.js runtime or local server.
 
@@ -57,4 +69,4 @@ Subscribe with `window.__TAURI__.event.listen("desktop:tray-hidden", handler)`. 
 
 ## Release workflow
 
-Pushing a `v*` tag or running **Build desktop and web packages** manually produces workflow artifacts. To attach the five installers and three web ZIPs to an existing release, run the workflow manually with its exact `release_tag`. Matching assets are replaced. Leaving that field empty skips the upload.
+Pushing a `v*` tag or running **Build desktop and web packages** manually produces workflow artifacts. Tag builds publish release assets. For a manual run, set `release_tag` to attach the packages, `SHA256SUMS.txt` and `update-manifest.json` to that release. Matching assets are replaced. Leave the field empty to skip the upload.

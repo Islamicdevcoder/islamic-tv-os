@@ -7,8 +7,9 @@
 اقرأ القرآن وتابع مواقيت الصلاة واستمع إلى التلاوة من تلفازك. وعلى تلفاز LG متوافق يعمل بنظام webOS، يمكنك جعل الواجهة الإسلامية شاشتك الرئيسية والتحكم فيها من هاتف أندرويد عبر خدمة محلية تعمل على التلفاز نفسه.
 
 [![تجربة مباشرة ▶](https://img.shields.io/badge/%D8%AA%D8%AC%D8%B1%D8%A8%D8%A9%20%D9%85%D8%A8%D8%A7%D8%B4%D8%B1%D8%A9-%E2%96%B6-13795B?style=for-the-badge)](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=ar)
-[![الإصدار v5.1.2](https://img.shields.io/badge/%D8%A7%D9%84%D8%A5%D8%B5%D8%AF%D8%A7%D8%B1-v5.1.2-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
-[![تنزيل تطبيق أندرويد APK v1.4.5](https://img.shields.io/badge/%D8%AA%D9%86%D8%B2%D9%8A%D9%84%20%D8%AA%D8%B7%D8%A8%D9%8A%D9%82%20%D8%A3%D9%86%D8%AF%D8%B1%D9%88%D9%8A%D8%AF%20APK-v1.4.5-297342?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk)
+[![الإصدار v5.2.0](https://img.shields.io/badge/%D8%A7%D9%84%D8%A5%D8%B5%D8%AF%D8%A7%D8%B1-v5.2.0-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
+[![ريموت أندرويد v1.4.5](https://img.shields.io/badge/%D8%B1%D9%8A%D9%85%D9%88%D8%AA%20%D8%A3%D9%86%D8%AF%D8%B1%D9%88%D9%8A%D8%AF-v1.4.5-297342?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk)
+[![Android TV APK v5.2.0](https://img.shields.io/badge/Android%20TV%20APK-v5.2.0-08665B?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk)
 ![اللغات 15](https://img.shields.io/badge/%D8%A7%D9%84%D9%84%D8%BA%D8%A7%D8%AA-15-465880?style=for-the-badge)
 ![تحكم محلي 100%](https://img.shields.io/badge/%D8%AA%D8%AD%D9%83%D9%85%20%D9%85%D8%AD%D9%84%D9%8A-100%25-08665B?style=for-the-badge)
 [![الترخيص MIT](https://img.shields.io/badge/%D8%A7%D9%84%D8%AA%D8%B1%D8%AE%D9%8A%D8%B5-MIT-775511?style=for-the-badge)](LICENSE)
@@ -43,6 +44,7 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 
 | طريقة التشغيل | ما تحتاج إليه | ما الذي تتيحه لك؟ |
 |---|---|---|
+| **Android TV / Google TV / Fire TV** | [APK v5.2.0](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk) · بلا روت | D-Pad · Leanback · OTA (SHA-256) |
 | **التجربة المباشرة وتطبيق الويب PWA** | متصفح حديث على أي تلفاز ذكي أو حاسوب أو جهاز لوحي، بلا روت. | تطبيق ويب قابل للتثبيت أوفلاين مع المصحف الشريف وإخفاء النص للحفظ والتفسير والترجمة و15 لغة ومواقيت 263 مدينة و851 بطاقة من 10 كتب ولوحة المسجد والأذكار وإذاعات القرآن. |
 | **تطبيق الحاسوب الأصلي (Desktop App)** | Windows أو macOS أو Linux ([حزم Tauri v2](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)). | تطبيق خفيف بأيقونة في شريط المهام (System Tray)، وأذان وتنبيهات صلاة تلقائية في الخلفية، وتشغيل مع النظام، ووضع ملء الشاشة الهادئ (`F11`) مع استهلاك شبه صفري للبطاقة الرسومية عند التصغير. |
 | **إضافة تبويب جديد للمتصفح (New Tab)** | Chrome أو Edge أو Firefox (`islamic-tv-extension-*.zip` — Manifest V3 بلا أي صلاحيات متطفلة). | تحوّل كل تبويب جديد في المتصفح إلى واجهة صلاة وقراءة هادئة مع شريط بحث أنيق قابل لتبديل المحرك (اختصار `/`، Google / DuckDuckGo / Bing / Startpage). |
@@ -50,7 +52,13 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 | **تلفاز LG بنظام webOS مع روت** | إصدار متوافق مع Homebrew Channel وSSH وGlasshouse. | كل ما سبق مع استبدال الشاشة الرئيسية، وأذان يُسمع أثناء مشاهدة HDMI والبث المباشر ويوتيوب، وتعتيم الإضاءة الخلفية وإطفاء اللوحة، واستقبال القنوات الفضائية بلا إنترنت، وتخصيص الأزرار وحفظ المحتوى دون اتصال. |
 | **تطبيق التحكم لأندرويد v1.4.5** | أندرويد 8.0 أو أحدث وتلفاز يشغّل الخدمة المرافقة على الشبكة المنزلية نفسها، بلا حاجة إلى الأشعة تحت الحمراء. | اقترن برمز QR، وتحكّم في الصوت والتشغيل، وأيقظ التلفاز من وضع الاستعداد، ونظّم المحتوى وزامن أجهزة المنزل. |
 
-## مزايا الإصدار v5.1.2
+## مزايا الإصدار v5.2.0
+
+- **Android TV وGoogle TV وFire TV.** ثبّت [`Islamic-TV-AndroidTV.apk`](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk) بلا روت، وافتحه من لافتة Leanback وتنقّل بأزرار الاتجاهات (D-Pad). تتوفر البطاقات الـ851 وحساب مواقيت الصلاة دون اتصال. يتحقق المحدّث المدمج من بصمة SHA-256 لملف APK قبل تثبيت تحديث OTA.
+- **التحديثات على كل المنصات.** بعد التثبيت الأول، حدّث واجهة Glasshouse على تلفاز LG والخدمة المرافقة وملف APK للتحكم إن توفّر بضغطة واحدة من Mobile Studio دون حاسوب أو SSH. يتحقق التلفاز من بصمة SHA-256 ويستعيد الخدمة السابقة تلقائيًا إذا تعذّر تشغيلها. يتحدّث Android Remote عبر الشبكة المحلية، وتفحص نسختا الحاسوب والويب الإصدارات الجديدة، ويحدّث Service Worker تطبيق الهاتف تلقائيًا.
+- **[Home Assistant](docs/HOME_ASSISTANT.md) والمنزل الذكي.** تدعم الخدمة المرافقة على LG الاكتشاف التلقائي عبر MQTT 3.1.1 دون مكتبات إضافية. استخدم Webhooks عبر HTTP/HTTPS لتشغيل إجراءات عند الأذان أو التعتيم الليلي أو إطفاء الشاشة.
+- **تطبيق الويب للهاتف (PWA).** افتح [التجربة المباشرة](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=ar) على iOS أو Android واختر **إضافة إلى الشاشة الرئيسية**. صُممت الواجهة للوضع الرأسي، وبعد التخزين المحلي يمكنك قراءة الكتب العشرة (851 بطاقة) وحساب مواقيت الصلاة دون إنترنت.
+- **حزمة النشر.** لا تطلب إضافات التبويب الجديد في Chrome وEdge وFirefox أي أذونات (`permissions: []`). راجع [قائمة التحقق للنشر](docs/stores/PUBLISHING_CHECKLIST.md) و[سياسة الخصوصية](docs/stores/PRIVACY_POLICY.md) وملفات إعداد الحزم وتوزيعها عبر [WinGet](docs/stores/winget/README.md)، [Homebrew](docs/stores/homebrew/README.md)، [webOS Homebrew](docs/stores/webosbrew/README.md)، [Obtainium](docs/stores/obtainium/README.md) و[IzzyOnDroid](docs/stores/izzyondroid/README.md).
 
 ### قراءة مريحة من مقعدك
 
@@ -103,7 +111,7 @@ python tools/setup.py
 
 ## الخصوصية والحقوق
 
-يبقى التحكم والإعدادات ورموز الحماية وربط القنوات والمزامنة داخل شبكتك المنزلية من دون حساب سحابي. تحتاج التجربة المستضافة والطقس والبث والتنزيل الأول إلى الإنترنت. يقتصر اتصال جسر أندرويد على الخدمة المقترنة، ويمكن التراجع عن التثبيت إذا فشل فحص التشغيل.
+يبقى التحكم والإعدادات ورموز الحماية وربط القنوات والمزامنة داخل شبكتك المنزلية من دون حساب سحابي. تحتاج التجربة المستضافة والطقس والبث وفحص التحديثات والتنزيلات إلى الإنترنت. يقتصر اتصال جسر أندرويد على الخدمة المقترنة، ويمكن التراجع عن التثبيت إذا فشل فحص التشغيل.
 
 هذا مشروع مستقل لا يتبع شركة LG Electronics. تحقّق من توافق جهازك قبل إجراء الروت أو استبدال الشاشة الرئيسية، فهذه التعديلات على مسؤوليتك. نشكر مطوّري Glasshouse وadhan-js وAfnon LG ومزوّدي نصوص القرآن والتفسير ومصمّمي خطوط Cairo وAmiri وScheherazade New.
 

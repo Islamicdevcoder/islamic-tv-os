@@ -5,8 +5,9 @@
 টিভিতে কুরআন পড়ুন, নামাজের সময় দেখুন আর তিলাওয়াত শুনুন। উপযুক্ত LG webOS টিভিতে ইসলামিক টিভি ওএসকে হোম স্ক্রিন হিসেবেও ব্যবহার করতে পারেন। টিভির নিজস্ব সেবার মাধ্যমে অ্যান্ড্রয়েড ফোনটি হয়ে ওঠে আপনার রিমোট।
 
 [![সরাসরি ডেমো ▶](https://img.shields.io/badge/%E0%A6%B8%E0%A6%B0%E0%A6%BE%E0%A6%B8%E0%A6%B0%E0%A6%BF%20%E0%A6%A1%E0%A7%87%E0%A6%AE%E0%A7%8B-%E2%96%B6-13795B?style=for-the-badge)](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=bn)
-[![সংস্করণ v5.1.2](https://img.shields.io/badge/%E0%A6%B8%E0%A6%82%E0%A6%B8%E0%A7%8D%E0%A6%95%E0%A6%B0%E0%A6%A3-v5.1.2-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
-[![অ্যান্ড্রয়েড APK ডাউনলোড v1.4.5](https://img.shields.io/badge/%E0%A6%85%E0%A7%8D%E0%A6%AF%E0%A6%BE%E0%A6%A8%E0%A7%8D%E0%A6%A1%E0%A7%8D%E0%A6%B0%E0%A6%AF%E0%A6%BC%E0%A7%87%E0%A6%A1%20APK%20%E0%A6%A1%E0%A6%BE%E0%A6%89%E0%A6%A8%E0%A6%B2%E0%A7%8B%E0%A6%A1-v1.4.5-297342?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk)
+[![সংস্করণ v5.2.0](https://img.shields.io/badge/%E0%A6%B8%E0%A6%82%E0%A6%B8%E0%A7%8D%E0%A6%95%E0%A6%B0%E0%A6%A3-v5.2.0-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
+[![অ্যান্ড্রয়েড রিমোট v1.4.5](https://img.shields.io/badge/%E0%A6%85%E0%A7%8D%E0%A6%AF%E0%A6%BE%E0%A6%A8%E0%A7%8D%E0%A6%A1%E0%A7%8D%E0%A6%B0%E0%A6%AF%E0%A6%BC%E0%A7%87%E0%A6%A1%20%E0%A6%B0%E0%A6%BF%E0%A6%AE%E0%A7%8B%E0%A6%9F-v1.4.5-297342?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk)
+[![Android TV APK v5.2.0](https://img.shields.io/badge/Android%20TV%20APK-v5.2.0-08665B?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk)
 ![ভাষা 15](https://img.shields.io/badge/%E0%A6%AD%E0%A6%BE%E0%A6%B7%E0%A6%BE-15-465880?style=for-the-badge)
 ![স্থানীয় নিয়ন্ত্রণ 100%](https://img.shields.io/badge/%E0%A6%B8%E0%A7%8D%E0%A6%A5%E0%A6%BE%E0%A6%A8%E0%A7%80%E0%A6%AF%E0%A6%BC%20%E0%A6%A8%E0%A6%BF%E0%A6%AF%E0%A6%BC%E0%A6%A8%E0%A7%8D%E0%A6%A4%E0%A7%8D%E0%A6%B0%E0%A6%A3-100%25-08665B?style=for-the-badge)
 [![লাইসেন্স MIT](https://img.shields.io/badge/%E0%A6%B2%E0%A6%BE%E0%A6%87%E0%A6%B8%E0%A7%87%E0%A6%A8%E0%A7%8D%E0%A6%B8-MIT-775511?style=for-the-badge)](../../LICENSE)
@@ -37,6 +38,7 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 
 | পদ্ধতি | যা লাগবে | যা করতে পারবেন |
 |---|---|---|
+| **Android TV / Google TV / Fire TV** | [APK v5.2.0](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk) · রুটের প্রয়োজন নেই | D-Pad · Leanback · OTA (SHA-256) |
 | **সরাসরি ডেমো / অফলাইন ডেস্কটপ PWA** | স্মার্ট টিভি, কম্পিউটার বা ট্যাবলেটে আধুনিক ব্রাউজার। রুট লাগবে না। | ৬০৪ পৃষ্ঠার মুসহাফ, হিফজের জন্য লেখা আড়াল, তাফসির ও অনুবাদ, ১৫টি ভাষা, ২৬৩টি শহরের সময়সূচি, ১০টি বইয়ের ৮৫১টি কার্ড, মসজিদের বোর্ড, জিকির ও কুরআন রেডিও। |
 | **নেটিভ ডেস্কটপ অ্যাপ** | Windows / macOS / Linux ([Tauri v2](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)) | হালকা এই অ্যাপটি সিস্টেম ট্রেতে থাকে, পেছনে আজান বাজায় এবং নামাজের সময় সিস্টেমের মাধ্যমে বিজ্ঞপ্তি পাঠায়। কম্পিউটার চালু হলেই অ্যাপটি চালু হতে পারে। `F11` চাপলে পূর্ণ পর্দায় অ্যাম্বিয়েন্ট মোড চালু হয়। মিনিমাইজ করলে GPU প্রায় ব্যবহারই হয় না। |
 | **নতুন ট্যাবের এক্সটেনশন** | Chrome / Edge / Firefox (`islamic-tv-extension-*.zip`, Manifest V3, গোপনীয়তায় হস্তক্ষেপ করে এমন অনুমতি লাগে না) | প্রতিটি নতুন ট্যাবে নামাজের সময় ও পড়ার উপকরণ সাজানো থাকে। ছোট সার্চ বারে পছন্দের সার্চ ইঞ্জিন বেছে নিতে পারেন (`/` · Google / DuckDuckGo / Bing / Startpage)। |
@@ -44,7 +46,13 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 | **রুট করা LG webOS** | সামঞ্জস্যপূর্ণ ফার্মওয়্যার, Homebrew Channel, SSH ও Glasshouse। | উপরের সব সুবিধার সঙ্গে নতুন হোম স্ক্রিন, HDMI, সরাসরি টিভি সম্প্রচার ও YouTube চলাকালেও আজান, ব্যাকলাইট কমানো, প্যানেল বন্ধ রাখা, ইন্টারনেট ছাড়া স্যাটেলাইট টিভি, বোতামের কাজ বদলানো ও অফলাইন সংরক্ষণ। |
 | **অ্যান্ড্রয়েড রিমোট v1.4.5** | অ্যান্ড্রয়েড ৮.০ বা পরবর্তী সংস্করণ আর একই নেটওয়ার্কে সহায়ক সেবা চালু থাকা টিভি। ইনফ্রারেড লাগে না। | QR কোডে সংযোগ দিন, শব্দ ও প্লেব্যাক নিয়ন্ত্রণ করুন, স্ট্যান্ডবাই থেকে টিভি চালু করুন, পছন্দের বিষয়বস্তু সাজান ও একাধিক টিভি সিঙ্ক করুন। |
 
-## v5.1.2 সংস্করণের সুবিধা
+## v5.2.0 সংস্করণের সুবিধা
+
+- **Android TV, Google TV ও Fire TV।** রুট না করেই [`Islamic-TV-AndroidTV.apk`](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk) ইনস্টল করুন। Leanback ব্যানার থেকে অ্যাপ খুলে রিমোটের দিকনির্দেশক বোতাম (D-Pad) দিয়ে চালান। ৮৫১টি কার্ড ও নামাজের সময় গণনা অফলাইনে পাওয়া যায়। অ্যাপের OTA আপডেটার APK ফাইলের SHA-256 হ্যাশ যাচাই করে।
+- **সব প্ল্যাটফর্মে আপডেট।** প্রথমবার ইনস্টল করার পর Mobile Studio-তে একবার ট্যাপ করে LG টিভির Glasshouse হোম স্ক্রিন, সহায়ক সেবা ও রিমোটের APK পাওয়া গেলে সেটিও আপডেট করুন। কম্পিউটার বা SSH লাগে না। টিভি SHA-256 যাচাই করে এবং সেবা পুনরায় চালু না হলে নিজে থেকেই আগের সংস্করণ ফিরিয়ে আনে। Android Remote স্থানীয় নেটওয়ার্কে আপডেট হয়। ডেস্কটপ ও ওয়েবে নতুন সংস্করণের খবর পাওয়া যায়। Service Worker মোবাইল PWA স্বয়ংক্রিয়ভাবে আপডেট করে।
+- **[Home Assistant](../HOME_ASSISTANT.md) ও স্মার্ট হোম।** LG-এর সহায়ক সেবায় অতিরিক্ত লাইব্রেরি ছাড়াই MQTT 3.1.1 দিয়ে স্বয়ংক্রিয় শনাক্তকরণ চলে। আজান, রাতে আলো কমানো বা পর্দা বন্ধের সময় অটোমেশন চালাতে HTTP/HTTPS ওয়েবহুক ব্যবহার করুন।
+- **অফলাইন মোবাইল PWA।** iOS বা Android-এ [ডেমো](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=bn) খুলে **হোম স্ক্রিনে যোগ করুন** বেছে নিন। ফোনের জন্য উল্লম্ব বিন্যাস রয়েছে। ক্যাশে সংরক্ষণ শেষ হলে ১০টি বইয়ের ৮৫১টি কার্ড ও নামাজের সময় গণনা অফলাইনে পাওয়া যায়।
+- **প্রকাশনার উপকরণ।** Chrome, Edge ও Firefox-এর নতুন ট্যাবের এক্সটেনশন কোনো অনুমতি চায় না (`permissions: []`)। [প্রকাশনার যাচাইতালিকা](../stores/PUBLISHING_CHECKLIST.md), [গোপনীয়তা নীতি](../stores/PRIVACY_POLICY.md) এবং [WinGet](../stores/winget/README.md), [Homebrew](../stores/homebrew/README.md), [webOS Homebrew](../stores/webosbrew/README.md), [Obtainium](../stores/obtainium/README.md) ও [IzzyOnDroid](../stores/izzyondroid/README.md)-এর জন্য ম্যানিফেস্ট ও বিতরণ নির্দেশিকা দেখুন।
 
 ### দূর থেকে স্বচ্ছন্দে পড়ুন
 
@@ -93,6 +101,6 @@ python tools/setup.py
 
 ## গোপনীয়তা ও কৃতজ্ঞতা
 
-নিয়ন্ত্রণ, সেটিংস, PIN ও সিঙ্ক বাড়ির নেটওয়ার্কেই থাকে। ক্লাউড অ্যাকাউন্ট লাগে না। অনলাইন ডেমো, আবহাওয়া, অনলাইন সম্প্রচার ও প্রথম ডাউনলোডে ইন্টারনেট লাগে। এই স্বাধীন প্রকল্পের সঙ্গে LG Electronics-এর কোনো সংশ্লিষ্টতা নেই। আগে সামঞ্জস্য যাচাই করুন। রুট ও হোম স্ক্রিন বদলানোর দায়িত্ব আপনার।
+নিয়ন্ত্রণ, সেটিংস, PIN ও সিঙ্ক বাড়ির নেটওয়ার্কেই থাকে। ক্লাউড অ্যাকাউন্ট লাগে না। অনলাইন ডেমো, আবহাওয়া, অনলাইন সম্প্রচার, আপডেট পরীক্ষা ও ডাউনলোডে ইন্টারনেট লাগে। এই স্বাধীন প্রকল্পের সঙ্গে LG Electronics-এর কোনো সংশ্লিষ্টতা নেই। আগে সামঞ্জস্য যাচাই করুন। রুট ও হোম স্ক্রিন বদলানোর দায়িত্ব আপনার।
 
 [সিস্টেমের গঠন](../../ARCHITECTURE.md) · [উৎস ও কৃতজ্ঞতা](../../LICENSES.md) · [MIT লাইসেন্স](../../LICENSE)

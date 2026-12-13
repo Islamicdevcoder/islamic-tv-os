@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Build the Non-Rooted Standalone Edition of Islamic TV OS v5.1.2.
+Build the Non-Rooted Standalone Edition of Islamic TV OS.
 
 Produces `dist/standalone/` containing:
   1. Ready-to-host Static Web / PWA app (works on GitHub Pages, Cloudflare Pages,
@@ -21,7 +21,7 @@ import shutil
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 APP_DIR = os.path.join(ROOT, "app")
 OUT_DIR = os.path.join(ROOT, "dist", "standalone")
-VERSION = "5.1.2"
+VERSION = "5.2.0"
 TITLE = f"Islamic TV OS v{VERSION}"
 DESCRIPTION = (
     "15 Global Languages · 263 Global Cities · 10-Book 851-Entry Library · "
@@ -86,69 +86,96 @@ def build():
         "background_color": "#0A1424",
         "theme_color": "#0A1424",
         "icons": icons,
+        "categories": ["lifestyle", "books", "education"],
+        "shortcuts": [
+            {"name": "Mushaf", "url": "./?demo=1#mushaf"},
+            {"name": "Reading Mode", "url": "./?demo=1"},
+            {"name": "Audio & Adhkar", "url": "./?demo=1#audio"},
+        ],
     }
     with open(os.path.join(OUT_DIR, "manifest.webmanifest"), "w", encoding="utf-8") as f:
         json.dump(manifest, f, ensure_ascii=False, indent=2)
 
-    # 3b. Lightweight Offline-First Service Worker (Network-First + non-zero-byte guard)
-    sw_js = f"""const CACHE = 'islamic-tv-pwa-v{VERSION}';
-const CORE = [
-  './',
-  './index.html',
-  './manifest.webmanifest',
-  './js/preboot.js',
-  './js/app.js',
-  './js/desktop-modes.js',
-  './js/mobile-ux.js',
-  './css/theme.css',
-  './css/home.css',
-  './css/desktop-modes.css',
-  './css/mobile-home.css',
-  './css/mobile-rooms.css',
-  './css/mobile-modals.css'
-];
-self.addEventListener('install', (e) => {{
-  e.waitUntil(
-    caches.open(CACHE).then((c) => Promise.all(
-      CORE.map((u) => fetch(u, {{ cache: 'no-store' }}).then((r) => {{
-        if (!r || !r.ok) return;
-        const cl = r.headers.get('content-length');
-        if (cl === '0') return;
-        return r.clone().blob().then((b) => {{ if (b.size > 0) return c.put(u, r); }});
-      }}).catch(() => {{}}))
-    )).catch(() => {{}})
-  );
-  self.skipWaiting();
-}});
-self.addEventListener('activate', (e) => {{
-  e.waitUntil(
-    caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith('islamic-tv-pwa-') && k !== CACHE).map((k) => caches.delete(k))))
-  );
-  self.clients.claim();
-}});
-self.addEventListener('fetch', (e) => {{
-  const req = e.request;
-  if (req.method !== 'GET') return;
-  const url = new URL(req.url);
+    # 3b. Precache the complete shell, including js/pwa-install.js and
+    # css/mobile-pwa.css. The first visit is not yet controlled by the worker.
+    out = Path(OUT_DIR)
+    core = ["./", "./index.html", "./manifest.webmanifest"]
+    for pattern in ("js/*.js", "css/*.css", "assets/library/**/*.json",
+                    "assets/fonts/*.woff2", "assets/img/**/*.webp", "assets/img/*.png"):
+        core.extend("./" + path.relative_to(out).as_posix() for path in sorted(out.glob(pattern)))
+    sw_js = (
+        f"const CACHE = 'islamic-tv-pwa-v{VERSION}';\n"
+        f"const CORE = {json.dumps(core, indent=2)};\n"
+    ) + """
+const assets = new Set(CORE.map(path => new URL(path, self.location.href).href));
+
+async function checkedFetch(request) {
+  const response = await fetch(request);
+  if (!response.ok || response.type !== 'basic' || response.status === 206 ||
+      response.headers.get('content-length') === '0' || !(await response.clone().blob()).size) {
+    throw new Error('Incomplete offline asset');
+  }
+  return response;
+}
+
+self.addEventListener('install', event => {
+  // Retain the previous worker if the new shell or library is incomplete.
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE);
+    await Promise.all(CORE.map(async path => {
+      const request = new Request(new URL(path, self.location.href), { cache: 'no-store' });
+      try {
+        await cache.put(path, await checkedFetch(request));
+      } catch (error) {
+        // A missing decorative image should not block offline prayer times.
+        if (!path.endsWith('.webp')) throw error;
+      }
+    }));
+    await self.skipWaiting();
+  })());
+});
+
+self.addEventListener('activate', event => {
+  event.waitUntil((async () => {
+    const keys = await caches.keys();
+    await Promise.all(keys.filter(k => k.startsWith('islamic-tv-pwa-') && k !== CACHE).map(k => caches.delete(k)));
+    await self.clients.claim();
+  })());
+});
+
+// The page must use the active version, even during a rolling update.
+self.addEventListener('message', event => {
+  if (event.data !== 'itv:offline-assets' || !event.ports[0]) return;
+  const files = CORE.filter(path => path.startsWith('./assets/library/') || path.startsWith('./assets/fonts/'));
+  event.ports[0].postMessage({ name: CACHE, files });
+});
+
+self.addEventListener('fetch', event => {
+  const request = event.request;
+  if (request.method !== 'GET' || request.headers.has('range')) return;
+  const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
-  const matchOpts = {{ ignoreSearch: url.pathname.endsWith('/') || url.pathname.endsWith('/index.html') }};
-  e.respondWith(
-    fetch(req).then((res) => {{
-      if (res && res.ok && res.type === 'basic') {{
-        const cl = res.headers.get('content-length');
-        if (cl !== '0') {{
-          const copy = res.clone();
-          res.clone().blob().then((b) => {{
-            if (b.size > 0) caches.open(CACHE).then((c) => c.put(req, copy)).catch(() => {{}});
-          }}).catch(() => {{}});
-        }}
-      }}
-      return res;
-    }}).catch(() => caches.match(req, matchOpts))
-  );
-}});
+  // Canonical keys allow offline demo links without storing query parameters
+  // or caching unrelated same-origin requests (e.g. private companion APIs).
+  url.search = '';
+  url.hash = '';
+  if (!assets.has(url.href)) return;
+  event.respondWith((async () => {
+    let response;
+    try {
+      response = await checkedFetch(request);
+    } catch (error) {
+      const cached = await caches.match(url.href, { cacheName: CACHE });
+      if (cached) return cached;
+      throw error;
+    }
+    // A quota error must not prevent use of a successful network response.
+    try { await (await caches.open(CACHE)).put(url.href, response.clone()); } catch (_) {}
+    return response;
+  })());
+});
 """
-    (Path(OUT_DIR) / "sw.js").write_text(sw_js, encoding="utf-8")
+    (out / "sw.js").write_text(sw_js, encoding="utf-8")
 
     # 4. Add only missing metadata to the standalone copy.
     idx_path = Path(OUT_DIR) / "index.html"
@@ -157,6 +184,10 @@ self.addEventListener('fetch', (e) => {{
         raise ValueError("Missing </head> in standalone index.html")
     tags = {
         'rel="manifest"': '<link rel="manifest" href="manifest.webmanifest">',
+        'name="apple-mobile-web-app-capable"': '<meta name="apple-mobile-web-app-capable" content="yes">',
+        'name="apple-mobile-web-app-status-bar-style"': '<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">',
+        'name="apple-mobile-web-app-title"': '<meta name="apple-mobile-web-app-title" content="Islamic TV">',
+        'rel="apple-touch-icon"': '<link rel="apple-touch-icon" href="assets/img/app-icon-192.png">',
         'property="og:title"': f'<meta property="og:title" content="{escape(TITLE)}">',
         'property="og:description"': f'<meta property="og:description" content="{escape(DESCRIPTION)}">',
         'name="description"': f'<meta name="description" content="{escape(DESCRIPTION)}">',

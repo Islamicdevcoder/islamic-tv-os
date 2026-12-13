@@ -2736,6 +2736,8 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
         srow('power', 'leaf', 'توفير الطاقة', 'الإضاءة الليلية والاستيقاظ للصلاة', bl === 'auto' ? 'ذكي' : toAr(bl) + '٪') +
       '</div><div class="group-t">الجهاز والتحديثات</div><div class="group">' +
         otaRow +
+        srow('tvota', 'download', 'تحديث نظام التلفاز (OTA)', 'تحديث ذاتي موثّق بـ SHA-256 بدون كمبيوتر', remote.tvVersion ? 'v' + remote.tvVersion : 'فحص') +
+        srow('smarthome', 'sparkles', 'المنزل الذكي (Home Assistant)', 'ربط MQTT التلقائي والـ Webhooks مع الإضاءة', '') +
         srow('health', 'pulse', 'صحة التلفاز والمحتوى المحفوظ', 'الذاكرة والتخزين والمصحف والتفسير', h.mushafPages != null ? toAr(h.mushafPages) + '/٦٠٤' : '') +
         srow('pin', 'lock', 'رمز الاقتران', 'رمز من ٤ أرقام يظهر في إعدادات التلفاز', pinOf(activeTv()) ? 'محفوظ' : 'غير محفوظ') +
         srow('share', 'share', 'مشاركة الأجهزة', 'اربط هاتفًا آخر بكل أجهزتك برابط واحد', '') +
@@ -2931,6 +2933,8 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
     health:  { t: 'صحة التلفاز', p: 'الأداء والمحتوى المحفوظ والنسخ الاحتياطي', build: buildHealth, update: renderHealth },
     pin:     { t: 'رمز الاقتران', p: 'أدخل الأرقام الأربعة الظاهرة على شاشة التلفاز', build: buildPin, update: renderPin },
     share:   { t: 'مشاركة الأجهزة', p: 'رابط واحد يربط هاتفًا آخر بكل أجهزتك', build: buildShare, update: renderShare },
+    tvota:   { t: 'تحديث نظام التلفاز (OTA)', p: 'تحقق وتحديث ذاتي موثّق بـ SHA-256 مباشرة على التلفاز', build: buildTvOta, update: renderTvOta },
+    smarthome: { t: 'المنزل الذكي (Home Assistant)', p: 'MQTT Auto-Discovery وWebhooks للأذان والوضع الليلي', build: buildSmartHome, update: renderSmartHome },
     reading: { t: 'القراءة والآيات', p: 'البطاقة الحالية على التلفاز', build: buildReading, update: renderReading },
     mushaf:  { t: 'المصحف الشريف', p: 'تحكّم كامل بمصحف التلفاز', build: buildMushaf, update: renderMushaf },
     adhkar:  { t: 'الأذكار والأدعية', p: 'افتح القسم على شاشة التلفاز بلمسة', build: buildAdhkar, update: renderAdhkarSheet },
@@ -3747,6 +3751,175 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
       '<div class="note"><svg class="ic"><use href="#i-lock"/></svg><span>الرابط يحتوي رموز الاقتران؛ شاركه مع أفراد البيت فقط.</span></div>';
   }
   function renderShare() { $('share-link').value = shareLink(); }
+
+  /* ── tv self-ota ── */
+  let tvOtaData = null;
+  function buildTvOta() {
+    return '<div id="tvota-box" class="list"></div>' +
+      '<div class="inline-actions" style="margin-top:14px">' +
+        '<button type="button" class="btn btn-soft" id="btn-tvota-check">' + ic('refresh', 's') + 'فحص الآن</button>' +
+        '<button type="button" class="btn btn-gold" id="btn-tvota-install" style="display:none">' + ic('download', 's') + 'تحديث التلفاز الآن</button>' +
+      '</div>' +
+      '<p id="tvota-msg" style="color:var(--muted);font-size:13px;line-height:1.8;margin:12px 2px 0"></p>';
+  }
+  function paintTvOta(d) {
+    const box = $('tvota-box'), inst = $('btn-tvota-install'), msg = $('tvota-msg');
+    if (!box) return;
+    if (!d) {
+      setHTML(box, '<div class="row"><span class="ic-tile">' + ic('download') + '</span><span class="row-t"><b>جارٍ الفحص…</b><small>الاتصال بـ GitHub Releases عبر التلفاز</small></span></div>');
+      if (inst) inst.style.display = 'none';
+      return;
+    }
+    const cur = d.currentVersion || remote.tvVersion || '5.2.0';
+    const latest = d.latestVersion || cur;
+    const avail = !!d.updateAvailable;
+    setHTML(box,
+      '<div class="row"><span class="ic-tile">' + ic('tv') + '</span><span class="row-t"><b>الإصدار المثبّت على التلفاز</b><small>GitHub Releases · SHA-256 Verified</small></span><span class="val ltr">v' + esc(cur) + '</span></div>' +
+      '<div class="row' + (avail ? ' on' : '') + '"><span class="ic-tile">' + ic(avail ? 'download' : 'check') + '</span><span class="row-t"><b>' + (avail ? ('تحديث متاح v' + esc(latest)) : 'التلفاز على أحدث إصدار') + '</b><small>' + esc(d.tag || ('v' + latest)) + '</small></span><span class="val ltr" style="' + (avail ? 'color:var(--gold2);font-weight:700' : '') + '">v' + esc(latest) + '</span></div>');
+    if (inst) {
+      inst.style.display = (avail && d.hasTvZip && d.hasChecksums) ? '' : 'none';
+      inst.disabled = false;
+    }
+    if (msg) msg.textContent = avail ? 'عند الضغط على «تحديث التلفاز الآن» سيقوم التلفاز بتحميل الحزمة والتحقق من بصمة SHA-256 ثم التحديث وإعادة التشغيل تلقائياً.' : 'لا توجد تحديثات أحدث حالياً.';
+  }
+  async function checkTvOta(force) {
+    paintTvOta(null);
+    try {
+      const r = await api('/api/system/ota/check' + (force ? '?force=1' : ''), 'GET', null, activeTv(), 15000);
+      tvOtaData = r;
+      paintTvOta(r);
+    } catch (e) {
+      const msg = $('tvota-msg');
+      if (msg) msg.textContent = 'تعذّر التحقق من التحديث: ' + (e && e.message ? e.message : 'تحقق من اتصال الإنترنت على التلفاز');
+    }
+  }
+  function renderTvOta() {
+    const chk = $('btn-tvota-check'), inst = $('btn-tvota-install');
+    if (chk && !chk._bound) {
+      chk._bound = true;
+      chk.addEventListener('click', () => checkTvOta(true));
+    }
+    if (inst && !inst._bound) {
+      inst._bound = true;
+      inst.addEventListener('click', async () => {
+        inst.disabled = true;
+        const msg = $('tvota-msg');
+        if (msg) msg.textContent = 'جارٍ التحميل والتحقق من SHA-256 وتحديث التلفاز… قد يستغرق دقيقة.';
+        try {
+          const r = await api('/api/system/ota/install', 'POST', {}, activeTv(), 120000);
+          toast('تم تحديث التلفاز إلى ' + (r.updatedTo || '') + ' — جارٍ إعادة التشغيل ✓');
+          if (msg) msg.textContent = 'تم التحديث بنجاح إلى ' + (r.updatedTo || '') + '، وسيعيد التلفاز تشغيل الخدمة خلال ثوانٍ.';
+        } catch (e) {
+          inst.disabled = false;
+          toast('فشل التحديث: ' + (e && e.message ? e.message : ''), true);
+          if (msg) msg.textContent = 'فشل التحديث: ' + (e && e.message ? e.message : '');
+        }
+      });
+    }
+    checkTvOta(false);
+  }
+
+  /* ── smart home (home assistant mqtt & webhook) ── */
+  function buildSmartHome() {
+    return '<div id="sh-status" class="note" style="margin-bottom:12px"><span>جارٍ تحميل حالة المنزل الذكي…</span></div>' +
+      '<div class="group-t" style="margin-top:0">MQTT (Home Assistant Auto-Discovery)</div>' +
+      '<div class="list">' +
+        '<label class="row"><span class="row-t"><b>تفعيل MQTT</b><small>ينشر مواقيت الصلاة والأذان والوضع الليلي تلقائياً</small></span><input type="checkbox" id="sh-mqtt-en"></label>' +
+      '</div>' +
+      '<input class="field ltr" id="sh-mqtt-host" placeholder="Broker Host (e.g. 192.168.1.50)" style="margin-top:8px;text-align:left">' +
+      '<div class="inline-actions" style="margin-top:8px">' +
+        '<input class="field ltr" id="sh-mqtt-port" type="number" placeholder="1883" style="text-align:left">' +
+        '<input class="field ltr" id="sh-mqtt-topic" placeholder="islamic_tv" style="text-align:left">' +
+      '</div>' +
+      '<div class="inline-actions" style="margin-top:8px">' +
+        '<input class="field ltr" id="sh-mqtt-user" placeholder="Username (optional)" style="text-align:left">' +
+        '<input class="field ltr" id="sh-mqtt-pass" type="password" placeholder="Password (optional)" style="text-align:left">' +
+      '</div>' +
+      '<div class="group-t">Webhook (HTTP/HTTPS)</div>' +
+      '<div class="list">' +
+        '<label class="row"><span class="row-t"><b>تفعيل Webhook</b><small>إرسال إشعار JSON فوري عند الأذان وتغيير الوضع الليلي</small></span><input type="checkbox" id="sh-wh-en"></label>' +
+      '</div>' +
+      '<input class="field ltr" id="sh-wh-url" placeholder="https://homeassistant.local:8123/api/webhook/..." style="margin-top:8px;text-align:left">' +
+      '<input class="field ltr" id="sh-wh-tok" type="password" placeholder="Bearer Token (optional)" style="margin-top:8px;text-align:left">' +
+      '<div class="inline-actions" style="margin-top:14px">' +
+        '<button type="button" class="btn btn-gold" id="btn-sh-save">' + ic('check', 's') + 'حفظ الإعدادات</button>' +
+      '</div>' +
+      '<div class="inline-actions" style="margin-top:8px">' +
+        '<button type="button" class="btn btn-soft" id="btn-sh-test-mqtt">اختبار MQTT</button>' +
+        '<button type="button" class="btn btn-soft" id="btn-sh-test-wh">اختبار Webhook</button>' +
+      '</div>';
+  }
+  async function loadSmartHome() {
+    try {
+      const r = await api('/api/smarthome', 'GET', null, activeTv(), 8000);
+      const c = (r && r.config) || {}, st = (r && r.status) || {};
+      $('sh-mqtt-en').checked = !!c.enabled;
+      $('sh-mqtt-host').value = c.host || '';
+      $('sh-mqtt-port').value = c.port || 1883;
+      $('sh-mqtt-topic').value = c.baseTopic || 'islamic_tv';
+      $('sh-mqtt-user').value = c.username || '';
+      $('sh-mqtt-pass').value = '';
+      $('sh-mqtt-pass').placeholder = c.hasPassword ? '•••••••• (محفوظ — اتركه فارغاً للإبقاء)' : 'Password (optional)';
+      $('sh-wh-en').checked = !!c.webhookEnabled;
+      $('sh-wh-url').value = '';
+      $('sh-wh-url').placeholder = c.hasWebhookUrl ? 'URL محفوظ (أدخل رابطاً جديداً للاستبدال)' : 'https://homeassistant.local:8123/api/webhook/...';
+      $('sh-wh-tok').value = '';
+      $('sh-wh-tok').placeholder = c.hasWebhookToken ? '•••••••• (محفوظ — اتركه فارغاً للإبقاء)' : 'Bearer Token (optional)';
+      const parts = [];
+      parts.push('MQTT: ' + (st.mqttEnabled ? (st.mqttConnected ? 'متصل ✓' : ('غير متصل' + (st.lastMqttError ? ' (' + st.lastMqttError + ')' : ''))) : 'متوقف'));
+      parts.push('Webhook: ' + (st.webhookEnabled ? (st.lastWebhookStatus ? ('آخر رد ' + st.lastWebhookStatus) : 'مفعّل') : 'متوقف'));
+      setHTML($('sh-status'), '<span>' + esc(parts.join(' · ')) + '</span>');
+    } catch (e) {
+      setHTML($('sh-status'), '<span>تعذّر تحميل إعدادات المنزل الذكي</span>');
+    }
+  }
+  function renderSmartHome() {
+    const saveBtn = $('btn-sh-save'), tMqtt = $('btn-sh-test-mqtt'), tWh = $('btn-sh-test-wh');
+    if (saveBtn && !saveBtn._bound) {
+      saveBtn._bound = true;
+      saveBtn.addEventListener('click', async () => {
+        const patch = {
+          enabled: $('sh-mqtt-en').checked,
+          host: $('sh-mqtt-host').value.trim(),
+          port: Number($('sh-mqtt-port').value) || 1883,
+          baseTopic: $('sh-mqtt-topic').value.trim() || 'islamic_tv',
+          username: $('sh-mqtt-user').value.trim(),
+          webhookEnabled: $('sh-wh-en').checked
+        };
+        if ($('sh-mqtt-pass').value) patch.password = $('sh-mqtt-pass').value;
+        if ($('sh-wh-url').value.trim()) patch.webhookUrl = $('sh-wh-url').value.trim();
+        if ($('sh-wh-tok').value) patch.webhookToken = $('sh-wh-tok').value;
+        try {
+          await api('/api/smarthome', 'POST', patch, activeTv(), 10000);
+          toast('تم حفظ إعدادات المنزل الذكي ✓');
+          loadSmartHome();
+        } catch (e) {
+          toast('تعذّر الحفظ: ' + (e && e.message ? e.message : ''), true);
+        }
+      });
+    }
+    if (tMqtt && !tMqtt._bound) {
+      tMqtt._bound = true;
+      tMqtt.addEventListener('click', async () => {
+        try {
+          const r = await api('/api/smarthome/test-mqtt', 'POST', {}, activeTv(), 10000);
+          toast(r && r.ok ? 'اتصال MQTT ناجح ✓' : ('فشل MQTT: ' + ((r && r.error) || '')), !(r && r.ok));
+          loadSmartHome();
+        } catch (e) { toast('فشل اختبار MQTT: ' + (e && e.message ? e.message : ''), true); }
+      });
+    }
+    if (tWh && !tWh._bound) {
+      tWh._bound = true;
+      tWh.addEventListener('click', async () => {
+        try {
+          const r = await api('/api/smarthome/test-webhook', 'POST', {}, activeTv(), 10000);
+          toast(r && r.ok ? ('نجح Webhook (HTTP ' + (r.status || 200) + ') ✓') : ('فشل Webhook: ' + ((r && r.error) || '')), !(r && r.ok));
+          loadSmartHome();
+        } catch (e) { toast('فشل اختبار Webhook: ' + (e && e.message ? e.message : ''), true); }
+      });
+    }
+    loadSmartHome();
+  }
 
   /* ── pin ── */
   function buildPin() {

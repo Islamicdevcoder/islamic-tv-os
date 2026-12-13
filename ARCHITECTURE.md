@@ -1,10 +1,10 @@
-# Islamic TV OS (`v5.1.2`) — System Architecture & Technical Reference
+# Islamic TV OS v5.2.0 — System architecture
 
-A 100% local, zero-cloud Islamic operating layer built for rooted **LG webOS Smart TVs** (webOS 6–25, 1920×1080 logical 16:9 viewport, D-Pad + Magic Remote + Color Keys), plus cross-platform **Windows/macOS/Linux Desktop App** (`desktop-app/`), **Chrome/Edge/Firefox New Tab Extension** (`tools/build_extension.py`), **Live Desktop Wallpaper** (`tools/build_wallpaper.py`), and an offline **Standalone PWA** (`tools/build_standalone.py`) with edge-to-edge ultrawide support.
+The shared frontend runs on rooted LG webOS TVs, in a standalone Android TV APK, on desktop and in browsers. Prayer calculations and the 10-book library run locally. LG hardware controls and phone pairing use a LAN companion. Release checks, online media and weather use external services. Smart home integrations are optional.
 
 ---
 
-## 1. High-Level Topology
+## 1. LG webOS and Android Remote
 
 ```
 ┌─────────────────────────────────────────────────────────────────────────┐
@@ -47,7 +47,7 @@ A 100% local, zero-cloud Islamic operating layer built for rooted **LG webOS Sma
 ## 2. TV Launcher (`app/`)
 
 ### Script Load Order (`app/index.html`)
-Glasshouse injects `/assets/home-kit.js` (`window.Glasshouse`) first in `<head>`. Application scripts then load in order:
+Glasshouse supplies `/assets/home-kit.js` (`window.Glasshouse`) on LG. The theme preloader `js/preboot.js` runs in `<head>` before the deferred application scripts.
 1. `js/adhan.js` — Offline astronomical prayer calculation library (`window.adhan`).
 2. `js/prayer.js` — **263 global cities**, **13 calculation methods**, region grouping, custom GPS coordinates, Hijri calendar & offset (`window.Prayer`).
 3. `js/i18n.js` — **15 global languages** (RTL + LTR, 219 keys each) with instant DOM binding (`window.IslamicI18n`).
@@ -59,7 +59,9 @@ Glasshouse injects `/assets/home-kit.js` (`window.Glasshouse`) first in `<head>`
 9. `js/audio-engine.js` — Synchronized audio controller delegating playback to the TV's `pulse-pcm` companion engine (with browser fallback for Standalone mode).
 10. `js/mushaf-engine.js` — 604-page 2-page spread renderer, SVG verse highlight polygons, repeat modes (`×3`, `∞`, `Page`), **Hifz Masking** (`mHifzHide`), **Tafsir + Multi-Language Translation** tabs, and Khatmah tracker.
 11. `js/app.js` — Room router, D-Pad spatial focus manager, modal stack, settings persistence, Child Safe PIN guard, Full-Screen Reading Mode (with live GPU-composited countdown bar), Single-Dhikr Focus Ring, Masjid Board, Post-Adhan Dua, Cross-Room Prayer Banner, and fluid 16:9 / ultrawide canvas scaling.
-12. `js/preboot.js` & `js/desktop-modes.js` — CSP-compliant (zero inline script) theme preloader + desktop/browser surface layer powering New Tab search (`?newtab=1`), Live Desktop Wallpaper (`?wallpaper=1` with `livelyPropertyListener` & `wallpaperPropertyListener`), Tauri v2 Desktop bridge (`?desktop=1`), offline PWA Service Worker registration (`sw.js`), and pointer-friendly PC hints.
+12. `js/desktop-modes.js` — Desktop and browser integration for New Tab search (`?newtab=1`), Live Desktop Wallpaper (`?wallpaper=1` with `livelyPropertyListener` & `wallpaperPropertyListener`), Tauri v2 Desktop bridge (`?desktop=1`), offline PWA Service Worker registration (`sw.js`), and pointer-friendly PC hints.
+13. `js/mobile-ux.js` and [`app/js/pwa-install.js`](app/js/pwa-install.js) — Phone controls, Android installation prompts, iOS Safari **Add to Home Screen** instructions and offline library checks. [`mobile-pwa.css`](app/css/mobile-pwa.css) provides the portrait layout.
+14. [`app/js/ota-check.js`](app/js/ota-check.js) — Desktop and web release notifications. It skips LG, new tabs, extensions and wallpaper. The native TV APK omits this script.
 
 ### Rooms & Overlays
 - **5 Rooms:** `home` · `mushaf` · `youtube` (Scholars) · `audio` (Quran Radios, Full-Surah Recitations & Adhkar) · `channels` (Zero-Internet Satellite TV & Apps).
@@ -82,7 +84,24 @@ Runs as a single lightweight Node.js daemon installed by `tools/deploy.py` to `/
 - **Hardware Display & Power Controller (`DisplayCtrl` & `PowerSaverCtrl`):** Manages real LG LED backlight dimming (`Active → Night Dim → Panel Off`) with a crash-safe brightness restoration journal, prevents stock LG screensavers on Home, and supports **Wake-on-Prayer**.
 - **Hardware Remote Key Watcher (`watchRemoteKeys`):** Watches `/var/log/messages` (`NL_BUTTON_CLICK`) for `KEY_APPS` (cycles the 3-state hardware power mode) and `KEY_ALEXAVOICE` (returns to Islamic TV Home from any app or cycles rooms). Works alongside **Glasshouse Remote Keys** (`/var/lib/tvweb/remotekeys.json`) which remaps branded buttons (`Netflix`, `Prime Video`, `Disney+`, `Shahid`, etc.).
 - **Offline Storage Manager:** Disk-space-aware downloader with safe atomic writes for all 604 Mushaf pages and all 6,236 ayahs of Al-Tafsir al-Muyassar.
-- **50 Local HTTP/SSE Endpoints:** Covers `/api/health`, `/api/audio/*`, `/api/adhan/*`, `/api/display/*`, `/api/power/*`, `/api/sleep/*`, `/api/mushaf/*`, `/api/offline/tafsir/*`, `/api/custom/*` (up to 500 custom items + YouTube handle resolver + live satellite channel tuner list), `/api/remote/*`, `/api/fleet/*` (Multi-TV Sync + Wake-on-LAN), `/api/weather`, `/api/youtube/*`, `/api/mobile/*` (LAN APK OTA), and `/customize` (Mobile Web UI + PWA manifest + assets).
+- **Local HTTP/SSE endpoints:** Covers `/api/health`, `/api/audio/*`, `/api/adhan/*`, `/api/display/*`, `/api/power/*`, `/api/sleep/*`, `/api/mushaf/*`, `/api/offline/tafsir/*`, `/api/custom/*` (open, customizable lists of scholars, channels and radios, YouTube handle resolution and tuner lookup), `/api/remote/*`, `/api/fleet/*` (Multi-TV Sync + Wake-on-LAN), `/api/weather`, `/api/youtube/*`, `/api/mobile/*` (LAN APK OTA), and `/customize` (Mobile Web UI + PWA manifest + assets).
+
+### Smart home and TV updates
+
+[`server/smarthome.js`](server/smarthome.js) uses Node built-ins for MQTT 3.1.1 auto-discovery and HTTP/HTTPS webhooks. It publishes TV state and can trigger automations on Adhan, Night Dim and Screen Off. See [Home Assistant setup](docs/HOME_ASSISTANT.md) for broker permissions, topics and webhook examples.
+
+Mobile Studio calls [`server/ota.js`](server/ota.js) through the companion. After initial deployment, the TV downloads and verifies `islamic-tv.zip` and the optional `Islamic-TV-Remote.apk` against `SHA256SUMS.txt`. It stages the files, backs up the companion, replaces the local files and uploads the launcher to Glasshouse on loopback. A separate worker restarts the service and automatically restores the companion backup if the health check fails. No PC or SSH session is needed for these updates.
+
+| Method | Companion route | Behavior |
+| --- | --- | --- |
+| GET | `/api/smarthome` | Read status and configuration with secrets removed. |
+| POST | `/api/smarthome` | Save MQTT and webhook settings. |
+| POST | `/api/smarthome/test-mqtt` or `/api/smarthome/test-webhook` | Test the selected integration. |
+| GET | `/api/system/ota/status` | Read the installed version and current update progress. |
+| GET | `/api/system/ota/check` | Check the latest release. Add `?force=1` to refresh the result. |
+| POST | `/api/system/ota/install` | Install the verified release. The companion emits `ota-progress` events over SSE. |
+
+All POST routes above require the pairing PIN for LAN callers.
 
 ### Pairing and launcher events
 
@@ -92,7 +111,15 @@ For `GET /api/audio/events?client=launcher`, the companion checks the socket’s
 
 ---
 
-## 4. Native Android Remote & Multi-TV Hub (`android-app/` + `server/customize.html`)
+## 4. Android apps
+
+### Standalone Android TV APK v5.2.0
+
+[`android-tv-app/`](android-tv-app/) packages the standalone frontend for Android TV, Google TV and Android-based Fire TV devices. The Leanback launcher banner opens a WebView backed by bundled files at `appassets.islamic.tv`. `MainActivity` maps native D-Pad, Back and media keys to the shared interface. The 851 entries and prayer engine work offline without root or an LG companion.
+
+`OtaUpdater` retrieves `Islamic-TV-AndroidTV.apk` and `SHA256SUMS.txt` from the release. It checks the digest, application identity, version and signing certificate before handing the APK to the Android installer for confirmation.
+
+### Android Remote v1.4.5 and Multi-TV Hub (`android-app/` + `server/customize.html`)
 
 - **Thin Native Shell (`MainActivity.java`, APK `v1.4.5`):** Built with zero heavyweight frameworks via `tools/build_android_apk.py`, reading live `PackageInfo` versions for accurate LAN OTA detection.
 - **Native JS bridge (`window.AndroidBridge`)** exposes `getAppVersionCode`, `getAppVersionName`, `haptic`, `requestGps`, `isNative`, `scanQr`, `wakeOnLan`, `setThemeColors`, `installApk`, `saveKnownTvs`, `connectIp`, `rescanLan` and the pairing and wake methods below. Sensitive operations check that the WebView is on the app’s local page or the current TV’s origin. Android validates downloaded APKs before installation.
@@ -105,12 +132,18 @@ For `GET /api/audio/events?client=launcher`, the companion checks the socket’s
 
 ## 5. Desktop App, Browser Extension & Live Wallpaper (`desktop-app/` + `tools/`)
 
-All non-TV targets share the exact same single-source-of-truth frontend built by `tools/build_standalone.py`:
+These targets share the standalone frontend built by `tools/build_standalone.py`.
 
 - **Native Desktop App (`desktop-app/` — Tauri v2):** Lightweight Rust/WebView shell (`~4 MB` Windows NSIS installer, plus `.msi`, macOS `.dmg`, Linux `.deb`/`.AppImage` built automatically by `.github/workflows/release-desktop.yml`). Includes System Tray with live next-prayer tooltip, minimize-to-tray background Adhan & native OS prayer notifications, launch-at-startup (`--minimized`), single-instance lock, `F11` fullscreen ambient mode, and `desktop:tray-hidden` animation pausing (~0% GPU when hidden).
-- **Browser New Tab Extension (`tools/build_extension.py`):** Packages Manifest V3 builds for Chrome/Edge (`islamic-tv-extension-chrome.zip`) and Firefox (`islamic-tv-extension-firefox.zip`) with zero invasive permissions, zero inline scripts, and a theme-matched switchable web search bar (`/` shortcut).
+- **Browser New Tab Extension (`tools/build_extension.py`):** Packages Manifest V3 builds for Chrome/Edge (`islamic-tv-extension-chrome.zip`) and Firefox (`islamic-tv-extension-firefox.zip`) with `permissions: []`, zero inline scripts, and a theme-matched switchable web search bar (`/` shortcut).
 - **Live Desktop Wallpaper (`tools/build_wallpaper.py`):** Packages `islamic-tv-wallpaper.zip` with `LivelyInfo.json` / `LivelyProperties.json` (Lively Wallpaper) and `project.json` (Wallpaper Engine) for clutter-free ambient desktop display with live theme, language, city, and night-dim controls.
-- **Offline Desktop & Mobile PWA (`tools/build_standalone.py`)** ships `manifest.webmanifest` and a **Network-First** Service Worker (`sw.js`) via `.github/workflows/pages.yml`. Same-origin GET requests fall back to the cache if the network fetch fails. A **non-zero-byte guard** checks response bodies before precaching or updating cached assets, so an empty response cannot overwrite a working copy.
+- **Offline desktop and mobile PWA** ships `manifest.webmanifest` and `sw.js` via GitHub Pages. The service worker precaches the shell, prayer scripts and all 10 books (851 entries). It fetches known same-origin assets from the network first and falls back to their cached copies. Empty or partial responses are rejected. An incomplete core download leaves the previous worker active. A new worker activates automatically after installation.
+
+### Release metadata and notifications
+
+[The packaging workflow](.github/workflows/release-desktop.yml) generates `SHA256SUMS.txt` for verifying release downloads and `update-manifest.json` for programmatic use. The manifest records the version, tag, generation time and each packaged file’s URL, byte size and SHA-256 digest. Attach the signed APKs to the same release before packaging so their hashes are included.
+
+The desktop and web checker queries GitHub’s latest stable release at most once a day during normal use. It displays a dismissible download link to a matching installer or release page. Users install desktop updates themselves. Browser stores manage extension updates. The [publishing checklist](docs/stores/PUBLISHING_CHECKLIST.md) and [privacy policy](docs/stores/PRIVACY_POLICY.md) cover distribution.
 
 ---
 
@@ -118,8 +151,9 @@ All non-TV targets share the exact same single-source-of-truth frontend built by
 
 | Tool | Purpose |
 |---|---|
-| `tools/deploy.py` | Packages `islamic-tv.zip`, deploys the companion and launcher via SSH and Glasshouse, includes the signed APK if staged, verifies `:8085/api/health`, and rolls back on failure. |
+| `tools/deploy.py` | Packages `islamic-tv.zip`, deploys the companion (including `smarthome.js` and `ota.js`) and launcher via SSH and Glasshouse, includes the signed APK if staged, verifies `:8085/api/health`, and rolls back on failure. |
 | `tools/setup.py` | Guided interactive CLI installer. |
+| [`tools/build_android_tv.py`](tools/build_android_tv.py) | Packages the standalone build as the signed `dist/Islamic-TV-AndroidTV.apk`. |
 | `tools/build_android_apk.py` | Compiles and signs `dist/Islamic-TV-Remote.apk` using local JDK 11+ & Android SDK (`ISLAMIC_TV_KS_PASS` / gitignored `.keystore.env`). |
 | `tools/build_standalone.py` | Bundles the zero-root offline PWA / standalone web edition (`sw.js`, `manifest.webmanifest`, `appinfo.json`). |
 | `tools/build_extension.py` | Packages Chrome/Edge and Firefox Manifest V3 New Tab extensions from `dist/standalone/`. |

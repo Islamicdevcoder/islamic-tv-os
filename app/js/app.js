@@ -1334,8 +1334,18 @@
     if (P && clock) { const d = daySchedule(Date.now()), now = Date.now(); if (now < d.T0[1] || now > d.T0[4]) return 'moon'; }
     return 'sun';
   }
-  function refreshWeather() {
+  function isExtensionEnv() {
+    const proto = (typeof location !== 'undefined' && location.protocol) || '';
+    const mode = (document.documentElement.dataset && document.documentElement.dataset.mode) || '';
+    return proto === 'chrome-extension:' || proto === 'moz-extension:' || mode === 'newtab';
+  }
+  function refreshWeather(forceOptIn) {
     if (!city) return;
+    if (isExtensionEnv() && !S.weatherOptIn && !forceOptIn) {
+      const box = $('#weather');
+      if (box) box.hidden = true;
+      return;
+    }
     const cityId = S.cityId;
     bridge('fetchWeather', city.lat, city.lng).then((r) => {
       if (S.cityId !== cityId) return;
@@ -4644,7 +4654,7 @@
         setRow(T('adhanLabel') || 'صوت الأذان وتكبيرات العيد', '', adhanControls, true, 'set-adhan') +
         setRow(T('safeModeLabel') || 'حماية الأطفال (Safe Mode)', '', safeControls, true, 'set-safe') +
         setRow(T('cardPaletteLabel') || 'لون بطاقة القراءة', TT('readingTitle', 'وضع القراءة المتأمّلة'), paletteBtns, true, 'set-card-palette') +
-        setRow((T('openWizardBtn') || 'معالج الإعداد السريع') + ' · v5.1.2', '', setBtn('openWizard', '', T('openWizardBtn') || 'معالج الإعداد السريع', 'sparkles'), true) +
+        setRow((T('openWizardBtn') || 'معالج الإعداد السريع') + ' · v5.2.0', '', setBtn('openWizard', '', T('openWizardBtn') || 'معالج الإعداد السريع', 'sparkles'), true) +
         '</div>';
     } else {
       body.innerHTML = '<div class="set-grid">' +
@@ -4676,7 +4686,7 @@
         setRow(T('clockFormat') || 'صيغة الوقت', '', setBtn('setClock', '12', '١٢ ساعة (ص/م)', null, !S.clock24) + setBtn('setClock', '24', '٢٤ ساعة', null, S.clock24)) +
         setRow(T('digitsLabel') || 'الأرقام', '', setBtn('setDigits', 'ar', '١٢٣ عربية', null, S.digits !== 'latn') + setBtn('setDigits', 'latn', '123 لاتينية', null, S.digits === 'latn')) +
         setRow(T('mushafReciterLabel') || 'قارئ المصحف الافتراضي', '', setBtn('setMushafReciter', '', mr ? mr.name : 'حسب المصحف', 'mic')) +
-        setRow((isStandalone ? (T('standaloneBadge') || 'النسخة المستقلة') : 'التلفاز') + ' · v5.1.2', '', setBtn('openWizard', '', T('openWizardBtn') || 'معالج الإعداد السريع', 'sparkles') + (isStandalone ? '' : setBtn('lgHome', '', T('lgHome') || 'واجهة LG الرئيسية', 'tv')) + setBtn('refreshAll', '', T('refreshData') || 'تحديث البيانات', 'refresh')) +
+        setRow((isStandalone ? (T('standaloneBadge') || 'النسخة المستقلة') : 'التلفاز') + ' · v5.2.0', '', setBtn('openWizard', '', T('openWizardBtn') || 'معالج الإعداد السريع', 'sparkles') + (isStandalone ? '' : setBtn('lgHome', '', T('lgHome') || 'واجهة LG الرئيسية', 'tv')) + setBtn('refreshAll', '', T('refreshData') || 'تحديث البيانات', 'refresh')) +
         '</div>';
     }
     body.scrollTop = prevScroll;

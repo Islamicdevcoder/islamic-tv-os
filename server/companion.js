@@ -15,6 +15,12 @@ const { URL, URLSearchParams } = require('url');
 const data = require(fs.existsSync(path.join(__dirname, 'data.js')) ? './data.js' : '../app/js/data.js');
 let PrayerLib = null;
 try { PrayerLib = require(fs.existsSync(path.join(__dirname, 'prayer.js')) ? './prayer.js' : '../app/js/prayer.js'); } catch (_) {}
+let createSmartHome = null;
+try { createSmartHome = require('./smarthome.js'); } catch (_) {}
+let OtaCtrl = null;
+try { OtaCtrl = require('./ota.js'); } catch (_) {}
+const COMPANION_VERSION = '5.2.0';
+let SmartHomeCtrl = null;
 
 function gzipAsync(buf, level) {
   return new Promise((resolve, reject) => {
@@ -1208,6 +1214,9 @@ const TvMedia = (() => {
   }
 
   function emitAudio(eventObj) {
+    if (SmartHomeCtrl && typeof SmartHomeCtrl.handleEvent === 'function') {
+      try { SmartHomeCtrl.handleEvent(eventObj); } catch (_) {}
+    }
     if (!sseClients.size) return;
     const line = 'data: ' + JSON.stringify(eventObj) + '\n\n';
     for (const client of Array.from(sseClients)) {
@@ -4059,7 +4068,7 @@ const RemoteCtrl = (() => {
     return {
       ok: true,
       roomName: fleet.roomName,
-      tv: Object.assign(self(), { deviceId: CustomCtrl.getDeviceId(), version: '5.1.2' }),
+      tv: Object.assign(self(), { deviceId: CustomCtrl.getDeviceId(), version: COMPANION_VERSION }),
       audio: aud,
       nowPlaying: np,
       display: Object.assign({}, displayStatus, { backlight, powerState }),
@@ -4543,7 +4552,7 @@ const server = http.createServer(async (req,res) => {
       const apkPath = path.join(__dirname, 'Islamic-TV-Remote.apk');
       let hasApk = false;
       try { await fsp.stat(apkPath); hasApk = true; } catch (_) {}
-      result = { ok: true, uiVersion: '5.1.2', apkVersionCode: 10, apkVersionName: '1.4.5', hasApk, apkUrl: hasApk ? '/api/mobile/apk' : null };
+      result = { ok: true, uiVersion: COMPANION_VERSION, apkVersionCode: 10, apkVersionName: '1.4.5', hasApk, apkUrl: hasApk ? '/api/mobile/apk' : null };
     }
     else if (req.method === 'GET' && route === '/api/mobile/apk') {
       const apkPath = path.join(__dirname, 'Islamic-TV-Remote.apk');
@@ -4707,6 +4716,33 @@ const server = http.createServer(async (req,res) => {
         result = { ok: true, id, appId: 'youtube.leanback.v4' };
       }
     }
+    else if (req.method === 'POST' && route === '/api/smarthome') {
+      CustomCtrl.requirePin(req);
+      if (!SmartHomeCtrl) fail(503, 'Smart home module unavailable');
+      const cfg = await SmartHomeCtrl.updateConfig(await readBody(req, 32768));
+      result = { ok: true, config: cfg, status: SmartHomeCtrl.getStatus() };
+    }
+    else if (req.method === 'POST' && route === '/api/smarthome/test-mqtt') {
+      CustomCtrl.requirePin(req);
+      if (!SmartHomeCtrl) fail(503, 'Smart home module unavailable');
+      result = await SmartHomeCtrl.testMqtt();
+    }
+    else if (req.method === 'POST' && route === '/api/smarthome/test-webhook') {
+      CustomCtrl.requirePin(req);
+      if (!SmartHomeCtrl) fail(503, 'Smart home module unavailable');
+      result = await SmartHomeCtrl.testWebhook();
+    }
+    else if (req.method === 'POST' && route === '/api/system/ota/install') {
+      CustomCtrl.requirePin(req);
+      if (!OtaCtrl) fail(503, 'OTA module unavailable');
+      result = await OtaCtrl.performTvOtaUpdate({
+        currentVersion: COMPANION_VERSION,
+        baseDir: __dirname,
+        glasshouseUrl: 'http://127.0.0.1:8080',
+        hookPath: '/var/lib/webosbrew/init.d/95-islamic-tv-companion',
+        onProgress: (st) => TvMedia.emitEvent({ type: 'ota-progress', status: st })
+      });
+    }
     else if (req.method === 'POST' && /^\/api\/screen\/(on|off)$/.test(route)) result = await DisplayCtrl.setStep(route.endsWith('/on') ? 0 : 2);
     else if (req.method !== 'GET') fail(405,'Method not allowed');
     else if (route === '/customize' || route === '/customize/') {
@@ -4741,7 +4777,20 @@ const server = http.createServer(async (req,res) => {
       result = OfflineMushafCtrl.status();
     }
     else if (route === '/api/adhan/catalog') result = AdhanCtrl.catalog();
-    else if (route === '/api/health') result = {ok:true, deviceId:CustomCtrl.getDeviceId(), roomName:RemoteCtrl.getRoomName(), tv:hasPcmAudio, audioBackend:hasPcmAudio ? 'pulse-pcm' : 'browser', version:'5.1.2'};
+    else if (route === '/api/health') result = {ok:true, deviceId:CustomCtrl.getDeviceId(), roomName:RemoteCtrl.getRoomName(), tv:hasPcmAudio, audioBackend:hasPcmAudio ? 'pulse-pcm' : 'browser', version:COMPANION_VERSION};
+    else if (route === '/api/smarthome') {
+      res.setHeader('Cache-Control', 'no-store');
+      result = SmartHomeCtrl ? { ok: true, config: SmartHomeCtrl.getPublicConfig(), status: SmartHomeCtrl.getStatus() } : { ok: false, error: 'Smart home module unavailable' };
+    }
+    else if (route === '/api/system/ota/status') {
+      res.setHeader('Cache-Control', 'no-store');
+      result = { ok: true, currentVersion: COMPANION_VERSION, status: OtaCtrl ? OtaCtrl.getStatus() : null };
+    }
+    else if (route === '/api/system/ota/check') {
+      res.setHeader('Cache-Control', 'no-store');
+      if (!OtaCtrl) fail(503, 'OTA module unavailable');
+      result = await OtaCtrl.checkForUpdate(COMPANION_VERSION, { force: target.searchParams.get('force') === '1' });
+    }
     else if (route === '/api/audio/status') result = TvMedia.status();
     else if (route === '/api/display/status') result = DisplayCtrl.getStatus();
     else if (route === '/api/sleep/status') result = SleepCtrl.status();
@@ -4848,6 +4897,25 @@ server.listen(Number(process.env.PORT || 8085), '0.0.0.0', () => {
   ScreenSaverVeto.enable();
   PowerSaverCtrl.start();
   AdhanCtrl.startScheduler();
+  if (typeof createSmartHome === 'function') {
+    try {
+      SmartHomeCtrl = createSmartHome({
+        readStored,
+        persist,
+        getSchedule: () => PowerSaverCtrl.schedule(),
+        onCommand: async (cmd) => {
+          if (cmd === 'night_dim_on') await DisplayCtrl.setStep(1, 'home');
+          else if (cmd === 'night_dim_off' || cmd === 'screen_on') await DisplayCtrl.setStep(0);
+          else if (cmd === 'screen_off') await DisplayCtrl.setStep(2);
+          else if (cmd === 'stop_audio') TvMedia.handleStop();
+          else if (cmd === 'test_adhan') await AdhanCtrl.launcherPlay('makkah');
+        }
+      });
+      SmartHomeCtrl.updateState({ display: DisplayCtrl.getStatus() });
+    } catch (e) {
+      console.warn('[smarthome] init skipped:', e && e.message);
+    }
+  }
   watchRemoteKeys();
   startMobileAssetWatch();
   warmMobileAssets().catch(() => {});
@@ -4868,6 +4936,9 @@ async function gracefulExit() {
   shuttingDown = true;
   if (remoteWatchTimer) { clearInterval(remoteWatchTimer); remoteWatchTimer = null; }
   AdhanCtrl.stopScheduler();
+  if (SmartHomeCtrl && typeof SmartHomeCtrl.close === 'function') {
+    try { SmartHomeCtrl.close(); } catch (_) {}
+  }
   OfflineTafsirCtrl.cancelDownload();
   SleepCtrl.shutdown();
   PowerSaverCtrl.shutdown();

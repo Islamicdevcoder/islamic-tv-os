@@ -21,7 +21,7 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parent.parent
 STANDALONE_DIR = ROOT / "dist" / "standalone"
 ICON_SRC = ROOT / "server" / "mobile-assets" / "app-icon-512.png"
-VERSION = "5.1.2"
+VERSION = "5.2.0"
 
 SKIP_FILES = {"appinfo.json", "manifest.webmanifest", "sw.js", ".nojekyll", "README-STANDALONE.md"}
 
@@ -86,7 +86,7 @@ def build_target(target_name: str, out_dir: Path, zip_path: Path, firefox: bool 
         "name": "Islamic TV OS",
         "short_name": "Islamic TV",
         "version": VERSION,
-        "description": "Turn every new browser tab into a calm, 100% offline Islamic dashboard with prayer times, Mushaf, Quran audio, and 15 languages.",
+        "description": "Open a new tab to see local prayer times, read a daily reminder or turn the pages of the Quran. No account needed.",
         "icons": {
             "16": "icons/icon-16.png",
             "32": "icons/icon-32.png",
@@ -103,6 +103,9 @@ def build_target(target_name: str, out_dir: Path, zip_path: Path, firefox: bool 
             "gecko": {
                 "id": "islamic-tv-os@islamicdevcoder.org",
                 "strict_min_version": "109.0",
+                "data_collection_permissions": {
+                    "required": ["none"]
+                },
             }
         }
     (out_dir / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")

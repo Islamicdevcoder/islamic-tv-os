@@ -5,8 +5,9 @@
 Baca Al-Qur’an, lihat jadwal salat, dan dengarkan murottal di TV. Pada TV LG webOS yang kompatibel, Islamic TV OS dapat menggantikan layar utama. Layanan lokal di TV menghubungkannya dengan aplikasi remot Android.
 
 [![Demo langsung ▶](https://img.shields.io/badge/Demo%20langsung-%E2%96%B6-13795B?style=for-the-badge)](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=id)
-[![Versi v5.1.2](https://img.shields.io/badge/Versi-v5.1.2-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
-[![Unduh APK Android v1.4.5](https://img.shields.io/badge/Unduh%20APK%20Android-v1.4.5-297342?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk)
+[![Versi v5.2.0](https://img.shields.io/badge/Versi-v5.2.0-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
+[![Remot Android v1.4.5](https://img.shields.io/badge/Remot%20Android-v1.4.5-297342?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk)
+[![Android TV APK v5.2.0](https://img.shields.io/badge/Android%20TV%20APK-v5.2.0-08665B?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk)
 ![Bahasa 15](https://img.shields.io/badge/Bahasa-15-465880?style=for-the-badge)
 ![Kendali lokal 100%](https://img.shields.io/badge/Kendali%20lokal-100%25-08665B?style=for-the-badge)
 [![Lisensi MIT](https://img.shields.io/badge/Lisensi-MIT-775511?style=for-the-badge)](../../LICENSE)
@@ -37,6 +38,7 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 
 | Pilihan | Kebutuhan | Fitur |
 |---|---|---|
+| **Android TV / Google TV / Fire TV** | [APK v5.2.0](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk) · Tanpa root | D-Pad · Leanback · OTA (SHA-256) |
 | **Demo langsung / PWA desktop luring** | Peramban modern di Smart TV, komputer, atau tablet. Tanpa root. | Mushaf 604 halaman, teks tersembunyi untuk hafalan, tafsir dan terjemahan, 15 bahasa, jadwal 263 kota, 851 kartu dari 10 buku, papan masjid, zikir, dan radio Al-Qur’an. |
 | **Aplikasi desktop native** | Windows / macOS / Linux ([Tauri v2](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)) | Aplikasi ringan ini berjalan di baki sistem, memutar azan di latar belakang, dan mengirim notifikasi waktu salat melalui sistem operasi. Aplikasi bisa berjalan saat komputer dinyalakan. Tekan `F11` untuk mode ambien layar penuh. Saat diminimalkan, penggunaan GPU hampir nol. |
 | **Ekstensi tab baru** | Chrome / Edge / Firefox (`islamic-tv-extension-*.zip`, Manifest V3, tanpa izin yang mengusik privasi) | Setiap tab baru menampilkan jadwal salat dan bacaan dalam tata letak yang tenang. Bilah pencarian yang ringkas memungkinkan Anda mengganti mesin pencari (`/` · Google / DuckDuckGo / Bing / Startpage). |
@@ -44,7 +46,13 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 | **LG webOS dengan root** | Firmware yang kompatibel, Homebrew Channel, SSH, dan Glasshouse. | Semua fitur di atas ditambah penggantian layar utama, azan saat menonton HDMI, siaran TV atau YouTube, peredupan lampu latar, pemadaman panel, siaran satelit tanpa internet, pengaturan tombol fisik, serta penyimpanan luring. |
 | **Remot Android v1.4.5** | Android 8.0 ke atas dan TV dengan layanan pendamping di jaringan rumah yang sama. Tanpa inframerah. | Pasangkan lewat kode QR, atur volume dan pemutaran, bangunkan TV dari siaga, kelola konten, dan sinkronkan beberapa TV. |
 
-## Fitur v5.1.2
+## Fitur v5.2.0
+
+- **Android TV, Google TV, dan Fire TV.** Pasang [`Islamic-TV-AndroidTV.apk`](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk) tanpa root. Buka aplikasi dari banner Leanback dan gunakan tombol arah (D-Pad) pada remot. Seluruh 851 kartu dan perhitungan waktu salat tersedia luring. Pembaru OTA bawaan memverifikasi SHA-256 APK.
+- **Pembaruan lintas platform.** Setelah pemasangan awal, satu ketukan di Mobile Studio memperbarui layar utama Glasshouse di LG, layanan pendamping, serta APK remot jika tersedia, tanpa PC atau SSH. TV memeriksa SHA-256 dan otomatis memulihkan layanan jika gagal dimulai ulang. Android Remote diperbarui melalui jaringan lokal. Versi desktop dan web memeriksa rilis baru. Service worker memperbarui PWA seluler secara otomatis.
+- **[Home Assistant](../HOME_ASSISTANT.md) dan rumah pintar.** Layanan LG mendukung penemuan otomatis MQTT 3.1.1 tanpa dependensi tambahan. Gunakan webhook HTTP/HTTPS untuk memicu otomatisasi saat azan, peredupan malam, atau layar dimatikan.
+- **PWA seluler luring.** Buka [demo](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=id) di iOS atau Android dan pilih **Tambahkan ke Layar Utama**. Tata letaknya dirancang untuk layar ponsel dalam posisi tegak. Setelah tersimpan di cache, semua 10 buku (851 kartu) dan perhitungan waktu salat tersedia tanpa internet.
+- **Perangkat publikasi.** Ekstensi tab baru untuk Chrome, Edge, dan Firefox tidak meminta izin apa pun (`permissions: []`). Lihat [daftar periksa publikasi](../stores/PUBLISHING_CHECKLIST.md), [kebijakan privasi](../stores/PRIVACY_POLICY.md), serta manifes dan panduan distribusi untuk [WinGet](../stores/winget/README.md), [Homebrew](../stores/homebrew/README.md), [webOS Homebrew](../stores/webosbrew/README.md), [Obtainium](../stores/obtainium/README.md) dan [IzzyOnDroid](../stores/izzyondroid/README.md).
 
 ### Membaca dengan nyaman dari sofa
 
@@ -93,6 +101,6 @@ python tools/setup.py
 
 ## Privasi dan penghargaan
 
-Kendali, pengaturan, PIN, dan sinkronisasi tetap berada di jaringan rumah tanpa akun cloud. Demo daring, cuaca, siaran internet, dan unduhan awal memerlukan internet. Proyek independen ini tidak berafiliasi dengan LG Electronics. Periksa kompatibilitas terlebih dahulu. Risiko akses root dan penggantian layar utama menjadi tanggung jawab Anda.
+Kendali, pengaturan, PIN, dan sinkronisasi tetap berada di jaringan rumah tanpa akun cloud. Demo daring, cuaca, siaran internet, pemeriksaan pembaruan, dan unduhan memerlukan internet. Proyek independen ini tidak berafiliasi dengan LG Electronics. Periksa kompatibilitas terlebih dahulu. Risiko akses root dan penggantian layar utama menjadi tanggung jawab Anda.
 
 [Arsitektur](../../ARCHITECTURE.md) · [Sumber dan penghargaan](../../LICENSES.md) · [Lisensi MIT](../../LICENSE)

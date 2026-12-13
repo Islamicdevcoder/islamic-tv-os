@@ -5,8 +5,9 @@
 Lisez le Coran, suivez les horaires de prière et écoutez les récitations sur votre téléviseur. Sur un modèle LG webOS compatible, Islamic TV OS peut remplacer l’écran d’accueil. Un service local relie alors le téléviseur à la télécommande Android.
 
 [![Démo en ligne ▶](https://img.shields.io/badge/D%C3%A9mo%20en%20ligne-%E2%96%B6-13795B?style=for-the-badge)](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=fr)
-[![Version v5.1.2](https://img.shields.io/badge/Version-v5.1.2-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
-[![Télécharger l’APK Android v1.4.5](https://img.shields.io/badge/T%C3%A9l%C3%A9charger%20l%E2%80%99APK%20Android-v1.4.5-297342?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk)
+[![Version v5.2.0](https://img.shields.io/badge/Version-v5.2.0-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
+[![Télécommande Android v1.4.5](https://img.shields.io/badge/T%C3%A9l%C3%A9commande%20Android-v1.4.5-297342?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk)
+[![Android TV APK v5.2.0](https://img.shields.io/badge/Android%20TV%20APK-v5.2.0-08665B?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk)
 ![Langues 15](https://img.shields.io/badge/Langues-15-465880?style=for-the-badge)
 ![Commande locale 100%](https://img.shields.io/badge/Commande%20locale-100%25-08665B?style=for-the-badge)
 [![Licence MIT](https://img.shields.io/badge/Licence-MIT-775511?style=for-the-badge)](../../LICENSE)
@@ -37,6 +38,7 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 
 | Mode | Prérequis | Fonctions disponibles |
 |---|---|---|
+| **Android TV / Google TV / Fire TV** | [APK v5.2.0](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk) · Sans accès root | D-Pad · Leanback · OTA (SHA-256) |
 | **Démo en ligne / PWA de bureau hors ligne** | Un navigateur récent sur Smart TV, ordinateur ou tablette, sans root. | Mushaf de 604 pages, texte masqué pour le hifz, tafsir et traductions, 15 langues, 263 villes, 851 cartes tirées de 10 ouvrages, tableau de la mosquée, adhkar et radios coraniques. |
 | **Application de bureau native** | Windows / macOS / Linux ([Tauri v2](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)) | L’application légère reste accessible dans la zone de notification. Elle diffuse l’adhan en arrière-plan, envoie des notifications système aux heures de prière et peut démarrer à l’ouverture de session. Le mode ambiance passe en plein écran avec `F11`. Une fois réduite, l’application sollicite à peine le GPU. |
 | **Extension Nouvel onglet** | Chrome / Edge / Firefox (`islamic-tv-extension-*.zip`, Manifest V3, sans autorisation intrusive) | Chaque nouvel onglet affiche un espace de lecture épuré avec les horaires de prière. La barre de recherche discrète permet de changer de moteur (`/` · Google / DuckDuckGo / Bing / Startpage). |
@@ -44,7 +46,13 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 | **LG webOS avec accès root** | Micrologiciel compatible, Homebrew Channel, SSH et Glasshouse. | Les mêmes fonctions, plus le remplacement de l’accueil, l’adhan sur HDMI, la télévision en direct et YouTube, le réglage du rétroéclairage, l’extinction de la dalle, le satellite sans Internet, la réaffectation des touches et le cache hors ligne. |
 | **Télécommande Android v1.4.5** | Android 8.0 ou ultérieur et service actif sur le téléviseur, sur le même réseau domestique. Infrarouge inutile. | Associez les appareils par code QR, réglez le volume, gérez les contenus, sortez le téléviseur de veille et synchronisez plusieurs écrans. |
 
-## Les fonctions de la version v5.1.2
+## Les fonctions de la version v5.2.0
+
+- **Android TV, Google TV et Fire TV.** Installez [`Islamic-TV-AndroidTV.apk`](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk) sans accès root. Ouvrez la bannière Leanback et naviguez avec la croix directionnelle (D-Pad). Les 851 fiches et le calcul des horaires de prière fonctionnent hors ligne. Le module OTA vérifie l’empreinte SHA-256 de l’APK.
+- **Mises à jour.** Après l’installation initiale, un geste dans Mobile Studio suffit pour mettre à jour l’accueil Glasshouse du téléviseur LG, le service compagnon et l’APK de la télécommande s’il est disponible, sans PC ni SSH. Le téléviseur vérifie les empreintes SHA-256 et restaure le service si le redémarrage échoue. Android Remote se met à jour sur le réseau local. Les versions de bureau et web signalent les nouveautés. Le service worker actualise automatiquement la PWA mobile.
+- **[Home Assistant](../HOME_ASSISTANT.md) et domotique.** Le service LG prend en charge la découverte automatique MQTT 3.1.1 sans dépendance supplémentaire. Des webhooks HTTP/HTTPS déclenchent vos automatisations à l’adhan, lors de la baisse de luminosité la nuit ou à l’extinction de l’écran.
+- **PWA mobile hors ligne.** Sur iOS ou Android, ouvrez [la démo](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=fr) et choisissez **Ajouter à l’écran d’accueil**. L’interface s’adapte au mode portrait. Une fois en cache, les 10 livres (851 fiches) et le calcul des prières restent disponibles hors ligne.
+- **Kit de publication.** Les extensions Nouvel onglet pour Chrome, Edge et Firefox ne demandent aucune autorisation (`permissions: []`). Consultez la [liste de contrôle](../stores/PUBLISHING_CHECKLIST.md), la [politique de confidentialité](../stores/PRIVACY_POLICY.md) et les manifestes et outils de distribution pour [WinGet](../stores/winget/README.md), [Homebrew](../stores/homebrew/README.md), [webOS Homebrew](../stores/webosbrew/README.md), [Obtainium](../stores/obtainium/README.md) et [IzzyOnDroid](../stores/izzyondroid/README.md).
 
 ### Lire depuis le canapé
 
@@ -93,6 +101,6 @@ python tools/setup.py
 
 ## Confidentialité et crédits
 
-Les commandes, les codes, les réglages et la synchronisation restent sur votre réseau, sans compte cloud. La démo hébergée, la météo, les flux et les téléchargements initiaux nécessitent Internet. Ce projet indépendant n’est pas affilié à LG Electronics. Vérifiez la compatibilité avant de modifier le téléviseur. L’accès root et le remplacement de l’accueil sont sous votre responsabilité.
+Les commandes, les codes, les réglages et la synchronisation restent sur votre réseau, sans compte cloud. La démo hébergée, la météo, les flux, la recherche de mises à jour et les téléchargements nécessitent Internet. Ce projet indépendant n’est pas affilié à LG Electronics. Vérifiez la compatibilité avant de modifier le téléviseur. L’accès root et le remplacement de l’accueil sont sous votre responsabilité.
 
 [Architecture](../../ARCHITECTURE.md) · [Sources et remerciements](../../LICENSES.md) · [Licence MIT](../../LICENSE)

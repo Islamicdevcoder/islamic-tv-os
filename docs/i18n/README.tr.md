@@ -5,8 +5,9 @@
 Televizyonunuzdan Kur’an okuyun, namaz vakitlerini takip edin ve tilavet dinleyin. Uyumlu LG webOS televizyonlarda Islamic TV OS ana ekranın yerini alabilir. Televizyonda çalışan yerel hizmet sayesinde Android telefonunuzu kumanda olarak kullanabilirsiniz.
 
 [![Canlı demo ▶](https://img.shields.io/badge/Canl%C4%B1%20demo-%E2%96%B6-13795B?style=for-the-badge)](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=tr)
-[![Sürüm v5.1.2](https://img.shields.io/badge/S%C3%BCr%C3%BCm-v5.1.2-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
-[![Android APK indir v1.4.5](https://img.shields.io/badge/Android%20APK%20indir-v1.4.5-297342?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk)
+[![Sürüm v5.2.0](https://img.shields.io/badge/S%C3%BCr%C3%BCm-v5.2.0-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
+[![Android kumanda v1.4.5](https://img.shields.io/badge/Android%20kumanda-v1.4.5-297342?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk)
+[![Android TV APK v5.2.0](https://img.shields.io/badge/Android%20TV%20APK-v5.2.0-08665B?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk)
 ![Dil 15](https://img.shields.io/badge/Dil-15-465880?style=for-the-badge)
 ![Yerel denetim 100%](https://img.shields.io/badge/Yerel%20denetim-100%25-08665B?style=for-the-badge)
 [![Lisans MIT](https://img.shields.io/badge/Lisans-MIT-775511?style=for-the-badge)](../../LICENSE)
@@ -37,6 +38,7 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 
 | Seçenek | Gerekenler | Yapabilecekleriniz |
 |---|---|---|
+| **Android TV / Google TV / Fire TV** | [APK v5.2.0](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk) · Root gerekmez | D-Pad · Leanback · OTA (SHA-256) |
 | **Canlı demo / Çevrimdışı masaüstü PWA’sı** | Akıllı TV, bilgisayar ya da tablette güncel bir tarayıcı. Root gerekmez. | 604 sayfalık Mushaf, hafızlık için metin gizleme, tefsir ve meal, 15 dil, 263 şehir, 10 kitaptan 851 kart, cami panosu, zikirler ve Kur’an radyoları. |
 | **Yerel masaüstü uygulaması** | Windows / macOS / Linux ([Tauri v2](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)) | Sistem tepsisinde çalışan bu hafif uygulama arka planda ezan okur ve namaz vakitlerinde sistem bildirimi gönderir. Oturum açıldığında başlayabilir. `F11` ile tam ekran ambiyans moduna geçer. Simge durumuna küçültüldüğünde GPU kullanımı neredeyse sıfıra iner. |
 | **Yeni sekme eklentisi** | Chrome / Edge / Firefox (`islamic-tv-extension-*.zip`, Manifest V3, hassas izin istemez) | Her yeni sekmede namaz vakitleri ve okumalar için sade bir panel açılır. Küçük arama çubuğunda arama motorunu değiştirebilirsiniz (`/` · Google / DuckDuckGo / Bing / Startpage). |
@@ -44,7 +46,13 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 | **Root erişimli LG webOS** | Uyumlu aygıt yazılımı, Homebrew Channel, SSH ve Glasshouse. | Bunlara ek olarak ana ekranı değiştirme, HDMI, canlı TV ve YouTube’da ezan, arka ışığı kısma, paneli kapatma, internetsiz uydu yayını, fiziksel tuşlara işlev atama ve çevrimdışı önbellek. |
 | **Android kumanda v1.4.5** | Android 8.0 veya üzeri ve aynı ev ağında yerel hizmeti çalıştıran TV. Kızılötesi gerekmez. | QR kodla eşleştirin, sesi ve oynatmayı yönetin, TV’yi beklemeden çıkarın, içeriği düzenleyin ve televizyonları eşitleyin. |
 
-## v5.1.2 sürümünün özellikleri
+## v5.2.0 sürümünün özellikleri
+
+- **Android TV, Google TV ve Fire TV.** [`Islamic-TV-AndroidTV.apk`](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk) dosyasını root erişimi olmadan yükleyin. Uygulamayı Leanback başlığından açıp kumandanın yön tuşlarıyla (D-Pad) gezinin. 851 kart ve namaz vakti hesaplaması çevrimdışı çalışır. Yerleşik OTA güncelleyici APK’nın SHA-256 değerini doğrular.
+- **Tüm platformlarda güncelleme.** İlk kurulumdan sonra LG’deki Glasshouse ana ekranını, yardımcı hizmeti ve varsa kumanda APK’sını Mobile Studio’dan tek dokunuşla, bilgisayar veya SSH olmadan güncelleyin. TV, SHA-256 değerlerini doğrular ve yeniden başlatma başarısız olursa hizmeti otomatik olarak önceki sürüme döndürür. Android Remote yerel ağdan güncellenir. Masaüstü ve web sürümleri yeni sürümleri bildirir. Service Worker mobil PWA’yı otomatik günceller.
+- **[Home Assistant](../HOME_ASSISTANT.md) ve akıllı ev.** LG’deki hizmet ek bağımlılık olmadan MQTT 3.1.1 ile otomatik keşfi destekler. Ezan okunurken, gece ekran karartıldığında veya ekran kapandığında HTTP/HTTPS web kancalarıyla otomasyonları tetikleyin.
+- **Çevrimdışı mobil PWA.** iOS veya Android’de [demo](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=tr) bağlantısını açıp **Ana Ekrana Ekle** seçeneğine dokunun. Arayüz dikey kullanım için tasarlandı. Önbelleğe alma tamamlandığında 10 kitabın tamamı (851 kart) ve namaz vakti hesaplaması çevrimdışı kullanılabilir.
+- **Yayınlama araçları.** Chrome, Edge ve Firefox için Yeni Sekme uzantıları izin istemez (`permissions: []`). [Yayın kontrol listesine](../stores/PUBLISHING_CHECKLIST.md), [gizlilik politikasına](../stores/PRIVACY_POLICY.md) ve [WinGet](../stores/winget/README.md), [Homebrew](../stores/homebrew/README.md), [webOS Homebrew](../stores/webosbrew/README.md), [Obtainium](../stores/obtainium/README.md) ve [IzzyOnDroid](../stores/izzyondroid/README.md) için bildirim dosyalarıyla paketleme araçlarına göz atın.
 
 ### Koltuğunuzdan rahatça okuyun
 
@@ -93,6 +101,6 @@ python tools/setup.py
 
 ## Gizlilik ve katkılar
 
-Denetim, ayarlar, PIN ve eşitleme ev ağında kalır. Bulut hesabı gerekmez. Çevrimiçi demo, hava durumu, internet yayınları ve ilk indirmeler internet kullanır. Bu bağımsız projenin LG Electronics ile bağlantısı yoktur. Root erişimi ve ana ekran değişiklikleri sizin sorumluluğunuzdadır. Önce uyumluluğu kontrol edin.
+Denetim, ayarlar, PIN ve eşitleme ev ağında kalır. Bulut hesabı gerekmez. Çevrimiçi demo, hava durumu, internet yayınları, güncelleme denetimleri ve indirmeler internet kullanır. Bu bağımsız projenin LG Electronics ile bağlantısı yoktur. Root erişimi ve ana ekran değişiklikleri sizin sorumluluğunuzdadır. Önce uyumluluğu kontrol edin.
 
 [Mimari](../../ARCHITECTURE.md) · [Kaynaklar ve teşekkürler](../../LICENSES.md) · [MIT lisansı](../../LICENSE)

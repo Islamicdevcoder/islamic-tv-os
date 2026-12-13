@@ -1,0 +1,7 @@
+{
+  "id": "com.islamic.tv.sanctuary",
+  "url": "https://github.com/Islamicdevcoder/islamic-tv-os",
+  "author": "Islamicdevcoder",
+  "name": "Islamic TV OS for Android TV",
+  "additionalSettings": "{\"apkFilterRegEx\":\"^Islamic-TV-AndroidTV\\\\.apk$\",\"includePrereleases\":false}"
+}

@@ -7,8 +7,9 @@
 اپنے ٹی وی پر قرآن پڑھیے، نماز کے اوقات دیکھیے اور تلاوت سنیے۔ موزوں LG webOS ٹی وی پر آپ اسے ہوم اسکرین بھی بنا سکتے ہیں۔ ٹی وی پر چلنے والی مقامی سروس کی مدد سے آپ کا اینڈرائیڈ فون ریموٹ بن جاتا ہے۔
 
 [![براہ راست ڈیمو ▶](https://img.shields.io/badge/%D8%A8%D8%B1%D8%A7%DB%81%20%D8%B1%D8%A7%D8%B3%D8%AA%20%DA%88%DB%8C%D9%85%D9%88-%E2%96%B6-13795B?style=for-the-badge)](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=ur)
-[![ورژن v5.1.2](https://img.shields.io/badge/%D9%88%D8%B1%DA%98%D9%86-v5.1.2-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
-[![اینڈرائیڈ APK ڈاؤن لوڈ کریں v1.4.5](https://img.shields.io/badge/%D8%A7%DB%8C%D9%86%DA%88%D8%B1%D8%A7%D8%A6%DB%8C%DA%88%20APK%20%DA%88%D8%A7%D8%A4%D9%86%20%D9%84%D9%88%DA%88%20%DA%A9%D8%B1%DB%8C%DA%BA-v1.4.5-297342?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk)
+[![ورژن v5.2.0](https://img.shields.io/badge/%D9%88%D8%B1%DA%98%D9%86-v5.2.0-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
+[![اینڈرائیڈ ریموٹ v1.4.5](https://img.shields.io/badge/%D8%A7%DB%8C%D9%86%DA%88%D8%B1%D8%A7%D8%A6%DB%8C%DA%88%20%D8%B1%DB%8C%D9%85%D9%88%D9%B9-v1.4.5-297342?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk)
+[![Android TV APK v5.2.0](https://img.shields.io/badge/Android%20TV%20APK-v5.2.0-08665B?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk)
 ![زبانیں 15](https://img.shields.io/badge/%D8%B2%D8%A8%D8%A7%D9%86%DB%8C%DA%BA-15-465880?style=for-the-badge)
 ![مقامی کنٹرول 100%](https://img.shields.io/badge/%D9%85%D9%82%D8%A7%D9%85%DB%8C%20%DA%A9%D9%86%D9%B9%D8%B1%D9%88%D9%84-100%25-08665B?style=for-the-badge)
 [![لائسنس MIT](https://img.shields.io/badge/%D9%84%D8%A7%D8%A6%D8%B3%D9%86%D8%B3-MIT-775511?style=for-the-badge)](../../LICENSE)
@@ -43,6 +44,7 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 
 | طریقہ | کیا درکار ہے؟ | کیا سہولتیں ملیں گی؟ |
 |---|---|---|
+| **Android TV / Google TV / Fire TV** | [APK v5.2.0](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk) · روٹ کی ضرورت نہیں | D-Pad · Leanback · OTA (SHA-256) |
 | **براہ راست ڈیمو / آف لائن ڈیسک ٹاپ PWA** | کسی بھی اسمارٹ ٹی وی، کمپیوٹر یا ٹیبلیٹ پر جدید براؤزر۔ روٹ ضروری نہیں۔ | 604 صفحات کا مصحف، حفظ کے لیے متن چھپانے کی سہولت، تفسیر و ترجمہ، 15 زبانیں، 263 شہروں کے اوقات، 10 کتابوں کے 851 کارڈ، مسجد کا بورڈ، اذکار اور قرآنی ریڈیو۔ |
 | **مقامی ڈیسک ٹاپ ایپ** | Windows / macOS / Linux ([Tauri v2](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)) | یہ ہلکی پھلکی ایپ سسٹم ٹرے میں رہتی ہے، پس منظر میں اذان سناتی ہے اور نماز کے وقت سسٹم کے ذریعے اطلاع دیتی ہے۔ کمپیوٹر آن ہوتے ہی اسے خودکار طور پر چلایا جا سکتا ہے۔ `F11` سے ایمبیئنٹ موڈ پوری اسکرین پر کھلتا ہے۔ ونڈو چھوٹی کرنے پر GPU کا استعمال تقریباً صفر ہو جاتا ہے۔ |
 | **نئے ٹیب کی ایکسٹینشن** | Chrome / Edge / Firefox (`islamic-tv-extension-*.zip`, Manifest V3, نجی معلومات تک رسائی نہیں مانگتی) | ہر نئے ٹیب میں نماز کے اوقات اور مطالعے کے لیے ایک سادہ صفحہ کھلتا ہے۔ چھوٹی سی سرچ بار میں آپ سرچ انجن بدل سکتے ہیں (`/` · Google / DuckDuckGo / Bing / Startpage)۔ |
@@ -50,7 +52,13 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 | **روٹ شدہ LG webOS** | موزوں فرم ویئر، Homebrew Channel، SSH اور Glasshouse۔ | یہ تمام سہولتیں، نیز نئی ہوم اسکرین، HDMI، براہ راست ٹی وی اور YouTube کے دوران اذان، بیک لائٹ مدھم کرنا، پینل بند کرنا، بغیر انٹرنیٹ سیٹلائٹ نشریات، بٹنوں کی تبدیلی اور آف لائن ذخیرہ۔ |
 | **اینڈرائیڈ ریموٹ v1.4.5** | اینڈرائیڈ 8.0 یا جدید تر اور اسی گھریلو نیٹ ورک پر مقامی سروس والا ٹی وی۔ انفراریڈ کی ضرورت نہیں۔ | QR کوڈ سے جوڑیں، آواز اور پلے بیک سنبھالیں، ٹی وی کو اسٹینڈ بائی سے جگائیں، مواد منتخب کریں اور کئی ٹی وی کو ہم آہنگ رکھیں۔ |
 
-## ورژن v5.1.2 کی سہولتیں
+## ورژن v5.2.0 کی سہولتیں
+
+- **Android TV، Google TV اور Fire TV۔** روٹ کیے بغیر [`Islamic-TV-AndroidTV.apk`](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk) انسٹال کریں۔ Leanback بینر سے ایپ کھولیں اور ریموٹ کے سمتی بٹنوں (D-Pad) سے چلائیں۔ تمام 851 کارڈ اور نماز کے اوقات کا حساب آف لائن دستیاب ہیں۔ ایپ کا OTA اپ ڈیٹر APK کی SHA-256 ہیش کی تصدیق کرتا ہے۔
+- **تمام پلیٹ فارم پر اپ ڈیٹس۔** پہلی تنصیب کے بعد Mobile Studio میں ایک ٹیپ سے LG پر Glasshouse کی ہوم اسکرین، معاون سروس اور دستیاب ریموٹ APK اپ ڈیٹ کریں۔ کمپیوٹر یا SSH کی ضرورت نہیں۔ ٹی وی SHA-256 کی تصدیق کرتا ہے اور سروس دوبارہ شروع نہ ہو تو پچھلا ورژن خود بحال کر دیتا ہے۔ Android Remote مقامی نیٹ ورک پر اپ ڈیٹ ہوتا ہے۔ ڈیسک ٹاپ اور ویب پر نئے ورژن کی اطلاع ملتی ہے اور Service Worker موبائل PWA کو خودکار طور پر اپ ڈیٹ کرتا ہے۔
+- **[Home Assistant](../HOME_ASSISTANT.md) اور اسمارٹ ہوم۔** LG کی معاون سروس اضافی لائبریری کے بغیر MQTT 3.1.1 کے ذریعے خودکار دریافت کی سہولت دیتی ہے۔ اذان، رات کو روشنی مدھم ہونے یا اسکرین بند ہونے پر خودکار کارروائیوں کے لیے HTTP/HTTPS ویب ہکس استعمال کریں۔
+- **آف لائن موبائل PWA۔** iOS یا Android پر [ڈیمو](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=ur) کھولیں اور **ہوم اسکرین پر شامل کریں** منتخب کریں۔ فون کے لیے عمودی لے آؤٹ بنایا گیا ہے۔ کیش مکمل ہونے پر تمام 10 کتابیں (851 کارڈ) اور نماز کے اوقات کا حساب آف لائن دستیاب ہیں۔
+- **اشاعت کی کِٹ۔** Chrome، Edge اور Firefox کے نئے ٹیب کی ایکسٹینشنز کوئی اجازت نہیں مانگتیں (`permissions: []`)۔ [اشاعت کی فہرست](../stores/PUBLISHING_CHECKLIST.md)، [رازداری کی پالیسی](../stores/PRIVACY_POLICY.md) اور [WinGet](../stores/winget/README.md)، [Homebrew](../stores/homebrew/README.md)، [webOS Homebrew](../stores/webosbrew/README.md)، [Obtainium](../stores/obtainium/README.md) اور [IzzyOnDroid](../stores/izzyondroid/README.md) کے لیے مینی فیسٹ اور تقسیم کی رہنمائی دیکھیں۔
 
 ### اپنی نشست سے بآسانی پڑھیے
 
@@ -99,7 +107,7 @@ python tools/setup.py
 
 ## رازداری اور حقوق
 
-کنٹرول، ترتیبات، PIN اور باہمی ہم آہنگی گھریلو نیٹ ورک تک محدود رہتے ہیں۔ کلاؤڈ اکاؤنٹ درکار نہیں۔ آن لائن ڈیمو، موسم، انٹرنیٹ نشریات اور پہلی بار ڈاؤن لوڈ کے لیے انٹرنیٹ چاہیے۔ یہ آزاد منصوبہ LG Electronics سے وابستہ نہیں۔ مطابقت پہلے جانچیں۔ روٹ اور ہوم اسکرین کی تبدیلی آپ کی ذمہ داری ہے۔
+کنٹرول، ترتیبات، PIN اور باہمی ہم آہنگی گھریلو نیٹ ورک تک محدود رہتے ہیں۔ کلاؤڈ اکاؤنٹ درکار نہیں۔ آن لائن ڈیمو، موسم، انٹرنیٹ نشریات، اپ ڈیٹ کی جانچ اور ڈاؤن لوڈ کے لیے انٹرنیٹ چاہیے۔ یہ آزاد منصوبہ LG Electronics سے وابستہ نہیں۔ مطابقت پہلے جانچیں۔ روٹ اور ہوم اسکرین کی تبدیلی آپ کی ذمہ داری ہے۔
 
 [نظام کی ساخت](../../ARCHITECTURE.md) · [مآخذ اور اعترافِ خدمات](../../LICENSES.md) · [MIT لائسنس](../../LICENSE)
 

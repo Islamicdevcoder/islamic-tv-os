@@ -106,7 +106,7 @@ jobs:
           compression-level: 0
 
   attach-to-release:
-    if: ${{ always() && needs.package-web-targets.result == 'success' && ((github.event_name == 'workflow_dispatch' && inputs.release_tag != '') || startsWith(github.ref, 'refs/tags/v')) }}
+    if: ${{ needs.package-web-targets.result == 'success' && needs.build-desktop.result == 'success' && ((github.event_name == 'workflow_dispatch' && inputs.release_tag != '') || startsWith(github.ref, 'refs/tags/v')) }}
     needs: [package-web-targets, build-desktop]
     runs-on: ubuntu-latest
     permissions:
@@ -117,7 +117,7 @@ jobs:
         with:
           path: packages
           merge-multiple: true
-      - name: Include TV bundle and Android Remote APK
+      - name: Include TV bundle, APKs and OTA checksums
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -125,9 +125,35 @@ jobs:
         run: |
           zip -qr packages/islamic-tv.zip app server screensaver tools docs README.md README.ar.md ARCHITECTURE.md AI_SETUP_PROMPT.md LICENSE LICENSES.md
           python3 -m zipfile -t packages/islamic-tv.zip
-          if ! gh release view "$RELEASE_TAG" --json assets --jq '.assets[].name' 2>/dev/null | grep -qx 'Islamic-TV-Remote.apk'; then
-            gh release download --pattern Islamic-TV-Remote.apk -D packages || true
-          fi
+          for extra in Islamic-TV-Remote.apk Islamic-TV-AndroidTV.apk 'com.islamic.tv.sanctuary_*.ipk'; do
+            if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+              gh release download "$RELEASE_TAG" --pattern "$extra" -D packages --clobber 2>/dev/null || true
+            fi
+          done
+          (cd packages && sha256sum *) > /tmp/SHA256SUMS.txt
+          mv /tmp/SHA256SUMS.txt packages/SHA256SUMS.txt
+          python3 - <<'PY'
+          import datetime, hashlib, json, os, pathlib
+          tag = os.environ["RELEASE_TAG"]
+          repo = os.environ["GH_REPO"]
+          pkg = pathlib.Path("packages")
+          files = {}
+          for p in sorted(pkg.iterdir()):
+              if not p.is_file() or p.name in ("SHA256SUMS.txt", "update-manifest.json"):
+                  continue
+              files[p.name] = {
+                  "size": p.stat().st_size,
+                  "sha256": hashlib.sha256(p.read_bytes()).hexdigest(),
+                  "url": f"https://github.com/{repo}/releases/download/{tag}/{p.name}",
+              }
+          manifest = {
+              "version": tag.lstrip("v"),
+              "tag": tag,
+              "generatedAt": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+              "files": files,
+          }
+          (pkg / "update-manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+          PY
       - name: Upload packages to release
         env:
           GH_TOKEN: ${{ github.token }}

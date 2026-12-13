@@ -1,0 +1,24 @@
+// The launcher listens for the numeric TV codes on document, including keyup
+// to clear the lower-cost rendering mode used while holding down a direction.
+(function () {
+  'use strict';
+  var names = {
+    13: 'Enter', 27: 'Escape', 37: 'ArrowLeft', 38: 'ArrowUp',
+    39: 'ArrowRight', 40: 'ArrowDown', 179: 'MediaPlayPause',
+    403: 'ColorF0Red', 404: 'ColorF1Green', 405: 'ColorF2Yellow',
+    406: 'ColorF3Blue', 412: 'MediaTrackPrevious', 417: 'MediaTrackNext'
+  };
+
+  window.dispatchTvKey = function (code, down, repeat) {
+    var home = code === 27 && document.querySelector('#stage[data-room="home"]') &&
+      !document.querySelector('.is-open, #screen-off-fallback:not([hidden])');
+    var event = new KeyboardEvent(down ? 'keydown' : 'keyup', {
+      key: names[code], bubbles: true, cancelable: true, repeat: repeat
+    });
+    // Chromium ignores keyCode in the KeyboardEvent constructor.
+    Object.defineProperty(event, 'keyCode', { value: code });
+    Object.defineProperty(event, 'which', { value: code });
+    document.dispatchEvent(event);
+    return !!home;
+  };
+})();

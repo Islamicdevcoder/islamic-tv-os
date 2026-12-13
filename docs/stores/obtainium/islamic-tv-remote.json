@@ -1,0 +1,7 @@
+{
+  "id": "com.islamic.tv.remote",
+  "url": "https://github.com/Islamicdevcoder/islamic-tv-os",
+  "author": "Islamicdevcoder",
+  "name": "Islamic TV Remote",
+  "additionalSettings": "{\"apkFilterRegEx\":\"^Islamic-TV-Remote\\\\.apk$\",\"includePrereleases\":false,\"versionDetection\":false}"
+}
