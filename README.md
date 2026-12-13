@@ -80,7 +80,7 @@ Designed specifically for real Smart TV hardware so it stays cool, responsive, a
 - **15 Global Languages (Full RTL + LTR):** `العربية` · `English` · `Français` · `Türkçe` · `اردو` · `Bahasa Indonesia` · `বাংলা` · `Bahasa Melayu` · `Русский` · `Deutsch` · `中文` · `Español` · `فارسی` · `हिन्दी` · `Kiswahili`.
 - **Simple / Large-Print Mode for Elders** + **Child Safe Mode (4-digit PIN)** across apps, HDMI inputs, and satellite channels + **First-Run Guided Setup Wizard**.
 
-### 7. Native Android Remote & Multi-TV Sync Hub (`v5.0.1` / APK `v1.4.1`)
+### 7. Native Android Remote & Multi-TV Sync Hub (`v5.0.1` / APK `v1.4.2`)
 Works on any Android phone — **no IR blaster required**:
 - **5-Tab Mobile UI:** `Home` · `Remote` · `Content Hub` · `Multi-TV Sync` · `Settings`.
 - **Full Wi-Fi TV Remote:** D-pad, Touchpad, Numpad, color keys, HDMI input switcher, Reading Mode controller, **Hardware Volume Keys → TV Volume**, haptic feedback, and **Cold-Start Wake-on-LAN** (works even when all TVs in the house are powered off!).
