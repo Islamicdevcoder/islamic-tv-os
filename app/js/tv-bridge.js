@@ -281,26 +281,82 @@
       return { ok: true, tempC: Math.round(Number(cur.temperature_2m) || 24), code: Number(cur.weather_code) || 0, isDay: !!cur.is_day, standalone: true };
     }
   }
-  async function fetchTafsir(s, a) {
-    try { return await api('/api/mushaf/tafsir/' + encodeURIComponent(s) + '/' + encodeURIComponent(a)); }
-    catch (_) {
-      const r = await fetch('https://api.quran.com/api/v4/tafsirs/16/by_ayah/' + encodeURIComponent(s + ':' + a));
-      const j = await r.json();
-      const text = stripHtml(j && j.tafsir && j.tafsir.text);
-      return { ok: !!text, surah: Number(s), ayah: Number(a), text, source: 'التفسير الميسر' };
-    }
+  const TAFSIR_CACHE_LIMIT = 80;
+  const tafsirCache = new Map();
+  const tafsirInflight = new Map();
+  const translationCache = new Map();
+  const translationInflight = new Map();
+  function lruGet(map, key) {
+    if (!map.has(key)) return undefined;
+    const val = map.get(key);
+    map.delete(key);
+    map.set(key, val);
+    return val;
   }
-  async function fetchTranslation(s, a, lang = 'en') {
+  function lruSet(map, key, val) {
+    if (map.has(key)) map.delete(key);
+    map.set(key, val);
+    if (map.size > TAFSIR_CACHE_LIMIT) map.delete(map.keys().next().value);
+  }
+  function hasCachedTafsir(s, a) {
+    return tafsirCache.has(Number(s) + ':' + Number(a));
+  }
+  function hasCachedTranslation(s, a, lang = 'en') {
     const code = String(lang || 'en').toLowerCase().slice(0, 2);
-    try { return await api('/api/mushaf/translation/' + encodeURIComponent(s) + '/' + encodeURIComponent(a) + '/' + encodeURIComponent(code)); }
-    catch (_) {
-      const spec = STANDALONE_TR[code] || STANDALONE_TR.en;
-      const r = await fetch('https://api.quran.com/api/v4/verses/by_key/' + encodeURIComponent(s + ':' + a) + '?translations=' + spec.id);
-      const j = await r.json();
-      const row = j && j.verse && Array.isArray(j.verse.translations) && j.verse.translations[0];
-      const text = stripHtml(row && row.text);
-      return { ok: !!text, surah: Number(s), ayah: Number(a), lang: code, dir: spec.dir, text, source: spec.name };
-    }
+    return translationCache.has(Number(s) + ':' + Number(a) + ':' + code);
+  }
+  function fetchTafsir(s, a) {
+    const key = Number(s) + ':' + Number(a);
+    const cached = lruGet(tafsirCache, key);
+    if (cached) return Promise.resolve(cached);
+    if (tafsirInflight.has(key)) return tafsirInflight.get(key);
+    const run = async () => {
+      let res;
+      try {
+        res = await api('/api/mushaf/tafsir/' + encodeURIComponent(s) + '/' + encodeURIComponent(a));
+      } catch (_) {
+        const r = await fetch('https://api.quran.com/api/v4/tafsirs/16/by_ayah/' + encodeURIComponent(s + ':' + a));
+        const j = await r.json();
+        const text = stripHtml(j && j.tafsir && j.tafsir.text);
+        res = { ok: !!text, surah: Number(s), ayah: Number(a), text, source: 'التفسير الميسر' };
+      }
+      if (res && res.ok !== false && res.text) lruSet(tafsirCache, key, res);
+      return res;
+    };
+    const p = run().then(
+      v => { if (tafsirInflight.get(key) === p) tafsirInflight.delete(key); return v; },
+      e => { if (tafsirInflight.get(key) === p) tafsirInflight.delete(key); throw e; }
+    );
+    tafsirInflight.set(key, p);
+    return p;
+  }
+  function fetchTranslation(s, a, lang = 'en') {
+    const code = String(lang || 'en').toLowerCase().slice(0, 2);
+    const key = Number(s) + ':' + Number(a) + ':' + code;
+    const cached = lruGet(translationCache, key);
+    if (cached) return Promise.resolve(cached);
+    if (translationInflight.has(key)) return translationInflight.get(key);
+    const run = async () => {
+      let res;
+      try {
+        res = await api('/api/mushaf/translation/' + encodeURIComponent(s) + '/' + encodeURIComponent(a) + '/' + encodeURIComponent(code));
+      } catch (_) {
+        const spec = STANDALONE_TR[code] || STANDALONE_TR.en;
+        const r = await fetch('https://api.quran.com/api/v4/verses/by_key/' + encodeURIComponent(s + ':' + a) + '?translations=' + spec.id);
+        const j = await r.json();
+        const row = j && j.verse && Array.isArray(j.verse.translations) && j.verse.translations[0];
+        const text = stripHtml(row && row.text);
+        res = { ok: !!text, surah: Number(s), ayah: Number(a), lang: code, dir: spec.dir, text, source: spec.name };
+      }
+      if (res && res.ok !== false && res.text) lruSet(translationCache, key, res);
+      return res;
+    };
+    const p = run().then(
+      v => { if (translationInflight.get(key) === p) translationInflight.delete(key); return v; },
+      e => { if (translationInflight.get(key) === p) translationInflight.delete(key); throw e; }
+    );
+    translationInflight.set(key, p);
+    return p;
   }
   const panel = async state => {
     try { return (await api('/api/screen/'+state,'POST')).ok; } catch (_) { return false; }
@@ -553,7 +609,7 @@
     reportRemote,
     getAdhanCatalog,prefetchAdhan,playAdhan,getSettingsBackup,saveSettingsBackup,
     storageGet,storageSet,fetchWeather,
-    fetchYouTubeFeed,fetchMushafPage,fetchTafsir,fetchTranslation,
+    fetchYouTubeFeed,fetchMushafPage,fetchTafsir,fetchTranslation,hasCachedTafsir,hasCachedTranslation,
     onCovered:fn => kit ? kit.onCovered(fn) : document.addEventListener('visibilitychange',() => fn(document.hidden)),
     onHome:fn => kit ? kit.onHome(fn) : document.addEventListener('webOSRelaunch',fn)
   };

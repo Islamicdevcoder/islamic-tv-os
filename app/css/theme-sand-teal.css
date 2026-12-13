@@ -180,6 +180,8 @@
   background: rgba(255, 255, 255, .035);
   border: 1.5px solid var(--gold-line);
   contain: layout style;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 210px;
 }
 .book-pick::before {
   /* check badge — hollow ring when off */
@@ -317,7 +319,7 @@ html[data-theme="andalus-sand"] {
   --emerald-hi: #1F8A63;
 
   --halo: 0 0 0 3px #FAF5EC, 0 0 0 7px #8A5A12;
-  --lift: 0 14px 28px -16px rgba(74, 50, 18, .42);
+  --lift: 0 2px 0 rgba(74, 50, 18, .22);
 
   --sand-card: rgba(255, 252, 245, .88);
   --sand-card-2: rgba(244, 236, 222, .92);
@@ -366,7 +368,7 @@ html[data-theme="andalus-sand"] .df-overlay.is-dim,
 html[data-theme="andalus-sand"] #room-mushaf.m-night,
 html[data-theme="andalus-sand"] #room-mushaf.m-lamp {
   --halo: 0 0 0 3px #E5C56B, 0 0 0 7px rgba(232, 193, 106, .24);
-  --lift: 0 10px 24px -10px rgba(0, 0, 0, 0.65);
+  --lift: 0 2px 0 rgba(0, 0, 0, .45);
 }
 /* Mushaf night/lamp: the dock and modals sit outside the room and stay light */
 
@@ -427,7 +429,7 @@ html[data-theme="andalus-sand"] .parchment {
     0 0 0 1px rgba(154, 107, 34, .72),
     0 0 0 6px rgba(255, 251, 243, .92),
     0 0 0 7px rgba(125, 82, 20, .42),
-    0 34px 70px -34px rgba(74, 50, 18, .55);
+    0 16px 30px -12px rgba(74, 50, 18, .42);
 }
 html[data-theme="andalus-sand"] #room-home .parchment {
   --pc-focus-bg: #2B2017;
@@ -512,7 +514,7 @@ html[data-theme="andalus-sand"] .modal-scrim {
 html[data-theme="andalus-sand"] .modal-card {
   background: linear-gradient(180deg, #FFFCF6, #F4ECDD);
   border-color: var(--gold-line-strong);
-  box-shadow: 0 50px 120px -30px rgba(30, 20, 8, .72), inset 0 1px 0 #FFF;
+  box-shadow: 0 20px 36px -14px rgba(30, 20, 8, .62), inset 0 1px 0 #FFF;
 }
 html[data-theme="andalus-sand"] .modal-card::before { border-color: rgba(154, 107, 34, .18); }
 html[data-theme="andalus-sand"] .modal-head { border-bottom-color: rgba(154, 107, 34, .22); }
@@ -643,7 +645,7 @@ html[data-theme="andalus-sand"] .df-overlay:not(.is-dim) .df-card {
   box-shadow:
     0 0 0 6px rgba(255, 251, 243, .85),
     0 0 0 7px rgba(125, 82, 20, .3),
-    0 50px 100px -30px rgba(60, 40, 15, .55),
+    0 20px 34px -14px rgba(60, 40, 15, .48),
     inset 0 1px 0 #FFF;
 }
 html[data-theme="andalus-sand"] .df-overlay:not(.is-dim) .df-card::before { border-color: rgba(154, 107, 34, .18); }
@@ -694,7 +696,7 @@ html[data-theme="damascus-teal"] {
   --emerald-hi: #5CE1E6;
 
   --halo: 0 0 0 3px #EFE0B4, 0 0 0 7px rgba(92, 225, 230, .26);
-  --lift: 0 10px 24px -10px rgba(0, 6, 10, .72);
+  --lift: 0 2px 0 rgba(0, 0, 0, .45);
 
   --teal-card: linear-gradient(180deg, rgba(13, 41, 56, .82), rgba(6, 22, 31, .92));
   --teal-card-hi: linear-gradient(180deg, rgba(24, 66, 84, .92), rgba(9, 32, 44, .94));
@@ -732,7 +734,7 @@ html[data-theme="damascus-teal"] .parchment {
     0 0 0 1px rgba(213, 186, 126, .62),
     0 0 0 6px rgba(4, 15, 22, .6),
     0 0 0 7px rgba(92, 225, 230, .22),
-    0 44px 90px -34px rgba(0, 0, 0, .9);
+    0 18px 32px -12px rgba(0, 0, 0, .8);
 }
 html[data-theme="damascus-teal"] #room-home .parchment {
   --pc-focus-bg: #071923;
@@ -761,7 +763,7 @@ html[data-theme="damascus-teal"] .dock-tab.is-focused { box-shadow: 0 0 0 4px rg
 html[data-theme="damascus-teal"] .modal-scrim { background: radial-gradient(ellipse at 50% 40%, rgba(4, 15, 22, .72), rgba(1, 6, 10, .93)); }
 html[data-theme="damascus-teal"] .modal-card {
   background: linear-gradient(180deg, rgba(14, 44, 60, .97), rgba(6, 22, 31, .98));
-  box-shadow: 0 50px 120px -30px rgba(0, 0, 0, .9), inset 0 1px 0 rgba(239, 224, 180, .12);
+  box-shadow: 0 20px 36px -14px rgba(0, 0, 0, .85), inset 0 1px 0 rgba(239, 224, 180, .12);
 }
 html[data-theme="damascus-teal"] .m-icon-btn:not(.is-focused) { background: rgba(5, 20, 28, .74); }
 html[data-theme="damascus-teal"] .m-chip:not(.is-focused) { background: linear-gradient(180deg, rgba(21, 59, 78, .92), rgba(6, 22, 31, .94)); }
@@ -826,7 +828,7 @@ html[data-theme="damascus-teal"] .df-overlay:not(.is-dim) .df-card {
   box-shadow:
     0 0 0 6px rgba(4, 15, 22, .55),
     0 0 0 7px rgba(92, 225, 230, .2),
-    0 60px 120px -30px rgba(0, 0, 0, .92),
+    0 22px 36px -14px rgba(0, 0, 0, .86),
     inset 0 1px 0 rgba(239, 224, 180, .16);
 }
 html[data-theme="damascus-teal"] .df-overlay:not(.is-dim) .df-nav:not(.is-focused) { background: rgba(5, 20, 28, .72); }

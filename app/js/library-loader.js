@@ -66,6 +66,7 @@
   let dataSource = 'none';               // 'json' | 'inline' | 'none'
   const books = new Map();               // bookId -> entry[]
   const pending = new Map();             // bookId -> Promise<entry[]>
+  const pendingSilent = new Set();       // bookIds currently loading inside a batch
   const byId = new Map();                // id / legacyId -> entry
 
   const inline = (typeof window !== 'undefined' && window.IslamicLibrary &&
@@ -181,6 +182,12 @@
     return manifest && manifest.books ? manifest.books.find((b) => b.id === bookId) || null : null;
   }
 
+  function getBookCount(bookId) {
+    if (books.has(bookId)) return books.get(bookId).length;
+    const meta = bookMeta(bookId);
+    return meta ? (meta.count || 0) : 0;
+  }
+
   function orderedIds(ids) {
     const order = manifest && manifest.books ? manifest.books.map((b) => b.id) : [];
     return ids.slice().sort((a, b) => {
@@ -214,9 +221,14 @@
     return manifestPromise;
   }
 
-  function loadBook(bookId) {
+  function loadBook(bookId, opts) {
+    const silent = !!(opts && opts.silent);
     if (books.has(bookId)) return Promise.resolve(books.get(bookId));
-    if (pending.has(bookId)) return pending.get(bookId);
+    if (pending.has(bookId)) {
+      if (!silent) pendingSilent.delete(bookId);
+      return pending.get(bookId);
+    }
+    if (silent) pendingSilent.add(bookId);
     const p = init().then(() => {
       const meta = bookMeta(bookId);
       if (!meta) return [];
@@ -226,13 +238,20 @@
         return list;
       }).catch(() => inlineBook(bookId));
     }).then((list) => {
+      const wasSilent = pendingSilent.delete(bookId);
       books.set(bookId, list);
       pending.delete(bookId);
       index(list);
-      syncLegacy();
-      notify(bookId);
+      if (!wasSilent) {
+        syncLegacy();
+        notify(bookId);
+      }
       return list;
-    }, (err) => { pending.delete(bookId); throw err; });
+    }, (err) => {
+      pendingSilent.delete(bookId);
+      pending.delete(bookId);
+      throw err;
+    });
     pending.set(bookId, p);
     return p;
   }
@@ -241,7 +260,13 @@
     return init().then(() => {
       const ids = Array.isArray(bookIds) && bookIds.length ? bookIds
         : manifest.books.filter((b) => b.defaultEnabled !== false).map((b) => b.id);
-      return Promise.all(ids.map(loadBook)).then(() => getEntriesForBooks(ids));
+      const toFetch = ids.filter((id) => !books.has(id));
+      if (!toFetch.length) return getEntriesForBooks(ids);
+      return Promise.all(ids.map((id) => loadBook(id, { silent: true }))).then(() => {
+        syncLegacy();
+        notify(null);
+        return getEntriesForBooks(ids);
+      });
     });
   }
 
@@ -339,7 +364,7 @@
     KINDS: KINDS.slice(),
     INTROS,
     init, getManifest: () => manifest, loadBook, loadBooks, getAllLoaded,
-    getEntriesForBooks, getEntryById, getIntroForKind, getIntro, getStats,
+    getEntriesForBooks, getEntryById, getBookCount, getIntroForKind, getIntro, getStats,
     isLoaded: (bookId) => books.has(bookId),
     setBase(url) { base = String(url || '').replace(/\/?$/, '/'); },
     toLegacy

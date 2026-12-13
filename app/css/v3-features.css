@@ -653,7 +653,6 @@ html[data-theme="makkah-kiswah"] {
 .pin-dot.is-err::after { background: var(--v3-err-fill); opacity: 1; transform: scale(1); }
 .pin-dots.is-err,
 .pin-card.is-err .pin-dots { animation: pinShake 380ms var(--ease) both; }
-.pin-dots:has(.pin-dot.is-err) { animation: pinShake 380ms var(--ease) both; }
 @keyframes pinShake {
   0%, 100% { transform: translateX(0); }
   20% { transform: translateX(-14px); }
@@ -732,7 +731,7 @@ html[data-theme="makkah-kiswah"] {
 }
 .safe-badge i[data-icon] { font-size: 21px; color: #F0DC9C; }
 .safe-badge::before {
-  /* CSS shield (hidden when an icon is provided) */
+  /* CSS shield */
   content: '';
   flex: none;
   width: 15px;
@@ -740,7 +739,6 @@ html[data-theme="makkah-kiswah"] {
   background: #F0DC9C;
   clip-path: polygon(50% 0, 100% 16%, 100% 50%, 86% 76%, 50% 100%, 14% 76%, 0 50%, 0 16%);
 }
-.safe-badge:has(i[data-icon])::before { display: none; }
 
 
 /* ════════════════════════════════════════════════════════════════════════
@@ -844,19 +842,19 @@ html[data-theme="makkah-kiswah"] {
 }
 
 /* Mihrab compaction while the strip is shown — keeps the arch height intact */
-:is(.mihrab.is-ramadan, .mihrab:has(.ramadan-strip:not([hidden]))) .mihrab-content { padding-top: 44px; }
-:is(.mihrab.is-ramadan, .mihrab:has(.ramadan-strip:not([hidden]))) .analog { width: 136px; height: 136px; }
-:is(.mihrab.is-ramadan, .mihrab:has(.ramadan-strip:not([hidden]))) .digital { margin-top: 4px; }
-:is(.mihrab.is-ramadan, .mihrab:has(.ramadan-strip:not([hidden]))) .dg-time { font-size: 48px; }
-:is(.mihrab.is-ramadan, .mihrab:has(.ramadan-strip:not([hidden]))) .dg-sec { font-size: 28px; }
-:is(.mihrab.is-ramadan, .mihrab:has(.ramadan-strip:not([hidden]))) .next-ribbon {
+.mihrab.is-ramadan .mihrab-content { padding-top: 44px; }
+.mihrab.is-ramadan .analog { width: 136px; height: 136px; }
+.mihrab.is-ramadan .digital { margin-top: 4px; }
+.mihrab.is-ramadan .dg-time { font-size: 48px; }
+.mihrab.is-ramadan .dg-sec { font-size: 28px; }
+.mihrab.is-ramadan .next-ribbon {
   margin-top: 8px;
   margin-bottom: 8px;
   padding-top: 6px;
   padding-bottom: 10px;
 }
-:is(.mihrab.is-ramadan, .mihrab:has(.ramadan-strip:not([hidden]))) .nr-count { font-size: 38px; }
-:is(.mihrab.is-ramadan, .mihrab:has(.ramadan-strip:not([hidden]))) .prayer-list { gap: 2px; }
+.mihrab.is-ramadan .nr-count { font-size: 38px; }
+.mihrab.is-ramadan .prayer-list { gap: 2px; }
 
 /* ── Eid Takbeerat pill ────────────────────────────────────────────── */
 .eid-pill {
@@ -878,18 +876,6 @@ html[data-theme="makkah-kiswah"] {
   box-shadow: 0 10px 22px -10px rgba(0, 0, 0, .8), inset 0 1px 0 rgba(200, 255, 225, .25);
 }
 .eid-pill i[data-icon] { font-size: 24px; color: #F0DC9C; }
-.eid-pill::before {
-  /* four-point festive star (hidden when an icon is provided) */
-  content: '';
-  flex: none;
-  width: 18px;
-  height: 18px;
-  background: #F0DC9C;
-  clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
-  animation: eidTwinkle 2.4s ease-in-out infinite;
-}
-.eid-pill:has(i[data-icon])::before { display: none; }
-@keyframes eidTwinkle { 50% { opacity: .45; } }
 .eid-pill.is-playing { border-color: var(--gold-hi); }
 .eid-pill .eq { height: 22px; }
 .eid-pill .eq i { background: #F0DC9C; }
@@ -901,7 +887,6 @@ html[data-theme="makkah-kiswah"] {
   box-shadow: var(--v3-ring);
 }
 .eid-pill.is-focused i[data-icon] { color: var(--navy-900); }
-.eid-pill.is-focused::before { background: var(--navy-900); }
 .eid-pill.is-focused .eq i { background: var(--navy-900); }
 /* compact in the topbar row (54px pills) */
 .topbar .eid-pill {
@@ -1075,7 +1060,6 @@ html[data-theme="makkah-kiswah"] .eid-pill:not(.is-focused) {
   box-shadow: 0 0 0 3px rgba(4, 4, 6, .78), 0 0 0 4px rgba(227, 181, 66, .42), 0 12px 24px -12px rgba(0, 0, 0, .9);
 }
 html[data-theme="makkah-kiswah"] .eid-pill:not(.is-focused) i[data-icon] { color: var(--gold-hi); }
-html[data-theme="makkah-kiswah"] .eid-pill:not(.is-focused)::before { background: var(--gold-hi); }
 html[data-theme="makkah-kiswah"] .ramadan-strip { border-color: rgba(247, 212, 107, .7); }
 
 /* emerald & kiswah: their global triple-ring halo always wins on focus */
@@ -1284,16 +1268,6 @@ html[data-theme="andalus-sand"] .wiz-mode-card small { color: #54422D; }
   box-shadow: 0 10px 20px -12px rgba(0, 0, 0, .8), inset 0 1px 0 rgba(255, 240, 200, .14);
 }
 .kahf-pill i[data-icon] { font-size: 22px; color: #E5C56B; }
-.kahf-pill::before {
-  /* small crescent mark (hidden when an icon is provided) */
-  content: '';
-  flex: none;
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  box-shadow: inset -5px 0 0 0 #E5C56B;
-}
-.kahf-pill:has(i[data-icon])::before { display: none; }
 .kahf-pill.is-focused {
   transform: scale(1.04);
   color: var(--navy-900);
@@ -1302,7 +1276,6 @@ html[data-theme="andalus-sand"] .wiz-mode-card small { color: #54422D; }
   box-shadow: var(--v3-ring);
 }
 .kahf-pill.is-focused i[data-icon] { color: var(--navy-900); }
-.kahf-pill.is-focused::before { box-shadow: inset -5px 0 0 0 var(--navy-900); }
 
 /* madinah-emerald — deep emerald with gold: #FFF1C2 on #0F4C39 ≈ 10:1 */
 html[data-theme="madinah-emerald"] .kahf-pill:not(.is-focused) {
@@ -1313,7 +1286,6 @@ html[data-theme="madinah-emerald"] .kahf-pill:not(.is-focused) {
   border-color: rgba(244, 216, 131, .88);
 }
 html[data-theme="madinah-emerald"] .kahf-pill:not(.is-focused) i[data-icon] { color: #F4D883; }
-html[data-theme="madinah-emerald"] .kahf-pill:not(.is-focused)::before { box-shadow: inset -5px 0 0 0 #F4D883; }
 
 /* makkah-kiswah — obsidian silk, kiswah gold: #F7D46B on #13121A ≈ 12:1 */
 html[data-theme="makkah-kiswah"] .kahf-pill:not(.is-focused) {
@@ -1325,7 +1297,6 @@ html[data-theme="makkah-kiswah"] .kahf-pill:not(.is-focused) {
   box-shadow: 0 0 0 3px rgba(4, 4, 6, .78), 0 0 0 4px rgba(227, 181, 66, .38), 0 12px 24px -12px rgba(0, 0, 0, .9);
 }
 html[data-theme="makkah-kiswah"] .kahf-pill:not(.is-focused) i[data-icon] { color: #F7D46B; }
-html[data-theme="makkah-kiswah"] .kahf-pill:not(.is-focused)::before { box-shadow: inset -5px 0 0 0 #F7D46B; }
 
 /* damascus-teal — champagne on deep teal: #FFF8E3 on #0F4C4F ≈ 10:1 */
 html[data-theme="damascus-teal"] .kahf-pill:not(.is-focused) {
@@ -1336,7 +1307,6 @@ html[data-theme="damascus-teal"] .kahf-pill:not(.is-focused) {
   border-color: rgba(239, 224, 180, .82);
 }
 html[data-theme="damascus-teal"] .kahf-pill:not(.is-focused) i[data-icon] { color: #EFE0B4; }
-html[data-theme="damascus-teal"] .kahf-pill:not(.is-focused)::before { box-shadow: inset -5px 0 0 0 #EFE0B4; }
 
 /* andalus-sand — warm ivory-bronze: #5E3C0C on #F1E4C8 ≈ 8.5:1 */
 html[data-theme="andalus-sand"] .kahf-pill:not(.is-focused) {
@@ -1348,15 +1318,12 @@ html[data-theme="andalus-sand"] .kahf-pill:not(.is-focused) {
   box-shadow: 0 10px 20px -12px rgba(74, 50, 18, .55), inset 0 1px 0 #FFF;
 }
 html[data-theme="andalus-sand"] .kahf-pill:not(.is-focused) i[data-icon] { color: #7A4E10; }
-html[data-theme="andalus-sand"] .kahf-pill:not(.is-focused)::before { box-shadow: inset -5px 0 0 0 #7A4E10; }
 /* focus: dark bronze fill, ivory ink — #FFFDF8 on #7A4E10 ≈ 7.6:1 */
 html[data-theme="andalus-sand"] .kahf-pill.is-focused {
   color: #FFFDF8;
   background: #7A4E10;
 }
 html[data-theme="andalus-sand"] .kahf-pill.is-focused i[data-icon] { color: #FFFDF8; }
-html[data-theme="andalus-sand"] .kahf-pill.is-focused::before { box-shadow: inset -5px 0 0 0 #FFFDF8; }
-html[dir="ltr"] .kahf-pill::before { transform: scaleX(-1); }
 
 
 /* ════════════════════════════════════════════════════════════════════════
@@ -2067,7 +2034,6 @@ html[data-fs="large"][data-theme="makkah-kiswah"] #room-home .pc-controls {
 .kh-fill {
   transform: scaleX(var(--p, 0));
   transition: transform 520ms var(--ease, ease);
-  will-change: transform;
 }
 
 /* Current juz (not focused): luminous gold double border + soft inner glow.

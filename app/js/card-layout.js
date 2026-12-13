@@ -117,15 +117,24 @@
     return w;
   }
 
-  /* Greedy line wrap at a given px size → number of lines */
-  function countLines(text, family, weight, px, maxW) {
+  /* Pre-split & pre-measure a text block once at 100px so the font-size loop does pure math */
+  function measureBlock(text, family, weight) {
     const words = stripSpaces(text);
-    if (!words.length) return 0;
+    if (!words.length) return null;
+    const widths = new Float64Array(words.length);
+    for (let i = 0; i < words.length; i++) widths[i] = wordWidth100(words[i], family, weight);
+    const space100 = wordWidth100(' ', family, weight);
+    return { widths, space100 };
+  }
+  /* Greedy line wrap at a given px size using pre-measured widths → number of lines */
+  function countLinesMeasured(blk, px, maxW) {
+    if (!blk) return 0;
     const scale = px / 100;
-    const space = wordWidth100(' ', family, weight) * scale || px * 0.25;
+    const space = blk.space100 * scale || px * 0.25;
+    const widths = blk.widths;
     let lines = 1, lineW = 0;
-    for (let i = 0; i < words.length; i++) {
-      const w = wordWidth100(words[i], family, weight) * scale;
+    for (let i = 0; i < widths.length; i++) {
+      const w = widths[i] * scale;
       if (lineW === 0) { lineW = w; if (w > maxW) lines += Math.floor(w / maxW); continue; }
       if (lineW + space + w <= maxW) lineW += space + w;
       else { lines++; lineW = w; if (w > maxW) lines += Math.floor(w / maxW); }
@@ -166,14 +175,19 @@
     const limitH = boxH * cfg.safety;
     const lhText = ayah ? cfg.lh.ayah : cfg.lh.prose;
 
+    const textBlk = measureBlock(shownText, family, '400');
+    const benefitBlk = benefit ? measureBlock(benefit, FONTS.classic, '400') : null;
+    const introBlk = intro ? measureBlock(intro, FONTS.classic, '700') : null;
+    const sourceBlk = source ? measureBlock(source, FONTS.ui, '700') : null;
+
     let steps = 0, result = null;
     for (let guard = 0; guard < 40; guard++) {
       const introPx = intro ? clamp(Math.round(textPx * 0.46), mode === 'reading' ? 30 : 24, mode === 'reading' ? 46 : 38) : 0;
       const sourcePx = source ? clamp(Math.round((benefitPx || textPx * 0.5) * 0.78), mode === 'reading' ? 26 : 19, mode === 'reading' ? 34 : 27) : 0;
-      const textLines = countLines(shownText, family, '400', textPx, maxW);
-      const benefitLines = benefit ? countLines(benefit, FONTS.classic, '400', benefitPx, maxW) : 0;
-      const introLines = intro ? countLines(intro, FONTS.classic, '700', introPx, maxW) : 0;
-      const sourceLines = source ? countLines(source, FONTS.ui, '700', sourcePx, maxW) : 0;
+      const textLines = countLinesMeasured(textBlk, textPx, maxW);
+      const benefitLines = benefitBlk ? countLinesMeasured(benefitBlk, benefitPx, maxW) : 0;
+      const introLines = introBlk ? countLinesMeasured(introBlk, introPx, maxW) : 0;
+      const sourceLines = sourceBlk ? countLinesMeasured(sourceBlk, sourcePx, maxW) : 0;
       const predictedH =
         introLines * introPx * cfg.lh.intro +
         textLines * textPx * lhText +

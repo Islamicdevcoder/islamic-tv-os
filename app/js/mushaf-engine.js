@@ -17,7 +17,7 @@
     rightPage:1, leftPage:2, rightData:null, leftData:null, loading:false, playing:false,
     reciterId:'husary', activeAyah:null, playingAyah:null, repeatMode:'off', hifzRange:null,
     theme:'day', night:false, nightMode:false, tafsirOpen:false,
-    surahLabel:'الفاتحة', juzNumber:1, savedPage:1, savedSurah:0, savedAyah:0, error:null
+    surahLabel:'الفاتحة', juzNumber:1, savedPage:1, savedSurah:0, savedAyah:0, error:null, pendingTarget:null
   };
 
   let initTask, prefsTask = null, hasLoadedTrack = false, lastWarmedUrl = null, lastWarmedTafsirKey = '';
@@ -168,18 +168,24 @@
   function warmSpread(right, dir) {
     if (warmTimer) { clearTimeout(warmTimer); warmTimer = null; }
     const targets = [];
+    const metaOnly = [];
     if (dir < 0) {
       if (right - 2 >= 1) targets.push(right - 2, right - 1);
-    } else if (right + 2 <= 603) {
-      targets.push(right + 2, right + 3);
+      if (right + 2 <= 603) metaOnly.push(right + 2, right + 3);
+    } else {
+      if (right + 2 <= 603) targets.push(right + 2, right + 3);
+      if (right - 2 >= 1) metaOnly.push(right - 2, right - 1);
     }
-    if (!targets.length) return;
+    if (!targets.length && !metaOnly.length) return;
     warmTimer = setTimeout(() => {
       warmTimer = null;
       for (const n of targets) {
         getPage(n).then(v => {
           if (v && v.imageUrl) predecodeImage(v.imageUrl);
         }).catch(() => {});
+      }
+      for (const n of metaOnly) {
+        if (!getCachedPage(n)) getPage(n).catch(() => {});
       }
     }, 320);
   }
@@ -220,6 +226,7 @@
       spreadDebounceTimer = null;
     }
     pendingSpreadPage = null;
+    state.pendingTarget = null;
   }
 
   function clearRetryTimer() {
@@ -295,24 +302,31 @@
     const seq = ++navigation;
     const force = opts === true || !!(opts && opts.force);
     const silent = !!(opts && opts.silent);
+    const keepWhileLoading = !!(opts && opts.keepWhileLoading);
     const pick = opts && typeof opts.pick === 'function' ? opts.pick : null;
 
     if (!force && state.rightPage === right && state.rightData && state.leftData &&
         state.rightData.page === right && state.leftData.page === left) {
+      const wasLoading = state.loading;
+      cancelPendingSpread();
+      state.loading = false;
+      state.error = null;
+      state.pendingTarget = null;
       if (pick) {
         const rows = verses();
         select(pick(rows) || rows[0]);
       }
-      if (!silent) notify();
+      if (!silent || wasLoading) notify();
       return true;
     }
 
     const cachedR = !force ? getCachedPage(right) : null;
     const cachedL = !force ? getCachedPage(left) : null;
     if (cachedR && cachedL) {
+      cancelPendingSpread();
       Object.assign(state, {
         rightPage:right, leftPage:left, rightData:cachedR, leftData:cachedL,
-        loading:false, error:null
+        juzNumber:data.JUZ_PAGES.filter(p => p <= n).length, loading:false, error:null, pendingTarget:null
       });
       const rows = verses();
       select((pick && pick(rows)) || rows.find(v => v.page === n) || rows[0]);
@@ -324,16 +338,29 @@
       return true;
     }
 
-    Object.assign(state, {
-      rightPage:right, leftPage:left, rightData:null, leftData:null, activeAyah:null,
-      surahLabel:'', juzNumber:data.JUZ_PAGES.filter(p => p <= n).length, loading:true, error:null
-    });
-    notify();
+    if (keepWhileLoading) {
+      pendingSpreadPage = right;
+      state.pendingTarget = right;
+      state.loading = true;
+      state.error = null;
+      notify();
+    } else {
+      pendingSpreadPage = null;
+      Object.assign(state, {
+        rightPage:right, leftPage:left, rightData:null, leftData:null, activeAyah:null,
+        surahLabel:'', juzNumber:data.JUZ_PAGES.filter(p => p <= n).length, loading:true, error:null, pendingTarget:right
+      });
+      notify();
+    }
 
     try {
       const [r, l] = await Promise.all([getPage(right), getPage(left)]);
       if (seq !== navigation) return false;
-      Object.assign(state, {rightData:r, leftData:l, loading:false, error:null});
+      if (pendingSpreadPage === right) pendingSpreadPage = null;
+      Object.assign(state, {
+        rightPage:right, leftPage:left, rightData:r, leftData:l,
+        juzNumber:data.JUZ_PAGES.filter(p => p <= n).length, loading:false, error:null, pendingTarget:null
+      });
       const rows = verses();
       select((pick && pick(rows)) || rows.find(v => v.page === n) || rows[0]);
       save();
@@ -344,8 +371,10 @@
       return true;
     } catch (err) {
       if (seq !== navigation) return false;
+      if (pendingSpreadPage === right) pendingSpreadPage = null;
       state.loading = false;
       state.error = err.message;
+      state.pendingTarget = null;
       notify();
       return false;
     }
@@ -368,25 +397,18 @@
       clearTimeout(spreadDebounceTimer);
       spreadDebounceTimer = null;
     }
-    const cachedR = getCachedPage(target);
-    const cachedL = getCachedPage(target + 1);
-    if (!rapid && cachedR && cachedL) {
+    if (!rapid) {
       pendingSpreadPage = null;
-      spread(target, { dir: delta, pick: rows => rows.find(v => v.page === target) || rows[0] });
+      spread(target, { dir: delta, keepWhileLoading: true, pick: rows => rows.find(v => v.page === target) || rows[0] });
       return;
     }
-    if (!rapid) {
-      for (const n of [target, target + 1]) {
-        if (!getCachedPage(n)) getPage(n).then(v => { if (v && v.imageUrl) predecodeImage(v.imageUrl); }).catch(() => {});
-      }
-    }
-    // Invalidate any in-flight spread immediately so stale responses cannot overwrite the new page
+    // Rapid turn: invalidate any in-flight spread immediately and debounce 120ms
     ++navigation;
     pendingSpreadPage = target;
     pendingSpreadDir = delta;
     Object.assign(state, {
       rightPage: target, leftPage: target + 1, rightData: null, leftData: null, activeAyah: null,
-      surahLabel: '', juzNumber: data.JUZ_PAGES.filter(p => p <= target).length, loading: true, error: null
+      surahLabel: '', juzNumber: data.JUZ_PAGES.filter(p => p <= target).length, loading: true, error: null, pendingTarget: target
     });
     notify();
     spreadDebounceTimer = setTimeout(() => {
@@ -401,8 +423,11 @@
     if (!prefsTask) prefsTask = (async () => {
       let prefs = null;
       if (tv && typeof tv.storageGet === 'function') {
-        prefs = await tv.storageGet('mushaf_prefs', null).catch(() => null);
-        if (!prefs) prefs = await tv.storageGet('mushafPrefs', null).catch(() => null);
+        const pair = await Promise.all([
+          tv.storageGet('mushaf_prefs', null).catch(() => null),
+          tv.storageGet('mushafPrefs', null).catch(() => null)
+        ]);
+        prefs = pair[0] || pair[1];
       }
       prefs = prefs && typeof prefs === 'object' ? prefs : {};
       if (data.RECITERS.some(r => r.id === prefs.reciterId && r.everyayahFolder)) state.reciterId = prefs.reciterId;

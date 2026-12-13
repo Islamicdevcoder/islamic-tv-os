@@ -295,7 +295,6 @@
   align-items: center;
   gap: 30px;
   transition: transform 160ms var(--ease);
-  will-change: transform;
 }
 /* Tafsir open: the spread eases right and scales to 86% (compositor-only)
    so the whole book stays clear of the 470px drawer and the side rail. */
@@ -384,16 +383,14 @@
 /* gilded page-stack edges */
 .page-left {
   box-shadow:
-    -1px 0 0 #E9E0C5, -3px 1px 0 #D7CAA6, -4px 1px 0 rgba(212, 175, 55, .75),
-    -6px 2px 0 #E2D6B6, -8px 3px 0 #CBBB92, -9px 3px 0 rgba(158, 123, 46, .85),
-    -24px 26px 50px -10px rgba(0, 0, 0, .7);
+    -2px 0 0 #E9E0C5, -5px 1px 0 #D7CAA6, -8px 2px 0 rgba(158, 123, 46, .85),
+    -12px 14px 20px -6px rgba(0, 0, 0, .65);
   border-radius: 8px 2px 2px 8px;
 }
 .page-right {
   box-shadow:
-    1px 0 0 #E9E0C5, 3px 1px 0 #D7CAA6, 4px 1px 0 rgba(212, 175, 55, .75),
-    6px 2px 0 #E2D6B6, 8px 3px 0 #CBBB92, 9px 3px 0 rgba(158, 123, 46, .85),
-    24px 26px 50px -10px rgba(0, 0, 0, .7);
+    2px 0 0 #E9E0C5, 5px 1px 0 #D7CAA6, 8px 2px 0 rgba(158, 123, 46, .85),
+    12px 14px 20px -6px rgba(0, 0, 0, .65);
   border-radius: 2px 8px 8px 2px;
 }
 
@@ -410,7 +407,6 @@
 .page-left .page-inner::after { right: 0; background: linear-gradient(270deg, rgba(70, 46, 14, .34), rgba(70, 46, 14, .1) 35%, transparent); }
 .page-right .page-inner::after { left: 0; background: linear-gradient(90deg, rgba(70, 46, 14, .34), rgba(70, 46, 14, .1) 35%, transparent); }
 
-.page { will-change: transform, opacity; }
 .page img {
   position: absolute;
   inset: 0;
@@ -429,7 +425,6 @@
   width: 100%;
   height: 100%;
   z-index: 2;
-  will-change: transform;
 }
 .ayah-poly {
   fill: rgba(212, 175, 55, 0);
@@ -482,6 +477,8 @@
 }
 
 /* page turn */
+.book.turn-next .page,
+.book.turn-prev .page { will-change: transform, opacity; }
 .book.turn-next .page { animation: turnNext 140ms var(--ease); }
 .book.turn-prev .page { animation: turnPrev 140ms var(--ease); }
 @keyframes turnNext { from { opacity: .35; transform: translateX(-18px); } to { opacity: 1; transform: none; } }
@@ -495,15 +492,13 @@
 #room-mushaf.m-night .page-inner::after { opacity: .5; }
 #room-mushaf.m-night .page-left {
   box-shadow:
-    -1px 0 0 #262E3A, -3px 1px 0 #1E2530, -4px 1px 0 rgba(158, 123, 46, .42),
-    -6px 2px 0 #1A202A, -8px 3px 0 #141922, -9px 3px 0 rgba(122, 92, 30, .48),
-    -24px 26px 50px -10px rgba(0, 0, 0, .85);
+    -2px 0 0 #262E3A, -5px 1px 0 #1A202A, -8px 2px 0 rgba(122, 92, 30, .48),
+    -12px 14px 20px -6px rgba(0, 0, 0, .82);
 }
 #room-mushaf.m-night .page-right {
   box-shadow:
-    1px 0 0 #262E3A, 3px 1px 0 #1E2530, 4px 1px 0 rgba(158, 123, 46, .42),
-    6px 2px 0 #1A202A, 8px 3px 0 #141922, 9px 3px 0 rgba(122, 92, 30, .48),
-    24px 26px 50px -10px rgba(0, 0, 0, .85);
+    2px 0 0 #262E3A, 5px 1px 0 #1A202A, 8px 2px 0 rgba(122, 92, 30, .48),
+    12px 14px 20px -6px rgba(0, 0, 0, .82);
 }
 #room-mushaf.m-night .tafsir {
   color: var(--alabaster);
@@ -627,8 +622,6 @@
   border-bottom: 1px solid rgba(138, 106, 46, .3);
   max-height: 232px;
   overflow: hidden;
-  -webkit-mask-image: linear-gradient(to bottom, #000 84%, transparent);
-  mask-image: linear-gradient(to bottom, #000 84%, transparent);
 }
 .tf-text {
   flex: 1;
@@ -688,15 +681,13 @@
 #room-mushaf.m-lamp .page-inner::after { opacity: .8; }
 #room-mushaf.m-lamp .page-left {
   box-shadow:
-    -1px 0 0 #8E7B58, -3px 1px 0 #756445, -4px 1px 0 rgba(176, 134, 52, .6),
-    -6px 2px 0 #8E7B58, -8px 3px 0 #5C4E36, -9px 3px 0 rgba(122, 92, 30, .7),
-    -24px 26px 50px -10px rgba(0, 0, 0, .82);
+    -2px 0 0 #8E7B58, -5px 1px 0 #6B5B3F, -8px 2px 0 rgba(122, 92, 30, .7),
+    -12px 14px 20px -6px rgba(0, 0, 0, .8);
 }
 #room-mushaf.m-lamp .page-right {
   box-shadow:
-    1px 0 0 #8E7B58, 3px 1px 0 #756445, 4px 1px 0 rgba(176, 134, 52, .6),
-    6px 2px 0 #8E7B58, 8px 3px 0 #5C4E36, 9px 3px 0 rgba(122, 92, 30, .7),
-    24px 26px 50px -10px rgba(0, 0, 0, .82);
+    2px 0 0 #8E7B58, 5px 1px 0 #6B5B3F, 8px 2px 0 rgba(122, 92, 30, .7),
+    12px 14px 20px -6px rgba(0, 0, 0, .8);
 }
 #room-mushaf.m-lamp .book::before { background: linear-gradient(90deg, rgba(50, 30, 8, 0), rgba(36, 20, 4, .62), rgba(50, 30, 8, 0)); }
 

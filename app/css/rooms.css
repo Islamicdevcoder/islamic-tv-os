@@ -248,6 +248,8 @@
   border: 1px solid var(--gold-line);
   box-shadow: var(--lift);
   contain: layout style;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 132px;
 }
 .card-art-bg {
   position: absolute;
@@ -416,6 +418,8 @@
   border: 1px solid rgba(212, 175, 55, .55);
   box-shadow: 0 0 0 5px rgba(10, 20, 36, .4), var(--lift);
   contain: layout style;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 260px;
 }
 .dk-text { font-family: var(--f-classic); font-size: 30px; line-height: 1.9; color: var(--ink); }
 .dk-intro { color: var(--bronze); font-weight: 700; }
@@ -488,6 +492,8 @@
   border: 1px solid var(--gold-line);
   box-shadow: var(--lift);
   contain: layout style;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 132px;
 }
 .ch-logo {
   position: relative;
@@ -595,6 +601,8 @@
   background: rgba(12, 23, 40, .7);
   border: 1px solid rgba(212, 175, 55, .16);
   contain: layout style;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 76px;
 }
 .sat-num {
   flex: none;
@@ -1241,7 +1249,7 @@ html[data-theme="andalus-sand"] .studio-pin {
   box-shadow:
     0 0 0 6px rgba(5, 11, 21, .55),
     0 0 0 7px rgba(212, 175, 55, .22),
-    0 60px 120px -30px rgba(0, 0, 0, .92),
+    0 22px 36px -14px rgba(0, 0, 0, .86),
     inset 0 1px 0 rgba(240, 214, 138, .16);
   contain: layout style;
 }
@@ -1406,7 +1414,7 @@ html[data-theme="andalus-sand"] .studio-pin {
 .df-overlay.is-dim .df-card {
   background: linear-gradient(180deg, rgba(9, 13, 20, .96), rgba(5, 8, 13, .98));
   border-color: rgba(217, 195, 140, .2);
-  box-shadow: 0 0 0 6px rgba(2, 4, 8, .6), 0 50px 100px -30px rgba(0, 0, 0, .95);
+  box-shadow: 0 0 0 6px rgba(2, 4, 8, .6), 0 20px 34px -14px rgba(0, 0, 0, .88);
 }
 .df-overlay.is-dim .df-card::before { border-color: rgba(217, 195, 140, .07); }
 .df-overlay.is-dim .df-group { color: rgba(217, 195, 140, .78); }
@@ -1497,11 +1505,9 @@ html[data-theme="andalus-sand"] :is(#room-audio, #dhikr-focus) {
 #room-audio .room-head .rh-status,
 #room-audio .room-head #audio-tabs { flex: none; }
 
-/* Adhkar list: room above the dock + soft bottom fade instead of a hard clip */
+/* Adhkar list: room above the dock */
 #audio-adhkar {
   padding-bottom: 110px;
-  -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 90%, transparent 100%);
-  mask-image: linear-gradient(180deg, #000 0%, #000 90%, transparent 100%);
 }
 
 /* Station / channel art: gentle GPU zoom on focus, clipped to its medallion */

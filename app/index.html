@@ -5,13 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
   <meta name="color-scheme" content="dark">
   <title>الواجهة الإسلامية · Islamic TV</title>
-  <link rel="preload" as="image" href="assets/img/bg-sanctuary.webp">
-  <link rel="preload" as="image" href="assets/img/card-parchment.webp">
   <link rel="preload" href="assets/fonts/Cairo-arabic.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/fonts/Cairo-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="assets/fonts/Amiri-400-arabic.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="assets/fonts/Amiri-700-arabic.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="assets/fonts/ScheherazadeNew-400-arabic.woff2" as="font" type="font/woff2" crossorigin>
-  <script>try{var f=JSON.parse(localStorage.getItem('itv.settings.fast')||'null');if(f){if(typeof f.theme==='string')document.documentElement.setAttribute('data-theme',f.theme);if(f.largePrint)document.documentElement.setAttribute('data-fs','large');}}catch(e){}</script>
+  <script>(function(){var t='';try{var f=JSON.parse(localStorage.getItem('itv.settings.fast')||'null');if(f){if(typeof f.theme==='string'){t=f.theme;document.documentElement.setAttribute('data-theme',t);}if(f.largePrint)document.documentElement.setAttribute('data-fs','large');}}catch(e){}var m={'madinah-emerald':'bg-theme-emerald.webp','makkah-kiswah':'bg-theme-kiswah.webp','andalus-sand':'bg-theme-sand.webp','damascus-teal':'bg-theme-teal.webp'},p=function(h){var l=document.createElement('link');l.rel='preload';l.as='image';l.setAttribute('fetchpriority','high');l.href='assets/img/'+h;document.head.appendChild(l);};p(m[t]||'bg-sanctuary.webp');if(t!=='makkah-kiswah')p('card-parchment.webp');})();</script>
   <link rel="stylesheet" href="css/fonts.css">
   <link rel="stylesheet" href="css/theme.css">
   <link rel="stylesheet" href="css/home.css">
@@ -21,6 +19,18 @@
   <link rel="stylesheet" href="css/theme-emerald-kiswah.css">
   <link rel="stylesheet" href="css/v3-features.css">
   <link rel="stylesheet" href="css/reading.css">
+  <script defer src="js/adhan.js"></script>
+  <script defer src="js/prayer.js"></script>
+  <script defer src="js/i18n.js"></script>
+  <script defer src="js/data.js"></script>
+  <script defer src="js/library.js"></script>
+  <script defer src="js/library-loader.js"></script>
+  <script defer src="js/card-layout.js"></script>
+  <script defer src="js/qr-svg.js"></script>
+  <script defer src="js/tv-bridge.js"></script>
+  <script defer src="js/audio-engine.js"></script>
+  <script defer src="js/mushaf-engine.js"></script>
+  <script defer src="js/app.js"></script>
 </head>
 <body>
 <div id="stage" class="is-booting" data-room="home">
@@ -158,22 +168,22 @@
           <div class="quick-launch" id="quick-launch">
             <button class="ql-card has-art" data-focusable data-zone="strip" data-action="openLiveTv" id="ql-livetv">
               <span class="ql-art-bg" style="background-image:url('assets/img/cards/art-makkah.webp')"></span>
-              <span class="ql-medal has-art"><img alt="" decoding="async" src="assets/img/cards/art-makkah.webp"></span>
+              <span class="ql-medal has-art"><img alt="" width="66" height="66" decoding="async" src="assets/img/cards/art-makkah.webp"></span>
               <span class="ql-text"><b data-i18n="liveTv">البث التلفزيوني</b><small id="ql-livetv-sub" data-i18n="liveTvSub">قنوات الدش · أضف قنواتك من هاتفك</small></span>
             </button>
             <button class="ql-card has-art" data-focusable data-zone="strip" data-action="room" data-arg="mushaf">
               <span class="ql-art-bg" style="background-image:url('assets/img/cards/art-mushaf.webp')"></span>
-              <span class="ql-medal has-art"><img alt="" decoding="async" src="assets/img/cards/art-mushaf.webp"></span>
+              <span class="ql-medal has-art"><img alt="" width="66" height="66" decoding="async" src="assets/img/cards/art-mushaf.webp"></span>
               <span class="ql-text"><b data-i18n="mushafTitle">مصحف الحفظ</b><small id="ql-mushaf-sub" data-i18n="mushafSub">صفحتان بتزامن صوتي</small></span>
             </button>
             <button class="ql-card has-art" data-adv data-focusable data-zone="strip" data-action="room" data-arg="youtube">
               <span class="ql-art-bg" style="background-image:url('assets/img/cards/art-library.webp')"></span>
-              <span class="ql-medal has-art"><img alt="" decoding="async" src="assets/img/cards/art-library.webp"></span>
+              <span class="ql-medal has-art"><img alt="" width="66" height="66" decoding="async" src="assets/img/cards/art-library.webp"></span>
               <span class="ql-text"><b data-i18n="sheikhsTitle">دروس المشايخ</b><small id="ql-yt-sub" data-i18n="scholarsCardSub">شيوخ مختارون · أضف ما تشاء من هاتفك</small></span>
             </button>
             <button class="ql-card has-art" data-focusable data-zone="strip" data-action="room" data-arg="audio">
               <span class="ql-art-bg" style="background-image:url('assets/img/cards/art-reciter-majed.webp')"></span>
-              <span class="ql-medal has-art"><img alt="" decoding="async" src="assets/img/cards/art-reciter-majed.webp"></span>
+              <span class="ql-medal has-art"><img alt="" width="66" height="66" decoding="async" src="assets/img/cards/art-reciter-majed.webp"></span>
               <span class="ql-text"><b data-i18n="audioTitle">الإذاعات والتلاوات</b><small id="ql-audio-sub" data-i18n="audioCardSub">إذاعات مختارة وتلاوات · قابلة للتخصيص</small></span>
             </button>
           </div>
@@ -654,18 +664,5 @@
 </div>
 
 <audio id="tvAudio" preload="none" playsinline></audio>
-
-<script src="js/adhan.js"></script>
-<script src="js/prayer.js"></script>
-<script src="js/i18n.js"></script>
-<script src="js/data.js"></script>
-<script src="js/library.js"></script>
-<script src="js/library-loader.js"></script>
-<script src="js/card-layout.js"></script>
-<script src="js/qr-svg.js"></script>
-<script src="js/tv-bridge.js"></script>
-<script src="js/audio-engine.js"></script>
-<script src="js/mushaf-engine.js"></script>
-<script src="js/app.js"></script>
 </body>
 </html>

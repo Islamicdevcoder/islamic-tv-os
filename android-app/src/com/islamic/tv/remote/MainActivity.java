@@ -29,6 +29,7 @@ import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -41,6 +42,7 @@ import org.json.JSONObject;
 import java.io.DataInputStream;
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.InputStream;
 import java.net.DatagramPacket;
 import java.net.DatagramSocket;
 import java.net.HttpURLConnection;
@@ -48,12 +50,18 @@ import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.net.URL;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.concurrent.CompletionService;
+import java.util.concurrent.ExecutorCompletionService;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
 public class MainActivity extends Activity {
     private static final int APP_VERSION_CODE = 5;
@@ -73,8 +81,11 @@ public class MainActivity extends Activity {
     private final ExecutorService pool = Executors.newCachedThreadPool();
     private SharedPreferences prefs;
     private static final String KEY_TVS = "known_tvs";
+    private static final String KEY_THEME_BG = "theme_bg";
+    private static final String KEY_THEME_LIGHT = "theme_light";
     private static final String LOCAL_PAGE = "https://offline.invalid/";
     private volatile String currentTvBase = "";
+    private volatile String expectedLoadUrl = "";
     private LocationListener gpsListener;
     private boolean updating;
     private final Runnable gpsTimeout = () -> {
@@ -83,16 +94,33 @@ public class MainActivity extends Activity {
         deliverGpsError("انتهت مهلة تحديد الموقع");
     };
     private boolean pageLoaded = false;
+    private boolean pageFinished = false;
+    private boolean mainFrameError = false;
+    private boolean optimisticAttempt = false;
+    private final AtomicInteger loadGen = new AtomicInteger(0);
+    private int activeLoadGen = 0;
+    private Runnable loadWatchdog = null;
+    private Runnable delayedSplash = null;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
 
+        String savedBg = prefs.getString(KEY_THEME_BG, "#060D11");
+        boolean savedLight = prefs.getBoolean(KEY_THEME_LIGHT, false);
+        int initialBg;
+        try {
+            initialBg = Color.parseColor(savedBg);
+        } catch (Exception e) {
+            savedBg = "#060D11";
+            initialBg = Color.parseColor(savedBg);
+        }
+
         Window w = getWindow();
         w.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
-        w.setStatusBarColor(Color.parseColor("#060D11"));
-        w.setNavigationBarColor(Color.parseColor("#060D11"));
+        w.setStatusBarColor(initialBg);
+        w.setNavigationBarColor(initialBg);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             WindowManager.LayoutParams lp = w.getAttributes();
             lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
@@ -100,7 +128,7 @@ public class MainActivity extends Activity {
         }
 
         webView = new WebView(this);
-        webView.setBackgroundColor(Color.parseColor("#060D11"));
+        webView.setBackgroundColor(initialBg);
         WebSettings ws = webView.getSettings();
         ws.setJavaScriptEnabled(true);
         ws.setDomStorageEnabled(true);
@@ -108,6 +136,7 @@ public class MainActivity extends Activity {
         ws.setAllowContentAccess(false);
         ws.setDatabaseEnabled(true);
         ws.setCacheMode(WebSettings.LOAD_DEFAULT);
+        ws.setOffscreenPreRaster(true);
         ws.setUseWideViewPort(true);
         ws.setLoadWithOverviewMode(false);
         ws.setTextZoom(100);
@@ -158,26 +187,55 @@ public class MainActivity extends Activity {
             }
 
             @Override
+            public void onPageCommitVisible(WebView view, String url) {
+                super.onPageCommitVisible(view, url);
+                final int gen = activeLoadGen;
+                runOnUiThread(() -> {
+                    if (gen == 0 || gen != loadGen.get() || gen != activeLoadGen || isDestroyed() || isFinishing()) return;
+                    if (!mainFrameError && matchesExpectedTvUrl(url)) {
+                        pageLoaded = true;
+                    }
+                });
+            }
+
+            @Override
             public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
-                if (url != null && isTvOrigin(Uri.parse(url))) {
-                    pageLoaded = true;
-                }
+                final int gen = activeLoadGen;
+                runOnUiThread(() -> {
+                    if (gen == 0 || gen != loadGen.get() || gen != activeLoadGen || isDestroyed() || isFinishing()) return;
+                    if (!mainFrameError && matchesExpectedTvUrl(url)) {
+                        pageLoaded = true;
+                        pageFinished = true;
+                        optimisticAttempt = false;
+                        cancelLoadWatchdog();
+                    }
+                });
             }
 
             @Override
             public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
                 super.onReceivedError(view, request, error);
-                if (request != null && request.isForMainFrame() && !pageLoaded
-                    && request.getUrl() != null && "http".equals(request.getUrl().getScheme())) {
-                    showOfflineDiscoveryScreen("تعذّر الاتصال بالتلفاز. تأكد من الاتصال بنفس شبكة الواي فاي.");
+                if (request != null && request.isForMainFrame() && request.getUrl() != null) {
+                    handleMainFrameFailure(activeLoadGen, request.getUrl().toString(),
+                        "تعذّر الاتصال بالتلفاز. تأكد من الاتصال بنفس شبكة الواي فاي.");
+                }
+            }
+
+            @Override
+            public void onReceivedHttpError(WebView view, WebResourceRequest request, WebResourceResponse errorResponse) {
+                super.onReceivedHttpError(view, request, errorResponse);
+                if (request != null && request.isForMainFrame() && request.getUrl() != null
+                    && errorResponse != null && errorResponse.getStatusCode() >= 400) {
+                    handleMainFrameFailure(activeLoadGen, request.getUrl().toString(),
+                        "استجاب التلفاز بخطأ HTTP (" + errorResponse.getStatusCode() + "). تأكد من تشغيل خدمة التلفاز.");
                 }
             }
         });
 
         FrameLayout root = new FrameLayout(this);
         rootLayout = root;
-        root.setBackgroundColor(Color.parseColor("#060D11"));
+        root.setBackgroundColor(initialBg);
         root.addView(webView, new FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -191,6 +249,7 @@ public class MainActivity extends Activity {
             root.setFitsSystemWindows(true);
         }
         setContentView(root);
+        applyThemeColors(savedBg, savedLight);
         handleStartIntent(getIntent());
     }
 
@@ -207,8 +266,7 @@ public class MainActivity extends Activity {
             String urlStr = uri.toString();
             if (isLanTv(uri) && "/customize".equals(uri.getEncodedPath())) {
                 String base = "http://" + uri.getHost() + ":" + (uri.getPort() > 0 ? uri.getPort() : 8085);
-                saveTvBase(base);
-                loadLiveUrl(urlStr);
+                verifyAndLoadTv(base, urlStr, false, 1200, "هذا العنوان لا يشير إلى تلفاز الواجهة الإسلامية أو أنه غير متصل الآن.");
                 return;
             }
         }
@@ -231,7 +289,37 @@ public class MainActivity extends Activity {
     }
 
     private boolean isTvOrigin(Uri uri) {
-        return isLanTv(uri) && currentTvBase.equals("http://" + uri.getEncodedAuthority());
+        return isLanTv(uri) && !currentTvBase.isEmpty() && currentTvBase.equals("http://" + uri.getEncodedAuthority());
+    }
+
+    private boolean matchesExpectedTvUrl(String url) {
+        if (url == null || url.isEmpty() || currentTvBase.isEmpty()) return false;
+        Uri actual = Uri.parse(url);
+        if (!isTvOrigin(actual)) return false;
+        String exp = expectedLoadUrl;
+        if (exp == null || exp.isEmpty()) return false;
+        Uri expected = Uri.parse(exp);
+        if (!isTvOrigin(expected)) return false;
+        String actualPath = actual.getEncodedPath();
+        String expectedPath = expected.getEncodedPath();
+        return (actualPath == null ? "" : actualPath).equals(expectedPath == null ? "" : expectedPath);
+    }
+
+    private void handleMainFrameFailure(final int gen, final String failedUrl, final String offlineMsg) {
+        runOnUiThread(() -> {
+            if (gen == 0 || gen != loadGen.get() || gen != activeLoadGen || isDestroyed() || isFinishing()) return;
+            if (!matchesExpectedTvUrl(failedUrl)) return;
+            mainFrameError = true;
+            pageLoaded = false;
+            pageFinished = false;
+            cancelLoadWatchdog();
+            if (optimisticAttempt) {
+                optimisticAttempt = false;
+                scanLanAndLoad(currentTvBase);
+            } else {
+                showOfflineDiscoveryScreen(gen, offlineMsg);
+            }
+        });
     }
 
     // WebView.getUrl() must run on the UI thread, including for bridge calls.
@@ -250,10 +338,80 @@ public class MainActivity extends Activity {
         prefs.edit().putString(KEY_HOST, base).apply();
     }
 
+    private void cancelLoadWatchdog() {
+        if (loadWatchdog != null) {
+            mainHandler.removeCallbacks(loadWatchdog);
+            loadWatchdog = null;
+        }
+    }
+
+    private void cancelDelayedSplash() {
+        if (delayedSplash != null) {
+            mainHandler.removeCallbacks(delayedSplash);
+            delayedSplash = null;
+        }
+    }
+
+    private void applyThemeColors(String bgHex, boolean lightBars) {
+        try {
+            int color = Color.parseColor(bgHex);
+            Window w = getWindow();
+            w.setStatusBarColor(color);
+            w.setNavigationBarColor(color);
+            if (rootLayout != null) rootLayout.setBackgroundColor(color);
+            if (webView != null) webView.setBackgroundColor(color);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                android.view.WindowInsetsController ctrl = w.getInsetsController();
+                if (ctrl != null) {
+                    int flags = android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                        | android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+                    ctrl.setSystemBarsAppearance(lightBars ? flags : 0, flags);
+                }
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                View dv = w.getDecorView();
+                int vis = dv.getSystemUiVisibility();
+                int lightFlags = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+                dv.setSystemUiVisibility(lightBars ? (vis | lightFlags) : (vis & ~lightFlags));
+            }
+        } catch (Exception ignored) {}
+    }
+
     private void loadLiveUrl(String fullUrl) {
-        pageLoaded = false;
-        mainHandler.post(() -> {
-            webView.clearCache(false);
+        loadLiveUrl(fullUrl, false);
+    }
+
+    private void loadLiveUrl(String fullUrl, boolean fallbackToScan) {
+        final int gen = loadGen.incrementAndGet();
+        final String targetBase = currentTvBase;
+        expectedLoadUrl = fullUrl;
+        runOnUiThread(() -> {
+            if (gen != loadGen.get() || isDestroyed() || isFinishing()) return;
+            if (targetBase.isEmpty() || !targetBase.equals(currentTvBase)) return;
+            cancelDelayedSplash();
+            cancelLoadWatchdog();
+            activeLoadGen = gen;
+            pageLoaded = false;
+            pageFinished = false;
+            mainFrameError = false;
+            optimisticAttempt = fallbackToScan;
+            long timeoutMs = fallbackToScan ? 5000L : 8000L;
+            loadWatchdog = () -> {
+                if (gen != loadGen.get() || gen != activeLoadGen || isDestroyed() || isFinishing()) return;
+                if (!targetBase.equals(currentTvBase) || !fullUrl.equals(expectedLoadUrl)) return;
+                if (pageFinished && !mainFrameError) return;
+                cancelLoadWatchdog();
+                mainFrameError = true;
+                pageLoaded = false;
+                pageFinished = false;
+                webView.stopLoading();
+                if (optimisticAttempt) {
+                    optimisticAttempt = false;
+                    scanLanAndLoad(targetBase);
+                } else {
+                    showOfflineDiscoveryScreen(gen, "انتهت مهلة تحميل واجهة التلفاز. تأكد من الاتصال بنفس شبكة الواي فاي.");
+                }
+            };
+            mainHandler.postDelayed(loadWatchdog, timeoutMs);
             webView.loadUrl(fullUrl);
         });
     }
@@ -292,7 +450,7 @@ public class MainActivity extends Activity {
         return buttons.toString();
     }
 
-    private void showOfflineDiscoveryScreen(String msg) {
+    private void showOfflineDiscoveryScreen(int gen, String msg) {
         String saved = prefs.getString(KEY_HOST, "");
         String savedIp = saved.replace("http://", "").replace("https://", "").replace(":8085", "");
         String html = "<!doctype html><html lang='ar' dir='rtl'><head><meta charset='utf-8'>"
@@ -308,65 +466,180 @@ public class MainActivity extends Activity {
             + "<button onclick=\"AndroidBridge.connectIp(document.getElementById('ip').value)\">اتصال بالتلفاز</button>"
             + "<button class='sec' onclick='AndroidBridge.rescanLan()'>إعادة البحث التلقائي في الشبكة</button>"
             + "</div></body></html>";
-        mainHandler.post(() -> webView.loadDataWithBaseURL(LOCAL_PAGE, html, "text/html", "utf-8", null));
-    }
-
-    private void autoDiscoverAndLoad() {
-        showLoadingSplash();
-        pool.execute(() -> {
-            List<String> priority = new ArrayList<>();
-            String saved = prefs.getString(KEY_HOST, "");
-            if (isLanTv(Uri.parse(saved))) priority.add(saved);
-
-            for (String candidate : priority) {
-                if (isIslamicTv(candidate, 900)) {
-                    saveTvBase(candidate);
-                    loadLiveUrl(candidate + "/customize");
-                    return;
-                }
-            }
-            // Fast parallel LAN /24 subnet scan on port 8085
-            String prefix = detectLanPrefix();
-            if (prefix != null) {
-                ExecutorService scanner = Executors.newFixedThreadPool(24);
-                List<Future<String>> futs = new ArrayList<>();
-                for (int i = 2; i <= 254; i++) {
-                    final String ip = prefix + i;
-                    futs.add(scanner.submit(() -> {
-                        try (Socket s = new Socket()) {
-                            s.connect(new InetSocketAddress(ip, 8085), 280);
-                            String base = "http://" + ip + ":8085";
-                            return isIslamicTv(base, 700) ? base : null;
-                        } catch (Exception ignored) {
-                            return null;
-                        }
-                    }));
-                }
-                String found = null;
-                for (Future<String> f : futs) {
-                    try {
-                        String r = f.get(3, TimeUnit.SECONDS);
-                        if (r != null) { found = r; break; }
-                    } catch (Exception ignored) {}
-                }
-                scanner.shutdownNow();
-                if (found != null) {
-                    saveTvBase(found);
-                    loadLiveUrl(found + "/customize");
-                    return;
-                }
-            }
-            showOfflineDiscoveryScreen("لم نجد تلفازًا متصلًا على الشبكة الآن. تأكد أن التلفاز يعمل وأدخل عنوانه:");
+        runOnUiThread(() -> {
+            if (gen != loadGen.get() || isDestroyed() || isFinishing()) return;
+            cancelDelayedSplash();
+            cancelLoadWatchdog();
+            currentTvBase = "";
+            expectedLoadUrl = "";
+            activeLoadGen = 0;
+            pageLoaded = false;
+            pageFinished = false;
+            optimisticAttempt = false;
+            webView.loadDataWithBaseURL(LOCAL_PAGE, html, "text/html", "utf-8", null);
         });
     }
 
-    private void showLoadingSplash() {
+    private void verifyAndLoadTv(String base, String fullUrl, boolean fallbackToScan, int probeTimeoutMs, String failMsg) {
+        final int gen = loadGen.incrementAndGet();
+        runOnUiThread(() -> {
+            if (gen != loadGen.get() || isDestroyed() || isFinishing()) return;
+            cancelLoadWatchdog();
+            cancelDelayedSplash();
+            currentTvBase = "";
+            expectedLoadUrl = "";
+            activeLoadGen = 0;
+            pageLoaded = false;
+            pageFinished = false;
+            mainFrameError = false;
+            optimisticAttempt = false;
+            delayedSplash = () -> {
+                if (gen != loadGen.get() || pageLoaded || isDestroyed() || isFinishing()) return;
+                showLoadingSplash(gen);
+            };
+            mainHandler.postDelayed(delayedSplash, 250);
+        });
+        pool.execute(() -> {
+            boolean alive = isIslamicTv(base, probeTimeoutMs);
+            runOnUiThread(() -> {
+                if (gen != loadGen.get() || isDestroyed() || isFinishing()) return;
+                cancelDelayedSplash();
+                if (alive) {
+                    saveTvBase(base);
+                    loadLiveUrl(fullUrl, fallbackToScan);
+                } else if (fallbackToScan) {
+                    scanLanAndLoad(base);
+                } else {
+                    showOfflineDiscoveryScreen(gen, failMsg);
+                }
+            });
+        });
+    }
+
+    private void autoDiscoverAndLoad() {
+        String saved = prefs.getString(KEY_HOST, "");
+        if (isLanTv(Uri.parse(saved))) {
+            verifyAndLoadTv(saved, saved + "/customize", true, 650,
+                "تعذّر الاتصال بالتلفاز. تأكد من الاتصال بنفس شبكة الواي فاي.");
+            return;
+        }
+        scanLanAndLoad(null);
+    }
+
+    private String probeParallel(List<String> bases, int connectTimeoutMs, int healthTimeoutMs, int poolSize, long totalTimeoutMs) {
+        if (bases.isEmpty()) return null;
+        int threads = Math.min(poolSize, bases.size());
+        ExecutorService scanner = Executors.newFixedThreadPool(threads);
+        CompletionService<String> ecs = new ExecutorCompletionService<>(scanner);
+        try {
+            for (String base : bases) {
+                ecs.submit(() -> {
+                    Uri u = Uri.parse(base);
+                    String ip = u.getHost();
+                    int port = u.getPort() > 0 ? u.getPort() : 8085;
+                    try (Socket s = new Socket()) {
+                        s.connect(new InetSocketAddress(ip, port), connectTimeoutMs);
+                        return isIslamicTv(base, healthTimeoutMs) ? base : null;
+                    } catch (Exception ignored) {
+                        return null;
+                    }
+                });
+            }
+            long deadline = System.currentTimeMillis() + totalTimeoutMs;
+            for (int i = 0; i < bases.size(); i++) {
+                long rem = deadline - System.currentTimeMillis();
+                if (rem <= 0) break;
+                try {
+                    Future<String> f = ecs.poll(rem, TimeUnit.MILLISECONDS);
+                    if (f == null) break;
+                    String r = f.get();
+                    if (r != null) return r;
+                } catch (Exception ignored) {}
+            }
+            return null;
+        } finally {
+            scanner.shutdownNow();
+        }
+    }
+
+    private void scanLanAndLoad(String skipBase) {
+        final int gen = loadGen.incrementAndGet();
+        runOnUiThread(() -> {
+            if (gen != loadGen.get() || isDestroyed() || isFinishing()) return;
+            cancelDelayedSplash();
+            cancelLoadWatchdog();
+            currentTvBase = "";
+            expectedLoadUrl = "";
+            activeLoadGen = 0;
+            pageLoaded = false;
+            pageFinished = false;
+            mainFrameError = false;
+            optimisticAttempt = false;
+            showLoadingSplash(gen);
+        });
+        pool.execute(() -> {
+            Set<String> knownSet = new LinkedHashSet<>();
+            String saved = prefs.getString(KEY_HOST, "");
+            if (isLanTv(Uri.parse(saved)) && !saved.equals(skipBase)) knownSet.add(saved);
+            try {
+                JSONArray tvs = new JSONArray(prefs.getString(KEY_TVS, "[]"));
+                for (int i = 0; i < tvs.length(); i++) {
+                    JSONObject tv = tvs.optJSONObject(i);
+                    if (tv == null) continue;
+                    String ip = tv.optString("ip");
+                    if (!lanIp(ip)) continue;
+                    String base = "http://" + ip + ":8085";
+                    if (!base.equals(skipBase)) knownSet.add(base);
+                }
+            } catch (org.json.JSONException ignored) {}
+
+            if (!knownSet.isEmpty()) {
+                String hit = probeParallel(new ArrayList<>(knownSet), 400, 800, 48, 1200);
+                if (gen != loadGen.get()) return;
+                if (hit != null) {
+                    runOnUiThread(() -> {
+                        if (gen != loadGen.get() || isDestroyed() || isFinishing()) return;
+                        saveTvBase(hit);
+                        loadLiveUrl(hit + "/customize", false);
+                    });
+                    return;
+                }
+            }
+
+            // Fast parallel LAN /24 subnet scan on port 8085 (48 threads, returns on first live TV)
+            String prefix = detectLanPrefix();
+            if (prefix != null) {
+                List<String> subnet = new ArrayList<>(253);
+                for (int i = 2; i <= 254; i++) {
+                    String candidate = "http://" + prefix + i + ":8085";
+                    if (!candidate.equals(skipBase)) subnet.add(candidate);
+                }
+                String found = probeParallel(subnet, 280, 700, 48, 3500);
+                if (gen != loadGen.get()) return;
+                if (found != null) {
+                    runOnUiThread(() -> {
+                        if (gen != loadGen.get() || isDestroyed() || isFinishing()) return;
+                        saveTvBase(found);
+                        loadLiveUrl(found + "/customize", false);
+                    });
+                    return;
+                }
+            }
+            if (gen != loadGen.get()) return;
+            showOfflineDiscoveryScreen(gen, "لم نجد تلفازًا متصلًا على الشبكة الآن. تأكد أن التلفاز يعمل وأدخل عنوانه:");
+        });
+    }
+
+    private void showLoadingSplash(int gen) {
         String html = "<!doctype html><html lang='ar' dir='rtl'><head><meta charset='utf-8'>"
             + "<style>body{margin:0;height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#060D11;color:#E6C373;font-family:sans-serif;gap:14px;}"
             + ".spin{width:38px;height:38px;border:3px solid rgba(230,195,115,.2);border-top-color:#E6C373;border-radius:50%;animation:s .8s linear infinite;}"
             + "@keyframes s{to{transform:rotate(360deg)}}p{margin:0;font-size:15px;color:rgba(245,241,230,.8);}</style></head>"
             + "<body><div class='spin'></div><p>جارٍ الاتصال بالتلفاز…</p></body></html>";
-        mainHandler.post(() -> webView.loadDataWithBaseURL(LOCAL_PAGE, html, "text/html", "utf-8", null));
+        runOnUiThread(() -> {
+            if (gen != loadGen.get() || isDestroyed() || isFinishing()) return;
+            webView.loadDataWithBaseURL(LOCAL_PAGE, html, "text/html", "utf-8", null);
+        });
     }
 
     private boolean isIslamicTv(String base, int timeoutMs) {
@@ -376,7 +649,18 @@ public class MainActivity extends Activity {
             conn.setInstanceFollowRedirects(false);
             conn.setConnectTimeout(timeoutMs);
             conn.setReadTimeout(timeoutMs);
-            return conn.getResponseCode() == 200;
+            if (conn.getResponseCode() != 200) return false;
+            byte[] buf = new byte[512];
+            int total = 0;
+            try (InputStream in = conn.getInputStream()) {
+                int n;
+                while (total < buf.length && (n = in.read(buf, total, buf.length - total)) != -1) {
+                    total += n;
+                }
+            }
+            if (total <= 0) return false;
+            JSONObject obj = new JSONObject(new String(buf, 0, total, StandardCharsets.UTF_8));
+            return obj.optBoolean("ok", false) && obj.has("tv") && obj.has("audioBackend") && obj.has("version");
         } catch (Exception e) {
             return false;
         } finally {
@@ -688,25 +972,9 @@ public class MainActivity extends Activity {
         public void setThemeColors(String bgHex, boolean lightBars) {
             whenTrusted(() -> {
                 try {
-                    int color = Color.parseColor(bgHex);
-                    Window w = getWindow();
-                    w.setStatusBarColor(color);
-                    w.setNavigationBarColor(color);
-                    if (rootLayout != null) rootLayout.setBackgroundColor(color);
-                    if (webView != null) webView.setBackgroundColor(color);
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                        android.view.WindowInsetsController ctrl = w.getInsetsController();
-                        if (ctrl != null) {
-                            int flags = android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
-                                | android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
-                            ctrl.setSystemBarsAppearance(lightBars ? flags : 0, flags);
-                        }
-                    } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                        View dv = w.getDecorView();
-                        int vis = dv.getSystemUiVisibility();
-                        int lightFlags = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
-                        dv.setSystemUiVisibility(lightBars ? (vis | lightFlags) : (vis & ~lightFlags));
-                    }
+                    Color.parseColor(bgHex);
+                    applyThemeColors(bgHex, lightBars);
+                    prefs.edit().putString(KEY_THEME_BG, bgHex).putBoolean(KEY_THEME_LIGHT, lightBars).apply();
                 } catch (Exception ignored) {}
             });
         }
@@ -730,20 +998,23 @@ public class MainActivity extends Activity {
                 String clean = rawIp == null ? "" : rawIp.trim();
                 if (!lanIp(clean)) return;
                 String base = "http://" + clean + ":8085";
-                saveTvBase(base);
-                loadLiveUrl(base + "/customize");
+                verifyAndLoadTv(base, base + "/customize", false, 1500,
+                    "لم يتم العثور على خدمة الواجهة الإسلامية على هذا العنوان.");
             });
         }
 
         @JavascriptInterface
         public void rescanLan() {
-            whenTrusted(MainActivity.this::autoDiscoverAndLoad);
+            whenTrusted(() -> scanLanAndLoad(null));
         }
     }
 
     @Override
     protected void onDestroy() {
+        loadGen.incrementAndGet();
         cancelGps();
+        cancelDelayedSplash();
+        cancelLoadWatchdog();
         mainHandler.removeCallbacksAndMessages(null);
         pool.shutdownNow();
         super.onDestroy();

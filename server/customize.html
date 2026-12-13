@@ -17,7 +17,8 @@
 <link rel="apple-touch-icon" href="/customize/assets/app-icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=Noto+Kufi+Arabic:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=Noto+Kufi+Arabic:wght@500;600;700&display=swap" media="print" onload="this.media='all'">
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=Noto+Kufi+Arabic:wght@500;600;700&display=swap"></noscript>
 <style>
 :root {
   --bg0: #060D11;
@@ -169,7 +170,7 @@ button:disabled { cursor: default; opacity: .45; }
 .ltr { direction: ltr; unicode-bidi: isolate; }
 
 /* ─── atmosphere ─── */
-.atmo { position: fixed; inset: 0; z-index: 0; pointer-events: none;
+.atmo { position: fixed; inset: 0; z-index: 0; pointer-events: none; transform: translateZ(0); contain: strict;
   background:
     radial-gradient(120% 55% at 50% -12%, var(--atmo-1), transparent 60%),
     radial-gradient(90% 60% at 110% 105%, var(--atmo-2), transparent 62%),
@@ -228,7 +229,7 @@ button:disabled { cursor: default; opacity: .45; }
 /* ─── panels ─── */
 main { padding: 4px 16px 0; }
 .panel { display: none; }
-.panel.on { display: block; animation: rise .42s var(--ease); }
+.panel.on { display: block; animation: rise .18s var(--ease); }
 @keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 
 .sec-h { display: flex; align-items: center; gap: 10px; margin: 22px 4px 12px; }
@@ -421,13 +422,13 @@ html[data-theme="makkah-kiswah"] .reading-preview { --night-bg: #1E1D25; }
     var(--pad-img) center / cover no-repeat,
     radial-gradient(circle at 50% 28%, var(--pad-a) 0%, var(--pad-b) 48%, var(--pad-c) 78%);
   box-shadow: inset 0 0 0 1px var(--line2), inset 0 2px 0 rgba(255,255,255,.07), inset 0 -14px 30px rgba(var(--shade),.5), 0 22px 40px -22px var(--drop), 0 0 0 6px rgba(var(--shade),.18);
-  transition: width .42s var(--ease), border-radius .42s var(--ease); }
-.dpad .ring { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; will-change: opacity; transition: opacity .25s; }
+  transition: width .22s var(--ease), border-radius .22s var(--ease); }
+.dpad .ring { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; will-change: opacity; transition: opacity .22s; }
 .dpad .ring path { fill: none; stroke: var(--gold); stroke-width: 2.4; stroke-linecap: round; opacity: .28; transition: opacity .18s, stroke-width .18s; }
 .dpad .ring circle { fill: none; stroke: rgba(230,195,115,.14); stroke-width: 1; }
-.dpad.p-UP #arc-UP, .dpad.p-DOWN #arc-DOWN, .dpad.p-LEFT #arc-LEFT, .dpad.p-RIGHT #arc-RIGHT { opacity: 1; stroke-width: 3.4; filter: drop-shadow(0 0 6px rgba(245,223,159,.9)); }
-.dk { position: absolute; display: grid; color: var(--gold2); touch-action: none; transition: opacity .25s; }
-.dk .ic { width: 26px; height: 26px; stroke-width: 2; filter: drop-shadow(0 0 6px rgba(230,195,115,.35)); transition: transform .15s; }
+.dpad.p-UP #arc-UP, .dpad.p-DOWN #arc-DOWN, .dpad.p-LEFT #arc-LEFT, .dpad.p-RIGHT #arc-RIGHT { opacity: 1; stroke: var(--gold2); stroke-width: 3.4; }
+.dk { position: absolute; display: grid; color: var(--gold2); touch-action: none; transition: opacity .22s; }
+.dk .ic { width: 26px; height: 26px; stroke-width: 2; transition: transform .15s; }
 .dk.up { top: 0; left: 25%; width: 50%; height: 32.8%; place-items: start center; padding-top: calc(var(--pad) * .085); }
 .dk.down { bottom: 0; left: 25%; width: 50%; height: 32.8%; place-items: end center; padding-bottom: calc(var(--pad) * .085); }
 .dk.left { left: 0; top: 25%; width: 32.8%; height: 50%; place-items: center start; padding-left: calc(var(--pad) * .085); }
@@ -445,16 +446,17 @@ html[data-theme="makkah-kiswah"] .reading-preview { --night-bg: #1E1D25; }
     radial-gradient(120% 90% at 50% 0%, rgba(230,195,115,.10), transparent 60%),
     radial-gradient(rgba(230,195,115,.07) 1px, transparent 1.4px) 0 0 / 16px 16px,
     linear-gradient(170deg, var(--tp-a) 0%, var(--tp-b) 55%, var(--tp-c) 100%);
-  transition: opacity .3s .1s; }
+  transition: opacity .2s .04s; }
 .tpad .motif { opacity: .06; z-index: 0; }
 .tpad-hint { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 0 14px 0 66px;
   text-align: center; color: var(--faint); font-size: 12px; line-height: 1.5; pointer-events: none; }
 .tpad-hint .ic { width: 30px; height: 30px; color: var(--gold); opacity: .7; stroke-width: 1.8; }
 .tpad-hint b { color: var(--muted); font-weight: 500; font-size: 13px; }
-.tpad-dot { position: absolute; width: 46px; height: 46px; margin: -23px 0 0 -23px; border-radius: 50%; pointer-events: none; opacity: 0; will-change: transform;
-  background: radial-gradient(circle, rgba(245,223,159,.45), rgba(230,195,115,.08) 60%, transparent 70%); transition: opacity .2s; }
-.tpad.touching .tpad-dot { opacity: 1; }
-.tpad.tap .tpad-dot { animation: tapPulse .35s var(--ease); }
+.tpad-dot { position: absolute; top: 0; left: 0; width: 46px; height: 46px; margin: -23px 0 0 -23px; pointer-events: none; opacity: 0; will-change: transform; transition: opacity .2s; }
+.tpad-dot::after { content: ""; display: block; width: 100%; height: 100%; border-radius: 50%;
+  background: radial-gradient(circle, rgba(245,223,159,.45), rgba(230,195,115,.08) 60%, transparent 70%); }
+.tpad.touching .tpad-dot, .tpad.tap .tpad-dot { opacity: 1; }
+.tpad.tap .tpad-dot::after { animation: tapPulse .35s var(--ease); }
 @keyframes tapPulse { 0% { transform: scale(.6); } 60% { transform: scale(1.35); } 100% { transform: scale(1); } }
 .tpad-scroll { position: absolute; top: 10px; bottom: 10px; left: 10px; width: 44px; display: flex; flex-direction: column; gap: 6px; padding: 4px; border-radius: 16px;
   background: var(--well); box-shadow: inset 0 0 0 1px var(--hair); z-index: 1; }
@@ -467,7 +469,7 @@ html[data-theme="makkah-kiswah"] .reading-preview { --night-bg: #1E1D25; }
 .dpad.tp .tpad { opacity: 1; pointer-events: auto; }
 /* channel numpad (morphs inside the same --pad height) */
 .numpad { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(4, 1fr); gap: 6px; padding: 8px;
-  direction: ltr; border-radius: inherit; opacity: 0; pointer-events: none; transition: opacity .3s .1s;
+  direction: ltr; border-radius: inherit; opacity: 0; pointer-events: none; transition: opacity .2s .04s;
   background: radial-gradient(120% 90% at 50% 0%, rgba(230,195,115,.08), transparent 60%), linear-gradient(170deg, var(--tp-a) 0%, var(--tp-b) 55%, var(--tp-c) 100%); }
 .numpad button { min-width: 0; min-height: 0; border-radius: 14px; display: grid; place-items: center; line-height: 1; touch-action: manipulation;
   font-family: var(--f-head); font-weight: 600; font-size: 19px; color: var(--text);
@@ -578,15 +580,15 @@ button.row:active { background: rgba(230,195,115,.05); }
 .sw input:focus-visible + span { outline: 2px solid var(--gold); outline-offset: 2px; }
 
 /* ─── sheets ─── */
-.sheet { position: fixed; inset: 0; z-index: 60; display: flex; align-items: flex-end; justify-content: center; visibility: hidden; pointer-events: none; transition: visibility 0s .4s; }
+.sheet { position: fixed; inset: 0; z-index: 60; display: flex; align-items: flex-end; justify-content: center; visibility: hidden; pointer-events: none; transition: visibility 0s .28s; }
 .sheet.show { visibility: visible; pointer-events: auto; transition-delay: 0s; }
-.sheet-scrim { position: absolute; inset: 0; background: var(--scrim); opacity: 0; transition: opacity .3s; }
+.sheet-scrim { position: absolute; inset: 0; background: var(--scrim); opacity: 0; transition: opacity .24s; }
 .sheet.show .sheet-scrim { opacity: 1; }
 .sheet-panel { position: relative; width: 100%; max-width: 480px; max-height: calc(92dvh - var(--safe-t)); display: flex; flex-direction: column;
   background: linear-gradient(180deg, var(--sheet-a) 0%, var(--sheet-b) 40%, var(--sheet-c) 100%); border-radius: 30px 30px 0 0;
-  box-shadow: inset 0 1px 0 var(--line2), 0 -30px 60px rgba(var(--shade),.6); transform: translateY(105%); transition: transform .42s var(--ease); }
-.sheet.show .sheet-panel { transform: none; }
-.sheet.dragging .sheet-panel { transition: none; }
+  box-shadow: inset 0 1px 0 var(--line2), 0 -30px 60px rgba(var(--shade),.6); transform: translate3d(0, 105%, 0); transition: transform .28s var(--ease); }
+.sheet.show .sheet-panel { transform: none; will-change: transform; }
+.sheet.dragging .sheet-panel { transition: none; will-change: transform; }
 .sheet-h { display: flex; align-items: center; gap: 12px; padding: 22px 20px 14px; touch-action: none; position: relative; }
 .sheet-h::before { content: ""; position: absolute; top: 9px; left: 50%; width: 40px; height: 4px; margin-left: -20px; border-radius: 4px; background: rgba(var(--tint),.18); }
 .sheet-h div { flex: 1; min-width: 0; line-height: 1.35; }
@@ -612,6 +614,7 @@ button.row:active { background: rgba(230,195,115,.05); }
 .pin-in:focus { box-shadow: inset 0 0 0 1.5px var(--gold); }
 .list { border-radius: 20px; overflow: hidden; background: rgba(var(--tint),.02); box-shadow: inset 0 0 0 1px var(--hair); }
 .list .row { min-height: 58px; }
+#city-list .row, #p-content .list .row { content-visibility: auto; contain-intrinsic-size: auto 58px; }
 .list .row + .row::before { right: 16px; }
 .list .row.on { background: rgba(230,195,115,.06); }
 .av { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; flex: none; overflow: hidden; font-size: 13px; font-weight: 600; color: #fff; background: var(--av-bg); }
@@ -832,6 +835,7 @@ button.row:active { background: rgba(230,195,115,.05); }
   -webkit-mask-image: linear-gradient(#000 calc(100% - 26px), transparent); mask-image: linear-gradient(#000 calc(100% - 26px), transparent); }
 .tvch-list::-webkit-scrollbar { display: none; }
 .tvch { display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 10px; border-radius: 13px; text-align: right; scroll-snap-align: start;
+  content-visibility: auto; contain-intrinsic-size: auto 44px;
   background: rgba(var(--tint),.035); box-shadow: inset 0 0 0 1px var(--hair); transition: background .15s, box-shadow .15s; }
 .tvch:active, .tvch.on { background: var(--goldT); box-shadow: inset 0 0 0 1px var(--line2); }
 .tvch-n { flex: none; min-width: 40px; height: 26px; padding: 0 7px; border-radius: 8px; display: grid; place-items: center; font-family: var(--f-head); font-size: 13px; font-weight: 700;
@@ -960,7 +964,6 @@ html[data-theme="andalus-sand"] .rocker, html[data-theme="andalus-sand"] .numpad
 html[data-theme="andalus-sand"] .dpad { box-shadow: inset 0 0 0 1px var(--line2), inset 0 2px 0 #FFFFFF, inset 0 -12px 26px rgba(140,104,34,.10), 0 20px 36px -22px rgba(110,84,36,.45), 0 0 0 6px rgba(154,112,32,.06); }
 html[data-theme="andalus-sand"] .dpad .ring circle { stroke: rgba(154,112,32,.24); }
 html[data-theme="andalus-sand"] .dpad .ring path { opacity: .42; }
-html[data-theme="andalus-sand"] .dk .ic { filter: none; }
 html[data-theme="andalus-sand"] .ok { box-shadow: inset 0 0 0 1.5px rgba(154,112,32,.55), inset 0 2px 0 #FFFFFF, 0 0 20px -6px rgba(196,150,60,.45), 0 8px 16px -8px rgba(110,84,36,.40); }
 html[data-theme="andalus-sand"] .ok:active, html[data-theme="andalus-sand"] .ok.pressed { box-shadow: inset 0 0 0 1.5px var(--gold), inset 0 4px 10px rgba(110,84,36,.20); }
 html[data-theme="andalus-sand"] .jewels button { background: rgba(60,45,20,.05); }
@@ -1473,6 +1476,7 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
   function lsGet(k) { try { return localStorage.getItem(k); } catch (_) { return null; } }
   function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (_) {} }
+  function lsDel(k) { try { localStorage.removeItem(k); } catch (_) {} }
   function b64encode(str) { const bytes = new TextEncoder().encode(str); let bin = ''; bytes.forEach(b => { bin += String.fromCharCode(b); }); return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
   function b64decode(s) { s = String(s).replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; const bin = atob(s); const bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i); return new TextDecoder().decode(bytes); }
   function debounce(fn, ms) { let t = null; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; }
@@ -1485,7 +1489,11 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
   const arMinutes = n => (Number(n) || 0) === 0 ? '٠ دقيقة' : arCount(n, U_MIN);
   const normDigits = s => String(s || '').replace(/[٠-٩]/g, d => String(AR_DIGITS.indexOf(d))).replace(/[۰-۹]/g, d => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)));
   const stripAr = s => String(s || '').toLowerCase().replace(/[ً-ْـ]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي');
+  let lastHapticAt = 0;
   function haptic(kind) {
+    const now = Date.now();
+    if (now - lastHapticAt < 25) return;
+    lastHapticAt = now;
     try {
       const b = AB();
       if (b && b.haptic) b.haptic(kind || 'light');
@@ -1603,13 +1611,18 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
       if (raw && Array.isArray(raw.tvs)) fleet = { activeId: raw.activeId || null, tvs: raw.tvs.filter(t => t && t.ip) };
     } catch (_) {}
   }
+  let lastKnownTvsJson = '';
   function saveFleet() {
     lsSet(FLEET_KEY, JSON.stringify(fleet));
     try {
-      const tvList = fleet.tvs.map(t => ({ name: t.name, ip: t.ip, mac: normMac(t.mac) }));
-      window.AndroidBridge && window.AndroidBridge.saveKnownTvs && window.AndroidBridge.saveKnownTvs(JSON.stringify(tvList));
+      const b = AB();
+      if (b && b.saveKnownTvs) {
+        const json = JSON.stringify(fleet.tvs.map(t => ({ name: t.name, ip: t.ip, mac: normMac(t.mac) })));
+        if (json !== lastKnownTvsJson) { lastKnownTvsJson = json; b.saveKnownTvs(json); }
+      }
     } catch (_) {} // Browser or older APK without offline wake support.
   }
+  const saveFleetSoon = debounce(saveFleet, 250);
   function normMac(m) { const s = String(m || '').trim().toLowerCase().replace(/-/g, ':'); return /^([0-9a-f]{2}:){5}[0-9a-f]{2}$/.test(s) && s !== '00:00:00:00:00:00' ? s : ''; }
   function cleanTv(t) {
     const o = {
@@ -1638,7 +1651,11 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
     if (!t.ip) return null;
     const ex = fleet.tvs.find(x => x.id === t.id) || fleet.tvs.find(x => sameHost(x, t));
     if (ex) {
-      if (opts && opts.adoptId && ex.id !== t.id) { if (fleet.activeId === ex.id) fleet.activeId = t.id; ex.id = t.id; }
+      const prevId = ex.id, prevBase = absBase(ex);
+      const idChanged = !!(opts && opts.adoptId && ex.id !== t.id);
+      const hostChanged = !sameHost(ex, t);
+      if (idChanged || hostChanged) clearStateSnap({ id: prevId }, prevBase);
+      if (idChanged) { if (fleet.activeId === ex.id) fleet.activeId = t.id; ex.id = t.id; }
       ex.ip = t.ip; ex.port = t.port;
       if (t.mac) ex.mac = t.mac;
       if (t.pin && (!ex.pin || (opts && opts.overridePin))) ex.pin = t.pin;
@@ -1712,6 +1729,7 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
     const raw = await r.text();
     try { data = JSON.parse(raw); } catch (_) { data = { error: raw }; }
     if (r.status === 401) {
+      clearStateSnap(tv, base);
       const e = new Error((data && data.error) || 'رمز الاقتران غير صحيح');
       e.auth = true;
       if (gen === activeTvGen && base === absBase(activeTv()) && pin === pinOf(activeTv())) needPin();
@@ -1749,7 +1767,7 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
     stateReq[tv.id] = { p, pin, gen: activeTvGen, base: absBase(tv), t0: Date.now() };
     return p;
   }
-  async function pingTv(tv) {
+  async function pingTv(tv, quiet) {
     const base = absBase(tv), gen = activeTvGen;
     if (statusMap[tv.id] !== 'on' && statusMap[tv.id] !== 'dim') statusMap[tv.id] = 'checking';
     try {
@@ -1763,10 +1781,27 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
       if (base !== absBase(tv) || gen !== activeTvGen) return;
       statusMap[tv.id] = err.auth ? 'on' : 'offline';
     }
-    renderFleet();
+    if (!quiet) renderFleet();
     return statusMap[tv.id];
   }
-  function pingAll() { lastPing = Date.now(); return Promise.all(fleet.tvs.map(pingTv)); }
+  let lastActiveReconcile = 0;
+  function pingAll() {
+    const now = Date.now();
+    lastPing = now;
+    const act = activeTv(), session = tvSession(), rev = settingsRev;
+    const shouldReconcile = document.visibilityState === 'visible' && !!act && (now - lastActiveReconcile >= 28000);
+    return Promise.all(fleet.tvs.map(tv => pingTv(tv, true))).then(res => {
+      if (shouldReconcile && isCurrent(session) && !volDragging && !volBusy) {
+        const st = tvStateCache[act.id];
+        if (st && statusMap[act.id] !== 'offline') {
+          lastActiveReconcile = Date.now();
+          applyState(st, rev);
+        }
+      }
+      renderFleet();
+      return res;
+    });
+  }
   async function discoverPeers() {
     const o = originTv();
     if (!o) return;
@@ -1797,32 +1832,67 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
     es.onmessage = ev => { if (es !== mine || !isCurrent(session)) return; let d = null; try { d = JSON.parse(ev.data); } catch (_) { return; } handleEvent(d); };
     es.onerror = () => { if (es === mine && es.readyState === 2) { closeEvents(); esRetry = setTimeout(openEvents, 5000); } };
   }
+  let curTab = 'home';
+  const dirty = { home: true, sync: true, settings: true };
+  let volEventSeq = 0, volFallbackT = null;
   function handleEvent(d) {
     if (!d || !d.type) return;
     if (d.type === 'display-mode') { remote.display = Number(d.step) || 0; const tv = activeTv(); if (tv) statusMap[tv.id] = remote.display >= 2 ? 'dim' : 'on'; renderHome(); renderFleet(); return; }
-    if (d.type === 'sleep-update') { remote.sleep = d; renderSleep(); return; }
-    if (d.type === 'sleep-ended') { remote.sleep = null; renderSleep(); refreshSoon(); return; }
-    if (d.type === 'volume') { if (d.level != null) remote.volume = Number(d.level); if (d.muted != null) remote.muted = !!d.muted; renderVolume(); return; }
+    if (d.type === 'sleep-update') { remote.sleep = d; if (curTab === 'home') renderSleep(); else dirty.home = true; return; }
+    if (d.type === 'sleep-ended') { remote.sleep = null; if (curTab === 'home') renderSleep(); else dirty.home = true; refreshSoon(); return; }
+    if (d.type === 'volume') {
+      volEventSeq++;
+      clearTimeout(volFallbackT); volFallbackT = null;
+      if (d.level != null) remote.volume = Number(d.level);
+      if (d.muted != null) remote.muted = !!d.muted;
+      if (curTab === 'home') renderVolume(); else dirty.home = true;
+      return;
+    }
     if (['playing', 'paused', 'stopped', 'ended', 'error'].includes(d.type)) {
       remote.np.playing = d.type === 'playing';
       remote.np.paused = d.type === 'paused';
       remote.np.active = !(d.type === 'stopped' || d.type === 'ended' || d.type === 'error');
-      renderNowPlaying();
+      if (!remote.np.active) { remote.np.title = ''; remote.np.sub = ''; remote.np.live = false; }
+      if (curTab === 'home') renderNowPlaying(); else dirty.home = true;
       refreshSoon();
     }
     if (d.type === 'remote-state') {
-      if (d.nowPlaying) { remote.np = npFrom(d.nowPlaying); renderNowPlaying(); }
+      const hasNp = ('np' in d) || ('nowPlaying' in d);
+      if (hasNp) {
+        remote.np = npFrom(('nowPlaying' in d) ? d.nowPlaying : d.np);
+        if (curTab === 'home') renderNowPlaying(); else dirty.home = true;
+      }
+      if ('volume' in d && d.volume != null) {
+        volEventSeq++;
+        clearTimeout(volFallbackT); volFallbackT = null;
+        const vol = d.volume;
+        if (typeof vol === 'object') {
+          if (vol.level != null) remote.volume = Number(vol.level);
+          else if (vol.volume != null) remote.volume = Number(vol.volume);
+          if (vol.muted != null || vol.muteStatus != null) remote.muted = !!(vol.muted != null ? vol.muted : vol.muteStatus);
+        } else remote.volume = Number(vol);
+        if (curTab === 'home') renderVolume(); else dirty.home = true;
+      }
+      if ('muted' in d && d.muted != null) {
+        volEventSeq++;
+        clearTimeout(volFallbackT); volFallbackT = null;
+        remote.muted = !!d.muted;
+        if (curTab === 'home') renderVolume(); else dirty.home = true;
+      }
       if ('reading' in d) {
         remote.reading = d.reading;
         renderSettingsList();
         if (openId === 'reading') renderReading();
       }
-      if ('prayers' in d) remote.prayers = d.prayers || null;
-      if ('mushaf' in d) remote.mushaf = d.mushaf || null;
-      renderPrayers(); renderMushafTile();
+      if ('prayers' in d) { remote.prayers = d.prayers || null; }
+      if ('mushaf' in d) { remote.mushaf = d.mushaf || null; }
+      if (curTab === 'home') { renderPrayers(); renderMushafTile(); } else dirty.home = true;
       if (openId === 'mushaf') renderMushaf();
+      const hasCore = hasNp && ('prayers' in d) && ('mushaf' in d) && ('reading' in d);
+      if (!hasCore) refreshSoon();
+      return;
     }
-    if (d.type === 'remote-state' || d.type === 'now-playing' || d.type === 'state' || d.type === 'settings-updated') refreshSoon();
+    if (d.type === 'now-playing' || d.type === 'state' || d.type === 'settings-updated') refreshSoon();
   }
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') { closeEvents(); if (openId === 'qr') stopQr(); }
@@ -1837,6 +1907,107 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
     return { loaded: false, offline: false, display: 0, backlight: null, volume: null, muted: false, sleep: null,
       np: { active: false, playing: false, paused: false, title: '', sub: '', live: false },
       settings: {}, power: {}, catalog: {}, health: {}, tvVersion: '', prayers: null, mushaf: null, reading: null, safeMode: false };
+  }
+  const SNAP_TTL_MS = 24 * 60 * 60 * 1000;
+  function snapKey(tv, baseOverride) {
+    if (!tv || !tv.id) return '';
+    const base = baseOverride || tv.base || absBase(tv);
+    return 'itv.state.v2.' + encodeURIComponent(tv.id + '|' + base);
+  }
+  function clearStateSnap(tv, baseOverride) {
+    if (!tv || !tv.id) return;
+    const k = snapKey(tv, baseOverride);
+    if (k) lsDel(k);
+    lsDel('itv.state.' + tv.id);
+  }
+  function saveStateSnap(tv) {
+    if (!tv || !tv.id) return;
+    try {
+      lsDel('itv.state.' + tv.id);
+      let prayersSnap = null;
+      if (remote.prayers && typeof remote.prayers === 'object') {
+        const p = remote.prayers;
+        prayersSnap = {
+          city: String(p.city || ''),
+          hijri: String(p.hijri || ''),
+          nextKey: String(p.nextKey || ''),
+          nextName: String(p.nextName || ''),
+          nextTime: p.nextTime != null ? Number(p.nextTime) : 0,
+          rows: Array.isArray(p.rows) ? p.rows.map(r => r ? ({ key: r.key, name: r.name, time: r.time, ms: r.ms, past: !!r.past }) : null).filter(Boolean) : []
+        };
+      }
+      let readingSnap = null;
+      if (remote.reading && typeof remote.reading === 'object') {
+        const r = remote.reading;
+        readingSnap = {
+          open: !!(r.open || r.fullscreen || r.isOpen),
+          title: String(r.title || r.badge || ''),
+          index: r.index != null ? Number(r.index) : null,
+          total: r.total != null ? Number(r.total) : null,
+          palette: String(r.palette || r.cardPalette || ''),
+          auto: !!(r.auto || r.autoRotate),
+          intervalSec: r.intervalSec != null ? Number(r.intervalSec) : (r.interval != null ? Number(r.interval) : null)
+        };
+      }
+      const theme = (remote.settings && THEME_BG[remote.settings.theme]) ? remote.settings.theme : '';
+      const np = remote.np ? {
+        active: !!remote.np.active, playing: !!remote.np.playing, paused: !!remote.np.paused,
+        title: String(remote.np.title || ''), sub: String(remote.np.sub || ''), live: !!remote.np.live
+      } : null;
+      lsSet(snapKey(tv), JSON.stringify({
+        savedAt: Date.now(),
+        prayers: prayersSnap,
+        theme,
+        np,
+        volume: (remote.volume != null && isFinite(Number(remote.volume))) ? Number(remote.volume) : null,
+        muted: !!remote.muted,
+        display: Number(remote.display) || 0,
+        tvVersion: typeof remote.tvVersion === 'string' ? remote.tvVersion : '',
+        reading: readingSnap
+      }));
+    } catch (_) {}
+  }
+  function hydrateStateSnap(tv) {
+    if (!tv || !tv.id) return false;
+    lsDel('itv.state.' + tv.id);
+    const key = snapKey(tv);
+    if (!key) return false;
+    try {
+      const raw = lsGet(key);
+      if (!raw) return false;
+      const s = JSON.parse(raw);
+      if (!s || typeof s !== 'object') { lsDel(key); return false; }
+      const savedAt = Number(s.savedAt);
+      const now = Date.now();
+      if (!isFinite(savedAt) || now - savedAt > SNAP_TTL_MS || savedAt > now + 60000) {
+        lsDel(key);
+        return false;
+      }
+      if ('prayers' in s) remote.prayers = s.prayers || null;
+      if (typeof s.theme === 'string' && THEME_BG[s.theme]) remote.settings.theme = s.theme;
+      if (s.np && typeof s.np === 'object') remote.np = Object.assign(remote.np, {
+        active: !!s.np.active, playing: !!s.np.playing, paused: !!s.np.paused,
+        title: String(s.np.title || ''), sub: String(s.np.sub || ''), live: !!s.np.live
+      });
+      if (s.volume != null && isFinite(Number(s.volume))) remote.volume = Number(s.volume);
+      if ('muted' in s) remote.muted = !!s.muted;
+      if (s.display != null) remote.display = Number(s.display) || 0;
+      if (typeof s.tvVersion === 'string') remote.tvVersion = s.tvVersion;
+      if (s.reading && typeof s.reading === 'object') {
+        const r = s.reading;
+        remote.reading = {
+          open: !!r.open,
+          title: String(r.title || ''),
+          badge: String(r.title || ''),
+          index: r.index != null ? Number(r.index) : null,
+          total: r.total != null ? Number(r.total) : null,
+          palette: String(r.palette || ''),
+          auto: !!r.auto,
+          intervalSec: r.intervalSec != null ? Number(r.intervalSec) : null
+        };
+      }
+      return true;
+    } catch (_) { lsDel(key); return false; }
   }
   function npFrom(np) {
     np = np || {};
@@ -1875,6 +2046,7 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
     } catch (_) {} // /remote/state also includes the saved config.
   }
   function applyState(st, rev) {
+    lastActiveReconcile = Date.now();
     remote.loaded = true;
     remote.offline = false;
     remote.display = Number(pick(st, 'display.step', pick(st, 'displayStep', remote.display))) || 0;
@@ -1903,6 +2075,7 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
     remote.prayers = st.prayers || pick(st, 'launcher.prayers', null);
     remote.mushaf = st.mushaf || pick(st, 'launcher.mushaf', null);
     remote.safeMode = !!remote.settings.safeMode;
+    saveStateSnap(activeTv());
     $('offline').hidden = true;
     $('pin-notice').hidden = true;
     renderFleet();
@@ -1934,9 +2107,10 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
     $('hero-room').textContent = tv ? tv.name : '—';
     $('hero-dot').className = 'dot ' + st;
     renderPowerBtns(needsWake(tv));
-    renderRooms();
-    renderSyncPickers();
-    renderSummary();
+    if (curTab === 'sync') { renderRooms(); renderSyncPickers(); dirty.sync = false; }
+    else dirty.sync = true;
+    if (curTab === 'settings') renderSummary();
+    else dirty.settings = true;
     if (openId === 'tvs') renderTvList();
   }
   let powerWakeMode = null;
@@ -1947,7 +2121,11 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
     qsa('[data-power]').forEach(b => { b.classList.toggle('wake', w); b.setAttribute('aria-label', w ? 'تشغيل التلفاز' : 'إطفاء التلفاز'); if (w) b.classList.remove('armed'); });
     $('r-power-l').textContent = w ? 'تشغيل' : 'إطفاء';
   }
-  function renderHome() { renderNowPlaying(); renderVolume(); renderDisplay(); renderSleep(); renderPrayers(); renderMushafTile(); renderBacklight(); renderSafe(); }
+  function renderHome() {
+    if (curTab !== 'home') { dirty.home = true; return; }
+    dirty.home = false;
+    renderNowPlaying(); renderVolume(); renderDisplay(); renderSleep(); renderPrayers(); renderMushafTile(); renderBacklight(); renderSafe();
+  }
 
   /* prayer strip */
   const PR_KEYS = PRAYERS.map(p => p.id);
@@ -1960,11 +2138,17 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
     const p = remote.prayers;
     if (!p) return null;
     const now = Date.now();
-    const rows = (Array.isArray(p.rows) ? p.rows : []).filter(r => r && PR_KEYS.includes(r.key));
     let nx = null;
-    if (Number(p.nextTime) > now) nx = { key: p.nextKey, name: p.nextName, t: Number(p.nextTime) };
-    if (!nx) { const r = rows.find(x => Number(x.ms) > now); if (r) nx = { key: r.key, name: r.name, t: Number(r.ms) }; }
-    if (!nx && p.nextKey) nx = { key: p.nextKey, name: p.nextName, t: 0 };
+    if (Number(p.nextTime) > now) {
+      nx = { key: p.nextKey, name: p.nextName, t: Number(p.nextTime) };
+    } else {
+      const rows = Array.isArray(p.rows) ? p.rows : [];
+      for (let i = 0; i < rows.length; i++) {
+        const r = rows[i];
+        if (r && PR_KEYS.includes(r.key) && Number(r.ms) > now) { nx = { key: r.key, name: r.name, t: Number(r.ms) }; break; }
+      }
+      if (!nx && p.nextKey) nx = { key: p.nextKey, name: p.nextName, t: 0 };
+    }
     if (nx && !nx.name) nx.name = (PRAYERS.find(x => x.id === nx.key) || {}).ar || '';
     return nx;
   }
@@ -1999,14 +2183,20 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
     tickPrayer();
   }
   function tickPrayer() {
-    const p = remote.prayers;
-    if (!p || !$('pray-next-c')) return;
+    const p = remote.prayers, cEl = $('pray-next-c'), nEl = $('pray-next-n');
+    if (!p || !cEl || !nEl) return;
     const nx = nextPrayer();
-    if (!nx) { $('pray-next-n').textContent = 'الصلاة التالية'; $('pray-next-c').textContent = '--:--'; return; }
-    const left = nx.t ? nx.t - Date.now() : -1;
-    $('pray-next-n').textContent = 'التالية: ' + nx.name;
-    $('pray-next-c').textContent = left > 0 ? fmtCountdown(left) : 'حان الآن';
-    if (left <= 0 && Date.now() - lastPrayRefresh > 30000) { lastPrayRefresh = Date.now(); refreshSoon(); }
+    if (!nx) {
+      if (nEl.textContent !== 'الصلاة التالية') nEl.textContent = 'الصلاة التالية';
+      if (cEl.textContent !== '--:--') cEl.textContent = '--:--';
+      return;
+    }
+    const now = Date.now(), left = nx.t ? nx.t - now : -1;
+    const nTxt = 'التالية: ' + nx.name;
+    const cTxt = left > 0 ? fmtCountdown(left) : 'حان الآن';
+    if (nEl.textContent !== nTxt) nEl.textContent = nTxt;
+    if (cEl.textContent !== cTxt) cEl.textContent = cTxt;
+    if (left <= 0 && now - lastPrayRefresh > 30000) { lastPrayRefresh = now; refreshSoon(); }
     if (left > 0 && left < 1000) setTimeout(renderPrayers, 1100);
   }
   setInterval(() => { if (document.visibilityState === 'visible' && curTab === 'home') tickPrayer(); }, 1000);
@@ -2130,12 +2320,12 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
   window.__tvVolumeDelta = function (delta) {
     const d = Number(delta);
     if (!d || !activeTv()) return false;
-    haptic('light');
     volAction(d > 0 ? Math.max(1, Math.round(d)) : Math.min(-1, Math.round(d)));
     return true;
   };
 
   /* playback */
+  let playBusy = false;
   function reconcilePlayback(media) {
     const np = remote.np;
     np.playing = media.playing;
@@ -2144,8 +2334,14 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
   }
   $('btn-play').addEventListener('click', async () => {
     if (!remote.np.active) return openSheet('surah', { mode: 'play' });
+    if (playBusy) return;
     const session = tvSession();
-    $('btn-play').disabled = true;
+    const prev = { active: remote.np.active, playing: remote.np.playing, paused: remote.np.paused };
+    playBusy = true;
+    remote.np.playing = !prev.playing;
+    remote.np.paused = !remote.np.playing;
+    renderNowPlaying();
+    let reconciled = false;
     try {
       const res = await remoteAction({ action: 'toggle' });
       if (!res || !isCurrent(session)) return;
@@ -2153,9 +2349,18 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
       if (typeof media.playing === 'boolean') {
         reconcilePlayback(media);
         renderNowPlaying();
+        reconciled = true;
       }
-    } catch (_) {} finally {
-      if (isCurrent(session)) { $('btn-play').disabled = false; refreshSoon(); }
+    } catch (_) {
+      if (isCurrent(session)) {
+        Object.assign(remote.np, prev);
+        renderNowPlaying();
+      }
+    } finally {
+      if (isCurrent(session)) {
+        playBusy = false;
+        if (!reconciled || !es || es.readyState !== 1) refreshSoon();
+      }
     }
   });
   $('btn-stop').addEventListener('click', () => {
@@ -2238,7 +2443,14 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
     const done = () => { keyBusy = Math.max(0, keyBusy - 1); };
     api('/api/remote/action', 'POST', { action: 'key', name }, session.tv, 4000)
       .then(done, e => { done(); keyErr(session, e.network ? 'التلفاز غير متاح' : (e.message || 'تعذّر إرسال الزر')); });
-    if (name === 'VOLUMEUP' || name === 'VOLUMEDOWN' || name === 'MUTE') refreshSoon();
+    if (name === 'VOLUMEUP' || name === 'VOLUMEDOWN' || name === 'MUTE') {
+      const seq = volEventSeq;
+      clearTimeout(volFallbackT);
+      volFallbackT = setTimeout(() => {
+        volFallbackT = null;
+        if (volEventSeq === seq && isCurrent(session)) refreshSoon();
+      }, 650);
+    }
   }
   function fireKey(b, isRepeat) { if (isRepeat && keyBusy > 1) return; haptic('light'); sendKey(b.dataset.key); }
   function stopHold() {
@@ -2249,14 +2461,23 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
     ['UP', 'DOWN', 'LEFT', 'RIGHT'].forEach(k => dp.classList.remove('p-' + k));
   }
   document.addEventListener('pointerdown', e => {
+    if (e.button > 0) return;
+    const tab = e.target.closest('.dock [data-tab]');
+    if (tab) { e.preventDefault(); haptic('light'); showTab(tab.dataset.tab); return; }
+    const scb = e.target.closest('[data-scroll]');
+    if (scb) { e.preventDefault(); haptic('light'); pointerSend({ type: 'scroll', dx: 0, dy: Number(scb.dataset.scroll) || 0 }); return; }
     const b = e.target.closest('[data-key][data-hold]');
-    if (!b || e.button > 0) return;
-    e.preventDefault();
-    stopHold();
-    holdBtn = b; b.classList.add('pressed');
-    if (b.closest('#dpad') && b.dataset.key !== 'ENTER') $('dpad').classList.add('p-' + b.dataset.key);
-    fireKey(b);
-    if (b.dataset.key !== 'ENTER') holdT = setTimeout(() => { holdI = setInterval(() => fireKey(b, true), 140); }, 420);
+    if (b) {
+      e.preventDefault();
+      stopHold();
+      holdBtn = b; b.classList.add('pressed');
+      if (b.closest('#dpad') && b.dataset.key !== 'ENTER') $('dpad').classList.add('p-' + b.dataset.key);
+      fireKey(b);
+      if (b.dataset.key !== 'ENTER') holdT = setTimeout(() => { holdI = setInterval(() => fireKey(b, true), 140); }, 420);
+      return;
+    }
+    const rk = e.target.closest('#p-remote [data-key]');
+    if (rk) { e.preventDefault(); fireKey(rk); return; }
   });
   ['pointerup', 'pointercancel'].forEach(t => window.addEventListener(t, stopHold));
   window.addEventListener('blur', stopHold);
@@ -2279,34 +2500,66 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
     dp.classList.toggle('num', padMode === 'num');
     qsa('#pad-mode [data-pad]').forEach(b => { const on = b.dataset.pad === padMode; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
   }
-  const TP_GAIN = 1.6, TP_EVERY = 45;
+  const TP_GAIN = 1.6, TP_MIN_MS = 25, TP_MAX_STEP = 240;
   const tp = $('tpad');
-  let tpId = null, tpX = 0, tpY = 0, tpT0 = 0, tpMoved = 0, accX = 0, accY = 0, tpTimer = null, tpBusy = 0, tpSent = false, tpRect = null, tpDotEl = null;
+  let tpId = null, tpX = 0, tpY = 0, tpT0 = 0, tpMoved = 0, accX = 0, accY = 0, tpTimer = null, tpBusy = false, tpInFlightPromise = null, tpLastAt = 0, tpRect = null, tpDotEl = null, tpTapT = null;
+  function tpChunk(v) {
+    const r = Math.round(v);
+    return r > TP_MAX_STEP ? TP_MAX_STEP : (r < -TP_MAX_STEP ? -TP_MAX_STEP : r);
+  }
   function pointerSend(body) {
     const session = tvSession();
     return api('/api/remote/action', 'POST', Object.assign({ action: 'pointer' }, body), session.tv, 3000)
       .catch(e => keyErr(session, e.network ? 'التلفاز غير متاح' : (e.message || 'تعذّر إرسال المؤشر')));
   }
+  function tpSchedule() {
+    if (tpBusy || tpTimer) return;
+    if (!Math.round(accX) && !Math.round(accY)) return;
+    const wait = Math.max(0, TP_MIN_MS - (Date.now() - tpLastAt));
+    if (wait === 0) tpFlush();
+    else tpTimer = setTimeout(() => { tpTimer = null; tpFlush(); }, wait);
+  }
   function tpFlush() {
-    if (tpBusy > 1) return;
-    const dx = Math.round(accX), dy = Math.round(accY);
-    if (!dx && !dy) return;
+    if (tpBusy) return tpInFlightPromise;
+    const dx = tpChunk(accX), dy = tpChunk(accY);
+    if (!dx && !dy) return null;
     accX -= dx; accY -= dy;
-    tpBusy++;
-    pointerSend({ type: 'move', dx, dy }).finally(() => { tpBusy--; });
+    tpBusy = true;
+    tpLastAt = Date.now();
+    const session = tvSession();
+    const p = pointerSend({ type: 'move', dx, dy }).finally(() => {
+      if (tpInFlightPromise !== p) return;
+      tpInFlightPromise = null;
+      tpBusy = false;
+      if (isCurrent(session) && (Math.round(accX) || Math.round(accY))) tpSchedule();
+    });
+    tpInFlightPromise = p;
+    return p;
+  }
+  async function tpDrainAll(session) {
+    while (isCurrent(session)) {
+      clearTimeout(tpTimer); tpTimer = null;
+      if (tpInFlightPromise) {
+        await tpInFlightPromise;
+        continue;
+      }
+      const next = tpFlush();
+      if (!next) break;
+      await next;
+    }
   }
   function tpDot(e) {
     const r = tpRect || tp.getBoundingClientRect(), d = tpDotEl || $('tpad-dot');
-    d.style.left = (e.clientX - r.left) + 'px'; d.style.top = (e.clientY - r.top) + 'px';
+    d.style.transform = 'translate3d(' + (e.clientX - r.left) + 'px,' + (e.clientY - r.top) + 'px,0)';
   }
   tp.addEventListener('pointerdown', e => {
     if (e.target.closest('.tpad-scroll') || (e.button != null && e.button > 0)) return;
     e.preventDefault();
     try { tp.setPointerCapture(e.pointerId); } catch (_) {}
-    tpId = e.pointerId; tpX = e.clientX; tpY = e.clientY; tpT0 = Date.now(); tpMoved = 0; accX = accY = 0; tpSent = false;
+    tpId = e.pointerId; tpX = e.clientX; tpY = e.clientY; tpT0 = Date.now(); tpMoved = 0;
+    if (!tpBusy && !tpTimer && !Math.round(accX) && !Math.round(accY)) { accX = accY = 0; }
     tpRect = tp.getBoundingClientRect(); tpDotEl = $('tpad-dot');
     tp.classList.add('touching'); tpDot(e);
-    clearInterval(tpTimer); tpTimer = setInterval(tpFlush, TP_EVERY);
   });
   tp.addEventListener('pointermove', e => {
     if (e.pointerId !== tpId) return;
@@ -2314,20 +2567,27 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
     tpX = e.clientX; tpY = e.clientY;
     tpMoved += Math.abs(dx) + Math.abs(dy);
     accX += dx * TP_GAIN; accY += dy * TP_GAIN;
-    if (!tpSent) { tpSent = true; tpFlush(); }
+    tpSchedule();
     tpDot(e);
   });
   function tpEnd(e) {
     if (e.pointerId !== tpId) return;
     tpId = null;
-    clearInterval(tpTimer); tpTimer = null;
+    const session = tvSession();
+    clearTimeout(tpTimer); tpTimer = null;
     tpFlush();
     tp.classList.remove('touching');
     if (e.type === 'pointerup' && tpMoved < 10 && Date.now() - tpT0 < 350) {
       haptic('medium');
-      tp.classList.remove('tap'); void tp.offsetWidth; tp.classList.add('tap');
-      setTimeout(() => tp.classList.remove('tap'), 380);
-      pointerSend({ type: 'click' });
+      clearTimeout(tpTapT);
+      tp.classList.remove('tap');
+      requestAnimationFrame(() => {
+        tp.classList.add('tap');
+        tpTapT = setTimeout(() => tp.classList.remove('tap'), 380);
+      });
+      tpDrainAll(session).then(() => {
+        if (isCurrent(session)) pointerSend({ type: 'click' });
+      });
     }
   }
   tp.addEventListener('pointerup', tpEnd);
@@ -2403,6 +2663,8 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
       (sub ? '<small>' + esc(sub) + '</small>' : '') + '</span>' + (val ? '<span class="val">' + esc(val) + '</span>' : '') + ic('left', 'chev') + '</button>';
   }
   function renderSettingsList() {
+    if (curTab !== 'settings') { dirty.settings = true; return; }
+    dirty.settings = false;
     const s = remote.settings || {};
     const theme = THEMES.find(t => t.id === (s.theme || mobileTheme || 'royal-navy')) || THEMES[0];
     const gpsOn = !!(s.customLoc && s.customLoc.lat != null);
@@ -2655,13 +2917,15 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
   function openSheet(id, opt) {
     if (!SHEETS[id]) return;
     if (openId && openId !== id) closeSheet(true);
+    const isNew = !$('sh-' + id);
     const el = sheetEl(id), def = SHEETS[id];
     if (def.build && !built[id]) { $('sb-' + id).innerHTML = def.build(); built[id] = true; if (def.after) def.after(); }
     if (def.update) def.update(opt);
-    el.offsetHeight;
-    el.classList.add('show');
     document.body.classList.add('locked');
     openId = id;
+    const reveal = () => { if (openId === id) el.classList.add('show'); };
+    if (isNew) requestAnimationFrame(() => requestAnimationFrame(reveal));
+    else requestAnimationFrame(reveal);
     if (id === 'power') loadPower();
     if (id === 'reading') refreshRemote().catch(() => {});
     setTimeout(() => { const p = el.querySelector('.sheet-panel'); if (p && !el.contains(document.activeElement)) p.focus({ preventScroll: true }); }, 60);
@@ -2680,10 +2944,20 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
   function refreshOpenSheet() { if (openId && SHEETS[openId].update) SHEETS[openId].update(); }
   function bindDrag(el) {
     const h = el.querySelector('.sheet-h'), panel = el.querySelector('.sheet-panel');
-    let y0 = null, dy = 0;
+    let y0 = null, dy = 0, raf = 0;
     h.addEventListener('pointerdown', e => { if (e.target.closest('button')) return; y0 = e.clientY; dy = 0; el.classList.add('dragging'); h.setPointerCapture(e.pointerId); });
-    h.addEventListener('pointermove', e => { if (y0 == null) return; dy = Math.max(0, e.clientY - y0); panel.style.transform = 'translateY(' + dy + 'px)'; });
-    const end = () => { if (y0 == null) return; y0 = null; el.classList.remove('dragging'); if (dy > 90) closeSheet(); else panel.style.transform = ''; };
+    h.addEventListener('pointermove', e => {
+      if (y0 == null) return;
+      dy = Math.max(0, e.clientY - y0);
+      if (!raf) raf = requestAnimationFrame(() => { raf = 0; if (y0 != null) panel.style.transform = 'translate3d(0,' + dy + 'px,0)'; });
+    });
+    const end = () => {
+      if (y0 == null) return;
+      y0 = null;
+      if (raf) { cancelAnimationFrame(raf); raf = 0; }
+      el.classList.remove('dragging');
+      if (dy > 90) closeSheet(); else panel.style.transform = '';
+    };
     h.addEventListener('pointerup', end); h.addEventListener('pointercancel', end);
   }
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && openId) closeSheet(); });
@@ -2713,10 +2987,10 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
   }
   function renderTvList() {
     const act = activeTv();
-    $('tv-list').innerHTML = fleet.tvs.map(t => {
+    setHTML($('tv-list'), fleet.tvs.map(t => {
       const st = statusMap[t.id] || 'checking', on = act && act.id === t.id;
       return '<button type="button" class="row ' + (on ? 'on' : '') + '" data-switch="' + esc(t.id) + '"><span class="ic-tile">' + ic('tv') + '</span><span class="row-t"><b>' + esc(t.name) + '</b><small><span class="dot ' + st + '" style="display:inline-block;margin-left:6px"></span>' + esc(statusLabel(t, st)) + ' · <bdi dir="ltr">' + esc(t.ip) + '</bdi></small></span>' + (on ? ic('check', 'chk') : '') + '</button>';
-    }).join('') || '<div class="empty">لا توجد أجهزة بعد</div>';
+    }).join('') || '<div class="empty">لا توجد أجهزة بعد</div>');
   }
   async function addTv() {
     let ip = normDigits($('add-ip').value).trim().replace(/^https?:\/\//i, '').replace(/\/.*$/, '');
@@ -3013,10 +3287,16 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
     return '<label class="row"><span class="ic-tile">' + ic(icon) + '</span><span class="row-t"><b>' + esc(title) + '</b>' + (sub ? '<small style="white-space:normal">' + esc(sub) + '</small>' : '') + '</span><span class="sw"><input type="checkbox" ' + attr + (on ? ' checked' : '') + '><span></span></span></label>';
   }
   function renderUiSheet() {
-    const s = remote.settings;
-    $('sb-ui').innerHTML = '<span class="lbl">نمط الواجهة</span><div class="seg" id="ui-mode"><button type="button" data-ui="simple" class="' + (s.uiMode === 'simple' ? 'on' : '') + '">' + ic('sparkle') + 'مبسّطة</button><button type="button" data-ui="advanced" class="' + (s.uiMode !== 'simple' ? 'on' : '') + '">' + ic('sliders') + 'متقدمة</button></div>' +
-      '<p style="color:var(--muted);font-size:12.5px;margin:10px 4px 0;line-height:1.7">الواجهة المبسّطة تعرض الأساسيات بأزرار كبيرة وواضحة لكبار السن.</p>' +
-      '<span class="lbl">القراءة</span><div class="list">' + swRow('text', 'الخط الكبير', 'تكبير النصوص في كل شاشات التلفاز', 'data-set="largePrint"', !!s.largePrint) + '</div>';
+    const root = $('sb-ui'), s = remote.settings;
+    if (!root.__built) {
+      root.innerHTML = '<span class="lbl">نمط الواجهة</span><div class="seg" id="ui-mode"><button type="button" data-ui="simple">' + ic('sparkle') + 'مبسّطة</button><button type="button" data-ui="advanced">' + ic('sliders') + 'متقدمة</button></div>' +
+        '<p style="color:var(--muted);font-size:12.5px;margin:10px 4px 0;line-height:1.7">الواجهة المبسّطة تعرض الأساسيات بأزرار كبيرة وواضحة لكبار السن.</p>' +
+        '<span class="lbl">القراءة</span><div class="list">' + swRow('text', 'الخط الكبير', 'تكبير النصوص في كل شاشات التلفاز', 'data-set="largePrint"', !!s.largePrint) + '</div>';
+      root.__built = true;
+    }
+    const mode = s.uiMode === 'simple' ? 'simple' : 'advanced';
+    qsa('#ui-mode [data-ui]', root).forEach(b => b.classList.toggle('on', b.dataset.ui === mode));
+    const lp = root.querySelector('[data-set="largePrint"]'); if (lp) lp.checked = !!s.largePrint;
   }
 
   /* ── city ── */
@@ -3045,14 +3325,25 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
 
   /* ── adhan ── */
   function renderAdhanSheet() {
-    const a = adhanCfg(), iq = iqamaCfg();
-    $('sb-adhan').innerHTML = '<div class="list">' + swRow('bell', 'تشغيل الأذان', 'يُرفع الأذان تلقائيًا في وقت كل صلاة', 'data-adhan-on', a.enabled) + '</div>' +
-      '<span class="lbl">صوت المؤذن</span><div class="mz-grid">' + MUEZZINS.map(m => '<button type="button" class="chip ' + (m.id === a.muezzin ? 'on' : '') + '" data-mz="' + m.id + '">' + esc(m.ar) + '</button>').join('') + '</div>' +
-      '<span class="lbl">الصلوات ودقائق الإقامة بعد الأذان</span><div class="list">' + PRAYERS.map(p =>
-        '<div class="row iq-row"><span class="row-t"><b>' + p.ar + '</b></span>' +
-        '<span class="stepper"><button type="button" data-iq="' + p.id + '" data-d="-1" aria-label="إنقاص إقامة ' + p.ar + '">' + ic('minus') + '</button><output>' + arMinutes(iq[p.id]) + '</output><button type="button" data-iq="' + p.id + '" data-d="1" aria-label="زيادة إقامة ' + p.ar + '">' + ic('plus') + '</button></span>' +
-        '<span class="sw"><input type="checkbox" data-pr="' + p.id + '" aria-label="أذان ' + p.ar + '"' + (a.prayers[p.id] ? ' checked' : '') + '><span></span></span></div>').join('') + '</div>' +
-      '<div class="sheet-foot"><button type="button" class="btn btn-gold wide" id="btn-adhan-test">' + ic('vol', 's') + 'تجربة صوت الأذان على التلفاز</button></div>';
+    const root = $('sb-adhan'), a = adhanCfg(), iq = iqamaCfg();
+    if (!root.__built) {
+      root.innerHTML = '<div class="list">' + swRow('bell', 'تشغيل الأذان', 'يُرفع الأذان تلقائيًا في وقت كل صلاة', 'data-adhan-on', a.enabled) + '</div>' +
+        '<span class="lbl">صوت المؤذن</span><div class="mz-grid">' + MUEZZINS.map(m => '<button type="button" class="chip" data-mz="' + m.id + '">' + esc(m.ar) + '</button>').join('') + '</div>' +
+        '<span class="lbl">الصلوات ودقائق الإقامة بعد الأذان</span><div class="list">' + PRAYERS.map(p =>
+          '<div class="row iq-row"><span class="row-t"><b>' + p.ar + '</b></span>' +
+          '<span class="stepper"><button type="button" data-iq="' + p.id + '" data-d="-1" aria-label="إنقاص إقامة ' + p.ar + '">' + ic('minus') + '</button><output data-iq-out="' + p.id + '"></output><button type="button" data-iq="' + p.id + '" data-d="1" aria-label="زيادة إقامة ' + p.ar + '">' + ic('plus') + '</button></span>' +
+          '<span class="sw"><input type="checkbox" data-pr="' + p.id + '" aria-label="أذان ' + p.ar + '"><span></span></span></div>').join('') + '</div>' +
+        '<div class="sheet-foot"><button type="button" class="btn btn-gold wide" id="btn-adhan-test">' + ic('vol', 's') + 'تجربة صوت الأذان على التلفاز</button></div>';
+      root.__built = true;
+    }
+    const en = root.querySelector('[data-adhan-on]'); if (en) en.checked = !!a.enabled;
+    qsa('[data-mz]', root).forEach(b => b.classList.toggle('on', b.dataset.mz === a.muezzin));
+    PRAYERS.forEach(p => {
+      const out = root.querySelector('[data-iq-out="' + p.id + '"]');
+      if (out) { const txt = arMinutes(iq[p.id]); if (out.textContent !== txt) out.textContent = txt; }
+      const cb = root.querySelector('[data-pr="' + p.id + '"]');
+      if (cb) cb.checked = !!a.prayers[p.id];
+    });
   }
 
   /* ── power ── */
@@ -3124,14 +3415,14 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
     ensureContent();
     qsa('#content-tabs [data-st]').forEach(b => { const on = b.dataset.st === studioTab; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
     ['sheikhs', 'channels', 'radios'].forEach(k => { $('st-' + k).hidden = k !== studioTab; });
-    setHTML($('ch-art'), ART_OPTS.map((a, i) => '<button type="button" class="chip ' + (a[0] === chArt ? 'on' : '') + '" data-art="' + a[0] + '"><span class="sw-dot" style="--sw:' + ART_SW[i % ART_SW.length] + '"></span><span>' + esc(a[1]) + '</span></button>').join(''));
     const tv = activeTv();
     $('c-hero-room').textContent = tv ? 'محتوى «' + tv.name + '»' : 'الشيوخ والقنوات والإذاعات';
     const NL = '<div class="empty">اتصل بالتلفاز لعرض القائمة</div>';
     if (!studio) {
-      ['ls-custom-sh', 'ls-builtin-sh', 'ls-custom-ch', 'ls-builtin-ch', 'ls-custom-rad', 'ls-builtin-rad'].forEach(i => setHTML($(i), NL));
+      if (studioTab === 'sheikhs') { setHTML($('ls-custom-sh'), NL); setHTML($('ls-builtin-sh'), NL); }
+      else if (studioTab === 'channels') { setHTML($('ls-custom-ch'), NL); setHTML($('ls-builtin-ch'), NL); $('tvch-wrap').hidden = true; }
+      else if (studioTab === 'radios') { setHTML($('ls-custom-rad'), NL); setHTML($('ls-builtin-rad'), NL); }
       ['sheikhs', 'channels', 'radios'].forEach(k => { $('cb-' + k).textContent = '٠'; });
-      $('tvch-wrap').hidden = true;
       return;
     }
     const c = studio.custom, b = studio.builtins || {};
@@ -3144,32 +3435,34 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
     const tog = (attr, id, on, name) => '<span class="sw"><input type="checkbox" ' + attr + '="' + esc(id) + '"' + (on ? ' checked' : '') + ' aria-label="إظهار «' + esc(name) + '» على التلفاز"><span></span></span>';
     const avTxt = (bg, t) => '<span class="av" style="background:' + esc(bg) + '">' + esc(t) + '</span>';
     const avIc = n => '<span class="av" style="background:rgba(230,195,115,.1)">' + ic(n) + '</span>';
-    // sheikhs
-    const hs = new Set(c.hiddenSheikhs || []);
-    $('cnt-sh').textContent = '(' + toAr((c.customSheikhs || []).length) + ')';
-    setHTML($('ls-custom-sh'), (c.customSheikhs || []).map((s, i) => itemRow(
-      '<span class="av" style="background:' + esc(s.accentColor || '#385d7c') + '">' + (s.hasAvatar ? '<img src="' + esc(avatarUrl(s.channelId)) + '" alt="">' : esc(s.initials || String(s.name || '').slice(0, 2))) + '</span>',
-      s.name, esc(s.specialty || 'مضاف يدويًا'), del('data-del-sh', i, s.name))).join('') || '<div class="empty">لم تُضف أي قناة بعد</div>');
-    setHTML($('ls-builtin-sh'), (b.sheikhs || []).map(s => itemRow(avTxt(s.accentColor || '#385d7c', s.initials || String(s.name || '').slice(0, 2)), s.name, esc(s.specialty || ''), tog('data-tog-sh', s.id, !hs.has(s.id), s.name), hs.has(s.id))).join('') || NL);
-    // channels: number lives inside the avatar tile, name gets the full row width
-    const hc = new Set(c.hiddenChannels || []);
-    $('cnt-ch').textContent = '(' + toAr((c.customChannels || []).length) + ')';
-    setHTML($('ls-custom-ch'), (c.customChannels || []).map((x, i) => itemRow(chAv(x), x.name, chSub(x, x.subtitle),
-      '<span class="row-acts">' + (chNum(x) ? tuneBtn(x) : fixBtn(x, 'c' + i)) + del('data-del-ch', i, x.name) + '</span>')).join('') || '<div class="empty">لا توجد قنوات مضافة</div>');
-    setHTML($('ls-builtin-ch'), (b.channels || []).map(x => itemRow(chAv(x), x.name, chSub(x, x.subtitle),
-      '<span class="row-acts">' + (chNum(x) || x.matchedId ? tuneBtn(x) : fixBtn(x, '')) + tog('data-tog-ch', x.id, !hc.has(x.id), x.name) + '</span>', hc.has(x.id))).join('') || NL);
-    renderTvChPicker();
-    // radios
-    const hr = new Set(c.hiddenRadios || []);
-    const playB = (attrs, name) => '<button type="button" class="mini-tune" ' + attrs + ' data-name="' + esc(name) + '" aria-label="تشغيل «' + esc(name) + '» على التلفاز">' + ic('play') + '</button>';
-    $('cnt-rad').textContent = '(' + toAr((c.customRadios || []).length) + ')';
-    setHTML($('ls-custom-rad'), (c.customRadios || []).map((r, i) => {
-      const u = (r.urls || [])[0] || '';
-      return itemRow(avIc('radio'), r.name, '<bdi dir="ltr">' + esc(u.replace(/^https?:\/\//i, '')) + '</bdi>',
-        '<span class="row-acts">' + playB('data-play-rad-url="' + esc(u) + '" data-rad-cid="' + esc(r.id || '') + '"', r.name) + del('data-del-rad', i, r.name) + '</span>', false, 'url');
-    }).join('') || '<div class="empty">لا توجد إذاعات مضافة</div>');
-    setHTML($('ls-builtin-rad'), (b.radios || []).map(r => itemRow(avIc('radio'), r.name, esc(r.subtitle || ''),
-      '<span class="row-acts">' + playB('data-play-rad-id="' + esc(r.id) + '"', r.name) + tog('data-tog-rad', r.id, !hr.has(r.id), r.name) + '</span>', hr.has(r.id))).join('') || NL);
+    if (studioTab === 'sheikhs') {
+      const hs = new Set(c.hiddenSheikhs || []);
+      $('cnt-sh').textContent = '(' + toAr((c.customSheikhs || []).length) + ')';
+      setHTML($('ls-custom-sh'), (c.customSheikhs || []).map((s, i) => itemRow(
+        '<span class="av" style="background:' + esc(s.accentColor || '#385d7c') + '">' + (s.hasAvatar ? '<img src="' + esc(avatarUrl(s.channelId)) + '" alt="">' : esc(s.initials || String(s.name || '').slice(0, 2))) + '</span>',
+        s.name, esc(s.specialty || 'مضاف يدويًا'), del('data-del-sh', i, s.name))).join('') || '<div class="empty">لم تُضف أي قناة بعد</div>');
+      setHTML($('ls-builtin-sh'), (b.sheikhs || []).map(s => itemRow(avTxt(s.accentColor || '#385d7c', s.initials || String(s.name || '').slice(0, 2)), s.name, esc(s.specialty || ''), tog('data-tog-sh', s.id, !hs.has(s.id), s.name), hs.has(s.id))).join('') || NL);
+    } else if (studioTab === 'channels') {
+      setHTML($('ch-art'), ART_OPTS.map((a, i) => '<button type="button" class="chip ' + (a[0] === chArt ? 'on' : '') + '" data-art="' + a[0] + '"><span class="sw-dot" style="--sw:' + ART_SW[i % ART_SW.length] + '"></span><span>' + esc(a[1]) + '</span></button>').join(''));
+      const hc = new Set(c.hiddenChannels || []);
+      $('cnt-ch').textContent = '(' + toAr((c.customChannels || []).length) + ')';
+      setHTML($('ls-custom-ch'), (c.customChannels || []).map((x, i) => itemRow(chAv(x), x.name, chSub(x, x.subtitle),
+        '<span class="row-acts">' + (chNum(x) ? tuneBtn(x) : fixBtn(x, 'c' + i)) + del('data-del-ch', i, x.name) + '</span>')).join('') || '<div class="empty">لا توجد قنوات مضافة</div>');
+      setHTML($('ls-builtin-ch'), (b.channels || []).map(x => itemRow(chAv(x), x.name, chSub(x, x.subtitle),
+        '<span class="row-acts">' + (chNum(x) || x.matchedId ? tuneBtn(x) : fixBtn(x, '')) + tog('data-tog-ch', x.id, !hc.has(x.id), x.name) + '</span>', hc.has(x.id))).join('') || NL);
+      renderTvChPicker();
+    } else if (studioTab === 'radios') {
+      const hr = new Set(c.hiddenRadios || []);
+      const playB = (attrs, name) => '<button type="button" class="mini-tune" ' + attrs + ' data-name="' + esc(name) + '" aria-label="تشغيل «' + esc(name) + '» على التلفاز">' + ic('play') + '</button>';
+      $('cnt-rad').textContent = '(' + toAr((c.customRadios || []).length) + ')';
+      setHTML($('ls-custom-rad'), (c.customRadios || []).map((r, i) => {
+        const u = (r.urls || [])[0] || '';
+        return itemRow(avIc('radio'), r.name, '<bdi dir="ltr">' + esc(u.replace(/^https?:\/\//i, '')) + '</bdi>',
+          '<span class="row-acts">' + playB('data-play-rad-url="' + esc(u) + '" data-rad-cid="' + esc(r.id || '') + '"', r.name) + del('data-del-rad', i, r.name) + '</span>', false, 'url');
+      }).join('') || '<div class="empty">لا توجد إذاعات مضافة</div>');
+      setHTML($('ls-builtin-rad'), (b.radios || []).map(r => itemRow(avIc('radio'), r.name, esc(r.subtitle || ''),
+        '<span class="row-acts">' + playB('data-play-rad-id="' + esc(r.id) + '"', r.name) + tog('data-tog-rad', r.id, !hr.has(r.id), r.name) + '</span>', hr.has(r.id))).join('') || NL);
+    }
   }
   /* channel number: live match on the TV, else the user-entered number */
   const chNum = x => String(x.matchedNumber || x.channelNumber || '').trim();
@@ -3378,14 +3671,14 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
     const rn = $('room-name');
     if (tv && document.activeElement !== rn) rn.value = tv.name === 'هذا التلفاز' ? '' : tv.name;
     syncRoomSave();
-    if (h.ramUsedMb != null && h.ramTotalMb) { $('h-ram').innerHTML = toAr(Math.round(h.ramUsedMb)) + ' <em>/ ' + toAr(Math.round(h.ramTotalMb)) + ' م.ب</em>'; meter('h-ram-m', h.ramUsedMb / h.ramTotalMb, .8); }
-    else { $('h-ram').textContent = '—'; meter('h-ram-m', 0); }
+    if (h.ramUsedMb != null && h.ramTotalMb) { setHTML($('h-ram'), toAr(Math.round(h.ramUsedMb)) + ' <em>/ ' + toAr(Math.round(h.ramTotalMb)) + ' م.ب</em>'); meter('h-ram-m', h.ramUsedMb / h.ramTotalMb, .8); }
+    else { setHTML($('h-ram'), '—'); meter('h-ram-m', 0); }
     $('h-disk').textContent = fmtDisk(h.freeDiskMb);
     $('h-up').textContent = h.uptimeSec != null ? fmtUptime(h.uptimeSec) : '—';
     $('h-ver').textContent = remote.tvVersion || '—';
     const mp = h.mushafPages, ts = h.tafsirSurahs;
-    $('h-mushaf').innerHTML = mp != null ? toAr(mp) + ' <em>/ ٦٠٤</em>' : '—'; meter('h-mushaf-m', (mp || 0) / 604);
-    $('h-tafsir').innerHTML = ts != null ? toAr(ts) + ' <em>/ ١١٤</em>' : '—'; meter('h-tafsir-m', (ts || 0) / 114);
+    setHTML($('h-mushaf'), mp != null ? toAr(mp) + ' <em>/ ٦٠٤</em>' : '—'); meter('h-mushaf-m', (mp || 0) / 604);
+    setHTML($('h-tafsir'), ts != null ? toAr(ts) + ' <em>/ ١١٤</em>' : '—'); meter('h-tafsir-m', (ts || 0) / 114);
     const tb = $('btn-tafsir'), tl = tb.querySelector('span');
     tb.disabled = !!h.tafsirDownloading || ts >= 114 || !remote.loaded;
     tl.textContent = ts >= 114 ? 'التفسير متاح أوفلاين بالكامل' : (h.tafsirDownloading ? 'جارٍ تحميل التفسير…' : 'تحميل التفسير أوفلاين');
@@ -3426,10 +3719,10 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
   function renderPin() { const tv = activeTv(); $('pin-tv').textContent = tv ? tv.name : 'التلفاز'; const el = $('pin-in'); if (document.activeElement !== el) el.value = pinOf(tv); }
 
   /* ══════════ tabs ══════════ */
-  let curTab = 'home';
   const TAB_TITLES = { home: 'التحكم المنزلي', remote: 'الريموت', content: 'المحتوى', sync: 'المزامنة', settings: 'الإعدادات' };
-  function showTab(name) {
+  function showTab(name, isBoot) {
     if (!$('p-' + name)) name = 'home';
+    if (!isBoot && document.activeElement && document.activeElement.tagName === 'INPUT') document.activeElement.blur();
     curTab = name;
     $('app').dataset.activeTab = name;
     const bt = document.querySelector('.brand-t b'); if (bt) bt.textContent = TAB_TITLES[name];
@@ -3437,9 +3730,19 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
     qsa('.panel').forEach(p => p.classList.toggle('on', p.id === 'p-' + name));
     window.scrollTo(0, 0);
     lsSet('itv.tab', name);
-    if (name === 'sync' && Date.now() - lastPing > 5000) pingAll();
-    if (name === 'settings' && Date.now() - lastOtaCheck > 10000) checkOta(false);
-    if (name === 'content') { renderStudio(); if (!studio || Date.now() - studioAt > 60000) loadStudio().catch(() => {}); }
+    if (name === 'home' && dirty.home) renderHome();
+    if (name === 'sync') {
+      if (dirty.sync) { renderRooms(); renderSyncPickers(); dirty.sync = false; }
+      if (!isBoot && Date.now() - lastPing > 5000) pingAll();
+    }
+    if (name === 'settings') {
+      if (dirty.settings) { renderSummary(); renderSettingsList(); }
+      if (!isBoot && Date.now() - lastOtaCheck > 10000) checkOta(false);
+    }
+    if (name === 'content') {
+      renderStudio();
+      if (!isBoot && (!studio || Date.now() - studioAt > 60000)) loadStudio().catch(() => {});
+    }
   }
 
   /* ══════════ switching + loading ══════════ */
@@ -3448,9 +3751,11 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
     if (!tv || (fleet.activeId === id && !force)) return;
     activeTvGen++;
     disarmPower(); stopHold();
-    clearInterval(tpTimer); tpId = null; accX = accY = 0; tp.classList.remove('touching');
+    clearTimeout(tpTimer); tpTimer = null; tpBusy = false; tpInFlightPromise = null; tpId = null; accX = accY = 0; tp.classList.remove('touching');
+    clearTimeout(volFallbackT); volFallbackT = null; lastActiveReconcile = 0;
     pendingPatch = {}; pendingPower = {}; settingsBusy = false; settingsRev++;
     volBusy = volDragging = false; volPend = 0; lvlNext = null;
+    playBusy = false;
     $('btn-play').disabled = false;
     $('gps-res').hidden = true;
     fixRef = null; savedCustom = null; contentBuilt = false; $('content-body').textContent = '';
@@ -3458,8 +3763,10 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
     fleet.activeId = id; saveFleet();
     closeEvents();
     studio = null; resolvedYt = null; remote = freshRemote(); pinPrompted = false; themeHold = null;
-    applyMobileTheme(pick(tvStateCache[id], 'settings.theme', ''));
+    hydrateStateSnap(tv);
+    applyMobileTheme(pick(tvStateCache[id], 'settings.theme', remote.settings.theme || ''));
     $('pin-notice').hidden = true;
+    dirty.home = dirty.sync = dirty.settings = true;
     renderFleet(); renderHome(); renderSettingsList(); renderStudio(); refreshOpenSheet();
     if (!force) toast('التحكم الآن: ' + tv.name);
     loadActive();
@@ -3469,8 +3776,9 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
     if (!tv) { renderFleet(); return; }
     $('offline').hidden = true;
     openEvents();
-    loadPower();
-    const res = await Promise.allSettled([refreshRemote(), loadStudio()]);
+    const tasks = [refreshRemote()];
+    if (curTab === 'content') tasks.push(loadStudio());
+    const res = await Promise.allSettled(tasks);
     if (!isCurrent(session)) return;
     if (res.every(r => r.status === 'rejected')) {
       const err = res[0].reason || {};
@@ -3478,7 +3786,8 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
         statusMap[tv.id] = 'offline'; remote.offline = true;
         $('offline-t').textContent = '«' + tv.name + '» غير متصل حاليًا';
         $('offline').hidden = false;
-        renderFleet(); renderNowPlaying();
+        renderFleet();
+        if (curTab === 'home') renderNowPlaying(); else dirty.home = true;
       }
     }
   }
@@ -3532,10 +3841,10 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
   document.addEventListener('click', e => {
     const t = e.target;
     const btn = t.closest('button, .chip, label.row');
-    if (btn && !btn.closest('[data-hold]')) haptic('light');
-    // keys without hold (or keyboard activation of hold keys)
+    if (btn && (!btn.closest('[data-hold], #p-remote [data-key], [data-scroll], .dock [data-tab]') || e.detail === 0)) haptic('light');
+    // keys without hold (or keyboard activation of pointerdown-fired keys)
     const k = t.closest('[data-key]');
-    if (k) { if (!k.hasAttribute('data-hold') || e.detail === 0) fireKey(k); return; }
+    if (k) { if ((!k.hasAttribute('data-hold') && !k.closest('#p-remote')) || e.detail === 0) fireKey(k); return; }
     if (t.closest('[data-close]')) { closeSheet(); return; }
     const wk = t.closest('button[data-wake]'); if (wk) { wakeTv(wk.dataset.wake === 'active' ? activeTv() : findTv(wk.dataset.wake)); return; }
     if (t.closest('button[data-ota-row]')) {
@@ -3545,7 +3854,7 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
       checkOta(true);
       return;
     }
-    const tab = t.closest('[data-tab]'); if (tab) return showTab(tab.dataset.tab);
+    const tab = t.closest('[data-tab]'); if (tab) { if (!tab.closest('.dock') || e.detail === 0) showTab(tab.dataset.tab); return; }
     const sh = t.closest('[data-sheet]');
     if (sh) {
       openSheet(sh.dataset.sheet, { mode: sh.dataset.mode || null });
@@ -3564,7 +3873,7 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
       return;
     }
     const pm = t.closest('[data-pad]'); if (pm) { setPadMode(pm.dataset.pad); return; }
-    const scb = t.closest('[data-scroll]'); if (scb) { haptic('light'); pointerSend({ type: 'scroll', dx: 0, dy: Number(scb.dataset.scroll) || 0 }); return; }
+    const scb = t.closest('[data-scroll]'); if (scb) { if (e.detail === 0) { haptic('light'); pointerSend({ type: 'scroll', dx: 0, dy: Number(scb.dataset.scroll) || 0 }); } return; }
     const reading = t.closest('[data-reading]'); if (reading) return sendReading(reading);
     const mj = t.closest('[data-mj]'); if (mj) return mushafSend({ action: 'mushaf-jump', delta: Number(mj.dataset.mj) });
     const mp = t.closest('[data-mp]');
@@ -3662,7 +3971,13 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
     if (t.closest('#btn-add-sheikh')) return addSheikh();
     if (t.closest('#btn-add-ch')) return addChannel();
     if (t.closest('#btn-add-rad')) return addRadio();
-    const art = t.closest('[data-art]'); if (art) { chArt = art.dataset.art; return renderStudio(); }
+    const art = t.closest('[data-art]');
+    if (art) {
+      chArt = art.dataset.art;
+      const box = $('ch-art');
+      if (box) { qsa('[data-art]', box).forEach(b => b.classList.toggle('on', b === art)); box.__h = null; }
+      return;
+    }
     const tn = t.closest('[data-tune-ch]'); if (tn) return tuneChannel(tn);
     const prd = t.closest('[data-play-rad-id], [data-play-rad-url]'); if (prd) return playStudioRadio(prd);
     const pk = t.closest('[data-pick-ch]');
@@ -3748,9 +4063,10 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
     const v = normDigits(el.value).replace(/\D/g, '').slice(0, 4);
     el.value = v;
     const tv = activeTv(); if (!tv) return;
-    tv.pin = v; if (isOriginTv(tv)) lsSet(LEGACY_PIN_KEY, v); saveFleet();
+    tv.pin = v; if (isOriginTv(tv)) lsSet(LEGACY_PIN_KEY, v);
     const stEl = $('pin-status');
-    if (v.length < 4) { stEl.textContent = 'يُحفظ تلقائيًا على هذا الهاتف'; stEl.style.color = ''; return; }
+    if (v.length < 4) { saveFleetSoon(); stEl.textContent = 'يُحفظ تلقائيًا على هذا الهاتف'; stEl.style.color = ''; return; }
+    saveFleet();
     stEl.textContent = 'جارٍ التحقق…';
     closeEvents();
     const session = tvSession();
@@ -3787,8 +4103,32 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
       renderHealth(); toast('بدأ تحميل التفسير على التلفاز');
     } catch (err) { if (isCurrent(session)) toast('تعذّر البدء: ' + err.message, true); }
   }
-  function exportCustom() {
-    if (!needStudio()) return;
+  let exportBusy = false;
+  async function exportCustom() {
+    if (exportBusy) return;
+    const session = tvSession();
+    if (!session.tv) { toast('لم يتم الاتصال بالتلفاز بعد', true); return; }
+    if (!studio) {
+      exportBusy = true;
+      const btn = $('btn-export');
+      if (btn) btn.disabled = true;
+      try {
+        await loadStudio();
+      } catch (err) {
+        if (isCurrent(session) && (!err || !err.auth)) {
+          toast('تعذّر جلب بيانات التخصيص: ' + ((err && err.message) || 'التلفاز غير متاح'), true);
+        }
+        return;
+      } finally {
+        exportBusy = false;
+        if (btn) btn.disabled = false;
+      }
+      if (!isCurrent(session) || !activeTv() || !studio || !studio.custom) {
+        if (isCurrent(session)) toast('لم يتم الاتصال بالتلفاز بعد', true);
+        return;
+      }
+    }
+    if (!isCurrent(session) || !activeTv() || !studio || !studio.custom) return;
     const blob = new Blob([JSON.stringify(studio.custom, null, 2)], { type: 'application/json' });
     const a = document.createElement('a'), tv = activeTv();
     a.href = URL.createObjectURL(blob);
@@ -3815,6 +4155,9 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
     if (!tv || isOriginTv(tv)) return;
     const ok = await askConfirm('إزالة الجهاز', 'ستُزال «' + tv.name + '» من قائمة الأجهزة على هذا الهاتف فقط.', 'إزالة', true);
     if (!ok) return;
+    clearStateSnap(tv);
+    delete tvStateCache[tv.id];
+    delete statusMap[tv.id];
     fleet.tvs = fleet.tvs.filter(t => t.id !== tv.id);
     const next = originTv() || fleet.tvs[0];
     fleet.activeId = null; saveFleet();
@@ -3830,9 +4173,11 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
   /* ══════════ boot ══════════ */
   function boot() {
     initFleet();
-    applyMobileTheme(lsGet('itv.theme'), true);
-    renderFleet(); renderHome(); renderSettingsList();
-    showTab(lsGet('itv.tab') || 'home');
+    hydrateStateSnap(activeTv());
+    applyMobileTheme(remote.settings.theme || lsGet('itv.theme'), true);
+    dirty.home = dirty.sync = dirty.settings = true;
+    showTab(lsGet('itv.tab') || 'home', true);
+    renderFleet();
     loadActive();
     discoverPeers().then(pingAll);
     setInterval(() => { if (document.visibilityState === 'visible') pingAll(); }, 30000);

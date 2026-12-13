@@ -7,11 +7,107 @@ const fsp = fs.promises;
 const os = require('os');
 const path = require('path');
 const dgram = require('dgram');
+const net = require('net');
+const zlib = require('zlib');
+const crypto = require('crypto');
 const { execFile, execFileSync, spawn } = require('child_process');
 const { URL, URLSearchParams } = require('url');
 const data = require(fs.existsSync(path.join(__dirname, 'data.js')) ? './data.js' : '../app/js/data.js');
 let PrayerLib = null;
 try { PrayerLib = require(fs.existsSync(path.join(__dirname, 'prayer.js')) ? './prayer.js' : '../app/js/prayer.js'); } catch (_) {}
+
+function gzipAsync(buf, level) {
+  return new Promise((resolve, reject) => {
+    zlib.gzip(buf, { level: level == null ? 6 : level }, (err, out) => err ? reject(err) : resolve(out));
+  });
+}
+function acceptsGzip(req) {
+  const ae = req && req.headers && req.headers['accept-encoding'];
+  if (typeof ae !== 'string' || !ae) return false;
+  let foundGzip = false;
+  let maxQ = 0;
+  let explicitlyForbidden = false;
+  const parts = ae.split(',');
+  for (let i = 0; i < parts.length; i++) {
+    const raw = parts[i].trim();
+    if (!raw) continue;
+    const segs = raw.split(';');
+    const coding = segs[0].trim().toLowerCase();
+    if (coding !== 'gzip') continue;
+    foundGzip = true;
+    let q = 1;
+    for (let j = 1; j < segs.length; j++) {
+      const param = segs[j].trim();
+      const eq = param.indexOf('=');
+      if (eq === -1) continue;
+      if (param.slice(0, eq).trim().toLowerCase() === 'q') {
+        const valStr = param.slice(eq + 1).trim();
+        const val = Number(valStr);
+        q = (valStr !== '' && Number.isFinite(val) && val >= 0 && val <= 1) ? val : 0;
+      }
+    }
+    if (q === 0) explicitlyForbidden = true;
+    else if (q > maxQ) maxQ = q;
+  }
+  return foundGzip && !explicitlyForbidden && maxQ > 0;
+}
+function etagMatches(req, etag) {
+  const inm = req && req.headers && req.headers['if-none-match'];
+  if (!inm || !etag) return false;
+  const clean = String(etag).replace(/^W\//, '');
+  return String(inm).split(',').some(part => {
+    const t = part.trim();
+    return t === '*' || t === etag || t.replace(/^W\//, '') === clean;
+  });
+}
+function sha1Etag(buf) {
+  return '"' + crypto.createHash('sha1').update(buf).digest('base64').replace(/[+/=]/g, '').slice(0, 16) + '"';
+}
+function stripSecrets(obj) {
+  return JSON.parse(JSON.stringify(obj, (key, value) =>
+    ['safePin', '__proto__', 'constructor', 'prototype'].includes(key) ? undefined : value));
+}
+
+let netIdCache = null;
+let netIdAt = 0;
+function getNetIdentity() {
+  const now = Date.now();
+  if (netIdCache && now - netIdAt < 30000) return netIdCache;
+  let ip = '';
+  let mac = '';
+  try {
+    const ifaces = os.networkInterfaces();
+    const candidates = [];
+    for (const list of Object.values(ifaces)) {
+      if (!Array.isArray(list)) continue;
+      for (const addr of list) {
+        if (addr && addr.family === 'IPv4' && !addr.internal && addr.address) {
+          candidates.push(addr);
+        }
+      }
+    }
+    const preferred = candidates.find(a => a.address.startsWith('192.168.') || a.address.startsWith('10.') || a.address.startsWith('172.'));
+    const chosen = preferred || candidates[0] || null;
+    if (chosen) {
+      ip = chosen.address;
+      if (chosen.mac && chosen.mac !== '00:00:00:00:00:00') mac = chosen.mac.toLowerCase();
+    }
+    if (!mac) {
+      for (const list of Object.values(ifaces)) {
+        for (const iface of list || []) {
+          if (iface && !iface.internal && iface.mac && iface.mac !== '00:00:00:00:00:00') {
+            mac = iface.mac.toLowerCase();
+            break;
+          }
+        }
+        if (mac) break;
+      }
+    }
+  } catch (_) {}
+  netIdCache = { ip, mac };
+  netIdAt = now;
+  return netIdCache;
+}
 
 let cacheDir = process.platform === 'win32' ? path.join(__dirname, '..', '.cache') : '/tmp/islamic-tv-cache';
 if (process.platform !== 'win32') {
@@ -22,6 +118,56 @@ if (process.platform !== 'win32') {
     cacheDir = '/tmp/islamic-tv-cache';
   }
 }
+const storageDir = process.platform !== 'win32' && fs.existsSync('/var/lib/islamic-tv') ? '/var/lib/islamic-tv' : cacheDir;
+
+function readStored(name, fallback) {
+  try { return JSON.parse(fs.readFileSync(path.join(storageDir, name), 'utf8')); }
+  catch (err) { if (err.code === 'ENOENT') return fallback; throw err; }
+}
+
+const pendingPersistMap = new Map();
+let persistSeq = 0;
+function persist(name, value) {
+  const prev = pendingPersistMap.get(name) || Promise.resolve();
+  const job = prev.then(async () => {
+    const file = path.join(storageDir, name);
+    const tmp = file + '.' + process.pid + '.' + (++persistSeq) + '.tmp';
+    try {
+      await fsp.writeFile(tmp, value, { mode: 0o600 });
+      await fsp.rename(tmp, file);
+    } catch (err) {
+      await fsp.unlink(tmp).catch(() => {});
+      throw err;
+    }
+  });
+  const settled = job.catch(err => {
+    console.warn('[persist] failed ' + name + ':', err && err.message);
+  });
+  pendingPersistMap.set(name, settled);
+  settled.then(() => {
+    if (pendingPersistMap.get(name) === settled) pendingPersistMap.delete(name);
+  });
+  return job;
+}
+async function drainPersists(timeoutMs) {
+  const ms = Number.isFinite(timeoutMs) && timeoutMs > 0 ? timeoutMs : 3000;
+  const deadline = Date.now() + ms;
+  while (pendingPersistMap.size > 0) {
+    const remaining = deadline - Date.now();
+    if (remaining <= 0) break;
+    const pendingNow = Array.from(pendingPersistMap.values());
+    let timer = null;
+    await Promise.race([
+      Promise.allSettled(pendingNow),
+      new Promise(resolve => {
+        timer = setTimeout(resolve, remaining);
+        if (timer.unref) timer.unref();
+      })
+    ]);
+    if (timer) clearTimeout(timer);
+  }
+}
+
 function getFreeDiskMB(dir) {
   if (process.platform === 'win32') return 2048;
   try {
@@ -36,24 +182,53 @@ function getFreeDiskMB(dir) {
 const initialFreeMB = getFreeDiskMB(cacheDir);
 let cachedFreeMB = initialFreeMB;
 let cachedFreeAt = Date.now();
+let freeDiskPending = null;
+function refreshFreeDiskMB(dir) {
+  if (freeDiskPending) return freeDiskPending;
+  if (process.platform === 'win32') {
+    cachedFreeMB = 2048;
+    cachedFreeAt = Date.now();
+    return Promise.resolve(2048);
+  }
+  freeDiskPending = (async () => {
+    if (typeof fsp.statfs === 'function') {
+      try {
+        const stat = await fsp.statfs(dir);
+        const mb = Math.floor((stat.bavail * stat.bsize) / 1048576);
+        if (Number.isFinite(mb) && mb >= 0) {
+          cachedFreeMB = mb;
+          cachedFreeAt = Date.now();
+          return cachedFreeMB;
+        }
+      } catch (_) {}
+    }
+    return new Promise(resolve => {
+      execFile('/bin/df', ['-k', dir], { encoding: 'utf8', timeout: 2000 }, (err, out) => {
+        if (!err && out) {
+          const lines = out.trim().split('\n');
+          const parts = (lines[lines.length - 1] || '').trim().split(/\s+/);
+          const availKb = Number(parts[3]);
+          if (Number.isFinite(availKb) && availKb > 0) {
+            cachedFreeMB = Math.floor(availKb / 1024);
+            cachedFreeAt = Date.now();
+          }
+        }
+        resolve(cachedFreeMB);
+      });
+    });
+  })();
+  freeDiskPending.then(
+    () => { freeDiskPending = null; },
+    () => { freeDiskPending = null; }
+  );
+  return freeDiskPending;
+}
 function getFreeDiskMBAsync(dir) {
   const now = Date.now();
   if (now - cachedFreeAt < 60000) return Promise.resolve(cachedFreeMB);
   if (process.platform === 'win32') { cachedFreeMB = 2048; cachedFreeAt = now; return Promise.resolve(2048); }
-  return new Promise(resolve => {
-    execFile('/bin/df', ['-k', dir], { encoding: 'utf8', timeout: 2000 }, (err, out) => {
-      if (!err && out) {
-        const lines = out.trim().split('\n');
-        const parts = (lines[lines.length - 1] || '').trim().split(/\s+/);
-        const availKb = Number(parts[3]);
-        if (Number.isFinite(availKb) && availKb > 0) {
-          cachedFreeMB = Math.floor(availKb / 1024);
-          cachedFreeAt = Date.now();
-        }
-      }
-      resolve(cachedFreeMB);
-    });
-  });
+  refreshFreeDiskMB(dir).catch(() => {});
+  return Promise.resolve(cachedFreeMB);
 }
 // Existing cache bytes are already excluded from free space at startup.
 const budget = 220 * 1000 * 1000;
@@ -61,6 +236,7 @@ const FREE_RESERVE = 110 * 1024 * 1024;
 const OFFLINE_PREFIX = 'itv-offline-';
 const MEM_BUDGET = 6 * 1024 * 1024;
 const PRUNE_INTERVAL_MS = 30000;
+const COLD_FAIL_BACKOFF_MS = 60000;
 const BLOCKED_AUDIO_RE = /(?:al?afasy|afas[iy]|mishar[iy]|مشاري|العفاسي)/i;
 const week = 7 * 24 * 60 * 60 * 1000;
 const yearMs = 365 * 24 * 60 * 60 * 1000;
@@ -68,10 +244,15 @@ const upstream = 'https://newapi.hefzmoyaser.net';
 const luna = '/usr/bin/luna-send';
 const hasLuna = fs.existsSync(luna);
 
+let cachedBacklight = null;
+let cachedBacklightAt = 0;
+let backlightRefreshPending = null;
+
 const httpAgent = new http.Agent({ keepAlive: true, maxSockets: 12, keepAliveMsecs: 15000 });
 const httpsAgent = new https.Agent({ keepAlive: true, maxSockets: 12, keepAliveMsecs: 15000 });
 
 const pending = new Map();
+const coldFailUntil = new Map();
 const memCache = new Map();
 let memBytes = 0;
 
@@ -80,6 +261,66 @@ let diskBytes = 0;
 let lastPruneAt = 0;
 let pruneRunning = null;
 let writeSeq = 0;
+
+let offlineMushafCachedPages = 0;
+const offlineTafsirAyahCounts = new Int16Array(115);
+const offlineTafsirCompleted = new Set();
+
+function recomputeOfflineCountersFromDisk() {
+  let mPages = 0;
+  for (let p = 1; p <= 604; p++) {
+    if (diskFileSizes.has(OFFLINE_PREFIX + 'image-' + p) && diskFileSizes.has(OFFLINE_PREFIX + 'page-v2-' + p)) mPages++;
+  }
+  offlineMushafCachedPages = mPages;
+  offlineTafsirAyahCounts.fill(0);
+  offlineTafsirCompleted.clear();
+  const tafsirPrefix = OFFLINE_PREFIX + 'tafsir-';
+  for (const name of diskFileSizes.keys()) {
+    if (!name.startsWith(tafsirPrefix)) continue;
+    const rest = name.slice(tafsirPrefix.length);
+    const dash = rest.indexOf('-');
+    if (dash <= 0) continue;
+    const s = Number(rest.slice(0, dash));
+    const a = Number(rest.slice(dash + 1));
+    const surah = Number.isInteger(s) && s >= 1 && s <= 114 ? data.getSurahByNumber(s) : null;
+    if (surah && Number.isInteger(a) && a >= 1 && a <= surah.ayahs) {
+      offlineTafsirAyahCounts[s]++;
+    }
+  }
+  for (let s = 1; s <= 114; s++) {
+    const surah = data.getSurahByNumber(s);
+    if (surah && offlineTafsirAyahCounts[s] >= surah.ayahs) offlineTafsirCompleted.add(s);
+  }
+}
+
+function onOfflineFileRecorded(name) {
+  const imgPrefix = OFFLINE_PREFIX + 'image-';
+  const pagePrefix = OFFLINE_PREFIX + 'page-v2-';
+  const tafsirPrefix = OFFLINE_PREFIX + 'tafsir-';
+  if (name.startsWith(imgPrefix)) {
+    const p = Number(name.slice(imgPrefix.length));
+    if (Number.isInteger(p) && p >= 1 && p <= 604 && diskFileSizes.has(pagePrefix + p)) {
+      offlineMushafCachedPages++;
+    }
+  } else if (name.startsWith(pagePrefix)) {
+    const p = Number(name.slice(pagePrefix.length));
+    if (Number.isInteger(p) && p >= 1 && p <= 604 && diskFileSizes.has(imgPrefix + p)) {
+      offlineMushafCachedPages++;
+    }
+  } else if (name.startsWith(tafsirPrefix)) {
+    const rest = name.slice(tafsirPrefix.length);
+    const dash = rest.indexOf('-');
+    if (dash > 0) {
+      const s = Number(rest.slice(0, dash));
+      const a = Number(rest.slice(dash + 1));
+      const surah = Number.isInteger(s) && s >= 1 && s <= 114 ? data.getSurahByNumber(s) : null;
+      if (surah && Number.isInteger(a) && a >= 1 && a <= surah.ayahs) {
+        offlineTafsirAyahCounts[s]++;
+        if (offlineTafsirAyahCounts[s] >= surah.ayahs) offlineTafsirCompleted.add(s);
+      }
+    }
+  }
+}
 
 fs.mkdirSync(cacheDir, { recursive: true });
 
@@ -113,17 +354,30 @@ async function prune(bytesNeeded) {
   pruneRunning = (async () => {
     try {
       const names = await fsp.readdir(cacheDir);
-      const files = [];
+      const eligible = [];
       for (const name of names) {
         if (!name.startsWith('itv-') || name.endsWith('.part')) continue;
-        const file = path.join(cacheDir, name);
-        try {
-          const stat = await fsp.lstat(file);
-          if (stat.isFile()) {
-            files.push({ name, file, size: stat.size, age: stat.mtimeMs });
-          }
-        } catch (_) { /* File disappeared concurrently. */ }
+        eligible.push(name);
       }
+      const files = [];
+      let cursor = 0;
+      const concurrency = Math.min(16, eligible.length);
+      const workers = [];
+      for (let w = 0; w < concurrency; w++) {
+        workers.push((async () => {
+          while (cursor < eligible.length) {
+            const name = eligible[cursor++];
+            const file = path.join(cacheDir, name);
+            try {
+              const stat = await fsp.lstat(file);
+              if (stat.isFile()) {
+                files.push({ name, file, size: stat.size, age: stat.mtimeMs });
+              }
+            } catch (_) { /* File disappeared concurrently. */ }
+          }
+        })());
+      }
+      await Promise.all(workers);
       files.sort((a, b) => a.age - b.age);
       diskFileSizes.clear();
       let used = 0;
@@ -143,8 +397,13 @@ async function prune(bytesNeeded) {
           projected -= item.size;
         } catch (_) {}
       }
+      const wasInitialPrune = !lastPruneAt;
       diskBytes = used;
+      recomputeOfflineCountersFromDisk();
       lastPruneAt = Date.now();
+      if (wasInitialPrune && typeof TvMedia !== 'undefined' && TvMedia && TvMedia.emitEvent) {
+        TvMedia.emitEvent({ type: 'offline-ready', ts: Date.now() });
+      }
     } catch (err) {
       console.warn('Cache prune:', err.message);
     } finally {
@@ -157,6 +416,18 @@ async function prune(bytesNeeded) {
 // Network requests run in parallel. One writer holds the disk reservation from
 // the budget check through rename, so workers cannot spend the same free bytes.
 let diskQueue = prune(0);
+async function waitForInitialPrune(timeoutMs) {
+  if (lastPruneAt) return;
+  let timer = null;
+  await Promise.race([
+    diskQueue,
+    new Promise(resolve => {
+      timer = setTimeout(resolve, timeoutMs || 1500);
+      if (timer.unref) timer.unref();
+    })
+  ]);
+  if (timer) clearTimeout(timer);
+}
 async function freeBytes() {
   if (typeof fsp.statfs === 'function') {
     const stat = await fsp.statfs(cacheDir);
@@ -201,8 +472,10 @@ function writeCacheFile(key, buf, offline) {
       }
       cachedFreeMB = Math.floor(remaining / 1048576);
       cachedFreeAt = Date.now();
+      const wasPresent = diskFileSizes.has(name);
       diskBytes = projected();
       diskFileSizes.set(name, buf.length);
+      if (offline && !wasPresent) onOfflineFileRecorded(name);
       if (offline && diskFileSizes.has(casual)) {
         try {
           await fsp.unlink(path.join(cacheDir, casual));
@@ -221,16 +494,31 @@ function writeCacheFile(key, buf, offline) {
 
 function refresh(key, ttl, loader, binary, fallback, noMem) {
   if (pending.has(key)) return pending.get(key);
+  if (fallback === undefined) {
+    const until = coldFailUntil.get(key);
+    if (until) {
+      if (Date.now() < until) return Promise.reject(new Error('Upstream backoff active'));
+      coldFailUntil.delete(key);
+    }
+  }
   const work = (async () => {
     let value;
     try {
       value = await loader();
+      coldFailUntil.delete(key);
     } catch (err) {
       if (fallback !== undefined) {
         const cur = memCache.get(key);
         if (cur && cur.value === fallback) cur.nextRetry = Date.now() + 30000;
         return fallback;
       }
+      const now = Date.now();
+      if (coldFailUntil.size > 500) {
+        for (const [k, exp] of coldFailUntil) {
+          if (exp <= now) coldFailUntil.delete(k);
+        }
+      }
+      coldFailUntil.set(key, now + COLD_FAIL_BACKOFF_MS);
       throw err;
     }
     const buf = binary ? value : Buffer.from(JSON.stringify(value));
@@ -251,11 +539,12 @@ function refresh(key, ttl, loader, binary, fallback, noMem) {
 // 2-tier cache: 6 MB RAM LRU in front of async disk cache, with Stale-While-Revalidate (SWR).
 async function cached(key, ttl, loader, binary, noMem, offline) {
   const pinned = OFFLINE_PREFIX + key;
-  if (!lastPruneAt) await diskQueue;
-  const isPinned = diskFileSizes.has(pinned);
-  const file = path.join(cacheDir, isPinned ? pinned : 'itv-' + key);
+  const casual = 'itv-' + key;
   if (offline) {
+    if (!lastPruneAt) await diskQueue;
+    const isPinned = diskFileSizes.has(pinned);
     if (isPinned) return;
+    const file = path.join(cacheDir, casual);
     // Promote an existing cached copy, but never treat a RAM hit as a completed write.
     let value;
     try {
@@ -267,6 +556,7 @@ async function cached(key, ttl, loader, binary, noMem, offline) {
     await writeCacheFile(key, binary ? value : Buffer.from(JSON.stringify(value)), true);
     return;
   }
+  let isPinned = lastPruneAt ? diskFileSizes.has(pinned) : false;
   const now = Date.now();
 
   // 1. RAM hit (<1ms, zero disk I/O, zero JSON.parse)
@@ -283,9 +573,24 @@ async function cached(key, ttl, loader, binary, noMem, offline) {
   // 2. Deduplicate concurrent cold fetches
   if (pending.has(key)) return pending.get(key);
 
-  // 3. Non-blocking disk lookup
+  // 3. Non-blocking disk lookup (never waits for cold-boot prune(0))
   try {
-    const stat = await fsp.stat(file);
+    let file;
+    let stat;
+    if (lastPruneAt) {
+      file = path.join(cacheDir, isPinned ? pinned : casual);
+      stat = await fsp.stat(file);
+    } else {
+      const pinnedPath = path.join(cacheDir, pinned);
+      try {
+        stat = await fsp.stat(pinnedPath);
+        file = pinnedPath;
+        isPinned = true;
+      } catch (_) {
+        file = path.join(cacheDir, casual);
+        stat = await fsp.stat(file);
+      }
+    }
     const raw = await fsp.readFile(file);
     const stale = binary ? raw : JSON.parse(raw.toString());
     if (!noMem) memSet(key, stale, raw.length, stat.mtimeMs, ttl);
@@ -408,11 +713,19 @@ function channelVideos(sheikh) {
     if (!feed.includes('<feed ')) throw new Error('Invalid YouTube feed');
     return (feed.match(/<entry>[\s\S]*?<\/entry>/g) || []).map(entry => {
       const id = tag(entry, 'yt:videoId');
+      const published = tag(entry, 'published');
       return { id, title:tag(entry,'title'), channelId:sheikh.channelId, sheikhName:sheikh.name,
-        category:sheikh.specialty, published:tag(entry,'published'),
+        category:sheikh.specialty, published, publishedMs: Date.parse(published) || 0,
         thumbnail:'https://i.ytimg.com/vi/' + id + '/hqdefault.jpg', url:'https://www.youtube.com/watch?v=' + id };
     }).filter(v => /^[A-Za-z0-9_-]{11}$/.test(v.id) && v.title);
   });
+}
+const feedMemo = new Map();
+function videoPublishedMs(v) {
+  if (typeof v.publishedMs === 'number') return v.publishedMs;
+  const ms = Date.parse(v.published) || 0;
+  v.publishedMs = ms;
+  return ms;
 }
 async function feed(params) {
   const id = params.get('channelId');
@@ -431,12 +744,29 @@ async function feed(params) {
   };
   await Promise.all([runWorker(), runWorker(), runWorker()]);
   if (lists.every(list => !list)) throw new Error('YouTube feeds unavailable');
+  let maxChannelAt = 0;
+  let okMask = '';
+  const chIds = [];
+  for (let i = 0; i < channels.length; i++) {
+    chIds.push(channels[i].channelId);
+    if (lists[i]) {
+      okMask += '1';
+      const entry = memCache.get('feed-' + channels[i].channelId);
+      if (entry && entry.at > maxChannelAt) maxChannelAt = entry.at;
+    } else {
+      okMask += '0';
+    }
+  }
+  const effLimit = Math.min(165, limit);
+  const memoKey = chIds.join(',') + '|' + (id || '') + '|' + effLimit + '|' + maxChannelAt + '|' + okMask;
+  const memoHit = feedMemo.get(memoKey);
+  if (memoHit) return memoHit;
   let videos;
   if (id) {
-    videos = [].concat.apply([], lists.filter(Boolean)).sort((a,b) => Date.parse(b.published) - Date.parse(a.published));
+    videos = [].concat.apply([], lists.filter(Boolean)).sort((a,b) => videoPublishedMs(b) - videoPublishedMs(a));
   } else {
     // Round-robin newest videos across all favorite Sheikhs so high-frequency channels do not drown out others
-    const sorted = lists.filter(l => Array.isArray(l) && l.length).map(l => l.slice().sort((a,b) => Date.parse(b.published) - Date.parse(a.published)));
+    const sorted = lists.filter(l => Array.isArray(l) && l.length).map(l => l.slice().sort((a,b) => videoPublishedMs(b) - videoPublishedMs(a)));
     videos = [];
     const seen = new Set();
     let idx = 0, added = true;
@@ -452,7 +782,10 @@ async function feed(params) {
       idx++;
     }
   }
-  return {ok:true, videos:videos.slice(0, Math.min(165, limit))};
+  const result = { ok: true, videos: videos.slice(0, effLimit) };
+  if (feedMemo.size >= 24) feedMemo.delete(feedMemo.keys().next().value);
+  feedMemo.set(memoKey, result);
+  return result;
 }
 function polygons(coords) {
   const shape = typeof coords === 'string' ? JSON.parse(coords) : coords;
@@ -716,6 +1049,85 @@ const FgApp = (() => {
     if (proc) { try { proc.kill('SIGTERM'); } catch (_) {} }
   }
   return { start, get, shutdown };
+})();
+
+// Shared persistent audio volume subscription (eliminates luna-send forks on /api/remote/state & volume ticks).
+const VOL_URI = 'luna://com.webos.audio/getVolume';
+const VolSub = (() => {
+  const VERIFY_MS = 60000;
+  let proc = null, current = null, freshMs = 0, restartTimer = null, stopped = false, backoffMs = 5000;
+  function extract(msg) {
+    if (!msg || msg.returnValue === false) return null;
+    const src = (Number.isFinite(msg.volume) && typeof msg.muteStatus === 'boolean')
+      ? msg
+      : (msg.volumeStatus && Number.isFinite(msg.volumeStatus.volume) && typeof msg.volumeStatus.muteStatus === 'boolean' ? msg.volumeStatus : null);
+    if (!src) return null;
+    return { volume: src.volume, muteStatus: src.muteStatus };
+  }
+  function start() {
+    if (!hasLuna || proc || stopped) return;
+    const child = spawn(luna, ['-i', VOL_URI, JSON.stringify({ subscribe: true })],
+      { stdio: ['ignore', 'pipe', 'ignore'] });
+    proc = child;
+    const parse = createJsonStreamParser(msg => {
+      if (proc !== child) return;
+      const v = extract(msg);
+      if (!v) return;
+      const prev = current;
+      const changed = !prev || prev.volume !== v.volume || prev.muteStatus !== v.muteStatus;
+      current = v;
+      freshMs = Date.now();
+      backoffMs = 5000;
+      if (changed && typeof TvMedia !== 'undefined' && TvMedia && TvMedia.emitEvent) {
+        TvMedia.emitEvent({ type: 'volume', volume: v.volume, muted: v.muteStatus, ts: Date.now() });
+      }
+    });
+    if (child.stdout) child.stdout.on('data', parse);
+    const gone = () => {
+      if (proc !== child) return;
+      proc = null;
+      if (stopped || restartTimer) return;
+      const wait = backoffMs;
+      backoffMs = Math.min(60000, backoffMs * 2);
+      restartTimer = setTimeout(() => { restartTimer = null; start(); }, wait);
+      if (restartTimer.unref) restartTimer.unref();
+    };
+    child.on('error', gone);
+    child.on('exit', gone);
+  }
+  function getCached() {
+    if (proc && current && Date.now() - freshMs < VERIFY_MS) {
+      return { volume: current.volume, muteStatus: current.muteStatus };
+    }
+    return null;
+  }
+  function getLastKnown() {
+    return current ? { volume: current.volume, muteStatus: current.muteStatus } : null;
+  }
+  function updateOptimistic(patch) {
+    if (!current) current = { volume: 25, muteStatus: false };
+    if (Number.isFinite(patch.volume)) current.volume = patch.volume;
+    if (typeof patch.muteStatus === 'boolean') current.muteStatus = patch.muteStatus;
+    freshMs = Date.now();
+  }
+  function recordFresh(v) {
+    const prev = current;
+    const changed = !!prev && (prev.volume !== v.volume || prev.muteStatus !== v.muteStatus);
+    current = { volume: v.volume, muteStatus: v.muteStatus };
+    freshMs = Date.now();
+    if (changed && typeof TvMedia !== 'undefined' && TvMedia && TvMedia.emitEvent) {
+      TvMedia.emitEvent({ type: 'volume', volume: v.volume, muted: v.muteStatus, ts: Date.now() });
+    }
+  }
+  function invalidate() {
+    freshMs = 0;
+  }
+  function shutdown() {
+    stopped = true;
+    if (restartTimer) { clearTimeout(restartTimer); restartTimer = null; }
+    if (proc) { try { proc.kill('SIGTERM'); } catch (_) {} proc = null; }
+  }
+  return { start, extract, getCached, getLastKnown, updateOptimistic, recordFresh, invalidate, shutdown };
 })();
 
 // Native TV PCM audio controller using PulseAudio (pcm_output -> ALSA hw:0,6 -> TV speaker).
@@ -1353,14 +1765,16 @@ const ScreenSaverVeto = (() => {
   async function applyOff() {
     if (!hasLuna) return;
     try {
-      if (!fs.existsSync(origPath)) {
+      let hasOrig = false;
+      try { await fsp.stat(origPath); hasOrig = true; } catch (_) {}
+      if (!hasOrig) {
         const cur = await lunaCall('luna://com.webos.settingsservice/getSystemSettings', {
           category: 'general',
           keys: ['screenSaverEnabled']
         }).catch(() => null);
         const prev = cur && cur.settings && cur.settings.screenSaverEnabled ? String(cur.settings.screenSaverEnabled) : 'on';
         try {
-          fs.writeFileSync(origPath, JSON.stringify({ screenSaverEnabled: prev, savedAt: Date.now() }), { mode: 0o600 });
+          await fsp.writeFile(origPath, JSON.stringify({ screenSaverEnabled: prev, savedAt: Date.now() }), { mode: 0o600 });
         } catch (_) {}
       }
       const res = await lunaCall('luna://com.webos.settingsservice/setSystemSettings', {
@@ -1389,7 +1803,7 @@ const ScreenSaverVeto = (() => {
     if (!hasLuna) return;
     let prev = 'on';
     try {
-      const saved = JSON.parse(fs.readFileSync(origPath, 'utf8'));
+      const saved = JSON.parse(await fsp.readFile(origPath, 'utf8'));
       if (saved && saved.screenSaverEnabled) prev = String(saved.screenSaverEnabled);
     } catch (_) {}
     await lunaCall('luna://com.webos.settingsservice/setSystemSettings', {
@@ -1432,7 +1846,7 @@ const DisplayCtrl = (() => {
   }
 
   async function readBacklight() {
-    if (!hasLuna) return { value: 80, dimension: null, simulated: true };
+    if (!hasLuna) return { value: cachedBacklight != null ? cachedBacklight : 80, dimension: null, simulated: true };
     const r = await lunaCall('luna://com.webos.service.settings/getSystemSettings', {
       category: 'picture',
       keys: ['backlight']
@@ -1440,6 +1854,8 @@ const DisplayCtrl = (() => {
     const raw = r && r.settings && r.settings.backlight;
     const val = typeof raw === 'number' || (typeof raw === 'string' && raw.trim()) ? Number(raw) : NaN;
     if (!r || r.returnValue === false || !validBacklight(val)) throw new Error('Unable to read backlight');
+    cachedBacklight = Math.max(0, Math.min(100, Math.round(val)));
+    cachedBacklightAt = Date.now();
     return {
       value: val,
       dimension: (r && r.dimension) || null
@@ -1447,13 +1863,18 @@ const DisplayCtrl = (() => {
   }
 
   async function writeBacklight(val, dimension) {
-    if (!hasLuna) return { ok: true, simulated: true };
+    const num = Math.max(0, Math.min(100, Math.round(Number(val))));
+    if (!hasLuna) {
+      if (Number.isFinite(num)) { cachedBacklight = num; cachedBacklightAt = Date.now(); }
+      return { ok: true, simulated: true };
+    }
     const payload = Object.assign(
       { category: 'picture', settings: { backlight: String(val) } },
       dimension ? { dimension } : {}
     );
     const result = await lunaCall('luna://com.webos.service.settings/setSystemSettings', payload);
     if (!result || result.returnValue !== true) throw new Error('TV rejected backlight change');
+    if (Number.isFinite(num)) { cachedBacklight = num; cachedBacklightAt = Date.now(); }
     return result;
   }
 
@@ -1463,7 +1884,7 @@ const DisplayCtrl = (() => {
 
   async function saveJournalIfNeeded(info) {
     if (!info || !validBacklight(info.value)) throw new Error('Invalid original backlight');
-    if (fs.existsSync(journalPath)) return false;
+    try { await fsp.stat(journalPath); return false; } catch (_) {}
     const payload = JSON.stringify({
       value: info.value,
       dimension: info.dimension || null,
@@ -1482,8 +1903,14 @@ const DisplayCtrl = (() => {
   }
 
   async function restoreFromJournal() {
-    if (!fs.existsSync(journalPath)) return false;
-    const j = JSON.parse(await fsp.readFile(journalPath, 'utf8'));
+    let raw;
+    try {
+      raw = await fsp.readFile(journalPath, 'utf8');
+    } catch (err) {
+      if (err && err.code === 'ENOENT') return false;
+      throw err;
+    }
+    const j = JSON.parse(raw);
     if (!j || !validBacklight(j.value)) throw new Error('Invalid backlight journal');
     await writeBacklight(j.value, j.dimension || null);
     await fsp.unlink(journalPath);
@@ -1505,7 +1932,9 @@ const DisplayCtrl = (() => {
     state.powerState = result.state;
     if (result.state === 'Screen Off' && state.step !== 2) commitStep(2, state.surface);
     if (result.state === 'Active' && state.step === 2) {
-      if (fs.existsSync(journalPath)) commitStep(1, state.surface);
+      let hasJournal = false;
+      try { await fsp.stat(journalPath); hasJournal = true; } catch (_) {}
+      if (hasJournal) commitStep(1, state.surface);
       else commitStep(0, 'home');
     }
   }
@@ -1690,7 +2119,6 @@ const PowerSaverCtrl = (() => {
     stayAfterMin: 30
   };
   const VALID_IDLE_ACTIONS = new Set(['off', 'screen_off', 'standby']);
-  const storageDir = fs.existsSync('/var/lib/islamic-tv') ? '/var/lib/islamic-tv' : cacheDir;
   const configPath = path.join(storageDir, 'power-config.json');
   const prayersPath = path.join(storageDir, 'prayers-schedule.json');
 
@@ -1706,6 +2134,13 @@ const PowerSaverCtrl = (() => {
   let bootWakeTimer = null;
   let autoWakeDimTimer = null;
   let timerQueue = Promise.resolve();
+  let powerConfigQueue = Promise.resolve();
+
+  function enqueueConfigOp(fn) {
+    const p = powerConfigQueue.then(fn, fn);
+    powerConfigQueue = p.catch(() => {});
+    return p;
+  }
 
   function pad2(n) {
     return String(n).padStart(2, '0');
@@ -1976,18 +2411,20 @@ const PowerSaverCtrl = (() => {
     return Object.assign({ ok: true, config, nextWake: nextWake ? Object.assign({}, nextWake) : null }, config);
   }
 
-  async function updateConfig(body) {
-    const patch = sanitizeConfigPatch(body, true);
-    const hadWake = !!cfg.prayerWake;
-    const next = Object.assign({}, cfg, patch);
-    persist('power-config.json', JSON.stringify(next));
-    cfg = next;
-    await armNextPrayerWake({ forceDisarm: hadWake && !cfg.prayerWake });
-    const dm = DisplayCtrl.getStatus();
-    if (dm.step === 1 && dm.surface === 'home') {
-      await DisplayCtrl.applyNightBacklight();
-    }
-    return getConfig();
+  function updateConfig(body) {
+    return enqueueConfigOp(async () => {
+      const patch = sanitizeConfigPatch(body, true);
+      const hadWake = !!cfg.prayerWake;
+      const next = Object.assign({}, cfg, patch);
+      await persist('power-config.json', JSON.stringify(next));
+      cfg = next;
+      await armNextPrayerWake({ forceDisarm: hadWake && !cfg.prayerWake });
+      const dm = DisplayCtrl.getStatus();
+      if (dm.step === 1 && dm.surface === 'home') {
+        await DisplayCtrl.applyNightBacklight();
+      }
+      return getConfig();
+    });
   }
 
   let scheduleKey = '';
@@ -2007,14 +2444,14 @@ const PowerSaverCtrl = (() => {
         }
       }
       const clean = sanitizePrayers(list, true);
-      persist('prayers-schedule.json', JSON.stringify({ updatedAt: now, prayers: clean }));
+      persist('prayers-schedule.json', JSON.stringify({ updatedAt: now, prayers: clean })).catch(() => {});
       prayers = clean;
       scheduleKey = key;
     } catch (err) {
       console.warn('[power] prayer calculation failed:', err.message);
       if (!fallback || (prayers.length === 35 && prayers[34].timeMs > now)) return;
       prayers = fallback;
-      persist('prayers-schedule.json', JSON.stringify({ updatedAt: now, prayers }));
+      persist('prayers-schedule.json', JSON.stringify({ updatedAt: now, prayers })).catch(() => {});
     }
     armNextPrayerWake().catch(err => console.warn('[power] prayer wake:', err.message));
   }
@@ -2170,7 +2607,6 @@ const SleepCtrl = (() => {
 
 // User Customization Store & Phone/PC Web Studio (/customize).
 const CustomCtrl = (() => {
-  const storageDir = fs.existsSync('/var/lib/islamic-tv') ? '/var/lib/islamic-tv' : cacheDir;
   const customPath = path.join(storageDir, 'user-custom.json');
   const pinPath = path.join(storageDir, 'studio-pin.txt');
   const avatarsDir = path.join(storageDir, 'avatars');
@@ -2182,12 +2618,27 @@ const CustomCtrl = (() => {
     hiddenRadios: [],
     customRadios: []
   };
+  const TV_CHANNELS_TTL_MS = 10 * 60000;
   let store = Object.assign({}, EMPTY);
+  let customRev = 0;
   let tvChannels = [];
-  let writeCounter = 0;
-  let studioPin = String(require('crypto').randomInt ? require('crypto').randomInt(1000, 10000) : 1000 + require('crypto').randomBytes(2).readUInt16BE(0) % 9000);
+  let tvChannelsAt = 0;
+  let tvChannelsEmptyAt = 0;
+  let tvChannelsRev = 0;
+  let tvChannelsPending = null;
+  let tvChannelsNormNames = [];
+  let tvChannelsByNum = new Map();
+  let matchMemoKey = '';
+  let matchMemo = null;
+  const avatarSet = new Set();
+  let studioPin = String(crypto.randomInt ? crypto.randomInt(1000, 10000) : 1000 + crypto.randomBytes(2).readUInt16BE(0) % 9000);
 
   try { fs.mkdirSync(avatarsDir, { recursive: true }); } catch (_) {}
+  try {
+    for (const fn of fs.readdirSync(avatarsDir)) {
+      if (fn.endsWith('.img')) avatarSet.add(fn.slice(0, -4));
+    }
+  } catch (_) {}
   try {
     if (fs.existsSync(pinPath)) {
       const savedPin = fs.readFileSync(pinPath, 'utf8').trim();
@@ -2270,7 +2721,7 @@ const CustomCtrl = (() => {
         const title = cleanStr(s.title, 180) || specialty;
         const accentColor = /^#[0-9a-fA-F]{6}$/.test(String(s.accentColor || '')) ? s.accentColor : '#436f71';
         const initials = cleanStr(s.initials, 6) || name.slice(0, 2);
-        const hasAvatar = !!s.hasAvatar && fs.existsSync(path.join(avatarsDir, channelId + '.img'));
+        const hasAvatar = !!s.hasAvatar && avatarSet.has(channelId);
         customSheikhs.push({ id, name, specialty, title, channelId, accentColor, initials, hasAvatar, custom: true });
       }
     }
@@ -2341,37 +2792,23 @@ const CustomCtrl = (() => {
       console.warn('[custom] load failed:', err.message);
       store = Object.assign({}, EMPTY);
     }
+    customRev++;
   }
 
   async function save(next) {
     const clean = sanitizeCustom(next);
-    const tmp = customPath + '.' + process.pid + '.' + (++writeCounter) + '.tmp';
-    try {
-      await fsp.writeFile(tmp, JSON.stringify(clean, null, 2), { mode: 0o600 });
-      await fsp.rename(tmp, customPath);
-      store = clean;
-      TvMedia.emitEvent({ type: 'custom-updated', ts: Date.now() });
-      return store;
-    } catch (err) {
-      await fsp.unlink(tmp).catch(() => {});
-      throw err;
-    }
+    await persist('user-custom.json', JSON.stringify(clean, null, 2));
+    store = clean;
+    customRev++;
+    matchMemoKey = '';
+    matchMemo = null;
+    TvMedia.emitEvent({ type: 'custom-updated', ts: Date.now() });
+    return store;
   }
 
   function getLanIp(req) {
-    const ifaces = os.networkInterfaces();
-    const candidates = [];
-    for (const list of Object.values(ifaces)) {
-      if (!Array.isArray(list)) continue;
-      for (const addr of list) {
-        if (addr && addr.family === 'IPv4' && !addr.internal && addr.address) {
-          candidates.push(addr.address);
-        }
-      }
-    }
-    const preferred = candidates.find(ip => ip.startsWith('192.168.') || ip.startsWith('10.') || ip.startsWith('172.'));
-    if (preferred) return preferred;
-    if (candidates.length) return candidates[0];
+    const { ip } = getNetIdentity();
+    if (ip) return ip;
     const hostHdr = req && req.headers && req.headers.host ? String(req.headers.host).split(':')[0] : '';
     return hostHdr || '127.0.0.1';
   }
@@ -2386,46 +2823,103 @@ const CustomCtrl = (() => {
     return baseList.concat(extras);
   }
 
-  let tvChannelsAt = 0;
-  async function fetchLiveTvChannels(force) {
-    if (!hasLuna) return tvChannels;
-    const now = Date.now();
-    if (!force && tvChannels.length && now - tvChannelsAt < 10 * 60000) return tvChannels;
-    try {
-      const r = await lunaCall('luna://com.webos.service.apiadapter/tv/getChannelList', {});
-      const raw = r && Array.isArray(r.channelList) ? r.channelList : [];
-      if (raw.length) {
-        const out = [];
-        const seen = new Set();
-        for (const ch of raw) {
-          if (!ch || ch.skipped) continue;
-          const typeStr = String(ch.channelType || '').toLowerCase();
-          if (typeStr.includes('radio') || ch.radio) continue;
-          const name = cleanStr(ch.channelName || ch.name || '', 100);
-          const number = ch.channelNumber != null ? String(ch.channelNumber).trim() : (ch.majorNumber != null ? String(ch.majorNumber) : '');
-          const id = cleanStr(ch.channelId || '', 120);
-          if (!name && !number) continue;
-          const key = (number + '|' + name.toLowerCase());
-          if (seen.has(key)) continue;
-          seen.add(key);
-          out.push({ number, name, id });
-          if (out.length >= 2000) break;
-        }
-        if (out.length) { tvChannels = out; tvChannelsAt = now; }
-      }
-    } catch (_) {}
-    return tvChannels;
-  }
   function normChStr(s) {
     return String(s || '').toLowerCase()
       .replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي')
       .replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
   }
+
+  function commitTvChannels(out, ts, sourceRev) {
+    if (sourceRev !== undefined && sourceRev < tvChannelsRev) {
+      return false;
+    }
+    tvChannelsRev++;
+    tvChannels = out;
+    tvChannelsAt = ts || Date.now();
+    tvChannelsNormNames = new Array(out.length);
+    tvChannelsByNum = new Map();
+    for (let i = 0; i < out.length; i++) {
+      const ch = out[i];
+      tvChannelsNormNames[i] = normChStr(ch.name);
+      const num = String(ch.number || '').trim();
+      if (num && !tvChannelsByNum.has(num)) tvChannelsByNum.set(num, ch);
+    }
+    matchMemoKey = '';
+    matchMemo = null;
+    return true;
+  }
+
+  function doFetchLiveTvChannels() {
+    if (tvChannelsPending) return tvChannelsPending;
+    const startRev = tvChannelsRev;
+    tvChannelsPending = (async () => {
+      try {
+        const r = await lunaCall('luna://com.webos.service.apiadapter/tv/getChannelList', {});
+        const raw = r && Array.isArray(r.channelList) ? r.channelList : [];
+        if (raw.length) {
+          const out = [];
+          const seen = new Set();
+          for (const ch of raw) {
+            if (!ch || ch.skipped) continue;
+            const typeStr = String(ch.channelType || '').toLowerCase();
+            if (typeStr.includes('radio') || ch.radio) continue;
+            const name = cleanStr(ch.channelName || ch.name || '', 100);
+            const number = ch.channelNumber != null ? String(ch.channelNumber).trim() : (ch.majorNumber != null ? String(ch.majorNumber) : '');
+            const id = cleanStr(ch.channelId || '', 120);
+            if (!name && !number) continue;
+            const key = (number + '|' + name.toLowerCase());
+            if (seen.has(key)) continue;
+            seen.add(key);
+            out.push({ number, name, id });
+            if (out.length >= 2000) break;
+          }
+          if (out.length) {
+            commitTvChannels(out, Date.now(), startRev);
+            tvChannelsEmptyAt = 0;
+          } else {
+            tvChannelsEmptyAt = Date.now();
+          }
+        } else {
+          tvChannelsEmptyAt = Date.now();
+        }
+      } catch (_) {
+        tvChannelsEmptyAt = Date.now();
+      }
+      return tvChannels;
+    })();
+    tvChannelsPending.then(
+      () => { tvChannelsPending = null; },
+      () => { tvChannelsPending = null; }
+    );
+    return tvChannelsPending;
+  }
+
+  async function fetchLiveTvChannels(force, opts) {
+    if (!hasLuna) return tvChannels;
+    const now = Date.now();
+    const requireFresh = !!(opts && opts.requireFresh);
+    if (force) return doFetchLiveTvChannels();
+    if (tvChannels.length) {
+      if (now - tvChannelsAt >= TV_CHANNELS_TTL_MS) {
+        if (requireFresh) return doFetchLiveTvChannels();
+        doFetchLiveTvChannels().catch(() => {});
+      }
+      return tvChannels;
+    }
+    if (!requireFresh && tvChannelsEmptyAt && (now - tvChannelsEmptyAt) < 60000) {
+      return tvChannels;
+    }
+    return doFetchLiveTvChannels();
+  }
+
   function matchTvChannel(list, keywords, channelNumber) {
     if (!Array.isArray(list) || !list.length) return null;
+    const useIndex = list === tvChannels && tvChannelsNormNames.length === list.length;
     if (channelNumber) {
       const want = String(channelNumber).trim();
-      const exact = list.find(c => String(c.number || '').trim() === want);
+      const exact = useIndex
+        ? tvChannelsByNum.get(want)
+        : list.find(c => String(c.number || '').trim() === want);
       if (exact) return exact;
     }
     const kws = Array.isArray(keywords) ? keywords : [];
@@ -2434,7 +2928,7 @@ const CustomCtrl = (() => {
       if (!term) continue;
       let partial = null;
       for (let j = 0; j < list.length; j++) {
-        const cn = normChStr(list[j].name);
+        const cn = useIndex ? tvChannelsNormNames[j] : normChStr(list[j].name);
         if (!cn) continue;
         if (cn === term) return list[j];
         if (!partial && cn.indexOf(term) >= 0) partial = list[j];
@@ -2443,38 +2937,52 @@ const CustomCtrl = (() => {
     }
     return null;
   }
-  async function getPayload(req, forceCh) {
-    const lanIp = getLanIp(req);
-    const port = Number(process.env.PORT || 8085);
-    const loopback = isLoopbackReq(req);
-    await fetchLiveTvChannels(!!forceCh);
+
+  const BUILTIN_SHEIKHS = data.SHEIKHS.map(s => ({
+    id: s.id, name: s.name, specialty: s.specialty, channelId: s.channelId,
+    accentColor: s.accentColor, initials: s.initials
+  }));
+  const BUILTIN_RADIOS = data.QURAN_RADIOS.map(r => ({
+    id: r.id, name: r.name, subtitle: r.subtitle
+  }));
+
+  function getMatchedChannelsMemo() {
+    const key = tvChannelsRev + ':' + customRev;
+    if (matchMemo && matchMemoKey === key) return matchMemo;
     const enrichedCustom = Object.assign({}, store, {
       customChannels: (store.customChannels || []).map(c => {
         const m = matchTvChannel(tvChannels, c.satKeywords || [c.name], c.channelNumber);
         return Object.assign({}, c, m ? { matchedNumber: m.number, matchedName: m.name, matchedId: m.id || '' } : {});
       })
     });
+    const builtinChannels = data.ISLAMIC_CHANNELS.map(c => {
+      const m = matchTvChannel(tvChannels, c.satKeywords || [c.name], c.channelNumber);
+      return Object.assign({ id: c.id, name: c.name, subtitle: c.subtitle, satKeywords: c.satKeywords || [] },
+        m ? { matchedNumber: m.number, matchedName: m.name, matchedId: m.id || '' } : {});
+    });
+    matchMemo = { enrichedCustom, builtinChannels };
+    matchMemoKey = key;
+    return matchMemo;
+  }
+
+  async function getPayload(req, forceCh) {
+    const lanIp = getLanIp(req);
+    const port = Number(process.env.PORT || 8085);
+    const loopback = isLoopbackReq(req);
+    await fetchLiveTvChannels(!!forceCh);
+    const memo = getMatchedChannelsMemo();
     return Object.assign({
       ok: true,
       lanIp,
       roomName: RemoteCtrl.getRoomName(),
       customizeUrl: 'http://' + lanIp + ':' + port + '/customize',
       pinRequired: !loopback,
-      custom: enrichedCustom,
+      custom: memo.enrichedCustom,
       tvChannels,
       builtins: {
-        sheikhs: data.SHEIKHS.map(s => ({
-          id: s.id, name: s.name, specialty: s.specialty, channelId: s.channelId,
-          accentColor: s.accentColor, initials: s.initials
-        })),
-        channels: data.ISLAMIC_CHANNELS.map(c => {
-          const m = matchTvChannel(tvChannels, c.satKeywords || [c.name], c.channelNumber);
-          return Object.assign({ id: c.id, name: c.name, subtitle: c.subtitle, satKeywords: c.satKeywords || [] },
-            m ? { matchedNumber: m.number, matchedName: m.name, matchedId: m.id || '' } : {});
-        }),
-        radios: data.QURAN_RADIOS.map(r => ({
-          id: r.id, name: r.name, subtitle: r.subtitle
-        }))
+        sheikhs: BUILTIN_SHEIKHS,
+        channels: memo.builtinChannels,
+        radios: BUILTIN_RADIOS
       }
     }, loopback ? { pin: studioPin } : {});
   }
@@ -2495,8 +3003,7 @@ const CustomCtrl = (() => {
       out.push({ number, name, id });
       if (out.length >= 2000) break;
     }
-    tvChannels = out;
-    tvChannelsAt = Date.now();
+    commitTvChannels(out, Date.now());
     return { ok: true, count: tvChannels.length };
   }
 
@@ -2576,11 +3083,16 @@ const CustomCtrl = (() => {
           const tmp = avFile + '.' + process.pid + '.tmp';
           await fsp.writeFile(tmp, img, { mode: 0o600 });
           await fsp.rename(tmp, avFile);
+          avatarSet.add(channelId);
           hasAvatar = true;
         }
       } catch (_) {}
-    } else if (fs.existsSync(path.join(avatarsDir, channelId + '.img'))) {
-      hasAvatar = true;
+    } else {
+      try {
+        await fsp.stat(path.join(avatarsDir, channelId + '.img'));
+        avatarSet.add(channelId);
+        hasAvatar = true;
+      } catch (_) {}
     }
 
     return { ok: true, channelId, name: name || channelId, hasAvatar };
@@ -2589,21 +3101,111 @@ const CustomCtrl = (() => {
   async function readAvatar(channelId) {
     if (!/^UC[\w-]{20,28}$/.test(channelId)) fail(400, 'Invalid channel ID');
     const avFile = path.join(avatarsDir, channelId + '.img');
-    if (!fs.existsSync(avFile)) fail(404, 'Avatar not found');
-    const bytes = await fsp.readFile(avFile);
+    let bytes;
+    try {
+      bytes = await fsp.readFile(avFile);
+    } catch (err) {
+      if (err && err.code === 'ENOENT') fail(404, 'Avatar not found');
+      throw err;
+    }
+    avatarSet.add(channelId);
     let contentType = 'image/jpeg';
     if (bytes.length >= 12 && bytes.toString('ascii', 0, 4) === 'RIFF' && bytes.toString('ascii', 8, 12) === 'WEBP') contentType = 'image/webp';
     else if (bytes.length >= 4 && bytes[0] === 0x89 && bytes[1] === 0x50) contentType = 'image/png';
-    return { bytes, contentType };
+    return { bytes, contentType, etag: sha1Etag(bytes) };
+  }
+
+  const studioHtmlPath = path.join(__dirname, 'customize.html');
+  const FALLBACK_STUDIO_HTML = Buffer.from('<!DOCTYPE html><html lang="ar" dir="rtl"><meta charset="utf-8"><body>customize.html missing</body></html>');
+  let studioCache = null;
+  let studioRefreshing = null;
+  let studioForcePending = false;
+  let studioWatcher = null;
+  let studioWatchDebounce = null;
+  let studioLastStatMs = 0;
+
+  async function refreshStudioHtml(force) {
+    if (studioRefreshing) {
+      if (force) studioForcePending = true;
+      return studioRefreshing;
+    }
+    studioRefreshing = (async () => {
+      try {
+        const st = await fsp.stat(studioHtmlPath);
+        if (studioCache && !force && studioCache.ino === st.ino && studioCache.mtimeMs === st.mtimeMs && studioCache.size === st.size) {
+          return studioCache;
+        }
+        const raw = await fsp.readFile(studioHtmlPath);
+        const gz = await gzipAsync(raw, 6);
+        const etag = sha1Etag(raw);
+        studioCache = { raw, gz, etag, ino: st.ino, mtimeMs: st.mtimeMs, size: st.size };
+        return studioCache;
+      } catch (_) {
+        if (!studioCache) {
+          const gz = await gzipAsync(FALLBACK_STUDIO_HTML, 6).catch(() => null);
+          studioCache = { raw: FALLBACK_STUDIO_HTML, gz, etag: sha1Etag(FALLBACK_STUDIO_HTML), ino: 0, mtimeMs: 0, size: FALLBACK_STUDIO_HTML.length };
+        }
+        return studioCache;
+      }
+    })();
+    studioRefreshing.then(
+      () => {
+        studioRefreshing = null;
+        if (studioForcePending) {
+          studioForcePending = false;
+          refreshStudioHtml(true).catch(() => {});
+        }
+      },
+      () => {
+        studioRefreshing = null;
+        if (studioForcePending) {
+          studioForcePending = false;
+          refreshStudioHtml(true).catch(() => {});
+        }
+      }
+    );
+    return studioRefreshing;
+  }
+
+  function startStudioWatch() {
+    refreshStudioHtml(true).catch(() => {});
+    try {
+      studioWatcher = fs.watch(__dirname, { persistent: false }, (_evt, filename) => {
+        if (filename && String(filename) !== 'customize.html') return;
+        if (studioWatchDebounce) clearTimeout(studioWatchDebounce);
+        studioWatchDebounce = setTimeout(() => {
+          studioWatchDebounce = null;
+          refreshStudioHtml(true).catch(() => {});
+        }, 80);
+        if (studioWatchDebounce.unref) studioWatchDebounce.unref();
+      });
+      studioWatcher.on('error', () => {});
+    } catch (_) {}
+  }
+
+  async function getStudioHtml() {
+    if (studioCache) {
+      const now = Date.now();
+      if (now - studioLastStatMs > 2000) {
+        studioLastStatMs = now;
+        refreshStudioHtml(false).catch(() => {});
+      }
+      return studioCache;
+    }
+    return refreshStudioHtml(true);
   }
 
   function readStudioHtml() {
-    const p1 = path.join(__dirname, 'customize.html');
-    if (fs.existsSync(p1)) return fs.readFileSync(p1);
-    return Buffer.from('<!DOCTYPE html><html lang="ar" dir="rtl"><meta charset="utf-8"><body>customize.html missing</body></html>');
+    return studioCache ? studioCache.raw : FALLBACK_STUDIO_HTML;
+  }
+
+  function shutdown() {
+    if (studioWatchDebounce) { clearTimeout(studioWatchDebounce); studioWatchDebounce = null; }
+    if (studioWatcher) { try { studioWatcher.close(); } catch (_) {} studioWatcher = null; }
   }
 
   load();
+  startStudioWatch();
 
   return {
     get: () => store,
@@ -2613,12 +3215,15 @@ const CustomCtrl = (() => {
     save,
     setTvChannels,
     fetchLiveTvChannels,
+    matchTvChannel,
     resolveYouTube,
     readAvatar,
+    getStudioHtml,
     readStudioHtml,
     requirePin,
     isLoopbackReq,
-    isPrivateUrl
+    isPrivateUrl,
+    shutdown
   };
 })();
 
@@ -2631,15 +3236,8 @@ const OfflineMushafCtrl = (() => {
   let cachedCount = 0;
 
   function scanCachedPages() {
-    let n = 0;
-    try {
-      const names = lastPruneAt ? diskFileSizes : new Set(fs.readdirSync(cacheDir));
-      for (let p = 1; p <= TOTAL; p++) {
-        if (names.has(OFFLINE_PREFIX + 'image-' + p) && names.has(OFFLINE_PREFIX + 'page-v2-' + p)) n++;
-      }
-    } catch (_) {}
-    cachedCount = n;
-    return n;
+    cachedCount = lastPruneAt ? offlineMushafCachedPages : cachedCount;
+    return cachedCount;
   }
 
   async function ensurePage(p) {
@@ -2661,6 +3259,7 @@ const OfflineMushafCtrl = (() => {
       percent: Math.round((c / TOTAL) * 100),
       running,
       failed,
+      initializing: !lastPruneAt,
       freeMB: cachedFreeMB,
       cacheMB: Math.round(diskBytes / (1024 * 1024))
     };
@@ -2672,29 +3271,35 @@ const OfflineMushafCtrl = (() => {
 
   function startDownload() {
     if (running) return status();
-    const names = new Set();
-    try { fs.readdirSync(cacheDir).forEach(n => names.add(n)); } catch (_) {}
-    const missing = [];
-    for (let p = 1; p <= TOTAL; p++) {
-      if (!names.has(OFFLINE_PREFIX + 'image-' + p) || !names.has(OFFLINE_PREFIX + 'page-v2-' + p)) missing.push(p);
-    }
-    cachedCount = TOTAL - missing.length;
-    failed = 0;
-    if (!missing.length) {
+    if (lastPruneAt && offlineMushafCachedPages >= TOTAL) {
+      cachedCount = TOTAL;
+      failed = 0;
       emitProgress();
       return status();
     }
+    failed = 0;
     running = true;
     cancelReq = false;
     emitProgress();
     (async () => {
+      if (!lastPruneAt) await diskQueue;
+      const missing = [];
+      for (let p = 1; p <= TOTAL; p++) {
+        if (!diskFileSizes.has(OFFLINE_PREFIX + 'image-' + p) || !diskFileSizes.has(OFFLINE_PREFIX + 'page-v2-' + p)) missing.push(p);
+      }
+      cachedCount = TOTAL - missing.length;
+      if (!missing.length) {
+        running = false;
+        emitProgress();
+        return;
+      }
       let idx = 0;
       const worker = async () => {
         while (!cancelReq && idx < missing.length) {
           const p = missing[idx++];
           try {
             await ensurePage(p);
-            cachedCount++;
+            cachedCount = offlineMushafCachedPages;
           } catch (err) {
             if (err.code === 'ENOSPC') cancelReq = true;
             console.warn('[mushaf-offline]', p, err.message);
@@ -2740,13 +3345,24 @@ const AdhanCtrl = (() => {
     return path.join(adhanDir, 'adhan-' + id + '.mp3');
   }
 
+  const cachedIds = new Set();
+  for (const id of Object.keys(CATALOG)) {
+    try { if (fs.existsSync(fileOf(id))) cachedIds.add(id); } catch (_) {}
+  }
+  const lastFiredPath = path.join(storageDir, 'adhan-last-fired.txt');
+  let lastFiredKey = '';
+  try { lastFiredKey = fs.readFileSync(lastFiredPath, 'utf8').trim(); } catch (_) {}
+
   async function ensureAudio(id) {
     const item = Object.prototype.hasOwnProperty.call(CATALOG, id) && CATALOG[id];
     if (!item) fail(404, 'Unknown adhan id');
     const fp = fileOf(id);
     try {
       const stat = await fsp.stat(fp);
-      if (stat.size > 4096) return await fsp.readFile(fp);
+      if (stat.size > 4096) {
+        cachedIds.add(id);
+        return await fsp.readFile(fp);
+      }
     } catch (_) {}
     let lastErr = null;
     for (const u of item.urls) {
@@ -2756,6 +3372,7 @@ const AdhanCtrl = (() => {
           const tmp = fp + '.' + process.pid + '.tmp';
           await fsp.writeFile(tmp, buf, { mode: 0o600 });
           await fsp.rename(tmp, fp);
+          cachedIds.add(id);
           return buf;
         }
       } catch (err) {
@@ -2770,7 +3387,7 @@ const AdhanCtrl = (() => {
       id: it.id,
       nameAr: it.nameAr,
       nameEn: it.nameEn,
-      cached: fs.existsSync(fileOf(it.id))
+      cached: cachedIds.has(it.id)
     }));
     return { ok: true, items };
   }
@@ -2810,14 +3427,14 @@ const AdhanCtrl = (() => {
   function fire(occ) {
     if (active.has(occ.key)) return active.get(occ.key);
     const work = (async () => {
-      const file = path.join(storageDir, 'adhan-last-fired.txt');
-      if (fs.existsSync(file) && fs.readFileSync(file, 'utf8').trim() === occ.key) return { ok: true, alreadyFired: true };
-      const muted = (await getVolume()).muteStatus;
+      if (lastFiredKey === occ.key) return { ok: true, alreadyFired: true };
+      const muted = (await getVolume({ fresh: true })).muteStatus;
       if (muted) return { ok: true, muted: true };
       const buf = await ensureAudio(occ.id);
       const result = await TvMedia.playBuffer(buf, 'adhan-' + occ.prayer, true);
       if (!result.ok || result.simulated) return result;
-      persist('adhan-last-fired.txt', occ.key);
+      lastFiredKey = occ.key;
+      await persist('adhan-last-fired.txt', occ.key);
       TvMedia.emitEvent({ type: 'adhan-fired', prayer: occ.prayer, id: occ.id, at: Date.now() });
       return result;
     })();
@@ -2849,37 +3466,42 @@ const AdhanCtrl = (() => {
 
 // Companion-Side Settings Mirror (survives launcher reinstalls).
 const SettingsMirrorCtrl = (() => {
-  const storageDir = fs.existsSync('/var/lib/islamic-tv') ? '/var/lib/islamic-tv' : cacheDir;
   const settingsPath = path.join(storageDir, 'app-settings.json');
-  let seq = 0;
+  let rawSettings = null;
+  let strippedSettings = null;
+
+  try {
+    const obj = JSON.parse(fs.readFileSync(settingsPath, 'utf8'));
+    if (obj && typeof obj === 'object' && !Array.isArray(obj)) {
+      rawSettings = obj;
+      strippedSettings = stripSecrets(obj);
+    }
+  } catch (_) {
+    rawSettings = null;
+    strippedSettings = null;
+  }
 
   function load() {
-    try {
-      if (fs.existsSync(settingsPath)) {
-        const obj = JSON.parse(fs.readFileSync(settingsPath, 'utf8'));
-        if (obj && typeof obj === 'object' && !Array.isArray(obj)) return { ok: true, settings: obj };
-      }
-    } catch (_) {}
-    return { ok: true, settings: null };
+    return { ok: true, settings: rawSettings };
+  }
+
+  function loadStripped() {
+    return strippedSettings;
   }
 
   async function save(body) {
     if (!body || typeof body !== 'object' || Array.isArray(body)) fail(400, 'Invalid settings object');
     const raw = JSON.stringify(body, null, 2);
     if (raw.length > 32768) fail(413, 'Settings payload too large');
-    const tmp = settingsPath + '.' + process.pid + '.' + (++seq) + '.tmp';
-    try {
-      await fsp.writeFile(tmp, raw, { mode: 0o600 });
-      await fsp.rename(tmp, settingsPath);
-      PowerSaverCtrl.refreshPrayers();
-      return { ok: true };
-    } catch (err) {
-      await fsp.unlink(tmp).catch(() => {});
-      throw err;
-    }
+    await persist('app-settings.json', raw);
+    const parsed = JSON.parse(raw);
+    rawSettings = parsed;
+    strippedSettings = stripSecrets(parsed);
+    PowerSaverCtrl.refreshPrayers();
+    return { ok: true };
   }
 
-  return { load, save };
+  return { load, loadStripped, save };
 })();
 
 function isValidThumb(buf) {
@@ -2984,29 +3606,6 @@ function watchRemoteKeys() {
   } catch (_) {}
 }
 
-const storageDir = process.platform !== 'win32' && fs.existsSync('/var/lib/islamic-tv') ? '/var/lib/islamic-tv' : cacheDir;
-
-function readStored(name, fallback) {
-  try { return JSON.parse(fs.readFileSync(path.join(storageDir, name), 'utf8')); }
-  catch (err) { if (err.code === 'ENOENT') return fallback; throw err; }
-}
-
-function persist(name, value) {
-  const file = path.join(storageDir, name);
-  const tmp = file + '.' + process.pid + '.tmp';
-  try {
-    fs.writeFileSync(tmp, value, { mode: 0o600 });
-    fs.renameSync(tmp, file);
-  } finally {
-    if (fs.existsSync(tmp)) fs.unlinkSync(tmp);
-  }
-}
-
-function stripSecrets(obj) {
-  return JSON.parse(JSON.stringify(obj, (key, value) =>
-    ['safePin', '__proto__', 'constructor', 'prototype'].includes(key) ? undefined : value));
-}
-
 function objectBody(obj) {
   if (!obj || typeof obj !== 'object' || Array.isArray(obj)) fail(400, 'Expected an object');
   return obj;
@@ -3018,49 +3617,93 @@ async function audioCall(method, payload) {
   if (r.returnValue === false) fail(502, 'Audio service rejected ' + method);
   return r;
 }
-async function getVolume() {
+async function getVolume(opts) {
   if (!hasLuna) return Object.assign({}, simulatedVolume);
+  const fresh = !!(opts && opts.fresh);
+  if (!fresh) {
+    const hit = VolSub.getCached();
+    if (hit) return hit;
+  }
   const r = await audioCall('getVolume', {});
-  if (!Number.isFinite(r.volume) || typeof r.muteStatus !== 'boolean') fail(502, 'Unknown volume status');
-  return { volume: r.volume, muteStatus: r.muteStatus };
+  const val = VolSub.extract(r);
+  if (!val) fail(502, 'Unknown volume status');
+  VolSub.recordFresh(val);
+  return val;
 }
 async function setVolume({ delta, level, mute }) {
+  const hasAbsoluteLevel = level !== undefined && delta !== 'mute';
+  if (hasAbsoluteLevel) {
+    if (!Number.isFinite(level)) fail(400, 'Invalid volume');
+    const known = hasLuna ? VolSub.getLastKnown() : simulatedVolume;
+    const current = {
+      volume: Math.max(0, Math.min(100, Math.round(level))),
+      muteStatus: mute !== undefined ? !!mute : (known ? known.muteStatus : false)
+    };
+    const changed = !known || known.volume !== current.volume || known.muteStatus !== current.muteStatus;
+    if (hasLuna) {
+      VolSub.updateOptimistic(mute !== undefined ? current : { volume: current.volume });
+      const calls = [audioCall('setVolume', { volume: current.volume })];
+      if (mute !== undefined) calls.push(audioCall('setMuted', { muted: current.muteStatus }));
+      try {
+        await Promise.all(calls);
+      } catch (err) {
+        VolSub.invalidate();
+        throw err;
+      }
+    } else {
+      simulatedVolume = current;
+    }
+    if (changed) {
+      TvMedia.emitEvent({ type: 'volume', volume: current.volume, muted: current.muteStatus, ts: Date.now() });
+    }
+    return Object.assign({ ok: true, level: current.volume, muted: current.muteStatus }, current);
+  }
   const current = await getVolume();
+  const prevVol = current.volume;
+  const prevMute = current.muteStatus;
   if (delta === 'mute') {
     mute = !current.muteStatus;
     delta = undefined;
   }
+  const calls = [];
+  let volChanged = false;
+  let muteChanged = false;
   if (level !== undefined || delta !== undefined) {
     if (!Number.isFinite(level === undefined ? delta : level)) fail(400, 'Invalid volume');
     current.volume = Math.max(0, Math.min(100, Math.round(level === undefined ? current.volume + delta : level)));
-    if (hasLuna) await audioCall('setVolume', { volume: current.volume });
+    volChanged = true;
+    if (hasLuna) calls.push(audioCall('setVolume', { volume: current.volume }));
   }
   if (mute !== undefined) {
     current.muteStatus = !!mute;
-    if (hasLuna) await audioCall('setMuted', { muted: current.muteStatus });
+    muteChanged = true;
+    if (hasLuna) calls.push(audioCall('setMuted', { muted: current.muteStatus }));
   }
-  if (!hasLuna) simulatedVolume = current;
+  if (hasLuna) {
+    if (volChanged || muteChanged) VolSub.updateOptimistic(current);
+    if (calls.length) {
+      try {
+        await Promise.all(calls);
+      } catch (err) {
+        VolSub.invalidate();
+        throw err;
+      }
+    }
+  } else {
+    simulatedVolume = current;
+  }
+  if (current.volume !== prevVol || current.muteStatus !== prevMute) {
+    TvMedia.emitEvent({ type: 'volume', volume: current.volume, muted: current.muteStatus, ts: Date.now() });
+  }
   return Object.assign({ ok: true, level: current.volume, muted: current.muteStatus }, current);
 }
 
 const OfflineTafsirCtrl = (() => {
   let running = false;
   let cancelled = false;
-  let completed = null;
-  function scan() {
-    const names = new Set(fs.readdirSync(cacheDir));
-    const chapters = new Set();
-    for (let s = 1; s <= 114; s++) {
-      const count = data.getSurahByNumber(s).ayahs;
-      let a = 1;
-      while (a <= count && names.has(OFFLINE_PREFIX + 'tafsir-' + s + '-' + a)) a++;
-      if (a > count) chapters.add(s);
-    }
-    return chapters;
-  }
   function status() {
-    if (!completed) completed = scan();
-    return { ok: true, cachedSurahs: completed.size, totalSurahs: 114, running, percent: Math.round(completed.size * 100 / 114) };
+    const count = lastPruneAt ? offlineTafsirCompleted.size : 0;
+    return { ok: true, cachedSurahs: count, totalSurahs: 114, running, initializing: !lastPruneAt, percent: Math.round(count * 100 / 114) };
   }
   function emit() { TvMedia.emitEvent(Object.assign({ type: 'offline-tafsir' }, status())); }
   async function chapter(s) {
@@ -3080,29 +3723,38 @@ const OfflineTafsirCtrl = (() => {
       const value = { ok: true, surah: s, ayah: a, text: rows.get(a), source: 'التفسير الميسر' };
       await writeCacheFile(key, Buffer.from(JSON.stringify(value)), true);
     }
-    completed.add(s);
+    offlineTafsirCompleted.add(s);
   }
   function startDownload() {
     if (running) return status();
-    completed = scan();
-    const missing = Array.from({length:114}, (_,i) => i+1).filter(s => !completed.has(s));
-    if (!missing.length) return status();
+    if (lastPruneAt && offlineTafsirCompleted.size >= 114) return status();
     running = true;
     cancelled = false;
     emit();
-    async function worker() {
-      while (!cancelled && missing.length) {
-        const s = missing.shift();
-        try {
-          await chapter(s);
-        } catch (err) {
-          console.warn('[offline-tafsir]', s, err.message);
-          if (err.code === 'ENOSPC') cancelled = true;
-        }
+    (async () => {
+      if (!lastPruneAt) await diskQueue;
+      const missing = Array.from({ length: 114 }, (_, i) => i + 1).filter(s => !offlineTafsirCompleted.has(s));
+      if (!missing.length) {
+        running = false;
         emit();
+        return;
       }
-    }
-    Promise.all([worker(), worker()]).then(() => { running = false; emit(); });
+      async function worker() {
+        while (!cancelled && missing.length) {
+          const s = missing.shift();
+          try {
+            await chapter(s);
+          } catch (err) {
+            console.warn('[offline-tafsir]', s, err.message);
+            if (err.code === 'ENOSPC') cancelled = true;
+          }
+          emit();
+        }
+      }
+      await Promise.all([worker(), worker()]);
+      running = false;
+      emit();
+    })().catch(() => { running = false; emit(); });
     return status();
   }
   function cancelDownload() { cancelled = true; return status(); }
@@ -3135,30 +3787,26 @@ const RemoteCtrl = (() => {
   const ip = CustomCtrl.localLanIp();
   let fleet = readStored('fleet.json', null);
   if (!fleet) {
-    fleet = { id: require('crypto').randomBytes(16).toString('hex'),
+    fleet = { id: crypto.randomBytes(16).toString('hex'),
       roomName: ip.endsWith('.20') ? 'تلفاز الصالة' : ip.endsWith('.49') ? 'تلفاز غرفة النوم' : 'التلفاز الإسلامي', peers: [] };
-    persist('fleet.json', JSON.stringify(fleet));
+    persist('fleet.json', JSON.stringify(fleet)).catch(() => {});
   }
   let pending = readStored('remote-pending.json', { rev: 0, patch: {} });
+  let fleetQueue = Promise.resolve();
+  let pendingQueue = Promise.resolve();
+  function enqueueFleetOp(fn) {
+    const p = fleetQueue.then(fn, fn);
+    fleetQueue = p.catch(() => {});
+    return p;
+  }
+  function enqueuePendingOp(fn) {
+    const p = pendingQueue.then(fn, fn);
+    pendingQueue = p.catch(() => {});
+    return p;
+  }
   let launcher = { room: null, nowPlaying: null, catalog: {} };
   function localLanMac() {
-    try {
-      const ip = CustomCtrl.localLanIp();
-      const ifs = os.networkInterfaces();
-      for (const list of Object.values(ifs)) {
-        for (const iface of list || []) {
-          if (iface && !iface.internal && iface.family === 'IPv4' && iface.mac && iface.mac !== '00:00:00:00:00:00') {
-            if (!ip || iface.address === ip) return iface.mac.toLowerCase();
-          }
-        }
-      }
-      for (const list of Object.values(ifs)) {
-        for (const iface of list || []) {
-          if (iface && !iface.internal && iface.mac && iface.mac !== '00:00:00:00:00:00') return iface.mac.toLowerCase();
-        }
-      }
-    } catch (_) {}
-    return '';
+    return getNetIdentity().mac || '';
   }
   function normalizeMac(raw) {
     const hex = String(raw || '').replace(/[^0-9a-fA-F]/g, '').toLowerCase();
@@ -3205,35 +3853,37 @@ const RemoteCtrl = (() => {
   }
   function peers() { return { ok: true, self: self(), peers: fleet.peers }; }
   function updatePeers(body) {
-    const next = Object.assign({}, fleet);
-    if ('roomName' in body) {
-      if (typeof body.roomName !== 'string' || !body.roomName.trim()) fail(400, 'Invalid room name');
-      next.roomName = body.roomName.trim().slice(0, 100);
-    }
-    if ('peers' in body) {
-      if (!Array.isArray(body.peers)) fail(400, 'Invalid peers');
-      const byId = new Map(next.peers.map(p => [p.id, p]));
-      for (const p of body.peers) {
-        objectBody(p);
-        if (p.id === fleet.id) continue;
-        const port = p.port === undefined ? 8085 : p.port;
-        const updatedAt = p.updatedAt === undefined ? Date.now() : p.updatedAt;
-        if (typeof p.id !== 'string' || !p.id || p.id.length > 128 || typeof p.name !== 'string' ||
-            !require('net').isIP(p.ip) || !Number.isInteger(port) || port < 1 || port > 65535 ||
-            !Number.isSafeInteger(updatedAt)) fail(400, 'Invalid peer');
-        if (!byId.has(p.id) || byId.get(p.id).updatedAt <= updatedAt) {
-          const prev = byId.get(p.id) || {};
-          const mac = normalizeMac(p.mac || prev.mac || '');
-          byId.set(p.id, Object.assign({ id: p.id, name: p.name.slice(0,100), ip: p.ip, port, updatedAt }, mac ? { mac } : {}));
-        }
+    return enqueueFleetOp(async () => {
+      const next = Object.assign({}, fleet);
+      if ('roomName' in body) {
+        if (typeof body.roomName !== 'string' || !body.roomName.trim()) fail(400, 'Invalid room name');
+        next.roomName = body.roomName.trim().slice(0, 100);
       }
-      next.peers = Array.from(byId.values());
-    }
-    persist('fleet.json', JSON.stringify(next));
-    fleet = next;
-    return peers();
+      if ('peers' in body) {
+        if (!Array.isArray(body.peers)) fail(400, 'Invalid peers');
+        const byId = new Map(next.peers.map(p => [p.id, p]));
+        for (const p of body.peers) {
+          objectBody(p);
+          if (p.id === fleet.id) continue;
+          const port = p.port === undefined ? 8085 : p.port;
+          const updatedAt = p.updatedAt === undefined ? Date.now() : p.updatedAt;
+          if (typeof p.id !== 'string' || !p.id || p.id.length > 128 || typeof p.name !== 'string' ||
+              !net.isIP(p.ip) || !Number.isInteger(port) || port < 1 || port > 65535 ||
+              !Number.isSafeInteger(updatedAt)) fail(400, 'Invalid peer');
+          if (!byId.has(p.id) || byId.get(p.id).updatedAt <= updatedAt) {
+            const prev = byId.get(p.id) || {};
+            const mac = normalizeMac(p.mac || prev.mac || '');
+            byId.set(p.id, Object.assign({ id: p.id, name: p.name.slice(0,100), ip: p.ip, port, updatedAt }, mac ? { mac } : {}));
+          }
+        }
+        next.peers = Array.from(byId.values());
+      }
+      await persist('fleet.json', JSON.stringify(next));
+      fleet = next;
+      return peers();
+    });
   }
-  function settings() { return Object.assign({}, stripSecrets(SettingsMirrorCtrl.load().settings || {}), pending.patch); }
+  function settings() { return Object.assign({}, SettingsMirrorCtrl.loadStripped() || {}, pending.patch); }
   function pendingEvent() {
     return Object.keys(pending.patch).length ? Object.assign({ type: 'settings-updated' }, pending) : null;
   }
@@ -3243,28 +3893,34 @@ const RemoteCtrl = (() => {
     return stripSecrets(patch);
   }
   function enqueue(patch) {
-    const next = { rev: pending.rev + 1, patch: Object.assign({}, pending.patch, patch) };
-    persist('remote-pending.json', JSON.stringify(next));
-    pending = next;
-    PowerSaverCtrl.refreshPrayers();
-    TvMedia.emitEvent(pendingEvent());
-  }
-  function report(body) {
-    if (BLOCKED_AUDIO_RE.test(JSON.stringify(body))) fail(400, 'Unsupported launcher media');
-    if (Number.isSafeInteger(body.ackRev) && body.ackRev >= pending.rev && pendingEvent()) {
-      const next = { rev: pending.rev, patch: {} };
-      persist('remote-pending.json', JSON.stringify(next));
+    return enqueuePendingOp(async () => {
+      const next = { rev: pending.rev + 1, patch: Object.assign({}, pending.patch, patch) };
+      await persist('remote-pending.json', JSON.stringify(next));
       pending = next;
+      PowerSaverCtrl.refreshPrayers();
+      TvMedia.emitEvent(pendingEvent());
+    });
+  }
+  async function report(body) {
+    if (BLOCKED_AUDIO_RE.test(JSON.stringify(body))) fail(400, 'Unsupported launcher media');
+    if (Number.isSafeInteger(body.ackRev)) {
+      await enqueuePendingOp(async () => {
+        if (body.ackRev >= pending.rev && pendingEvent()) {
+          const next = { rev: pending.rev, patch: {} };
+          await persist('remote-pending.json', JSON.stringify(next));
+          pending = next;
+        }
+      });
     }
     for (const k of ['room','nowPlaying','catalog','prayers','mushaf','reading']) if (k in body) launcher[k] = stripSecrets(body[k]);
     TvMedia.emitEvent({ type: 'remote-state', room: launcher.room, nowPlaying: launcher.nowPlaying, prayers: launcher.prayers, mushaf: launcher.mushaf, reading: launcher.reading || null });
     return { ok: true };
   }
   const HIJRI_MONTHS_AR = ['محرم','صفر','ربيع الأول','ربيع الآخر','جمادى الأولى','جمادى الآخرة','رجب','شعبان','رمضان','شوال','ذو القعدة','ذو الحجة'];
-  function computeLocalPrayers() {
+  function computeLocalPrayers(cfgOverride) {
     if (!PrayerLib) return null;
     try {
-      const cfg = settings();
+      const cfg = cfgOverride || settings();
       const { clock, pref } = prayerContext(cfg);
       const cl = clock.city;
       const now = Date.now();
@@ -3301,21 +3957,35 @@ const RemoteCtrl = (() => {
       return { city: cl.ar || cl.en || '', hijri: hijriStr, nextKey, nextName, nextTime: Math.trunc(nextTime), rows };
     } catch (_) { return null; }
   }
-  let cachedBacklight = null, cachedBacklightAt = 0;
+  function refreshBacklightBg() {
+    if (backlightRefreshPending || !hasLuna) return backlightRefreshPending || Promise.resolve(cachedBacklight);
+    backlightRefreshPending = lunaCall('luna://com.webos.settingsservice/getSystemSettings', { category: 'picture', keys: ['backlight'] })
+      .then(r => {
+        const v = Number(r && r.settings && r.settings.backlight);
+        if (Number.isFinite(v)) {
+          cachedBacklight = Math.max(0, Math.min(100, Math.round(v)));
+          cachedBacklightAt = Date.now();
+        }
+        return cachedBacklight;
+      })
+      .catch(() => cachedBacklight)
+      .then(val => { backlightRefreshPending = null; return val; });
+    return backlightRefreshPending;
+  }
   async function getBacklightCached() {
     if (!hasLuna) return cachedBacklight != null ? cachedBacklight : 50;
     const now = Date.now();
-    if (cachedBacklight != null && now - cachedBacklightAt < 15000) return cachedBacklight;
-    try {
-      const r = await lunaCall('luna://com.webos.settingsservice/getSystemSettings', { category: 'picture', keys: ['backlight'] });
-      const v = Number(r && r.settings && r.settings.backlight);
-      if (Number.isFinite(v)) { cachedBacklight = Math.max(0, Math.min(100, Math.round(v))); cachedBacklightAt = now; }
-    } catch (_) {}
+    if (cachedBacklight != null) {
+      if (now - cachedBacklightAt >= 15000) refreshBacklightBg();
+      return cachedBacklight;
+    }
+    await refreshBacklightBg();
     return cachedBacklight != null ? cachedBacklight : 50;
   }
   async function state() {
     const [vol, backlight, diskMb] = await Promise.all([getVolume(), getBacklightCached(), getFreeDiskMBAsync(cacheDir)]);
-    const powerState = DisplayCtrl.getStatus().powerState;
+    const displayStatus = DisplayCtrl.getStatus();
+    const powerState = displayStatus.powerState;
     const aud = TvMedia.status();
     const om = OfflineMushafCtrl.status();
     const ot = OfflineTafsirCtrl.status();
@@ -3326,14 +3996,15 @@ const RemoteCtrl = (() => {
       ? Object.assign({ title: media.url || 'تلاوة', reciter: '' }, launcher.nowPlaying,
         { playing: media.playing, paused: media.paused, live: media.isLive })
       : launcher.nowPlaying;
-    const prayersNow = (TvMedia.launcherCount() && launcher.prayers) || computeLocalPrayers();
+    const currentSettings = settings();
+    const prayersNow = (TvMedia.launcherCount() && launcher.prayers) || computeLocalPrayers(currentSettings);
     return {
       ok: true,
       roomName: fleet.roomName,
       tv: Object.assign(self(), { version: '5.0.0' }),
       audio: aud,
       nowPlaying: np,
-      display: Object.assign({}, DisplayCtrl.getStatus(), { backlight, powerState }),
+      display: Object.assign({}, displayStatus, { backlight, powerState }),
       backlight,
       powerState,
       sleep: SleepCtrl.status(),
@@ -3342,7 +4013,7 @@ const RemoteCtrl = (() => {
       prayers: prayersNow,
       mushaf: launcher.mushaf || null,
       reading: launcher.reading || null,
-      settings: settings(),
+      settings: currentSettings,
       power: PowerSaverCtrl.getConfig(),
       catalog: launcher.catalog,
       health: {
@@ -3364,7 +4035,8 @@ const RemoteCtrl = (() => {
     'RED','GREEN','YELLOW','BLUE','INFO','GUIDE','LIST','CC','ASTERISK','DASH',
     '0','1','2','3','4','5','6','7','8','9'
   ]);
-  const net = require('net');
+  const KEY_FAST_FIELDS = new Set(['action', 'name', 'key', 'payload']);
+  const PTR_FAST_FIELDS = new Set(['action', 'type', 'dx', 'dy', 'payload']);
   let netSockPath = null;
   let pointerSock = null;
   let pointerConnecting = null;
@@ -3442,6 +4114,27 @@ const RemoteCtrl = (() => {
     return { ok: true, type };
   }
   async function action(body) {
+    const act = body && body.action;
+    if (act === 'key') {
+      const src = objectBody(body.payload || body);
+      const safeKeys = Object.keys(src).every(k => KEY_FAST_FIELDS.has(k));
+      const rawName = src.name !== undefined ? src.name : src.key;
+      if (safeKeys && typeof rawName === 'string') {
+        const name = rawName.toUpperCase().trim();
+        if (ALLOWED_KEYS.has(name)) return sendTvKey(name);
+      }
+    } else if (act === 'pointer') {
+      const src = objectBody(body.payload || body);
+      const safeKeys = Object.keys(src).every(k => PTR_FAST_FIELDS.has(k));
+      const rawType = src.type === undefined ? 'move' : src.type;
+      if (safeKeys && (rawType === 'move' || rawType === 'click' || rawType === 'scroll')) {
+        const dxOk = src.dx === undefined || (typeof src.dx === 'number' && Number.isFinite(src.dx));
+        const dyOk = src.dy === undefined || (typeof src.dy === 'number' && Number.isFinite(src.dy));
+        if (dxOk && dyOk) {
+          return sendTvPointer({ type: rawType, dx: src.dx || 0, dy: src.dy || 0 });
+        }
+      }
+    }
     const { action, ...fields } = body;
     const payload = stripSecrets(objectBody(body.payload || fields));
     if (BLOCKED_AUDIO_RE.test(JSON.stringify(payload))) fail(400, 'Unsupported media');
@@ -3480,9 +4173,10 @@ const RemoteCtrl = (() => {
         if (!hasLuna) return { ok: true, simulated: true };
         let chId = String(payload.channelId || '').trim();
         const chNum = String(payload.channelNumber || payload.number || '').trim();
-        if (!chId && chNum) {
-          const list = await CustomCtrl.fetchLiveTvChannels(false);
-          const found = list.find(c => String(c.number || '').trim() === chNum);
+        const chName = String(payload.channelName || payload.name || '').trim();
+        if (!chId && (chNum || chName)) {
+          const list = await CustomCtrl.fetchLiveTvChannels(false, { requireFresh: true });
+          const found = CustomCtrl.matchTvChannel(list, chName ? [chName] : [], chNum);
           if (found && found.id) chId = found.id;
         }
         const args = chId ? { channelId: chId } : (chNum ? { channelNumber: chNum } : null);
@@ -3533,7 +4227,7 @@ const RemoteCtrl = (() => {
   async function update(body) {
     const patch = 'patch' in body ? cleanPatch(body.patch) : {};
     if ('power' in body) await PowerSaverCtrl.updateConfig(objectBody(body.power));
-    if (Object.keys(patch).length) enqueue(patch);
+    if (Object.keys(patch).length) await enqueue(patch);
     return { ok: true, rev: pending.rev, delivered: TvMedia.launcherCount() > 0, power: PowerSaverCtrl.getConfig() };
   }
   function subset(obj, allowed) {
@@ -3566,11 +4260,138 @@ const RemoteCtrl = (() => {
       const done = [].concat(local.doneJuz || [], kh.doneJuz || []).filter(n => Number.isInteger(n) && n >= 1 && n <= 30);
       patch.khatmah = Object.assign({}, local, stripSecrets(kh), { doneJuz: Array.from(new Set(done)).sort((a,b) => a-b) });
     }
-    if (Object.keys(patch).length) enqueue(cleanPatch(patch));
+    if (Object.keys(patch).length) await enqueue(cleanPatch(patch));
     return { ok: true, applied };
   }
-  return { getRoomName: () => fleet.roomName, peers, updatePeers, settings, pendingEvent, report, state, action, update, exportSync, importSync, wake: (b) => sendWakeOnLan(b.mac, b.ip) };
+  function prewarmPointer() {
+    if (hasLuna) getPointerSock().catch(() => {});
+  }
+  function shutdown() {
+    if (pointerSock) {
+      try { pointerSock.destroy(); } catch (_) {}
+      pointerSock = null;
+    }
+  }
+  return { getRoomName: () => fleet.roomName, peers, updatePeers, settings, pendingEvent, report, state, action, update, exportSync, importSync, wake: (b) => sendWakeOnLan(b.mac, b.ip), prewarmPointer, shutdown };
 })();
+
+const mobileAssetCache = new Map();
+const mobileAssetsDir = path.join(__dirname, 'mobile-assets');
+const MOBILE_ASSET_RE = /^[a-zA-Z0-9._-]+\.(?:webp|png|svg)$/;
+let mobileAssetWatcher = null;
+let mobileAssetDebounce = null;
+const mobileAssetDirty = new Set();
+let mobileAssetClearAll = false;
+
+async function loadMobileAsset(fn, force) {
+  const fp = path.join(mobileAssetsDir, fn);
+  let st;
+  try {
+    st = await fsp.stat(fp);
+    if (!st.isFile()) fail(404, 'Asset not found');
+  } catch (err) {
+    mobileAssetCache.delete(fn);
+    if (err && (err.code === 'ENOENT' || err.code === 'ENOTDIR')) fail(404, 'Asset not found');
+    throw err;
+  }
+  const hit = mobileAssetCache.get(fn);
+  if (!force && hit && hit.ino === st.ino && hit.mtimeMs === st.mtimeMs && hit.size === st.size) {
+    hit.checkedAt = Date.now();
+    return hit;
+  }
+  let raw;
+  try {
+    raw = await fsp.readFile(fp);
+  } catch (err) {
+    mobileAssetCache.delete(fn);
+    if (err && err.code === 'ENOENT') fail(404, 'Asset not found');
+    throw err;
+  }
+  const contentType = fn.endsWith('.png') ? 'image/png' : fn.endsWith('.svg') ? 'image/svg+xml' : 'image/webp';
+  const etag = sha1Etag(raw);
+  const gz = fn.endsWith('.svg') ? await gzipAsync(raw, 6).catch(() => null) : null;
+  const entry = { raw, gz, contentType, etag, ino: st.ino, mtimeMs: st.mtimeMs, size: st.size, checkedAt: Date.now() };
+  mobileAssetCache.set(fn, entry);
+  return entry;
+}
+
+async function getMobileAsset(fn) {
+  const hit = mobileAssetCache.get(fn);
+  if (hit) {
+    if (Date.now() - hit.checkedAt <= 2000 && mobileAssetWatcher) return hit;
+    return loadMobileAsset(fn, false);
+  }
+  return loadMobileAsset(fn, true);
+}
+
+async function warmMobileAssets() {
+  try {
+    const names = await fsp.readdir(mobileAssetsDir);
+    await Promise.all(names
+      .filter(fn => MOBILE_ASSET_RE.test(fn))
+      .map(fn => loadMobileAsset(fn, true).catch(() => {})));
+  } catch (_) {}
+}
+
+function startMobileAssetWatch() {
+  if (mobileAssetWatcher) return;
+  try {
+    if (!fs.existsSync(mobileAssetsDir)) return;
+    mobileAssetWatcher = fs.watch(mobileAssetsDir, { persistent: false }, (_evt, filename) => {
+      if (filename) {
+        const fn = String(filename);
+        mobileAssetCache.delete(fn);
+        if (MOBILE_ASSET_RE.test(fn)) mobileAssetDirty.add(fn);
+      } else {
+        mobileAssetCache.clear();
+        mobileAssetClearAll = true;
+      }
+      if (mobileAssetDebounce) clearTimeout(mobileAssetDebounce);
+      mobileAssetDebounce = setTimeout(() => {
+        mobileAssetDebounce = null;
+        if (mobileAssetClearAll) {
+          mobileAssetClearAll = false;
+          mobileAssetDirty.clear();
+          warmMobileAssets().catch(() => {});
+        } else {
+          const list = Array.from(mobileAssetDirty);
+          mobileAssetDirty.clear();
+          for (const fn of list) loadMobileAsset(fn, true).catch(() => {});
+        }
+      }, 80);
+      if (mobileAssetDebounce.unref) mobileAssetDebounce.unref();
+    });
+    mobileAssetWatcher.on('error', () => {
+      try { mobileAssetWatcher.close(); } catch (_) {}
+      mobileAssetWatcher = null;
+    });
+  } catch (_) {
+    mobileAssetWatcher = null;
+  }
+}
+
+function shutdownMobileAssetWatch() {
+  if (mobileAssetDebounce) { clearTimeout(mobileAssetDebounce); mobileAssetDebounce = null; }
+  if (mobileAssetWatcher) { try { mobileAssetWatcher.close(); } catch (_) {} mobileAssetWatcher = null; }
+}
+
+async function sendJson(req, res, payload) {
+  const replacer = CustomCtrl.isLoopbackReq(req) ? undefined : (k, v) => k === 'safePin' ? undefined : v;
+  const jsonStr = JSON.stringify(payload, replacer) || 'null';
+  const buf = Buffer.from(jsonStr, 'utf8');
+  if (buf.length > 1024 && acceptsGzip(req)) {
+    try {
+      const gz = await gzipAsync(buf, 4);
+      res.setHeader('Content-Encoding', 'gzip');
+      res.setHeader('Vary', 'Accept-Encoding');
+      res.setHeader('Content-Length', gz.length);
+      return res.end(gz);
+    } catch (_) {}
+  }
+  res.setHeader('Vary', 'Accept-Encoding');
+  res.setHeader('Content-Length', buf.length);
+  return res.end(buf);
+}
 
 const server = http.createServer(async (req,res) => {
   res.setHeader('Access-Control-Allow-Origin','*');
@@ -3599,7 +4420,7 @@ const server = http.createServer(async (req,res) => {
     if (req.method === 'GET' && route === '/api/audio/events') return TvMedia.handleEvents(req, res, target.searchParams.get('client'));
     if (route === '/api/remote/report' && req.method === 'POST') {
       if (!CustomCtrl.isLoopbackReq(req)) fail(403, 'Loopback only');
-      result = RemoteCtrl.report(objectBody(await readBody(req, 262144)));
+      result = await RemoteCtrl.report(objectBody(await readBody(req, 262144)));
     } else if (route === '/api/fleet/peers' && req.method === 'GET') {
       result = RemoteCtrl.peers();
     } else if (route.startsWith('/api/remote/') || route.startsWith('/api/fleet/')) {
@@ -3612,7 +4433,7 @@ const server = http.createServer(async (req,res) => {
         else fail(404, 'Route not found');
       } else if (req.method === 'POST') {
         const body = objectBody(await readBody(req, route === '/api/fleet/sync' ? 512 * 1024 : 65536));
-        if (route === '/api/fleet/peers') result = RemoteCtrl.updatePeers(body);
+        if (route === '/api/fleet/peers') result = await RemoteCtrl.updatePeers(body);
         else if (route === '/api/fleet/sync') result = await RemoteCtrl.importSync(body);
         else if (route === '/api/fleet/wake') result = await RemoteCtrl.wake(body);
         else if (route === '/api/remote/settings') result = await RemoteCtrl.update(body);
@@ -3623,7 +4444,10 @@ const server = http.createServer(async (req,res) => {
     }
     else if (req.method === 'POST' && route === '/api/offline/tafsir/start') result = OfflineTafsirCtrl.startDownload();
     else if (req.method === 'POST' && route === '/api/offline/tafsir/cancel') result = OfflineTafsirCtrl.cancelDownload();
-    else if (req.method === 'GET' && route === '/api/offline/tafsir/status') result = OfflineTafsirCtrl.status();
+    else if (req.method === 'GET' && route === '/api/offline/tafsir/status') {
+      if (!lastPruneAt) await waitForInitialPrune(1500);
+      result = OfflineTafsirCtrl.status();
+    }
     else if (req.method === 'GET' && route === '/customize/manifest.webmanifest') {
       res.setHeader('Content-Type', 'application/manifest+json');
       result = { name: 'الواجهة الإسلامية · التحكم المنزلي', short_name: 'Islamic TV', display: 'standalone',
@@ -3635,40 +4459,105 @@ const server = http.createServer(async (req,res) => {
     }
     else if (req.method === 'GET' && /^\/customize\/assets\/[a-zA-Z0-9._-]+\.(?:webp|png|svg)$/.test(route)) {
       const fn = path.basename(route);
-      const fp = path.join(__dirname, 'mobile-assets', fn);
-      if (!fs.existsSync(fp)) fail(404, 'Asset not found');
-      const ct = fn.endsWith('.png') ? 'image/png' : fn.endsWith('.svg') ? 'image/svg+xml' : 'image/webp';
-      res.setHeader('Content-Type', ct);
+      const asset = await getMobileAsset(fn);
+      res.setHeader('Content-Type', asset.contentType);
       res.setHeader('Cache-Control', 'public, max-age=86400');
-      return res.end(await fsp.readFile(fp));
+      res.setHeader('ETag', asset.etag);
+      if (asset.gz) res.setHeader('Vary', 'Accept-Encoding');
+      if (etagMatches(req, asset.etag)) {
+        res.statusCode = 304;
+        return res.end();
+      }
+      if (asset.gz && acceptsGzip(req)) {
+        res.setHeader('Content-Encoding', 'gzip');
+        res.setHeader('Content-Length', asset.gz.length);
+        return res.end(asset.gz);
+      }
+      res.setHeader('Content-Length', asset.raw.length);
+      return res.end(asset.raw);
     }
     else if (req.method === 'GET' && route === '/api/mobile/version') {
       const apkPath = path.join(__dirname, 'Islamic-TV-Remote.apk');
-      const hasApk = fs.existsSync(apkPath);
-      result = { ok: true, uiVersion: '5.0.0', apkVersionCode: 5, apkVersionName: '1.4.0', hasApk, apkUrl: hasApk ? '/api/mobile/apk' : null };
+      let hasApk = false;
+      try { await fsp.stat(apkPath); hasApk = true; } catch (_) {}
+      result = { ok: true, uiVersion: '5.0.1', apkVersionCode: 6, apkVersionName: '1.4.1', hasApk, apkUrl: hasApk ? '/api/mobile/apk' : null };
     }
     else if (req.method === 'GET' && route === '/api/mobile/apk') {
       const apkPath = path.join(__dirname, 'Islamic-TV-Remote.apk');
-      if (!fs.existsSync(apkPath)) fail(404, 'APK not deployed yet');
-      const bytes = await fsp.readFile(apkPath);
-      res.setHeader('Content-Type', 'application/vnd.android.package-archive');
-      res.setHeader('Content-Disposition', 'attachment; filename="Islamic-TV-Remote.apk"');
-      res.setHeader('Cache-Control', 'no-cache');
-      return res.end(bytes);
+      let fh = null;
+      let st = null;
+      try {
+        fh = await fsp.open(apkPath, 'r');
+        st = await fh.stat();
+        if (!st || !st.isFile()) {
+          await fh.close().catch(() => {});
+          fh = null;
+          fail(404, 'APK not deployed yet');
+        }
+      } catch (err) {
+        if (fh) { await fh.close().catch(() => {}); fh = null; }
+        if (err && (err.code === 'ENOENT' || err.code === 'ENOTDIR')) fail(404, 'APK not deployed yet');
+        if (err && err.status) throw err;
+        fail(500, 'Failed to read APK');
+      }
+      let stream;
+      try {
+        if (typeof fh.createReadStream === 'function') {
+          stream = fh.createReadStream({ autoClose: true });
+        } else {
+          stream = fs.createReadStream(null, { fd: fh.fd, autoClose: false });
+          const closeFh = () => { if (fh) { const h = fh; fh = null; h.close().catch(() => {}); } };
+          stream.once('close', closeFh);
+          stream.once('error', closeFh);
+        }
+      } catch (_) {
+        if (fh) { await fh.close().catch(() => {}); fh = null; }
+        fail(500, 'Failed to read APK');
+      }
+      res.writeHead(200, {
+        'Content-Type': 'application/vnd.android.package-archive',
+        'Content-Disposition': 'attachment; filename="Islamic-TV-Remote.apk"',
+        'Cache-Control': 'no-cache',
+        'Content-Length': st.size
+      });
+      stream.on('error', () => {
+        if (!res.headersSent) {
+          res.removeHeader('Content-Disposition');
+          res.removeHeader('Content-Length');
+          res.removeHeader('Cache-Control');
+          res.setHeader('Content-Type', 'application/json; charset=utf-8');
+          res.statusCode = 500;
+          res.end(JSON.stringify({ ok: false, error: 'Failed to read APK' }));
+        } else {
+          res.destroy();
+        }
+      });
+      res.on('close', () => {
+        if (!stream.destroyed) stream.destroy();
+      });
+      stream.pipe(res);
+      return;
     }
     else if (req.method === 'GET' && route === '/customize/icon.webp') {
-      const pngIcon = path.join(__dirname, 'mobile-assets', 'app-icon-192.png');
-      const icon = path.join(__dirname, '../app/assets/img/cards/art-makkah.webp');
-      res.setHeader('Cache-Control','public, max-age=86400');
-      if (fs.existsSync(pngIcon)) {
-        res.setHeader('Content-Type','image/png');
-        return res.end(await fsp.readFile(pngIcon));
-      }
-      if (fs.existsSync(icon)) {
-        res.setHeader('Content-Type','image/webp');
-        return res.end(await fsp.readFile(icon));
-      }
-      res.setHeader('Content-Type','image/svg+xml');
+      res.setHeader('Cache-Control', 'public, max-age=86400');
+      try {
+        const asset = await getMobileAsset('app-icon-192.png');
+        res.setHeader('Content-Type', 'image/png');
+        res.setHeader('ETag', asset.etag);
+        if (etagMatches(req, asset.etag)) { res.statusCode = 304; return res.end(); }
+        res.setHeader('Content-Length', asset.raw.length);
+        return res.end(asset.raw);
+      } catch (_) {}
+      try {
+        const iconBytes = await fsp.readFile(path.join(__dirname, '../app/assets/img/cards/art-makkah.webp'));
+        const etag = sha1Etag(iconBytes);
+        res.setHeader('Content-Type', 'image/webp');
+        res.setHeader('ETag', etag);
+        if (etagMatches(req, etag)) { res.statusCode = 304; return res.end(); }
+        res.setHeader('Content-Length', iconBytes.length);
+        return res.end(iconBytes);
+      } catch (_) {}
+      res.setHeader('Content-Type', 'image/svg+xml');
       return res.end('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 270"><rect width="480" height="270" fill="#060D11"/><path fill="#E6C373" d="M165 215v-65q0-28 75-78 75 50 75 78v65z"/></svg>');
     }
     else if (req.method === 'POST' && route === '/api/audio/play') {
@@ -3758,17 +4647,33 @@ const server = http.createServer(async (req,res) => {
     else if (req.method === 'POST' && /^\/api\/screen\/(on|off)$/.test(route)) result = await DisplayCtrl.setStep(route.endsWith('/on') ? 0 : 2);
     else if (req.method !== 'GET') fail(405,'Method not allowed');
     else if (route === '/customize' || route === '/customize/') {
+      const doc = await CustomCtrl.getStudioHtml();
       res.setHeader('Content-Security-Policy', "frame-src 'none'; object-src 'none'");
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
-      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
-      return res.end(CustomCtrl.readStudioHtml());
+      res.setHeader('Cache-Control', 'no-cache');
+      res.setHeader('Vary', 'Accept-Encoding');
+      res.setHeader('ETag', doc.etag);
+      if (etagMatches(req, doc.etag)) {
+        res.statusCode = 304;
+        return res.end();
+      }
+      if (acceptsGzip(req) && doc.gz) {
+        res.setHeader('Content-Encoding', 'gzip');
+        res.setHeader('Content-Length', doc.gz.length);
+        return res.end(doc.gz);
+      }
+      res.setHeader('Content-Length', doc.raw.length);
+      return res.end(doc.raw);
     }
     else if (route === '/api/custom') result = await CustomCtrl.getPayload(req, target.searchParams.get('refreshChannels') === '1');
     else if (route === '/api/settings') {
       if (!CustomCtrl.isLoopbackReq(req)) fail(403, 'Loopback only');
       result = SettingsMirrorCtrl.load();
     }
-    else if (route === '/api/mushaf/offline-status') result = OfflineMushafCtrl.status();
+    else if (route === '/api/mushaf/offline-status') {
+      if (!lastPruneAt) await waitForInitialPrune(1500);
+      result = OfflineMushafCtrl.status();
+    }
     else if (route === '/api/adhan/catalog') result = AdhanCtrl.catalog();
     else if (route === '/api/health') result = {ok:true, tv:hasPcmAudio, audioBackend:hasPcmAudio ? 'pulse-pcm' : 'browser', version:'5.0.0'};
     else if (route === '/api/audio/status') result = TvMedia.status();
@@ -3797,6 +4702,12 @@ const server = http.createServer(async (req,res) => {
         const av = await CustomCtrl.readAvatar(customAv[1]);
         res.setHeader('Content-Type', av.contentType);
         res.setHeader('Cache-Control', 'public, max-age=86400');
+        res.setHeader('ETag', av.etag);
+        if (etagMatches(req, av.etag)) {
+          res.statusCode = 304;
+          return res.end();
+        }
+        res.setHeader('Content-Length', av.bytes.length);
         return res.end(av.bytes);
       } else if (ytThumb) {
         const id = ytThumb[1];
@@ -3811,10 +4722,17 @@ const server = http.createServer(async (req,res) => {
           }
           return img;
         }, true, true);
+        const etag = sha1Etag(bytes);
         const isWebp = bytes.length >= 12 && bytes.toString('ascii', 0, 4) === 'RIFF' && bytes.toString('ascii', 8, 12) === 'WEBP';
         res.setHeader('Content-Type', isWebp ? 'image/webp' : 'image/jpeg');
         res.setHeader('Cache-Control', 'public, max-age=604800');
         res.setHeader('Access-Control-Allow-Origin', '*');
+        res.setHeader('ETag', etag);
+        if (etagMatches(req, etag)) {
+          res.statusCode = 304;
+          return res.end();
+        }
+        res.setHeader('Content-Length', bytes.length);
         return res.end(bytes);
       } else if (t) {
         result = await tafsir(Number(t[1]), Number(t[2]));
@@ -3834,14 +4752,21 @@ const server = http.createServer(async (req,res) => {
             if (img.toString('ascii',0,4) !== 'RIFF' || img.toString('ascii',8,12) !== 'WEBP') throw new Error('Invalid WebP');
             return img;
           }, true, true);
+          const etag = sha1Etag(bytes);
           res.setHeader('Content-Type','image/webp');
-          res.setHeader('Cache-Control','public, max-age=604800');
+          res.setHeader('Cache-Control','public, max-age=31536000, immutable');
+          res.setHeader('ETag', etag);
+          if (etagMatches(req, etag)) {
+            res.statusCode = 304;
+            return res.end();
+          }
+          res.setHeader('Content-Length', bytes.length);
           return res.end(bytes);
         }
       } else fail(404,'Route not found');
     }
     if (cacheControl) res.setHeader('Cache-Control', cacheControl);
-    res.end(JSON.stringify(result, CustomCtrl.isLoopbackReq(req) ? undefined : (k,v) => k === 'safePin' ? undefined : v));
+    return await sendJson(req, res, result);
   } catch (err) {
     res.statusCode = err.status || 502;
     res.end(JSON.stringify({ok:false,error:err.message}));
@@ -3852,11 +4777,18 @@ server.headersTimeout = 125000;
 server.listen(Number(process.env.PORT || 8085), '0.0.0.0', () => {
   console.log('Islamic TV companion on port ' + server.address().port);
   FgApp.start();
+  VolSub.start();
   DisplayCtrl.startWatchers();
   ScreenSaverVeto.enable();
   PowerSaverCtrl.start();
   AdhanCtrl.startScheduler();
   watchRemoteKeys();
+  startMobileAssetWatch();
+  warmMobileAssets().catch(() => {});
+  if (hasLuna) {
+    const ptrWarmTimer = setTimeout(() => { RemoteCtrl.prewarmPointer(); }, 4000);
+    if (ptrWarmTimer.unref) ptrWarmTimer.unref();
+  }
   const warmTimer = setTimeout(() => {
     weather(new URLSearchParams()).catch(() => {});
     feed(new URLSearchParams('limit=36')).catch(() => {});
@@ -3865,7 +4797,7 @@ server.listen(Number(process.env.PORT || 8085), '0.0.0.0', () => {
 });
 
 let shuttingDown = false;
-function gracefulExit() {
+async function gracefulExit() {
   if (shuttingDown) return;
   shuttingDown = true;
   if (remoteWatchTimer) { clearInterval(remoteWatchTimer); remoteWatchTimer = null; }
@@ -3875,9 +4807,14 @@ function gracefulExit() {
   PowerSaverCtrl.shutdown();
   DisplayCtrl.shutdown();
   ScreenSaverVeto.disable();
+  CustomCtrl.shutdown();
+  RemoteCtrl.shutdown();
+  VolSub.shutdown();
   FgApp.shutdown();
   TvMedia.shutdown();
+  shutdownMobileAssetWatch();
   try { server.close(); } catch (_) {}
+  try { await drainPersists(3000); } catch (_) {}
   process.exit(0);
 }
 process.on('SIGTERM', gracefulExit);

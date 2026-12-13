@@ -3,8 +3,8 @@
   let sleepMinutes = 0;
   let sleepEndsAt = 0;
   let sleepRemainingSec = 0;
+  let sleepTimeout = null;
   let sleepInterval = null;
-  let sleepTickCount = 0;
   let sleepEndOfSurah = false;
   let currentReciter = null;
   let currentSurahNum = 0;
@@ -448,11 +448,11 @@
   }
 
   function clearSleepTimer(silent) {
+    if (sleepTimeout) { clearTimeout(sleepTimeout); sleepTimeout = null; }
     if (sleepInterval) { clearInterval(sleepInterval); sleepInterval = null; }
     sleepMinutes = 0;
     sleepEndsAt = 0;
     sleepRemainingSec = 0;
-    sleepTickCount = 0;
     if (!silent) publish({ sleepRemainingSec: 0, sleepEndOfSurah });
   }
 
@@ -498,12 +498,17 @@
       clearSleepTimer(false);
       return getSleepTimer();
     }
+    if (sleepTimeout) { clearTimeout(sleepTimeout); sleepTimeout = null; }
     if (sleepInterval) { clearInterval(sleepInterval); sleepInterval = null; }
     sleepMinutes = mins;
-    sleepEndsAt = Date.now() + mins * 60000;
+    const durationMs = mins * 60000;
+    sleepEndsAt = Date.now() + durationMs;
     sleepRemainingSec = Math.max(0, Math.ceil((sleepEndsAt - Date.now()) / 1000));
-    sleepTickCount = 0;
     publish({ sleepRemainingSec, sleepEndOfSurah: false });
+    sleepTimeout = setTimeout(() => {
+      sleepTimeout = null;
+      triggerSleepEnd();
+    }, durationMs);
     sleepInterval = setInterval(() => {
       const now = Date.now();
       const rem = Math.max(0, Math.ceil((sleepEndsAt - now) / 1000));
@@ -513,11 +518,8 @@
         triggerSleepEnd();
         return;
       }
-      sleepTickCount++;
-      if (sleepTickCount % 15 === 0) {
-        publish({ sleepRemainingSec: rem });
-      }
-    }, 1000);
+      publish({ sleepRemainingSec: rem });
+    }, 15000);
     return getSleepTimer();
   }
 
