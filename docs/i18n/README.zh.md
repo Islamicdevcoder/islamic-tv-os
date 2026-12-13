@@ -1,0 +1,75 @@
+[English](../../README.md) · [العربية](../../README.ar.md) · [Français](./README.fr.md) · [Türkçe](./README.tr.md) · [اردو](./README.ur.md) · [Bahasa Indonesia](./README.id.md) · [বাংলা](./README.bn.md) · [Bahasa Melayu](./README.ms.md) · [Русский](./README.ru.md) · [Deutsch](./README.de.md) · [中文](./README.zh.md) · [Español](./README.es.md) · [فارسی](./README.fa.md) · [हिन्दी](./README.hi.md) · [Kiswahili](./README.sw.md)
+
+# Islamic TV OS
+
+**把 LG webOS 智能电视的主屏幕变成全家阅读《古兰经》、查看礼拜时间和聆听宣礼的地方。用安卓手机就能选择诵读章节，关掉屏幕也能继续听。**
+
+[![Islamic TV OS v5.0.1](https://img.shields.io/badge/Islamic%20TV%20OS-v5.0.1-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
+[![Android APK v1.4.2](https://img.shields.io/badge/Android%20APK-v1.4.2-1E5B48?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
+[![界面语言 15](https://img.shields.io/badge/%E7%95%8C%E9%9D%A2%E8%AF%AD%E8%A8%80-15-264653?style=for-the-badge)](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=zh)
+[![许可证 MIT](https://img.shields.io/badge/%E8%AE%B8%E5%8F%AF%E8%AF%81-MIT-8C641F?style=for-the-badge)](../../LICENSE)
+
+> **[一键体验简体中文版](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=zh)** 在浏览器中直接打开，无需安装，也无需获取 Root 权限。
+
+[下载电视端安装包和安卓 APK v1.4.2](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest) · [AI 安装助手提示词](../../AI_SETUP_PROMPT.md) · [系统架构](../../ARCHITECTURE.md) · [许可与来源](../../LICENSES.md) · [MIT 许可证](../../LICENSE)
+
+## 视频导览（2 分 52 秒，无背景音乐）
+
+https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
+
+[下载 1080p 高清视频（34 MB）](https://github.com/Islamicdevcoder/islamic-tv-os/releases/download/v5.0.0/Islamic-TV-OS-Showcase-Final-Web.mp4) · [查看最新版本](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
+
+## 电视和手机界面一览
+
+| 电视画面 | 更多用法 |
+| :---: | :---: |
+| ![主屏幕上的时钟和阅读卡片](../../docs/gallery/01-home-sanctuary.webp)<br>**主屏幕上的时钟和阅读卡片** | ![对照经注阅读麦地那版《古兰经》](../../docs/gallery/02-mushaf-tafsir.webp)<br>**对照经注阅读麦地那版《古兰经》** |
+| ![全屏阅读与书目选择](../../docs/gallery/03-reading-10books.webp)<br>**全屏阅读与书目选择** | ![清真寺礼拜时间表和赞念计数器](../../docs/gallery/04-masjid-dhikr.webp)<br>**清真寺礼拜时间表和赞念计数器** |
+| ![切换界面主题和语言](../../docs/gallery/05-themes-languages.webp)<br>**切换界面主题和语言** | ![无需红外发射器的安卓遥控器](../../docs/gallery/06-android-remote.webp)<br>**无需红外发射器的安卓遥控器** |
+
+## 选择适合你的使用方式
+
+| 方式 | 所需条件 | 主要用途 |
+| --- | --- | --- |
+| 浏览器体验，免 Root | 配有现代浏览器的智能电视或电脑，品牌不限 | 翻阅《古兰经》、查看礼拜时间，保留电视原有的主屏幕。 |
+| LG webOS 完整版 | 兼容的 LG 电视，已获取 Root 权限并配置 Homebrew Channel、SSH 和 Glasshouse | 替换主屏幕、调节背光，观看 HDMI 信号源时也能听到宣礼。 |
+| 安卓手机遥控 | 安卓 8.0 或更高版本，手机与运行 Companion 服务的电视连接同一家庭网络 | 调节音量、切换 HDMI 输入源，在多台电视之间同步设置和阅读进度。 |
+
+## 主要功能
+
+### 礼拜时间、宣礼与成拜提醒
+
+选择城市和礼拜时间计算方法，也可以从手机同步 GPS 坐标。主屏幕显示公历、伊斯兰历以及距离下一番拜功还有多久。你可以选择宣礼员，并为晨礼等每番拜功单独开关宣礼。宣礼结束后，屏幕会显示祈祷词，还可开启成拜倒计时。主麻日有诵读《山洞章》的提醒，斋月和开斋节等时节也有相应提示。
+
+### 跟读和背诵《古兰经》
+
+麦地那版经本采用哈夫斯传述的读法，左右双页展开，当前诵读的经文会逐节高亮。先反复听一节，再隐藏文字，试着背出来。阅读时可随时切换译文和经注。提前下载全部 604 页经文和《简明经注》（التفسير الميسر）后，离线也能阅读。
+
+### 坐在沙发上也能看清的阅读卡片
+
+按遥控器上的 **OK** 键，经文、圣训或学者讲解就会铺满屏幕。字号随篇幅自动调整，卡片上标明了出处。你可以按书目筛选、收藏或将某张卡片固定在主屏幕上。夜间阅读时，单独调暗卡片即可保留原来的界面主题。
+
+### 用手机挑选讲座、电台和电视频道
+
+在手机上粘贴学者的 YouTube 频道链接或公开的《古兰经》广播流地址，就能添加想听的内容。暂时用不到的条目可以隐藏，之后也能恢复。通过电视内置调谐器接收卫星节目无需联网。晨昏赞念时，还可用环形计数器记录次数。
+
+### 熄屏听诵与家庭共用
+
+在支持的 LG 电视上，可以调低背光或关闭屏幕，让诵读继续播放。睡眠定时器可按分钟计时，也可在本章诵读结束时自动停止。家中长辈可以使用大字简洁模式。家长可以用 PIN 码限制孩子打开特定应用、输入源和频道。
+
+### 用一部手机控制多台电视
+
+手机侧面的音量键可以直接调节电视音量。配置好网络唤醒（Wake-on-LAN）后，还能用手机唤醒待机中的电视。将家里的电视关联起来，即可同步主题、自选内容和通读《古兰经》的进度，换个房间也能接着读。
+
+## 快速上手
+
+1. **先在浏览器里试用。** 打开[简体中文演示版](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=zh)，在礼拜时间设置中选择所在城市。想自行托管网页版，可以用 Python 运行[独立版构建脚本](../../tools/build_standalone.py)，把 `dist/standalone/` 目录中的内容发布为静态网站。
+2. **确认电视是否兼容。** 把[安装提示词](../../AI_SETUP_PROMPT.md)复制给 AI 编程助手，提供电视型号和 webOS 版本，按提示选择安装方式。
+3. **在 LG 电视上安装完整版。** 在已获取 Root 权限的电视上配置 [Homebrew Channel](https://github.com/webosbrew/webos-homebrew-channel)、SSH 和 [Glasshouse](https://github.com/rorygallagher2024/glasshouse)。在装有 Python 3.9 或更高版本和 OpenSSH 的电脑上运行[安装向导](../../tools/setup.py)。输入电视的局域网地址，选择 `preflight` 检查环境。检查通过后，再次运行向导，选择 `install` 并启用 `Custom Home`。
+4. **配对手机。** 下载并安装 [Islamic-TV-Remote.apk](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk)，将手机和电视连接到同一家庭网络，扫描电视屏幕上的二维码。
+
+## 隐私、许可与免责声明
+
+设置、PIN 码、频道对应关系以及电视之间同步的数据都留在家庭局域网内，无需注册云端账号。使用 YouTube、查询天气或收听网络电台时，设备会连接相应的外部服务。
+
+Islamic TV OS 是独立的社区开源项目，与 LG 电子无隶属关系，也未获其官方背书。项目采用 [MIT 许可证](../../LICENSE)，不提供任何担保。获取 Root 权限和替换主屏幕的风险由使用者自行承担。详情请参阅[第三方资源来源及许可](../../LICENSES.md)。

@@ -1,0 +1,94 @@
+[English](../../README.md) · [العربية](../../README.ar.md) · [Français](./README.fr.md) · [Türkçe](./README.tr.md) · [اردو](./README.ur.md) · [Bahasa Indonesia](./README.id.md) · [বাংলা](./README.bn.md) · [Bahasa Melayu](./README.ms.md) · [Русский](./README.ru.md) · [Deutsch](./README.de.md) · [中文](./README.zh.md) · [Español](./README.es.md) · [فارسی](./README.fa.md) · [हिन्दी](./README.hi.md) · [Kiswahili](./README.sw.md)
+
+# Islamic TV OS
+
+Lisez le Coran, suivez les horaires de prière et écoutez les récitations sur votre téléviseur. Sur un modèle LG webOS compatible, Islamic TV OS peut remplacer l’écran d’accueil. Un service local relie alors le téléviseur à la télécommande Android.
+
+[![Démo en ligne ▶](https://img.shields.io/badge/D%C3%A9mo%20en%20ligne-%E2%96%B6-13795B?style=for-the-badge)](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=fr)
+[![Version v5.0.1](https://img.shields.io/badge/Version-v5.0.1-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
+[![Télécharger l’APK Android v1.4.2](https://img.shields.io/badge/T%C3%A9l%C3%A9charger%20l%E2%80%99APK%20Android-v1.4.2-297342?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk)
+![Langues 15](https://img.shields.io/badge/Langues-15-465880?style=for-the-badge)
+![Commande locale 100%](https://img.shields.io/badge/Commande%20locale-100%25-08665B?style=for-the-badge)
+[![Licence MIT](https://img.shields.io/badge/Licence-MIT-775511?style=for-the-badge)](../../LICENSE)
+
+> **[Essayer la démo en un clic](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=fr)**
+>
+> Ouvrez le lien dans un navigateur récent sur une Smart TV, un ordinateur, une tablette ou un téléphone. Aucune installation ni aucun accès root. Sélectionnez la carte de lecture et appuyez sur **OK** pour passer en plein écran.
+
+> **[Configurer le téléviseur de A à Z avec un assistant IA](../../AI_SETUP_PROMPT.md)**
+>
+> Dans le dossier du projet, copiez le texte anglais ou arabe dans votre assistant de programmation et demandez-lui de vous guider en français. Claude Code, Codex ou Cursor vérifie le modèle et la version de webOS, vous guide vers le mode autonome ou l’accès root avec Glasshouse, puis installe et teste le système. Vous pouvez aussi réaffecter les touches, installer YouTube sans publicité, choisir le muezzin et synchroniser vos téléviseurs.
+
+## Visite guidée · 2 min 52 s · Sans musique
+
+https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
+
+[Télécharger la vidéo en 1080p (34 Mo)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/download/v5.0.0/Islamic-TV-OS-Showcase-Final-Web.mp4) · [Dernières versions et fichiers pour le téléviseur](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
+
+## Aperçu de l’interface
+
+| Sur le téléviseur | Lecture et commandes |
+|:---:|:---:|
+| ![Écran d’accueil avec la prochaine prière](../../docs/gallery/01-home-sanctuary.webp)<br>**Consultez le temps restant avant la prière** | ![Mushaf avec le volet du tafsir](../../docs/gallery/02-mushaf-tafsir.webp)<br>**Lisez le verset et son commentaire côte à côte** |
+| ![Bibliothèque et lecture en plein écran](../../docs/gallery/03-reading-10books.webp)<br>**Choisissez parmi 10 ouvrages et recueils** | ![Tableau de la mosquée et compteur de dhikr](../../docs/gallery/04-masjid-dhikr.webp)<br>**Affichez les horaires ou concentrez-vous sur un dhikr** |
+| ![Choix de la langue et du thème](../../docs/gallery/05-themes-languages.webp)<br>**Adaptez l’écran à votre famille** | ![Télécommande Android](../../docs/gallery/06-android-remote.webp)<br>**Pilotez le téléviseur depuis votre téléphone** |
+
+## Comment utiliser Islamic TV OS ?
+
+| Mode | Prérequis | Fonctions disponibles |
+|---|---|---|
+| **Démo en ligne ou mode autonome** | Un navigateur récent sur Smart TV, ordinateur ou tablette, sans root. | Mushaf de 604 pages, texte masqué pour le hifz, tafsir et traductions, 15 langues, 263 villes, 851 cartes tirées de 10 ouvrages, tableau de la mosquée, adhkar et radios coraniques. |
+| **LG webOS avec accès root** | Micrologiciel compatible, Homebrew Channel, SSH et Glasshouse. | Les mêmes fonctions, plus le remplacement de l’accueil, l’adhan sur HDMI, la télévision en direct et YouTube, le réglage du rétroéclairage, l’extinction de la dalle, le satellite sans Internet, la réaffectation des touches et le cache hors ligne. |
+| **Télécommande Android v1.4.2** | Android 8.0 ou ultérieur et service actif sur le téléviseur, sur le même réseau domestique. Infrarouge inutile. | Associez les appareils par code QR, réglez le volume, gérez les contenus, sortez le téléviseur de veille et synchronisez plusieurs écrans. |
+
+## Les fonctions de la version v5.0.1
+
+### Lire depuis le canapé
+
+Appuyez sur **OK** pour agrandir une carte. La taille des caractères s’adapte au texte et les commandes s’effacent. Les [10 ouvrages et recueils](../../app/assets/library/manifest.json) réunissent **851 cartes** avec leurs sources. Filtrez par ouvrage, épinglez une carte à l’accueil ou faites défiler vos favoris toutes les **15 à 120 secondes**. Choisissez le thème courant, le papier chaud ou le mode **Nuit paisible** en plein écran. L’accueil affiche aussi la météo et les commandes audio restent accessibles d’une rubrique à l’autre.
+
+### Suivre les prières
+
+Sélectionnez l’une des **263 villes** et l’une des **13 méthodes de calcul**, ou envoyez votre position GPS depuis Android. L’horloge affiche les dates hégirienne et grégorienne, le compte à rebours, un rappel pour la sourate Al-Kahf le vendredi, les indications du ramadan et les takbirat de l’Aïd. Le tableau de la mosquée occupe tout l’écran.
+
+Sur LG, le service local renouvelle le calendrier de l’adhan sur sept jours, quelle que soit la source affichée. Choisissez le muezzin, les prières concernées, y compris le fajr, le délai avant l’iqama et le réveil de l’écran. Une bannière annonce la prière et l’invocation qui suit l’adhan s’affiche automatiquement (Sahih al-Bukhari, 614).
+
+### Mémoriser le Coran et reprendre sa lecture
+
+Le **Mushaf de Médine** selon la lecture de Hafs présente deux pages en regard et surligne le verset récité. Répétez un verset ou une page, masquez le texte pour le **hifz** et consultez le tafsir ou la traduction en mode nuit. La progression de votre khatma se synchronise entre les téléviseurs. Après vérification de l’espace libre, le service peut conserver les 604 pages et *At-Tafsir al-Muyassar* pour les 6 236 versets.
+
+### Composer sa sélection sur le téléphone
+
+Dans la rubrique **Contenu**, ajoutez la chaîne YouTube d’un enseignant par lien ou identifiant, masquez ou rétablissez les suggestions, écoutez un flux de radio coranique et exportez vos choix en JSON. Recherchez une chaîne du décodeur intégré par nom ou numéro pour la regarder sans Internet. Les six recueils proposent 50 adhkar, dont ceux du coucher, avec un compteur circulaire pour le tasbih.
+
+### Écouter avec l’écran éteint
+
+**Apps** fait défiler le mode normal, le rétroéclairage réduit et l’extinction de la dalle. Le moteur `pulse-pcm` maintient le son. Réglez la minuterie en minutes ou **à la fin de la sourate**. **Alexa** revient à l’accueil ou passe à la rubrique suivante. Laissez `apps` et `alexa` vides dans **Remote Keys** de Glasshouse et affectez les autres touches aux applications, aux chaînes ou à la luminosité.
+
+### Adapter l’interface à toute la famille
+
+L’assistant de démarrage propose **5 thèmes et 15 langues** dans les deux sens d’écriture. Le mode simplifié agrandit le texte pour les personnes âgées. Un **code parental à quatre chiffres** protège les applications, les entrées HDMI et les chaînes.
+
+### Utiliser la télécommande Android
+
+La version **v1.4.2** fonctionne en Wi-Fi, sans infrarouge. Utilisez le pavé tactile, les flèches, les chiffres, le sélecteur HDMI et les boutons de volume du téléphone. Le **Wake-on-LAN** permet le démarrage à froid même si tous les téléviseurs configurés sont en veille. Synchronisez les thèmes, les réglages, les contenus et la khatma. L’interface et les mises à jour OTA de l’APK signé passent par le réseau local.
+
+## Démarrage rapide
+
+1. **Navigateur.** [Essayez la démo](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=fr) ou exécutez [le script Python de création](../../tools/build_standalone.py) et hébergez `dist/standalone/` comme site statique. Seul [l’outil de prévisualisation pour le développement](../../tools/preview.py) nécessite Node.js.
+2. **Téléviseur LG.** Vérifiez le modèle et le micrologiciel avec [l’assistant IA](../../AI_SETUP_PROMPT.md). Sur le téléviseur rooté, activez SSH et les scripts de démarrage root dans [webOS Homebrew Channel](https://github.com/webosbrew/webos-homebrew-channel), puis installez [Glasshouse](https://github.com/rorygallagher2024/glasshouse) sur le port `8080`.
+3. **Ordinateur.** Clonez [le dépôt](https://github.com/Islamicdevcoder/islamic-tv-os) avec Python 3.9 ou ultérieur et OpenSSH. Lancez [l’assistant Python](../../tools/setup.py), saisissez l’adresse locale ou l’alias SSH, choisissez `preflight`, puis relancez-le avec `install` et activez Custom Home. [deploy.py](../../tools/deploy.py) permet d’automatiser le déploiement.
+4. **Téléphone.** [Téléchargez l’APK](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk) et scannez le code QR du téléviseur, ou ouvrez `http://<TV_IP>:8085/customize` dans le navigateur mobile. Pour [compiler votre APK](../../tools/build_android_apk.py), utilisez le JDK 11 ou ultérieur, le SDK Android et la variable privée `ISLAMIC_TV_KS_PASS`.
+
+Si vous avez cloné le projet dans `C:\Projects\islamic-tv-os`, ouvrez l’invite de commandes Windows et lancez l’assistant comme ci-dessous. L’action `install` remplace l’accueil de l’emplacement `own` dans Glasshouse. Pour retrouver l’accueil LG, choisissez `uninstall` dans le même outil.
+
+```bat
+cd /d "C:\Projects\islamic-tv-os"
+python tools/setup.py
+```
+
+## Confidentialité et crédits
+
+Les commandes, les codes, les réglages et la synchronisation restent sur votre réseau, sans compte cloud. La démo hébergée, la météo, les flux et les téléchargements initiaux nécessitent Internet. Ce projet indépendant n’est pas affilié à LG Electronics. Vérifiez la compatibilité avant de modifier le téléviseur. L’accès root et le remplacement de l’accueil sont sous votre responsabilité.
+
+[Architecture](../../ARCHITECTURE.md) · [Sources et remerciements](../../LICENSES.md) · [Licence MIT](../../LICENSE)

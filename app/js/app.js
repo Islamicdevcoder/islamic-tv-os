@@ -5426,13 +5426,28 @@
   }
 
   /* ══════════════════════════════════════════════════════════ boot */
-  function applyPreviewQueryParams(target) {
+  const supportedLang = (code) => I18N && I18N.LANGS && I18N.LANGS.some((l) => l.code === code);
+  let qp, urlLang, isDemo = false;
+  try {
+    qp = new URLSearchParams(location.search || '');
+    const lang = qp.get('lang');
+    if (supportedLang(lang)) urlLang = lang;
+    isDemo = qp.get('demo') === '1' && hasBridge('isTvEnvironment') && !window.TvBridge.isTvEnvironment();
+  } catch (_) {}
+  function applyPreviewQueryParams(target, saved) {
+    if (!qp) return;
     try {
-      const qp = new URLSearchParams(location.search || '');
+      if (urlLang) target.lang = urlLang;
+      else if (isDemo && !(saved && supportedLang(saved.lang))) {
+        const browserLang = (navigator.language || '').slice(0, 2).toLowerCase();
+        target.lang = supportedLang(browserLang) ? browserLang : 'en';
+      }
+      if (isDemo && !(saved && VALID_THEMES.has(saved.theme))) {
+        target.theme = 'damascus-teal';
+        target.cardPalette = 'night';
+      }
       const qt = qp.get('theme');
       if (qt && VALID_THEMES.has(qt)) target.theme = qt;
-      const ql = qp.get('lang');
-      if (ql && I18N && I18N.LANGS && I18N.LANGS.some((l) => l.code === ql)) target.lang = ql;
       const qui = qp.get('ui');
       if (qui === 'simple' || qui === 'advanced') target.uiMode = qui;
       if (qp.get('fs') === 'large') target.largePrint = true;
@@ -5508,6 +5523,7 @@
     });
 
     const maybeOpenFirstRunWizard = () => {
+      if (isDemo) return;
       const hash = (location.hash || '').slice(1);
       const hasHashOverlay = !!(ROOM_ENTER[hash] || ['adhkar', 'night', 'settings', 'books', 'wizard', 'pin', 'masjid', 'khatmah', 'reading'].indexOf(hash) >= 0);
       if (!hasHashOverlay && (!S.wizardDone || S.wizardPending) && topModal() !== $('#wizard-modal') &&
@@ -5522,7 +5538,7 @@
         S.cityId = detectInitialCityId();
         S.wizardPending = true;
       }
-      applyPreviewQueryParams(S);
+      applyPreviewQueryParams(S, effectiveSaved);
       if (!fastBoot) {
         settingsAuthoritative = true;
         try {
@@ -5626,7 +5642,7 @@
           candidate.cityId = detectInitialCityId();
           candidate.wizardPending = true;
         }
-        applyPreviewQueryParams(candidate);
+        applyPreviewQueryParams(candidate, raw);
         const changed = JSON.stringify(candidate) !== JSON.stringify(S);
         const prevCity = S.cityId, prevTheme = S.theme, prevLang = S.lang;
         const prevBooks = activeBookIds().join(','), prevFilter = S.cardFilter || '', prevPalette = S.cardPalette;

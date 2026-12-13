@@ -1,0 +1,55 @@
+name: Bug report
+description: Report a problem with the TV, standalone edition, or Android companion.
+title: "[Bug] "
+body:
+  - type: dropdown
+    id: edition
+    attributes:
+      label: Where did you see the problem?
+      multiple: true
+      options:
+        - Rooted LG webOS TV
+        - Standalone edition on a TV
+        - Standalone browser or live demo
+        - Android companion app
+    validations:
+      required: true
+  - type: input
+    id: tv-model
+    attributes:
+      label: TV model
+      description: For browser issues, include the browser and device instead.
+  - type: input
+    id: webos
+    attributes:
+      label: webOS version
+      description: Include the version shown in TV settings, if applicable.
+  - type: input
+    id: android-version
+    attributes:
+      label: Android app version
+      description: Fill this in if you used the companion app.
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Start with the screen you opened and list the buttons or actions in order.
+      placeholder: |
+        1. Open …
+        2. Select …
+        3. Press …
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect to happen?
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened instead?
+      description: Include any error message or screenshot. Remove PINs and private details first.
+    validations:
+      required: true

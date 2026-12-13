@@ -1,0 +1,37 @@
+name: City or language request
+description: Add or correct a city, suggest a language, or improve a translation.
+title: "[City or language] "
+body:
+  - type: dropdown
+    id: request
+    attributes:
+      label: What would you like to change?
+      options:
+        - Add a city or correct its prayer settings
+        - Add a language
+        - Improve an existing translation
+    validations:
+      required: true
+  - type: input
+    id: name
+    attributes:
+      label: City and country, or language and language code
+      placeholder: "Alexandria, Egypt or Kiswahili (sw)"
+    validations:
+      required: true
+  - type: input
+    id: coordinates
+    attributes:
+      label: City coordinates
+      description: Use the city center in decimal degrees, with latitude first. Avoid sharing your home address.
+      placeholder: "31.2001, 29.9187"
+  - type: textarea
+    id: method
+    attributes:
+      label: Prayer calculation method
+      description: Include the local method, time zone, and a link to an official timetable if available.
+  - type: textarea
+    id: translation
+    attributes:
+      label: Translation details
+      description: For a correction, include the screen, current wording, and suggested wording. For a new language, share sample translations or a link to your translation file.

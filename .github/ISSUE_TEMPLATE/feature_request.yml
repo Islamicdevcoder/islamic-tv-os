@@ -1,0 +1,29 @@
+name: Feature request
+description: Suggest an improvement for the TV, mobile app, or standalone edition.
+title: "[Feature] "
+body:
+  - type: textarea
+    id: use-case
+    attributes:
+      label: Use case
+      description: What are you trying to do, and what makes it difficult today?
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Where would you use this feature?
+      multiple: true
+      options:
+        - TV (rooted webOS)
+        - Mobile (Android companion)
+        - Standalone (TV or browser)
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Feature details
+      description: Describe how you would use it and what you would see on screen.
+    validations:
+      required: true

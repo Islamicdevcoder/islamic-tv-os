@@ -1,0 +1,75 @@
+[English](../../README.md) · [العربية](../../README.ar.md) · [Français](./README.fr.md) · [Türkçe](./README.tr.md) · [اردو](./README.ur.md) · [Bahasa Indonesia](./README.id.md) · [বাংলা](./README.bn.md) · [Bahasa Melayu](./README.ms.md) · [Русский](./README.ru.md) · [Deutsch](./README.de.md) · [中文](./README.zh.md) · [Español](./README.es.md) · [فارسی](./README.fa.md) · [हिन्दी](./README.hi.md) · [Kiswahili](./README.sw.md)
+
+# Islamic TV OS
+
+**El Corán, los horarios de oración y la llamada a la oración (adhan) en la pantalla de inicio de tu televisor LG con webOS. Puedes seguir la recitación en pantalla o apagarla y controlar el audio desde tu móvil Android.**
+
+[![Islamic TV OS v5.0.1](https://img.shields.io/badge/Islamic%20TV%20OS-v5.0.1-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
+[![Android APK v1.4.2](https://img.shields.io/badge/Android%20APK-v1.4.2-1E5B48?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
+[![Idiomas 15](https://img.shields.io/badge/Idiomas-15-264653?style=for-the-badge)](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=es)
+[![Licencia MIT](https://img.shields.io/badge/Licencia-MIT-8C641F?style=for-the-badge)](../../LICENSE)
+
+> **[Probar la demo en español con un clic](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=es)** Se abre en el navegador, sin instalar nada ni obtener acceso root.
+
+[Paquete para TV y APK v1.4.2](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest) · [Guía de configuración con IA](../../AI_SETUP_PROMPT.md) · [Arquitectura](../../ARCHITECTURE.md) · [Licencias y créditos](../../LICENSES.md) · [Licencia MIT](../../LICENSE)
+
+## Recorrido en vídeo de 2 min y 52 s · sin música
+
+https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
+
+[Descargar el vídeo en 1080p (34 MB)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/download/v5.0.0/Islamic-TV-OS-Showcase-Final-Web.mp4) · [Ver la última versión](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
+
+## Así se ve en el televisor y en el móvil
+
+| En el televisor | Otras funciones |
+| :---: | :---: |
+| ![Próxima oración y tarjeta de lectura](../../docs/gallery/01-home-sanctuary.webp)<br>**Próxima oración y tarjeta de lectura** | ![Mushaf de Medina con tafsir](../../docs/gallery/02-mushaf-tafsir.webp)<br>**Mushaf de Medina con tafsir** |
+| ![Lectura a pantalla completa y selección de libros](../../docs/gallery/03-reading-10books.webp)<br>**Lectura a pantalla completa y selección de libros** | ![Panel de la mezquita y contador de dhikr](../../docs/gallery/04-masjid-dhikr.webp)<br>**Panel de la mezquita y contador de dhikr** |
+| ![Selección de tema e idioma](../../docs/gallery/05-themes-languages.webp)<br>**Selección de tema e idioma** | ![Mando para Android sin infrarrojos](../../docs/gallery/06-android-remote.webp)<br>**Mando para Android sin infrarrojos** |
+
+## Cómo usar Islamic TV OS
+
+| Modalidad | Qué necesitas | Qué puedes hacer |
+| --- | --- | --- |
+| Navegador sin root | Cualquier Smart TV u ordenador con un navegador moderno | Leer el Corán y consultar los horarios de oración sin cambiar la pantalla de inicio del televisor. |
+| Versión completa para LG webOS | Televisor compatible con acceso root, Homebrew Channel, SSH y Glasshouse | Sustituir la pantalla de inicio, escuchar el adhan incluso al usar HDMI y ajustar la retroiluminación. |
+| Mando para Android | Android 8.0 o posterior y el servicio Companion en un televisor de la misma red doméstica | Controlar el volumen, cambiar de entrada HDMI y sincronizar varios televisores. |
+
+## Funciones principales
+
+### Horarios de oración, adhan e iqama
+
+Elige tu ciudad y el método de cálculo o envía las coordenadas GPS desde el móvil. El reloj indica cuánto falta para la próxima oración. Puedes elegir al almuédano y activar el adhan por separado para cada oración, incluida la del alba (fajr). Tras la llamada aparece la súplica y, si lo deseas, una cuenta atrás hasta la iqama. Los viernes verás un recordatorio para leer la sura de la Caverna (Al-Kahf). También hay avisos durante el Ramadán.
+
+### Leer y memorizar el Corán
+
+El mushaf de Medina, de 604 páginas y según la transmisión de Hafs, se abre a doble página. Cada aleya se ilumina al escucharla. Repite un pasaje, oculta el texto y recítalo de memoria. Puedes consultar la traducción o el tafsir y descargar las páginas y el comentario Al-Tafsir al-Muyassar para leer sin conexión.
+
+### Lectura cómoda desde el sofá
+
+Pulsa **OK** sobre una tarjeta para ampliar una aleya, un hadiz o una reflexión. El tamaño de la letra se adapta a la extensión del texto. Puedes consultar la fuente, guardar favoritos y fijar una tarjeta en la pantalla de inicio. Por la noche puedes oscurecer solo el fondo de lectura.
+
+### Charlas, emisoras del Corán y dhikr
+
+Desde el móvil puedes añadir los canales de YouTube de los estudiosos que sigues, incorporar emisiones públicas de radio coránica y ocultar lo que no quieras ver. El sintonizador del televisor recibe los canales por satélite sin consumir datos de internet. Un contador circular te ayuda a llevar la cuenta de las repeticiones durante el dhikr de la mañana y de la tarde.
+
+### Escucha nocturna y uso en familia
+
+En los televisores LG compatibles puedes atenuar la luz o apagar la pantalla mientras se sigue oyendo la recitación. Programa el temporizador por minutos o hasta el final de la sura. Hay un modo sencillo con letra grande y un PIN para restringir el acceso a aplicaciones, entradas y canales.
+
+### Un mando para varias habitaciones
+
+Las teclas de volumen del móvil regulan el sonido del televisor. Si configuras Wake-on-LAN, también podrás sacarlo del modo de espera. Vincula los televisores para sincronizar los temas, el contenido que añadas y el punto de lectura del Corán al cambiar de habitación.
+
+## Primeros pasos
+
+1. **Prueba la versión web.** Abre la [demo en español](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=es) y elige tu ciudad en los ajustes de los horarios de oración. Para alojar tu propia copia, ejecuta con Python el [generador de la versión web](../../tools/build_standalone.py) y publica el contenido de `dist/standalone/` como sitio estático.
+2. **Comprueba la compatibilidad.** Copia las [instrucciones de configuración](../../AI_SETUP_PROMPT.md) en tu asistente de programación con IA. Indica el modelo del televisor y la versión de webOS para que te guíe.
+3. **Instala la versión completa en LG.** En el televisor con acceso root, configura [Homebrew Channel](https://github.com/webosbrew/webos-homebrew-channel), SSH y [Glasshouse](https://github.com/rorygallagher2024/glasshouse). En un ordenador con Python 3.9 o posterior y OpenSSH, ejecuta el [asistente de instalación](../../tools/setup.py). Introduce la dirección del televisor en la red local y elige `preflight`. Si la comprobación es satisfactoria, vuelve a ejecutar el asistente, elige `install` y activa `Custom Home`.
+4. **Vincula el móvil.** Instala [Islamic-TV-Remote.apk](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk), conecta el teléfono a la misma red doméstica que el televisor y escanea el código QR de la pantalla.
+
+## Privacidad, licencia y responsabilidad
+
+Los ajustes, los PIN, las asignaciones de canales y los datos que se sincronizan entre televisores permanecen en la red doméstica. No hace falta una cuenta en la nube. YouTube, la información meteorológica y la radio por internet se conectan a servicios externos.
+
+Islamic TV OS es un proyecto independiente de la comunidad, sin vinculación con LG Electronics ni respaldo oficial de la empresa. Se distribuye bajo la [licencia MIT](../../LICENSE), sin garantías. Obtener acceso root y sustituir la pantalla de inicio son decisiones que tomas bajo tu responsabilidad. Consulta las [fuentes y licencias de terceros](../../LICENSES.md).

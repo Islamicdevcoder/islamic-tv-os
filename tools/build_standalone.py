@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Build the Non-Rooted Standalone Edition of Islamic TV OS v5.0.0.
+Build the Non-Rooted Standalone Edition of Islamic TV OS v5.0.1.
 
 Produces `dist/standalone/` containing:
   1. Ready-to-host Static Web / PWA app (works on GitHub Pages, Cloudflare Pages,
@@ -12,15 +12,21 @@ Produces `dist/standalone/` containing:
 Usage:
     python tools/build_standalone.py
 """
+from html import escape
 import json
 import os
 from pathlib import Path
 import shutil
-import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 APP_DIR = os.path.join(ROOT, "app")
 OUT_DIR = os.path.join(ROOT, "dist", "standalone")
+VERSION = "5.0.1"
+TITLE = f"Islamic TV OS v{VERSION}"
+DESCRIPTION = (
+    "15 Global Languages · 263 Global Cities · 10-Book 851-Entry Library · "
+    "Full-Screen Reading Mode"
+)
 
 
 def build():
@@ -30,6 +36,7 @@ def build():
 
     # 1. Copy full web frontend cleanly (HTML, CSS, JS, fonts, WebP artworks)
     shutil.copytree(APP_DIR, OUT_DIR, dirs_exist_ok=True)
+    (Path(OUT_DIR) / ".nojekyll").write_bytes(b"")
 
     # Keep each reading book at its original relative URL, including nested collections.
     library = Path(APP_DIR) / "assets" / "library"
@@ -42,7 +49,7 @@ def build():
     # 2. LG webOS non-rooted appinfo.json (compatible with ares-package & Developer Mode)
     appinfo = {
         "id": "com.islamic.tv.sanctuary",
-        "version": "5.0.0",
+        "version": VERSION,
         "vendor": "Islamic TV OS",
         "type": "web",
         "main": "index.html",
@@ -60,51 +67,52 @@ def build():
         json.dump(appinfo, f, ensure_ascii=False, indent=2)
 
     # 3. Web App / PWA / Android TV Manifest
+    icons = []
+    for size in (192, 512):
+        filename = f"app-icon-{size}.png"
+        src = f"assets/img/{filename}"
+        shutil.copyfile(Path(ROOT) / "server" / "mobile-assets" / filename, Path(OUT_DIR) / src)
+        icons.append({"src": src, "sizes": f"{size}x{size}", "type": "image/png"})
     manifest = {
         "name": "الواجهة الإسلامية · Islamic TV OS",
         "short_name": "Islamic TV",
-        "description": "4K Islamic Smart TV Sanctuary: Prayer Times, 604-page Mushaf, 10 Languages, Adhkar, Masjid Board & Quran Radios",
+        "description": f"{TITLE} · {DESCRIPTION}",
         "start_url": "./index.html",
         "display": "fullscreen",
         "orientation": "landscape",
         "background_color": "#0A1424",
         "theme_color": "#0A1424",
-        "icons": [
-            {
-                "src": "assets/img/cards/art-makkah.webp",
-                "sizes": "480x270",
-                "type": "image/webp"
-            }
-        ]
+        "icons": icons,
     }
     with open(os.path.join(OUT_DIR, "manifest.webmanifest"), "w", encoding="utf-8") as f:
         json.dump(manifest, f, ensure_ascii=False, indent=2)
 
-    # 4. Inject manifest link into standalone index.html (non-destructive)
-    idx_path = os.path.join(OUT_DIR, "index.html")
-    with open(idx_path, "r", encoding="utf-8") as f:
-        html = f.read()
-    if 'manifest.webmanifest' not in html:
-        html = html.replace(
-            '<meta name="color-scheme" content="dark">',
-            '<meta name="color-scheme" content="dark">\n  <link rel="manifest" href="manifest.webmanifest">',
-            1,
-        )
-        with open(idx_path, "w", encoding="utf-8") as f:
-            f.write(html)
+    # 4. Add only missing metadata to the standalone copy.
+    idx_path = Path(OUT_DIR) / "index.html"
+    head, closing, body = idx_path.read_text(encoding="utf-8").partition("</head>")
+    if not closing:
+        raise ValueError("Missing </head> in standalone index.html")
+    tags = {
+        'rel="manifest"': '<link rel="manifest" href="manifest.webmanifest">',
+        'property="og:title"': f'<meta property="og:title" content="{escape(TITLE)}">',
+        'property="og:description"': f'<meta property="og:description" content="{escape(DESCRIPTION)}">',
+        'name="description"': f'<meta name="description" content="{escape(DESCRIPTION)}">',
+    }
+    additions = "".join(f"  {tag}\n" for key, tag in tags.items() if key not in head)
+    idx_path.write_text(head + additions + closing + body, encoding="utf-8")
 
     # 5. Concise deployment guide for Non-Rooted LG TV, Android TV, and Web Hosting
-    readme = """# Islamic TV OS v5.0.0 — Non-Rooted Standalone Edition
+    readme = f"""# {TITLE} — Non-Rooted Standalone Edition
 
 Works on **any Smart TV, Android TV, non-rooted LG webOS TV (Developer Mode / Content Store), or modern browser** with zero root access and zero companion server required.
 
 ## What Works Out of the Box (Zero Root)
 - **5 Bespoke 4K Themes** (Royal Navy, Madinah Emerald, Makkah Kiswah, Andalus Sand, Damascus Teal)
-- **10 Global Languages** with automatic RTL/LTR mirroring (`ar, en, fr, tr, ur, id, bn, ms, ru, de`)
-- **Offline Astronomical Prayer Engine** (100+ global cities, Hijri calendar, Ramadan Imsak/Iftar, Iqama countdown)
-- **604-Page Madinah Mushaf** with synced ayah audio (20 reciters), Arabic Tafsir Al-Muyassar, and on-demand Quran Translations in 9 languages
-- **21 Full-Surah Reciters & 11 Live 24/7 Quran Radios** (including Abdul Rahman Al-Majed, Nasser Al-Qatami, Khalid Al-Jaleel, Al-Husary, Al-Minshawi)
-- **366 Authentic Islamic Library Cards** + **Daily Adhkar & Focus Mode**
+- **15 Global Languages** with automatic RTL/LTR mirroring (`ar, en, fr, tr, ur, id, bn, ms, ru, de, zh, es, fa, hi, sw`)
+- **Offline Astronomical Prayer Engine** (263 Global Cities, Hijri calendar, Ramadan Imsak/Iftar, Iqama countdown)
+- **604-Page Madinah Mushaf** with synced ayah audio, Arabic Tafsir Al-Muyassar, and on-demand Quran translations
+- **Full-Surah Recitations & Live Quran Radios**
+- **10-Book 851-Entry Library** with **Full-Screen Reading Mode**, **Daily Adhkar & Focus Mode**
 - **Simple / Advanced Mode**, **Elderly Large-Print Mode**, **Full-Screen Masjid Prayer Board**, **Friday Surah Al-Kahf Reminder**, and **Quiet Household Khatmah Tracker**
 
 ## Quick Launch Options
@@ -117,11 +125,12 @@ Works on **any Smart TV, Android TV, non-rooted LG webOS TV (Developer Mode / Co
 2. **Non-Rooted LG webOS TV (Official Developer Mode `.ipk`):**
    ```bash
    ares-package dist/standalone -o dist/
-   ares-install --device mytv dist/com.islamic.tv.sanctuary_5.0.0_all.ipk
+   ares-install --device mytv dist/com.islamic.tv.sanctuary_{VERSION}_all.ipk
    ares-launch --device mytv com.islamic.tv.sanctuary
    ```
 3. **Static Web Hosting (GitHub Pages / Cloudflare Pages / Netlify):**
    Upload the `dist/standalone/` directory directly — zero build step needed.
+   Append `?demo=1` to the hosted URL for the browser demo or `?demo=1&lang=fr` to start it in French.
 """
     with open(os.path.join(OUT_DIR, "README-STANDALONE.md"), "w", encoding="utf-8") as f:
         f.write(readme)

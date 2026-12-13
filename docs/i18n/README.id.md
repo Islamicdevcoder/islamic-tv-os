@@ -1,0 +1,94 @@
+[English](../../README.md) · [العربية](../../README.ar.md) · [Français](./README.fr.md) · [Türkçe](./README.tr.md) · [اردو](./README.ur.md) · [Bahasa Indonesia](./README.id.md) · [বাংলা](./README.bn.md) · [Bahasa Melayu](./README.ms.md) · [Русский](./README.ru.md) · [Deutsch](./README.de.md) · [中文](./README.zh.md) · [Español](./README.es.md) · [فارسی](./README.fa.md) · [हिन्दी](./README.hi.md) · [Kiswahili](./README.sw.md)
+
+# Islamic TV OS
+
+Baca Al-Qur’an, lihat jadwal salat, dan dengarkan murottal di TV. Pada TV LG webOS yang kompatibel, Islamic TV OS dapat menggantikan layar utama. Layanan lokal di TV menghubungkannya dengan aplikasi remot Android.
+
+[![Demo langsung ▶](https://img.shields.io/badge/Demo%20langsung-%E2%96%B6-13795B?style=for-the-badge)](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=id)
+[![Versi v5.0.1](https://img.shields.io/badge/Versi-v5.0.1-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
+[![Unduh APK Android v1.4.2](https://img.shields.io/badge/Unduh%20APK%20Android-v1.4.2-297342?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk)
+![Bahasa 15](https://img.shields.io/badge/Bahasa-15-465880?style=for-the-badge)
+![Kendali lokal 100%](https://img.shields.io/badge/Kendali%20lokal-100%25-08665B?style=for-the-badge)
+[![Lisensi MIT](https://img.shields.io/badge/Lisensi-MIT-775511?style=for-the-badge)](../../LICENSE)
+
+> **[Coba demo dengan sekali klik](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=id)**
+>
+> Buka tautan di peramban modern pada Smart TV, komputer, tablet, atau ponsel. Tanpa instalasi dan tanpa akses root. Pilih kartu bacaan lalu tekan **OK** untuk membuka layar penuh.
+
+> **[Siapkan TV dari awal dengan bantuan AI](../../AI_SETUP_PROMPT.md)**
+>
+> Salin petunjuk berbahasa Inggris atau Arab ke Claude Code, Codex, atau Cursor di folder proyek. Asisten memeriksa model TV dan versi webOS, memandu Anda memilih mode mandiri atau menyiapkan root dan Glasshouse, lalu memasang dan menguji sistem. Anda juga bisa mengatur ulang tombol remot, memasang YouTube bebas iklan, memilih muazin, dan menyinkronkan beberapa TV.
+
+## Video pengenalan · 2 menit 52 detik · Tanpa musik
+
+https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
+
+[Unduh video lengkap 1080p (34 MB)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/download/v5.0.0/Islamic-TV-OS-Showcase-Final-Web.mp4) · [Rilis terbaru dan paket TV](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
+
+## Tampilan aplikasi
+
+| Layar TV | Bacaan dan kendali |
+|:---:|:---:|
+| ![Beranda dengan waktu salat berikutnya](../../docs/gallery/01-home-sanctuary.webp)<br>**Lihat sisa waktu menuju salat** | ![Mushaf dan panel tafsir](../../docs/gallery/02-mushaf-tafsir.webp)<br>**Baca ayat beserta tafsirnya** |
+| ![Pilihan buku dan bacaan layar penuh](../../docs/gallery/03-reading-10books.webp)<br>**Pilih dari 10 buku dan kumpulan bacaan** | ![Papan masjid dan penghitung zikir](../../docs/gallery/04-masjid-dhikr.webp)<br>**Tampilkan jadwal atau fokus pada satu zikir** |
+| ![Pilihan tema dan bahasa](../../docs/gallery/05-themes-languages.webp)<br>**Atur tampilan untuk keluarga** | ![Remot di ponsel Android](../../docs/gallery/06-android-remote.webp)<br>**Kendalikan TV dari ponsel** |
+
+## Cara menggunakan Islamic TV OS
+
+| Pilihan | Kebutuhan | Fitur |
+|---|---|---|
+| **Demo langsung atau mode mandiri** | Peramban modern di Smart TV, komputer, atau tablet. Tanpa root. | Mushaf 604 halaman, teks tersembunyi untuk hafalan, tafsir dan terjemahan, 15 bahasa, jadwal 263 kota, 851 kartu dari 10 buku, papan masjid, zikir, dan radio Al-Qur’an. |
+| **LG webOS dengan root** | Firmware yang kompatibel, Homebrew Channel, SSH, dan Glasshouse. | Semua fitur di atas ditambah penggantian layar utama, azan saat menonton HDMI, siaran TV atau YouTube, peredupan lampu latar, pemadaman panel, siaran satelit tanpa internet, pengaturan tombol fisik, serta penyimpanan luring. |
+| **Remot Android v1.4.2** | Android 8.0 ke atas dan TV dengan layanan pendamping di jaringan rumah yang sama. Tanpa inframerah. | Pasangkan lewat kode QR, atur volume dan pemutaran, bangunkan TV dari siaga, kelola konten, dan sinkronkan beberapa TV. |
+
+## Fitur v5.0.1
+
+### Membaca dengan nyaman dari sofa
+
+Tekan **OK** pada kartu di beranda untuk membaca dalam layar penuh. Ukuran huruf menyesuaikan panjang teks dan tombol kontrol menghilang sendiri. Saring **851 kartu** berdasarkan [10 buku dan kumpulan sumber](../../app/assets/library/manifest.json), simpan favorit, atau sematkan satu kartu di beranda. Atur pergantian otomatis setiap **15–120 detik**. Pilih tampilan sesuai tema, warna kertas hangat, atau **Malam Tenang**. Beranda juga menampilkan cuaca dan kontrol audio tetap tersedia saat Anda berpindah bagian.
+
+### Mengikuti waktu salat
+
+Pilih dari **263 kota dan 13 metode perhitungan** atau kirim koordinat GPS dari Android. Jam menampilkan tanggal Hijriah dan Masehi, hitung mundur, pengingat Surah Al-Kahfi setiap Jumat, informasi Ramadan, dan takbir hari raya. **Papan masjid** menampilkan jadwal dalam layar penuh.
+
+Di LG, layanan pendamping memperbarui jadwal azan tujuh hari meski Anda beralih ke sumber lain. Pilih muazin, atur azan per salat termasuk Subuh, tentukan jeda ikamah, dan nyalakan layar saat masuk waktu salat. Pemberitahuan muncul menjelang salat, disusul doa setelah azan (Sahih al-Bukhari 614).
+
+### Menguji hafalan dan melanjutkan khatam
+
+**Mushaf Madinah 604 halaman** riwayat Hafs menampilkan dua halaman berdampingan dan menyorot ayat yang dibaca. Ulangi ayat atau halaman, sembunyikan teks saat menyimak untuk menguji hafalan, lalu buka tafsir, terjemahan, atau mode malam. Lanjutkan bacaan di TV lain yang terhubung. Setelah memeriksa ruang kosong, layanan dapat menyimpan seluruh halaman dan *At-Tafsir al-Muyassar* untuk 6.236 ayat agar bisa dibaca luring.
+
+### Memilih konten dari ponsel
+
+Di **Pusat Konten**, tambahkan kanal YouTube ustaz melalui tautan, nama pengguna, atau ID. Sembunyikan atau tampilkan kembali saran, coba siaran radio Al-Qur’an, dan cadangkan daftar sebagai JSON. Cari saluran di penala TV berdasarkan nama atau nomor untuk menonton siaran satelit atau antena tanpa internet. Tersedia 50 zikir dalam enam kumpulan, termasuk zikir sebelum tidur dengan tampilan gelap dan penghitung tasbih melingkar untuk satu zikir.
+
+### Mendengarkan dengan panel mati
+
+Tombol **Apps** beralih antara mode normal, redup malam, dan panel mati. Lampu latar diredupkan dan tingkat sebelumnya disimpan. Audio tetap berjalan melalui `pulse-pcm`. Atur pewaktu tidur dalam menit atau **hingga akhir surah**. **Alexa** kembali ke beranda atau berpindah bagian. Kosongkan `apps` dan `alexa` di **Remote Keys** Glasshouse, lalu tetapkan tombol lain untuk aplikasi, siaran TV, atau kecerahan.
+
+### Mengatur tampilan untuk keluarga
+
+Panduan awal menyediakan **5 tema dan 15 bahasa** dengan dua arah penulisan. Mode sederhana memperbesar huruf untuk lansia. **PIN anak empat digit** membatasi akses ke aplikasi, masukan HDMI, dan saluran TV.
+
+### Menjadikan Android sebagai remot
+
+Aplikasi **v1.4.2** menggunakan Wi-Fi untuk tombol arah, bidang sentuh, angka, pilihan HDMI, dan tombol volume ponsel. **Wake-on-LAN** dapat menyalakan TV yang sudah dikonfigurasi walau semua TV sedang siaga. Sinkronkan tema, pengaturan, konten, dan progres khatam. Antarmuka dimuat dari TV dan pembaruan OTA untuk APK bertanda tangan tersedia lewat jaringan lokal.
+
+## Mulai cepat
+
+1. **Peramban.** [Buka demo](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=id) atau jalankan [skrip pembuat versi mandiri](../../tools/build_standalone.py) dengan Python dan sajikan `dist/standalone/` sebagai situs statis. [Pratinjau untuk pengembang](../../tools/preview.py) memerlukan Node.js. Versi mandiri bisa dijalankan tanpanya.
+2. **TV LG.** Periksa firmware dengan [petunjuk AI](../../AI_SETUP_PROMPT.md). Pada TV dengan root, aktifkan SSH dan skrip awal dengan hak root di [webOS Homebrew Channel](https://github.com/webosbrew/webos-homebrew-channel), lalu pasang [Glasshouse](https://github.com/rorygallagher2024/glasshouse) di porta `8080`.
+3. **Komputer.** Klon [repositori](https://github.com/Islamicdevcoder/islamic-tv-os) di komputer dengan Python 3.9 ke atas dan OpenSSH. Jalankan [panduan instalasi](../../tools/setup.py) dengan Python, masukkan alamat lokal TV atau alias SSH, lalu pilih `preflight`. Jalankan lagi dengan `install` dan aktifkan Custom Home. Gunakan [deploy.py](../../tools/deploy.py) untuk otomatisasi.
+4. **Ponsel.** [Unduh APK](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk) dan pindai kode QR di TV atau buka `http://<TV_IP>:8085/customize` di peramban ponsel. Untuk [membuat APK sendiri](../../tools/build_android_apk.py), gunakan JDK 11 ke atas, Android SDK, dan variabel rahasia `ISLAMIC_TV_KS_PASS`.
+
+Jika Anda mengklon proyek ke `C:\Projects\islamic-tv-os`, jalankan panduan berikut di Command Prompt Windows. Pilihan `install` mengganti peluncur di slot `own` pada Glasshouse. Pilih `uninstall` di alat yang sama untuk mengembalikan layar utama LG.
+
+```bat
+cd /d "C:\Projects\islamic-tv-os"
+python tools/setup.py
+```
+
+## Privasi dan penghargaan
+
+Kendali, pengaturan, PIN, dan sinkronisasi tetap berada di jaringan rumah tanpa akun cloud. Demo daring, cuaca, siaran internet, dan unduhan awal memerlukan internet. Proyek independen ini tidak berafiliasi dengan LG Electronics. Periksa kompatibilitas terlebih dahulu. Risiko akses root dan penggantian layar utama menjadi tanggung jawab Anda.
+
+[Arsitektur](../../ARCHITECTURE.md) · [Sumber dan penghargaan](../../LICENSES.md) · [Lisensi MIT](../../LICENSE)
