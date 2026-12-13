@@ -5,15 +5,15 @@
 Read the Qur’an, follow prayer times and listen to recitations on your TV. On a compatible LG webOS TV, Islamic TV OS can also become your home screen, with a local companion service and an Android remote.
 
 [![Live demo ▶](https://img.shields.io/badge/Live%20demo-%E2%96%B6-13795B?style=for-the-badge)](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=en)
-[![Version v5.1.0](https://img.shields.io/badge/Version-v5.1.0-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
-[![Download Android APK v1.4.2](https://img.shields.io/badge/Download%20Android%20APK-v1.4.2-297342?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk)
+[![Version v5.1.2](https://img.shields.io/badge/Version-v5.1.2-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
+[![Download Android APK v1.4.5](https://img.shields.io/badge/Download%20Android%20APK-v1.4.5-297342?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk)
 ![Languages 15](https://img.shields.io/badge/Languages-15-465880?style=for-the-badge)
 ![Local control 100%](https://img.shields.io/badge/Local%20control-100%25-08665B?style=for-the-badge)
 [![License MIT](https://img.shields.io/badge/License-MIT-775511?style=for-the-badge)](LICENSE)
 
 > **[Try the live demo in one click](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=en)**
 >
-> Open it in any modern browser on a Smart TV, computer, tablet or phone. No installation or root access required. Select the reading card and press **OK** to go full screen.
+> The browser demo adapts to smartphones in portrait mode and to widescreen PC and TV displays. No installation or root access required. Select the reading card and press **OK** to go full screen.
 
 > **[Zero-to-Hero AI Setup Prompt](AI_SETUP_PROMPT.md)**
 >
@@ -42,9 +42,9 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 | **Browser New Tab Extension** | Chrome, Edge or Firefox (`islamic-tv-extension-*.zip`, Manifest V3, zero permissions). | Replaces every new tab with the calm prayer & reading dashboard plus a subtle switchable search bar (`/` shortcut, Google / DuckDuckGo / Bing / Startpage). |
 | **Live Desktop Wallpaper** | Free open-source [Lively Wallpaper](https://www.rocksdanister.com/lively/) or Wallpaper Engine (`islamic-tv-wallpaper.zip`). | Turns your desktop background into a clutter-free live prayer-time & rotating ayah/hadith wallpaper with live theme, language and city controls. |
 | **Rooted LG webOS** | Compatible firmware, Homebrew Channel, SSH and Glasshouse. | Everything above plus a replacement Home screen, universal Adhan over HDMI, Live TV and YouTube, real backlight dimming, Panel Off, internet-free satellite reception, physical button remapping and offline caching. |
-| **Android Remote v1.4.2** | Android 8.0+ and a TV running the companion on the same home network. No IR required. | Pair by QR code, control playback and volume, wake a TV from standby, manage content and sync multiple TVs. |
+| **Android Remote v1.4.5** | Android 8.0+ and a TV running the companion on the same home network. No IR required. | Pair by QR code, control playback and volume, wake a TV from standby, manage content and sync multiple TVs. |
 
-## What’s in v5.1.0
+## What’s in v5.1.2
 
 ### Read comfortably from across the room
 
@@ -78,7 +78,7 @@ The first-run wizard offers **5 themes × 15 languages**, with right-to-left and
 
 ### Use your Android phone as the remote
 
-The native **v1.4.2** app has Home, Remote, Content Hub, Multi-TV Sync and Settings tabs. Use the D-pad, touchpad, number and color keys, HDMI selector or your phone’s volume buttons. **Cold-start Wake-on-LAN** can wake a configured TV even when all linked TVs are in standby. Sync settings, themes, content and Khatmah progress. The interface loads from the TV, and the app offers signed APK updates over the LAN.
+The native **v1.4.5** app has Home, Remote, Content Hub, Multi-TV Sync and Settings tabs. Use the D-pad, touchpad, number and color keys, HDMI selector or your phone’s volume buttons. The pairing PIN pops up automatically on the TV. The app remembers the TV even if DHCP changes its IP address. Tap once to wake it from standby with **Wake-on-LAN**. Sync settings, themes, content and Khatmah progress. The interface loads from the TV, and the app offers signed APK updates over the LAN.
 
 ## Quick start
 

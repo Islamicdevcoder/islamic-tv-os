@@ -4,14 +4,14 @@
 
 **Коран, время намаза и азан на главном экране умного телевизора LG с webOS. Читайте всей семьёй, слушайте Коран при выключенном экране и управляйте телевизором с телефона Android.**
 
-[![Islamic TV OS v5.1.0](https://img.shields.io/badge/Islamic%20TV%20OS-v5.1.0-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
-[![Android APK v1.4.2](https://img.shields.io/badge/Android%20APK-v1.4.2-1E5B48?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
+[![Islamic TV OS v5.1.2](https://img.shields.io/badge/Islamic%20TV%20OS-v5.1.2-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
+[![Android APK v1.4.5](https://img.shields.io/badge/Android%20APK-v1.4.5-1E5B48?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
 [![Языки 15](https://img.shields.io/badge/%D0%AF%D0%B7%D1%8B%D0%BA%D0%B8-15-264653?style=for-the-badge)](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=ru)
 [![Лицензия MIT](https://img.shields.io/badge/%D0%9B%D0%B8%D1%86%D0%B5%D0%BD%D0%B7%D0%B8%D1%8F-MIT-8C641F?style=for-the-badge)](../../LICENSE)
 
-> **[Открыть демоверсию на русском в один клик](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=ru)** Всё работает прямо в браузере, без установки и root-доступа.
+> **[Открыть демоверсию на русском в один клик](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=ru)** Демоверсия в браузере подстраивается под вертикальный экран смартфона и широкие экраны ПК и телевизоров. Установка и root-доступ не нужны.
 
-[Скачать пакет для ТВ и APK v1.4.2](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest) · [Инструкция для ИИ-помощника](../../AI_SETUP_PROMPT.md) · [Архитектура](../../ARCHITECTURE.md) · [Лицензии и источники](../../LICENSES.md) · [Лицензия MIT](../../LICENSE)
+[Скачать пакет для ТВ и APK v1.4.5](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest) · [Инструкция для ИИ-помощника](../../AI_SETUP_PROMPT.md) · [Архитектура](../../ARCHITECTURE.md) · [Лицензии и источники](../../LICENSES.md) · [Лицензия MIT](../../LICENSE)
 
 ## Видеообзор за 2 минуты 52 секунды · без музыки
 
@@ -38,7 +38,7 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 | Полная версия для LG webOS | Совместимый телевизор с root-доступом, Homebrew Channel, SSH и Glasshouse | Заменить главный экран, слышать азан даже при просмотре через HDMI и управлять подсветкой. |
 | Пульт для Android | Android 8.0 или новее и служба Companion на телевизоре в той же домашней сети | Менять громкость, выбирать вход HDMI и синхронизировать несколько телевизоров. |
 
-## Возможности v5.1.0
+## Возможности v5.1.2
 
 ### Время намаза, азан и икамат
 
@@ -62,7 +62,7 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 
 ### Один пульт для нескольких комнат
 
-Кнопками громкости телефона можно регулировать звук телевизора. Если настроена функция Wake-on-LAN, телевизор можно вывести из режима ожидания. Свяжите телевизоры, чтобы синхронизировать темы, добавленные материалы и место, где вы остановились при чтении Корана.
+Кнопками громкости телефона можно регулировать звук телевизора. PIN-код для сопряжения автоматически появляется на экране телевизора. Приложение узнаёт телевизор даже при смене IP-адреса по DHCP. С Wake-on-LAN одного касания достаточно, чтобы вывести его из режима ожидания. Свяжите телевизоры, чтобы синхронизировать темы, добавленные материалы и место, где вы остановились при чтении Корана.
 
 ## Быстрый старт
 

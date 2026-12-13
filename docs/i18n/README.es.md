@@ -4,14 +4,14 @@
 
 **El Corán, los horarios de oración y la llamada a la oración (adhan) en la pantalla de inicio de tu televisor LG con webOS. Puedes seguir la recitación en pantalla o apagarla y controlar el audio desde tu móvil Android.**
 
-[![Islamic TV OS v5.1.0](https://img.shields.io/badge/Islamic%20TV%20OS-v5.1.0-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
-[![Android APK v1.4.2](https://img.shields.io/badge/Android%20APK-v1.4.2-1E5B48?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
+[![Islamic TV OS v5.1.2](https://img.shields.io/badge/Islamic%20TV%20OS-v5.1.2-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
+[![Android APK v1.4.5](https://img.shields.io/badge/Android%20APK-v1.4.5-1E5B48?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
 [![Idiomas 15](https://img.shields.io/badge/Idiomas-15-264653?style=for-the-badge)](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=es)
 [![Licencia MIT](https://img.shields.io/badge/Licencia-MIT-8C641F?style=for-the-badge)](../../LICENSE)
 
-> **[Probar la demo en español con un clic](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=es)** Se abre en el navegador, sin instalar nada ni obtener acceso root.
+> **[Probar la demo en español con un clic](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=es)** La demo se adapta al móvil en vertical y a las pantallas panorámicas de PC y TV. Se abre en el navegador sin instalación ni acceso root.
 
-[Paquete para TV y APK v1.4.2](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest) · [Guía de configuración con IA](../../AI_SETUP_PROMPT.md) · [Arquitectura](../../ARCHITECTURE.md) · [Licencias y créditos](../../LICENSES.md) · [Licencia MIT](../../LICENSE)
+[Paquete para TV y APK v1.4.5](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest) · [Guía de configuración con IA](../../AI_SETUP_PROMPT.md) · [Arquitectura](../../ARCHITECTURE.md) · [Licencias y créditos](../../LICENSES.md) · [Licencia MIT](../../LICENSE)
 
 ## Recorrido en vídeo de 2 min y 52 s · sin música
 
@@ -38,7 +38,7 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 | Versión completa para LG webOS | Televisor compatible con acceso root, Homebrew Channel, SSH y Glasshouse | Sustituir la pantalla de inicio, escuchar el adhan incluso al usar HDMI y ajustar la retroiluminación. |
 | Mando para Android | Android 8.0 o posterior y el servicio Companion en un televisor de la misma red doméstica | Controlar el volumen, cambiar de entrada HDMI y sincronizar varios televisores. |
 
-## Funciones de v5.1.0
+## Funciones de v5.1.2
 
 ### Horarios de oración, adhan e iqama
 
@@ -62,7 +62,7 @@ En los televisores LG compatibles puedes atenuar la luz o apagar la pantalla mie
 
 ### Un mando para varias habitaciones
 
-Las teclas de volumen del móvil regulan el sonido del televisor. Si configuras Wake-on-LAN, también podrás sacarlo del modo de espera. Vincula los televisores para sincronizar los temas, el contenido que añadas y el punto de lectura del Corán al cambiar de habitación.
+Las teclas de volumen del móvil regulan el sonido del televisor. El PIN de vinculación aparece automáticamente en el televisor. La app reconoce el televisor aunque cambie su dirección IP por DHCP. Con Wake-on-LAN puedes sacarlo del modo de espera con un toque. Vincula los televisores para sincronizar los temas, el contenido que añadas y el punto de lectura del Corán al cambiar de habitación.
 
 ## Primeros pasos
 

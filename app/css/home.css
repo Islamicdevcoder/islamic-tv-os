@@ -361,7 +361,8 @@
 }
 .pr-time small { font-family: var(--f-classic); font-size: 21px; font-weight: 700; color: var(--gold-lo); }
 .pr-row.is-past .pr-name,
-.pr-row.is-past .pr-time { opacity: .48; }
+.pr-row.is-past .pr-time { opacity: .72; }
+.pr-row.is-past .pr-time small { color: var(--gold-hi); }
 .pr-row.is-third { margin-top: 6px; }
 .pr-row.is-third::before { background: linear-gradient(90deg, transparent, rgba(212, 175, 55, .34), transparent) !important; }
 .pr-row.is-third .pr-name { font-family: var(--f-classic); font-weight: 700; font-size: 29px; }

@@ -4,14 +4,14 @@
 
 **把 LG webOS 智能电视的主屏幕变成全家阅读《古兰经》、查看礼拜时间和聆听宣礼的地方。用安卓手机就能选择诵读章节，关掉屏幕也能继续听。**
 
-[![Islamic TV OS v5.1.0](https://img.shields.io/badge/Islamic%20TV%20OS-v5.1.0-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
-[![Android APK v1.4.2](https://img.shields.io/badge/Android%20APK-v1.4.2-1E5B48?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
+[![Islamic TV OS v5.1.2](https://img.shields.io/badge/Islamic%20TV%20OS-v5.1.2-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
+[![Android APK v1.4.5](https://img.shields.io/badge/Android%20APK-v1.4.5-1E5B48?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
 [![界面语言 15](https://img.shields.io/badge/%E7%95%8C%E9%9D%A2%E8%AF%AD%E8%A8%80-15-264653?style=for-the-badge)](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=zh)
 [![许可证 MIT](https://img.shields.io/badge/%E8%AE%B8%E5%8F%AF%E8%AF%81-MIT-8C641F?style=for-the-badge)](../../LICENSE)
 
-> **[一键体验简体中文版](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=zh)** 在浏览器中直接打开，无需安装，也无需获取 Root 权限。
+> **[一键体验简体中文版](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=zh)** 网页版可自动适配竖屏手机和宽屏电脑、电视，无需安装或获取 Root 权限。
 
-[下载电视端安装包和安卓 APK v1.4.2](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest) · [AI 安装助手提示词](../../AI_SETUP_PROMPT.md) · [系统架构](../../ARCHITECTURE.md) · [许可与来源](../../LICENSES.md) · [MIT 许可证](../../LICENSE)
+[下载电视端安装包和安卓 APK v1.4.5](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest) · [AI 安装助手提示词](../../AI_SETUP_PROMPT.md) · [系统架构](../../ARCHITECTURE.md) · [许可与来源](../../LICENSES.md) · [MIT 许可证](../../LICENSE)
 
 ## 视频导览（2 分 52 秒，无背景音乐）
 
@@ -38,7 +38,7 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 | LG webOS 完整版 | 兼容的 LG 电视，已获取 Root 权限并配置 Homebrew Channel、SSH 和 Glasshouse | 替换主屏幕、调节背光，观看 HDMI 信号源时也能听到宣礼。 |
 | 安卓手机遥控 | 安卓 8.0 或更高版本，手机与运行 Companion 服务的电视连接同一家庭网络 | 调节音量、切换 HDMI 输入源，在多台电视之间同步设置和阅读进度。 |
 
-## v5.1.0 功能一览
+## v5.1.2 功能一览
 
 ### 礼拜时间、宣礼与成拜提醒
 
@@ -62,7 +62,7 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 
 ### 用一部手机控制多台电视
 
-手机侧面的音量键可以直接调节电视音量。配置好网络唤醒（Wake-on-LAN）后，还能用手机唤醒待机中的电视。将家里的电视关联起来，即可同步主题、自选内容和通读《古兰经》的进度，换个房间也能接着读。
+手机侧面的音量键可以直接调节电视音量。电视屏幕会自动弹出配对 PIN 码。即使 DHCP 分配了新的 IP 地址，应用也能认出已配对的电视。启用网络唤醒（Wake-on-LAN）后，轻点一下即可唤醒电视。将家里的电视关联起来，即可同步主题、自选内容和通读《古兰经》的进度，换个房间也能接着读。
 
 ## 快速上手
 

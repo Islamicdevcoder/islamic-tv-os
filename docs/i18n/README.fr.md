@@ -5,15 +5,15 @@
 Lisez le Coran, suivez les horaires de prière et écoutez les récitations sur votre téléviseur. Sur un modèle LG webOS compatible, Islamic TV OS peut remplacer l’écran d’accueil. Un service local relie alors le téléviseur à la télécommande Android.
 
 [![Démo en ligne ▶](https://img.shields.io/badge/D%C3%A9mo%20en%20ligne-%E2%96%B6-13795B?style=for-the-badge)](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=fr)
-[![Version v5.1.0](https://img.shields.io/badge/Version-v5.1.0-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
-[![Télécharger l’APK Android v1.4.2](https://img.shields.io/badge/T%C3%A9l%C3%A9charger%20l%E2%80%99APK%20Android-v1.4.2-297342?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk)
+[![Version v5.1.2](https://img.shields.io/badge/Version-v5.1.2-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
+[![Télécharger l’APK Android v1.4.5](https://img.shields.io/badge/T%C3%A9l%C3%A9charger%20l%E2%80%99APK%20Android-v1.4.5-297342?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk)
 ![Langues 15](https://img.shields.io/badge/Langues-15-465880?style=for-the-badge)
 ![Commande locale 100%](https://img.shields.io/badge/Commande%20locale-100%25-08665B?style=for-the-badge)
 [![Licence MIT](https://img.shields.io/badge/Licence-MIT-775511?style=for-the-badge)](../../LICENSE)
 
 > **[Essayer la démo en un clic](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=fr)**
 >
-> Ouvrez le lien dans un navigateur récent sur une Smart TV, un ordinateur, une tablette ou un téléphone. Aucune installation ni aucun accès root. Sélectionnez la carte de lecture et appuyez sur **OK** pour passer en plein écran.
+> Dans le navigateur, la démo s’adapte aux smartphones en mode portrait et aux écrans larges des PC et des téléviseurs. Aucune installation ni aucun accès root. Sélectionnez la carte de lecture et appuyez sur **OK** pour passer en plein écran.
 
 > **[Configurer le téléviseur de A à Z avec un assistant IA](../../AI_SETUP_PROMPT.md)**
 >
@@ -42,9 +42,9 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 | **Extension Nouvel onglet** | Chrome / Edge / Firefox (`islamic-tv-extension-*.zip`, Manifest V3, sans autorisation intrusive) | Chaque nouvel onglet affiche un espace de lecture épuré avec les horaires de prière. La barre de recherche discrète permet de changer de moteur (`/` · Google / DuckDuckGo / Bing / Startpage). |
 | **Fond d’écran animé** | [Lively Wallpaper](https://www.rocksdanister.com/lively/) (gratuit et libre) ou Wallpaper Engine (`islamic-tv-wallpaper.zip`) | Les horaires de prière restent visibles tandis que les versets et les hadiths défilent. Changez le thème, la langue et la ville en temps réel. |
 | **LG webOS avec accès root** | Micrologiciel compatible, Homebrew Channel, SSH et Glasshouse. | Les mêmes fonctions, plus le remplacement de l’accueil, l’adhan sur HDMI, la télévision en direct et YouTube, le réglage du rétroéclairage, l’extinction de la dalle, le satellite sans Internet, la réaffectation des touches et le cache hors ligne. |
-| **Télécommande Android v1.4.2** | Android 8.0 ou ultérieur et service actif sur le téléviseur, sur le même réseau domestique. Infrarouge inutile. | Associez les appareils par code QR, réglez le volume, gérez les contenus, sortez le téléviseur de veille et synchronisez plusieurs écrans. |
+| **Télécommande Android v1.4.5** | Android 8.0 ou ultérieur et service actif sur le téléviseur, sur le même réseau domestique. Infrarouge inutile. | Associez les appareils par code QR, réglez le volume, gérez les contenus, sortez le téléviseur de veille et synchronisez plusieurs écrans. |
 
-## Les fonctions de la version v5.1.0
+## Les fonctions de la version v5.1.2
 
 ### Lire depuis le canapé
 
@@ -74,7 +74,7 @@ L’assistant de démarrage propose **5 thèmes et 15 langues** dans les deux se
 
 ### Utiliser la télécommande Android
 
-La version **v1.4.2** fonctionne en Wi-Fi, sans infrarouge. Utilisez le pavé tactile, les flèches, les chiffres, le sélecteur HDMI et les boutons de volume du téléphone. Le **Wake-on-LAN** permet le démarrage à froid même si tous les téléviseurs configurés sont en veille. Synchronisez les thèmes, les réglages, les contenus et la khatma. L’interface et les mises à jour OTA de l’APK signé passent par le réseau local.
+La version **v1.4.5** fonctionne en Wi-Fi, sans infrarouge. Utilisez le pavé tactile, les flèches, les chiffres, le sélecteur HDMI et les boutons de volume du téléphone. Le code PIN d’appairage s’affiche automatiquement sur le téléviseur. L’application reconnaît le téléviseur même si son adresse IP change via DHCP. Avec **Wake-on-LAN**, touchez l’écran une fois pour le sortir de veille. Synchronisez les thèmes, les réglages, les contenus et la khatma. L’interface et les mises à jour OTA de l’APK signé passent par le réseau local.
 
 ## Démarrage rapide
 

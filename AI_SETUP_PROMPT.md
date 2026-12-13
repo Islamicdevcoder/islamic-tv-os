@@ -14,7 +14,7 @@ Take me smoothly from zero to a fully working, verified, and personalized setup 
 
 My environment (fill what you know; leave unknown fields blank and ask me):
 - TV brand, model & webOS/firmware version: [e.g. LG 55" UHD webOS 24 / unknown — tell me how to check]
-- TV local IP address: [e.g. 192.168.1.50 / unknown]
+- TV local IP address: [<TV_IP> / unknown]
 - Already rooted with Homebrew Channel + SSH + Glasshouse? [Yes / No / Not sure]
 - My city & country: [e.g. Riyadh, Saudi Arabia / Cairo, Egypt / London, UK]
 - Preferred language: [ar / en / fr / tr / ur / id / bn / ms / ru / de / zh / es / fa / hi / sw]
@@ -43,15 +43,18 @@ Follow these phases carefully, asking me only when a decision or physical TV rem
 ### Phase 2 — Safe Local Config & Atomic Deploy
 1. Create a local gitignored `.deploy.local.json` with my TV's Glasshouse URL and SSH host alias (never commit private IPs or keys).
 2. Check `app/js/prayer.js` to confirm my city exists among the 263 built-in cities (if not, add its exact coordinates, timezone, and calculation method cleanly).
-3. Run `python tools/deploy.py --glasshouse http://<TV_IP>:8080 --ssh-host <alias> --activate`.
-4. Verify live health:
+3. Decide whether the TV should host Android updates. `tools/deploy.py` works without a local APK. If the file is missing, it skips the APK upload and continues with the TV and browser remote.
+   - For LAN updates, stage the signed APK at `dist/Islamic-TV-Remote.apk` before deployment. Reuse the matching file or download it from the corresponding release at https://github.com/Islamicdevcoder/islamic-tv-os/releases and create `dist/` if needed.
+   - If I prefer my own signed APK, use `tools/build_android_apk.py` with the Android SDK, JDK and a private `ISLAMIC_TV_KS_PASS`. Keep the same signing key for updates.
+4. From the repository root, run `python tools/deploy.py --glasshouse http://<TV_IP>:8080 --ssh-host <alias> --activate` with my TV’s actual address and SSH alias.
+5. Verify the deployment on port 8085.
    - `http://<TV_IP>:8085/api/health` returns `"ok": true` and `audioBackend: "pulse-pcm"`.
-   - `/api/mobile/version`, `/customize`, and `/customize/assets/content-hero.webp` return HTTP 200.
+   - Check that `/api/mobile/version`, `/customize` and `/customize/assets/content-hero.webp` return HTTP 200. For LAN updates, confirm `hasApk: true` and `apkUrl: "/api/mobile/apk"` in the version response.
 
 ### Phase 3 — Household Onboarding & Core Tests
 1. Walk me through applying my city, language, calculation method, theme, and Calm Night reading card preferences.
 2. Verify together: (a) Prayer times accuracy & Hijri date offset, (b) Adhan audio & Muezzin test (`pulse-pcm`), (c) Mushaf page + recitation audio + Hifz masking + Tafsir/Translation tabs, (d) Full-Screen Reading Mode & 10-book (851-card) library, and (e) Night Dim / Panel Off hardware backlight test.
-3. Show me the pairing QR code (`http://<TV_IP>:8085/customize`) for the Android app or PWA. If requested, build the signed Android APK locally (`python tools/build_android_apk.py` with a gitignored `.keystore.env`) and redeploy so the TV serves LAN OTA updates.
+3. Help me scan the TV’s QR code in the Android Remote or open `http://<TV_IP>:8085/customize` in my phone browser. When the PIN appears automatically on the TV, ask me to enter it on my phone.
 
 ### Phase 4 — Interactive Post-Install Enhancement Menu (Always Offer This!)
 Once Islamic TV OS is live and verified, present me with a concise numbered menu of optional upgrades I can ask you to apply right away (or skip):
@@ -74,7 +77,7 @@ Once Islamic TV OS is live and verified, present me with a concise numbered menu
    - Offer to configure Glasshouse's built-in **DNS Adblock** and disable heavy LG telemetry/bloat services (`uploadd`, `rdxd`, `contentminer`, `nudge`, `remotelogger`, `servicelogger`) and ACR/LivePlus for a faster, quieter, lower-power TV.
 
 3. **Satellite Dish Channel Mapping (Zero Internet)**
-   - Read my TV's real satellite/antenna tuner channel list via `/api/custom/tv-channels`, help me pick my favorite Islamic, Quran, news, or family channels, and map them cleanly into Islamic TV OS.
+   - Read the `tvChannels` array from the `GET /api/custom` response. To refresh the tuner list, use `GET /api/custom?refreshChannels=1`. Help me choose and map my favorite satellite or antenna channels.
 
 4. **Personal Content, Adhan & Household Setup**
    - Add, customize, or hide **Scholars (YouTube channels)**, **Quran Radios**, or favorite **Reciters** (or block any reciter/channel I don't want).
@@ -100,7 +103,7 @@ Once Islamic TV OS is live and verified, present me with a concise numbered menu
 
 بياناتي (املأ ما تعرفه واترك الباقي فارغاً وسيسألك المساعد عنه):
 - نوع وموديل التلفاز وإصدار webOS/السوفتوير: [مثلاً LG 55" webOS 24 / لا أعرف — اشرح لي كيف أستخرجه]
-- عنوان IP التلفاز على الشبكة المنزلية: [مثلاً 192.168.1.50 / لا أعرف]
+- عنوان IP التلفاز على الشبكة المنزلية: [<TV_IP> / لا أعرف]
 - هل التلفاز مروت بالفعل وعليه Homebrew Channel و SSH و Glasshouse؟ [نعم / لا / غير متأكد]
 - مدينتي ودولتي: [مثلاً القاهرة، مصر / الرياض، السعودية]
 - اللغة المفضلة: [ar / en / fr / tr / ur / id / bn / ms / ru / de / zh / es / fa / hi / sw]
@@ -129,15 +132,18 @@ Once Islamic TV OS is live and verified, present me with a concise numbered menu
 ### المرحلة 2 — الإعداد المحلي الآمن والرفع والتحقق الحي
 1. أنشئ ملف `.deploy.local.json` محلي (مضاف في `.gitignore`) بعنوان التلفاز واسم SSH بدون حفظ أي بيانات خاصة في Git.
 2. تأكد أن مدينتي موجودة ضمن الـ 263 مدينة في `app/js/prayer.js` (وإذا لم تكن موجودة أضفها بإحداثياتها ومنطقتها الزمنية وطريقة الحساب المناسبة).
-3. شغّل الأمر: `python tools/deploy.py --glasshouse http://<TV_IP>:8080 --ssh-host <alias> --activate`.
-4. تحقق من العمل الحي:
+3. حدّد هل أريد إتاحة تحديثات أندرويد من التلفاز. يعمل `tools/deploy.py` حتى إذا لم يتوفر ملف APK محليًا، إذ يتخطّى رفع الملف ويواصل تثبيت الواجهة وخدمة التحكم عبر المتصفح.
+   - للتحديث عبر الشبكة المحلية، جهّز الملف الموقّع في `dist/Islamic-TV-Remote.apk` قبل النشر. استخدم الملف الموجود إن كان مطابقًا للإصدار، أو نزّله من صفحة الإصدار المناسب على https://github.com/Islamicdevcoder/islamic-tv-os/releases وأنشئ مجلد `dist/` عند الحاجة.
+   - إذا فضّلت توقيع التطبيق بنفسي، استخدم `tools/build_android_apk.py` مع Android SDK وJDK واضبط `ISLAMIC_TV_KS_PASS` بشكل خاص. احتفظ بمفتاح التوقيع نفسه للتحديثات.
+4. من المجلد الرئيسي للمشروع، شغّل `python tools/deploy.py --glasshouse http://<TV_IP>:8080 --ssh-host <alias> --activate` بعد إدخال عنوان التلفاز واسم اتصال SSH الفعليين.
+5. تحقّق من نجاح النشر على المنفذ 8085.
    - `http://<TV_IP>:8085/api/health` يرجع `"ok": true` و `audioBackend: "pulse-pcm"`.
-   - `/api/mobile/version` و `/customize` و `/customize/assets/content-hero.webp` ترجع HTTP 200.
+   - تأكّد من أن `/api/mobile/version` و`/customize` و`/customize/assets/content-hero.webp` تُرجع HTTP 200. للتحديث عبر الشبكة المحلية، تحقّق من وجود `hasApk: true` و`apkUrl: "/api/mobile/apk"` في ردّ الإصدار.
 
 ### المرحلة 3 — الضبط الأولي والاختبار العملي
 1. ساعدني في ضبط المدينة واللغة وطريقة الحساب والسمة ولوحة القراءة الليلية الهادئة.
 2. اختبر معي: (أ) دقة مواقيت الصلاة وتعديل التاريخ الهجري، (ب) صوت الأذان واختيار المؤذن (`pulse-pcm`)، (ج) المصحف والتلاوة ووضع الحفظ وتبويبات التفسير والترجمة، (د) وضع القراءة بملء الشاشة ومكتبة الـ 10 كتب (851 بطاقة)، (هـ) التعتيم الليلي وإطفاء الشاشة مع استمرار الصوت.
-3. وجّهني لمسح رمز QR لربط الموبايل (`http://<TV_IP>:8085/customize`)، وإذا طلبت بناء APK محلياً أنشئ `.keystore.env` خاصاً بي وشغّل `python tools/build_android_apk.py` ثم أعد النشر ليصبح التحديث عبر الشبكة المحلية OTA جاهزاً.
+3. ساعدني في مسح رمز QR على التلفاز بتطبيق أندرويد أو فتح `http://<TV_IP>:8085/customize` في متصفح الهاتف. اطلب مني أن أُدخل في الهاتف رمز الاقتران الذي يظهر تلقائيًا على شاشة التلفاز.
 
 ### المرحلة 4 — قائمة الخيارات والتحسينات الإضافية (اعرضها عليّ دائماً بعد التثبيت!)
 بعد التأكد من عمل النظام، اعرض عليّ قائمة مرقّمة مختصرة بالتحسينات التي يمكنك تنفيذها لي فوراً حسب رغبتي:
@@ -160,14 +166,14 @@ Once Islamic TV OS is live and verified, present me with a concise numbered menu
    - اعرض عليّ تفعيل **حاجب الإعلانات المدمج في Glasshouse (Adblock)** وتعطيل خدمات التتبع والتليميتري الثقيلة في LG (`uploadd`, `rdxd`, `contentminer`, `nudge`, `remotelogger`, `servicelogger`) و ACR/LivePlus ليكون التلفاز أسرع وأهدأ وأقل استهلاكاً للطاقة.
 
 3. **ربط قنوات الدش الفضائية (بدون إنترنت)**
-   - اقرأ قائمة قنوات الدش الحقيقية من تلفازي (`/api/custom/tv-channels`) وساعدني في اختيار قنواتي المفضلة وربطها بالواجهة الإسلامية.
+   - اقرأ قائمة القنوات من المصفوفة `tvChannels` في استجابة `GET /api/custom`. لتحديث القائمة استخدم `GET /api/custom?refreshChannels=1`. ساعدني في اختيار قنوات الدش أو البث الأرضي المفضلة وربطها بالواجهة.
 
 4. **تخصيص المحتوى والأذان والأسرة والأوفلاين**
    - إضافة أو إخفاء **الشيوخ (قنوات يوتيوب)** و**إذاعات القرآن** و**القراء** حسب ذوق بيتي (أو حظر أي قارئ/قناة لا أريدها).
    - اختيار **المؤذن المفضل** (الحرم المكي / المسجد النبوي / الأقصى / مصر...)، وضبط أذان الفجر ومدة الإقامة ودعاء ما بعد الأذان، و**مؤقت النوم (بالدقائق أو عند نهاية السورة)**، و**وضع كبار السن** أو **قفل الأطفال (PIN)** وجدول التعتيم الليلي والاستيقاظ للصلاة وتنزيل **المصحف والتفسير الميسّر للأوفلاين**.
 
 5. **التشغيل عن بُعد (Wake-on-LAN) ومزامنة عدة تلفازات**
-   - استخراج عنوان MAC للتلفاز ليتمكن تطبيق الموبايل من تشغيله حتى وهو مطفأ تماماً.
+   - احصل على عنوان MAC للتلفاز لتشغيله من وضع الاستعداد بلمسة واحدة من تطبيق أندرويد.
    - إذا كان لدي تلفاز ثانٍ، مساعدتي في ترويته وتثبيت النظام عليه وربط **مزامنة التلفازات** (السمات والإعدادات والمحتوى والختمة).
 
 6. **تخصيص مفتوح وصيانة ورجوع آمن**

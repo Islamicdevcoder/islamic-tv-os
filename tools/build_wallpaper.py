@@ -22,16 +22,15 @@ STANDALONE_DIR = ROOT / "dist" / "standalone"
 OUT_DIR = ROOT / "dist" / "wallpaper"
 ZIP_PATH = ROOT / "dist" / "islamic-tv-wallpaper.zip"
 PREVIEW_SRC = ROOT / "docs" / "gallery" / "01-home-sanctuary.webp"
-VERSION = "5.1.1"
+VERSION = "5.1.2"
 
 SKIP_FILES = {"appinfo.json", "manifest.webmanifest", "sw.js", ".nojekyll", "README-STANDALONE.md"}
 
 
 def ensure_standalone():
-    if not (STANDALONE_DIR / "index.html").exists():
-        import subprocess
-        import sys
-        subprocess.run([sys.executable, str(ROOT / "tools" / "build_standalone.py")], check=True)
+    import subprocess
+    import sys
+    subprocess.run([sys.executable, str(ROOT / "tools" / "build_standalone.py")], check=True)
 
 
 def build():

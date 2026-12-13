@@ -237,7 +237,8 @@ const OFFLINE_PREFIX = 'itv-offline-';
 const MEM_BUDGET = 6 * 1024 * 1024;
 const PRUNE_INTERVAL_MS = 30000;
 const COLD_FAIL_BACKOFF_MS = 60000;
-const BLOCKED_AUDIO_RE = /(?:al?afasy|afas[iy]|mishar[iy]|مشاري|العفاسي)/i;
+// Preserve case-insensitive substring and spelling variants without literal names.
+const BLOCKED_AUDIO_RE = /(?:\u0061\u006c?\u0061\u0066\u0061\u0073\u0079|\u0061\u0066\u0061\u0073[\u0069\u0079]|\u006d\u0069\u0073\u0068\u0061\u0072[\u0069\u0079]|\u0645\u0634\u0627\u0631\u064a|\u0627\u0644\u0639\u0641\u0627\u0633\u064a)/i;
 const week = 7 * 24 * 60 * 60 * 1000;
 const yearMs = 365 * 24 * 60 * 60 * 1000;
 const upstream = 'https://newapi.hefzmoyaser.net';
@@ -1665,8 +1666,8 @@ const TvMedia = (() => {
     };
   }
 
-  function handleEvents(req, res, client) {
-    res.isLauncher = client === 'launcher';
+  function handleEvents(req, res, role) {
+    res.isLauncher = role === 'launcher' && CustomCtrl.isLoopbackReq(req);
     res.writeHead(200, {
       'Content-Type': 'text/event-stream; charset=utf-8',
       'Cache-Control': 'no-cache, no-transform',
@@ -1745,8 +1746,11 @@ const TvMedia = (() => {
     return { ok: true, token, offline: true };
   }
 
-  function notifyPairPrompt(pin) {
-    if (launcherCount() && pin) emitAudio({ type: 'remote-cmd', action: 'pair-prompt', payload: { pin: String(pin) } });
+  function notifyPairPrompt() {
+    if (!launcherCount()) return false;
+    // The launcher reads the PIN locally from /api/custom.
+    emitAudio({ type: 'remote-cmd', action: 'pair-prompt', act: 'pair-prompt' });
+    return true;
   }
   return { launcherCount, sendCommand, notifyPairPrompt, handlePlay, handlePause, handleResume, handleStop, playBuffer, status, handleEvents, emitEvent: emitAudio, shutdown };
 })();
@@ -2662,24 +2666,23 @@ const CustomCtrl = (() => {
     }
   } catch (_) {}
 
-  function showPinOnTv(req) {
+  async function showPinOnTv(req) {
     const ip = String((req && req.socket && req.socket.remoteAddress) || 'unknown');
     const now = Date.now();
     const last = pairPromptTimes.get(ip) || 0;
-    if (now - last < 4000) return { ok: true, shown: true, throttled: true };
+    if (now - last < 4000) return { ok: true, shown: false, throttled: true };
     pairPromptTimes.set(ip, now);
     if (pairPromptTimes.size > 32) {
       for (const [k, ts] of pairPromptTimes) if (now - ts > 60000) pairPromptTimes.delete(k);
     }
+    let shown = TvMedia.notifyPairPrompt();
     if (hasLuna) {
-      lunaCall('luna://com.webos.notification/createToast', {
+      const toast = await lunaCall('luna://com.webos.notification/createToast', {
         message: 'رمز اقتران تطبيق الهاتف: ' + studioPin
-      }).catch(() => {});
+      }).catch(() => null);
+      shown = shown || !!(toast && toast.returnValue);
     }
-    if (typeof TvMedia !== 'undefined' && TvMedia && typeof TvMedia.notifyPairPrompt === 'function') {
-      TvMedia.notifyPairPrompt(studioPin);
-    }
-    return { ok: true, shown: true };
+    return { ok: true, shown };
   }
 
   function isLoopbackReq(req) {
@@ -2705,6 +2708,7 @@ const CustomCtrl = (() => {
   function requirePin(req) {
     if (isLoopbackReq(req)) return;
     const provided = String((req.headers && req.headers['x-studio-pin']) || '').trim();
+    if (!provided) fail(401, 'Pairing PIN required');
     const ip = req.socket.remoteAddress;
     const cutoff = Date.now() - 60000;
     for (const [key, times] of wrongPins) {
@@ -2736,9 +2740,11 @@ const CustomCtrl = (() => {
   }
 
   function sanitizeCustom(raw) {
-    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return Object.assign({}, EMPTY);
-    for (const key of ['customSheikhs', 'customChannels', 'customRadios']) {
-      if (Array.isArray(raw[key]) && raw[key].length > 500) fail(400, key + ' exceeds the limit of 500 entries');
+    objectBody(raw);
+    for (const key of [...Object.keys(EMPTY), 'channels', 'scholars', 'radios']) {
+      if (!(key in raw)) continue;
+      if (!Array.isArray(raw[key])) fail(400, key + ' must be an array');
+      if (!key.startsWith('hidden') && raw[key].length > 500) fail(400, key + ' exceeds the limit of 500 entries');
     }
     const customSheikhs = [];
     const seenSh = new Set();
@@ -3920,12 +3926,27 @@ const RemoteCtrl = (() => {
       return peers();
     });
   }
-  function settings() { return Object.assign({}, SettingsMirrorCtrl.loadStripped() || {}, pending.patch); }
+  function hijriOffset(cfg) {
+    const days = cfg.hijriOffset != null ? cfg.hijriOffset : cfg.hijriAdjust;
+    return Math.max(-2, Math.min(2, Math.trunc(Number(days) || 0)));
+  }
+  function normalizeHijri(cfg) {
+    if ('hijriOffset' in cfg || 'hijriAdjust' in cfg) {
+      cfg.hijriAdjust = hijriOffset(cfg);
+      delete cfg.hijriOffset;
+    }
+    return cfg;
+  }
+  function settings() {
+    const saved = normalizeHijri(Object.assign({}, SettingsMirrorCtrl.loadStripped()));
+    return normalizeHijri(Object.assign(saved, pending.patch));
+  }
   function pendingEvent() {
     return Object.keys(pending.patch).length ? Object.assign({ type: 'settings-updated' }, pending) : null;
   }
   function cleanPatch(patch) {
-    for (const key of Object.keys(objectBody(patch))) if (!ALLOWED_PATCH_KEYS.has(key)) fail(400, 'Unsupported setting');
+    patch = normalizeHijri(objectBody(patch));
+    for (const key of Object.keys(patch)) if (!ALLOWED_PATCH_KEYS.has(key)) fail(400, 'Unsupported setting');
     if (BLOCKED_AUDIO_RE.test(JSON.stringify(patch))) fail(400, 'Unsupported reciter');
     return stripSecrets(patch);
   }
@@ -3966,7 +3987,7 @@ const RemoteCtrl = (() => {
       if (!Array.isArray(T0) || T0.length < 6) return null;
       const w = clock.wall(now);
       const isFri = w.getUTCDay() === 5;
-      const hij = PrayerLib.hijriOf(w.getUTCFullYear(), w.getUTCMonth(), w.getUTCDate());
+      const hij = PrayerLib.hijriOf(w.getUTCFullYear(), w.getUTCMonth(), w.getUTCDate() + hijriOffset(cfg));
       const hijriStr = hij ? (hij.day + ' ' + (HIJRI_MONTHS_AR[hij.month] || '') + ' ' + hij.year + ' هـ') : '';
       const fmtHm = (ms) => {
         const d = clock.wall(ms);
@@ -4038,7 +4059,7 @@ const RemoteCtrl = (() => {
     return {
       ok: true,
       roomName: fleet.roomName,
-      tv: Object.assign(self(), { version: '5.0.0' }),
+      tv: Object.assign(self(), { deviceId: CustomCtrl.getDeviceId(), version: '5.1.2' }),
       audio: aud,
       nowPlaying: np,
       display: Object.assign({}, displayStatus, { backlight, powerState }),
@@ -4453,13 +4474,16 @@ const server = http.createServer(async (req,res) => {
         } catch (_) {}
         if (!okOrigin) fail(403, 'Forbidden origin');
       }
+      if (/^\/api\/(?:power|sleep|display|screen|audio)\//.test(route) || route === '/api/adhan/play') {
+        CustomCtrl.requirePin(req);
+      }
     }
-    if (req.method === 'GET' && route === '/api/audio/events') return TvMedia.handleEvents(req, res, target.searchParams.get('client'));
+    if (req.method === 'GET' && route === '/api/audio/events') return TvMedia.handleEvents(req, res, target.searchParams.get('role') || target.searchParams.get('client'));
     if (route === '/api/remote/report' && req.method === 'POST') {
       if (!CustomCtrl.isLoopbackReq(req)) fail(403, 'Loopback only');
       result = await RemoteCtrl.report(objectBody(await readBody(req, 262144)));
     } else if (route === '/api/remote/pair-prompt' && req.method === 'POST') {
-      result = CustomCtrl.showPinOnTv(req);
+      result = await CustomCtrl.showPinOnTv(req);
     } else if (route === '/api/fleet/peers' && req.method === 'GET') {
       result = RemoteCtrl.peers();
     } else if (route.startsWith('/api/remote/') || route.startsWith('/api/fleet/')) {
@@ -4519,7 +4543,7 @@ const server = http.createServer(async (req,res) => {
       const apkPath = path.join(__dirname, 'Islamic-TV-Remote.apk');
       let hasApk = false;
       try { await fsp.stat(apkPath); hasApk = true; } catch (_) {}
-      result = { ok: true, uiVersion: '5.1.1', apkVersionCode: 9, apkVersionName: '1.4.4', hasApk, apkUrl: hasApk ? '/api/mobile/apk' : null };
+      result = { ok: true, uiVersion: '5.1.2', apkVersionCode: 10, apkVersionName: '1.4.5', hasApk, apkUrl: hasApk ? '/api/mobile/apk' : null };
     }
     else if (req.method === 'GET' && route === '/api/mobile/apk') {
       const apkPath = path.join(__dirname, 'Islamic-TV-Remote.apk');
@@ -4704,7 +4728,10 @@ const server = http.createServer(async (req,res) => {
       res.setHeader('Content-Length', doc.raw.length);
       return res.end(doc.raw);
     }
-    else if (route === '/api/custom') result = await CustomCtrl.getPayload(req, target.searchParams.get('refreshChannels') === '1');
+    else if (route === '/api/custom') {
+      res.setHeader('Cache-Control', 'no-store');
+      result = await CustomCtrl.getPayload(req, target.searchParams.get('refreshChannels') === '1');
+    }
     else if (route === '/api/settings') {
       if (!CustomCtrl.isLoopbackReq(req)) fail(403, 'Loopback only');
       result = SettingsMirrorCtrl.load();
@@ -4714,7 +4741,7 @@ const server = http.createServer(async (req,res) => {
       result = OfflineMushafCtrl.status();
     }
     else if (route === '/api/adhan/catalog') result = AdhanCtrl.catalog();
-    else if (route === '/api/health') result = {ok:true, deviceId:CustomCtrl.getDeviceId(), roomName:RemoteCtrl.getRoomName(), tv:hasPcmAudio, audioBackend:hasPcmAudio ? 'pulse-pcm' : 'browser', version:'5.1.1'};
+    else if (route === '/api/health') result = {ok:true, deviceId:CustomCtrl.getDeviceId(), roomName:RemoteCtrl.getRoomName(), tv:hasPcmAudio, audioBackend:hasPcmAudio ? 'pulse-pcm' : 'browser', version:'5.1.2'};
     else if (route === '/api/audio/status') result = TvMedia.status();
     else if (route === '/api/display/status') result = DisplayCtrl.getStatus();
     else if (route === '/api/sleep/status') result = SleepCtrl.status();

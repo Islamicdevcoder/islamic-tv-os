@@ -626,18 +626,22 @@
     invalidateFocusCache();
     const w = window.innerWidth, h = window.innerHeight;
     if (w === 1920 && h === 1080) {
+      const leftMobile = stage.classList.contains('is-mobile-portrait');
       SCALE = 1;
       stage.style.width = '1920px';
       stage.style.height = '1080px';
       stage.style.transform = 'none';
       stage.style.removeProperty('--uw-pad');
-      stage.classList.remove('is-ultrawide');
+      stage.classList.remove('is-ultrawide', 'is-mobile-portrait');
+      document.documentElement.classList.remove('is-mobile-portrait');
+      if (leftMobile) { try { refitAll(); } catch (_) {} }
       return;
     }
     const aspect = w / (h || 1);
     const isNonTv = !hasBridge('isTvEnvironment') || !window.TvBridge.isTvEnvironment();
     const isMobilePortrait = isNonTv
       && !document.body.classList.contains('mode-wallpaper')
+      && !document.body.classList.contains('mode-desktop')
       && !document.body.classList.contains('force-tv-view')
       && w < 900 && h > w;
     if (isMobilePortrait) {
@@ -1418,15 +1422,25 @@
     return {
       id: e.id, bookId, kind,
       badge: e.badge || (resolvedMeta && resolvedMeta.badge) || (isAyah ? 'آية ومعنى' : 'حديث وفائدة'),
+      customIntro: e.customIntro || '',
       ownIntro: e.intro || '', text, source, benefit: e.benefit || e.meaning || ''
     };
   }
-  /* entry.intro (Arabic UI) → kind intro. Athar / scholar quotes are never attributed to the Prophet ﷺ. */
+  const DEFAULT_KIND_INTROS_AR = new Set(Object.values(KIND_INTRO_AR));
+  /* customIntro (all languages) → entry.intro (Arabic UI) → kind intro. Never misattribute non-Prophetic speakers. */
   function introFor(c) {
     if (!c) return '';
     const kind = KIND_INTRO_AR[c.kind] ? c.kind : 'hadith';
-    let own = c.ownIntro || '';
-    if (own && (kind === 'athar' || kind === 'scholar_quote' || kind === 'ayah') && /رسول الله|النبي ﷺ/.test(own)) own = '';
+    const isGenericProphetic = (s) => /^قال\s+(رسول الله|النبي)\s*ﷺ/.test(s);
+    const custom = (c.customIntro || '').trim();
+    if (custom && !((kind === 'athar' || kind === 'scholar_quote' || kind === 'ayah') && isGenericProphetic(custom))) {
+      return custom;
+    }
+    let own = (c.ownIntro || '').trim();
+    if (own && (kind === 'athar' || kind === 'scholar_quote' || kind === 'ayah') && isGenericProphetic(own)) own = '';
+    if (own && !DEFAULT_KIND_INTROS_AR.has(own) && !isGenericProphetic(own)) {
+      return own;
+    }
     if (!S.lang || S.lang === 'ar') {
       if (own) return own;
       if (LOADER && typeof LOADER.getIntroForKind === 'function') return LOADER.getIntroForKind(kind, 'ar');
@@ -3052,8 +3066,9 @@
       $('#yt-filters').innerHTML = ['<button class="chip is-on" data-focusable data-zone="ytf" data-action="ytFilter" data-arg="all">' + ic('star') + 'الكل · أحدث الدروس</button>']
         .concat(DATA.sheikhs.map((s) => '<button class="chip" data-focusable data-zone="ytf" data-action="ytFilter" data-arg="' + esc(s.id) + '">' +
           '<span class="avatar' + (s.avatar ? ' has-img' : '') + '" style="--av:' + esc(s.accentColor || '#D4AF37') + '">' +
-          (s.avatar ? '<img alt="" loading="lazy" decoding="async" width="38" height="38" src="' + esc(s.avatar) + '" onerror="this.remove()">' : esc(initials(s))) +
+          (s.avatar ? '<img alt="" loading="lazy" decoding="async" width="38" height="38" src="' + esc(s.avatar) + '">' : esc(initials(s))) +
           '</span>' + esc(s.name) + '</button>')).join('');
+      $$('#yt-filters img').forEach((img) => img.addEventListener('error', () => img.remove(), { once: true }));
       invalidateFocusCache();
       loadYt('all');
       return;
@@ -3379,6 +3394,12 @@
     const ra = $('#room-audio');
     if (ra) ra.dataset.adhkar = g.id;
     $$('#adhkar-switch .chip').forEach((c) => c.classList.toggle('is-on', c.dataset.arg === g.id));
+    requestAnimationFrame(() => {
+      const onChip = $('#adhkar-switch .chip.is-on');
+      if (onChip && typeof onChip.scrollIntoView === 'function') {
+        onChip.scrollIntoView({ block: 'nearest', inline: 'center' });
+      }
+    });
     $('#adhkar-sub').textContent = g.subtitle || '';
     const focusOpenBtn = $('[data-act="dk-focus-open"], [data-action="dk-focus-open"], #dk-focus-open');
     if (focusOpenBtn) {
@@ -4398,10 +4419,13 @@
       if (els.ampm) els.ampm.textContent = suf;
     }
     if (!ps) return;
-    const nextName = ps.next.key === 'third'
+    const isThird = ps.next.key === 'third';
+    const nextName = isThird
       ? ((I18N && I18N.prayerName) ? I18N.prayerName('third', false) : 'الثلث الأخير')
       : rowName(ps.next.key, now);
-    const nextLbl = (T('masjidNextLabel') || 'الصلاة القادمة') + ': ' + nextName;
+    const nextLbl = isThird
+      ? ((S.lang === 'ar' || !I18N) ? ('المتبقي على ' + nextName) : T('remainingTo', { name: nextName }))
+      : ((T('masjidNextLabel') || 'الصلاة القادمة') + ': ' + nextName);
     if (nextLbl !== MJ_CACHE.nextLabel) {
       MJ_CACHE.nextLabel = nextLbl;
       if (els.nextLabel) els.nextLabel.textContent = nextLbl;
@@ -4430,14 +4454,16 @@
     const ds = daySchedule(now);
     const times = ds && Array.isArray(ds.T0) ? ds.T0 : null;
     if (grid && times) {
-      const highlightKey = (ps.next && ps.next.key === 'third') ? 'fajr' : (ps.next && ps.next.key);
+      const rowMap = new Map((Array.isArray(ps.rows) ? ps.rows : []).map((r) => [r.key, r.t]));
+      const resolvedTimes = MJ_KEYS.map((k, idx) => (rowMap.has(k) ? rowMap.get(k) : times[idx]));
+      const highlightKey = (ps.next && ps.next.key !== 'third') ? ps.next.key : '';
       const gridSig = ds.key + '|' + highlightKey + '|' + S.lang + '|' + S.digits + '|' + (S.clock24 ? '1' : '0') + '|' + (S.tzAdjustHr | 0) +
         '|' + iqamaOf('fajr') + ',' + iqamaOf('dhuhr') + ',' + iqamaOf('asr') + ',' + iqamaOf('maghrib') + ',' + iqamaOf('isha') +
-        '|' + times.join(',');
+        '|' + resolvedTimes.join(',');
       if (gridSig !== MJ_CACHE.gridSig) {
         MJ_CACHE.gridSig = gridSig;
         grid.innerHTML = MJ_KEYS.map((k, idx) => {
-          const t = times[idx];
+          const t = resolvedTimes[idx];
           const ft = hm(t);
           const isNext = highlightKey === k;
           const iq = iqamaOf(k);
@@ -4618,7 +4644,7 @@
         setRow(T('adhanLabel') || 'صوت الأذان وتكبيرات العيد', '', adhanControls, true, 'set-adhan') +
         setRow(T('safeModeLabel') || 'حماية الأطفال (Safe Mode)', '', safeControls, true, 'set-safe') +
         setRow(T('cardPaletteLabel') || 'لون بطاقة القراءة', TT('readingTitle', 'وضع القراءة المتأمّلة'), paletteBtns, true, 'set-card-palette') +
-        setRow((T('openWizardBtn') || 'معالج الإعداد السريع') + ' · v5.0.0', '', setBtn('openWizard', '', T('openWizardBtn') || 'معالج الإعداد السريع', 'sparkles'), true) +
+        setRow((T('openWizardBtn') || 'معالج الإعداد السريع') + ' · v5.1.2', '', setBtn('openWizard', '', T('openWizardBtn') || 'معالج الإعداد السريع', 'sparkles'), true) +
         '</div>';
     } else {
       body.innerHTML = '<div class="set-grid">' +
@@ -4650,7 +4676,7 @@
         setRow(T('clockFormat') || 'صيغة الوقت', '', setBtn('setClock', '12', '١٢ ساعة (ص/م)', null, !S.clock24) + setBtn('setClock', '24', '٢٤ ساعة', null, S.clock24)) +
         setRow(T('digitsLabel') || 'الأرقام', '', setBtn('setDigits', 'ar', '١٢٣ عربية', null, S.digits !== 'latn') + setBtn('setDigits', 'latn', '123 لاتينية', null, S.digits === 'latn')) +
         setRow(T('mushafReciterLabel') || 'قارئ المصحف الافتراضي', '', setBtn('setMushafReciter', '', mr ? mr.name : 'حسب المصحف', 'mic')) +
-        setRow((isStandalone ? (T('standaloneBadge') || 'النسخة المستقلة') : 'التلفاز') + ' · v5.0.0', '', setBtn('openWizard', '', T('openWizardBtn') || 'معالج الإعداد السريع', 'sparkles') + (isStandalone ? '' : setBtn('lgHome', '', T('lgHome') || 'واجهة LG الرئيسية', 'tv')) + setBtn('refreshAll', '', T('refreshData') || 'تحديث البيانات', 'refresh')) +
+        setRow((isStandalone ? (T('standaloneBadge') || 'النسخة المستقلة') : 'التلفاز') + ' · v5.1.2', '', setBtn('openWizard', '', T('openWizardBtn') || 'معالج الإعداد السريع', 'sparkles') + (isStandalone ? '' : setBtn('lgHome', '', T('lgHome') || 'واجهة LG الرئيسية', 'tv')) + setBtn('refreshAll', '', T('refreshData') || 'تحديث البيانات', 'refresh')) +
         '</div>';
     }
     body.scrollTop = prevScroll;
@@ -4764,7 +4790,7 @@
         })
       });
     };
-    if (Array.isArray(P.REGIONS) && P.REGIONS.length) {
+    if (Array.isArray(P.REGIONS) && P.REGIONS.length && P.REGIONS.every((r) => r && Array.isArray(r.countries))) {
       openPicker({
         title: T('pickRegionTitle') || 'اختر المنطقة', sub: T('pickCountryTitle') || 'ثم الدولة والمدينة', cols: 3,
         items: P.REGIONS.map((reg) => {
@@ -5191,6 +5217,11 @@
     if (window.TvBridge && window.TvBridge.reportActivity) window.TvBridge.reportActivity();
   }
   function onKey(e) {
+    if (document.body.classList.contains('mode-wallpaper')) return;
+    const tgt = e.target || document.activeElement;
+    if (tgt && (tgt.tagName === 'INPUT' || tgt.tagName === 'TEXTAREA' || tgt.tagName === 'SELECT' || tgt.isContentEditable)) {
+      return;
+    }
     let k = e.keyCode;
     if (!e.ctrlKey && !e.altKey && !e.metaKey) {
       // PC-preview shortcuts: R/G/Y/B = colour keys, Space = play/pause.
@@ -5473,8 +5504,14 @@
             } else if (act === 'sleep-after-track') {
               if (AE && typeof AE.setSleepAfterTrack === 'function') AE.setSleepAfterTrack(true);
               updateSleepUi();
-            } else if (act === 'pair-prompt' && pl.pin) {
-              toast('رمز اقتران تطبيق الهاتف: ' + pl.pin, 20000);
+            } else if (act === 'pair-prompt') {
+              const showPin = (p) => { if (p) toast('رمز اقتران تطبيق الهاتف: ' + p, 20000); };
+              if (pl && pl.pin) showPin(pl.pin);
+              else if (hasBridge('getCustom')) {
+                syncCustomFromCompanion().then((res) => showPin((res && res.pin) || CUSTOM_INFO.pin)).catch(() => showPin(CUSTOM_INFO.pin));
+              } else if (CUSTOM_INFO.pin) {
+                showPin(CUSTOM_INFO.pin);
+              }
             } else if (act === 'mushaf-jump') {
               closeAllModals(); closeNightDim(); closeDhikrFocus();
               if (MJ.open) closeMasjid();
@@ -5826,26 +5863,32 @@
       if (!supportedLang(code)) return;
       S.lang = code;
       applyLang(code);
-      setTafsirTab(code !== 'ar' ? 'tr' : 'ar');
-      saveSettings();
+      setTafsirTab(code && code !== 'ar' ? 'tr' : 'ar');
+      updateKhatmahBadge();
+      applySettings({ digitsChanged: true });
       refitAll();
     },
     setCity: (query) => {
       if (!P || !P.CITIES || !query) return;
-      const q = String(query).trim().toLowerCase();
+      const raw = String(query).trim();
+      const q = raw.toLowerCase();
       const found = P.CITIES.find((c) =>
         (c.id && c.id.toLowerCase() === q) ||
+        (c.en && c.en.toLowerCase() === q) ||
+        (c.ar && c.ar === raw) ||
         (c.nameEn && c.nameEn.toLowerCase() === q) ||
-        (c.nameAr && c.nameAr === query) ||
+        (c.nameAr && c.nameAr === raw) ||
+        (c.en && c.en.toLowerCase().indexOf(q) >= 0) ||
+        (c.ar && c.ar.indexOf(raw) >= 0) ||
         (c.nameEn && c.nameEn.toLowerCase().indexOf(q) >= 0) ||
-        (c.nameAr && c.nameAr.indexOf(query) >= 0)
+        (c.nameAr && c.nameAr.indexOf(raw) >= 0)
       );
       if (!found) return;
       S.cityId = found.id;
-      initLocation();
-      lastTickMinute = null; lastClockMin = null; lastPrayerSig = '';
-      scheduleTick();
-      saveSettings();
+      S.customLoc = null;
+      S.method = '';
+      S.madhab = '';
+      applySettings({ cityChanged: true });
     },
     setNightDim: (on) => {
       const want = !!on;

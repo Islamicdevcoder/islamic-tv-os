@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Build the Non-Rooted Standalone Edition of Islamic TV OS v5.0.1.
+Build the Non-Rooted Standalone Edition of Islamic TV OS v5.1.2.
 
 Produces `dist/standalone/` containing:
   1. Ready-to-host Static Web / PWA app (works on GitHub Pages, Cloudflare Pages,
@@ -82,7 +82,7 @@ def build():
         "scope": "./",
         "display": "standalone",
         "display_override": ["window-controls-overlay", "standalone", "fullscreen"],
-        "orientation": "landscape",
+        "orientation": "any",
         "background_color": "#0A1424",
         "theme_color": "#0A1424",
         "icons": icons,
@@ -99,9 +99,13 @@ const CORE = [
   './js/preboot.js',
   './js/app.js',
   './js/desktop-modes.js',
+  './js/mobile-ux.js',
   './css/theme.css',
   './css/home.css',
-  './css/desktop-modes.css'
+  './css/desktop-modes.css',
+  './css/mobile-home.css',
+  './css/mobile-rooms.css',
+  './css/mobile-modals.css'
 ];
 self.addEventListener('install', (e) => {{
   e.waitUntil(
@@ -118,7 +122,7 @@ self.addEventListener('install', (e) => {{
 }});
 self.addEventListener('activate', (e) => {{
   e.waitUntil(
-    caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+    caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith('islamic-tv-pwa-') && k !== CACHE).map((k) => caches.delete(k))))
   );
   self.clients.claim();
 }});

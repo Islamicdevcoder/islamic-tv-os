@@ -87,7 +87,6 @@ tar -xf - -C "$stage"
 /usr/bin/node --check "$stage/prayer.js"
 /bin/sh -n "$stage/hook"
 test -d "$stage/mobile-assets"
-test -s "$stage/Islamic-TV-Remote.apk"
 for name in companion.js data.js adhan.js prayer.js customize.html Islamic-TV-Remote.apk; do
     if [ -f "$base/$name" ]; then cp -p "$base/$name" "$stage/old-$name"; fi
 done
@@ -100,16 +99,21 @@ install_files() {
     mv "$stage/customize.html" "$base/customize.html" &&
     mv "$stage/companion.js" "$base/companion.js" &&
     rm -rf "$base/mobile-assets" && mv "$stage/mobile-assets" "$base/mobile-assets" &&
-    mv "$stage/Islamic-TV-Remote.apk" "$base/Islamic-TV-Remote.apk" &&
+    ( [ ! -s "$stage/Islamic-TV-Remote.apk" ] || mv "$stage/Islamic-TV-Remote.apk" "$base/Islamic-TV-Remote.apk" ) &&
     chmod 755 "$stage/hook" &&
     mv "$stage/hook" "$hook" &&
     "$hook" restart 8>&-
 }
 if ! install_files; then
     if [ -x "$hook" ]; then "$hook" stop 8>&- || true; fi
-    for name in companion.js data.js adhan.js prayer.js customize.html Islamic-TV-Remote.apk; do
+    for name in companion.js data.js adhan.js prayer.js customize.html; do
         if [ -f "$stage/old-$name" ]; then mv "$stage/old-$name" "$base/$name"; else rm -f "$base/$name"; fi
     done
+    if [ -f "$stage/old-Islamic-TV-Remote.apk" ]; then
+        mv "$stage/old-Islamic-TV-Remote.apk" "$base/Islamic-TV-Remote.apk"
+    elif [ -s "$stage/Islamic-TV-Remote.apk" ]; then
+        rm -f "$base/Islamic-TV-Remote.apk"
+    fi
     rm -rf "$base/mobile-assets"
     if [ -d "$stage/old-mobile-assets" ]; then mv "$stage/old-mobile-assets" "$base/mobile-assets"; fi
     if [ -f "$stage/old-hook" ]; then
@@ -148,8 +152,16 @@ def companion_files():
         "adhan.js": ROOT / "app/js/adhan.js",
         "prayer.js": ROOT / "app/js/prayer.js",
         "customize.html": ROOT / "server/customize.html",
-        "Islamic-TV-Remote.apk": ROOT / "dist/Islamic-TV-Remote.apk",
     }
+    apk = ROOT / "dist/Islamic-TV-Remote.apk"
+    if apk.is_file() and apk.stat().st_size > 0:
+        files["Islamic-TV-Remote.apk"] = apk
+    else:
+        print(
+            "[warn] dist/Islamic-TV-Remote.apk not found — skipping OTA APK bundle "
+            "(download from GitHub Releases to enable LAN APK updates).",
+            file=sys.stderr,
+        )
     mobile = ROOT / "server/mobile-assets"
     for asset in sorted(mobile.rglob("*")):
         if asset.is_file() and not asset.is_symlink():

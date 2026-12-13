@@ -10,14 +10,14 @@
 
 **قرآن کریم، اوقات شرعی و اذان را به صفحهٔ اصلی تلویزیون هوشمند ال‌جی با سیستم‌عامل webOS بیاورید. می‌توانید همراه با تلاوت، آیات را روی صفحه دنبال کنید یا صفحه را خاموش کنید و پخش صدا را با گوشی اندرویدی خود کنترل کنید.**
 
-[![Islamic TV OS v5.1.0](https://img.shields.io/badge/Islamic%20TV%20OS-v5.1.0-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
-[![Android APK v1.4.2](https://img.shields.io/badge/Android%20APK-v1.4.2-1E5B48?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
+[![Islamic TV OS v5.1.2](https://img.shields.io/badge/Islamic%20TV%20OS-v5.1.2-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
+[![Android APK v1.4.5](https://img.shields.io/badge/Android%20APK-v1.4.5-1E5B48?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
 [![زبان 15](https://img.shields.io/badge/%D8%B2%D8%A8%D8%A7%D9%86-15-264653?style=for-the-badge)](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=fa)
 [![مجوز MIT](https://img.shields.io/badge/%D9%85%D8%AC%D9%88%D8%B2-MIT-8C641F?style=for-the-badge)](../../LICENSE)
 
-> **[نسخهٔ نمایشی فارسی را با یک کلیک باز کنید](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=fa)** مستقیم در مرورگر، بدون نصب و بدون نیاز به روت کردن دستگاه.
+> **[نسخهٔ نمایشی فارسی را با یک کلیک باز کنید](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=fa)** نسخهٔ نمایشی در مرورگر با صفحهٔ عمودی گوشی و نمایشگر عریض رایانه و تلویزیون سازگار می‌شود. نیازی به نصب یا روت نیست.
 
-[دریافت بستهٔ تلویزیون و برنامهٔ اندروید (APK v1.4.2)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest) · [متن آماده برای راه‌اندازی با هوش مصنوعی](../../AI_SETUP_PROMPT.md) · [معماری نرم‌افزار](../../ARCHITECTURE.md) · [منابع و مجوزها](../../LICENSES.md) · [مجوز MIT](../../LICENSE)
+[دریافت بستهٔ تلویزیون و برنامهٔ اندروید (APK v1.4.5)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest) · [متن آماده برای راه‌اندازی با هوش مصنوعی](../../AI_SETUP_PROMPT.md) · [معماری نرم‌افزار](../../ARCHITECTURE.md) · [منابع و مجوزها](../../LICENSES.md) · [مجوز MIT](../../LICENSE)
 
 ## ویدیوی معرفی در ۲ دقیقه و ۵۲ ثانیه، بدون موسیقی
 
@@ -48,7 +48,7 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 | نسخهٔ کامل برای تلویزیون ال‌جی با webOS | تلویزیون سازگار و روت‌شده با Homebrew Channel، ‏SSH و Glasshouse | صفحهٔ اصلی را جایگزین کنید، نور پس‌زمینه را تنظیم کنید و حتی هنگام تماشای محتوای ورودی HDMI صدای اذان را بشنوید. |
 | کنترل از راه دور با اندروید | اندروید ۸ یا بالاتر و سرویس Companion روی تلویزیون در همان شبکهٔ خانگی | صدا را کم‌وزیاد کنید، ورودی HDMI را تغییر دهید و تنظیمات چند تلویزیون را همگام کنید. |
 
-## امکانات نسخهٔ v5.1.0
+## امکانات نسخهٔ v5.1.2
 
 ### اوقات شرعی، اذان و اقامه
 
@@ -72,7 +72,7 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 
 ### کنترل چند تلویزیون با یک گوشی
 
-با دکمه‌های صدای گوشی می‌توانید صدای تلویزیون را تنظیم کنید. اگر Wake-on-LAN را راه‌اندازی کرده باشید، می‌توانید تلویزیون را هم از حالت آماده‌به‌کار خارج کنید. با اتصال تلویزیون‌ها به یکدیگر، پوسته‌ها، محتوای دلخواه و پیشرفت ختم قرآن بین آن‌ها همگام می‌شود.
+با دکمه‌های صدای گوشی می‌توانید صدای تلویزیون را تنظیم کنید. رمز جفت‌سازی (PIN) خودکار روی صفحهٔ تلویزیون ظاهر می‌شود. حتی اگر DHCP نشانی IP را تغییر دهد، برنامه تلویزیون را می‌شناسد. با یک لمس از طریق Wake-on-LAN آن را از حالت آماده‌به‌کار خارج کنید. با اتصال تلویزیون‌ها به یکدیگر، پوسته‌ها، محتوای دلخواه و پیشرفت ختم قرآن بین آن‌ها همگام می‌شود.
 
 ## شروع سریع
 

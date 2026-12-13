@@ -180,7 +180,7 @@ async fn discover_lan_tvs() -> Result<Vec<DiscoveredTv>, String> {
 }
 
 #[tauri::command]
-fn open_tv_studio(app: AppHandle, ip: String, title: String) -> Result<(), String> {
+async fn open_tv_studio(app: AppHandle, ip: String, title: String) -> Result<bool, String> {
     let host = ip
         .trim()
         .trim_start_matches("http://")
@@ -204,7 +204,7 @@ fn open_tv_studio(app: AppHandle, ip: String, title: String) -> Result<(), Strin
         let _ = existing.show();
         let _ = existing.unminimize();
         let _ = existing.set_focus();
-        return Ok(());
+        return Ok(true);
     }
     let win_title = if title.trim().is_empty() {
         format!("LG TV Remote — {parsed_ip}")
@@ -218,7 +218,7 @@ fn open_tv_studio(app: AppHandle, ip: String, title: String) -> Result<(), Strin
         .center()
         .build()
         .map_err(|e| e.to_string())?;
-    Ok(())
+    Ok(true)
 }
 
 #[tauri::command]

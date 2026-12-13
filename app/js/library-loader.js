@@ -71,7 +71,12 @@
 
   const inline = (typeof window !== 'undefined' && window.IslamicLibrary &&
     Array.isArray(window.IslamicLibrary.ENTRIES)) ? window.IslamicLibrary : null;
-  const inlineEntries = inline ? inline.ENTRIES.slice() : [];
+  const inlineEntries = inline ? inline.ENTRIES.map((e) => {
+    const intro = e.intro;
+    if (!intro || intro === LEGACY_PROPHET || intro === LEGACY_DHIKR || intro === INTROS.ar[kindFromLegacy(e)] ||
+        intro === 'قال رسول الله ﷺ: يقول الله تعالى :') return e;
+    return Object.assign({}, e, { customIntro: intro });
+  }) : [];
   const inlineBooks = inline && Array.isArray(inline.BOOKS) ? inline.BOOKS.slice() : [];
 
   /* ── transport: XHR first (works for packaged file:// apps on webOS), fetch as backup ── */
@@ -127,18 +132,17 @@
       out.narrator = e.narrator || '';
       out.ref = e.source || '';
       out.source = [out.narrator, out.ref].filter(Boolean).join(' · ');
-      const intro = e.intro || '';
-      if (intro && intro !== LEGACY_PROPHET && intro !== LEGACY_DHIKR && intro !== INTROS.ar[kind] &&
-          !/^قال رسول الله ﷺ: يقول الله تعالى/.test(intro)) out.intro = intro;
     }
+    if (e.customIntro) out.intro = out.customIntro = e.customIntro;
     return out;
   }
 
   /* ── v5 entry → legacy shape for window.IslamicLibrary consumers ── */
   function toLegacy(e) {
-    const intro = e.intro || INTROS.ar[e.kind] || LEGACY_PROPHET;
+    const customIntro = e.intro || '';
+    const intro = customIntro || INTROS.ar[e.kind] || LEGACY_PROPHET;
     const out = {
-      id: e.id, bookId: e.bookId, kind: e.kind, badge: e.badge, intro,
+      id: e.id, bookId: e.bookId, kind: e.kind, badge: e.badge, intro, customIntro,
       text: e.text, benefit: e.benefit, category: e.category || '', topics: e.topics || []
     };
     if (e.kind === 'ayah') {
@@ -175,7 +179,8 @@
   }
 
   function inlineBook(bookId) {
-    return inlineEntries.filter((e) => e.bookId === bookId).map(fromLegacy);
+    const list = inlineEntries.filter((e) => e.bookId === bookId).map(fromLegacy);
+    return list.length ? list : null;
   }
 
   function bookMeta(bookId) {
@@ -231,16 +236,19 @@
     if (silent) pendingSilent.add(bookId);
     const p = init().then(() => {
       const meta = bookMeta(bookId);
-      if (!meta) return [];
+      if (!meta) return null;
       if (!meta.file) return inlineBook(bookId);
       return getJSON(base + meta.file).then((list) => {
-        if (!Array.isArray(list)) throw new Error('Bad book ' + bookId);
+        if (!Array.isArray(list) || (!list.length && meta.count > 0)) throw new Error('Bad book ' + bookId);
+        list.forEach((e) => { if (e.intro) e.customIntro = e.intro; });
         return list;
       }).catch(() => inlineBook(bookId));
     }).then((list) => {
       const wasSilent = pendingSilent.delete(bookId);
-      books.set(bookId, list);
       pending.delete(bookId);
+      // A failed request without inline entries must remain eligible for retry.
+      if (!list) return [];
+      books.set(bookId, list);
       index(list);
       if (!wasSilent) {
         syncLegacy();
@@ -263,8 +271,10 @@
       const toFetch = ids.filter((id) => !books.has(id));
       if (!toFetch.length) return getEntriesForBooks(ids);
       return Promise.all(ids.map((id) => loadBook(id, { silent: true }))).then(() => {
-        syncLegacy();
-        notify(null);
+        if (toFetch.some((id) => books.has(id))) {
+          syncLegacy();
+          notify(null);
+        }
         return getEntriesForBooks(ids);
       });
     });
@@ -307,8 +317,9 @@
 
   function getIntro(entry, lang) {
     if (!entry) return '';
-    if (entry.intro && (!lang || lang === 'ar')) return entry.intro;
-    return getIntroForKind(entry.kind, lang);
+    // Legacy entries also have a generated Arabic intro. Only translate defaults.
+    const custom = entry.customIntro === undefined ? entry.intro : entry.customIntro;
+    return custom || getIntroForKind(entry.kind, lang);
   }
 
   function getStats() {

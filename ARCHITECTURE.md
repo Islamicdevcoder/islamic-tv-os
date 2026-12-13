@@ -1,4 +1,4 @@
-# Islamic TV OS (`v5.1.0`) — System Architecture & Technical Reference
+# Islamic TV OS (`v5.1.2`) — System Architecture & Technical Reference
 
 A 100% local, zero-cloud Islamic operating layer built for rooted **LG webOS Smart TVs** (webOS 6–25, 1920×1080 logical 16:9 viewport, D-Pad + Magic Remote + Color Keys), plus cross-platform **Windows/macOS/Linux Desktop App** (`desktop-app/`), **Chrome/Edge/Firefox New Tab Extension** (`tools/build_extension.py`), **Live Desktop Wallpaper** (`tools/build_wallpaper.py`), and an offline **Standalone PWA** (`tools/build_standalone.py`) with edge-to-edge ultrawide support.
 
@@ -34,10 +34,10 @@ A 100% local, zero-cloud Islamic operating layer built for rooted **LG webOS Sma
                                    │ Home Wi-Fi LAN (Zero Cloud)
                                    ▼
 ┌─────────────────────────────────────────────────────────────────────────┐
-│            Native Android Remote & Sync Hub (v1.4.0, ~220 KB)           │
+│                Native Android Remote & Sync Hub (v1.4.5)                │
 │  - Thin native WebView shell + trusted-origin JS bridge (MainActivity)  │
 │  - QR Camera Scanner, GPS Sync, Haptics, Hardware Volume → TV Volume    │
-│  - Cold-Start Wake-on-LAN (UDP magic packet even when all TVs are off)  │
+│  - One-tap Wake-on-LAN and reconnect from standby                       │
 │  - 2-Layer LAN OTA: live UI from TV (:8085/customize) + signed APK OTA  │
 └─────────────────────────────────────────────────────────────────────────┘
 ```
@@ -84,12 +84,21 @@ Runs as a single lightweight Node.js daemon installed by `tools/deploy.py` to `/
 - **Offline Storage Manager:** Disk-space-aware downloader with safe atomic writes for all 604 Mushaf pages and all 6,236 ayahs of Al-Tafsir al-Muyassar.
 - **50 Local HTTP/SSE Endpoints:** Covers `/api/health`, `/api/audio/*`, `/api/adhan/*`, `/api/display/*`, `/api/power/*`, `/api/sleep/*`, `/api/mushaf/*`, `/api/offline/tafsir/*`, `/api/custom/*` (up to 500 custom items + YouTube handle resolver + live satellite channel tuner list), `/api/remote/*`, `/api/fleet/*` (Multi-TV Sync + Wake-on-LAN), `/api/weather`, `/api/youtube/*`, `/api/mobile/*` (LAN APK OTA), and `/customize` (Mobile Web UI + PWA manifest + assets).
 
+### Pairing and launcher events
+
+When pairing is needed, the remote automatically calls `POST /api/remote/pair-prompt` to display the pairing PIN on the TV. This rate-limited request returns status only. The launcher reads the PIN locally from `GET /api/custom`. LAN responses omit the pairing PIN and the Child Safe PIN (`safePin`), and protected LAN requests require `X-Studio-Pin`. The companion rate-limits incorrect attempts per client IP.
+
+For `GET /api/audio/events?client=launcher`, the companion checks the socket’s remote address. Only loopback connections claiming the launcher role receive `remote-cmd` and `next-room` server-sent events (SSE). The pairing event signals the launcher to show the prompt without carrying the PIN.
+
 ---
 
 ## 4. Native Android Remote & Multi-TV Hub (`android-app/` + `server/customize.html`)
 
-- **Thin Native Shell (`MainActivity.java`, APK `v1.4.2`, ~430 KB):** Built with zero heavyweight frameworks via `tools/build_android_apk.py`, reading live `PackageInfo` versions for accurate LAN OTA detection.
-- **Trusted-Origin Native JS Bridge (`window.AndroidBridge`):** Exposes `getAppVersionCode`, `getAppVersionName`, `haptic`, `requestGps`, `isNative`, `scanQr`, `wakeOnLan`, `setThemeColors`, `installApk`, `saveKnownTvs`, `connectIp`, and `rescanLan` — gated strictly to paired LAN origins, with native APK validation before install.
+- **Thin Native Shell (`MainActivity.java`, APK `v1.4.5`):** Built with zero heavyweight frameworks via `tools/build_android_apk.py`, reading live `PackageInfo` versions for accurate LAN OTA detection.
+- **Native JS bridge (`window.AndroidBridge`)** exposes `getAppVersionCode`, `getAppVersionName`, `haptic`, `requestGps`, `isNative`, `scanQr`, `wakeOnLan`, `setThemeColors`, `installApk`, `saveKnownTvs`, `connectIp`, `rescanLan` and the pairing and wake methods below. Sensitive operations check that the WebView is on the app’s local page or the current TV’s origin. Android validates downloaded APKs before installation.
+  - `saveDevicePin(deviceId, pin)` stores a four-digit PIN in Android preferences under the TV’s persistent hexadecimal `deviceId` from `GET /api/health`. When DHCP changes the address, the app can restore pairing after rediscovering the TV.
+  - `getSavedPin(deviceId)` returns the stored PIN or an empty string if the ID or PIN is invalid, the entry is missing or the caller fails the trust check.
+  - `wakeAndConnect(mac, ip)` validates the MAC and LAN address, sends Wake-on-LAN packets and polls the companion. It opens `/customize` when the TV responds. A return value of `true` indicates valid inputs. It does not confirm a connection.
 - **5-Tab Mobile UI (`server/customize.html`):** `Home` · `Remote` (D-Pad, Magic Touchpad, Numpad, Inputs, Hardware Volume Keys → TV Volume, Cold-Start WOL) · `Content Hub` (Channels with real tuner numbers, Scholars, Radios, JSON backup) · `Multi-TV Sync` · `Settings` (with synced 5-theme styling + Reading Mode, Mushaf, Adhan, GPS, Sleep Timer, QR, and Health sheets).
 
 ---
@@ -101,7 +110,7 @@ All non-TV targets share the exact same single-source-of-truth frontend built by
 - **Native Desktop App (`desktop-app/` — Tauri v2):** Lightweight Rust/WebView shell (`~4 MB` Windows NSIS installer, plus `.msi`, macOS `.dmg`, Linux `.deb`/`.AppImage` built automatically by `.github/workflows/release-desktop.yml`). Includes System Tray with live next-prayer tooltip, minimize-to-tray background Adhan & native OS prayer notifications, launch-at-startup (`--minimized`), single-instance lock, `F11` fullscreen ambient mode, and `desktop:tray-hidden` animation pausing (~0% GPU when hidden).
 - **Browser New Tab Extension (`tools/build_extension.py`):** Packages Manifest V3 builds for Chrome/Edge (`islamic-tv-extension-chrome.zip`) and Firefox (`islamic-tv-extension-firefox.zip`) with zero invasive permissions, zero inline scripts, and a theme-matched switchable web search bar (`/` shortcut).
 - **Live Desktop Wallpaper (`tools/build_wallpaper.py`):** Packages `islamic-tv-wallpaper.zip` with `LivelyInfo.json` / `LivelyProperties.json` (Lively Wallpaper) and `project.json` (Wallpaper Engine) for clutter-free ambient desktop display with live theme, language, city, and night-dim controls.
-- **Offline Desktop & Mobile PWA (`tools/build_standalone.py`):** Ships `manifest.webmanifest` (`display: standalone`) and a cache-first offline Service Worker (`sw.js`) deployed automatically to GitHub Pages via `.github/workflows/pages.yml`.
+- **Offline Desktop & Mobile PWA (`tools/build_standalone.py`)** ships `manifest.webmanifest` and a **Network-First** Service Worker (`sw.js`) via `.github/workflows/pages.yml`. Same-origin GET requests fall back to the cache if the network fetch fails. A **non-zero-byte guard** checks response bodies before precaching or updating cached assets, so an empty response cannot overwrite a working copy.
 
 ---
 
@@ -109,7 +118,7 @@ All non-TV targets share the exact same single-source-of-truth frontend built by
 
 | Tool | Purpose |
 |---|---|
-| `tools/deploy.py` | Packages `islamic-tv.zip`, atomically deploys companion + launcher to a TV via SSH & Glasshouse, verifies `:8085/api/health`, and rolls back on failure. |
+| `tools/deploy.py` | Packages `islamic-tv.zip`, deploys the companion and launcher via SSH and Glasshouse, includes the signed APK if staged, verifies `:8085/api/health`, and rolls back on failure. |
 | `tools/setup.py` | Guided interactive CLI installer. |
 | `tools/build_android_apk.py` | Compiles and signs `dist/Islamic-TV-Remote.apk` using local JDK 11+ & Android SDK (`ISLAMIC_TV_KS_PASS` / gitignored `.keystore.env`). |
 | `tools/build_standalone.py` | Bundles the zero-root offline PWA / standalone web edition (`sw.js`, `manifest.webmanifest`, `appinfo.json`). |

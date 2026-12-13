@@ -4,14 +4,14 @@
 
 **LG webOS स्मार्ट टीवी की होम स्क्रीन पर क़ुरआन पढ़ें, नमाज़ का समय देखें और अज़ान सुनें। तिलावत सुनते हुए चाहें तो स्क्रीन बंद कर दें और अपने Android फ़ोन से आवाज़ कम या ज़्यादा करें।**
 
-[![Islamic TV OS v5.1.0](https://img.shields.io/badge/Islamic%20TV%20OS-v5.1.0-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
-[![Android APK v1.4.2](https://img.shields.io/badge/Android%20APK-v1.4.2-1E5B48?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
+[![Islamic TV OS v5.1.2](https://img.shields.io/badge/Islamic%20TV%20OS-v5.1.2-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
+[![Android APK v1.4.5](https://img.shields.io/badge/Android%20APK-v1.4.5-1E5B48?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
 [![भाषाएँ 15](https://img.shields.io/badge/%E0%A4%AD%E0%A4%BE%E0%A4%B7%E0%A4%BE%E0%A4%8F%E0%A4%81-15-264653?style=for-the-badge)](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=hi)
 [![लाइसेंस MIT](https://img.shields.io/badge/%E0%A4%B2%E0%A4%BE%E0%A4%87%E0%A4%B8%E0%A5%87%E0%A4%82%E0%A4%B8-MIT-8C641F?style=for-the-badge)](../../LICENSE)
 
-> **[एक क्लिक में हिन्दी डेमो खोलें](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=hi)** डेमो सीधे ब्राउज़र में चलता है। कुछ भी इंस्टॉल करने या टीवी को रूट करने की ज़रूरत नहीं है।
+> **[एक क्लिक में हिन्दी डेमो खोलें](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=hi)** ब्राउज़र में डेमो फ़ोन की खड़ी स्क्रीन और कंप्यूटर व टीवी की चौड़ी स्क्रीन के हिसाब से अपने आप ढल जाता है। कुछ भी इंस्टॉल करने या रूट करने की ज़रूरत नहीं है।
 
-[टीवी पैकेज और Android APK v1.4.2 डाउनलोड करें](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest) · [एआई से सेटअप कराने के लिए तैयार निर्देश](../../AI_SETUP_PROMPT.md) · [सिस्टम की बनावट](../../ARCHITECTURE.md) · [स्रोत और लाइसेंस](../../LICENSES.md) · [MIT लाइसेंस](../../LICENSE)
+[टीवी पैकेज और Android APK v1.4.5 डाउनलोड करें](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest) · [एआई से सेटअप कराने के लिए तैयार निर्देश](../../AI_SETUP_PROMPT.md) · [सिस्टम की बनावट](../../ARCHITECTURE.md) · [स्रोत और लाइसेंस](../../LICENSES.md) · [MIT लाइसेंस](../../LICENSE)
 
 ## बिना संगीत के 2 मिनट 52 सेकंड में पूरी झलक
 
@@ -38,7 +38,7 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 | LG webOS पर सभी सुविधाएँ | ऐसा रूट किया हुआ LG टीवी जो इस ऐप को चला सके और जिस पर Homebrew Channel, SSH और Glasshouse तैयार हों | होम स्क्रीन बदलें, बैकलाइट कम करें और HDMI पर कुछ देखते समय भी अज़ान सुनें। |
 | Android फ़ोन को रिमोट बनाएँ | Android 8.0 या नया संस्करण और उसी घरेलू नेटवर्क पर टीवी में चल रही Companion सेवा | आवाज़ घटाएँ या बढ़ाएँ, HDMI इनपुट बदलें और कई टीवी की सेटिंग एक जैसी रखें। |
 
-## v5.1.0 की सुविधाएँ
+## v5.1.2 की सुविधाएँ
 
 ### नमाज़ का समय, अज़ान और इक़ामत
 
@@ -62,7 +62,7 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 
 ### एक फ़ोन से कई टीवी का नियंत्रण
 
-फ़ोन के वॉल्यूम बटन से टीवी की आवाज़ बदल सकते हैं। Wake-on-LAN सेट करने पर फ़ोन से टीवी को स्टैंडबाय मोड से भी जगा सकते हैं। घर के टीवी आपस में जोड़ने पर थीम, आपकी जोड़ी हुई सामग्री और क़ुरआन की तिलावत की प्रगति सिंक हो जाती है। दूसरे कमरे में वहीं से पढ़ना शुरू करें जहाँ आपने छोड़ा था।
+फ़ोन के वॉल्यूम बटन से टीवी की आवाज़ बदल सकते हैं। पेयरिंग PIN अपने आप टीवी पर दिखता है। DHCP से IP पता बदलने पर भी ऐप टीवी को पहचानता है। Wake-on-LAN से एक टैप में टीवी को स्टैंडबाय से जगाएँ। घर के टीवी आपस में जोड़ने पर थीम, आपकी जोड़ी हुई सामग्री और क़ुरआन की तिलावत की प्रगति सिंक हो जाती है। दूसरे कमरे में वहीं से पढ़ना शुरू करें जहाँ आपने छोड़ा था।
 
 ## शुरू कैसे करें
 

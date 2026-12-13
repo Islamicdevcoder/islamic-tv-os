@@ -1,4 +1,6 @@
-# Islamic TV OS 5.1.0 for desktop
+# Islamic TV OS 5.1.2 for desktop
+
+[Check the latest release](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest) for available installers. The build targets are Windows x64 (`.exe` or `.msi`), Apple Silicon Macs (`.dmg`) and Linux x64 (`.AppImage` or `.deb`). If your package is missing, follow the build steps below.
 
 The Tauri v2 shell embeds the standalone site and opens `index.html?desktop=1` in the system WebView. Node.js supplies the build CLI only. The installed app needs no Node.js runtime or local server.
 

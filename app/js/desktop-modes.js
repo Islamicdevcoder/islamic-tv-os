@@ -139,9 +139,22 @@
       ev.preventDefault();
       var q = (input.value || '').trim();
       if (!q) return;
-      var isUrl = /^(https?:\/\/|[a-z0-9-]+(\.[a-z]{2,})(\/.*)?)$/i.test(q) && q.indexOf(' ') < 0;
-      if (isUrl) {
-        location.href = /^https?:\/\//i.test(q) ? q : ('https://' + q);
+      var targetUrl = null;
+      if (q.indexOf(' ') < 0) {
+        if (/^https?:\/\//i.test(q)) {
+          try {
+            var u = new URL(q);
+            if (u.protocol === 'http:' || u.protocol === 'https:') targetUrl = u.href;
+          } catch (_) {}
+        } else if (/^([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}(:\d{1,5})?(\/.*)?$/i.test(q)) {
+          try {
+            var u2 = new URL('https://' + q);
+            targetUrl = u2.href;
+          } catch (_) {}
+        }
+      }
+      if (targetUrl) {
+        location.href = targetUrl;
       } else {
         location.href = SEARCH_ENGINES[engineIdx].url + encodeURIComponent(q);
       }
@@ -283,9 +296,14 @@
       window.__ISLAMIC_DESKTOP__ = {
         toggleAutostart: function () {
           return invokeTauri('set_autostart', { enabled: !autoEnabled }).then(function (res) {
-            if (typeof res === 'boolean') autoEnabled = res;
-            else autoEnabled = !autoEnabled;
-            return autoEnabled;
+            if (typeof res === 'boolean') {
+              autoEnabled = res;
+              return autoEnabled;
+            }
+            return invokeTauri('get_autostart').then(function (cur) {
+              if (typeof cur === 'boolean') autoEnabled = cur;
+              return autoEnabled;
+            });
           });
         },
         toggleFullscreen: function () { return invokeTauri('toggle_fullscreen'); },
@@ -413,7 +431,7 @@
       var b = ql.querySelector('.ql-text b');
       var sm = document.getElementById('ql-livetv-sub');
       if (b) { b.removeAttribute('data-i18n'); b.textContent = ar ? 'البث المباشر والربط' : 'Live Streams & Hub'; }
-      if (sm) { sm.removeAttribute('data-i18n'); sm.textContent = ar ? 'بث الحرمين · تخصيص المحتوى وربط التلفاز' : 'Haramain live · customize & LG TV link'; }
+      if (sm) { sm.removeAttribute('data-i18n'); sm.textContent = ar ? 'بث الحرمين · تخصيص المحتوى وربط التلفاز' : 'Haramain live · LG TV setup'; }
     }
     var chRoom = document.getElementById('room-channels');
     if (chRoom) {
@@ -435,14 +453,16 @@
     if (window.TvBridge && typeof window.TvBridge.isTvEnvironment === 'function' && window.TvBridge.isTvEnvironment()) return;
     document.body.classList.add('is-pc-mode');
 
-    // Apply saved local PC customizations on boot
-    var initialCustom = loadPcCustom();
-    var hasAnyCustom = initialCustom.customSheikhs.length || initialCustom.hiddenSheikhs.length ||
-      initialCustom.customRadios.length || initialCustom.hiddenRadios.length ||
-      initialCustom.customChannels.length || initialCustom.hiddenChannels.length;
-    if (hasAnyCustom) {
-      setTimeout(function () { savePcCustom(initialCustom); }, 350);
-    }
+    // Apply saved local PC customizations on boot without overwriting newer edits
+    setTimeout(function () {
+      var latestCustom = loadPcCustom();
+      var hasAnyCustom = latestCustom.customSheikhs.length || latestCustom.hiddenSheikhs.length ||
+        latestCustom.customRadios.length || latestCustom.hiddenRadios.length ||
+        latestCustom.customChannels.length || latestCustom.hiddenChannels.length;
+      if (hasAnyCustom && window.__ISLAMIC_APP__ && typeof window.__ISLAMIC_APP__.applyLocalCustom === 'function') {
+        window.__ISLAMIC_APP__.applyLocalCustom(latestCustom);
+      }
+    }, 350);
 
     var chScroll = document.getElementById('ch-scroll');
     if (!chScroll || document.getElementById('pc-hub-wrap')) return;
@@ -683,10 +703,9 @@
         if (!clean) return;
         if (hasTauri) {
           invokeTauri('open_tv_studio', { ip: clean, title: name || ('LG TV (' + clean + ')') }).then(function (res) {
-            if (res === null) {
-              var host = clean.indexOf(':') >= 0 ? clean : (clean + ':8085');
-              try { window.open('http://' + host + '/customize', '_blank', 'noopener'); } catch (_) {}
-            }
+            if (res === true) return;
+            var host = clean.indexOf(':') >= 0 ? clean : (clean + ':8085');
+            try { window.open('http://' + host + '/customize', '_blank', 'noopener'); } catch (_) {}
           });
           return;
         }

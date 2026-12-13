@@ -1,0 +1,718 @@
+/* Home on portrait phones. app.js owns the mode switch and stage sizing. */
+html.is-mobile-portrait,
+html.is-mobile-portrait body,
+#stage.is-mobile-portrait {
+  width: 100%;
+  max-width: 100vw;
+  height: auto;
+  min-height: 100dvh;
+  overflow-x: clip;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y pinch-zoom;
+  scroll-padding-bottom: calc(92px + env(safe-area-inset-bottom));
+}
+
+html.is-mobile-portrait {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+#stage.is-mobile-portrait {
+  position: relative;
+  --mob-inset: clamp(12px, 3.3vw, 20px);
+  --mob-glass: var(--glass);
+  --mob-dock: var(--navy-900);
+  --mob-shadow: 0 8px 24px -12px rgba(0, 0, 0, .6);
+  --mob-dock-bottom: max(8px, env(safe-area-inset-bottom));
+}
+
+html[data-theme="andalus-sand"] #stage.is-mobile-portrait {
+  --mob-glass: rgba(255, 252, 245, .92);
+  --mob-dock: #fffaf0;
+  --mob-shadow: 0 8px 22px -12px rgba(98, 64, 18, .36);
+}
+
+#stage.is-mobile-portrait .room.is-active {
+  position: relative;
+  min-height: 100dvh;
+  height: auto;
+  padding-bottom: calc(92px + env(safe-area-inset-bottom));
+  contain: none;
+  isolation: isolate;
+}
+
+#stage.is-mobile-portrait :is(.home-bg, .mushaf-bg, .room-bg) {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+}
+
+#stage.is-mobile-portrait [data-focusable].is-focused {
+  box-shadow: none !important;
+  transform: none !important;
+}
+
+#stage.is-mobile-portrait :is(button, [data-focusable]):focus-visible {
+  outline: 2px solid currentColor !important;
+  outline-offset: -3px;
+}
+
+#stage.is-mobile-portrait :is(button, [data-focusable]):active {
+  transform: scale(.97) !important;
+  filter: brightness(.91);
+}
+
+/* Two-row header. Seasonal and child-safe notices can grow the first row. */
+#stage.is-mobile-portrait #room-home {
+  padding-inline: var(--mob-inset);
+  padding-top: calc(8px + env(safe-area-inset-top));
+}
+
+#stage.is-mobile-portrait .topbar,
+#stage.is-mobile-portrait .home-stage {
+  position: relative;
+  inset: auto;
+  width: 100%;
+  max-width: 540px;
+  margin-inline: auto;
+}
+
+#stage.is-mobile-portrait .topbar {
+  height: auto;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 7px 0;
+  margin-bottom: 11px;
+}
+
+#stage.is-mobile-portrait .tb-left { display: contents; }
+#stage.is-mobile-portrait .tb-center,
+#stage.is-mobile-portrait .tb-cond,
+#stage.is-mobile-portrait .tb-badges:empty,
+#stage.is-mobile-portrait #room-home [data-action="screenOff"] { display: none; }
+
+#stage.is-mobile-portrait .tb-right {
+  gap: 4px 6px;
+  flex-wrap: wrap;
+  padding-inline-end: 5px;
+  overflow: visible;
+}
+
+#stage.is-mobile-portrait .emblem { width: 26px; height: 26px; }
+#stage.is-mobile-portrait .tb-hijri {
+  flex: 1 0 calc(100% - 32px);
+  min-width: 0;
+  font-size: 17px;
+  line-height: 1.25;
+  white-space: normal;
+  text-wrap: balance;
+  overflow: visible;
+}
+
+html[dir="ltr"] #stage.is-mobile-portrait .tb-hijri { font-size: 15px; }
+#stage.is-mobile-portrait .tb-badges { gap: 4px; flex: 0 1 auto; flex-wrap: wrap; }
+#stage.is-mobile-portrait :is(.sb-badge, .safe-badge) {
+  height: 23px;
+  padding: 0 8px;
+  gap: 4px;
+  font-size: 11px;
+}
+
+#stage.is-mobile-portrait :is(.tb-loc, .tb-weather) {
+  display: flex;
+  gap: 4px;
+  padding: 0 6px;
+  height: 28px;
+  color: var(--alabaster);
+  background: var(--mob-glass);
+  border: 1px solid var(--gold-line);
+  border-radius: 16px;
+  font-size: 12.5px;
+  line-height: 1.3;
+}
+
+#stage.is-mobile-portrait #loc-label {
+  max-width: 26vw;
+  white-space: normal;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+#stage.is-mobile-portrait .tb-loc { height: auto; min-height: 28px; }
+#stage.is-mobile-portrait .tb-loc:has(+ .tb-weather:not([hidden])) {
+  border-inline-end: 0;
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+}
+
+#stage.is-mobile-portrait .tb-weather {
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+}
+
+#stage.is-mobile-portrait .tb-loc:has(+ .tb-weather:not([hidden])) i { display: none; }
+#stage.is-mobile-portrait .tb-temp { font-size: 12.5px; direction: ltr; }
+#stage.is-mobile-portrait .topbar i[data-icon] { font-size: 15px; color: var(--gold-hi); }
+#stage.is-mobile-portrait .tb-pills {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+}
+
+#stage.is-mobile-portrait .tb-pills > button {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  gap: 6px;
+  border-radius: 50%;
+  border: 1px solid var(--gold-line);
+  color: var(--gold-hi);
+  background: var(--mob-glass);
+  box-shadow: inset 0 1px rgba(255, 255, 255, .05);
+  font-size: 12.5px;
+}
+
+#stage.is-mobile-portrait .tb-pills i[data-icon] { font-size: 18px; color: inherit; }
+#stage.is-mobile-portrait .tb-pills #khatmah-btn {
+  order: -1;
+  flex: 0 1 auto;
+  min-width: 0;
+  width: auto;
+  margin-inline-end: auto;
+  padding: 0 12px;
+  border-radius: 20px;
+  color: var(--alabaster);
+  background: linear-gradient(var(--gold-wash), var(--gold-wash)), var(--mob-glass);
+}
+
+#stage.is-mobile-portrait #khatmah-btn i[data-icon] { color: var(--gold-hi); }
+#stage.is-mobile-portrait .tb-pills :is(.kahf-pill, .eid-pill) {
+  border-color: var(--gold-line-strong);
+  background: var(--gold-wash);
+}
+
+/* Keep the accessible names of icon-only actions. */
+#stage.is-mobile-portrait .pill-btn .tip,
+#stage.is-mobile-portrait .tb-pills :is(.kahf-pill, .eid-pill) span,
+#stage.is-mobile-portrait .np-btn span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  padding: 0;
+  inset: 0;
+}
+
+#stage.is-mobile-portrait .tb-pills:has(.kahf-pill:not([hidden])):has(.eid-pill:not([hidden])) {
+  gap: 3px;
+}
+
+#stage.is-mobile-portrait .tb-pills:has(.kahf-pill:not([hidden])):has(.eid-pill:not([hidden])) > button {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+}
+
+#stage.is-mobile-portrait .tb-pills:has(.kahf-pill:not([hidden])):has(.eid-pill:not([hidden])) #khatmah-btn {
+  padding: 0 6px;
+  font-size: 11.5px;
+}
+
+#stage.is-mobile-portrait .tb-pills:has(.kahf-pill:not([hidden])):has(.eid-pill:not([hidden])) #khatmah-btn i {
+  display: none;
+}
+
+/* Mihrab. Use the theme's own gold, ink and glass, including the cedar
+   palette defined on the prayer panel in Andalus Sand. */
+#stage.is-mobile-portrait .home-stage,
+#stage.is-mobile-portrait #room-home .showcase {
+  flex-direction: column;
+  gap: 12px;
+}
+
+#stage.is-mobile-portrait .mihrab {
+  width: 100%;
+  padding: 18px 11px 12px;
+  border: 1px solid var(--gold-line-strong);
+  border-radius: 24px;
+  background:
+    radial-gradient(ellipse 85% 42% at 50% 0, rgba(244, 210, 135, .13), transparent 78%),
+    linear-gradient(165deg, var(--navy-800), var(--navy-900) 80%);
+  box-shadow: inset 0 1px rgba(255, 246, 201, .12), var(--mob-shadow);
+}
+
+/* A shallow arch and a diamond echo the TV finial. */
+#stage.is-mobile-portrait .mihrab::before {
+  content: '';
+  position: absolute;
+  inset: 6px 18px auto;
+  height: 32px;
+  border-top: 1px solid var(--gold-line);
+  border-radius: 50% 50% 0 0;
+  pointer-events: none;
+}
+
+#stage.is-mobile-portrait .mihrab::after {
+  content: '';
+  position: absolute;
+  inset: 4px auto auto 50%;
+  width: 5px;
+  height: 5px;
+  transform: translateX(-50%) rotate(45deg);
+  background: var(--gold-hi);
+  box-shadow: 0 0 7px var(--gold-line-strong);
+}
+
+#stage.is-mobile-portrait :is(.mihrab-frame, .mihrab-finial, .mihrab-glass),
+#stage.is-mobile-portrait .next-ribbon::before,
+#stage.is-mobile-portrait .next-ribbon::after,
+#stage.is-mobile-portrait .pr-row::before { display: none; }
+
+#stage.is-mobile-portrait .mihrab-content {
+  position: relative;
+  inset: auto;
+  padding: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 11px 8px;
+}
+
+#stage.is-mobile-portrait .mihrab-crown {
+  flex-direction: row;
+  justify-content: center;
+  gap: clamp(5px, 2vw, 12px);
+  contain: none;
+}
+
+#stage.is-mobile-portrait .analog {
+  flex: none;
+  width: 52px;
+  height: 52px;
+  box-shadow: 0 3px 12px rgba(0, 0, 0, .3);
+}
+
+#stage.is-mobile-portrait .digital {
+  display: grid;
+  align-items: center;
+  text-align: center;
+  margin: 0;
+  gap: 3px;
+}
+
+#stage.is-mobile-portrait .dg-time {
+  grid-column: 1;
+  grid-row: 1 / 3;
+  font-size: 28px;
+  letter-spacing: 0;
+}
+
+#stage.is-mobile-portrait :is(.dg-sec, .dg-ampm) {
+  grid-column: 2;
+  margin: 0;
+  font-size: 14px;
+  color: var(--gold-hi);
+}
+
+#stage.is-mobile-portrait .dg-ampm:empty { display: none; }
+#stage.is-mobile-portrait .digital:has(.dg-ampm:empty) .dg-sec { grid-row: 1 / 3; }
+#stage.is-mobile-portrait .next-ribbon {
+  margin: 0;
+  padding: 7px 3px 13px;
+  min-height: 64px;
+  border-radius: 16px;
+  border: 1px solid var(--gold-line);
+  contain: none;
+}
+
+#stage.is-mobile-portrait .next-ribbon:not(.is-now, .is-soon) {
+  background: linear-gradient(125deg, var(--gold-wash), rgba(255, 255, 255, .025));
+}
+
+#stage.is-mobile-portrait .nr-label { font-size: 12px; line-height: 1.45; text-wrap: balance; }
+#stage.is-mobile-portrait .nr-count { font-size: 20px; line-height: 1.2; }
+#stage.is-mobile-portrait .nr-progress { inset: auto 16% 7px; }
+
+#stage.is-mobile-portrait .prayer-list {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+
+#stage.is-mobile-portrait .pr-row {
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  min-height: 56px;
+  padding: 5px 2px;
+  border-radius: 13px;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+
+#stage.is-mobile-portrait .pr-row:not(.is-next, .is-soon) {
+  background: rgba(255, 255, 255, .055);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .045);
+}
+
+#stage.is-mobile-portrait .pr-name { font-size: 12px; gap: 4px; }
+#stage.is-mobile-portrait .pr-time { font-size: 13.5px; gap: 4px; }
+#stage.is-mobile-portrait .pr-time small { font-size: 12px; color: inherit; }
+#stage.is-mobile-portrait .pr-row.is-past :is(.pr-name, .pr-time) { opacity: .8; }
+#stage.is-mobile-portrait .pr-row.is-third {
+  grid-column: 1 / -1;
+  flex-direction: row;
+  justify-content: space-between;
+  min-height: 39px;
+  padding: 5px 13px;
+  margin: 0;
+}
+
+#stage.is-mobile-portrait .pr-row.is-third .pr-name { font-size: 15px; gap: 7px; }
+#stage.is-mobile-portrait .pr-name i[data-icon] { font-size: 15px; color: var(--gold-hi); }
+#stage.is-mobile-portrait .pr-row.is-next {
+  background: var(--gold-grad);
+  box-shadow: inset 0 1px rgba(255, 250, 219, .6), 0 4px 16px -7px rgba(240, 196, 94, .68);
+}
+
+#stage.is-mobile-portrait .pr-row:is(.is-next, .is-soon) :is(.pr-name, .pr-time, i[data-icon]) {
+  color: var(--navy-900);
+  opacity: 1;
+  font-weight: 800;
+}
+
+#stage.is-mobile-portrait .pr-row:is(.is-next, .is-soon) .pr-name::after {
+  font-family: var(--f-ui);
+  font-size: 11px;
+  padding: 2px 7px;
+  color: var(--navy-900);
+  background: rgba(255, 255, 255, .34);
+}
+
+#stage.is-mobile-portrait .ramadan-strip {
+  grid-column: 1 / -1;
+  height: auto;
+  margin: 0;
+  padding: 4px;
+  gap: 4px;
+}
+
+#stage.is-mobile-portrait .rs-item { height: 41px; padding: 0 3px; }
+#stage.is-mobile-portrait .rs-item small { font-size: 11px; }
+#stage.is-mobile-portrait .rs-item b { font-size: 14px; }
+#stage.is-mobile-portrait .rs-moon { width: 24px; transform: scale(.68); }
+
+/* Reading card. The TV crop includes a large illustration intended for a
+   wide margin. Keep a quiet paper ground behind the phone's text column. */
+#stage.is-mobile-portrait #room-home #showcase-card {
+  flex: none;
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 5px;
+  padding: 14px 16px 15px;
+  border-radius: 22px;
+  border: 1px solid var(--gold-line-strong);
+  box-shadow: var(--mob-shadow);
+}
+
+html:not([data-theme="makkah-kiswah"]) #stage.is-mobile-portrait:not([data-card-palette="night"]) #room-home #showcase-card,
+#stage.is-mobile-portrait[data-card-palette="parchment"] #room-home #showcase-card {
+  background: radial-gradient(ellipse at 50% 25%, #fffdf4, #f5eedb 74%, #e9dcbb);
+}
+
+#stage.is-mobile-portrait #room-home #showcase-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background:
+    repeating-linear-gradient(45deg, currentColor 0 1px, transparent 1px 18px),
+    repeating-linear-gradient(-45deg, currentColor 0 1px, transparent 1px 18px);
+  opacity: .075;
+  mask-image: linear-gradient(180deg, black, transparent 34%, transparent 74%, black);
+  pointer-events: none;
+}
+
+#stage.is-mobile-portrait #room-home #showcase-card::after {
+  inset: 5px;
+  border-radius: 17px;
+  border: 1px solid var(--pc-bronze);
+  opacity: .29;
+  box-shadow: none;
+}
+
+#stage.is-mobile-portrait #room-home .pc-badge,
+#stage.is-mobile-portrait #room-home .pc-pinned {
+  position: relative;
+  inset: auto;
+  height: auto;
+  min-height: 26px;
+  max-width: 100%;
+  padding: 3px 12px;
+  line-height: 1.4;
+  font-size: 14px;
+  clip-path: none;
+  border-radius: 18px;
+}
+
+#stage.is-mobile-portrait #room-home .pc-badge::before,
+#stage.is-mobile-portrait #room-home .pc-badge::after { content: none; }
+#stage.is-mobile-portrait #room-home .pc-pinned { gap: 4px; font-size: 11px; }
+#stage.is-mobile-portrait #room-home .pc-body {
+  contain: none !important;
+  position: relative !important;
+  inset: auto !important;
+  width: 100%;
+  overflow: visible;
+  overflow-wrap: anywhere;
+}
+
+#stage.is-mobile-portrait #room-home .pc-intro {
+  margin-bottom: 4px;
+  font-size: 13.5px;
+}
+
+#stage.is-mobile-portrait #room-home .pc-text {
+  max-width: 100%;
+  font-family: var(--f-classic);
+  font-size: clamp(20px, 5.5vw, 25px);
+  line-height: 1.72;
+  text-wrap: balance;
+}
+
+#stage.is-mobile-portrait #room-home .pc-divider {
+  width: 57%;
+  margin: 6px 0;
+  gap: 8px;
+}
+
+#stage.is-mobile-portrait #room-home .pc-divider svg { width: 16px; height: 16px; }
+#stage.is-mobile-portrait #room-home :is(.pc-meaning, .pc-benefit) {
+  max-width: 100%;
+  font-size: 13.5px;
+  line-height: 1.6;
+  text-wrap: balance;
+  unicode-bidi: plaintext;
+}
+
+#stage.is-mobile-portrait #room-home .pc-ref {
+  font-size: 12.5px;
+  margin-top: 6px;
+  text-wrap: balance;
+  unicode-bidi: plaintext;
+}
+
+html[data-fs="large"] #stage.is-mobile-portrait #room-home .pc-text { font-size: clamp(24px, 6.5vw, 30px); }
+html[data-fs="large"] #stage.is-mobile-portrait #room-home :is(.pc-meaning, .pc-benefit) { font-size: 16px; }
+
+#stage.is-mobile-portrait #room-home .pc-controls {
+  position: relative;
+  inset: auto;
+  margin: 6px auto 0;
+  padding: 3px 5px;
+  gap: clamp(4px, 1.6vw, 10px);
+  border-radius: 24px;
+  border: 1px solid color-mix(in srgb, var(--pc-bronze) 35%, transparent);
+  background: color-mix(in srgb, var(--pc-bronze) 7%, transparent);
+  box-shadow: none;
+}
+
+#stage.is-mobile-portrait #room-home #showcase-card .pc-controls button {
+  flex: none;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--pc-bronze);
+  box-shadow: none;
+}
+
+#stage.is-mobile-portrait #room-home #showcase-card .pc-controls i[data-icon] {
+  font-size: 19px;
+  color: inherit;
+}
+
+#stage.is-mobile-portrait .pc-gear span { display: none; }
+#stage.is-mobile-portrait #room-home .pc-counter {
+  min-width: 62px;
+  font-size: 12.5px;
+  gap: 4px;
+  line-height: 1.4;
+}
+
+#stage.is-mobile-portrait .pc-timer { width: 50px; }
+
+/* Home shortcuts and optional playback controls. */
+#stage.is-mobile-portrait #home-strip,
+#stage.is-mobile-portrait #home-strip .quick-launch {
+  height: auto;
+  min-width: 0;
+}
+
+#stage.is-mobile-portrait #home-strip .quick-launch {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+#stage.is-mobile-portrait #home-strip .ql-card,
+#stage.is-mobile-portrait #room-home .now-playing {
+  min-height: 78px;
+  gap: 8px;
+  padding: 9px;
+  border-radius: 17px;
+  border: 1px solid var(--gold-line);
+  background: var(--mob-glass);
+  box-shadow: var(--mob-shadow);
+}
+
+/* Reserve the whole first line for localized titles, with the artwork
+   and two lines of detail sharing the second row. */
+#stage.is-mobile-portrait #home-strip .ql-card {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  grid-template-rows: auto 44px;
+  gap: 2px 8px;
+}
+
+#stage.is-mobile-portrait #home-strip .ql-text { display: contents; }
+#stage.is-mobile-portrait #home-strip .ql-art-bg { opacity: .07; }
+#stage.is-mobile-portrait .ql-medal {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  box-shadow: none;
+}
+
+#stage.is-mobile-portrait #home-strip .ql-text b {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  font-size: 13.5px;
+  line-height: 1.85;
+  color: var(--alabaster);
+  -webkit-line-clamp: 1;
+}
+
+html[lang="en"] #stage.is-mobile-portrait #home-strip [data-arg="mushaf"] b {
+  font-size: clamp(12px, 3.35vw, 13.5px);
+  letter-spacing: -.015em;
+}
+
+#stage.is-mobile-portrait #home-strip .ql-text small {
+  font-size: 11px;
+  color: var(--alabaster-70);
+  line-height: 1.45;
+}
+
+#stage.is-mobile-portrait #room-home .now-playing {
+  height: auto;
+  min-height: 64px;
+  max-width: 100%;
+}
+
+#stage.is-mobile-portrait #room-home .np-medal { width: 37px; height: 37px; }
+#stage.is-mobile-portrait #room-home .np-text { display: flex; align-items: stretch; gap: 0; }
+#stage.is-mobile-portrait #room-home :is(.np-kicker, .np-sub) {
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--alabaster-70);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#stage.is-mobile-portrait #room-home .np-title { font-size: 16px; }
+#stage.is-mobile-portrait #room-home .np-actions { gap: 4px; }
+#stage.is-mobile-portrait #room-home .np-btn {
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  background: var(--mob-glass);
+}
+
+#stage.is-mobile-portrait #room-home .np-btn i[data-icon] { font-size: 17px; color: var(--gold-hi); }
+#stage.is-mobile-portrait #room-home .np-main { background: var(--gold-grad); }
+#stage.is-mobile-portrait #room-home .np-main i[data-icon] { color: var(--navy-900); }
+#stage.is-mobile-portrait #room-home .np-sleep { padding: 0 6px; gap: 3px; font-size: 11px; }
+#stage.is-mobile-portrait .now-playing:has(.np-sleep:not([hidden])) .np-medal { display: none; }
+
+/* Fixed navigation. Keep the room and night-dim visibility rules intact. */
+#stage.is-mobile-portrait #dock {
+  position: fixed;
+  left: 10px;
+  right: 10px;
+  bottom: var(--mob-dock-bottom);
+  height: 62px;
+  max-width: 540px;
+  margin-inline: auto;
+  transform: none;
+  z-index: 60;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 31px;
+  background: var(--mob-dock);
+  background: color-mix(in srgb, var(--mob-dock) 94%, transparent);
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
+  border: 1px solid var(--gold-line-strong);
+  box-shadow: 0 5px 24px rgba(0, 0, 0, .25), inset 0 1px rgba(255, 255, 255, .09);
+}
+
+#stage.is-mobile-portrait #dock .dock-tab {
+  flex: 1 1 0;
+  border: 1px solid transparent;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  border-radius: 25px;
+  font-size: 11px;
+  line-height: 1.4;
+  font-weight: 700;
+  white-space: nowrap;
+  background: transparent;
+  color: var(--alabaster-70);
+  box-shadow: none;
+}
+
+#stage.is-mobile-portrait #dock .dock-tab i[data-icon] {
+  color: inherit;
+  font-size: 20px;
+}
+
+#stage.is-mobile-portrait #dock .dock-tab.is-active {
+  color: var(--gold-hi);
+  background: radial-gradient(ellipse at 50% 0, var(--gold-wash), transparent 85%), var(--gold-wash);
+  border-color: var(--gold-line);
+}
+
+#stage.is-mobile-portrait #toast {
+  position: fixed;
+  bottom: calc(72px + var(--mob-dock-bottom));
+  width: max-content;
+  max-width: min(90vw, 480px);
+  padding: 10px 16px;
+  font-size: 13px;
+  line-height: 1.5;
+  text-align: center;
+  overflow-wrap: anywhere;
+  border-radius: 18px;
+  color: var(--alabaster);
+  background: var(--mob-dock);
+  box-shadow: var(--mob-shadow);
+}

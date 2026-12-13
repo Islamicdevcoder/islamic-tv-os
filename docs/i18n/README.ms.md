@@ -5,15 +5,15 @@
 Baca al-Quran, semak waktu solat dan dengar bacaan al-Quran di TV. Pada TV LG webOS yang serasi, Islamic TV OS boleh menggantikan skrin utama. Perkhidmatan setempat pada TV membolehkan anda menggunakan telefon Android sebagai alat kawalan jauh.
 
 [![Demo langsung ▶](https://img.shields.io/badge/Demo%20langsung-%E2%96%B6-13795B?style=for-the-badge)](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=ms)
-[![Versi v5.1.0](https://img.shields.io/badge/Versi-v5.1.0-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
-[![Muat turun APK Android v1.4.2](https://img.shields.io/badge/Muat%20turun%20APK%20Android-v1.4.2-297342?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk)
+[![Versi v5.1.2](https://img.shields.io/badge/Versi-v5.1.2-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
+[![Muat turun APK Android v1.4.5](https://img.shields.io/badge/Muat%20turun%20APK%20Android-v1.4.5-297342?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk)
 ![Bahasa 15](https://img.shields.io/badge/Bahasa-15-465880?style=for-the-badge)
 ![Kawalan setempat 100%](https://img.shields.io/badge/Kawalan%20setempat-100%25-08665B?style=for-the-badge)
 [![Lesen MIT](https://img.shields.io/badge/Lesen-MIT-775511?style=for-the-badge)](../../LICENSE)
 
 > **[Cuba demo dengan satu klik](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=ms)**
 >
-> Buka pautan dalam pelayar moden pada TV pintar, komputer, tablet atau telefon. Tiada pemasangan atau akses root diperlukan. Pilih kad bacaan dan tekan **OK** untuk membacanya pada skrin penuh.
+> Dalam pelayar, paparan demo menyesuaikan diri dengan skrin telefon dalam mod potret serta skrin lebar komputer dan TV. Tiada pemasangan atau akses root diperlukan. Pilih kad bacaan dan tekan **OK** untuk membacanya pada skrin penuh.
 
 > **[Sediakan TV dari awal dengan bantuan AI](../../AI_SETUP_PROMPT.md)**
 >
@@ -42,9 +42,9 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 | **Sambungan tab baharu** | Chrome / Edge / Firefox (`islamic-tv-extension-*.zip`, Manifest V3, tanpa kebenaran yang menjejaskan privasi) | Setiap tab baharu memaparkan waktu solat dan bahan bacaan dalam susun atur yang ringkas. Bar carian kecil membolehkan anda menukar enjin carian (`/` · Google / DuckDuckGo / Bing / Startpage). |
 | **Kertas dinding desktop bergerak** | [Lively Wallpaper](https://www.rocksdanister.com/lively/) (percuma dan bersumber terbuka) atau Wallpaper Engine (`islamic-tv-wallpaper.zip`) | Waktu solat kekal dipaparkan sementara ayat al-Quran dan hadis bersilih ganti. Tukar tema, bahasa dan bandar serta-merta. |
 | **LG webOS dengan akses root** | Perisian tegar yang serasi, Homebrew Channel, SSH dan Glasshouse. | Semua fungsi di atas berserta penggantian skrin utama, azan semasa menonton melalui HDMI, siaran TV atau YouTube, kawalan lampu latar, pilihan mematikan panel, siaran satelit tanpa internet, penetapan butang fizikal dan simpanan luar talian. |
-| **Alat kawalan jauh Android v1.4.2** | Android 8.0 ke atas dan TV yang menjalankan perkhidmatan pendamping pada rangkaian rumah yang sama. Tidak perlu inframerah. | Pasangkan melalui kod QR, kawal bunyi dan main balik, hidupkan TV daripada mod siap siaga, urus kandungan dan segerakkan beberapa TV. |
+| **Alat kawalan jauh Android v1.4.5** | Android 8.0 ke atas dan TV yang menjalankan perkhidmatan pendamping pada rangkaian rumah yang sama. Tidak perlu inframerah. | Pasangkan melalui kod QR, kawal bunyi dan main balik, hidupkan TV daripada mod siap siaga, urus kandungan dan segerakkan beberapa TV. |
 
-## Ciri dalam v5.1.0
+## Ciri dalam v5.1.2
 
 ### Membaca dengan selesa dari sofa
 
@@ -74,7 +74,7 @@ Panduan persediaan awal menawarkan **5 tema dan 15 bahasa** dengan kedua-dua ara
 
 ### Menggunakan Android sebagai alat kawalan jauh
 
-Aplikasi **v1.4.2** menyediakan butang arah, pad sentuh, pad angka, pilihan HDMI dan kawalan kelantangan melalui butang telefon menggunakan Wi-Fi. **Wake-on-LAN** boleh menghidupkan TV yang telah disediakan walaupun semua TV dalam mod siap siaga. Segerakkan tema, tetapan, kandungan dan kemajuan khatam. Antara muka dimuatkan daripada TV dan kemas kini OTA bagi APK yang ditandatangani dihantar melalui rangkaian setempat.
+Aplikasi **v1.4.5** menyediakan butang arah, pad sentuh, pad angka, pilihan HDMI dan kawalan kelantangan melalui butang telefon menggunakan Wi-Fi. PIN untuk memasangkan peranti muncul secara automatik pada skrin TV. Aplikasi tetap mengenali TV walaupun alamat IP berubah melalui DHCP. Hidupkan TV dengan satu ketikan melalui **Wake-on-LAN**. Segerakkan tema, tetapan, kandungan dan kemajuan khatam. Antara muka dimuatkan daripada TV dan kemas kini OTA bagi APK yang ditandatangani dihantar melalui rangkaian setempat.
 
 ## Panduan ringkas
 

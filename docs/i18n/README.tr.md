@@ -5,15 +5,15 @@
 Televizyonunuzdan Kur’an okuyun, namaz vakitlerini takip edin ve tilavet dinleyin. Uyumlu LG webOS televizyonlarda Islamic TV OS ana ekranın yerini alabilir. Televizyonda çalışan yerel hizmet sayesinde Android telefonunuzu kumanda olarak kullanabilirsiniz.
 
 [![Canlı demo ▶](https://img.shields.io/badge/Canl%C4%B1%20demo-%E2%96%B6-13795B?style=for-the-badge)](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=tr)
-[![Sürüm v5.1.0](https://img.shields.io/badge/S%C3%BCr%C3%BCm-v5.1.0-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
-[![Android APK indir v1.4.2](https://img.shields.io/badge/Android%20APK%20indir-v1.4.2-297342?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk)
+[![Sürüm v5.1.2](https://img.shields.io/badge/S%C3%BCr%C3%BCm-v5.1.2-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
+[![Android APK indir v1.4.5](https://img.shields.io/badge/Android%20APK%20indir-v1.4.5-297342?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk)
 ![Dil 15](https://img.shields.io/badge/Dil-15-465880?style=for-the-badge)
 ![Yerel denetim 100%](https://img.shields.io/badge/Yerel%20denetim-100%25-08665B?style=for-the-badge)
 [![Lisans MIT](https://img.shields.io/badge/Lisans-MIT-775511?style=for-the-badge)](../../LICENSE)
 
 > **[Canlı demoyu tek tıkla deneyin](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=tr)**
 >
-> Akıllı TV, bilgisayar, tablet veya telefonunuzda güncel bir tarayıcıyla açın. Kurulum veya root erişimi gerekmez. Okuma kartını seçip **OK** tuşuna basarak tam ekrana geçin.
+> Tarayıcıdaki demo, dikey tutulan telefonlara ve geniş ekranlı bilgisayar ve televizyonlara uyum sağlar. Kurulum veya root erişimi gerekmez. Okuma kartını seçip **OK** tuşuna basarak tam ekrana geçin.
 
 > **[Yapay zekâ yardımıyla sıfırdan kurulum](../../AI_SETUP_PROMPT.md)**
 >
@@ -42,9 +42,9 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 | **Yeni sekme eklentisi** | Chrome / Edge / Firefox (`islamic-tv-extension-*.zip`, Manifest V3, hassas izin istemez) | Her yeni sekmede namaz vakitleri ve okumalar için sade bir panel açılır. Küçük arama çubuğunda arama motorunu değiştirebilirsiniz (`/` · Google / DuckDuckGo / Bing / Startpage). |
 | **Hareketli masaüstü duvar kâğıdı** | [Lively Wallpaper](https://www.rocksdanister.com/lively/) (ücretsiz ve açık kaynaklı) veya Wallpaper Engine (`islamic-tv-wallpaper.zip`) | Namaz vakitlerinin yanında sırayla ayet ve hadisler gösterilir. Temayı, dili ve şehri anında değiştirebilirsiniz. |
 | **Root erişimli LG webOS** | Uyumlu aygıt yazılımı, Homebrew Channel, SSH ve Glasshouse. | Bunlara ek olarak ana ekranı değiştirme, HDMI, canlı TV ve YouTube’da ezan, arka ışığı kısma, paneli kapatma, internetsiz uydu yayını, fiziksel tuşlara işlev atama ve çevrimdışı önbellek. |
-| **Android kumanda v1.4.2** | Android 8.0 veya üzeri ve aynı ev ağında yerel hizmeti çalıştıran TV. Kızılötesi gerekmez. | QR kodla eşleştirin, sesi ve oynatmayı yönetin, TV’yi beklemeden çıkarın, içeriği düzenleyin ve televizyonları eşitleyin. |
+| **Android kumanda v1.4.5** | Android 8.0 veya üzeri ve aynı ev ağında yerel hizmeti çalıştıran TV. Kızılötesi gerekmez. | QR kodla eşleştirin, sesi ve oynatmayı yönetin, TV’yi beklemeden çıkarın, içeriği düzenleyin ve televizyonları eşitleyin. |
 
-## v5.1.0 sürümünün özellikleri
+## v5.1.2 sürümünün özellikleri
 
 ### Koltuğunuzdan rahatça okuyun
 
@@ -74,7 +74,7 @@ Hafs rivayetine göre düzenlenen **604 sayfalık Medine Mushafı** karşılıkl
 
 ### Android telefonunuzu kumandaya dönüştürün
 
-**v1.4.2** sürümünde Wi-Fi üzerinden yön tuşlarını, dokunmatik yüzeyi, rakamları, HDMI seçimini ve telefonun ses tuşlarını kullanın. **Wake-on-LAN** ile tüm TV’ler beklemede olsa bile ayarlanmış bir televizyonu açabilirsiniz. Tema, ayarlar, içerik ve hatim ilerlemesini eşitleyin. Arayüz TV’den yüklenir, imzalı APK güncellemeleri yerel ağ üzerinden kablosuz gelir.
+**v1.4.5** sürümünde Wi-Fi üzerinden yön tuşlarını, dokunmatik yüzeyi, rakamları, HDMI seçimini ve telefonun ses tuşlarını kullanın. Eşleştirme PIN’i TV ekranında otomatik olarak belirir. DHCP ile IP adresi değişse bile uygulama TV’yi tanır. **Wake-on-LAN** ile tek dokunuşta TV’yi bekleme modundan çıkarın. Tema, ayarlar, içerik ve hatim ilerlemesini eşitleyin. Arayüz TV’den yüklenir, imzalı APK güncellemeleri yerel ağ üzerinden kablosuz gelir.
 
 ## Hızlı başlangıç
 

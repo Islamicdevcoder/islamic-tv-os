@@ -1974,7 +1974,7 @@ html:is([data-theme="madinah-emerald"], [data-theme="makkah-kiswah"]) :is(.kahf-
 /* ── 12a · Topbar anti-crowding ────────────────────────────────────── */
 .topbar.has-special-pill .tb-loc { display: none; }
 .topbar .tb-center {
-  max-width: 340px;
+  max-width: 420px;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;

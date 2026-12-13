@@ -1622,7 +1622,6 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
       }
     } catch (_) {} // Browser or older APK without offline wake support.
   }
-  const saveFleetSoon = debounce(saveFleet, 250);
   function normMac(m) { const s = String(m || '').trim().toLowerCase().replace(/-/g, ':'); return /^([0-9a-f]{2}:){5}[0-9a-f]{2}$/.test(s) && s !== '00:00:00:00:00:00' ? s : ''; }
   function cleanTv(t) {
     const o = {
@@ -1654,7 +1653,10 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
       const prevId = ex.id, prevBase = absBase(ex);
       const idChanged = !!(opts && opts.adoptId && ex.id !== t.id);
       const hostChanged = !sameHost(ex, t);
-      if (idChanged || hostChanged) clearStateSnap({ id: prevId }, prevBase);
+      if (idChanged || hostChanged) {
+        clearStateSnap({ id: prevId }, prevBase);
+        delete ex.deviceId;
+      }
       if (idChanged) { if (fleet.activeId === ex.id) fleet.activeId = t.id; ex.id = t.id; }
       ex.ip = t.ip; ex.port = t.port;
       if (t.mac) ex.mac = t.mac;
@@ -1710,13 +1712,14 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
   function isCurrent(session) {
     return session.gen === activeTvGen && session.base === absBase(activeTv());
   }
-  let pinPrompted = false;
+  let pinPrompted = false, pinInputRev = 0, restoringTv = null;
+  function hasPin(tv) { return /^\d{4}$/.test(pinOf(tv)); }
   async function api(path, method, body, targetTv, timeoutMs) {
     const tv = targetTv || activeTv(), gen = activeTvGen, base = absBase(tv);
     if (!tv) { const e = new Error('لا يوجد تلفاز'); e.network = true; throw e; }
     const headers = {};
     const pin = pinOf(tv);
-    if (pin) headers['X-Studio-Pin'] = pin;
+    if (pin && path !== '/api/health') headers['X-Studio-Pin'] = pin;
     const opts = { method: method || 'GET', headers };
     if (body !== undefined) { headers['Content-Type'] = 'application/json'; opts.body = JSON.stringify(body); }
     let timer = null;
@@ -1729,13 +1732,29 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
     const raw = await r.text();
     try { data = JSON.parse(raw); } catch (_) { data = { error: raw }; }
     if (r.status === 401) {
-      clearStateSnap(tv, base);
       const e = new Error((data && data.error) || 'رمز الاقتران غير صحيح');
       e.auth = true;
-      if (gen === activeTvGen && base === absBase(activeTv()) && pin === pinOf(activeTv())) needPin();
+      const saved = findTv(tv.id);
+      if (gen === activeTvGen && saved && base === absBase(saved) && pin === pinOf(saved)) {
+        clearStateSnap(saved, base);
+        if (path === '/api/remote/state') {
+          // Stop background polls from retrying a rejected credential.
+          saved.pin = '';
+          if (isOriginTv(saved)) lsDel(LEGACY_PIN_KEY);
+          delete tvStateCache[saved.id];
+          saveFleet();
+        }
+        if (saved === activeTv()) {
+          if (!hasPin(saved)) closeEvents();
+          needPin();
+        }
+      }
       throw e;
     }
     if (!r.ok || (data && data.ok === false)) { const e = new Error((data && (data.error || data.message)) || ('HTTP ' + r.status)); e.status = r.status; throw e; }
+    if (path === '/api/remote/state' && (r.status !== 200 || !data || data.ok !== true || !data.tv)) {
+      throw new Error('استجابة غير صالحة من التلفاز');
+    }
     return data || {};
   }
   function needPin() {
@@ -1768,14 +1787,19 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
     return p;
   }
   async function pingTv(tv, quiet) {
+    if (restoringTv === tv) return;
     const base = absBase(tv), gen = activeTvGen;
     if (statusMap[tv.id] !== 'on' && statusMap[tv.id] !== 'dim') statusMap[tv.id] = 'checking';
     try {
-      const st = await getState(tv, tv === activeTv() ? 4000 : 2500);
-      if (base !== absBase(tv) || gen !== activeTvGen) return;
-      tvStateCache[tv.id] = st;
+      const pin = pinOf(tv), paired = hasPin(tv);
+      const st = paired ? await getState(tv, tv === activeTv() ? 4000 : 2500)
+        : await api('/api/health', 'GET', undefined, tv, 2500);
+      if (base !== absBase(tv) || gen !== activeTvGen || pin !== pinOf(tv)) return;
+      if (paired) {
+        tvStateCache[tv.id] = st;
+        rememberMac(tv, st);
+      }
       statusMap[tv.id] = classify(st);
-      rememberMac(tv, st);
       if (st.roomName && (tv.name === 'هذا التلفاز' || tv.name === 'تلفاز')) { tv.name = String(st.roomName).slice(0, 32); saveFleet(); }
     } catch (err) {
       if (base !== absBase(tv) || gen !== activeTvGen) return;
@@ -1791,7 +1815,7 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
     const act = activeTv(), session = tvSession(), rev = settingsRev;
     const shouldReconcile = document.visibilityState === 'visible' && !!act && (now - lastActiveReconcile >= 28000);
     return Promise.all(fleet.tvs.map(tv => pingTv(tv, true))).then(res => {
-      if (shouldReconcile && isCurrent(session) && !volDragging && !volBusy) {
+      if (shouldReconcile && isCurrent(session) && hasPin(act) && restoringTv !== act && !volDragging && !volBusy) {
         const st = tvStateCache[act.id];
         if (st && statusMap[act.id] !== 'offline') {
           lastActiveReconcile = Date.now();
@@ -1822,11 +1846,10 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
   function closeEvents() { clearTimeout(esRetry); if (es) { try { es.close(); } catch (_) {} } es = null; esTv = null; }
   function openEvents() {
     const tv = activeTv();
-    if (!tv || document.visibilityState === 'hidden' || typeof EventSource === 'undefined') return;
+    if (!hasPin(tv) || restoringTv === tv || document.visibilityState === 'hidden' || typeof EventSource === 'undefined') return;
     if (es && esTv === tv.id) return;
     closeEvents();
-    const pin = pinOf(tv);
-    try { es = new EventSource(url('/api/audio/events', tv) + (pin ? '?pin=' + encodeURIComponent(pin) : '')); } catch (_) { return; }
+    try { es = new EventSource(url('/api/audio/events', tv)); } catch (_) { return; }
     esTv = tv.id;
     const mine = es, session = tvSession();
     es.onmessage = ev => { if (es !== mine || !isCurrent(session)) return; let d = null; try { d = JSON.parse(ev.data); } catch (_) { return; } handleEvent(d); };
@@ -2018,11 +2041,26 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
       live: !!(np.live || np.isLive || np.mode === 'radio' || np.mode === 'live')
     };
   }
-  async function refreshRemote() {
-    const tv = activeTv(), session = tvSession(), rev = settingsRev;
-    if (!tv) return null;
-    const st = await getState(tv, 4000);
-    if (!isCurrent(session) || pinOf(tv) !== pinOf(session.tv)) return null;
+  async function refreshRemote(candidate) {
+    const tv = activeTv(), session = tvSession(), rev = settingsRev, inputRev = pinInputRev;
+    if (!tv || (!candidate && (restoringTv === tv || !hasPin(tv)))) return null;
+    const previous = pinOf(tv), pin = candidate || previous;
+    const st = await getState({ ...session.tv, pin }, 4000);
+    if (!isCurrent(session) || inputRev !== pinInputRev || pinOf(tv) !== previous) return null;
+    // Only a successful authenticated state request may promote a candidate.
+    const deviceId = st.tv.deviceId || session.tv.deviceId;
+    if (pin !== previous || tv.deviceId !== deviceId) {
+      tv.pin = pin;
+      tv.deviceId = deviceId;
+      if (isOriginTv(tv)) lsSet(LEGACY_PIN_KEY, pin);
+      saveFleet();
+    }
+    if (deviceId && (candidate || session.tv.deviceId !== deviceId)) {
+      try {
+        const ab = window.AndroidBridge;
+        if (ab && typeof ab.saveDevicePin === 'function') ab.saveDevicePin(deviceId, pin);
+      } catch (_) {}
+    }
     tvStateCache[tv.id] = st;
     statusMap[tv.id] = classify(st);
     rememberMac(tv, st);
@@ -3512,7 +3550,7 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
     studio.custom = Object.assign({ hiddenSheikhs: [], customSheikhs: [], hiddenChannels: [], customChannels: [], hiddenRadios: [], customRadios: [] }, studio.custom || {});
     studio.builtins = studio.builtins || {};
     savedCustom = JSON.stringify(studio.custom);
-    if (studio.pinRequired && !pinOf(tv)) needPin();
+    if (studio.pinRequired && !hasPin(activeTv()) && restoringTv !== activeTv()) needPin();
     studioAt = Date.now();
     renderStudio();
     return data;
@@ -3712,24 +3750,32 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
 
   /* ── pin ── */
   function buildPin() {
-    return '<p style="color:var(--muted);margin:0 0 14px;line-height:1.8;font-size:13.5px">ظهر الرمز الآن تلقائيًا على شاشة «<span id="pin-tv"></span>» أمامك — أدخل الأرقام الأربعة مرة واحدة فقط دون الحاجة لفتح الإعدادات.</p>' +
+    return '<p style="color:var(--muted);margin:0 0 14px;line-height:1.8;font-size:13.5px">أدخل رمز الاقتران المكوّن من أربعة أرقام من شاشة «<span id="pin-tv"></span>» أو من إعدادات التلفاز.</p>' +
       '<input class="pin-in" id="pin-in" inputmode="numeric" maxlength="4" autocomplete="one-time-code" placeholder="····">' +
       '<p id="pin-status" style="text-align:center;color:var(--faint);font-size:12.5px;margin:12px 0 14px">يُحفظ تلقائيًا على هذا الهاتف حتى لو تغيّر IP التلفاز</p>' +
       '<button class="btn btn-ghost wide" type="button" id="btn-show-pin-tv">إظهار الرمز على شاشة التلفاز مرة أخرى</button>';
   }
-  function triggerPinOnTv(tv, manual) {
-    const target = tv || activeTv();
+  let promptRev = 0;
+  async function triggerPinOnTv(tv, manual) {
+    const target = tv || activeTv(), session = tvSession(), request = ++promptRev, inputRev = pinInputRev;
     if (!target) return;
-    fetch(url('/api/remote/pair-prompt', target), { method: 'POST' })
-      .then(() => {
-        const stEl = $('pin-status');
-        if (stEl && openId === 'pin' && (!pinOf(target) || pinOf(target).length < 4)) {
-          stEl.textContent = 'تم إرسال الرمز لشاشة التلفاز — انظر للشاشة الآن';
-          stEl.style.color = 'var(--gold2)';
+    let message = 'تعذّر إظهار الرمز على التلفاز — راجع إعدادات التلفاز', shown = false;
+    try {
+      const res = await fetch(url('/api/remote/pair-prompt', target), { method: 'POST' });
+      const j = await res.json();
+      if (res.ok && j && j.ok !== false) {
+        if (j.throttled) message = 'انتظر بضع ثوانٍ ثم أعد المحاولة';
+        else if (j.shown === true) {
+          shown = true;
+          message = 'تم إرسال الرمز لشاشة التلفاز — انظر للشاشة الآن';
         }
-        if (manual) toast('أُرسل الرمز لشاشة التلفاز الآن');
-      })
-      .catch(() => { if (manual) toast('تعذّر إرسال التنبيه للشاشة', true); });
+      }
+    } catch (_) {}
+    if (!isCurrent(session) || request !== promptRev || inputRev !== pinInputRev || openId !== 'pin') return;
+    const stEl = $('pin-status');
+    stEl.textContent = message;
+    stEl.style.color = shown ? 'var(--gold2)' : 'var(--bad)';
+    if (manual) toast(message, !shown);
   }
   function renderPin() {
     const tv = activeTv();
@@ -3801,13 +3847,26 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
     const tv = activeTv(), session = tvSession();
     if (!tv) { renderFleet(); return; }
     $('offline').hidden = true;
-    openEvents();
-    const tasks = [refreshRemote()];
-    if (curTab === 'content') tasks.push(loadStudio());
-    const res = await Promise.allSettled(tasks);
-    if (!isCurrent(session)) return;
-    if (res.every(r => r.status === 'rejected')) {
-      const err = res[0].reason || {};
+    const inputRev = pinInputRev;
+    restoringTv = tv;
+    try {
+      const restored = await restorePinByDeviceId(tv);
+      if (!isCurrent(session) || inputRev !== pinInputRev) return;
+      if (!restored && !hasPin(tv)) { needPin(); return; }
+      let state;
+      try {
+        state = await refreshRemote(restored || pinOf(tv));
+      } catch (err) {
+        // A newly scanned browser PIN may supersede an old Android entry.
+        if (!err.auth || !isCurrent(session) || inputRev !== pinInputRev ||
+            !restored || !hasPin(tv) || restored === pinOf(tv)) throw err;
+        state = await refreshRemote(pinOf(tv));
+      }
+      if (!state || !isCurrent(session)) return;
+      if (curTab === 'content') loadStudio().catch(() => {});
+    } catch (err) {
+      if (!isCurrent(session) || inputRev !== pinInputRev) return;
+      if (err.auth) needPin();
       if (err.network) {
         statusMap[tv.id] = 'offline'; remote.offline = true;
         $('offline-t').textContent = '«' + tv.name + '» غير متصل حاليًا';
@@ -3815,7 +3874,11 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
         renderFleet();
         if (curTab === 'home') renderNowPlaying(); else dirty.home = true;
       }
+      return;
+    } finally {
+      if (isCurrent(session)) restoringTv = null;
     }
+    openEvents();
   }
 
   /* ══════════ OTA ══════════ */
@@ -4089,24 +4152,19 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
     const v = normDigits(el.value).replace(/\D/g, '').slice(0, 4);
     el.value = v;
     const tv = activeTv(); if (!tv) return;
-    tv.pin = v; if (isOriginTv(tv)) lsSet(LEGACY_PIN_KEY, v);
-    const stEl = $('pin-status');
-    if (v.length < 4) { saveFleetSoon(); stEl.textContent = 'يُحفظ تلقائيًا على هذا الهاتف'; stEl.style.color = ''; return; }
-    saveFleet();
+    restoringTv = null;
+    const inputRev = ++pinInputRev, stEl = $('pin-status');
+    if (v.length < 4) { stEl.textContent = 'يُحفظ تلقائيًا على هذا الهاتف'; stEl.style.color = ''; return; }
     stEl.textContent = 'جارٍ التحقق…';
-    closeEvents();
     const session = tvSession();
-    refreshRemote().then(st => {
-      if (!st || !isCurrent(session)) return;
-      if (tv.deviceId && window.AndroidBridge && typeof window.AndroidBridge.saveDevicePin === 'function') {
-        try { window.AndroidBridge.saveDevicePin(tv.deviceId, v); } catch (_) {}
-      }
+    refreshRemote(v).then(st => {
+      if (!st || !isCurrent(session) || inputRev !== pinInputRev) return;
       stEl.textContent = 'تم الاقتران بنجاح'; stEl.style.color = 'var(--ok)';
       haptic('medium');
       loadStudio().catch(() => {}); openEvents();
-      setTimeout(() => { if (isCurrent(session) && openId === 'pin') closeSheet(); }, 700);
+      setTimeout(() => { if (isCurrent(session) && inputRev === pinInputRev && openId === 'pin') closeSheet(); }, 700);
     }).catch(err => {
-      if (!isCurrent(session) || pinOf(tv) !== v) return;
+      if (!isCurrent(session) || inputRev !== pinInputRev) return;
       stEl.textContent = err.auth ? 'الرمز غير صحيح — تحقّق منه على التلفاز' : 'تعذّر الوصول إلى التلفاز';
       stEl.style.color = 'var(--bad)';
     });
@@ -4200,29 +4258,22 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
   }
 
   async function restorePinByDeviceId(tv) {
-    if (!tv) return;
+    const session = tvSession();
+    delete tv.deviceId;
     try {
-      const r = await fetch(url('/api/health', tv));
-      if (!r.ok) return;
-      const h = await r.json();
-      if (!h || !h.deviceId) return;
+      const h = await api('/api/health', 'GET', undefined, session.tv, 3000);
+      if (!isCurrent(session) || !h.deviceId) return '';
       tv.deviceId = String(h.deviceId);
       if (h.roomName && (tv.name === 'هذا التلفاز' || tv.name === 'تلفاز')) tv.name = String(h.roomName).slice(0, 32);
       const ab = window.AndroidBridge;
       if (ab && typeof ab.getSavedPin === 'function') {
-        const curPin = pinOf(tv);
-        if (curPin && /^\d{4}$/.test(curPin) && typeof ab.saveDevicePin === 'function') {
-          try { ab.saveDevicePin(tv.deviceId, curPin); } catch (_) {}
-        } else {
-          const restored = String(ab.getSavedPin(tv.deviceId) || '');
-          if (/^\d{4}$/.test(restored)) {
-            tv.pin = restored;
-            if (isOriginTv(tv)) lsSet(LEGACY_PIN_KEY, restored);
-            saveFleet();
-          }
-        }
+        const restored = String(ab.getSavedPin(tv.deviceId) || '');
+        if (/^\d{4}$/.test(restored)) return restored;
       }
-    } catch (_) {}
+    } catch (err) {
+      if (err.network && !hasPin(tv)) throw err;
+    }
+    return '';
   }
 
   /* ══════════ boot ══════════ */
@@ -4233,8 +4284,7 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
     dirty.home = dirty.sync = dirty.settings = true;
     showTab(lsGet('itv.tab') || 'home', true);
     renderFleet();
-    await restorePinByDeviceId(activeTv());
-    loadActive();
+    await loadActive();
     discoverPeers().then(pingAll);
     setInterval(() => { if (document.visibilityState === 'visible') pingAll(); }, 30000);
     setTimeout(() => checkOta(false), 1200);

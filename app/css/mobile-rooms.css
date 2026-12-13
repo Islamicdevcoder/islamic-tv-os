@@ -1,0 +1,616 @@
+/* Portrait rooms share the document scroller with Home. Keep the backdrops
+   viewport-sized, even when the feed or the two Mushaf pages are very tall. */
+#stage.is-mobile-portrait :is(.room-generic, #room-mushaf).is-active {
+  position: relative;
+  inset: auto;
+  width: 100%;
+  height: auto;
+  min-height: 100dvh;
+  padding: 0 0 calc(76px + env(safe-area-inset-bottom));
+  overflow: visible;
+  contain: style;
+}
+#stage.is-mobile-portrait :is(.room-bg, .mushaf-bg) {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+#stage.is-mobile-portrait .room-head {
+  flex-direction: column;
+  align-items: stretch;
+  height: auto;
+  gap: 12px;
+  padding: max(12px, env(safe-area-inset-top)) 14px 10px;
+}
+#stage.is-mobile-portrait .rh-status { display: none; }
+#stage.is-mobile-portrait .rh-title { gap: 12px; }
+#stage.is-mobile-portrait .rh-emblem { width: 42px; height: 42px; font-size: 20px; }
+#stage.is-mobile-portrait .rh-emblem::before,
+#stage.is-mobile-portrait .rh-emblem::after { inset: 5px; border-radius: 7px; }
+#stage.is-mobile-portrait .rh-title h1 {
+  font: 800 20px/1.45 var(--f-ui);
+  white-space: normal;
+  text-wrap: balance;
+}
+#stage.is-mobile-portrait .rh-title p {
+  margin-top: 2px;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--alabaster-70);
+  white-space: normal;
+  text-wrap: pretty;
+}
+#stage.is-mobile-portrait .room-scroll {
+  flex: none;
+  position: relative;
+  inset: auto;
+  height: auto;
+  margin: 0;
+  padding: 8px 14px 24px;
+  overflow: visible;
+}
+#stage.is-mobile-portrait .room-note {
+  padding: 24px 12px;
+  color: var(--alabaster-70);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+#stage.is-mobile-portrait .sec-title {
+  display: grid;
+  grid-template-columns: 9px minmax(0, 1fr);
+  align-items: center;
+  gap: 2px 10px;
+  margin: 22px 2px 10px;
+  font: 700 16px/1.5 var(--f-ui);
+}
+#stage.is-mobile-portrait .sec-title:first-child { margin-top: 0; }
+#stage.is-mobile-portrait .sec-title::before { width: 7px; height: 7px; }
+#stage.is-mobile-portrait .sec-title small {
+  grid-column: 2;
+  color: var(--alabaster-70);
+  font-size: 12px;
+  line-height: 1.5;
+}
+#stage.is-mobile-portrait .room-generic .chip-row {
+  display: flex;
+  flex-direction: row;
+  gap: 8px;
+  width: 100%;
+  padding: 4px 6px 10px;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scrollbar-width: none;
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: 12px;
+}
+#stage.is-mobile-portrait .room-generic .chip {
+  flex: none;
+  gap: 6px;
+  height: 40px;
+  padding: 0 14px;
+  font: 700 13px/1.5 var(--f-ui);
+  scroll-snap-align: start;
+}
+#stage.is-mobile-portrait .room-generic :is(.chip, .m-chip) i[data-icon] { font-size: 17px; }
+
+/* Mushaf. Preserve page coordinates for the SVG ayah hit targets. */
+#stage.is-mobile-portrait[data-room="mushaf"]:not(.nd-open) #dock { transform: none; }
+#stage.is-mobile-portrait #room-mushaf.is-active {
+  padding: max(12px, env(safe-area-inset-top)) 12px calc(100px + env(safe-area-inset-bottom));
+}
+#stage.is-mobile-portrait #room-mushaf .m-topbar {
+  height: auto;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+  margin-bottom: 10px;
+  opacity: 1;
+}
+#stage.is-mobile-portrait .m-title {
+  width: 100%;
+  height: auto;
+  min-height: 48px;
+  padding: 8px 14px;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  border-radius: 22px;
+}
+#stage.is-mobile-portrait .m-surah { font-size: 17px; line-height: 1.6; }
+#stage.is-mobile-portrait .m-sep { display: none; }
+#stage.is-mobile-portrait .m-meta { gap: 7px; font-size: 12px; }
+#stage.is-mobile-portrait .m-meta .dot { width: 4px; height: 4px; }
+#stage.is-mobile-portrait .m-return-chip {
+  max-width: 100%;
+  height: 38px;
+  padding: 0 14px;
+  font-size: 13px;
+}
+#stage.is-mobile-portrait :is(.m-workspace, .m-stage, .m-spread, .book) {
+  flex: none;
+  width: 100%;
+  height: auto;
+  gap: 8px;
+}
+#stage.is-mobile-portrait .m-workspace { flex-direction: column; }
+#stage.is-mobile-portrait .book { flex-direction: column-reverse; grid-column: 1 / -1; order: 2; }
+#stage.is-mobile-portrait .m-spread {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: center;
+}
+#stage.is-mobile-portrait .m-stage.tafsir-open .m-spread { transform: none !important; }
+#stage.is-mobile-portrait #room-mushaf .m-turn {
+  width: 100%;
+  min-width: 0;
+  height: 38px;
+  flex-direction: row;
+  justify-content: center;
+  padding: 0 12px;
+  gap: 6px;
+  opacity: 1;
+  border-radius: 12px;
+  background: var(--glass);
+  color: var(--gold-hi);
+  border: 1px solid var(--gold-line-strong);
+}
+#stage.is-mobile-portrait #room-mushaf .m-turn[data-action="mPrev"] { order: 0; flex-direction: row-reverse; }
+#stage.is-mobile-portrait #room-mushaf .m-turn[data-action="mNext"] { order: 1; }
+#stage.is-mobile-portrait #room-mushaf .m-turn i[data-icon] {
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  font-size: 16px;
+  color: inherit;
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+#stage.is-mobile-portrait #room-mushaf .m-turn small { color: inherit; font-size: 13px; }
+#stage.is-mobile-portrait .book::before,
+#stage.is-mobile-portrait .book::after,
+#stage.is-mobile-portrait .page-inner::after,
+#stage.is-mobile-portrait .book-hint { display: none; }
+#stage.is-mobile-portrait #room-mushaf .page {
+  flex: none;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1447 / 2297;
+  border-radius: 12px;
+  box-shadow: 0 2px 0 var(--gold-line-strong), 0 6px 14px -5px rgba(0, 0, 0, .65);
+}
+#stage.is-mobile-portrait .page-inner { border-radius: inherit; }
+#stage.is-mobile-portrait #room-mushaf .m-rail {
+  width: 100%;
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: 8px 10px;
+  gap: 6px;
+  border-radius: 16px;
+  opacity: 1;
+}
+#stage.is-mobile-portrait .mr-transport { flex: 0 0 auto; height: 40px; gap: 6px; }
+#stage.is-mobile-portrait .mb-play { width: 40px; height: 40px; font-size: 19px; }
+#stage.is-mobile-portrait .mr-skip { width: 34px; height: 34px; font-size: 15px; }
+#stage.is-mobile-portrait #mPrevAyah { order: -1; }
+#stage.is-mobile-portrait .mr-now {
+  flex: 1 1 150px;
+  min-width: 0;
+  flex-direction: row;
+  align-items: center;
+  padding: 5px 10px;
+  gap: 6px;
+  border-radius: 10px;
+}
+#stage.is-mobile-portrait .mb-badge { padding: 1px 7px; font-size: 11px; flex: none; }
+#stage.is-mobile-portrait .mb-text {
+  height: auto;
+  font-size: 13px;
+  line-height: 1.4;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#stage.is-mobile-portrait .mr-row { display: contents; }
+#stage.is-mobile-portrait .mr-btn {
+  flex: 1 0 auto;
+  height: 36px;
+  flex-direction: row;
+  padding: 0 10px;
+  border-radius: 10px;
+  gap: 5px;
+  font-size: 12px;
+}
+#stage.is-mobile-portrait .mr-btn i[data-icon] { font-size: 15px; }
+#stage.is-mobile-portrait .mr-btn:is(.mr-full, .mr-stack) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding-inline: 10px;
+}
+#stage.is-mobile-portrait .mr-btn :is(em, .mr-val) { display: none; }
+#stage.is-mobile-portrait .mr-full b { font-size: 12px; }
+html[dir="ltr"] #stage.is-mobile-portrait .m-rail { direction: ltr; }
+html[dir="ltr"] #stage.is-mobile-portrait :is(.mr-now, .mr-transport) { direction: rtl; }
+
+/* The fixed commentary sheet must escape the room's TV layout containment. */
+#stage.is-mobile-portrait #tafsir-panel {
+  position: fixed;
+  inset: auto 8px calc(88px + env(safe-area-inset-bottom));
+  width: auto;
+  max-height: 60dvh;
+  border-radius: 20px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  z-index: 75;
+  box-shadow: 0 -8px 40px rgb(0 0 0 / .35), 0 0 0 1px var(--gold-line-strong);
+  animation-name: roomIn;
+}
+#stage.is-mobile-portrait .tf-head { align-items: center; padding: 12px 16px 0; }
+#stage.is-mobile-portrait .tf-head h3 { font-size: 20px; }
+#stage.is-mobile-portrait .tf-ref { margin-top: 2px; padding: 1px 10px; font-size: 12px; }
+#stage.is-mobile-portrait .tf-close { width: 42px; height: 42px; font-size: 19px; }
+#stage.is-mobile-portrait #room-mushaf:not(.m-night):not(.m-lamp) .tf-close {
+  background: #fff8e8;
+  color: #70242c;
+  border-color: #987548;
+}
+#stage.is-mobile-portrait .tf-tabs { flex: none; margin: 8px 14px; padding: 3px; }
+#stage.is-mobile-portrait .tf-tab { flex: 1; height: 36px; padding: 0 4px; font-size: 13px; text-align: center; }
+#stage.is-mobile-portrait .tf-ayah {
+  flex: none;
+  max-height: 15dvh;
+  margin: 0 16px;
+  padding-bottom: 8px;
+  overflow-y: auto;
+  font-size: 20px;
+  line-height: 1.8;
+}
+#stage.is-mobile-portrait .tf-text {
+  flex: 1 1 auto;
+  min-height: 76px;
+  margin: 8px 10px 0;
+  padding: 4px 8px;
+  font-size: 15px;
+  line-height: 1.9;
+  overflow-wrap: anywhere;
+}
+#stage.is-mobile-portrait .tf-foot { padding: 8px 16px 12px; font-size: 12px; line-height: 1.5; }
+#stage.is-mobile-portrait #room-mushaf:not(.m-night):not(.m-lamp) .tf-foot { color: var(--ink-soft); }
+#stage.is-mobile-portrait #room-mushaf:is(.m-night, .m-lamp) .tf-foot { color: var(--alabaster-70); }
+
+/* Scholars and the lecture feed */
+#stage.is-mobile-portrait #yt-filters {
+  width: auto;
+  margin: 0 12px;
+  scroll-padding-inline: 2px;
+}
+#stage.is-mobile-portrait #yt-filters .chip { width: auto; height: 44px; gap: 8px; }
+#stage.is-mobile-portrait #yt-filters .avatar {
+  width: 36px;
+  height: 36px;
+  margin-inline-start: -10px;
+  font-size: 13px;
+}
+#stage.is-mobile-portrait :is(.yt-grid, .radio-grid, .adhkar-grid, .pc-hub-wrap) {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+#stage.is-mobile-portrait .room-note.inline {
+  padding: 2px 4px;
+  font-size: 12px;
+  opacity: 1;
+}
+#stage.is-mobile-portrait .yt-card {
+  min-width: 0;
+  border-radius: 18px;
+  contain-intrinsic-size: auto 280px;
+}
+#stage.is-mobile-portrait .yt-thumb { width: 100%; aspect-ratio: 16 / 9; }
+#stage.is-mobile-portrait .yt-play {
+  inset: auto 12px 10px auto;
+  width: 36px;
+  height: 36px;
+  margin: 0;
+  font-size: 16px;
+  transform: none;
+  opacity: 1;
+  border: 1px solid rgb(255 255 255 / .7);
+  color: white;
+  background: rgb(7 12 20 / .76);
+}
+html[dir="ltr"] #stage.is-mobile-portrait .yt-play { right: auto; left: 12px; }
+#stage.is-mobile-portrait .yt-dur { bottom: 10px; font-size: 12px; padding: 1px 7px; }
+#stage.is-mobile-portrait .yt-new { top: 10px; height: 25px; padding: 0 10px; font-size: 12px; }
+#stage.is-mobile-portrait .yt-body { gap: 8px; padding: 10px 13px 12px; }
+#stage.is-mobile-portrait .yt-title {
+  min-height: 0;
+  font-size: 14.5px;
+  line-height: 1.65;
+  font-weight: 700;
+  unicode-bidi: plaintext;
+  overflow-wrap: anywhere;
+}
+#stage.is-mobile-portrait .yt-sheikh { gap: 6px; font-size: 12.5px; }
+#stage.is-mobile-portrait .yt-avatar { width: 24px; height: 24px; box-shadow: none; }
+#stage.is-mobile-portrait .yt-date { color: var(--alabaster-70); font-size: 12px; }
+#stage.is-mobile-portrait .sk-line { height: 13px; }
+
+/* The listen tab contains both stations and the full-surah player. */
+#stage.is-mobile-portrait #audio-tabs {
+  width: 100%;
+  gap: 3px;
+  padding: 3px;
+}
+#stage.is-mobile-portrait .seg-btn {
+  flex: 1 0 auto;
+  justify-content: center;
+  gap: 5px;
+  height: 40px;
+  padding: 0 5px;
+  font-size: 13.5px;
+  font-weight: 700;
+}
+#stage.is-mobile-portrait .seg-btn i[data-icon] { font-size: 16px; }
+#stage.is-mobile-portrait #audio-tabs .seg-btn.is-on {
+  color: var(--navy-900);
+  background: var(--gold-grad);
+  box-shadow: none;
+}
+#stage.is-mobile-portrait #audio-tabs .seg-btn.is-on i[data-icon] { color: inherit; }
+#stage.is-mobile-portrait .radio-grid { gap: 9px; }
+#stage.is-mobile-portrait .radio-card {
+  min-height: 74px;
+  height: auto;
+  padding: 10px;
+  gap: 10px;
+  border-radius: 16px;
+  contain-intrinsic-size: auto 74px;
+}
+#stage.is-mobile-portrait .rc-medal { width: 52px; height: 52px; font-size: 22px; border-radius: 13px; }
+#stage.is-mobile-portrait .rc-text { flex: 1; gap: 3px; padding: 0; }
+#stage.is-mobile-portrait .rc-text b {
+  font: 700 14px/1.55 var(--f-ui);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#stage.is-mobile-portrait :is(.rc-text, .ch-text, .action-card, .pc-item-meta) small {
+  color: var(--alabaster-70);
+  font-size: 12px;
+  line-height: 1.55;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#stage.is-mobile-portrait .rc-live {
+  position: relative;
+  inset: auto;
+  order: 1;
+  flex: none;
+  gap: 5px;
+  padding: 2px 7px;
+  border-radius: 12px;
+  font-size: 11px;
+  background: var(--glass);
+}
+#stage.is-mobile-portrait .rc-live::before { width: 6px; height: 6px; }
+#stage.is-mobile-portrait .radio-card.is-current .eq i { background: #fff0b9; }
+#stage.is-mobile-portrait .radio-card.is-current:not(.is-playing) .eq i { animation-play-state: paused; }
+#stage.is-mobile-portrait .listen-row {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+#stage.is-mobile-portrait .player-card {
+  grid-column: 1 / -1;
+  padding: 12px;
+  gap: 12px;
+}
+#stage.is-mobile-portrait .pl-picks {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+}
+#stage.is-mobile-portrait .pl-pick {
+  height: auto;
+  min-height: 60px;
+  gap: 1px 8px;
+  padding: 6px 12px;
+  border-radius: 13px;
+}
+#stage.is-mobile-portrait .pl-pick:first-child { grid-column: 1 / -1; }
+#stage.is-mobile-portrait .pl-pick small { font-size: 12px; line-height: 1.4; color: var(--alabaster-70); }
+#stage.is-mobile-portrait .pl-pick b { font: 700 14px/1.6 var(--f-ui); white-space: normal; overflow-wrap: anywhere; }
+#stage.is-mobile-portrait .pl-picks i[data-icon] { font-size: 17px; }
+#stage.is-mobile-portrait .pl-go { height: auto; padding: 0 15px; gap: 7px; border-radius: 14px; font-size: 14px; }
+#stage.is-mobile-portrait .pl-quick {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+#stage.is-mobile-portrait .pl-quick .chip {
+  height: auto;
+  min-height: 56px;
+  padding: 6px 9px;
+  gap: 8px;
+  border-radius: 14px;
+  font-size: 14px;
+  white-space: normal;
+}
+#stage.is-mobile-portrait .pl-quick .chip::before {
+  content: attr(data-arg);
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  background: var(--gold-wash);
+  border: 1px solid var(--gold-line-strong);
+  border-radius: 50%;
+}
+#stage.is-mobile-portrait .pl-quick .chip.is-on::before { border-color: currentColor; }
+#stage.is-mobile-portrait .action-card {
+  padding: 12px;
+  gap: 6px;
+  border-radius: 16px;
+}
+#stage.is-mobile-portrait .action-card .ac-ic { width: 38px; height: 38px; font-size: 18px; }
+#stage.is-mobile-portrait .action-card b { font: 700 14px/1.5 var(--f-ui); }
+#stage.is-mobile-portrait .action-card .key { display: none; }
+
+/* Daily Adhkar and single-dhikr focus */
+#stage.is-mobile-portrait .adhkar-bar { flex-direction: column; gap: 0; align-items: stretch; }
+#stage.is-mobile-portrait .adhkar-actions { gap: 8px; }
+#stage.is-mobile-portrait .adhkar-actions :is(.chip, .dk-focus-btn) {
+  height: 42px;
+  flex: 1 0 auto;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 10px;
+  font-size: 13px;
+}
+#stage.is-mobile-portrait .adhkar-sub { margin: 10px 2px; font-size: 13px; color: var(--alabaster-70); }
+#stage.is-mobile-portrait #adhkar-grid .dk-card {
+  gap: 12px;
+  padding: 16px;
+  border-radius: 18px;
+  box-shadow: 0 3px 10px rgb(0 0 0 / .12);
+  scroll-margin-bottom: 112px;
+}
+#stage.is-mobile-portrait .dk-text {
+  font-size: 20px;
+  line-height: 1.95;
+  overflow-wrap: anywhere;
+}
+#stage.is-mobile-portrait .dk-benefit { padding-top: 10px; font-size: 15px; line-height: 1.8; }
+#stage.is-mobile-portrait .dk-foot { gap: 10px; }
+#stage.is-mobile-portrait .dk-ref { color: var(--ink-soft); font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; }
+#stage.is-mobile-portrait .dk-count {
+  min-width: 92px;
+  height: 48px;
+  padding: 0 12px;
+  gap: 6px;
+  font-size: 16px;
+}
+#stage.is-mobile-portrait .dk-card:not(.is-done, .is-pinned) .dk-count {
+  background: var(--ink);
+  color: #fffaf0;
+  border-color: transparent;
+}
+html[data-theme="makkah-kiswah"] #stage.is-mobile-portrait .dk-card:not(.is-done, .is-pinned) .dk-count {
+  background: #30291b;
+  color: #ffebae;
+  border-color: var(--gold-line-strong);
+}
+#stage.is-mobile-portrait .dk-count i[data-icon] { font-size: 18px; }
+#stage.is-mobile-portrait .is-hadith .dk-foot { flex-wrap: wrap; }
+#stage.is-mobile-portrait .is-hadith .dk-count { font-size: 13px; }
+/* Shared overlay sizing lives in mobile-modals.css. Leave a gutter for the
+   scroll thumb beside long verses, and keep references legible. */
+#stage.is-mobile-portrait #dhikr-focus .df-body { padding-inline: 6px; }
+#stage.is-mobile-portrait #dhikr-focus .df-ref { color: var(--alabaster-70); font-size: 13px; }
+
+/* Live streams and the locally generated Studio / TV pairing forms */
+#stage.is-mobile-portrait .ch-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+#stage.is-mobile-portrait .ch-card {
+  display: flex;
+  flex-direction: column;
+  height: auto;
+  padding: 12px 8px 10px;
+  gap: 8px;
+  border-radius: 16px;
+  text-align: center;
+  contain-intrinsic-size: auto 178px;
+}
+#stage.is-mobile-portrait .ch-logo {
+  width: 62px;
+  height: 62px;
+  font-size: 14px;
+  border-radius: 16px;
+}
+#stage.is-mobile-portrait .ch-text { width: 100%; flex: 1; gap: 4px; }
+#stage.is-mobile-portrait .ch-text b {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font: 700 13.5px/1.5 var(--f-ui);
+}
+#stage.is-mobile-portrait .ch-text small { padding-bottom: 4px; }
+#stage.is-mobile-portrait .ch-status {
+  gap: 4px;
+  margin-top: auto;
+  max-width: 100%;
+  align-self: center;
+  padding: 4px 6px;
+  border-radius: 12px;
+  white-space: normal;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--alabaster-70);
+  background: var(--glass);
+}
+#stage.is-mobile-portrait .ch-status.is-net { color: var(--gold-hi); }
+#stage.is-mobile-portrait .ch-status i[data-icon] { font-size: 14px; }
+#stage.is-mobile-portrait .ch-status.is-net i[data-icon] {
+  width: 0;
+  height: 0;
+  border-block: 5px solid transparent;
+  border-left: 8px solid currentColor;
+}
+#stage.is-mobile-portrait .ch-status.is-net svg { display: none; }
+#stage.is-mobile-portrait .pc-hub-wrap { margin-top: 20px; gap: 12px; padding: 0; }
+#stage.is-mobile-portrait .pc-hub-card {
+  gap: 12px;
+  min-width: 0;
+  padding: 14px;
+  border-radius: 18px;
+  background: var(--glass);
+}
+#stage.is-mobile-portrait .pc-hub-head h3 { font-size: 17px; line-height: 1.5; }
+#stage.is-mobile-portrait .pc-hub-head p { font-size: 13px; line-height: 1.65; }
+#stage.is-mobile-portrait .pc-tabs { flex-wrap: wrap; gap: 6px; }
+#stage.is-mobile-portrait .pc-tab {
+  flex: 1 0 auto;
+  text-align: center;
+  height: 38px;
+  padding: 0 6px;
+  font-size: 12px;
+  font-weight: 700;
+}
+#stage.is-mobile-portrait .pc-form { flex-direction: column; gap: 8px; }
+#stage.is-mobile-portrait :is(.pc-input, .pc-btn) {
+  flex: none;
+  width: 100%;
+  height: 44px;
+  padding: 0 10px;
+  text-align: center;
+  border-radius: 12px;
+  font-size: 14px;
+}
+#stage.is-mobile-portrait .pc-input { text-align: start; }
+#stage.is-mobile-portrait .pc-input::placeholder { color: var(--alabaster-70); }
+#stage.is-mobile-portrait .pc-tabs .pc-btn {
+  height: auto;
+  min-height: 44px;
+  white-space: normal;
+  text-align: center;
+}
+#stage.is-mobile-portrait .pc-tabs small { font-size: 13px !important; }
+#stage.is-mobile-portrait .pc-list { padding: 0; gap: 8px; }
+#stage.is-mobile-portrait .pc-item {
+  flex: none;
+  padding: 9px;
+  gap: 8px;
+  border-radius: 12px;
+}
+#stage.is-mobile-portrait .pc-item-meta b { font-size: 13px; white-space: normal; overflow-wrap: anywhere; }
+#stage.is-mobile-portrait .pc-btn-ghost { min-height: 40px; height: auto; padding: 0 10px; font-size: 12px; }
+#stage.is-mobile-portrait .pc-item:has(.pc-item-actions > :nth-child(2)) { flex-direction: column; align-items: stretch; }
+#stage.is-mobile-portrait .pc-item-actions:has(> :nth-child(2)) > button { flex: 1; }
+html[data-theme="andalus-sand"] #stage.is-mobile-portrait :is(.radio-card, .ch-card) .card-art-bg { opacity: .08; }
+html[data-theme="andalus-sand"] #stage.is-mobile-portrait .pc-hub-card { background: #fffcf5; }
+html[data-theme="andalus-sand"] #stage.is-mobile-portrait .pc-input { color-scheme: light; }

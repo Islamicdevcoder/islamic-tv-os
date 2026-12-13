@@ -61,12 +61,13 @@ import java.util.concurrent.ExecutorCompletionService;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 public class MainActivity extends Activity {
-    private static final int APP_VERSION_CODE = 7;
-    private static final String APP_VERSION_NAME = "1.4.2";
+    private static final int APP_VERSION_CODE = 10;
+    private static final String APP_VERSION_NAME = "1.4.5";
     private int resolvedVersionCode = APP_VERSION_CODE;
     private String resolvedVersionName = APP_VERSION_NAME;
     private boolean versionResolved = false;
@@ -120,6 +121,8 @@ public class MainActivity extends Activity {
     private boolean optimisticAttempt = false;
     private final AtomicInteger loadGen = new AtomicInteger(0);
     private Runnable offlineWatchTask = null;
+    private Future<?> wakeTask;
+    private boolean resumed;
     private volatile boolean offlineScreenVisible = false;
     private volatile int offlineScreenGen = 0;
 
@@ -178,14 +181,17 @@ public class MainActivity extends Activity {
 
     private void wakeAndAutoConnect(final String mac, final String ip) {
         if (!lanIp(ip)) return;
-        final int gen = loadGen.get();
+        // Invalidate both in-flight discovery callbacks and the previous card's wake.
+        final int gen = loadGen.incrementAndGet();
+        cancelOfflineWatch();
+        if (wakeTask != null) wakeTask.cancel(true);
         final String base = "http://" + ip + ":8085";
-        pool.execute(() -> {
+        wakeTask = pool.submit(() -> {
             // Send a short 3-packet Wake-on-LAN burst and poll until the TV companion is online
             for (int attempt = 0; attempt < 25; attempt++) {
                 if (gen != loadGen.get() || isDestroyed() || isFinishing()) return;
                 if (attempt == 0 || attempt == 2 || attempt == 4) {
-                    sendWakeOnLanNative(mac, ip);
+                    sendWakeOnLanNative(mac, ip, gen);
                 }
                 if (isIslamicTv(base, 700)) {
                     mainHandler.post(() -> {
@@ -193,7 +199,7 @@ public class MainActivity extends Activity {
                         offlineScreenVisible = false;
                         cancelOfflineWatch();
                         saveTvBase(base);
-                        loadLiveUrl(base + "/customize", true);
+                        loadLiveUrl(base + "/customize", false);
                     });
                     return;
                 }
@@ -201,6 +207,8 @@ public class MainActivity extends Activity {
             }
             mainHandler.post(() -> {
                 if (!offlineScreenVisible || gen != loadGen.get() || isDestroyed() || isFinishing()) return;
+                offlineScreenGen = gen;
+                if (resumed) startOfflineAutoWatch(gen);
                 webView.evaluateJavascript(
                     "if(window.__onWakeTimeout)window.__onWakeTimeout('" + ip + "');", null);
             });
@@ -437,6 +445,22 @@ public class MainActivity extends Activity {
         return url != null && (LOCAL_PAGE.equals(url) || isTvOrigin(Uri.parse(url)));
     }
 
+    // Synchronous bridge reads run on WebView's bridge thread. Check the
+    // current page on the UI thread and fail closed if it cannot respond.
+    private boolean isTrustedBridgeCaller() {
+        if (Looper.myLooper() == mainHandler.getLooper()) return trustedPage();
+        FutureTask<Boolean> check = new FutureTask<>(this::trustedPage);
+        if (!mainHandler.post(check)) return false;
+        try {
+            return check.get(1, TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        } catch (java.util.concurrent.ExecutionException | java.util.concurrent.TimeoutException ignored) {
+            check.cancel(false);
+        }
+        return false;
+    }
+
     private void whenTrusted(Runnable task) {
         mainHandler.post(() -> { if (trustedPage()) task.run(); });
     }
@@ -592,7 +616,7 @@ public class MainActivity extends Activity {
             + "<button class='sec' onclick='AndroidBridge.rescanLan()'>إعادة البحث في الشبكة</button>"
             + manualSection
             + "</div><script>"
-            + "function wakeTv(btn,mac,ip){btn.disabled=true;btn.textContent='جارٍ التشغيل…';var w=document.getElementById('wt');if(w)w.textContent='تم إرسال أمر التشغيل — جارٍ الاتصال تلقائياً…';AndroidBridge.wakeAndConnect(mac,ip);}"
+            + "function wakeTv(btn,mac,ip){document.querySelectorAll('.wake-btn:disabled').forEach(function(b){b.disabled=false;b.textContent='تشغيل والاتصال';});btn.disabled=true;btn.textContent='جارٍ التشغيل…';var w=document.getElementById('wt');if(w)w.textContent='تم إرسال أمر التشغيل — جارٍ الاتصال تلقائياً…';AndroidBridge.wakeAndConnect(mac,ip);}"
             + "window.__onWakeTimeout=function(ip){var row=document.querySelector(\".tv-row[data-ip='\"+ip+\"'] .wake-btn\");if(row){row.disabled=false;row.textContent='إعادة المحاولة';}var w=document.getElementById('wt');if(w)w.textContent='لم يستجب التلفاز بعد — تأكد من تفعيل Mobile TV On';};"
             + "</script></body></html>";
         runOnUiThread(() -> {
@@ -957,7 +981,7 @@ public class MainActivity extends Activity {
         }
     }
 
-    private void sendWakeOnLanNative(String rawMac, String targetIp) {
+    private void sendWakeOnLanNative(String rawMac, String targetIp, int wakeGen) {
         pool.execute(() -> {
             try {
                 String hex = rawMac == null ? "" : rawMac.replaceAll("[^0-9a-fA-F]", "");
@@ -983,6 +1007,7 @@ public class MainActivity extends Activity {
                     sock.setBroadcast(true);
                     int[] ports = new int[]{ 9, 7 };
                     for (int burst = 0; burst < 3; burst++) {
+                        if (wakeGen != 0 && wakeGen != loadGen.get()) return;
                         for (String addr : targets) {
                             InetAddress ia = InetAddress.getByName(addr);
                             for (int port : ports) {
@@ -1096,7 +1121,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public boolean wakeOnLan(String mac, String ip) {
             if (mac == null || mac.replaceAll("[^0-9a-fA-F]", "").length() != 12) return false;
-            whenTrusted(() -> sendWakeOnLanNative(mac, ip));
+            whenTrusted(() -> sendWakeOnLanNative(mac, ip, 0));
             return true;
         }
 
@@ -1133,7 +1158,7 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public String getSavedPin(String deviceId) {
-            if (deviceId == null || !deviceId.matches("[a-fA-F0-9]{12,32}")) return "";
+            if (deviceId == null || !deviceId.matches("[a-fA-F0-9]{12,32}") || !isTrustedBridgeCaller()) return "";
             try {
                 JSONObject map = new JSONObject(prefs.getString(KEY_PINS, "{}"));
                 String pin = map.optString(deviceId.toLowerCase(), "");
@@ -1178,12 +1203,14 @@ public class MainActivity extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
+        resumed = false;
         cancelOfflineWatch();
     }
 
     @Override
     protected void onResume() {
         super.onResume();
+        resumed = true;
         if (offlineScreenVisible && offlineScreenGen == loadGen.get()) {
             startOfflineAutoWatch(offlineScreenGen);
         }

@@ -1,0 +1,487 @@
+/* Portrait dialogs. Keep the modal stack's inline z-indices, including Books over Reading. */
+html.is-mobile-portrait[data-mobile-ux] [data-focusable] { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+html.is-mobile-portrait[data-mobile-ux] :is(#pc-body, #rm-canvas, #room-mushaf .book) { touch-action: pan-y pinch-zoom; }
+#stage.is-mobile-portrait .tb-pills #mobile-tv-toggle {
+  flex: none;
+  min-width: 44px;
+  min-height: 36px;
+  width: auto;
+  padding: 0 8px;
+  border: 1px solid var(--gold-line-strong);
+  border-radius: 20px;
+  background: var(--gold-wash);
+  color: var(--gold-hi);
+  font-size: 12px;
+  font-weight: 800;
+  direction: ltr;
+  touch-action: manipulation;
+}
+html.is-mobile-portrait[data-mobile-ux] :is(.modal, #reading-modal, #masjid-overlay, #night-dim-overlay, #dhikr-focus) {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  height: 100dvh !important;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+}
+html.is-mobile-portrait[data-mobile-ux] .modal { z-index: 90; }
+html.is-mobile-portrait[data-mobile-ux]:has(#stage > :is(.modal, .reading-modal, .nd, .df-overlay, .masjid-overlay).is-open) {
+  overflow-y: hidden;
+}
+html.is-mobile-portrait[data-mobile-ux] :is(.modal, #dhikr-focus, #night-dim-overlay, #masjid-overlay, #reading-modal) button.is-focused {
+  transform: none !important;
+  box-shadow: inset 0 0 0 1.5px currentColor !important;
+}
+html.is-mobile-portrait[data-mobile-ux] :is(.modal-card, .df-card) {
+  width: min(94vw, 480px) !important;
+  max-width: 94vw !important;
+  max-height: 86vh !important;
+  max-height: 86dvh !important;
+  border-radius: 22px !important;
+  overflow: hidden;
+}
+html.is-mobile-portrait[data-mobile-ux] :is(.modal-card, .df-card)::before { display: none; }
+html.is-mobile-portrait[data-mobile-ux] .modal .modal-head {
+  flex: none;
+  gap: 10px;
+  padding: 14px 16px 12px;
+}
+html.is-mobile-portrait[data-mobile-ux] .modal .modal-head h2 { font-size: 19px; line-height: 1.35; }
+html.is-mobile-portrait[data-mobile-ux] .modal .modal-head p { font-size: 12px; line-height: 1.55; margin-top: 2px; color: var(--alabaster-70); }
+html.is-mobile-portrait[data-mobile-ux] :is(.modal-head, .df-head) .m-icon-btn { width: 38px; height: 38px; font-size: 19px; }
+html.is-mobile-portrait[data-mobile-ux] :is(.modal-body, #settings-body, .wiz-body, .df-body, #rm-canvas, #masjid-overlay) {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  scrollbar-color: var(--gold-line-strong) transparent;
+}
+html.is-mobile-portrait[data-mobile-ux] :is(.modal-body, #settings-body, .wiz-body) { padding: 12px 14px 20px; flex: 1 1 auto; }
+html.is-mobile-portrait[data-mobile-ux] :is(.modal-body, .wiz-body)::-webkit-scrollbar { display: none; }
+
+/* Settings and prayer adjustments */
+html.is-mobile-portrait[data-mobile-ux] #settings-body .set-grid { grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 0; }
+html.is-mobile-portrait[data-mobile-ux] .set-row { min-width: 0; padding: 12px; gap: 10px; border-radius: 16px; }
+html.is-mobile-portrait[data-mobile-ux] .set-row:has(> :is(#set-studio, #set-offline, [id^="set-power-"])),
+html.is-mobile-portrait[data-mobile-ux] #settings-body [data-action="lgHome"] { display: none; }
+html.is-mobile-portrait[data-mobile-ux] .set-row .set-label {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 3px;
+  font-size: 14.5px;
+  line-height: 1.5;
+}
+html.is-mobile-portrait[data-mobile-ux] #settings-body .set-label small { font-size: 12px; color: var(--alabaster-70); line-height: 1.6; }
+html.is-mobile-portrait[data-mobile-ux] #settings-body .set-controls { flex-wrap: wrap; gap: 7px; min-width: 0; }
+html.is-mobile-portrait[data-mobile-ux] .modal :is(.set-controls, .kh-actions) .set-btn,
+html.is-mobile-portrait[data-mobile-ux] #settings-body #set-theme .theme-btn,
+html.is-mobile-portrait[data-mobile-ux] #settings-body #set-sleep .set-btn {
+  justify-content: center;
+  min-width: 0;
+  min-height: 40px;
+  height: auto;
+  padding: 7px 12px;
+  gap: 6px;
+  font-size: 13px;
+  line-height: 1.4;
+  text-align: center;
+  border-radius: 18px;
+}
+html.is-mobile-portrait[data-mobile-ux] .modal .set-btn span { white-space: normal; overflow: visible; }
+html.is-mobile-portrait[data-mobile-ux] .modal .set-btn i[data-icon] { font-size: 17px; }
+html.is-mobile-portrait[data-mobile-ux] #settings-body :is(#set-lang, #set-theme) {
+  display: grid;
+  align-items: stretch;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+html.is-mobile-portrait[data-mobile-ux] #settings-body #set-theme .theme-btn { padding-inline: 7px; justify-content: flex-start; text-align: start; }
+html.is-mobile-portrait[data-mobile-ux] .modal .th-swatch { width: 20px; height: 20px; }
+html.is-mobile-portrait[data-mobile-ux] #settings-body :is(.adj-grid, .iqama-grid) { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+html.is-mobile-portrait[data-mobile-ux] #settings-body .adj { padding: 6px 10px; flex-direction: row; justify-content: space-between; border-radius: 13px; }
+html.is-mobile-portrait[data-mobile-ux] #settings-body .adj > span { font-size: 14px; }
+html.is-mobile-portrait[data-mobile-ux] #settings-body .adj-val { min-width: 34px; font-size: 15px; }
+html.is-mobile-portrait[data-mobile-ux] #settings-body .step-btn { width: 38px; height: 38px; font-size: 18px; }
+html.is-mobile-portrait[data-mobile-ux] #settings-body .adj.is-off :is(span, .adj-val) { opacity: .82; }
+
+/* Source selection and pickers */
+html.is-mobile-portrait[data-mobile-ux] :is(#books-grid, #picker-grid, .wiz-grid) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding: 0;
+}
+html.is-mobile-portrait[data-mobile-ux] #books-grid .book-pick {
+  content-visibility: visible;
+  min-height: 0;
+  align-items: center;
+  gap: 5px;
+  padding: 10px;
+  text-align: center;
+  border-radius: 15px;
+}
+html.is-mobile-portrait[data-mobile-ux] #books-grid .bp-cover {
+  position: static;
+  width: 40px;
+  height: 52px;
+  border-radius: 6px;
+  font-size: 22px !important;
+}
+html.is-mobile-portrait[data-mobile-ux] #books-grid .bp-title { font-size: 14px; }
+html.is-mobile-portrait[data-mobile-ux] #books-grid .bp-author { font-size: 11px; color: var(--alabaster-70); white-space: normal; }
+html.is-mobile-portrait[data-mobile-ux] #books-grid .bp-count { max-width: 100%; height: auto; padding: 3px 8px; font-size: 11px; line-height: 1.45; white-space: normal; }
+html.is-mobile-portrait[data-mobile-ux] #books-grid .book-pick::before {
+  inset: 9px auto auto;
+  inset-inline-end: 9px;
+  width: 20px;
+  height: 20px;
+  box-sizing: border-box;
+  border-width: 1px;
+}
+html.is-mobile-portrait[data-mobile-ux] #books-grid .book-pick[aria-checked="true"] { border-color: var(--gold); }
+html.is-mobile-portrait[data-mobile-ux] #books-grid .book-pick[aria-checked="true"]::before { background: var(--gold-grad); }
+html.is-mobile-portrait[data-mobile-ux] #books-grid .book-pick[aria-checked="true"]::after {
+  inset: 15px auto auto;
+  inset-inline-end: 14px;
+  width: 9px;
+  height: 5px;
+  border-width: 0 0 2px 2px;
+  border-color: var(--navy-900);
+}
+html.is-mobile-portrait[data-mobile-ux] #picker-grid .pk-item { min-width: 0; min-height: 58px; gap: 8px; padding: 9px; border-radius: 14px; }
+html.is-mobile-portrait[data-mobile-ux] #picker-grid .pk-num { width: 30px; height: 30px; font-size: 12px; border-radius: 10px; transform: none; }
+html.is-mobile-portrait[data-mobile-ux] #picker-grid .pk-num > span { transform: none; }
+html.is-mobile-portrait[data-mobile-ux] #picker-grid .pk-text b { white-space: normal; font-size: 15px; line-height: 1.4; }
+html.is-mobile-portrait[data-mobile-ux] #picker-grid .pk-text small { font-size: 11px; line-height: 1.45; }
+
+/* Family khatmah */
+html.is-mobile-portrait[data-mobile-ux] .kh-summary { grid-template-columns: 1fr; grid-template-areas: "meta" "bar" "actions"; gap: 9px; padding: 0 0 14px; }
+html.is-mobile-portrait[data-mobile-ux] #kh-meta { font-size: 13px; }
+html.is-mobile-portrait[data-mobile-ux] .kh-bar { height: 7px; }
+html.is-mobile-portrait[data-mobile-ux] .kh-actions { gap: 7px; }
+html.is-mobile-portrait[data-mobile-ux] #khatmah-body .kh-actions .set-btn { flex: 1; padding-inline: 5px; font-size: 12px; }
+html.is-mobile-portrait[data-mobile-ux] .kh-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 7px; padding: 3px; overflow: visible; }
+html.is-mobile-portrait[data-mobile-ux] .kh-grid .kh-juz { min-height: 44px; height: auto; aspect-ratio: 1; padding: 1px; border-radius: 12px; gap: 3px; }
+html.is-mobile-portrait[data-mobile-ux] .kh-juz b { font-size: 12px; line-height: 1.25; }
+html.is-mobile-portrait[data-mobile-ux] #kh-grid .kh-juz small { font-size: 10px; padding: 0 2px; }
+
+/* Reading. Keep the transport visible even after the TV's idle timer runs. */
+html.is-mobile-portrait[data-mobile-ux] #reading-modal {
+  --reading-bottom: max(12px, env(safe-area-inset-bottom));
+  --reading-top: max(14px, env(safe-area-inset-top));
+}
+html.is-mobile-portrait[data-mobile-ux] #reading-modal .rm-frame { inset: 8px; border-radius: 20px; }
+html.is-mobile-portrait[data-mobile-ux] #reading-modal .rm-corner { display: none; }
+html.is-mobile-portrait[data-mobile-ux] #reading-modal .rm-frame::before { inset: 5px; border-radius: 15px; }
+html.is-mobile-portrait[data-mobile-ux] #reading-modal .rm-status {
+  top: var(--reading-top);
+  left: 16px;
+  right: 16px;
+  height: 34px;
+  gap: 6px;
+}
+html.is-mobile-portrait[data-mobile-ux] #reading-modal .rm-badge {
+  padding: 0 12px;
+  height: 32px;
+  font-size: 15px;
+  line-height: 1.1;
+  border-radius: 18px;
+  text-align: center;
+  clip-path: none;
+}
+html.is-mobile-portrait[data-mobile-ux] #reading-modal .rm-progress,
+html.is-mobile-portrait[data-mobile-ux] #reading-modal .rm-auto-badge,
+html.is-mobile-portrait[data-mobile-ux] #reading-modal .rm-fav-badge {
+  flex: none;
+  font-size: 12px;
+  line-height: 1.4;
+  padding: 0 9px;
+  height: 30px;
+  gap: 3px;
+  white-space: nowrap;
+}
+html.is-mobile-portrait[data-mobile-ux] #reading-modal .rm-progress { display: inline-flex; align-items: center; font-variant-numeric: tabular-nums; }
+html.is-mobile-portrait[data-mobile-ux] #reading-modal .rm-fav-badge { width: 30px; padding: 0; font-size: 16px; }
+html.is-mobile-portrait[data-mobile-ux] #reading-modal .rm-auto-badge i[data-icon] { font-size: 13px; }
+html.is-mobile-portrait[data-mobile-ux] #reading-modal .rm-auto-badge [data-i18n] { display: none; }
+html.is-mobile-portrait[data-mobile-ux] #reading-modal .rm-auto-sec { margin: 0; }
+html.is-mobile-portrait[data-mobile-ux] #reading-modal #rm-canvas {
+  inset: calc(var(--reading-top) + 46px) 16px calc(var(--reading-bottom) + 118px);
+  overflow-y: auto;
+  overflow-x: hidden;
+  justify-content: flex-start;
+  padding: 12px 0;
+  box-shadow: none !important;
+  outline: none !important;
+  transform: none !important;
+  overflow-anchor: none;
+}
+html.is-mobile-portrait[data-mobile-ux] :is(#rm-canvas, .df-body) > * { flex: none; max-width: 100%; }
+html.is-mobile-portrait[data-mobile-ux] :is(#rm-canvas, .df-body)::before,
+html.is-mobile-portrait[data-mobile-ux] :is(#rm-canvas, .df-body)::after { content: ""; margin-block: auto; }
+html.is-mobile-portrait[data-mobile-ux] #reading-modal .rm-intro { font-size: 14px; margin-bottom: 6px; }
+html.is-mobile-portrait[data-mobile-ux] #reading-modal #rm-text { max-width: 100%; font-size: clamp(22px, 6.2vw, 30px); line-height: 1.75; }
+html.is-mobile-portrait[data-mobile-ux] #reading-modal .rm-divider { width: 55%; margin: 16px 0; gap: 12px; }
+html.is-mobile-portrait[data-mobile-ux] #reading-modal .rm-divider b { width: 11px; height: 11px; }
+html.is-mobile-portrait[data-mobile-ux] #reading-modal .rm-benefit { font-size: 14.5px; line-height: 1.75; }
+html.is-mobile-portrait[data-mobile-ux] #reading-modal .rm-source { font-size: 13px; margin-top: 12px; }
+html.is-mobile-portrait[data-mobile-ux] #reading-modal .rm-timer { bottom: calc(var(--reading-bottom) + 106px); left: 24px; right: 24px; height: 3px; }
+html.is-mobile-portrait[data-mobile-ux] #reading-modal .rm-dock {
+  display: grid;
+  /* Give the longer auto-rotate and palette labels a little extra room. */
+  grid-template-columns: repeat(4, minmax(0, 1fr)) repeat(4, minmax(0, 1.2fr)) repeat(4, minmax(0, 1fr));
+  grid-template-rows: 38px 38px;
+  gap: 6px;
+  bottom: var(--reading-bottom);
+  left: 12px;
+  right: 12px;
+  border-radius: 18px;
+  padding: 8px;
+  transform: none;
+}
+html.is-mobile-portrait[data-mobile-ux] #reading-modal.is-controls-hidden :is(.rm-status, .rm-dock) {
+  opacity: 1 !important;
+  pointer-events: auto;
+  transform: none;
+}
+html.is-mobile-portrait[data-mobile-ux] #reading-modal .rm-btn {
+  grid-column: span 4;
+  min-width: 0;
+  height: 38px;
+  gap: 4px;
+  padding: 0 3px;
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.25;
+  white-space: normal;
+  text-align: center;
+  border-radius: 13px;
+}
+html.is-mobile-portrait[data-mobile-ux] #reading-modal .rm-btn i[data-icon] { font-size: 16px; }
+html.is-mobile-portrait[data-mobile-ux] #reading-modal [data-action="readingNext"] { grid-area: 1 / 9 / 2 / 13; }
+html.is-mobile-portrait[data-mobile-ux] #reading-modal :is(#rm-fav-btn, .rm-btn--back) { grid-column: span 2; }
+html.is-mobile-portrait[data-mobile-ux] #reading-modal :is(#rm-fav-btn, .rm-btn--back) i[data-icon] { font-size: 19px; }
+/* Preserve the translated accessible names on compact icon buttons. */
+html.is-mobile-portrait[data-mobile-ux] #reading-modal :is(#rm-fav-btn, .rm-btn--back) span,
+html.is-mobile-portrait[data-mobile-ux] #masjid-overlay .mj-exit span,
+html.is-mobile-portrait[data-mobile-ux] #night-dim-overlay .nd-tbtn span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Single dhikr focus */
+html.is-mobile-portrait[data-mobile-ux] #dhikr-focus .df-card { padding: 14px; }
+html.is-mobile-portrait[data-mobile-ux] #dhikr-focus :is(.df-head, .df-meta) { gap: 8px; }
+html.is-mobile-portrait[data-mobile-ux] #dhikr-focus .df-group { font-size: 18px; white-space: normal; }
+html.is-mobile-portrait[data-mobile-ux] #dhikr-focus .df-pos { font-size: 12px; padding: 4px 9px; }
+html.is-mobile-portrait[data-mobile-ux] #dhikr-focus .df-body { justify-content: flex-start; padding: 14px 0; gap: 12px; overflow-y: auto; }
+html.is-mobile-portrait[data-mobile-ux] #dhikr-focus .df-text { font-size: clamp(20px, 6vw, 27px); line-height: 1.8; }
+html.is-mobile-portrait[data-mobile-ux] #dhikr-focus .df-virtue { font-size: 15px; padding-top: 10px; }
+html.is-mobile-portrait[data-mobile-ux] #dhikr-focus .df-ref { font-size: 12px; color: var(--alabaster-70); }
+html.is-mobile-portrait[data-mobile-ux] #dhikr-focus.is-dim :is(.df-virtue, .df-ref) { color: #b5a681; }
+html.is-mobile-portrait[data-mobile-ux] #dhikr-focus .df-foot { gap: 9px; }
+html.is-mobile-portrait[data-mobile-ux] #dhikr-focus .df-nav {
+  min-width: 0;
+  flex: 1;
+  height: 46px;
+  gap: 4px;
+  padding: 0 5px;
+  font-size: 12px;
+  line-height: 1.4;
+  white-space: normal;
+  text-align: center;
+}
+html.is-mobile-portrait[data-mobile-ux] #dhikr-focus .df-nav i[data-icon] { font-size: 16px; }
+html.is-mobile-portrait[data-mobile-ux][dir="ltr"] #dhikr-focus .df-nav i { transform: scaleX(-1); }
+html.is-mobile-portrait[data-mobile-ux] #dhikr-focus .df-count { width: 84px; height: 84px; }
+html.is-mobile-portrait[data-mobile-ux] #dhikr-focus .df-count-num b { font-size: 26px; }
+html.is-mobile-portrait[data-mobile-ux] #dhikr-focus .df-count-num small { font-size: 11px; margin-top: 3px; }
+
+/* Onboarding and keypad */
+html.is-mobile-portrait[data-mobile-ux] #wizard-modal .wiz-steps { gap: 7px; padding: 12px 14px 0; }
+html.is-mobile-portrait[data-mobile-ux] .wiz-step { grid-template-columns: 1fr; grid-template-rows: auto 4px; justify-items: center; gap: 6px; }
+html.is-mobile-portrait[data-mobile-ux] .wiz-step::before,
+html.is-mobile-portrait[data-mobile-ux] .wiz-step::after { justify-self: stretch; }
+html.is-mobile-portrait[data-mobile-ux] .wiz-step-num { width: 26px; height: 26px; font-size: 13px; }
+html.is-mobile-portrait[data-mobile-ux] .wiz-step-num i[data-icon] { font-size: 13px; }
+html.is-mobile-portrait[data-mobile-ux] .wiz-step-label { display: none; }
+html.is-mobile-portrait[data-mobile-ux] #wiz-body { gap: 12px; }
+html.is-mobile-portrait[data-mobile-ux] #wiz-body > * { flex: none; }
+html.is-mobile-portrait[data-mobile-ux] #wiz-body > div:first-child { flex-wrap: wrap; gap: 8px !important; margin-bottom: 0 !important; }
+html.is-mobile-portrait[data-mobile-ux] #wiz-body .wiz-title { font-size: 18px; line-height: 1.4; }
+html.is-mobile-portrait[data-mobile-ux] #wiz-body .wiz-opt {
+  padding: 8px !important;
+  padding-inline-end: 29px !important;
+  gap: 6px;
+  min-height: 52px !important;
+  border-radius: 14px;
+}
+html.is-mobile-portrait[data-mobile-ux] #wiz-body .wiz-opt::after { width: 16px; height: 16px; box-sizing: border-box; margin-top: -8px; inset-inline-end: 7px; }
+html.is-mobile-portrait[data-mobile-ux] #wiz-body .wiz-opt::before { width: 7px; height: 4px; margin-top: -4px; inset-inline-end: 11px; border-width: 0 0 2px 2px; }
+html.is-mobile-portrait[data-mobile-ux] #wiz-body .wiz-opt > i[data-icon] { width: 24px; height: 24px; padding: 3px; border-radius: 8px; }
+html.is-mobile-portrait[data-mobile-ux] #wiz-body .wiz-opt-text { gap: 1px; }
+html.is-mobile-portrait[data-mobile-ux] #wiz-body :is(.wiz-opt-text, .wiz-mode-card) b { white-space: normal; font-size: 13px !important; }
+html.is-mobile-portrait[data-mobile-ux] #wiz-body :is(.wiz-opt-text, .wiz-mode-card) small { font-size: 11px; display: block; overflow: visible; }
+html.is-mobile-portrait[data-mobile-ux] #wiz-body .wiz-mode-row { grid-template-columns: 1fr; margin: 0; gap: 7px; }
+html.is-mobile-portrait[data-mobile-ux] #wiz-body .wiz-mode-card { padding: 10px; border-radius: 12px; gap: 10px; }
+html.is-mobile-portrait[data-mobile-ux] #wiz-body :is(.wiz-clock-big, .wiz-hijri-big) { padding: 22px 10px; gap: 15px; border-radius: 18px; }
+html.is-mobile-portrait[data-mobile-ux] #wiz-body .wiz-clock-time { font-size: 56px; gap: 6px; }
+html.is-mobile-portrait[data-mobile-ux] #wiz-body .wiz-clock-time small { font-size: 19px; }
+html.is-mobile-portrait[data-mobile-ux] #wiz-body .wiz-hijri-date { font-size: 28px; white-space: normal; }
+html.is-mobile-portrait[data-mobile-ux] #wiz-body .wiz-cap { font-size: 13px; margin: 0; }
+html.is-mobile-portrait[data-mobile-ux] #wiz-body .wiz-pills { gap: 6px; flex-wrap: wrap; }
+html.is-mobile-portrait[data-mobile-ux] #wiz-body .wiz-pill { min-width: 42px; height: 42px; padding: 0 10px; font-size: 14px; }
+html.is-mobile-portrait[data-mobile-ux] .wiz-foot { padding: 10px 12px 14px; gap: 6px; }
+html.is-mobile-portrait[data-mobile-ux] .wiz-foot-meta { font-size: 12px; flex: none; }
+html.is-mobile-portrait[data-mobile-ux] .wiz-foot button {
+  flex: 1;
+  min-width: 0;
+  min-height: 42px;
+  height: auto;
+  padding: 5px;
+  gap: 3px;
+  font-size: 12px;
+  line-height: 1.3;
+  white-space: normal;
+  text-align: center;
+}
+html.is-mobile-portrait[data-mobile-ux] .wiz-foot button i[data-icon] { font-size: 15px; }
+html.is-mobile-portrait[data-mobile-ux] #pin-card { padding: 21px; overflow-y: auto; }
+html.is-mobile-portrait[data-mobile-ux] #pin-card > * { flex: none; }
+html.is-mobile-portrait[data-mobile-ux] .pin-head { gap: 5px; }
+html.is-mobile-portrait[data-mobile-ux] .pin-shield { width: 48px; height: 48px; margin-bottom: 6px; }
+html.is-mobile-portrait[data-mobile-ux] .pin-shield:empty::before { width: 19px; height: 23px; }
+html.is-mobile-portrait[data-mobile-ux] .pin-head h2 { font-size: 21px; }
+html.is-mobile-portrait[data-mobile-ux] .pin-head p { font-size: 13px; }
+html.is-mobile-portrait[data-mobile-ux] .pin-dots { margin-top: 15px; gap: 15px; }
+html.is-mobile-portrait[data-mobile-ux] .pin-dot { width: 18px; height: 18px; border-width: 2px; }
+html.is-mobile-portrait[data-mobile-ux] .pin-dot::after { inset: 2px; }
+html.is-mobile-portrait[data-mobile-ux] .pin-err { min-height: 21px; font-size: 13px; line-height: 1.5; margin: 7px 0; }
+html.is-mobile-portrait[data-mobile-ux] .pin-pad { gap: 9px; }
+html.is-mobile-portrait[data-mobile-ux] #pin-pad .pin-key { height: clamp(44px, 7dvh, 62px); font-size: 23px; border-radius: 15px; }
+
+/* Masjid board */
+html.is-mobile-portrait[data-mobile-ux] #masjid-overlay {
+  padding: max(24px, env(safe-area-inset-top)) 20px max(24px, env(safe-area-inset-bottom));
+  gap: 20px;
+}
+html.is-mobile-portrait[data-mobile-ux] #masjid-overlay::before { inset: 8px; border-radius: 22px; }
+html.is-mobile-portrait[data-mobile-ux] #masjid-overlay > * { flex: none; }
+html.is-mobile-portrait[data-mobile-ux] .mj-head { gap: 9px; align-items: center; }
+html.is-mobile-portrait[data-mobile-ux] #mj-city { font-size: 23px; white-space: normal; }
+html.is-mobile-portrait[data-mobile-ux] #mj-date { margin-top: 3px; font-size: 13px; }
+html.is-mobile-portrait[data-mobile-ux] #mj-exit { width: 42px; height: 42px; justify-content: center; padding: 0; }
+html.is-mobile-portrait[data-mobile-ux] #mj-exit i[data-icon] { font-size: 20px; }
+html.is-mobile-portrait[data-mobile-ux] .mj-hero { gap: 20px; animation: none; will-change: auto; }
+html.is-mobile-portrait[data-mobile-ux] .mj-clock-wrap { gap: 4px; }
+html.is-mobile-portrait[data-mobile-ux] #mj-clock { font-size: clamp(56px, 18vw, 96px); }
+html.is-mobile-portrait[data-mobile-ux] #mj-sec { font-size: clamp(24px, 7vw, 40px); }
+html.is-mobile-portrait[data-mobile-ux] #mj-ampm { font-size: 16px; }
+html.is-mobile-portrait[data-mobile-ux] .mj-next-box {
+  width: min(100%, 420px);
+  flex-direction: column;
+  text-align: center;
+  border-radius: 24px;
+  gap: 8px;
+  padding: 16px 10px;
+}
+html.is-mobile-portrait[data-mobile-ux] #mj-next-label { font-size: 17px; white-space: normal; }
+html.is-mobile-portrait[data-mobile-ux] #mj-next-count { font-size: clamp(40px, 12vw, 64px); }
+html.is-mobile-portrait[data-mobile-ux] #mj-iqama { font-size: 14px; height: 32px; padding: 0 12px; }
+html.is-mobile-portrait[data-mobile-ux] .mj-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+html.is-mobile-portrait[data-mobile-ux] .mj-cell { padding: 10px 4px; gap: 5px; border-radius: 17px; border-width: 1px; }
+html.is-mobile-portrait[data-mobile-ux] .mj-cell.is-next { border-width: 2px; box-shadow: 0 4px 14px #0003; transform: none; }
+html.is-mobile-portrait[data-mobile-ux] .mj-name { font-size: 18px; white-space: normal; }
+html.is-mobile-portrait[data-mobile-ux] .mj-time { font-size: clamp(22px, 6.5vw, 32px); gap: 4px; }
+html.is-mobile-portrait[data-mobile-ux] .mj-time small { font-size: 12px; }
+html.is-mobile-portrait[data-mobile-ux] .mj-iq { font-size: 11px; white-space: normal; }
+
+/* Night Dim. The TV's random drift exceeds the gutter on a phone. */
+html.is-mobile-portrait[data-mobile-ux] #night-dim-overlay .nd-bg { inset: 0; }
+html.is-mobile-portrait[data-mobile-ux] #nd-drift {
+  position: relative;
+  inset: auto;
+  width: 100%;
+  height: 100%;
+  transform: none;
+  padding: max(20px, env(safe-area-inset-top)) 14px max(20px, env(safe-area-inset-bottom));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+html.is-mobile-portrait[data-mobile-ux] #nd-drift > * { flex: none; }
+html.is-mobile-portrait[data-mobile-ux] #nd-hijri { margin-top: auto; font-size: 21px; color: #cab47e; }
+html.is-mobile-portrait[data-mobile-ux] #nd-clock { font-size: clamp(66px, 21vw, 112px); gap: 6px; margin: 10px 0; }
+html.is-mobile-portrait[data-mobile-ux] #nd-clock small { font-size: 22px; color: #bdab7f; }
+html.is-mobile-portrait[data-mobile-ux] #nd-next { font-size: 15px; color: #c4bfab; }
+html.is-mobile-portrait[data-mobile-ux] #nd-drift .nd-prog { width: min(72%, 280px); height: 3px; }
+html.is-mobile-portrait[data-mobile-ux] #nd-panel { max-width: 480px; margin: 26px auto auto; padding: 14px 10px; border-radius: 20px; }
+html.is-mobile-portrait[data-mobile-ux] #nd-panel::before { border-radius: inherit; }
+html.is-mobile-portrait[data-mobile-ux] #nd-panel .nd-idle-kicker { font-size: 14px; white-space: normal; }
+html.is-mobile-portrait[data-mobile-ux] #nd-panel .nd-qs-row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
+html.is-mobile-portrait[data-mobile-ux] #nd-panel .nd-qs { min-height: 68px; height: auto; padding: 9px 7px; gap: 6px; border-radius: 15px; }
+html.is-mobile-portrait[data-mobile-ux] #nd-panel .nd-qs i[data-icon] { width: 28px; height: 28px; font-size: 16px; }
+html.is-mobile-portrait[data-mobile-ux] #nd-panel .nd-qs b { font-size: 13px; white-space: normal; }
+html.is-mobile-portrait[data-mobile-ux] #nd-panel .nd-qs small { font-size: 11px; white-space: normal; color: #bdb9ad; }
+html.is-mobile-portrait[data-mobile-ux] #nd-panel .nd-phead { flex-wrap: wrap; height: auto; gap: 6px; }
+html.is-mobile-portrait[data-mobile-ux] #nd-panel :is(.nd-mode-chip, .nd-sleep-chip) { height: 28px; padding: 0 10px; font-size: 12px; }
+html.is-mobile-portrait[data-mobile-ux] #nd-reciter { font-size: 14px; white-space: normal; }
+html.is-mobile-portrait[data-mobile-ux] #nd-np-title { font-size: 21px; white-space: normal; }
+html.is-mobile-portrait[data-mobile-ux] #nd-np-sub { font-size: 17px; }
+html.is-mobile-portrait[data-mobile-ux] #nd-panel .nd-transport { gap: 10px; margin-top: 14px; }
+html.is-mobile-portrait[data-mobile-ux] #nd-panel .nd-tbtn { min-width: 0; width: 46px; height: 46px; padding: 0; }
+html.is-mobile-portrait[data-mobile-ux] #nd-panel .nd-tbtn i[data-icon] { font-size: 18px; }
+html.is-mobile-portrait[data-mobile-ux] #nd-toggle { width: 58px; height: 58px; font-size: 25px; }
+html.is-mobile-portrait[data-mobile-ux] #nd-panel .nd-actions { gap: 7px; margin-top: 12px; padding-top: 12px; align-items: stretch; }
+html.is-mobile-portrait[data-mobile-ux] #nd-panel .nd-actions button {
+  flex: 1;
+  min-width: 0;
+  height: auto;
+  min-height: 54px;
+  flex-direction: column;
+  justify-content: center;
+  text-align: center;
+  padding: 7px 3px;
+  gap: 4px;
+  border-radius: 15px;
+  font-size: 12px;
+  line-height: 1.4;
+  white-space: normal;
+}
+html.is-mobile-portrait[data-mobile-ux] #nd-panel .nd-actions i[data-icon] { font-size: 17px; }
+html.is-mobile-portrait[data-mobile-ux] #nd-cycle-hint { display: none; }
+html.is-mobile-portrait[data-mobile-ux] #night-dim-overlay.is-idle :is(.nd-actions, .nd-qs-row, .nd-transport) {
+  opacity: .68;
+  pointer-events: auto;
+}
+
+/* Transient notices */
+html.is-mobile-portrait[data-mobile-ux] #toast,
+html.is-mobile-portrait[data-mobile-ux] #prayer-banner,
+html.is-mobile-portrait[data-mobile-ux] #post-adhan-dua {
+  position: fixed;
+  width: max-content;
+  max-width: 92vw;
+  height: auto;
+  padding: 10px 15px;
+  border-radius: 17px;
+  font-size: 13px;
+  line-height: 1.6;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+html.is-mobile-portrait[data-mobile-ux] #stage #toast,
+html.is-mobile-portrait[data-mobile-ux] #post-adhan-dua { bottom: calc(86px + env(safe-area-inset-bottom)); }
+html.is-mobile-portrait[data-mobile-ux] #stage #reading-modal.is-open ~ #toast { bottom: calc(138px + env(safe-area-inset-bottom)); }
+html.is-mobile-portrait[data-mobile-ux] #prayer-banner { top: max(14px, env(safe-area-inset-top)); gap: 9px; }
+html.is-mobile-portrait[data-mobile-ux] #prayer-banner .pb-dot { width: 8px; height: 8px; }
+html.is-mobile-portrait[data-mobile-ux] #prayer-banner strong { font-size: 16px; }
+html.is-mobile-portrait[data-mobile-ux] #prayer-banner #pb-sub { font-size: 12px; padding-inline-start: 9px; }
+html.is-mobile-portrait[data-mobile-ux] #post-adhan-dua .pad-kicker { font-size: 14px; margin-bottom: 4px; }
+html.is-mobile-portrait[data-mobile-ux] #post-adhan-dua .pad-text { font-size: 18px; margin-bottom: 4px; }
+html.is-mobile-portrait[data-mobile-ux] #post-adhan-dua .pad-src { font-size: 12px; }

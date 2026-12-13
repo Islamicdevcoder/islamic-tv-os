@@ -4,14 +4,14 @@
 
 **Soma Qurani, angalia nyakati za swala na usikilize adhana kwenye skrini ya mwanzo ya televisheni janja ya LG yenye webOS. Unaweza kufuatilia aya zinaposomwa au kuzima skrini na kuendelea kusikiliza huku ukitumia simu ya Android kama rimoti.**
 
-[![Islamic TV OS v5.1.0](https://img.shields.io/badge/Islamic%20TV%20OS-v5.1.0-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
-[![Android APK v1.4.2](https://img.shields.io/badge/Android%20APK-v1.4.2-1E5B48?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
+[![Islamic TV OS v5.1.2](https://img.shields.io/badge/Islamic%20TV%20OS-v5.1.2-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
+[![Android APK v1.4.5](https://img.shields.io/badge/Android%20APK-v1.4.5-1E5B48?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
 [![Lugha 15](https://img.shields.io/badge/Lugha-15-264653?style=for-the-badge)](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=sw)
 [![Leseni MIT](https://img.shields.io/badge/Leseni-MIT-8C641F?style=for-the-badge)](../../LICENSE)
 
-> **[Jaribu toleo la Kiswahili kwa mbofyo mmoja](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=sw)** Linafunguka moja kwa moja kwenye kivinjari. Huhitaji kusakinisha programu wala kupata ruhusa za root.
+> **[Jaribu toleo la Kiswahili kwa mbofyo mmoja](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=sw)** Onyesho kwenye kivinjari hujipanga kulingana na skrini ya simu iliyoshikwa wima au skrini pana ya kompyuta na televisheni. Huhitaji kusakinisha programu wala kupata ruhusa za root.
 
-[Pakua kifurushi cha TV na APK ya Android v1.4.2](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest) · [Maelekezo ya kuanza na msaidizi wa AI](../../AI_SETUP_PROMPT.md) · [Muundo wa mfumo](../../ARCHITECTURE.md) · [Leseni na vyanzo](../../LICENSES.md) · [Leseni ya MIT](../../LICENSE)
+[Pakua kifurushi cha TV na APK ya Android v1.4.5](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest) · [Maelekezo ya kuanza na msaidizi wa AI](../../AI_SETUP_PROMPT.md) · [Muundo wa mfumo](../../ARCHITECTURE.md) · [Leseni na vyanzo](../../LICENSES.md) · [Leseni ya MIT](../../LICENSE)
 
 ## Tazama jinsi inavyofanya kazi kwa dakika 2 na sekunde 52, bila muziki
 
@@ -38,7 +38,7 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 | Toleo kamili la LG webOS | Televisheni inayooana na mfumo huu, yenye ruhusa za root, Homebrew Channel, SSH na Glasshouse | Badili skrini ya mwanzo, punguza mwanga wa skrini na usikie adhana hata unapotazama kupitia HDMI. |
 | Rimoti ya Android | Android 8.0 au toleo jipya zaidi na televisheni inayoendesha huduma ya Companion kwenye mtandao huo huo wa nyumbani | Rekebisha sauti, chagua ingizo la HDMI na ulandanishe mipangilio ya televisheni kadhaa. |
 
-## Vipengele vya v5.1.0
+## Vipengele vya v5.1.2
 
 ### Nyakati za swala, adhana na ikama
 
@@ -62,7 +62,7 @@ Kwenye televisheni za LG zinazotumia kipengele hiki, unaweza kupunguza mwanga au
 
 ### Simu moja kwa televisheni za vyumba tofauti
 
-Tumia vitufe vya sauti vya simu kurekebisha sauti ya televisheni. Ukisanidi Wake-on-LAN, unaweza pia kuiwasha televisheni ikiwa katika hali ya kusubiri. Unganisha televisheni zako ili ulandanishe mandhari, maudhui uliyoongeza na mahali ulipoishia kusoma Qurani. Ukienda chumba kingine utaendelea kusoma ulipoishia.
+Tumia vitufe vya sauti vya simu kurekebisha sauti ya televisheni. PIN ya kuunganisha simu hujitokeza yenyewe kwenye skrini ya televisheni. Programu huitambua televisheni hata DHCP ikibadilisha anwani yake ya IP. Gusa mara moja kuiwasha kwa Wake-on-LAN. Unganisha televisheni zako ili ulandanishe mandhari, maudhui uliyoongeza na mahali ulipoishia kusoma Qurani. Ukienda chumba kingine utaendelea kusoma ulipoishia.
 
 ## Jinsi ya kuanza
 
