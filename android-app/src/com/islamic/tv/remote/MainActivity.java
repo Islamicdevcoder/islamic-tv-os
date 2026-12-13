@@ -5,6 +5,7 @@ import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.location.Location;
@@ -64,8 +65,27 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 public class MainActivity extends Activity {
-    private static final int APP_VERSION_CODE = 5;
-    private static final String APP_VERSION_NAME = "1.4.0";
+    private static final int APP_VERSION_CODE = 7;
+    private static final String APP_VERSION_NAME = "1.4.2";
+    private int resolvedVersionCode = APP_VERSION_CODE;
+    private String resolvedVersionName = APP_VERSION_NAME;
+    private boolean versionResolved = false;
+
+    private void ensureVersionResolved() {
+        if (versionResolved) return;
+        versionResolved = true;
+        try {
+            PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
+            if (pi != null) {
+                resolvedVersionCode = (Build.VERSION.SDK_INT >= 28)
+                        ? (int) pi.getLongVersionCode()
+                        : pi.versionCode;
+                if (pi.versionName != null && !pi.versionName.isEmpty()) {
+                    resolvedVersionName = pi.versionName;
+                }
+            }
+        } catch (Exception ignored) {}
+    }
     private static final int REQ_LOC = 1001;
     private static final int REQ_FILE = 1002;
     private static final int REQ_CAM = 1003;
@@ -926,10 +946,10 @@ public class MainActivity extends Activity {
 
     private class AndroidBridge {
         @JavascriptInterface
-        public int getAppVersionCode() { return APP_VERSION_CODE; }
+        public int getAppVersionCode() { ensureVersionResolved(); return resolvedVersionCode; }
 
         @JavascriptInterface
-        public String getAppVersionName() { return APP_VERSION_NAME; }
+        public String getAppVersionName() { ensureVersionResolved(); return resolvedVersionName; }
 
         @JavascriptInterface
         public void haptic(String style) {
