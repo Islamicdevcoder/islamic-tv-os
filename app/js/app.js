@@ -893,6 +893,7 @@
   }
 
   let lastLabelKey = '', lastCountText = '', lastProgressPct = '', lastIsNow = null, lastIsSoon = null, lastSoonKey = '';
+  let lastTrayTickMin = -1, lastTrayLabelKey = '';
   function updateCountdown(ps, now) {
     if (ps.isIqama !== lastIsNow) {
       lastIsNow = ps.isIqama;
@@ -945,6 +946,19 @@
       if (elNextProgress) elNextProgress.style.transform = 'scaleX(' + pct + ')';
       if (elClockArc) elClockArc.style.strokeDashoffset = (CLOCK_RING_C * (1 - ps.progress)).toFixed(2);
     }
+    const trayMin = Math.floor(now / 60000);
+    if (trayMin !== lastTrayTickMin || labelKey !== lastTrayLabelKey) {
+      lastTrayTickMin = trayMin;
+      lastTrayLabelKey = labelKey;
+      try {
+        const remMins = Math.max(0, Math.round((ps.next.t - now) / 60000));
+        const remH = Math.floor(remMins / 60), remM = remMins % 60;
+        const remShort = (remH > 0 ? (remH + 'h ') : '') + remM + 'm';
+        window.dispatchEvent(new CustomEvent('islamic:prayer-tick', {
+          detail: { nextKey: ps.next.key, nextName: rowName(ps.next.key, now), remainingText: remShort }
+        }));
+      } catch (_) {}
+    }
   }
 
   let dismissedBannerKey = '', bannerVisible = false;
@@ -979,6 +993,16 @@
       const eb = $('#eid-btn');
       if (eb) eb.classList.add('is-playing');
     }
+    const STANDALONE_ADHAN_URLS = {
+      makkah: 'https://www.islamcan.com/audio/adhan/azan1.mp3',
+      madinah: 'https://www.islamcan.com/audio/adhan/azan2.mp3',
+      egypt: 'https://www.islamcan.com/audio/adhan/azan3.mp3',
+      aqsa: 'https://www.islamcan.com/audio/adhan/azan15.mp3',
+      fajr: 'https://www.islamcan.com/audio/adhan/azan20.mp3'
+    };
+    try {
+      window.dispatchEvent(new CustomEvent('islamic:adhan', { detail: { id: id, label: label || 'الأذان الآن' } }));
+    } catch (_) {}
     if (hasBridge('playAdhan') && window.TvBridge && window.TvBridge.hasNativeAudio && window.TvBridge.hasNativeAudio()) {
       bridge('playAdhan', id).then((r) => {
         if (r && r.ok) toast(label || 'الأذان الآن');
@@ -988,6 +1012,15 @@
       if (el) {
         try {
           el.src = window.TvBridge.companionBaseUrl + '/api/adhan/audio/' + encodeURIComponent(id);
+          el.play().catch(() => {});
+          toast(label || 'الأذان الآن');
+        } catch (_) {}
+      }
+    } else if (STANDALONE_ADHAN_URLS[id]) {
+      const el = $('#tvAudio');
+      if (el) {
+        try {
+          el.src = STANDALONE_ADHAN_URLS[id];
           el.play().catch(() => {});
           toast(label || 'الأذان الآن');
         } catch (_) {}
@@ -5432,7 +5465,11 @@
     qp = new URLSearchParams(location.search || '');
     const lang = qp.get('lang');
     if (supportedLang(lang)) urlLang = lang;
-    isDemo = qp.get('demo') === '1' && hasBridge('isTvEnvironment') && !window.TvBridge.isTvEnvironment();
+    const docMode = (document.documentElement.dataset && document.documentElement.dataset.mode) || '';
+    const isDesktopSurface = qp.get('demo') === '1' || qp.get('newtab') === '1' || qp.get('wallpaper') === '1' ||
+      qp.get('desktop') === '1' || docMode === 'newtab' || docMode === 'wallpaper' || docMode === 'desktop' ||
+      !!(window.__TAURI__ && window.__TAURI__.core);
+    isDemo = isDesktopSurface && hasBridge('isTvEnvironment') && !window.TvBridge.isTvEnvironment();
   } catch (_) {}
   function applyPreviewQueryParams(target, saved) {
     if (!qp) return;
@@ -5694,6 +5731,50 @@
       });
     }
   }
+
+  window.__ISLAMIC_APP__ = {
+    setTheme: (id) => {
+      if (!VALID_THEMES.has(id)) return;
+      S.theme = id;
+      applyTheme(id);
+      saveSettings();
+      refitAll();
+    },
+    setLang: (code) => {
+      if (!supportedLang(code)) return;
+      S.lang = code;
+      applyLang(code);
+      setTafsirTab(code !== 'ar' ? 'tr' : 'ar');
+      saveSettings();
+      refitAll();
+    },
+    setCity: (query) => {
+      if (!P || !P.CITIES || !query) return;
+      const q = String(query).trim().toLowerCase();
+      const found = P.CITIES.find((c) =>
+        (c.id && c.id.toLowerCase() === q) ||
+        (c.nameEn && c.nameEn.toLowerCase() === q) ||
+        (c.nameAr && c.nameAr === query) ||
+        (c.nameEn && c.nameEn.toLowerCase().indexOf(q) >= 0) ||
+        (c.nameAr && c.nameAr.indexOf(query) >= 0)
+      );
+      if (!found) return;
+      S.cityId = found.id;
+      initLocation();
+      lastTickMinute = null; lastClockMin = null; lastPrayerSig = '';
+      scheduleTick();
+      saveSettings();
+    },
+    setNightDim: (on) => {
+      const want = !!on;
+      if (want !== !!ND.open) {
+        if (want) openNightDim(); else closeNightDim();
+      }
+    },
+    testAdhan: () => playAdhanAudio((S.adhan && S.adhan.muezzin) || 'makkah', 'تجربة صوت الأذان…'),
+    toast: (msg) => toast(msg),
+    getState: () => ({ theme: S.theme, lang: S.lang, cityId: S.cityId })
+  };
 
   boot();
 })();

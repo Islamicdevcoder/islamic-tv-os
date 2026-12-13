@@ -1,0 +1,140 @@
+#!/usr/bin/env python3
+"""
+Build Manifest V3 Browser New Tab Extensions for Chrome, Edge, and Firefox
+from `dist/standalone/` (single source of truth).
+
+Outputs:
+  - dist/extension-chrome/  + dist/islamic-tv-extension-chrome.zip   (Chrome & Edge)
+  - dist/extension-firefox/ + dist/islamic-tv-extension-firefox.zip  (Firefox AMO)
+
+Usage:
+    python tools/build_extension.py
+"""
+import json
+import os
+import re
+import shutil
+import zipfile
+from pathlib import Path
+from PIL import Image
+
+ROOT = Path(__file__).resolve().parent.parent
+STANDALONE_DIR = ROOT / "dist" / "standalone"
+ICON_SRC = ROOT / "server" / "mobile-assets" / "app-icon-512.png"
+VERSION = "5.1.0"
+
+SKIP_FILES = {"appinfo.json", "manifest.webmanifest", "sw.js", ".nojekyll", "README-STANDALONE.md"}
+
+
+def ensure_standalone():
+    if not (STANDALONE_DIR / "index.html").exists():
+        import subprocess
+        import sys
+        subprocess.run([sys.executable, str(ROOT / "tools" / "build_standalone.py")], check=True)
+
+
+def verify_mv3_csp(html: str, path: Path):
+    inline_scripts = re.findall(r"<script(?![^>]*\bsrc=)[^>]*>", html, flags=re.IGNORECASE)
+    if inline_scripts:
+        raise ValueError(f"MV3 CSP violation: inline <script> found in {path}: {inline_scripts}")
+    inline_handlers = re.findall(r"\bon[a-z]+\s*=", html, flags=re.IGNORECASE)
+    if inline_handlers:
+        raise ValueError(f"MV3 CSP violation: inline event handlers in {path}: {inline_handlers[:5]}")
+
+
+def generate_icons(dest_icons_dir: Path):
+    dest_icons_dir.mkdir(parents=True, exist_ok=True)
+    with Image.open(ICON_SRC) as im:
+        im = im.convert("RGBA")
+        for size in (16, 32, 48, 128):
+            resized = im.resize((size, size), Image.Resampling.LANCZOS)
+            resized.save(dest_icons_dir / f"icon-{size}.png", format="PNG", optimize=True)
+
+
+def build_target(target_name: str, out_dir: Path, zip_path: Path, firefox: bool = False):
+    if out_dir.exists():
+        shutil.rmtree(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    # Copy standalone web files cleanly without webOS/PWA-only metadata
+    for item in STANDALONE_DIR.iterdir():
+        if item.name in SKIP_FILES:
+            continue
+        dst = out_dir / item.name
+        if item.is_dir():
+            shutil.copytree(item, dst)
+        else:
+            shutil.copy2(item, dst)
+
+    # Create CSP-clean newtab.html with data-mode="newtab"
+    idx_path = out_dir / "index.html"
+    html = idx_path.read_text(encoding="utf-8")
+    html = re.sub(r'\s*<link rel="manifest"[^>]*>\s*', "\n", html)
+    if "<html " in html:
+        html = html.replace("<html ", '<html data-mode="newtab" ', 1)
+    else:
+        html = html.replace("<html>", '<html data-mode="newtab">', 1)
+    verify_mv3_csp(html, out_dir / "newtab.html")
+    (out_dir / "newtab.html").write_text(html, encoding="utf-8")
+    idx_path.unlink(missing_ok=True)
+
+    # Icons
+    generate_icons(out_dir / "icons")
+
+    # Manifest V3 (zero scary permissions, 100% local & privacy-first)
+    manifest = {
+        "manifest_version": 3,
+        "name": "Islamic TV OS — Calm Prayer & Mushaf New Tab",
+        "short_name": "Islamic TV",
+        "version": VERSION,
+        "description": "Turn every new browser tab into a calm, 100% offline Islamic dashboard with prayer times, Mushaf, Quran audio, and 15 languages.",
+        "icons": {
+            "16": "icons/icon-16.png",
+            "32": "icons/icon-32.png",
+            "48": "icons/icon-48.png",
+            "128": "icons/icon-128.png",
+        },
+        "chrome_url_overrides": {
+            "newtab": "newtab.html",
+        },
+        "permissions": [],
+    }
+    if firefox:
+        manifest["browser_specific_settings"] = {
+            "gecko": {
+                "id": "islamic-tv-os@islamicdevcoder.org",
+                "strict_min_version": "109.0",
+            }
+        }
+    (out_dir / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    # Zip cleanly with forward slashes
+    if zip_path.exists():
+        zip_path.unlink()
+    with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
+        for file_path in sorted(out_dir.rglob("*")):
+            if file_path.is_file():
+                zf.write(file_path, file_path.relative_to(out_dir).as_posix())
+
+    size_mb = zip_path.stat().st_size / (1024 * 1024)
+    print(f"OK {target_name:18s} -> {zip_path} ({size_mb:.2f} MB)")
+
+
+def build():
+    ensure_standalone()
+    build_target(
+        "Chrome / Edge MV3",
+        ROOT / "dist" / "extension-chrome",
+        ROOT / "dist" / "islamic-tv-extension-chrome.zip",
+        firefox=False,
+    )
+    build_target(
+        "Firefox MV3",
+        ROOT / "dist" / "extension-firefox",
+        ROOT / "dist" / "islamic-tv-extension-firefox.zip",
+        firefox=True,
+    )
+
+
+if __name__ == "__main__":
+    build()

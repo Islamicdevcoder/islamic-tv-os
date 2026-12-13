@@ -7,7 +7,7 @@
 اقرأ القرآن وتابع مواقيت الصلاة واستمع إلى التلاوة من تلفازك. وعلى تلفاز LG متوافق يعمل بنظام webOS، يمكنك جعل الواجهة الإسلامية شاشتك الرئيسية والتحكم فيها من هاتف أندرويد عبر خدمة محلية تعمل على التلفاز نفسه.
 
 [![تجربة مباشرة ▶](https://img.shields.io/badge/%D8%AA%D8%AC%D8%B1%D8%A8%D8%A9%20%D9%85%D8%A8%D8%A7%D8%B4%D8%B1%D8%A9-%E2%96%B6-13795B?style=for-the-badge)](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=ar)
-[![الإصدار v5.0.1](https://img.shields.io/badge/%D8%A7%D9%84%D8%A5%D8%B5%D8%AF%D8%A7%D8%B1-v5.0.1-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
+[![الإصدار v5.1.0](https://img.shields.io/badge/%D8%A7%D9%84%D8%A5%D8%B5%D8%AF%D8%A7%D8%B1-v5.1.0-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
 [![تنزيل تطبيق أندرويد APK v1.4.2](https://img.shields.io/badge/%D8%AA%D9%86%D8%B2%D9%8A%D9%84%20%D8%AA%D8%B7%D8%A8%D9%8A%D9%82%20%D8%A3%D9%86%D8%AF%D8%B1%D9%88%D9%8A%D8%AF%20APK-v1.4.2-297342?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk)
 ![اللغات 15](https://img.shields.io/badge/%D8%A7%D9%84%D9%84%D8%BA%D8%A7%D8%AA-15-465880?style=for-the-badge)
 ![تحكم محلي 100%](https://img.shields.io/badge/%D8%AA%D8%AD%D9%83%D9%85%20%D9%85%D8%AD%D9%84%D9%8A-100%25-08665B?style=for-the-badge)
@@ -43,11 +43,14 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 
 | طريقة التشغيل | ما تحتاج إليه | ما الذي تتيحه لك؟ |
 |---|---|---|
-| **التجربة المباشرة أو الوضع المستقل** | متصفح حديث على أي تلفاز ذكي أو حاسوب أو جهاز لوحي، بلا روت. | مصحف من 604 صفحات، وإخفاء النص للحفظ، والتفسير والترجمة، و15 لغة، ومواقيت 263 مدينة، و851 بطاقة من 10 كتب، ولوحة المسجد والأذكار وإذاعات القرآن. |
+| **التجربة المباشرة وتطبيق الويب PWA** | متصفح حديث على أي تلفاز ذكي أو حاسوب أو جهاز لوحي، بلا روت. | تطبيق ويب قابل للتثبيت أوفلاين مع المصحف الشريف وإخفاء النص للحفظ والتفسير والترجمة و15 لغة ومواقيت 263 مدينة و851 بطاقة من 10 كتب ولوحة المسجد والأذكار وإذاعات القرآن. |
+| **تطبيق الحاسوب الأصلي (Desktop App)** | Windows أو macOS أو Linux ([حزم Tauri v2](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)). | تطبيق خفيف بأيقونة في شريط المهام (System Tray)، وأذان وتنبيهات صلاة تلقائية في الخلفية، وتشغيل مع النظام، ووضع ملء الشاشة الهادئ (`F11`) مع استهلاك شبه صفري للبطاقة الرسومية عند التصغير. |
+| **إضافة تبويب جديد للمتصفح (New Tab)** | Chrome أو Edge أو Firefox (`islamic-tv-extension-*.zip` — Manifest V3 بلا أي صلاحيات متطفلة). | تحوّل كل تبويب جديد في المتصفح إلى واجهة صلاة وقراءة هادئة مع شريط بحث أنيق قابل لتبديل المحرك (اختصار `/`، Google / DuckDuckGo / Bing / Startpage). |
+| **خلفية حية لسطح المكتب (Live Wallpaper)** | برنامج [Lively Wallpaper](https://www.rocksdanister.com/lively/) المجاني أو Wallpaper Engine (`islamic-tv-wallpaper.zip`). | تجعل خلفية سطح المكتب نفسها لوحة مواقيت صلاة وآيات وأحاديث هادئة بلا أي أزرار زائدة، مع تبديل فوري للسمة واللغة والمدينة. |
 | **تلفاز LG بنظام webOS مع روت** | إصدار متوافق مع Homebrew Channel وSSH وGlasshouse. | كل ما سبق مع استبدال الشاشة الرئيسية، وأذان يُسمع أثناء مشاهدة HDMI والبث المباشر ويوتيوب، وتعتيم الإضاءة الخلفية وإطفاء اللوحة، واستقبال القنوات الفضائية بلا إنترنت، وتخصيص الأزرار وحفظ المحتوى دون اتصال. |
 | **تطبيق التحكم لأندرويد v1.4.2** | أندرويد 8.0 أو أحدث وتلفاز يشغّل الخدمة المرافقة على الشبكة المنزلية نفسها، بلا حاجة إلى الأشعة تحت الحمراء. | اقترن برمز QR، وتحكّم في الصوت والتشغيل، وأيقظ التلفاز من وضع الاستعداد، ونظّم المحتوى وزامن أجهزة المنزل. |
 
-## مزايا الإصدار v5.0.1
+## مزايا الإصدار v5.1.0
 
 ### قراءة مريحة من مقعدك
 
@@ -85,10 +88,11 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 
 ## البدء السريع
 
-1. **المتصفح.** [افتح التجربة المباشرة](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=ar). لاستضافة نسختك شغّل [أداة بناء الوضع المستقل](tools/build_standalone.py) ببايثون وانشر مجلد `dist/standalone/` كموقع ثابت. تحتاج [أداة المعاينة للمطوّرين](tools/preview.py) إلى Node.js، ويمكنك تشغيل النسخة المستقلة من دونه.
-2. **تلفاز LG.** تحقّق من إصدار البرنامج الثابت عبر [تعليمات المساعد الذكي](AI_SETUP_PROMPT.md). على تلفاز مروّت، فعّل سكربتات الإقلاع بصلاحيات الجذر وخدمة SSH من [webOS Homebrew Channel](https://github.com/webosbrew/webos-homebrew-channel) وثبّت [Glasshouse](https://github.com/rorygallagher2024/glasshouse) على المنفذ `8080`. يستهدف المشروع إصدارات webOS من 6 إلى 25 واختُبر على الإصدار 25، ويختلف التوافق باختلاف الطراز والبرنامج الثابت.
-3. **التثبيت من الحاسوب.** استنسخ [المستودع](https://github.com/Islamicdevcoder/islamic-tv-os) على Windows أو macOS أو Linux مع Python 3.9 أو أحدث وOpenSSH. شغّل [معالج التثبيت](tools/setup.py) ببايثون وأدخل عنوان التلفاز المحلي أو اسم SSH المستعار. اختر `preflight` للفحص، ثم شغّل المعالج مرة أخرى واختر `install` وفعّل Custom Home. يدعم [deploy.py](tools/deploy.py) الخيارات `--glasshouse` و`--ssh-host` و`--activate`. تحقّق من ظهور `"ok":true` و`"audioBackend":"pulse-pcm"` في `http://<TV_IP>:8085/api/health`.
-4. **ربط الهاتف.** [نزّل تطبيق أندرويد](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk) وامسح رمز QR الظاهر على التلفاز، أو افتح `http://<TV_IP>:8085/customize` في متصفح الهاتف كتطبيق ويب. لإنشاء `dist/Islamic-TV-Remote.apk` بتوقيعك استخدم [أداة البناء](tools/build_android_apk.py) مع JDK 11 أو أحدث وAndroid SDK واضبط `ISLAMIC_TV_KS_PASS` في متغيّرات البيئة أو ملف `.keystore.env` خاص.
+1. **المتصفح وتطبيق الويب PWA.** [افتح التجربة المباشرة](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=ar) واضغط **تثبيت التطبيق (Install App)** في Chrome أو Edge، أو عاين مباشرة [وضع التبويب الجديد](https://islamicdevcoder.github.io/islamic-tv-os/?newtab=1&lang=ar) و[وضع الخلفية الحية](https://islamicdevcoder.github.io/islamic-tv-os/?wallpaper=1&lang=ar).
+2. **تطبيق الحاسوب والإضافة والخلفية الحية.** نزّل الحزم الجاهزة من [أحدث الإصدارات](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest) (مثبّتات Windows `.exe`/`.msi` وmacOS `.dmg` وLinux `.AppImage`/`.deb`، وإضافات Chrome/Edge وFirefox، وحزمة الخلفية الحية لـ Lively وWallpaper Engine)، أو ابنِها محلياً عبر [build_extension.py](tools/build_extension.py) و[build_wallpaper.py](tools/build_wallpaper.py) و[desktop-app/README.md](desktop-app/README.md).
+3. **تلفاز LG.** تحقّق من إصدار البرنامج الثابت عبر [تعليمات المساعد الذكي](AI_SETUP_PROMPT.md). على تلفاز مروّت، فعّل سكربتات الإقلاع بصلاحيات الجذر وخدمة SSH من [webOS Homebrew Channel](https://github.com/webosbrew/webos-homebrew-channel) وثبّت [Glasshouse](https://github.com/rorygallagher2024/glasshouse) على المنفذ `8080`. يستهدف المشروع إصدارات webOS من 6 إلى 25 واختُبر على الإصدار 25، ويختلف التوافق باختلاف الطراز والبرنامج الثابت.
+4. **التثبيت من الحاسوب.** استنسخ [المستودع](https://github.com/Islamicdevcoder/islamic-tv-os) على Windows أو macOS أو Linux مع Python 3.9 أو أحدث وOpenSSH. شغّل [معالج التثبيت](tools/setup.py) ببايثون وأدخل عنوان التلفاز المحلي أو اسم SSH المستعار. اختر `preflight` للفحص، ثم شغّل المعالج مرة أخرى واختر `install` وفعّل Custom Home. يدعم [deploy.py](tools/deploy.py) الخيارات `--glasshouse` و`--ssh-host` و`--activate`. تحقّق من ظهور `"ok":true` و`"audioBackend":"pulse-pcm"` في `http://<TV_IP>:8085/api/health`.
+5. **ربط الهاتف.** [نزّل تطبيق أندرويد](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk) وامسح رمز QR الظاهر على التلفاز، أو افتح `http://<TV_IP>:8085/customize` في متصفح الهاتف كتطبيق ويب. لإنشاء `dist/Islamic-TV-Remote.apk` بتوقيعك استخدم [أداة البناء](tools/build_android_apk.py) مع JDK 11 أو أحدث وAndroid SDK واضبط `ISLAMIC_TV_KS_PASS` في متغيّرات البيئة أو ملف `.keystore.env` خاص.
 
 إذا نسخت المشروع مثلاً إلى `C:\Projects\islamic-tv-os`، فشغّل معالج التثبيت من موجّه أوامر Windows كما يلي. يستبدل خيار `install` الواجهة الموجودة في خانة `own` في Glasshouse. ولاستعادة شاشة LG الرئيسية اختر `uninstall` من المعالج نفسه.
 

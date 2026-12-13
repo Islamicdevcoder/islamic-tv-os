@@ -1,0 +1,136 @@
+name: Build desktop and web packages
+
+"on":
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Existing release tag to receive the packages (optional)
+        type: string
+        required: false
+        default: ""
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  package-web-targets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build extensions and live wallpaper
+        run: |
+          python -m pip install pillow
+          python tools/build_standalone.py
+          python tools/build_extension.py
+          python tools/build_wallpaper.py
+          for archive in dist/islamic-tv-{extension-chrome,extension-firefox,wallpaper}.zip; do
+            python -m zipfile -t "$archive"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web-packages
+          path: |
+            dist/islamic-tv-extension-chrome.zip
+            dist/islamic-tv-extension-firefox.zip
+            dist/islamic-tv-wallpaper.zip
+          if-no-files-found: error
+          compression-level: 0
+
+  build-desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            bundles: nsis,msi
+          - os: macos-latest
+            target: aarch64-apple-darwin
+            bundles: app,dmg
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+            bundles: appimage,deb
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Linux build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          # New Ubuntu releases provide AppIndicator through Ayatana.
+          indicator=libappindicator3-dev
+          if ! apt-cache show "$indicator" 2>/dev/null | grep -q '^Package:'; then
+            indicator=libayatana-appindicator3-dev
+          fi
+          sudo apt-get install -y libwebkit2gtk-4.1-dev "$indicator" \
+            librsvg2-dev patchelf libasound2-dev libxdo-dev
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python tools/build_standalone.py
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktop-app/src-tauri -> target
+      - name: Install Tauri CLI
+        working-directory: desktop-app
+        run: npm install
+      - name: Build native installers
+        working-directory: desktop-app
+        run: npx tauri build --target ${{ matrix.target }} --bundles "${{ matrix.bundles }}"
+      - name: Collect all required installers
+        shell: bash
+        run: |
+          mkdir installers
+          bundle="desktop-app/src-tauri/target/${{ matrix.target }}/release/bundle"
+          case "$RUNNER_OS" in
+            Windows) cp "$bundle"/nsis/*.exe "$bundle"/msi/*.msi installers/ ;;
+            macOS)   cp "$bundle"/dmg/*.dmg installers/ ;;
+            Linux)   cp "$bundle"/appimage/*.AppImage "$bundle"/deb/*.deb installers/ ;;
+          esac
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-${{ matrix.target }}
+          path: installers/*
+          if-no-files-found: error
+          compression-level: 0
+
+  attach-to-release:
+    if: (github.event_name == 'workflow_dispatch' && inputs.release_tag != '') || startsWith(github.ref, 'refs/tags/v')
+    needs: [package-web-targets, build-desktop]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: packages
+          merge-multiple: true
+      - name: Include TV bundle and Android Remote APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          zip -qr packages/islamic-tv.zip app server screensaver tools README.md README.ar.md LICENSE
+          gh release download v5.0.1 -p Islamic-TV-Remote.apk -D packages || true
+      - name: Upload packages to release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ inputs.release_tag != '' && inputs.release_tag || github.ref_name }}
+        run: |
+          if ! gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release create "$RELEASE_TAG" --title "Islamic TV OS $RELEASE_TAG" --generate-notes
+          fi
+          gh release upload --clobber -- "$RELEASE_TAG" packages/*

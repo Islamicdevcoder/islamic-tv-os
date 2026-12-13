@@ -21,7 +21,7 @@ import shutil
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 APP_DIR = os.path.join(ROOT, "app")
 OUT_DIR = os.path.join(ROOT, "dist", "standalone")
-VERSION = "5.0.1"
+VERSION = "5.1.0"
 TITLE = f"Islamic TV OS v{VERSION}"
 DESCRIPTION = (
     "15 Global Languages · 263 Global Cities · 10-Book 851-Entry Library · "
@@ -66,19 +66,22 @@ def build():
     with open(os.path.join(OUT_DIR, "appinfo.json"), "w", encoding="utf-8") as f:
         json.dump(appinfo, f, ensure_ascii=False, indent=2)
 
-    # 3. Web App / PWA / Android TV Manifest
+    # 3. Web App / Desktop PWA / Android TV Manifest
     icons = []
     for size in (192, 512):
         filename = f"app-icon-{size}.png"
         src = f"assets/img/{filename}"
         shutil.copyfile(Path(ROOT) / "server" / "mobile-assets" / filename, Path(OUT_DIR) / src)
-        icons.append({"src": src, "sizes": f"{size}x{size}", "type": "image/png"})
+        icons.append({"src": src, "sizes": f"{size}x{size}", "type": "image/png", "purpose": "any"})
+        icons.append({"src": src, "sizes": f"{size}x{size}", "type": "image/png", "purpose": "maskable"})
     manifest = {
         "name": "الواجهة الإسلامية · Islamic TV OS",
         "short_name": "Islamic TV",
         "description": f"{TITLE} · {DESCRIPTION}",
-        "start_url": "./index.html",
-        "display": "fullscreen",
+        "start_url": "./?demo=1",
+        "scope": "./",
+        "display": "standalone",
+        "display_override": ["window-controls-overlay", "standalone", "fullscreen"],
         "orientation": "landscape",
         "background_color": "#0A1424",
         "theme_color": "#0A1424",
@@ -86,6 +89,50 @@ def build():
     }
     with open(os.path.join(OUT_DIR, "manifest.webmanifest"), "w", encoding="utf-8") as f:
         json.dump(manifest, f, ensure_ascii=False, indent=2)
+
+    # 3b. Lightweight Offline-First Service Worker for Desktop & Mobile PWA
+    sw_js = f"""const CACHE = 'islamic-tv-pwa-v{VERSION}';
+const CORE = [
+  './',
+  './index.html',
+  './manifest.webmanifest',
+  './js/preboot.js',
+  './js/app.js',
+  './js/desktop-modes.js',
+  './css/theme.css',
+  './css/home.css',
+  './css/desktop-modes.css'
+];
+self.addEventListener('install', (e) => {{
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(CORE)).catch(() => {{}}));
+  self.skipWaiting();
+}});
+self.addEventListener('activate', (e) => {{
+  e.waitUntil(
+    caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+  );
+  self.clients.claim();
+}});
+self.addEventListener('fetch', (e) => {{
+  const req = e.request;
+  if (req.method !== 'GET') return;
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin) return;
+  e.respondWith(
+    caches.match(req, {{ ignoreSearch: url.pathname.endsWith('/') || url.pathname.endsWith('/index.html') }}).then((cached) => {{
+      const net = fetch(req).then((res) => {{
+        if (res && res.ok && res.type === 'basic') {{
+          const copy = res.clone();
+          caches.open(CACHE).then((c) => c.put(req, copy)).catch(() => {{}});
+        }}
+        return res;
+      }}).catch(() => cached);
+      return cached || net;
+    }})
+  );
+}});
+"""
+    (Path(OUT_DIR) / "sw.js").write_text(sw_js, encoding="utf-8")
 
     # 4. Add only missing metadata to the standalone copy.
     idx_path = Path(OUT_DIR) / "index.html"

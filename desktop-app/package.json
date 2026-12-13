@@ -1,0 +1,8 @@
+{
+  "name": "islamic-tv-os",
+  "private": true,
+  "version": "5.1.0",
+  "devDependencies": {
+    "@tauri-apps/cli": "^2"
+  }
+}

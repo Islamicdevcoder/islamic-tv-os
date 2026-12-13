@@ -9,7 +9,7 @@
   <link rel="preload" href="assets/fonts/Cairo-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="assets/fonts/Amiri-400-arabic.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="assets/fonts/Amiri-700-arabic.woff2" as="font" type="font/woff2" crossorigin>
-  <script>(function(){var t='';try{var f=JSON.parse(localStorage.getItem('itv.settings.fast')||'null');if(f){if(typeof f.theme==='string'){t=f.theme;document.documentElement.setAttribute('data-theme',t);}if(f.largePrint)document.documentElement.setAttribute('data-fs','large');}}catch(e){}var m={'madinah-emerald':'bg-theme-emerald.webp','makkah-kiswah':'bg-theme-kiswah.webp','andalus-sand':'bg-theme-sand.webp','damascus-teal':'bg-theme-teal.webp'},p=function(h){var l=document.createElement('link');l.rel='preload';l.as='image';l.setAttribute('fetchpriority','high');l.href='assets/img/'+h;document.head.appendChild(l);};p(m[t]||'bg-sanctuary.webp');if(t!=='makkah-kiswah')p('card-parchment.webp');})();</script>
+  <script src="js/preboot.js"></script>
   <link rel="stylesheet" href="css/fonts.css">
   <link rel="stylesheet" href="css/theme.css">
   <link rel="stylesheet" href="css/home.css">
@@ -19,6 +19,7 @@
   <link rel="stylesheet" href="css/theme-emerald-kiswah.css">
   <link rel="stylesheet" href="css/v3-features.css">
   <link rel="stylesheet" href="css/reading.css">
+  <link rel="stylesheet" href="css/desktop-modes.css">
   <script defer src="js/adhan.js"></script>
   <script defer src="js/prayer.js"></script>
   <script defer src="js/i18n.js"></script>
@@ -31,6 +32,7 @@
   <script defer src="js/audio-engine.js"></script>
   <script defer src="js/mushaf-engine.js"></script>
   <script defer src="js/app.js"></script>
+  <script defer src="js/desktop-modes.js"></script>
 </head>
 <body>
 <div id="stage" class="is-booting" data-room="home">
