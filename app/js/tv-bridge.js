@@ -24,7 +24,7 @@
     ["org.webosbrew.hbchannel", "Homebrew Channel"],
     ["com.tvweb.dashboard", "Glasshouse"],
     ["tv.afnon.launcher", "Afnon LG"],
-    ["youtube.leanback.v4", "YouTube Cobalt AdFree"],
+    ["youtube.leanback.v4", "YouTube AdFree"],
     ["com.webos.app.notificationcenter", "إشعارات"],
     ["com.webos.app.voice", "البحث"],
     ["airplay", "AirPlay"]

@@ -1048,10 +1048,7 @@ const FgApp = (() => {
     if (restartTimer) { clearTimeout(restartTimer); restartTimer = null; }
     if (proc) { try { proc.kill('SIGTERM'); } catch (_) {} }
   }
-  function peek() {
-    return appId || '';
-  }
-  return { start, get, peek, shutdown };
+  return { start, get, shutdown };
 })();
 
 // Shared persistent audio volume subscription (eliminates luna-send forks on /api/remote/state & volume ticks).
@@ -4042,7 +4039,6 @@ const RemoteCtrl = (() => {
       ok: true,
       roomName: fleet.roomName,
       tv: Object.assign(self(), { version: '5.0.0' }),
-      foregroundApp: FgApp.peek(),
       audio: aud,
       nowPlaying: np,
       display: Object.assign({}, displayStatus, { backlight, powerState }),
