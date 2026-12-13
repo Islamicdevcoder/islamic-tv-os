@@ -5,7 +5,7 @@
 Baca al-Quran, semak waktu solat dan dengar bacaan al-Quran di TV. Pada TV LG webOS yang serasi, Islamic TV OS boleh menggantikan skrin utama. Perkhidmatan setempat pada TV membolehkan anda menggunakan telefon Android sebagai alat kawalan jauh.
 
 [![Demo langsung ▶](https://img.shields.io/badge/Demo%20langsung-%E2%96%B6-13795B?style=for-the-badge)](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=ms)
-[![Versi v5.0.1](https://img.shields.io/badge/Versi-v5.0.1-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
+[![Versi v5.1.0](https://img.shields.io/badge/Versi-v5.1.0-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
 [![Muat turun APK Android v1.4.2](https://img.shields.io/badge/Muat%20turun%20APK%20Android-v1.4.2-297342?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk)
 ![Bahasa 15](https://img.shields.io/badge/Bahasa-15-465880?style=for-the-badge)
 ![Kawalan setempat 100%](https://img.shields.io/badge/Kawalan%20setempat-100%25-08665B?style=for-the-badge)
@@ -37,11 +37,14 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 
 | Pilihan | Keperluan | Fungsi |
 |---|---|---|
-| **Demo langsung atau mod kendiri** | Pelayar moden pada TV pintar, komputer atau tablet. Tidak perlu akses root. | Mushaf 604 halaman, teks tersembunyi untuk hafazan, tafsir dan terjemahan, 15 bahasa, waktu solat untuk 263 bandar, 851 kad daripada 10 buku, papan masjid, zikir dan radio al-Quran. |
+| **Demo langsung / PWA desktop luar talian** | Pelayar moden pada TV pintar, komputer atau tablet. Tidak perlu akses root. | Mushaf 604 halaman, teks tersembunyi untuk hafazan, tafsir dan terjemahan, 15 bahasa, waktu solat untuk 263 bandar, 851 kad daripada 10 buku, papan masjid, zikir dan radio al-Quran. |
+| **Aplikasi desktop asli** | Windows / macOS / Linux ([Tauri v2](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)) | Aplikasi ringan ini berada di dulang sistem, memainkan azan di latar belakang dan menghantar pemberitahuan sistem apabila masuk waktu solat. Aplikasi boleh bermula secara automatik apabila komputer dihidupkan. Tekan `F11` untuk mod suasana skrin penuh. Penggunaan GPU hampir sifar apabila tetingkap diminimumkan. |
+| **Sambungan tab baharu** | Chrome / Edge / Firefox (`islamic-tv-extension-*.zip`, Manifest V3, tanpa kebenaran yang menjejaskan privasi) | Setiap tab baharu memaparkan waktu solat dan bahan bacaan dalam susun atur yang ringkas. Bar carian kecil membolehkan anda menukar enjin carian (`/` · Google / DuckDuckGo / Bing / Startpage). |
+| **Kertas dinding desktop bergerak** | [Lively Wallpaper](https://www.rocksdanister.com/lively/) (percuma dan bersumber terbuka) atau Wallpaper Engine (`islamic-tv-wallpaper.zip`) | Waktu solat kekal dipaparkan sementara ayat al-Quran dan hadis bersilih ganti. Tukar tema, bahasa dan bandar serta-merta. |
 | **LG webOS dengan akses root** | Perisian tegar yang serasi, Homebrew Channel, SSH dan Glasshouse. | Semua fungsi di atas berserta penggantian skrin utama, azan semasa menonton melalui HDMI, siaran TV atau YouTube, kawalan lampu latar, pilihan mematikan panel, siaran satelit tanpa internet, penetapan butang fizikal dan simpanan luar talian. |
 | **Alat kawalan jauh Android v1.4.2** | Android 8.0 ke atas dan TV yang menjalankan perkhidmatan pendamping pada rangkaian rumah yang sama. Tidak perlu inframerah. | Pasangkan melalui kod QR, kawal bunyi dan main balik, hidupkan TV daripada mod siap siaga, urus kandungan dan segerakkan beberapa TV. |
 
-## Ciri dalam v5.0.1
+## Ciri dalam v5.1.0
 
 ### Membaca dengan selesa dari sofa
 
@@ -75,10 +78,11 @@ Aplikasi **v1.4.2** menyediakan butang arah, pad sentuh, pad angka, pilihan HDMI
 
 ## Panduan ringkas
 
-1. **Pelayar.** [Buka demo](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=ms) atau jalankan [skrip binaan kendiri](../../tools/build_standalone.py) dengan Python dan hoskan `dist/standalone/` sebagai laman statik. [Pratonton untuk pembangun](../../tools/preview.py) memerlukan Node.js. Versi kendiri boleh digunakan tanpanya.
-2. **TV LG.** Semak perisian tegar dengan [arahan untuk pembantu AI](../../AI_SETUP_PROMPT.md). Pada TV dengan akses root, aktifkan SSH dan skrip permulaan root melalui [webOS Homebrew Channel](https://github.com/webosbrew/webos-homebrew-channel), kemudian pasang [Glasshouse](https://github.com/rorygallagher2024/glasshouse) pada port `8080`.
-3. **Komputer.** Klon [repositori](https://github.com/Islamicdevcoder/islamic-tv-os) pada komputer yang mempunyai Python 3.9 ke atas dan OpenSSH. Jalankan [panduan pemasangan](../../tools/setup.py) dengan Python, masukkan alamat setempat TV atau alias SSH dan pilih `preflight`. Jalankan sekali lagi dengan `install` dan aktifkan Custom Home. Gunakan [deploy.py](../../tools/deploy.py) untuk pemasangan automatik.
-4. **Telefon.** [Muat turun APK](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk) dan imbas kod QR pada TV atau buka `http://<TV_IP>:8085/customize` dalam pelayar telefon. Untuk [membina APK sendiri](../../tools/build_android_apk.py), gunakan JDK 11 ke atas, Android SDK dan pemboleh ubah sulit `ISLAMIC_TV_KS_PASS`.
+1. **Pelayar.** Buka [demo](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=ms) dalam Chrome atau Edge dan klik **Install App (PWA)** untuk penggunaan luar talian. Lihat juga pratonton [tab baharu](https://islamicdevcoder.github.io/islamic-tv-os/?newtab=1&lang=ms) dan [kertas dinding](https://islamicdevcoder.github.io/islamic-tv-os/?wallpaper=1&lang=ms). Jalankan [skrip binaan kendiri](../../tools/build_standalone.py) dengan Python dan hoskan `dist/standalone/` sebagai laman statik. [Pratonton untuk pembangun](../../tools/preview.py) memerlukan Node.js. Versi kendiri boleh digunakan tanpanya.
+2. Muat turun pakej sedia guna untuk aplikasi desktop, sambungan dan kertas dinding daripada [keluaran terkini](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest). Windows `.exe` / `.msi` · macOS `.dmg` · Linux `.AppImage` / `.deb` · Chrome / Edge / Firefox `.zip` · Lively / Wallpaper Engine `.zip`
+3. **TV LG.** Semak perisian tegar dengan [arahan untuk pembantu AI](../../AI_SETUP_PROMPT.md). Pada TV dengan akses root, aktifkan SSH dan skrip permulaan root melalui [webOS Homebrew Channel](https://github.com/webosbrew/webos-homebrew-channel), kemudian pasang [Glasshouse](https://github.com/rorygallagher2024/glasshouse) pada port `8080`.
+4. **Komputer.** Klon [repositori](https://github.com/Islamicdevcoder/islamic-tv-os) pada komputer yang mempunyai Python 3.9 ke atas dan OpenSSH. Jalankan [panduan pemasangan](../../tools/setup.py) dengan Python, masukkan alamat setempat TV atau alias SSH dan pilih `preflight`. Jalankan sekali lagi dengan `install` dan aktifkan Custom Home. Gunakan [deploy.py](../../tools/deploy.py) untuk pemasangan automatik.
+5. **Telefon.** [Muat turun APK](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk) dan imbas kod QR pada TV atau buka `http://<TV_IP>:8085/customize` dalam pelayar telefon. Untuk [membina APK sendiri](../../tools/build_android_apk.py), gunakan JDK 11 ke atas, Android SDK dan pemboleh ubah sulit `ISLAMIC_TV_KS_PASS`.
 
 Jika anda mengklon projek ke `C:\Projects\islamic-tv-os`, jalankan arahan berikut dalam Command Prompt Windows. Pilihan `install` menggantikan pelancar dalam slot `own` di Glasshouse. Pilih `uninstall` dalam alat yang sama untuk memulihkan skrin utama LG.
 

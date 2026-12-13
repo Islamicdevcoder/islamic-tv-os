@@ -4,7 +4,7 @@
 
 **Islamic TV OS bringt den Koran, die Gebetszeiten und den Adhan auf den Startbildschirm deines LG Smart-TVs mit webOS. Mit dem Android-Handy kannst du die Rezitation auch aus einem anderen Zimmer steuern.**
 
-[![Islamic TV OS v5.0.1](https://img.shields.io/badge/Islamic%20TV%20OS-v5.0.1-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
+[![Islamic TV OS v5.1.0](https://img.shields.io/badge/Islamic%20TV%20OS-v5.1.0-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
 [![Android APK v1.4.2](https://img.shields.io/badge/Android%20APK-v1.4.2-1E5B48?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
 [![Sprachen 15](https://img.shields.io/badge/Sprachen-15-264653?style=for-the-badge)](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=de)
 [![Lizenz MIT](https://img.shields.io/badge/Lizenz-MIT-8C641F?style=for-the-badge)](../../LICENSE)
@@ -31,11 +31,14 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 
 | Variante | Voraussetzungen | Funktionen |
 | --- | --- | --- |
-| Browser ohne Root-Zugriff | Beliebiger Smart-TV oder PC mit aktuellem Browser | Im Koran blättern und Gebetszeiten ansehen. Der bisherige Startbildschirm bleibt erhalten. |
+| **Live-Demo / Offline-PWA für den Desktop** | Beliebiger Smart-TV oder PC mit aktuellem Browser | Lies offline im Medina-Mushaf, blende den Text zum Auswendiglernen aus und nutze Tafsir, Übersetzungen, Gebetszeiten, Lesekarten, Gebetstafel, Adhkar und Koranradio. |
+| **Native Desktop-App** | Windows / macOS / Linux ([Tauri v2](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)) | Die schlanke App sitzt im Infobereich, spielt den Adhan im Hintergrund ab und sendet Systembenachrichtigungen zu den Gebetszeiten. Sie kann bei der Anmeldung starten. `F11` öffnet den Ambient-Modus im Vollbild. Minimiert beansprucht sie die GPU kaum. |
+| **Erweiterung für neue Tabs** | Chrome / Edge / Firefox (`islamic-tv-extension-*.zip`, Manifest V3, ohne weitreichende Berechtigungen) | Jeder neue Tab zeigt eine ruhige Übersicht mit Gebetszeiten und Lesetexten. In der dezenten Suchleiste kannst du die Suchmaschine wechseln (`/` · Google / DuckDuckGo / Bing / Startpage). |
+| **Animierter Desktophintergrund** | [Lively Wallpaper](https://www.rocksdanister.com/lively/) (kostenlos und quelloffen) oder Wallpaper Engine (`islamic-tv-wallpaper.zip`) | Neben den Gebetszeiten erscheinen abwechselnd Verse und Hadithe. Änderungen an Design, Sprache und Stadt siehst du sofort. |
 | Voller Funktionsumfang auf LG webOS | Kompatibler LG-Fernseher mit Root-Zugriff, Homebrew Channel, SSH und Glasshouse | Den Startbildschirm ersetzen, den Adhan auch bei HDMI-Wiedergabe hören und die Hintergrundbeleuchtung steuern. |
 | Android-Fernbedienung | Android ab Version 8.0 und der Companion-Dienst auf dem Fernseher im selben Heimnetz | Lautstärke regeln, HDMI-Eingänge wechseln und Einstellungen zwischen Fernsehern abgleichen. |
 
-## Die wichtigsten Funktionen
+## Funktionen in v5.1.0
 
 ### Gebetszeiten, Adhan und Iqama
 
@@ -63,10 +66,11 @@ Mit den Lautstärketasten am Handy regelst du den Fernsehton. Ist Wake-on-LAN ei
 
 ## Schnellstart
 
-1. **Im Browser ausprobieren.** Öffne die [deutsche Demo](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=de) und wähle bei den Gebetszeiten deine Stadt aus. Für eine eigene Website kannst du die [Browserfassung mit Python erstellen](../../tools/build_standalone.py) und den Inhalt von `dist/standalone/` als statische Website bereitstellen.
-2. **Kompatibilität prüfen.** Kopiere die [Vorlage zur Einrichtung](../../AI_SETUP_PROMPT.md) in deinen KI-Programmierassistenten. Gib das TV-Modell und die webOS-Version an, damit er dich durch die passende Einrichtung führt.
-3. **Vollversion auf LG einrichten.** Richte auf dem Gerät mit Root-Zugriff den [Homebrew Channel](https://github.com/webosbrew/webos-homebrew-channel), SSH und [Glasshouse](https://github.com/rorygallagher2024/glasshouse) ein. Nutze auf einem Rechner mit Python ab 3.9 und OpenSSH den [Installationsassistenten](../../tools/setup.py). Gib die Netzwerkadresse des Fernsehers ein und wähle `preflight`. Starte den Assistenten nach erfolgreicher Prüfung erneut, wähle `install` und aktiviere `Custom Home`.
-4. **Handy koppeln.** Lade [Islamic-TV-Remote.apk](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk) herunter. Verbinde das Handy mit dem Heimnetz des Fernsehers und scanne den QR-Code auf dem Bildschirm.
+1. **Im Browser ausprobieren.** Öffne [die Demo](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=de) in Chrome oder Edge und wähle **Install App (PWA)** für die Offline-Nutzung. Sieh dir auch die Vorschau für [neue Tabs](https://islamicdevcoder.github.io/islamic-tv-os/?newtab=1&lang=de) und [den Hintergrund](https://islamicdevcoder.github.io/islamic-tv-os/?wallpaper=1&lang=de) an. Für eine eigene Website kannst du die [Browserfassung mit Python erstellen](../../tools/build_standalone.py) und den Inhalt von `dist/standalone/` als statische Website bereitstellen.
+2. Lade die fertigen Pakete für Desktop-App, Erweiterung und Hintergrund unter [Aktuelle Version](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest) herunter. Windows `.exe` / `.msi` · macOS `.dmg` · Linux `.AppImage` / `.deb` · Chrome / Edge / Firefox `.zip` · Lively / Wallpaper Engine `.zip`
+3. **Kompatibilität prüfen.** Kopiere die [Vorlage zur Einrichtung](../../AI_SETUP_PROMPT.md) in deinen KI-Programmierassistenten. Gib das TV-Modell und die webOS-Version an, damit er dich durch die passende Einrichtung führt.
+4. **Vollversion auf LG einrichten.** Richte auf dem Gerät mit Root-Zugriff den [Homebrew Channel](https://github.com/webosbrew/webos-homebrew-channel), SSH und [Glasshouse](https://github.com/rorygallagher2024/glasshouse) ein. Nutze auf einem Rechner mit Python ab 3.9 und OpenSSH den [Installationsassistenten](../../tools/setup.py). Gib die Netzwerkadresse des Fernsehers ein und wähle `preflight`. Starte den Assistenten nach erfolgreicher Prüfung erneut, wähle `install` und aktiviere `Custom Home`.
+5. **Handy koppeln.** Lade [Islamic-TV-Remote.apk](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk) herunter. Verbinde das Handy mit dem Heimnetz des Fernsehers und scanne den QR-Code auf dem Bildschirm.
 
 ## Datenschutz, Lizenz und Haftung
 

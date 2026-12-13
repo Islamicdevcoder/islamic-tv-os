@@ -1,6 +1,6 @@
-# Islamic TV OS (`v5.0.0`) — System Architecture & Technical Reference
+# Islamic TV OS (`v5.1.0`) — System Architecture & Technical Reference
 
-A 100% local, zero-cloud Smart TV operating layer built for rooted **LG webOS Smart TVs** (webOS 6–25, 1920×1080 logical 16:9 viewport, D-Pad + Magic Remote + Color Keys), with a zero-root **Standalone Web Mode** (`tools/build_standalone.py`) for any modern browser.
+A 100% local, zero-cloud Islamic operating layer built for rooted **LG webOS Smart TVs** (webOS 6–25, 1920×1080 logical 16:9 viewport, D-Pad + Magic Remote + Color Keys), plus cross-platform **Windows/macOS/Linux Desktop App** (`desktop-app/`), **Chrome/Edge/Firefox New Tab Extension** (`tools/build_extension.py`), **Live Desktop Wallpaper** (`tools/build_wallpaper.py`), and an offline **Standalone PWA** (`tools/build_standalone.py`) with edge-to-edge ultrawide support.
 
 ---
 
@@ -58,7 +58,8 @@ Glasshouse injects `/assets/home-kit.js` (`window.Glasshouse`) first in `<head>`
 8. `js/tv-bridge.js` — Unified bridge to Glasshouse + Companion HTTP/SSE (`?client=launcher`), satellite tuner lookup, YouTube Ad-Free launch (`youtube.leanback.v4`), and weather/Mushaf/Tafsir APIs.
 9. `js/audio-engine.js` — Synchronized audio controller delegating playback to the TV's `pulse-pcm` companion engine (with browser fallback for Standalone mode).
 10. `js/mushaf-engine.js` — 604-page 2-page spread renderer, SVG verse highlight polygons, repeat modes (`×3`, `∞`, `Page`), **Hifz Masking** (`mHifzHide`), **Tafsir + Multi-Language Translation** tabs, and Khatmah tracker.
-11. `js/app.js` — Room router, D-Pad spatial focus manager, modal stack, settings persistence, Child Safe PIN guard, Full-Screen Reading Mode (with live GPU-composited countdown bar), Single-Dhikr Focus Ring, Masjid Board, Post-Adhan Dua, and Cross-Room Prayer Banner.
+11. `js/app.js` — Room router, D-Pad spatial focus manager, modal stack, settings persistence, Child Safe PIN guard, Full-Screen Reading Mode (with live GPU-composited countdown bar), Single-Dhikr Focus Ring, Masjid Board, Post-Adhan Dua, Cross-Room Prayer Banner, and fluid 16:9 / ultrawide canvas scaling.
+12. `js/preboot.js` & `js/desktop-modes.js` — CSP-compliant (zero inline script) theme preloader + desktop/browser surface layer powering New Tab search (`?newtab=1`), Live Desktop Wallpaper (`?wallpaper=1` with `livelyPropertyListener` & `wallpaperPropertyListener`), Tauri v2 Desktop bridge (`?desktop=1`), offline PWA Service Worker registration (`sw.js`), and pointer-friendly PC hints.
 
 ### Rooms & Overlays
 - **5 Rooms:** `home` · `mushaf` · `youtube` (Scholars) · `audio` (Quran Radios, Full-Surah Recitations & Adhkar) · `channels` (Zero-Internet Satellite TV & Apps).
@@ -87,19 +88,32 @@ Runs as a single lightweight Node.js daemon installed by `tools/deploy.py` to `/
 
 ## 4. Native Android Remote & Multi-TV Hub (`android-app/` + `server/customize.html`)
 
-- **Thin Native Shell (`MainActivity.java`, APK `v1.4.0`, ~220 KB):** Built with zero heavyweight frameworks via `tools/build_android_apk.py`.
+- **Thin Native Shell (`MainActivity.java`, APK `v1.4.2`, ~430 KB):** Built with zero heavyweight frameworks via `tools/build_android_apk.py`, reading live `PackageInfo` versions for accurate LAN OTA detection.
 - **Trusted-Origin Native JS Bridge (`window.AndroidBridge`):** Exposes `getAppVersionCode`, `getAppVersionName`, `haptic`, `requestGps`, `isNative`, `scanQr`, `wakeOnLan`, `setThemeColors`, `installApk`, `saveKnownTvs`, `connectIp`, and `rescanLan` — gated strictly to paired LAN origins, with native APK validation before install.
 - **5-Tab Mobile UI (`server/customize.html`):** `Home` · `Remote` (D-Pad, Magic Touchpad, Numpad, Inputs, Hardware Volume Keys → TV Volume, Cold-Start WOL) · `Content Hub` (Channels with real tuner numbers, Scholars, Radios, JSON backup) · `Multi-TV Sync` · `Settings` (with synced 5-theme styling + Reading Mode, Mushaf, Adhan, GPS, Sleep Timer, QR, and Health sheets).
 
 ---
 
-## 5. Developer & Deployment Tooling (`tools/`)
+## 5. Desktop App, Browser Extension & Live Wallpaper (`desktop-app/` + `tools/`)
+
+All non-TV targets share the exact same single-source-of-truth frontend built by `tools/build_standalone.py`:
+
+- **Native Desktop App (`desktop-app/` — Tauri v2):** Lightweight Rust/WebView shell (`~4 MB` Windows NSIS installer, plus `.msi`, macOS `.dmg`, Linux `.deb`/`.AppImage` built automatically by `.github/workflows/release-desktop.yml`). Includes System Tray with live next-prayer tooltip, minimize-to-tray background Adhan & native OS prayer notifications, launch-at-startup (`--minimized`), single-instance lock, `F11` fullscreen ambient mode, and `desktop:tray-hidden` animation pausing (~0% GPU when hidden).
+- **Browser New Tab Extension (`tools/build_extension.py`):** Packages Manifest V3 builds for Chrome/Edge (`islamic-tv-extension-chrome.zip`) and Firefox (`islamic-tv-extension-firefox.zip`) with zero invasive permissions, zero inline scripts, and a theme-matched switchable web search bar (`/` shortcut).
+- **Live Desktop Wallpaper (`tools/build_wallpaper.py`):** Packages `islamic-tv-wallpaper.zip` with `LivelyInfo.json` / `LivelyProperties.json` (Lively Wallpaper) and `project.json` (Wallpaper Engine) for clutter-free ambient desktop display with live theme, language, city, and night-dim controls.
+- **Offline Desktop & Mobile PWA (`tools/build_standalone.py`):** Ships `manifest.webmanifest` (`display: standalone`) and a cache-first offline Service Worker (`sw.js`) deployed automatically to GitHub Pages via `.github/workflows/pages.yml`.
+
+---
+
+## 6. Developer & Deployment Tooling (`tools/`)
 
 | Tool | Purpose |
 |---|---|
 | `tools/deploy.py` | Packages `islamic-tv.zip`, atomically deploys companion + launcher to a TV via SSH & Glasshouse, verifies `:8085/api/health`, and rolls back on failure. |
 | `tools/setup.py` | Guided interactive CLI installer. |
 | `tools/build_android_apk.py` | Compiles and signs `dist/Islamic-TV-Remote.apk` using local JDK 11+ & Android SDK (`ISLAMIC_TV_KS_PASS` / gitignored `.keystore.env`). |
-| `tools/build_standalone.py` | Bundles a zero-root standalone web build for any Smart TV or PC browser. |
+| `tools/build_standalone.py` | Bundles the zero-root offline PWA / standalone web edition (`sw.js`, `manifest.webmanifest`, `appinfo.json`). |
+| `tools/build_extension.py` | Packages Chrome/Edge and Firefox Manifest V3 New Tab extensions from `dist/standalone/`. |
+| `tools/build_wallpaper.py` | Packages Lively Wallpaper and Wallpaper Engine live desktop wallpaper archives from `dist/standalone/`. |
 | `tools/preview.py` | Local HTTP preview server for fast browser testing. |
 | `tools/qa_contrast.py` | Automated headless Chrome WCAG contrast guard across all 5 themes and rooms. |

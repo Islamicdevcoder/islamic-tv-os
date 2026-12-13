@@ -7,7 +7,7 @@
 اپنے ٹی وی پر قرآن پڑھیے، نماز کے اوقات دیکھیے اور تلاوت سنیے۔ موزوں LG webOS ٹی وی پر آپ اسے ہوم اسکرین بھی بنا سکتے ہیں۔ ٹی وی پر چلنے والی مقامی سروس کی مدد سے آپ کا اینڈرائیڈ فون ریموٹ بن جاتا ہے۔
 
 [![براہ راست ڈیمو ▶](https://img.shields.io/badge/%D8%A8%D8%B1%D8%A7%DB%81%20%D8%B1%D8%A7%D8%B3%D8%AA%20%DA%88%DB%8C%D9%85%D9%88-%E2%96%B6-13795B?style=for-the-badge)](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=ur)
-[![ورژن v5.0.1](https://img.shields.io/badge/%D9%88%D8%B1%DA%98%D9%86-v5.0.1-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
+[![ورژن v5.1.0](https://img.shields.io/badge/%D9%88%D8%B1%DA%98%D9%86-v5.1.0-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
 [![اینڈرائیڈ APK ڈاؤن لوڈ کریں v1.4.2](https://img.shields.io/badge/%D8%A7%DB%8C%D9%86%DA%88%D8%B1%D8%A7%D8%A6%DB%8C%DA%88%20APK%20%DA%88%D8%A7%D8%A4%D9%86%20%D9%84%D9%88%DA%88%20%DA%A9%D8%B1%DB%8C%DA%BA-v1.4.2-297342?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk)
 ![زبانیں 15](https://img.shields.io/badge/%D8%B2%D8%A8%D8%A7%D9%86%DB%8C%DA%BA-15-465880?style=for-the-badge)
 ![مقامی کنٹرول 100%](https://img.shields.io/badge/%D9%85%D9%82%D8%A7%D9%85%DB%8C%20%DA%A9%D9%86%D9%B9%D8%B1%D9%88%D9%84-100%25-08665B?style=for-the-badge)
@@ -43,11 +43,14 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 
 | طریقہ | کیا درکار ہے؟ | کیا سہولتیں ملیں گی؟ |
 |---|---|---|
-| **براہ راست ڈیمو یا اسٹینڈ الون موڈ** | کسی بھی اسمارٹ ٹی وی، کمپیوٹر یا ٹیبلیٹ پر جدید براؤزر۔ روٹ ضروری نہیں۔ | 604 صفحات کا مصحف، حفظ کے لیے متن چھپانے کی سہولت، تفسیر و ترجمہ، 15 زبانیں، 263 شہروں کے اوقات، 10 کتابوں کے 851 کارڈ، مسجد کا بورڈ، اذکار اور قرآنی ریڈیو۔ |
+| **براہ راست ڈیمو / آف لائن ڈیسک ٹاپ PWA** | کسی بھی اسمارٹ ٹی وی، کمپیوٹر یا ٹیبلیٹ پر جدید براؤزر۔ روٹ ضروری نہیں۔ | 604 صفحات کا مصحف، حفظ کے لیے متن چھپانے کی سہولت، تفسیر و ترجمہ، 15 زبانیں، 263 شہروں کے اوقات، 10 کتابوں کے 851 کارڈ، مسجد کا بورڈ، اذکار اور قرآنی ریڈیو۔ |
+| **مقامی ڈیسک ٹاپ ایپ** | Windows / macOS / Linux ([Tauri v2](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)) | یہ ہلکی پھلکی ایپ سسٹم ٹرے میں رہتی ہے، پس منظر میں اذان سناتی ہے اور نماز کے وقت سسٹم کے ذریعے اطلاع دیتی ہے۔ کمپیوٹر آن ہوتے ہی اسے خودکار طور پر چلایا جا سکتا ہے۔ `F11` سے ایمبیئنٹ موڈ پوری اسکرین پر کھلتا ہے۔ ونڈو چھوٹی کرنے پر GPU کا استعمال تقریباً صفر ہو جاتا ہے۔ |
+| **نئے ٹیب کی ایکسٹینشن** | Chrome / Edge / Firefox (`islamic-tv-extension-*.zip`, Manifest V3, نجی معلومات تک رسائی نہیں مانگتی) | ہر نئے ٹیب میں نماز کے اوقات اور مطالعے کے لیے ایک سادہ صفحہ کھلتا ہے۔ چھوٹی سی سرچ بار میں آپ سرچ انجن بدل سکتے ہیں (`/` · Google / DuckDuckGo / Bing / Startpage)۔ |
+| **متحرک ڈیسک ٹاپ وال پیپر** | [Lively Wallpaper](https://www.rocksdanister.com/lively/) (مفت اور اوپن سورس) یا Wallpaper Engine (`islamic-tv-wallpaper.zip`) | نماز کے اوقات کے ساتھ باری باری آیات اور احادیث دکھائی دیتی ہیں۔ تھیم، زبان اور شہر کی تبدیلی فوراً نظر آتی ہے۔ |
 | **روٹ شدہ LG webOS** | موزوں فرم ویئر، Homebrew Channel، SSH اور Glasshouse۔ | یہ تمام سہولتیں، نیز نئی ہوم اسکرین، HDMI، براہ راست ٹی وی اور YouTube کے دوران اذان، بیک لائٹ مدھم کرنا، پینل بند کرنا، بغیر انٹرنیٹ سیٹلائٹ نشریات، بٹنوں کی تبدیلی اور آف لائن ذخیرہ۔ |
 | **اینڈرائیڈ ریموٹ v1.4.2** | اینڈرائیڈ 8.0 یا جدید تر اور اسی گھریلو نیٹ ورک پر مقامی سروس والا ٹی وی۔ انفراریڈ کی ضرورت نہیں۔ | QR کوڈ سے جوڑیں، آواز اور پلے بیک سنبھالیں، ٹی وی کو اسٹینڈ بائی سے جگائیں، مواد منتخب کریں اور کئی ٹی وی کو ہم آہنگ رکھیں۔ |
 
-## ورژن v5.0.1 کی سہولتیں
+## ورژن v5.1.0 کی سہولتیں
 
 ### اپنی نشست سے بآسانی پڑھیے
 
@@ -81,10 +84,11 @@ LG کی مقامی سروس ہر وقت اگلے سات دن کی اذانوں �
 
 ## فوری آغاز
 
-1. **براؤزر۔** [ڈیمو کھولیں](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=ur) یا [اسٹینڈ الون نسخہ بنانے کا اسکرپٹ](../../tools/build_standalone.py) پائتھن سے چلا کر `dist/standalone/` کو جامد ویب سائٹ کے طور پر پیش کریں۔ [ڈویلپر کے پیش منظر](../../tools/preview.py) کے لیے Node.js درکار ہے۔ اسٹینڈ الون نسخہ اس کے بغیر بھی چلتا ہے۔
-2. **LG ٹی وی۔** [اے آئی کی ہدایات](../../AI_SETUP_PROMPT.md) سے فرم ویئر کی مطابقت جانچیں۔ روٹ شدہ ٹی وی پر [webOS Homebrew Channel](https://github.com/webosbrew/webos-homebrew-channel) میں SSH اور روٹ کے ساتھ چلنے والے ابتدائی اسکرپٹ فعال کریں اور پورٹ `8080` پر [Glasshouse](https://github.com/rorygallagher2024/glasshouse) نصب کریں۔
-3. **کمپیوٹر۔** Python 3.9 یا جدید تر اور OpenSSH کے ساتھ [ریپوزٹری](https://github.com/Islamicdevcoder/islamic-tv-os) کلون کریں۔ [تنصیب کا معاون](../../tools/setup.py) پائتھن سے چلائیں، ٹی وی کا مقامی پتہ یا SSH کا متبادل نام دیں اور `preflight` منتخب کریں۔ دوبارہ چلا کر `install` چنیں اور Custom Home فعال کریں۔ خودکار تنصیب کے لیے [deploy.py](../../tools/deploy.py) بھی دستیاب ہے۔
-4. **فون۔** [APK ڈاؤن لوڈ کریں](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk) اور ٹی وی کا QR کوڈ اسکین کریں یا فون کے براؤزر میں `http://<TV_IP>:8085/customize` کھولیں۔ [اپنی APK بنانے](../../tools/build_android_apk.py) کے لیے JDK 11 یا جدید تر، Android SDK اور خفیہ متغیر `ISLAMIC_TV_KS_PASS` استعمال کریں۔
+1. **براؤزر۔** Chrome یا Edge میں [ڈیمو کھولیں](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=ur) اور آف لائن استعمال کے لیے **Install App (PWA)** منتخب کریں۔ [نئے ٹیب](https://islamicdevcoder.github.io/islamic-tv-os/?newtab=1&lang=ur) اور [وال پیپر](https://islamicdevcoder.github.io/islamic-tv-os/?wallpaper=1&lang=ur) کی جھلک بھی دیکھیں۔ [اسٹینڈ الون نسخہ بنانے کا اسکرپٹ](../../tools/build_standalone.py) پائتھن سے چلا کر `dist/standalone/` کو جامد ویب سائٹ کے طور پر پیش کریں۔ [ڈویلپر کے پیش منظر](../../tools/preview.py) کے لیے Node.js درکار ہے۔ اسٹینڈ الون نسخہ اس کے بغیر بھی چلتا ہے۔
+2. [تازہ ترین ریلیز](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest) سے ڈیسک ٹاپ ایپ، ایکسٹینشن اور وال پیپر کے تیار پیکیج ڈاؤن لوڈ کریں۔ Windows `.exe` / `.msi` · macOS `.dmg` · Linux `.AppImage` / `.deb` · Chrome / Edge / Firefox `.zip` · Lively / Wallpaper Engine `.zip`
+3. **LG ٹی وی۔** [اے آئی کی ہدایات](../../AI_SETUP_PROMPT.md) سے فرم ویئر کی مطابقت جانچیں۔ روٹ شدہ ٹی وی پر [webOS Homebrew Channel](https://github.com/webosbrew/webos-homebrew-channel) میں SSH اور روٹ کے ساتھ چلنے والے ابتدائی اسکرپٹ فعال کریں اور پورٹ `8080` پر [Glasshouse](https://github.com/rorygallagher2024/glasshouse) نصب کریں۔
+4. **کمپیوٹر۔** Python 3.9 یا جدید تر اور OpenSSH کے ساتھ [ریپوزٹری](https://github.com/Islamicdevcoder/islamic-tv-os) کلون کریں۔ [تنصیب کا معاون](../../tools/setup.py) پائتھن سے چلائیں، ٹی وی کا مقامی پتہ یا SSH کا متبادل نام دیں اور `preflight` منتخب کریں۔ دوبارہ چلا کر `install` چنیں اور Custom Home فعال کریں۔ خودکار تنصیب کے لیے [deploy.py](../../tools/deploy.py) بھی دستیاب ہے۔
+5. **فون۔** [APK ڈاؤن لوڈ کریں](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk) اور ٹی وی کا QR کوڈ اسکین کریں یا فون کے براؤزر میں `http://<TV_IP>:8085/customize` کھولیں۔ [اپنی APK بنانے](../../tools/build_android_apk.py) کے لیے JDK 11 یا جدید تر، Android SDK اور خفیہ متغیر `ISLAMIC_TV_KS_PASS` استعمال کریں۔
 
 اگر آپ نے پروجیکٹ `C:\Projects\islamic-tv-os` میں کلون کیا ہے تو Windows کے کمانڈ پرامپٹ میں یہ سطریں چلائیں۔ `install` سے Glasshouse کے `own` خانے میں موجود لانچر بدل جائے گا۔ LG کی اصل ہوم اسکرین بحال کرنے کے لیے اسی معاون میں `uninstall` منتخب کریں۔
 

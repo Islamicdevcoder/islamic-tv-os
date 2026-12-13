@@ -5,7 +5,7 @@
 Lisez le Coran, suivez les horaires de prière et écoutez les récitations sur votre téléviseur. Sur un modèle LG webOS compatible, Islamic TV OS peut remplacer l’écran d’accueil. Un service local relie alors le téléviseur à la télécommande Android.
 
 [![Démo en ligne ▶](https://img.shields.io/badge/D%C3%A9mo%20en%20ligne-%E2%96%B6-13795B?style=for-the-badge)](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=fr)
-[![Version v5.0.1](https://img.shields.io/badge/Version-v5.0.1-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
+[![Version v5.1.0](https://img.shields.io/badge/Version-v5.1.0-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
 [![Télécharger l’APK Android v1.4.2](https://img.shields.io/badge/T%C3%A9l%C3%A9charger%20l%E2%80%99APK%20Android-v1.4.2-297342?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk)
 ![Langues 15](https://img.shields.io/badge/Langues-15-465880?style=for-the-badge)
 ![Commande locale 100%](https://img.shields.io/badge/Commande%20locale-100%25-08665B?style=for-the-badge)
@@ -37,11 +37,14 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 
 | Mode | Prérequis | Fonctions disponibles |
 |---|---|---|
-| **Démo en ligne ou mode autonome** | Un navigateur récent sur Smart TV, ordinateur ou tablette, sans root. | Mushaf de 604 pages, texte masqué pour le hifz, tafsir et traductions, 15 langues, 263 villes, 851 cartes tirées de 10 ouvrages, tableau de la mosquée, adhkar et radios coraniques. |
+| **Démo en ligne / PWA de bureau hors ligne** | Un navigateur récent sur Smart TV, ordinateur ou tablette, sans root. | Mushaf de 604 pages, texte masqué pour le hifz, tafsir et traductions, 15 langues, 263 villes, 851 cartes tirées de 10 ouvrages, tableau de la mosquée, adhkar et radios coraniques. |
+| **Application de bureau native** | Windows / macOS / Linux ([Tauri v2](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)) | L’application légère reste accessible dans la zone de notification. Elle diffuse l’adhan en arrière-plan, envoie des notifications système aux heures de prière et peut démarrer à l’ouverture de session. Le mode ambiance passe en plein écran avec `F11`. Une fois réduite, l’application sollicite à peine le GPU. |
+| **Extension Nouvel onglet** | Chrome / Edge / Firefox (`islamic-tv-extension-*.zip`, Manifest V3, sans autorisation intrusive) | Chaque nouvel onglet affiche un espace de lecture épuré avec les horaires de prière. La barre de recherche discrète permet de changer de moteur (`/` · Google / DuckDuckGo / Bing / Startpage). |
+| **Fond d’écran animé** | [Lively Wallpaper](https://www.rocksdanister.com/lively/) (gratuit et libre) ou Wallpaper Engine (`islamic-tv-wallpaper.zip`) | Les horaires de prière restent visibles tandis que les versets et les hadiths défilent. Changez le thème, la langue et la ville en temps réel. |
 | **LG webOS avec accès root** | Micrologiciel compatible, Homebrew Channel, SSH et Glasshouse. | Les mêmes fonctions, plus le remplacement de l’accueil, l’adhan sur HDMI, la télévision en direct et YouTube, le réglage du rétroéclairage, l’extinction de la dalle, le satellite sans Internet, la réaffectation des touches et le cache hors ligne. |
 | **Télécommande Android v1.4.2** | Android 8.0 ou ultérieur et service actif sur le téléviseur, sur le même réseau domestique. Infrarouge inutile. | Associez les appareils par code QR, réglez le volume, gérez les contenus, sortez le téléviseur de veille et synchronisez plusieurs écrans. |
 
-## Les fonctions de la version v5.0.1
+## Les fonctions de la version v5.1.0
 
 ### Lire depuis le canapé
 
@@ -75,10 +78,11 @@ La version **v1.4.2** fonctionne en Wi-Fi, sans infrarouge. Utilisez le pavé ta
 
 ## Démarrage rapide
 
-1. **Navigateur.** [Essayez la démo](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=fr) ou exécutez [le script Python de création](../../tools/build_standalone.py) et hébergez `dist/standalone/` comme site statique. Seul [l’outil de prévisualisation pour le développement](../../tools/preview.py) nécessite Node.js.
-2. **Téléviseur LG.** Vérifiez le modèle et le micrologiciel avec [l’assistant IA](../../AI_SETUP_PROMPT.md). Sur le téléviseur rooté, activez SSH et les scripts de démarrage root dans [webOS Homebrew Channel](https://github.com/webosbrew/webos-homebrew-channel), puis installez [Glasshouse](https://github.com/rorygallagher2024/glasshouse) sur le port `8080`.
-3. **Ordinateur.** Clonez [le dépôt](https://github.com/Islamicdevcoder/islamic-tv-os) avec Python 3.9 ou ultérieur et OpenSSH. Lancez [l’assistant Python](../../tools/setup.py), saisissez l’adresse locale ou l’alias SSH, choisissez `preflight`, puis relancez-le avec `install` et activez Custom Home. [deploy.py](../../tools/deploy.py) permet d’automatiser le déploiement.
-4. **Téléphone.** [Téléchargez l’APK](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk) et scannez le code QR du téléviseur, ou ouvrez `http://<TV_IP>:8085/customize` dans le navigateur mobile. Pour [compiler votre APK](../../tools/build_android_apk.py), utilisez le JDK 11 ou ultérieur, le SDK Android et la variable privée `ISLAMIC_TV_KS_PASS`.
+1. **Navigateur.** Ouvrez [la démo](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=fr) dans Chrome ou Edge et cliquez sur **Install App (PWA)** pour une utilisation hors ligne. Prévisualisez [le nouvel onglet](https://islamicdevcoder.github.io/islamic-tv-os/?newtab=1&lang=fr) ou [le fond d’écran](https://islamicdevcoder.github.io/islamic-tv-os/?wallpaper=1&lang=fr). Exécutez [le script Python de création](../../tools/build_standalone.py) et hébergez `dist/standalone/` comme site statique. Seul [l’outil de prévisualisation pour le développement](../../tools/preview.py) nécessite Node.js.
+2. Téléchargez les versions prêtes à l’emploi de l’application de bureau, de l’extension et du fond d’écran depuis [la dernière publication](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest). Windows `.exe` / `.msi` · macOS `.dmg` · Linux `.AppImage` / `.deb` · Chrome / Edge / Firefox `.zip` · Lively / Wallpaper Engine `.zip`
+3. **Téléviseur LG.** Vérifiez le modèle et le micrologiciel avec [l’assistant IA](../../AI_SETUP_PROMPT.md). Sur le téléviseur rooté, activez SSH et les scripts de démarrage root dans [webOS Homebrew Channel](https://github.com/webosbrew/webos-homebrew-channel), puis installez [Glasshouse](https://github.com/rorygallagher2024/glasshouse) sur le port `8080`.
+4. **Ordinateur.** Clonez [le dépôt](https://github.com/Islamicdevcoder/islamic-tv-os) avec Python 3.9 ou ultérieur et OpenSSH. Lancez [l’assistant Python](../../tools/setup.py), saisissez l’adresse locale ou l’alias SSH, choisissez `preflight`, puis relancez-le avec `install` et activez Custom Home. [deploy.py](../../tools/deploy.py) permet d’automatiser le déploiement.
+5. **Téléphone.** [Téléchargez l’APK](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk) et scannez le code QR du téléviseur, ou ouvrez `http://<TV_IP>:8085/customize` dans le navigateur mobile. Pour [compiler votre APK](../../tools/build_android_apk.py), utilisez le JDK 11 ou ultérieur, le SDK Android et la variable privée `ISLAMIC_TV_KS_PASS`.
 
 Si vous avez cloné le projet dans `C:\Projects\islamic-tv-os`, ouvrez l’invite de commandes Windows et lancez l’assistant comme ci-dessous. L’action `install` remplace l’accueil de l’emplacement `own` dans Glasshouse. Pour retrouver l’accueil LG, choisissez `uninstall` dans le même outil.
 

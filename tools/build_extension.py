@@ -84,7 +84,7 @@ def build_target(target_name: str, out_dir: Path, zip_path: Path, firefox: bool 
     # Manifest V3 (zero scary permissions, 100% local & privacy-first)
     manifest = {
         "manifest_version": 3,
-        "name": "Islamic TV OS — Calm Prayer & Mushaf New Tab",
+        "name": "Islamic TV OS",
         "short_name": "Islamic TV",
         "version": VERSION,
         "description": "Turn every new browser tab into a calm, 100% offline Islamic dashboard with prayer times, Mushaf, Quran audio, and 15 languages.",

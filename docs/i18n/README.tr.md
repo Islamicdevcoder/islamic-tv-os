@@ -5,7 +5,7 @@
 Televizyonunuzdan Kur’an okuyun, namaz vakitlerini takip edin ve tilavet dinleyin. Uyumlu LG webOS televizyonlarda Islamic TV OS ana ekranın yerini alabilir. Televizyonda çalışan yerel hizmet sayesinde Android telefonunuzu kumanda olarak kullanabilirsiniz.
 
 [![Canlı demo ▶](https://img.shields.io/badge/Canl%C4%B1%20demo-%E2%96%B6-13795B?style=for-the-badge)](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=tr)
-[![Sürüm v5.0.1](https://img.shields.io/badge/S%C3%BCr%C3%BCm-v5.0.1-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
+[![Sürüm v5.1.0](https://img.shields.io/badge/S%C3%BCr%C3%BCm-v5.1.0-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
 [![Android APK indir v1.4.2](https://img.shields.io/badge/Android%20APK%20indir-v1.4.2-297342?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk)
 ![Dil 15](https://img.shields.io/badge/Dil-15-465880?style=for-the-badge)
 ![Yerel denetim 100%](https://img.shields.io/badge/Yerel%20denetim-100%25-08665B?style=for-the-badge)
@@ -37,11 +37,14 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 
 | Seçenek | Gerekenler | Yapabilecekleriniz |
 |---|---|---|
-| **Canlı demo veya bağımsız mod** | Akıllı TV, bilgisayar ya da tablette güncel bir tarayıcı. Root gerekmez. | 604 sayfalık Mushaf, hafızlık için metin gizleme, tefsir ve meal, 15 dil, 263 şehir, 10 kitaptan 851 kart, cami panosu, zikirler ve Kur’an radyoları. |
+| **Canlı demo / Çevrimdışı masaüstü PWA’sı** | Akıllı TV, bilgisayar ya da tablette güncel bir tarayıcı. Root gerekmez. | 604 sayfalık Mushaf, hafızlık için metin gizleme, tefsir ve meal, 15 dil, 263 şehir, 10 kitaptan 851 kart, cami panosu, zikirler ve Kur’an radyoları. |
+| **Yerel masaüstü uygulaması** | Windows / macOS / Linux ([Tauri v2](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)) | Sistem tepsisinde çalışan bu hafif uygulama arka planda ezan okur ve namaz vakitlerinde sistem bildirimi gönderir. Oturum açıldığında başlayabilir. `F11` ile tam ekran ambiyans moduna geçer. Simge durumuna küçültüldüğünde GPU kullanımı neredeyse sıfıra iner. |
+| **Yeni sekme eklentisi** | Chrome / Edge / Firefox (`islamic-tv-extension-*.zip`, Manifest V3, hassas izin istemez) | Her yeni sekmede namaz vakitleri ve okumalar için sade bir panel açılır. Küçük arama çubuğunda arama motorunu değiştirebilirsiniz (`/` · Google / DuckDuckGo / Bing / Startpage). |
+| **Hareketli masaüstü duvar kâğıdı** | [Lively Wallpaper](https://www.rocksdanister.com/lively/) (ücretsiz ve açık kaynaklı) veya Wallpaper Engine (`islamic-tv-wallpaper.zip`) | Namaz vakitlerinin yanında sırayla ayet ve hadisler gösterilir. Temayı, dili ve şehri anında değiştirebilirsiniz. |
 | **Root erişimli LG webOS** | Uyumlu aygıt yazılımı, Homebrew Channel, SSH ve Glasshouse. | Bunlara ek olarak ana ekranı değiştirme, HDMI, canlı TV ve YouTube’da ezan, arka ışığı kısma, paneli kapatma, internetsiz uydu yayını, fiziksel tuşlara işlev atama ve çevrimdışı önbellek. |
 | **Android kumanda v1.4.2** | Android 8.0 veya üzeri ve aynı ev ağında yerel hizmeti çalıştıran TV. Kızılötesi gerekmez. | QR kodla eşleştirin, sesi ve oynatmayı yönetin, TV’yi beklemeden çıkarın, içeriği düzenleyin ve televizyonları eşitleyin. |
 
-## v5.0.1 sürümünün özellikleri
+## v5.1.0 sürümünün özellikleri
 
 ### Koltuğunuzdan rahatça okuyun
 
@@ -75,10 +78,11 @@ Hafs rivayetine göre düzenlenen **604 sayfalık Medine Mushafı** karşılıkl
 
 ## Hızlı başlangıç
 
-1. **Tarayıcı.** [Demoyu açın](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=tr) veya [bağımsız sürüm betiğini](../../tools/build_standalone.py) Python ile çalıştırıp `dist/standalone/` klasörünü statik site olarak yayımlayın. [Geliştirici önizlemesi](../../tools/preview.py) için Node.js gerekir. Bağımsız sürüm onsuz da çalışır.
-2. **LG TV.** [Yapay zekâ yönergesiyle](../../AI_SETUP_PROMPT.md) aygıt yazılımını kontrol edin. Root erişimli TV’de [webOS Homebrew Channel](https://github.com/webosbrew/webos-homebrew-channel) üzerinden SSH ve root başlangıç betiklerini etkinleştirin. [Glasshouse](https://github.com/rorygallagher2024/glasshouse) yazılımını `8080` bağlantı noktasına kurun.
-3. **Bilgisayar.** Python 3.9 veya üzeri ve OpenSSH bulunan bilgisayara [depoyu](https://github.com/Islamicdevcoder/islamic-tv-os) klonlayın. [Kurulum sihirbazını](../../tools/setup.py) Python ile açın, TV’nin yerel adresini veya SSH takma adını girip `preflight` seçin. Ardından `install` ile yeniden çalıştırıp Custom Home’u etkinleştirin. Otomatik kurulum için [deploy.py](../../tools/deploy.py) kullanılabilir.
-4. **Telefon.** [APK’yi indirin](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk) ve ekrandaki QR kodu tarayın veya telefon tarayıcısında `http://<TV_IP>:8085/customize` adresini açın. [APK’yi derlemek](../../tools/build_android_apk.py) için JDK 11 veya üzeri, Android SDK ve gizli `ISLAMIC_TV_KS_PASS` değişkeni gerekir.
+1. **Tarayıcı.** Chrome veya Edge’de [demoyu açın](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=tr) ve çevrimdışı kullanmak için **Install App (PWA)** seçeneğine tıklayın. [Yeni sekme](https://islamicdevcoder.github.io/islamic-tv-os/?newtab=1&lang=tr) ve [duvar kâğıdı](https://islamicdevcoder.github.io/islamic-tv-os/?wallpaper=1&lang=tr) önizlemelerine de göz atabilirsiniz. [bağımsız sürüm betiğini](../../tools/build_standalone.py) Python ile çalıştırıp `dist/standalone/` klasörünü statik site olarak yayımlayın. [Geliştirici önizlemesi](../../tools/preview.py) için Node.js gerekir. Bağımsız sürüm onsuz da çalışır.
+2. Masaüstü uygulaması, eklenti ve duvar kâğıdı için kullanıma hazır paketleri [son sürüm sayfasından](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest) indirin. Windows `.exe` / `.msi` · macOS `.dmg` · Linux `.AppImage` / `.deb` · Chrome / Edge / Firefox `.zip` · Lively / Wallpaper Engine `.zip`
+3. **LG TV.** [Yapay zekâ yönergesiyle](../../AI_SETUP_PROMPT.md) aygıt yazılımını kontrol edin. Root erişimli TV’de [webOS Homebrew Channel](https://github.com/webosbrew/webos-homebrew-channel) üzerinden SSH ve root başlangıç betiklerini etkinleştirin. [Glasshouse](https://github.com/rorygallagher2024/glasshouse) yazılımını `8080` bağlantı noktasına kurun.
+4. **Bilgisayar.** Python 3.9 veya üzeri ve OpenSSH bulunan bilgisayara [depoyu](https://github.com/Islamicdevcoder/islamic-tv-os) klonlayın. [Kurulum sihirbazını](../../tools/setup.py) Python ile açın, TV’nin yerel adresini veya SSH takma adını girip `preflight` seçin. Ardından `install` ile yeniden çalıştırıp Custom Home’u etkinleştirin. Otomatik kurulum için [deploy.py](../../tools/deploy.py) kullanılabilir.
+5. **Telefon.** [APK’yi indirin](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk) ve ekrandaki QR kodu tarayın veya telefon tarayıcısında `http://<TV_IP>:8085/customize` adresini açın. [APK’yi derlemek](../../tools/build_android_apk.py) için JDK 11 veya üzeri, Android SDK ve gizli `ISLAMIC_TV_KS_PASS` değişkeni gerekir.
 
 Projeyi örneğin `C:\Projects\islamic-tv-os` klasörüne klonladıysanız Windows Komut İstemi’nde aşağıdaki adımları izleyin. `install` işlemi Glasshouse’daki `own` yuvasında bulunan başlatıcıyı değiştirir. LG ana ekranını geri getirmek için aynı araçta `uninstall` seçin.
 

@@ -4,7 +4,7 @@
 
 **Soma Qurani, angalia nyakati za swala na usikilize adhana kwenye skrini ya mwanzo ya televisheni janja ya LG yenye webOS. Unaweza kufuatilia aya zinaposomwa au kuzima skrini na kuendelea kusikiliza huku ukitumia simu ya Android kama rimoti.**
 
-[![Islamic TV OS v5.0.1](https://img.shields.io/badge/Islamic%20TV%20OS-v5.0.1-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
+[![Islamic TV OS v5.1.0](https://img.shields.io/badge/Islamic%20TV%20OS-v5.1.0-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
 [![Android APK v1.4.2](https://img.shields.io/badge/Android%20APK-v1.4.2-1E5B48?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
 [![Lugha 15](https://img.shields.io/badge/Lugha-15-264653?style=for-the-badge)](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=sw)
 [![Leseni MIT](https://img.shields.io/badge/Leseni-MIT-8C641F?style=for-the-badge)](../../LICENSE)
@@ -31,11 +31,14 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 
 | Njia | Unachohitaji | Unachoweza kufanya |
 | --- | --- | --- |
-| Kivinjari bila ruhusa za root | Televisheni janja ya aina yoyote au kompyuta yenye kivinjari cha kisasa | Soma Qurani na uangalie nyakati za swala bila kubadili skrini ya mwanzo ya televisheni. |
+| **Onyesho la moja kwa moja / PWA ya kompyuta bila intaneti** | Televisheni janja ya aina yoyote au kompyuta yenye kivinjari cha kisasa | Soma Msahafu wa Madina bila intaneti na ufiche maandishi unapohifadhi Qurani. Pia kuna tafsiri, maelezo ya aya, nyakati za swala, kadi za kusoma, ubao wa msikiti, adhkari na redio ya Qurani. |
+| **Programu asilia ya kompyuta** | Windows / macOS / Linux ([Tauri v2](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)) | Programu hii nyepesi hukaa kwenye eneo la arifa, hucheza adhana chinichini na hutuma arifa za mfumo wakati wa swala. Inaweza kuanza yenyewe unapowasha kompyuta. Bonyeza `F11` ili kuona mandhari tulivu kwenye skrini nzima. Ukipunguza dirisha, matumizi ya GPU hukaribia sifuri. |
+| **Kiendelezi cha kichupo kipya** | Chrome / Edge / Firefox (`islamic-tv-extension-*.zip`, Manifest V3, hakihitaji ruhusa zinazohatarisha faragha) | Kila kichupo kipya huonyesha nyakati za swala na masomo kwenye ukurasa tulivu. Unaweza kubadili injini ya utafutaji kwenye upau mdogo wa kutafutia (`/` · Google / DuckDuckGo / Bing / Startpage). |
+| **Mandhari hai ya eneo-kazi** | [Lively Wallpaper](https://www.rocksdanister.com/lively/) (bila malipo na yenye msimbo huria) au Wallpaper Engine (`islamic-tv-wallpaper.zip`) | Nyakati za swala huonekana daima huku aya na hadithi zikionyeshwa kwa zamu. Ukibadili mandhari, lugha au jiji, mabadiliko huonekana mara moja. |
 | Toleo kamili la LG webOS | Televisheni inayooana na mfumo huu, yenye ruhusa za root, Homebrew Channel, SSH na Glasshouse | Badili skrini ya mwanzo, punguza mwanga wa skrini na usikie adhana hata unapotazama kupitia HDMI. |
 | Rimoti ya Android | Android 8.0 au toleo jipya zaidi na televisheni inayoendesha huduma ya Companion kwenye mtandao huo huo wa nyumbani | Rekebisha sauti, chagua ingizo la HDMI na ulandanishe mipangilio ya televisheni kadhaa. |
 
-## Vipengele muhimu
+## Vipengele vya v5.1.0
 
 ### Nyakati za swala, adhana na ikama
 
@@ -63,10 +66,11 @@ Tumia vitufe vya sauti vya simu kurekebisha sauti ya televisheni. Ukisanidi Wake
 
 ## Jinsi ya kuanza
 
-1. **Jaribu kwenye kivinjari.** Fungua [toleo la majaribio la Kiswahili](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=sw) kisha uchague mji wako katika mipangilio ya nyakati za swala. Ili kutumia seva yako mwenyewe, tumia Python kuendesha [zana ya kuunda toleo la wavuti](../../tools/build_standalone.py) kisha uchapishe yaliyomo kwenye `dist/standalone/` kama tovuti tuli.
-2. **Hakikisha televisheni yako inaoana na mfumo.** Nakili [maelekezo haya](../../AI_SETUP_PROMPT.md) na uyabandike kwenye msaidizi wako wa AI wa kuandika programu. Taja modeli ya televisheni na toleo la webOS ili akuongoze.
-3. **Sakinisha toleo kamili kwenye LG.** Kwenye televisheni yenye ruhusa za root, sanidi [Homebrew Channel](https://github.com/webosbrew/webos-homebrew-channel), SSH na [Glasshouse](https://github.com/rorygallagher2024/glasshouse). Tumia kompyuta yenye Python 3.9 au toleo jipya zaidi pamoja na OpenSSH. Fungua [programu ya usakinishaji](../../tools/setup.py). Weka anwani ya televisheni kwenye mtandao wa nyumbani na uchague `preflight` ili kukagua mahitaji. Ukaguzi ukifaulu, fungua tena programu hiyo, chagua `install` kisha uwashe `Custom Home`.
-4. **Unganisha simu.** Sakinisha [Islamic-TV-Remote.apk](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk), unganisha simu na televisheni kwenye mtandao mmoja wa nyumbani kisha uchanganue msimbo wa QR kwenye skrini ya televisheni.
+1. **Jaribu kwenye kivinjari.** Fungua [onyesho](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=sw) katika Chrome au Edge na uchague **Install App (PWA)** ili kuitumia bila intaneti. Hakiki pia [kichupo kipya](https://islamicdevcoder.github.io/islamic-tv-os/?newtab=1&lang=sw) na [mandhari hai](https://islamicdevcoder.github.io/islamic-tv-os/?wallpaper=1&lang=sw). Ili kutumia seva yako mwenyewe, tumia Python kuendesha [zana ya kuunda toleo la wavuti](../../tools/build_standalone.py) kisha uchapishe yaliyomo kwenye `dist/standalone/` kama tovuti tuli.
+2. Pakua vifurushi vilivyo tayari kutumika vya programu ya kompyuta, kiendelezi na mandhari hai kutoka [toleo la hivi karibuni](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest). Windows `.exe` / `.msi` · macOS `.dmg` · Linux `.AppImage` / `.deb` · Chrome / Edge / Firefox `.zip` · Lively / Wallpaper Engine `.zip`
+3. **Hakikisha televisheni yako inaoana na mfumo.** Nakili [maelekezo haya](../../AI_SETUP_PROMPT.md) na uyabandike kwenye msaidizi wako wa AI wa kuandika programu. Taja modeli ya televisheni na toleo la webOS ili akuongoze.
+4. **Sakinisha toleo kamili kwenye LG.** Kwenye televisheni yenye ruhusa za root, sanidi [Homebrew Channel](https://github.com/webosbrew/webos-homebrew-channel), SSH na [Glasshouse](https://github.com/rorygallagher2024/glasshouse). Tumia kompyuta yenye Python 3.9 au toleo jipya zaidi pamoja na OpenSSH. Fungua [programu ya usakinishaji](../../tools/setup.py). Weka anwani ya televisheni kwenye mtandao wa nyumbani na uchague `preflight` ili kukagua mahitaji. Ukaguzi ukifaulu, fungua tena programu hiyo, chagua `install` kisha uwashe `Custom Home`.
+5. **Unganisha simu.** Sakinisha [Islamic-TV-Remote.apk](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk), unganisha simu na televisheni kwenye mtandao mmoja wa nyumbani kisha uchanganue msimbo wa QR kwenye skrini ya televisheni.
 
 ## Faragha, leseni na wajibu wa mtumiaji
 

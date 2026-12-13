@@ -5,7 +5,7 @@
 টিভিতে কুরআন পড়ুন, নামাজের সময় দেখুন আর তিলাওয়াত শুনুন। উপযুক্ত LG webOS টিভিতে ইসলামিক টিভি ওএসকে হোম স্ক্রিন হিসেবেও ব্যবহার করতে পারেন। টিভির নিজস্ব সেবার মাধ্যমে অ্যান্ড্রয়েড ফোনটি হয়ে ওঠে আপনার রিমোট।
 
 [![সরাসরি ডেমো ▶](https://img.shields.io/badge/%E0%A6%B8%E0%A6%B0%E0%A6%BE%E0%A6%B8%E0%A6%B0%E0%A6%BF%20%E0%A6%A1%E0%A7%87%E0%A6%AE%E0%A7%8B-%E2%96%B6-13795B?style=for-the-badge)](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=bn)
-[![সংস্করণ v5.0.1](https://img.shields.io/badge/%E0%A6%B8%E0%A6%82%E0%A6%B8%E0%A7%8D%E0%A6%95%E0%A6%B0%E0%A6%A3-v5.0.1-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
+[![সংস্করণ v5.1.0](https://img.shields.io/badge/%E0%A6%B8%E0%A6%82%E0%A6%B8%E0%A7%8D%E0%A6%95%E0%A6%B0%E0%A6%A3-v5.1.0-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
 [![অ্যান্ড্রয়েড APK ডাউনলোড v1.4.2](https://img.shields.io/badge/%E0%A6%85%E0%A7%8D%E0%A6%AF%E0%A6%BE%E0%A6%A8%E0%A7%8D%E0%A6%A1%E0%A7%8D%E0%A6%B0%E0%A6%AF%E0%A6%BC%E0%A7%87%E0%A6%A1%20APK%20%E0%A6%A1%E0%A6%BE%E0%A6%89%E0%A6%A8%E0%A6%B2%E0%A7%8B%E0%A6%A1-v1.4.2-297342?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk)
 ![ভাষা 15](https://img.shields.io/badge/%E0%A6%AD%E0%A6%BE%E0%A6%B7%E0%A6%BE-15-465880?style=for-the-badge)
 ![স্থানীয় নিয়ন্ত্রণ 100%](https://img.shields.io/badge/%E0%A6%B8%E0%A7%8D%E0%A6%A5%E0%A6%BE%E0%A6%A8%E0%A7%80%E0%A6%AF%E0%A6%BC%20%E0%A6%A8%E0%A6%BF%E0%A6%AF%E0%A6%BC%E0%A6%A8%E0%A7%8D%E0%A6%A4%E0%A7%8D%E0%A6%B0%E0%A6%A3-100%25-08665B?style=for-the-badge)
@@ -37,11 +37,14 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 
 | পদ্ধতি | যা লাগবে | যা করতে পারবেন |
 |---|---|---|
-| **সরাসরি ডেমো বা স্বতন্ত্র মোড** | স্মার্ট টিভি, কম্পিউটার বা ট্যাবলেটে আধুনিক ব্রাউজার। রুট লাগবে না। | ৬০৪ পৃষ্ঠার মুসহাফ, হিফজের জন্য লেখা আড়াল, তাফসির ও অনুবাদ, ১৫টি ভাষা, ২৬৩টি শহরের সময়সূচি, ১০টি বইয়ের ৮৫১টি কার্ড, মসজিদের বোর্ড, জিকির ও কুরআন রেডিও। |
+| **সরাসরি ডেমো / অফলাইন ডেস্কটপ PWA** | স্মার্ট টিভি, কম্পিউটার বা ট্যাবলেটে আধুনিক ব্রাউজার। রুট লাগবে না। | ৬০৪ পৃষ্ঠার মুসহাফ, হিফজের জন্য লেখা আড়াল, তাফসির ও অনুবাদ, ১৫টি ভাষা, ২৬৩টি শহরের সময়সূচি, ১০টি বইয়ের ৮৫১টি কার্ড, মসজিদের বোর্ড, জিকির ও কুরআন রেডিও। |
+| **নেটিভ ডেস্কটপ অ্যাপ** | Windows / macOS / Linux ([Tauri v2](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)) | হালকা এই অ্যাপটি সিস্টেম ট্রেতে থাকে, পেছনে আজান বাজায় এবং নামাজের সময় সিস্টেমের মাধ্যমে বিজ্ঞপ্তি পাঠায়। কম্পিউটার চালু হলেই অ্যাপটি চালু হতে পারে। `F11` চাপলে পূর্ণ পর্দায় অ্যাম্বিয়েন্ট মোড চালু হয়। মিনিমাইজ করলে GPU প্রায় ব্যবহারই হয় না। |
+| **নতুন ট্যাবের এক্সটেনশন** | Chrome / Edge / Firefox (`islamic-tv-extension-*.zip`, Manifest V3, গোপনীয়তায় হস্তক্ষেপ করে এমন অনুমতি লাগে না) | প্রতিটি নতুন ট্যাবে নামাজের সময় ও পড়ার উপকরণ সাজানো থাকে। ছোট সার্চ বারে পছন্দের সার্চ ইঞ্জিন বেছে নিতে পারেন (`/` · Google / DuckDuckGo / Bing / Startpage)। |
+| **লাইভ ডেস্কটপ ওয়ালপেপার** | [Lively Wallpaper](https://www.rocksdanister.com/lively/) (বিনামূল্যের ও ওপেন সোর্স) বা Wallpaper Engine (`islamic-tv-wallpaper.zip`) | নামাজের সময়ের পাশে পালা করে আয়াত ও হাদিস দেখা যায়। থিম, ভাষা ও শহর বদলালে সঙ্গে সঙ্গে পরিবর্তন দেখা যায়। |
 | **রুট করা LG webOS** | সামঞ্জস্যপূর্ণ ফার্মওয়্যার, Homebrew Channel, SSH ও Glasshouse। | উপরের সব সুবিধার সঙ্গে নতুন হোম স্ক্রিন, HDMI, সরাসরি টিভি সম্প্রচার ও YouTube চলাকালেও আজান, ব্যাকলাইট কমানো, প্যানেল বন্ধ রাখা, ইন্টারনেট ছাড়া স্যাটেলাইট টিভি, বোতামের কাজ বদলানো ও অফলাইন সংরক্ষণ। |
 | **অ্যান্ড্রয়েড রিমোট v1.4.2** | অ্যান্ড্রয়েড ৮.০ বা পরবর্তী সংস্করণ আর একই নেটওয়ার্কে সহায়ক সেবা চালু থাকা টিভি। ইনফ্রারেড লাগে না। | QR কোডে সংযোগ দিন, শব্দ ও প্লেব্যাক নিয়ন্ত্রণ করুন, স্ট্যান্ডবাই থেকে টিভি চালু করুন, পছন্দের বিষয়বস্তু সাজান ও একাধিক টিভি সিঙ্ক করুন। |
 
-## v5.0.1 সংস্করণের সুবিধা
+## v5.1.0 সংস্করণের সুবিধা
 
 ### দূর থেকে স্বচ্ছন্দে পড়ুন
 
@@ -75,10 +78,11 @@ LG টিভির সহায়ক সেবা অন্য ইনপুট 
 
 ## দ্রুত শুরু
 
-1. **ব্রাউজার।** [ডেমো খুলুন](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=bn) অথবা পাইথন দিয়ে [স্বতন্ত্র সংস্করণের স্ক্রিপ্ট](../../tools/build_standalone.py) চালিয়ে `dist/standalone/` ফোল্ডারটি স্ট্যাটিক সাইট হিসেবে পরিবেশন করুন। [ডেভেলপারদের প্রিভিউ টুলে](../../tools/preview.py) Node.js লাগে। স্বতন্ত্র সংস্করণ এটি ছাড়াই চলে।
-2. **LG টিভি।** [এআই নির্দেশনা](../../AI_SETUP_PROMPT.md) দিয়ে ফার্মওয়্যার যাচাই করুন। রুট করা টিভির [webOS Homebrew Channel](https://github.com/webosbrew/webos-homebrew-channel) থেকে SSH ও রুট স্টার্টআপ স্ক্রিপ্ট চালু করুন। `8080` পোর্টে [Glasshouse](https://github.com/rorygallagher2024/glasshouse) ইনস্টল করুন।
-3. **কম্পিউটার।** Python 3.9 বা পরবর্তী সংস্করণ ও OpenSSH আছে এমন কম্পিউটারে [রিপোজিটরি](https://github.com/Islamicdevcoder/islamic-tv-os) ক্লোন করুন। পাইথন দিয়ে [ইনস্টলেশন সহায়ক](../../tools/setup.py) চালিয়ে টিভির স্থানীয় ঠিকানা বা SSH ছদ্মনাম দিন। `preflight` বেছে নিন, তারপর আবার চালিয়ে `install` নির্বাচন করে Custom Home চালু করুন। স্বয়ংক্রিয় ইনস্টলেশনের জন্য [deploy.py](../../tools/deploy.py) আছে।
-4. **ফোন।** [APK ডাউনলোড করুন](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk) ও টিভির QR কোড স্ক্যান করুন অথবা ফোনের ব্রাউজারে `http://<TV_IP>:8085/customize` খুলুন। [নিজের APK তৈরি করতে](../../tools/build_android_apk.py) JDK 11 বা পরবর্তী সংস্করণ, Android SDK ও গোপন `ISLAMIC_TV_KS_PASS` ভেরিয়েবল ব্যবহার করুন।
+1. **ব্রাউজার।** Chrome বা Edge-এ [ডেমো খুলুন](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=bn) এবং অফলাইনে ব্যবহারের জন্য **Install App (PWA)** নির্বাচন করুন। [নতুন ট্যাব](https://islamicdevcoder.github.io/islamic-tv-os/?newtab=1&lang=bn) ও [ওয়ালপেপার](https://islamicdevcoder.github.io/islamic-tv-os/?wallpaper=1&lang=bn) কেমন দেখাবে তা আগেই দেখে নিন। পাইথন দিয়ে [স্বতন্ত্র সংস্করণের স্ক্রিপ্ট](../../tools/build_standalone.py) চালিয়ে `dist/standalone/` ফোল্ডারটি স্ট্যাটিক সাইট হিসেবে পরিবেশন করুন। [ডেভেলপারদের প্রিভিউ টুলে](../../tools/preview.py) Node.js লাগে। স্বতন্ত্র সংস্করণ এটি ছাড়াই চলে।
+2. [সর্বশেষ রিলিজ](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest) থেকে ডেস্কটপ অ্যাপ, এক্সটেনশন ও ওয়ালপেপারের ব্যবহারের উপযোগী প্যাকেজ ডাউনলোড করুন। Windows `.exe` / `.msi` · macOS `.dmg` · Linux `.AppImage` / `.deb` · Chrome / Edge / Firefox `.zip` · Lively / Wallpaper Engine `.zip`
+3. **LG টিভি।** [এআই নির্দেশনা](../../AI_SETUP_PROMPT.md) দিয়ে ফার্মওয়্যার যাচাই করুন। রুট করা টিভির [webOS Homebrew Channel](https://github.com/webosbrew/webos-homebrew-channel) থেকে SSH ও রুট স্টার্টআপ স্ক্রিপ্ট চালু করুন। `8080` পোর্টে [Glasshouse](https://github.com/rorygallagher2024/glasshouse) ইনস্টল করুন।
+4. **কম্পিউটার।** Python 3.9 বা পরবর্তী সংস্করণ ও OpenSSH আছে এমন কম্পিউটারে [রিপোজিটরি](https://github.com/Islamicdevcoder/islamic-tv-os) ক্লোন করুন। পাইথন দিয়ে [ইনস্টলেশন সহায়ক](../../tools/setup.py) চালিয়ে টিভির স্থানীয় ঠিকানা বা SSH ছদ্মনাম দিন। `preflight` বেছে নিন, তারপর আবার চালিয়ে `install` নির্বাচন করে Custom Home চালু করুন। স্বয়ংক্রিয় ইনস্টলেশনের জন্য [deploy.py](../../tools/deploy.py) আছে।
+5. **ফোন।** [APK ডাউনলোড করুন](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk) ও টিভির QR কোড স্ক্যান করুন অথবা ফোনের ব্রাউজারে `http://<TV_IP>:8085/customize` খুলুন। [নিজের APK তৈরি করতে](../../tools/build_android_apk.py) JDK 11 বা পরবর্তী সংস্করণ, Android SDK ও গোপন `ISLAMIC_TV_KS_PASS` ভেরিয়েবল ব্যবহার করুন।
 
 যেমন, প্রকল্পটি `C:\Projects\islamic-tv-os` ফোল্ডারে ক্লোন করে থাকলে Windows-এর কমান্ড প্রম্পটে নিচের লাইন দুটি চালান। `install` করলে Glasshouse-এর `own` স্লটে থাকা লঞ্চারটি বদলে যাবে। LG-এর আগের হোম স্ক্রিন ফিরিয়ে আনতে একই টুলে `uninstall` বেছে নিন।
 

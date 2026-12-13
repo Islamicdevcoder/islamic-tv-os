@@ -10,7 +10,7 @@
 
 **قرآن کریم، اوقات شرعی و اذان را به صفحهٔ اصلی تلویزیون هوشمند ال‌جی با سیستم‌عامل webOS بیاورید. می‌توانید همراه با تلاوت، آیات را روی صفحه دنبال کنید یا صفحه را خاموش کنید و پخش صدا را با گوشی اندرویدی خود کنترل کنید.**
 
-[![Islamic TV OS v5.0.1](https://img.shields.io/badge/Islamic%20TV%20OS-v5.0.1-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
+[![Islamic TV OS v5.1.0](https://img.shields.io/badge/Islamic%20TV%20OS-v5.1.0-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
 [![Android APK v1.4.2](https://img.shields.io/badge/Android%20APK-v1.4.2-1E5B48?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
 [![زبان 15](https://img.shields.io/badge/%D8%B2%D8%A8%D8%A7%D9%86-15-264653?style=for-the-badge)](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=fa)
 [![مجوز MIT](https://img.shields.io/badge/%D9%85%D8%AC%D9%88%D8%B2-MIT-8C641F?style=for-the-badge)](../../LICENSE)
@@ -41,11 +41,14 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 
 | روش استفاده | پیش‌نیازها | امکانات |
 | --- | --- | --- |
-| نسخهٔ مرورگر، بدون روت | هر تلویزیون هوشمند یا رایانه‌ای با مرورگر به‌روز | قرآن را ورق بزنید و اوقات شرعی را ببینید. صفحهٔ اصلی تلویزیون تغییری نمی‌کند. |
+| **دموی آنلاین / برنامهٔ وب آفلاین برای رایانه (PWA)** | هر تلویزیون هوشمند یا رایانه‌ای با مرورگر به‌روز | مصحف مدینه را آفلاین بخوانید و برای حفظ، متن را پنهان کنید. تفسیر، ترجمه، اوقات شرعی، کارت‌های مطالعه، تابلوی مسجد، اذکار و رادیو قرآن هم در دسترس‌اند. |
+| **برنامهٔ بومی دسکتاپ** | Windows / macOS / Linux ([Tauri v2](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)) | این برنامهٔ سبک در سینی سیستم می‌ماند، اذان را در پس‌زمینه پخش می‌کند و هنگام نماز از طریق سیستم‌عامل اعلان می‌فرستد. می‌توانید اجرای خودکار را هنگام ورود فعال کنید. با `F11` حالت محیطی تمام‌صفحه می‌شود. وقتی پنجره را کوچک می‌کنید، مصرف GPU به نزدیک صفر می‌رسد. |
+| **افزونهٔ زبانهٔ جدید** | Chrome / Edge / Firefox (`islamic-tv-extension-*.zip`, Manifest V3, بدون درخواست مجوزهای حساس) | در هر زبانهٔ جدید، صفحه‌ای ساده برای مطالعه و مشاهدهٔ اوقات شرعی باز می‌شود. در نوار جست‌وجوی کوچک آن می‌توانید موتور جست‌وجو را تغییر دهید (`/` · Google / DuckDuckGo / Bing / Startpage). |
+| **تصویر زمینهٔ زندهٔ دسکتاپ** | [Lively Wallpaper](https://www.rocksdanister.com/lively/) (رایگان و متن‌باز) یا Wallpaper Engine (`islamic-tv-wallpaper.zip`) | در کنار اوقات شرعی، آیات و احادیث به‌نوبت نمایش داده می‌شوند. تغییر پوسته، زبان و شهر بلافاصله اعمال می‌شود. |
 | نسخهٔ کامل برای تلویزیون ال‌جی با webOS | تلویزیون سازگار و روت‌شده با Homebrew Channel، ‏SSH و Glasshouse | صفحهٔ اصلی را جایگزین کنید، نور پس‌زمینه را تنظیم کنید و حتی هنگام تماشای محتوای ورودی HDMI صدای اذان را بشنوید. |
 | کنترل از راه دور با اندروید | اندروید ۸ یا بالاتر و سرویس Companion روی تلویزیون در همان شبکهٔ خانگی | صدا را کم‌وزیاد کنید، ورودی HDMI را تغییر دهید و تنظیمات چند تلویزیون را همگام کنید. |
 
-## امکانات اصلی
+## امکانات نسخهٔ v5.1.0
 
 ### اوقات شرعی، اذان و اقامه
 
@@ -73,10 +76,11 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 
 ## شروع سریع
 
-1. **ابتدا در مرورگر امتحان کنید.** [نسخهٔ نمایشی فارسی](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=fa) را باز کنید و در تنظیمات اوقات شرعی، شهر خود را انتخاب کنید. برای میزبانی نسخهٔ وب روی سرور خودتان، [اسکریپت ساخت نسخهٔ مستقل](../../tools/build_standalone.py) را با پایتون اجرا کنید و محتوای پوشهٔ `dist/standalone/` را به‌صورت وب‌سایت ایستا منتشر کنید.
-2. **سازگاری تلویزیون را بررسی کنید.** [متن آمادهٔ راه‌اندازی](../../AI_SETUP_PROMPT.md) را در دستیار هوش مصنوعی برنامه‌نویسی خود وارد کنید و مدل تلویزیون و نسخهٔ webOS را بنویسید تا برای انتخاب روش مناسب راهنمایی‌تان کند.
-3. **نسخهٔ کامل را روی ال‌جی نصب کنید.** روی تلویزیون روت‌شده، [Homebrew Channel](https://github.com/webosbrew/webos-homebrew-channel)، ‏SSH و [Glasshouse](https://github.com/rorygallagher2024/glasshouse) را راه‌اندازی کنید. در رایانه‌ای که پایتون ۳٫۹ یا جدیدتر و OpenSSH روی آن نصب است، [راهنمای تعاملی نصب](../../tools/setup.py) را اجرا کنید. نشانی تلویزیون را در شبکهٔ محلی وارد کنید و `preflight` را برای بررسی پیش‌نیازها انتخاب کنید. اگر مشکلی نبود، راهنما را دوباره اجرا کنید، `install` را انتخاب کنید و `Custom Home` را فعال کنید.
-4. **گوشی را متصل کنید.** [برنامهٔ اندروید](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk) را نصب کنید، گوشی را به همان شبکهٔ خانگی تلویزیون وصل کنید و کد QR روی صفحه را اسکن کنید.
+1. **ابتدا در مرورگر امتحان کنید.** [دمو](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=fa) را در Chrome یا Edge باز کنید و برای استفادهٔ آفلاین روی **Install App (PWA)** بزنید. پیش‌نمایش [زبانهٔ جدید](https://islamicdevcoder.github.io/islamic-tv-os/?newtab=1&lang=fa) و [تصویر زمینه](https://islamicdevcoder.github.io/islamic-tv-os/?wallpaper=1&lang=fa) را هم ببینید. برای میزبانی نسخهٔ وب روی سرور خودتان، [اسکریپت ساخت نسخهٔ مستقل](../../tools/build_standalone.py) را با پایتون اجرا کنید و محتوای پوشهٔ `dist/standalone/` را به‌صورت وب‌سایت ایستا منتشر کنید.
+2. بسته‌های آمادهٔ برنامهٔ دسکتاپ، افزونه و تصویر زمینه را از [صفحهٔ آخرین انتشار](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest) دانلود کنید. Windows `.exe` / `.msi` · macOS `.dmg` · Linux `.AppImage` / `.deb` · Chrome / Edge / Firefox `.zip` · Lively / Wallpaper Engine `.zip`
+3. **سازگاری تلویزیون را بررسی کنید.** [متن آمادهٔ راه‌اندازی](../../AI_SETUP_PROMPT.md) را در دستیار هوش مصنوعی برنامه‌نویسی خود وارد کنید و مدل تلویزیون و نسخهٔ webOS را بنویسید تا برای انتخاب روش مناسب راهنمایی‌تان کند.
+4. **نسخهٔ کامل را روی ال‌جی نصب کنید.** روی تلویزیون روت‌شده، [Homebrew Channel](https://github.com/webosbrew/webos-homebrew-channel)، ‏SSH و [Glasshouse](https://github.com/rorygallagher2024/glasshouse) را راه‌اندازی کنید. در رایانه‌ای که پایتون ۳٫۹ یا جدیدتر و OpenSSH روی آن نصب است، [راهنمای تعاملی نصب](../../tools/setup.py) را اجرا کنید. نشانی تلویزیون را در شبکهٔ محلی وارد کنید و `preflight` را برای بررسی پیش‌نیازها انتخاب کنید. اگر مشکلی نبود، راهنما را دوباره اجرا کنید، `install` را انتخاب کنید و `Custom Home` را فعال کنید.
+5. **گوشی را متصل کنید.** [برنامهٔ اندروید](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk) را نصب کنید، گوشی را به همان شبکهٔ خانگی تلویزیون وصل کنید و کد QR روی صفحه را اسکن کنید.
 
 ## حریم خصوصی، مجوز و مسئولیت استفاده
 

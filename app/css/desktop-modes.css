@@ -5,6 +5,30 @@
    Zero effect on LG webOS TVs unless one of these body classes is active.
    ════════════════════════════════════════════════════════════════════════ */
 
+/* ── Seamless Theme Letterbox Blend & Ultrawide Edge-to-Edge Layout ──── */
+html, body {
+  background: var(--navy-900, #0A1424);
+}
+
+#stage.is-ultrawide .topbar,
+#stage.is-ultrawide .home-stage {
+  left: var(--uw-pad, 56px);
+  right: var(--uw-pad, 56px);
+}
+
+#stage.is-ultrawide .room-head,
+#stage.is-ultrawide .room-body {
+  padding-inline: var(--uw-pad, 56px);
+}
+
+#stage.is-ultrawide .home-stage {
+  gap: 48px;
+}
+
+#stage.is-ultrawide .quick-launch {
+  gap: 20px;
+}
+
 /* ── Power-saving pause when minimized to System Tray or tab hidden ──── */
 body.tray-hidden *,
 body.tray-hidden *::before,
@@ -284,4 +308,217 @@ body.mode-desktop .pill-btn {
 .dt-pill:hover .tip {
   opacity: 1;
   transform: translate(-50%, 0);
+}
+
+/* ── PC / Browser Clean Channels & Local Studio + Connect-to-TV Hub ──── */
+body.is-pc-mode #room-channels .pc-tv-only {
+  display: none !important;
+}
+
+.pc-hub-wrap {
+  margin-top: 30px;
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 28px;
+  padding-bottom: 48px;
+}
+
+.pc-hub-card {
+  background: rgba(10, 22, 38, 0.72);
+  border: 1px solid var(--gold-line, rgba(212, 175, 55, 0.3));
+  border-radius: 26px;
+  padding: 26px 28px;
+  box-shadow: 0 18px 40px -22px rgba(0, 0, 0, 0.7);
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.pc-hub-head h3 {
+  font-size: 26px;
+  font-weight: 700;
+  color: var(--gold-hi, #F0D68A);
+  margin-bottom: 4px;
+}
+
+.pc-hub-head p {
+  font-size: 18px;
+  color: var(--alabaster-70, rgba(246, 241, 227, 0.72));
+}
+
+.pc-tabs {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.pc-tab {
+  height: 44px;
+  padding: 0 20px;
+  border-radius: 22px;
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--alabaster-70, rgba(246, 241, 227, 0.8));
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--gold-line, rgba(212, 175, 55, 0.25));
+  cursor: pointer;
+}
+
+.pc-tab.is-on {
+  background: var(--gold-grad, linear-gradient(135deg, #F0D68A, #C99A2E));
+  color: #0A1424;
+  border-color: transparent;
+}
+
+.pc-form {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.pc-input {
+  flex: 1 1 200px;
+  min-width: 0;
+  height: 48px;
+  padding: 0 16px;
+  border-radius: 14px;
+  border: 1px solid var(--gold-line, rgba(212, 175, 55, 0.3));
+  background: rgba(5, 12, 22, 0.65);
+  color: var(--alabaster, #F6F1E3);
+  font-family: inherit;
+  font-size: 18px;
+  outline: none;
+}
+
+.pc-input:focus {
+  border-color: var(--gold-hi, #F0D68A);
+  box-shadow: 0 0 0 2px rgba(212, 175, 55, 0.22);
+}
+
+.pc-btn {
+  flex: none;
+  height: 48px;
+  padding: 0 22px;
+  border-radius: 14px;
+  background: var(--gold-grad, linear-gradient(135deg, #F0D68A, #C99A2E));
+  color: #0A1424;
+  font-size: 18px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.pc-btn-ghost {
+  height: 38px;
+  padding: 0 14px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--gold-line, rgba(212, 175, 55, 0.28));
+  color: var(--alabaster, #F6F1E3);
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.pc-btn-danger {
+  border-color: rgba(235, 105, 105, 0.45);
+  color: #FFB4B4;
+}
+
+.pc-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 290px;
+  overflow-y: auto;
+  padding-inline-end: 4px;
+}
+
+.pc-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.pc-item-meta {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.pc-item-meta b {
+  font-size: 18px;
+  color: var(--alabaster, #F6F1E3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pc-item-meta small {
+  font-size: 15px;
+  color: var(--alabaster-50, rgba(246, 241, 227, 0.6));
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pc-item-actions {
+  flex: none;
+  display: flex;
+  gap: 8px;
+}
+
+/* Light theme (Andalus Sand) support for PC Hub */
+html[data-theme="andalus-sand"] .pc-hub-card {
+  background: rgba(252, 248, 238, 0.9);
+  border-color: rgba(154, 114, 34, 0.34);
+  box-shadow: 0 14px 32px -18px rgba(48, 34, 14, 0.2);
+}
+
+html[data-theme="andalus-sand"] .pc-hub-head h3 {
+  color: #6B4D12;
+}
+
+html[data-theme="andalus-sand"] .pc-hub-head p,
+html[data-theme="andalus-sand"] .pc-item-meta small {
+  color: rgba(45, 34, 20, 0.68);
+}
+
+html[data-theme="andalus-sand"] .pc-item-meta b {
+  color: #1F1910;
+}
+
+html[data-theme="andalus-sand"] .pc-input {
+  background: rgba(255, 255, 255, 0.92);
+  color: #1F1910;
+  border-color: rgba(154, 114, 34, 0.35);
+}
+
+html[data-theme="andalus-sand"] .pc-tab,
+html[data-theme="andalus-sand"] .pc-btn-ghost {
+  background: rgba(154, 114, 34, 0.1);
+  color: #3D2B0D;
+  border-color: rgba(154, 114, 34, 0.3);
+}
+
+html[data-theme="andalus-sand"] .pc-tab.is-on,
+html[data-theme="andalus-sand"] .pc-btn {
+  background: linear-gradient(135deg, #7B5412, #5E3F0C);
+  color: #FFFDF8;
+}
+
+html[data-theme="andalus-sand"] .pc-item {
+  background: rgba(154, 114, 34, 0.06);
+  border-color: rgba(154, 114, 34, 0.18);
+}
+
+html[data-theme="andalus-sand"] .pc-btn-danger {
+  color: #A12B2B;
+  border-color: rgba(161, 43, 43, 0.35);
 }

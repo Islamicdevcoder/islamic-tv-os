@@ -66,9 +66,9 @@ def build():
         im.thumbnail((960, 540), Image.Resampling.LANCZOS)
         im.save(OUT_DIR / "preview.jpg", format="JPEG", quality=88, optimize=True)
 
-    # Lively Wallpaper metadata
+    # Lively Wallpaper metadata (Arguments MUST be null unless using built-in Lively flags)
     lively_info = {
-        "AppVersion": VERSION,
+        "AppVersion": f"{VERSION}.0",
         "Title": "Islamic TV OS — Live Prayer & Ayah Wallpaper",
         "Thumbnail": "preview.jpg",
         "Preview": "preview.jpg",
@@ -78,7 +78,7 @@ def build():
         "Contact": "https://github.com/Islamicdevcoder/islamic-tv-os",
         "Type": 1,
         "FileName": "index.html",
-        "Arguments": "--wallpaper=1",
+        "Arguments": None,
         "IsAbsolutePath": False,
     }
     (OUT_DIR / "LivelyInfo.json").write_text(json.dumps(lively_info, ensure_ascii=False, indent=2), encoding="utf-8")

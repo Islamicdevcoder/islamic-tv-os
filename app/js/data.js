@@ -446,15 +446,15 @@
     id, name, everyayahFolder, mp3quranBase, style: everyayahFolder ? 'مرتل · حفص عن عاصم' : 'مرتل · السور الكاملة'
   }));
   const ISLAMIC_CHANNELS = [
-    ['makkah','قناة القرآن الكريم','مكة المكرمة',['SAUDI CH For Quran','Quran HD','Makkah'],'assets/img/cards/art-makkah.webp'],
-    ['madinah','قناة السنة النبوية','المدينة المنورة',['SAUDI CH For Sunnah','Sunnah HD','Madinah'],'assets/img/cards/art-madinah.webp'],
-    ['misr','قناة مصر للقرآن الكريم','تلاوات من مصر',['Misr Quran'],'assets/img/cards/art-cairo.webp'],
-    ['rahma','قناة الرحمة','دروس وبرامج إيمانية',['AL RAHMA','RAHMA'],'assets/img/cards/art-rahma.webp'],
-    ['resala','قناة الرسالة','علوم الشريعة والحياة',['AL Resala','Resala'],'assets/img/cards/art-resala.webp'],
-    ['nada','قناة الندى','دروس ومجالس علم',['AL NADA','NADA'],'assets/img/cards/art-nada.webp'],
-    ['sharjah','قناة الشارقة للقرآن الكريم','تلاوة وتفسير',['Sharjah Quran'],'assets/img/cards/art-sharjah.webp'],
-    ['majd','قناة المجد','القرآن الكريم والعلوم الشرعية',['Al-Majd','Majd'],'assets/img/cards/art-majd.webp']
-  ].map(([id, name, subtitle, satKeywords, art]) => ({id, name, subtitle, satKeywords, art, badge:'قمر صناعي'}));
+    ['makkah','قناة القرآن الكريم','مكة المكرمة',['SAUDI CH For Quran','Quran HD','Makkah'],'assets/img/cards/art-makkah.webp','https://www.youtube.com/@SaudiQuranTv/live'],
+    ['madinah','قناة السنة النبوية','المدينة المنورة',['SAUDI CH For Sunnah','Sunnah HD','Madinah'],'assets/img/cards/art-madinah.webp','https://www.youtube.com/@SaudiSunnahTv/live'],
+    ['misr','قناة مصر للقرآن الكريم','تلاوات من مصر',['Misr Quran'],'assets/img/cards/art-cairo.webp','https://www.youtube.com/results?search_query=%D9%82%D9%86%D8%A7%D8%A9+%D9%85%D8%B5%D8%B1+%D9%84%D9%84%D9%82%D8%B1%D8%A2%D9%86+%D8%A7%D9%84%D9%83%D8%B1%D9%8A%D9%85+%D8%A8%D8%AB+%D9%85%D8%A8%D8%A7%D8%B4%D8%B1'],
+    ['rahma','قناة الرحمة','دروس وبرامج إيمانية',['AL RAHMA','RAHMA'],'assets/img/cards/art-rahma.webp','https://www.youtube.com/@AlrahmaTV/live'],
+    ['resala','قناة الرسالة','علوم الشريعة والحياة',['AL Resala','Resala'],'assets/img/cards/art-resala.webp','https://www.youtube.com/@alresalahtv/live'],
+    ['nada','قناة الندى','دروس ومجالس علم',['AL NADA','NADA'],'assets/img/cards/art-nada.webp','https://www.youtube.com/@AlNadaTV/live'],
+    ['sharjah','قناة الشارقة للقرآن الكريم','تلاوة وتفسير',['Sharjah Quran'],'assets/img/cards/art-sharjah.webp','https://www.youtube.com/results?search_query=%D9%82%D9%86%D8%A7%D8%A9+%D8%A7%D9%84%D8%B4%D8%A7%D8%B1%D9%82%D8%A9+%D9%84%D9%84%D9%82%D8%B1%D8%A2%D9%86+%D8%A7%D9%84%D9%83%D8%B1%D9%8A%D9%85'],
+    ['majd','قناة المجد','القرآن الكريم والعلوم الشرعية',['Al-Majd','Majd'],'assets/img/cards/art-majd.webp','https://www.youtube.com/@AlmajdChannels/live']
+  ].map(([id, name, subtitle, satKeywords, art, webUrl]) => ({id, name, subtitle, satKeywords, art, webUrl, badge:'قمر صناعي'}));
 
   const AYAH_CARDS = [
     ["قَالَ رَبِّ إِنِّي وَهَنَ الْعَظْمُ مِنِّي وَاشْتَعَلَ الرَّأْسُ شَيْبًا","سورة مريم: ٤","اشتكى وهن العظم وشيب الرأس، ولم يشتكِ وهن الروح وضعف الإرادة وشيب الطموح","رجاء زكريا"],

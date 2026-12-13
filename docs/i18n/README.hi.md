@@ -4,7 +4,7 @@
 
 **LG webOS स्मार्ट टीवी की होम स्क्रीन पर क़ुरआन पढ़ें, नमाज़ का समय देखें और अज़ान सुनें। तिलावत सुनते हुए चाहें तो स्क्रीन बंद कर दें और अपने Android फ़ोन से आवाज़ कम या ज़्यादा करें।**
 
-[![Islamic TV OS v5.0.1](https://img.shields.io/badge/Islamic%20TV%20OS-v5.0.1-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
+[![Islamic TV OS v5.1.0](https://img.shields.io/badge/Islamic%20TV%20OS-v5.1.0-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
 [![Android APK v1.4.2](https://img.shields.io/badge/Android%20APK-v1.4.2-1E5B48?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
 [![भाषाएँ 15](https://img.shields.io/badge/%E0%A4%AD%E0%A4%BE%E0%A4%B7%E0%A4%BE%E0%A4%8F%E0%A4%81-15-264653?style=for-the-badge)](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=hi)
 [![लाइसेंस MIT](https://img.shields.io/badge/%E0%A4%B2%E0%A4%BE%E0%A4%87%E0%A4%B8%E0%A5%87%E0%A4%82%E0%A4%B8-MIT-8C641F?style=for-the-badge)](../../LICENSE)
@@ -31,11 +31,14 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 
 | तरीक़ा | क्या चाहिए | क्या कर सकते हैं |
 | --- | --- | --- |
-| बिना रूट किए ब्राउज़र में | कोई भी स्मार्ट टीवी या कंप्यूटर जिस पर आधुनिक ब्राउज़र हो | टीवी की मौजूदा होम स्क्रीन बदले बिना क़ुरआन पढ़ें और नमाज़ के वक़्त देखें। |
+| **लाइव डेमो / ऑफ़लाइन डेस्कटॉप PWA** | कोई भी स्मार्ट टीवी या कंप्यूटर जिस पर आधुनिक ब्राउज़र हो | मदीना मुसहफ़ ऑफ़लाइन पढ़ें और हिफ़्ज़ के लिए पाठ छिपाएँ। तफ़सीर, अनुवाद, नमाज़ के वक़्त, पढ़ने के कार्ड, मस्जिद बोर्ड, अज़कार और क़ुरआन रेडियो भी उपलब्ध हैं। |
+| **नेटिव डेस्कटॉप ऐप** | Windows / macOS / Linux ([Tauri v2](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)) | यह हल्का ऐप सिस्टम ट्रे में रहता है, बैकग्राउंड में अज़ान सुनाता है और नमाज़ के वक़्त सिस्टम के ज़रिए सूचना देता है। कंप्यूटर चालू होते ही ऐप अपने आप खुल सकता है। `F11` से फ़ुल स्क्रीन एम्बिएंट मोड खुलता है। मिनिमाइज़ करने पर GPU का इस्तेमाल लगभग शून्य हो जाता है। |
+| **नए टैब का एक्सटेंशन** | Chrome / Edge / Firefox (`islamic-tv-extension-*.zip`, Manifest V3, निजता में दखल देने वाली अनुमतियाँ नहीं माँगता) | हर नए टैब में नमाज़ के वक़्त और पढ़ने की सामग्री एक सादे पेज पर दिखती है। छोटे से सर्च बार में आप सर्च इंजन बदल सकते हैं (`/` · Google / DuckDuckGo / Bing / Startpage)। |
+| **लाइव डेस्कटॉप वॉलपेपर** | [Lively Wallpaper](https://www.rocksdanister.com/lively/) (मुफ़्त और ओपन सोर्स) या Wallpaper Engine (`islamic-tv-wallpaper.zip`) | नमाज़ के वक़्त के साथ बारी-बारी से आयतें और हदीसें दिखती हैं। थीम, भाषा और शहर बदलते ही बदलाव दिखता है। |
 | LG webOS पर सभी सुविधाएँ | ऐसा रूट किया हुआ LG टीवी जो इस ऐप को चला सके और जिस पर Homebrew Channel, SSH और Glasshouse तैयार हों | होम स्क्रीन बदलें, बैकलाइट कम करें और HDMI पर कुछ देखते समय भी अज़ान सुनें। |
 | Android फ़ोन को रिमोट बनाएँ | Android 8.0 या नया संस्करण और उसी घरेलू नेटवर्क पर टीवी में चल रही Companion सेवा | आवाज़ घटाएँ या बढ़ाएँ, HDMI इनपुट बदलें और कई टीवी की सेटिंग एक जैसी रखें। |
 
-## मुख्य सुविधाएँ
+## v5.1.0 की सुविधाएँ
 
 ### नमाज़ का समय, अज़ान और इक़ामत
 
@@ -63,10 +66,11 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 
 ## शुरू कैसे करें
 
-1. **ब्राउज़र में आज़माएँ।** [हिन्दी डेमो](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=hi) खोलें और नमाज़ के समय की सेटिंग में अपना शहर चुनें। अपने सर्वर पर वेब संस्करण चलाने के लिए Python से [यह स्क्रिप्ट](../../tools/build_standalone.py) चलाएँ और `dist/standalone/` की सामग्री को स्टैटिक वेबसाइट के रूप में प्रकाशित करें।
-2. **अपने टीवी की जाँच करें।** [सेटअप के लिए तैयार निर्देश](../../AI_SETUP_PROMPT.md) अपने एआई कोडिंग सहायक में पेस्ट करें। टीवी का मॉडल और webOS का संस्करण बताएँ ताकि वह सही तरीक़ा सुझा सके।
-3. **LG पर पूरा संस्करण इंस्टॉल करें।** रूट किए हुए टीवी पर [Homebrew Channel](https://github.com/webosbrew/webos-homebrew-channel), SSH और [Glasshouse](https://github.com/rorygallagher2024/glasshouse) सेट करें। जिस कंप्यूटर पर Python 3.9 या उससे नया संस्करण और OpenSSH हो, उस पर [सेटअप सहायक](../../tools/setup.py) चलाएँ। टीवी का स्थानीय नेटवर्क पता भरें और जाँच के लिए `preflight` चुनें। जाँच सफल होने पर सहायक दोबारा चलाएँ, `install` चुनें और `Custom Home` चालू करें।
-4. **फ़ोन जोड़ें।** [Islamic-TV-Remote.apk](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk) इंस्टॉल करें। फ़ोन को टीवी वाले वाई-फ़ाई से जोड़ें और टीवी पर दिख रहा QR कोड स्कैन करें।
+1. **ब्राउज़र में आज़माएँ।** Chrome या Edge में [डेमो खोलें](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=hi) और ऑफ़लाइन इस्तेमाल के लिए **Install App (PWA)** चुनें। [नए टैब](https://islamicdevcoder.github.io/islamic-tv-os/?newtab=1&lang=hi) और [वॉलपेपर](https://islamicdevcoder.github.io/islamic-tv-os/?wallpaper=1&lang=hi) का प्रीव्यू भी देखें। अपने सर्वर पर वेब संस्करण चलाने के लिए Python से [यह स्क्रिप्ट](../../tools/build_standalone.py) चलाएँ और `dist/standalone/` की सामग्री को स्टैटिक वेबसाइट के रूप में प्रकाशित करें।
+2. [नवीनतम रिलीज़](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest) से डेस्कटॉप ऐप, एक्सटेंशन और वॉलपेपर के तैयार पैकेज डाउनलोड करें। Windows `.exe` / `.msi` · macOS `.dmg` · Linux `.AppImage` / `.deb` · Chrome / Edge / Firefox `.zip` · Lively / Wallpaper Engine `.zip`
+3. **अपने टीवी की जाँच करें।** [सेटअप के लिए तैयार निर्देश](../../AI_SETUP_PROMPT.md) अपने एआई कोडिंग सहायक में पेस्ट करें। टीवी का मॉडल और webOS का संस्करण बताएँ ताकि वह सही तरीक़ा सुझा सके।
+4. **LG पर पूरा संस्करण इंस्टॉल करें।** रूट किए हुए टीवी पर [Homebrew Channel](https://github.com/webosbrew/webos-homebrew-channel), SSH और [Glasshouse](https://github.com/rorygallagher2024/glasshouse) सेट करें। जिस कंप्यूटर पर Python 3.9 या उससे नया संस्करण और OpenSSH हो, उस पर [सेटअप सहायक](../../tools/setup.py) चलाएँ। टीवी का स्थानीय नेटवर्क पता भरें और जाँच के लिए `preflight` चुनें। जाँच सफल होने पर सहायक दोबारा चलाएँ, `install` चुनें और `Custom Home` चालू करें।
+5. **फ़ोन जोड़ें।** [Islamic-TV-Remote.apk](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk) इंस्टॉल करें। फ़ोन को टीवी वाले वाई-फ़ाई से जोड़ें और टीवी पर दिख रहा QR कोड स्कैन करें।
 
 ## निजता, लाइसेंस और ज़िम्मेदारी
 

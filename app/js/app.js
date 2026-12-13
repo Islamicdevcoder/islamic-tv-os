@@ -409,7 +409,7 @@
     const hidSh = new Set(Array.isArray(c.hiddenSheikhs) ? c.hiddenSheikhs : []);
     const extSh = (Array.isArray(c.customSheikhs) ? c.customSheikhs : []).map((s) => Object.assign({}, s, {
       avatar: s.hasAvatar ? (compBase + '/api/custom/avatar/' + encodeURIComponent(s.channelId)) : '',
-      featuredVideos: []
+      featuredVideos: Array.isArray(s.featuredVideos) ? s.featuredVideos : []
     }));
     const mergedSh = BASE_DATA.sheikhs.filter((s) => !hidSh.has(s.id)).concat(extSh);
     DATA.sheikhs = mergedSh.length ? mergedSh : BASE_DATA.sheikhs.slice();
@@ -627,9 +627,31 @@
     const w = window.innerWidth, h = window.innerHeight;
     if (w === 1920 && h === 1080) {
       SCALE = 1;
+      stage.style.width = '1920px';
+      stage.style.height = '1080px';
       stage.style.transform = 'none';
+      stage.style.removeProperty('--uw-pad');
+      stage.classList.remove('is-ultrawide');
       return;
     }
+    const aspect = w / (h || 1);
+    const isNonTv = !hasBridge('isTvEnvironment') || !window.TvBridge.isTvEnvironment();
+    if (isNonTv && aspect > (16 / 9 + 0.015)) {
+      // Wide browser windows & 21:9 / 32:9 ultrawide monitors: fill 100% edge-to-edge with zero black bars
+      SCALE = h / 1080 || 1;
+      const logicalW = Math.min(3840, Math.max(1920, Math.round(w / SCALE)));
+      const uwPad = Math.max(56, Math.round((logicalW - 2360) / 2));
+      stage.style.width = logicalW + 'px';
+      stage.style.height = '1080px';
+      stage.style.setProperty('--uw-pad', uwPad + 'px');
+      stage.classList.add('is-ultrawide');
+      stage.style.transform = 'translate(' + Math.round((w - logicalW * SCALE) / 2) + 'px,0px) scale(' + SCALE + ')';
+      return;
+    }
+    stage.style.width = '1920px';
+    stage.style.height = '1080px';
+    stage.style.removeProperty('--uw-pad');
+    stage.classList.remove('is-ultrawide');
     SCALE = Math.min(w / 1920, h / 1080) || 1;
     stage.style.transform = 'translate(' + (w - 1920 * SCALE) / 2 + 'px,' + (h - 1080 * SCALE) / 2 + 'px) scale(' + SCALE + ')';
   }
@@ -3147,6 +3169,11 @@
   }
   function openVideo(id) {
     guardSafeMode(() => {
+      if (typeof id === 'string' && /^https?:\/\//i.test(id)) {
+        toast(S.lang === 'ar' ? 'جارٍ فتح القناة في المتصفح…' : 'Opening channel in browser…');
+        try { window.open(id, '_blank', 'noopener'); } catch (_) {}
+        return;
+      }
       toast('جارٍ فتح الدرس في يوتيوب…');
       bridge('openYouTube', id).then((ok) => { if (!ok) toast('تعذّر فتح يوتيوب على التلفاز'); });
     }, 'فتح فيديو في يوتيوب');
@@ -3602,10 +3629,17 @@
     });
   }
   function satStatus(ch) {
+    const isTv = hasBridge('isTvEnvironment') && window.TvBridge.isTvEnvironment();
+    if (!isTv) {
+      if (ch.webUrl || ch.youtubeLiveId || ch.fallbackStreamUrl) {
+        return '<span class="ch-status is-net">' + ic('globe') + (S.lang === 'ar' ? 'بث مباشر عبر الإنترنت' : 'Online Live Stream') + '</span>';
+      }
+      return '<span class="ch-status">' + ic('satellite') + (S.lang === 'ar' ? 'قناة تلفاز (عند الربط)' : 'TV Channel (when paired)') + '</span>';
+    }
     const s = CH.sat[ch.id];
     if (s === undefined) return '<span class="ch-status is-wait">' + ic('satellite') + 'جارٍ البحث في الدش…</span>';
     if (s) return '<span class="ch-status is-sat">' + ic('satellite') + 'دش' + (/hd/i.test(s.name || '') ? ' HD' : '') + ' · قناة ' + N(s.number) + ' (بدون إنترنت)</span>';
-    if (ch.youtubeLiveId || ch.fallbackStreamUrl) return '<span class="ch-status is-net">' + ic('globe') + 'بث مباشر عبر الإنترنت</span>';
+    if (ch.youtubeLiveId || ch.fallbackStreamUrl || ch.webUrl) return '<span class="ch-status is-net">' + ic('globe') + 'بث مباشر عبر الإنترنت</span>';
     return '<span class="ch-status">' + ic('satellite') + 'غير موجودة في قنوات الدش</span>';
   }
   function updateFavStatuses() {
@@ -3635,14 +3669,20 @@
   function openFav(i) {
     const ch = DATA.channels[+i];
     if (!ch) return;
+    const isTv = hasBridge('isTvEnvironment') && window.TvBridge.isTvEnvironment();
     const s = CH.sat[ch.id];
-    if (s) {
+    if (isTv && s) {
       toast('فتح ' + ch.name + ' من الدش · قناة ' + N(s.number));
       bridge('openChannel', s.id).then((ok) => { if (!ok) toast('تعذّر فتح القناة على التلفاز'); });
+    } else if (!isTv && (ch.webUrl || ch.fallbackStreamUrl)) {
+      toast((S.lang === 'ar' ? 'فتح البث المباشر: ' : 'Opening live stream: ') + ch.name);
+      try { window.open(ch.webUrl || ch.fallbackStreamUrl, '_blank', 'noopener'); } catch (_) {}
     } else if (ch.youtubeLiveId) {
       toast('فتح البث المباشر لـ ' + ch.name + ' عبر يوتيوب');
       bridge('openYouTube', ch.youtubeLiveId);
-    } else toast('هذه القناة غير موجودة في قائمة قنوات الدش على التلفاز');
+    } else if (ch.webUrl) {
+      try { window.open(ch.webUrl, '_blank', 'noopener'); } catch (_) {}
+    } else toast(isTv ? 'هذه القناة غير موجودة في قائمة قنوات الدش على التلفاز' : (S.lang === 'ar' ? 'أضف رابط بث للقناة من استوديو المحتوى بالأسفل' : 'Add a stream URL in Local Content Studio below'));
   }
   function renderTiles(res) {
     const apps = (res && Array.isArray(res.apps) ? res.apps : []).filter((a) => a && !a.hidden && !a.folder).map((a) => ({ kind: 'app', id: a.id || a.appId, title: a.title || a.name || a.label || a.id, icon: a.icon || a.iconUrl || a.largeIcon || a.image || '' }));
@@ -4729,6 +4769,11 @@
   const ACTIONS = {
     room: (name, el) => showRoom(name, { fromDock: !!(el && el.dataset.zone === 'dock') }),
     openLiveTv: () => {
+      const isTv = hasBridge('isTvEnvironment') && window.TvBridge.isTvEnvironment();
+      if (!isTv) {
+        showRoom('channels');
+        return;
+      }
       guardSafeMode(() => {
         toast('فتح البث التلفزيوني المباشر…');
         bridge('getCatalogue').then((res) => {
@@ -5773,7 +5818,16 @@
     },
     testAdhan: () => playAdhanAudio((S.adhan && S.adhan.muezzin) || 'makkah', 'تجربة صوت الأذان…'),
     toast: (msg) => toast(msg),
-    getState: () => ({ theme: S.theme, lang: S.lang, cityId: S.cityId })
+    getState: () => ({ theme: S.theme, lang: S.lang, cityId: S.cityId }),
+    getBaseData: () => ({
+      sheikhs: BASE_DATA.sheikhs.map((s) => ({ id: s.id, name: s.name, specialty: s.specialty || '' })),
+      radios: BASE_DATA.radios.map((r) => ({ id: r.id, name: r.name, subtitle: r.subtitle || '' })),
+      channels: BASE_DATA.channels.map((c) => ({ id: c.id, name: c.name, subtitle: c.subtitle || '' }))
+    }),
+    applyLocalCustom: (customObj) => {
+      lastCustomSig = null;
+      applyCustomPayload({ ok: true, custom: customObj || {} });
+    }
   };
 
   boot();
