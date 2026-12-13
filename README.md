@@ -4,7 +4,7 @@
 
 **A calm, power-optimized, 100% local Islamic Home Launcher, TV Companion Engine, and Native Android Remote Hub for LG webOS Smart TVs**
 
-[![Version](https://img.shields.io/badge/version-5.0.0-D4AF37?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases)
+[![Version](https://img.shields.io/badge/version-5.0.1-D4AF37?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-1E5B48?style=for-the-badge)](LICENSE)
 [![Languages](https://img.shields.io/badge/languages-15-264653?style=for-the-badge)](#themes-languages--family-accessibility)
 [![Zero Cloud](https://img.shields.io/badge/privacy-100%25%20local-0D1829?style=for-the-badge)](#privacy--architecture)
@@ -19,7 +19,7 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 
 <div align="center">
 
-*Plays directly above in your browser · **[Download Full 1080p Copy (34 MB)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/download/v5.0.0/Islamic-TV-OS-Showcase-Final-Web.mp4)** · **[Download APK & TV Package (`v5.0.0`)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/tag/v5.0.0)***
+*Plays directly above in your browser · **[Download Full 1080p Copy (34 MB)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/download/v5.0.0/Islamic-TV-OS-Showcase-Final-Web.mp4)** · **[Download Latest APK & TV Package (`v5.0.1`)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)***
 
 </div>
 
@@ -80,7 +80,7 @@ Designed specifically for real Smart TV hardware so it stays cool, responsive, a
 - **15 Global Languages (Full RTL + LTR):** `العربية` · `English` · `Français` · `Türkçe` · `اردو` · `Bahasa Indonesia` · `বাংলা` · `Bahasa Melayu` · `Русский` · `Deutsch` · `中文` · `Español` · `فارسی` · `हिन्दी` · `Kiswahili`.
 - **Simple / Large-Print Mode for Elders** + **Child Safe Mode (4-digit PIN)** across apps, HDMI inputs, and satellite channels + **First-Run Guided Setup Wizard**.
 
-### 7. Native Android Remote & Multi-TV Sync Hub (`v5.0.0` / APK `v1.4.0`)
+### 7. Native Android Remote & Multi-TV Sync Hub (`v5.0.1` / APK `v1.4.1`)
 Works on any Android phone — **no IR blaster required**:
 - **5-Tab Mobile UI:** `Home` · `Remote` · `Content Hub` · `Multi-TV Sync` · `Settings`.
 - **Full Wi-Fi TV Remote:** D-pad, Touchpad, Numpad, color keys, HDMI input switcher, Reading Mode controller, **Hardware Volume Keys → TV Volume**, haptic feedback, and **Cold-Start Wake-on-LAN** (works even when all TVs in the house are powered off!).
