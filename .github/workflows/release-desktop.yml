@@ -153,6 +153,24 @@ jobs:
               "files": files,
           }
           (pkg / "update-manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+          ipks = sorted(pkg.glob("com.islamic.tv.sanctuary_*.ipk"))
+          if ipks:
+              ipk = ipks[-1]
+              webos_manifest = {
+                  "id": "com.islamic.tv.sanctuary",
+                  "version": tag.lstrip("v"),
+                  "type": "web",
+                  "title": "Islamic TV OS",
+                  "appDescription": "Prayer times, Quran reading and daily reminders for webOS.",
+                  "iconUri": f"https://raw.githubusercontent.com/{repo}/{tag}/server/mobile-assets/app-icon-512.png",
+                  "sourceUrl": f"https://github.com/{repo}",
+                  "rootRequired": False,
+                  "ipkUrl": ipk.name,
+                  "ipkHash": {"sha256": files[ipk.name]["sha256"]},
+              }
+              (pkg / "com.islamic.tv.sanctuary.manifest.json").write_text(
+                  json.dumps(webos_manifest, indent=2) + "\n", encoding="utf-8"
+              )
           PY
       - name: Upload packages to release
         env:
