@@ -204,7 +204,11 @@
   /* ── public API ── */
   function init() {
     if (manifestPromise) return manifestPromise;
-    manifestPromise = getJSON(base + 'manifest.json').then((m) => {
+    const isExt = typeof location !== 'undefined' &&
+      (location.protocol === 'chrome-extension:' || location.protocol === 'moz-extension:');
+    const primary = isExt ? 'catalog.json' : 'manifest.json';
+    const secondary = isExt ? 'manifest.json' : 'catalog.json';
+    manifestPromise = getJSON(base + primary).catch(() => getJSON(base + secondary)).then((m) => {
       if (!m || !Array.isArray(m.books)) throw new Error('Bad manifest');
       manifest = m;
       dataSource = 'json';

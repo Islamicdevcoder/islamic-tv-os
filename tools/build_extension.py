@@ -77,6 +77,11 @@ def build_target(target_name: str, out_dir: Path, zip_path: Path, firefox: bool 
     (out_dir / "newtab.html").write_text(html, encoding="utf-8")
     idx_path.unlink(missing_ok=True)
 
+    # Chrome Web Store & Edge Add-ons reject packages containing any nested manifest.json.
+    lib_manifest = out_dir / "assets" / "library" / "manifest.json"
+    if lib_manifest.exists():
+        lib_manifest.replace(out_dir / "assets" / "library" / "catalog.json")
+
     # Icons
     generate_icons(out_dir / "icons")
 
