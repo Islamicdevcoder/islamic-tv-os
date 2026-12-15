@@ -11,7 +11,7 @@
 [![جرّب مباشرة](https://img.shields.io/badge/%D8%AC%D8%B1%D9%91%D8%A8%20%D9%85%D8%A8%D8%A7%D8%B4%D8%B1%D8%A9-%E2%96%B6-0d4a46?style=for-the-badge)](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=ar)
 [![نزّل لجهازك](https://img.shields.io/badge/%D9%86%D8%B2%D9%91%D9%84%20%D9%84%D8%AC%D9%87%D8%A7%D8%B2%D9%83-%E2%86%93-9a6b1f?style=for-the-badge)](https://islamicdevcoder.github.io/islamic-tv-os/get.html?lang=ar)
 
-[![Version v5.5.0](https://img.shields.io/badge/version-v5.5.0-0d4a46?style=flat-square)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
+[![Version v6.0.0](https://img.shields.io/badge/version-v6.0.0-0d4a46?style=flat-square)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
 [![License MIT](https://img.shields.io/badge/license-MIT-9a6b1f?style=flat-square)](LICENSE)
 ![15 Languages](https://img.shields.io/badge/languages-15-465880?style=flat-square)
 ![Zero Telemetry](https://img.shields.io/badge/telemetry-zero-146c42?style=flat-square)
@@ -47,14 +47,12 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 | ![اختيار الكتب والقراءة بملء الشاشة](docs/gallery/03-reading-10books.webp)<br>**اختر من بين 10 كتب ومجموعات** | ![لوحة المسجد وعدّاد التسبيح](docs/gallery/04-masjid-dhikr.webp)<br>**اعرض المواقيت أو ركّز على ذكر واحد** |
 | ![إعدادات المظهر واللغة](docs/gallery/05-themes-languages.webp)<br>**اختر السمة واللغة المناسبتين لأسرتك** | ![جهاز التحكم على أندرويد](docs/gallery/06-android-remote.webp)<br>**تحكّم في التلفاز من هاتفك** |
 
-## الجديد في الإصدار v5.5.0
+## الجديد في الإصدار v6.0.0
 
-- **فصل «مكتبات المشايخ» عن «آخر فيديوهات يوتيوب».** مفتاح علوي واضح داخل تبويب المشايخ مع الحفاظ على 5 تبويبات مريحة للهاتف والتلفاز، والوضع البسيط يعرض المكتبات الموثّقة فقط لكبار السن والأطفال.
-- **مكتبات مشايخ عربية وإنجليزية محقّقة.** توسّعت المكتبة بجانب الشيخ أبي إسحاق الحويني (مدمجة دون إنترنت) لتشمل الشيخ أحمد السيد، الشيخ محمد خيري (مركز آيات)، الشيخ عثمان الخميس، الشيخ ابن عثيمين رحمه الله، ورفاً إنجليزياً مختاراً، مع فلتر لغة وبحث شامل ومتابعة مشاهدة موحّدة.
-- **تخصيص وإخفاء وإظهار وتثبيت المشايخ.** تحكّم كامل للأسرة من داخل التطبيق أو من استوديو التلفاز (`/customize`) مع مزامنة عبر `/api/scholars/progress`.
-- **مسح تردد فضائي واحد بأمان لتلفاز LG.** أضف قنوات تردد محدد من استوديو التلفاز مع نسخة احتياطية مسبقة ودون المساس بترتيب قنواتك الحالية.
-- **إيقاظ التلفاز عبر الشبكة (Wake-on-LAN) للكمبيوتر وزر تحكم هادئ للمتصفح.** مع إبقاء إضافات المتصفح بصلاحيات صفرية (`permissions: []`).
-- **تحسينات في اللغات الخمس عشرة.** ترجمات وتخطيطات أدق، مع تطبيق Android TV بالإصدار v5.5.0 وريموت أندرويد بالإصدار v1.4.7.
+- **تطبيق أندرويد واحد لكل شيء.** أصبح `Islamic-TV-Remote.apk` التطبيق الكامل على هاتفك: مواقيت الصلاة والأذان دون إنترنت، ومصحف المدينة في 604 صفحات، وقراءات يومية من 10 كتب ومجموعات، ومكتبات مشايخ مختارة. وريموت تلفاز LG مدمج فيه، تفعّله بلمسة ليكتشف تلفازك في الشبكة المنزلية ويوقظه من الاستعداد ويقترن به برمز QR. ويُثبَّت فوق تطبيق «ريموت أندرويد» السابق مباشرة.
+- **ركن مشايخ يليق بالمكتبة.** صور رسمية، وواجهة لأبرز السلاسل المختارة، وقوائم تشغيل تتجدد تلقائيًا كل أسبوع.
+- **استوديو المحتوى المحلي بتصميم جديد.** أربعة تبويبات واضحة مع صور رمزية وبحث ومفاتيح لمسية للإخفاء والإظهار والتثبيت.
+- **صفحة تنزيل أجمل وأهدأ.** تأتي [صفحة اختيار الجهاز](https://islamicdevcoder.github.io/islamic-tv-os/get.html?lang=ar) الآن بخلفية معمارية إسلامية وحركة هادئة، ودون أي طلبات خارجية.
 
 راجع [سجل التغييرات](CHANGELOG.md) كاملًا.
 
@@ -66,7 +64,7 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 
 | الجهاز | التنزيل | ملاحظات |
 |---|---|---|
-| **Android TV · Google TV · Fire TV** | [`Islamic-TV-AndroidTV.apk`](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk) | بلا روت. يعمل بأزرار الاتجاهات ويظهر في واجهة Leanback، ويحدّث نفسه مع التحقق من بصمة SHA-256. |
+| **Android TV · Google TV · Fire TV** ‏(v6.0.0) | [`Islamic-TV-AndroidTV.apk`](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk) | لجهاز التلفاز نفسه. بلا روت. يعمل بأزرار الاتجاهات ويظهر في واجهة Leanback، ويحدّث نفسه مع التحقق من بصمة SHA-256. |
 | **تلفاز LG الذكي — بلا روت** | [حزمة `.ipk` من أحدث إصدار](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest) | ثبّتها عبر وضع المطوّر ([webOS Dev Manager](https://github.com/webosbrew/dev-manager-desktop)) أو [webOS Homebrew Channel](https://github.com/webosbrew/webos-homebrew-channel). تبقى شاشة LG الرئيسية كما هي. |
 | **متصفح أي تلفاز ذكي** | [افتح التطبيق مباشرة](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=ar) | بلا تثبيت. |
 | **تلفاز LG — مع روت** | [`islamic-tv.zip`](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/islamic-tv.zip) | واجهة رئيسية كاملة مع الخدمة المرافقة. راجع [الإعداد المتقدم](#إعداد-متقدم-تلفاز-lg-مع-روت) بالأسفل. |
@@ -93,8 +91,8 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 
 | الجهاز | التنزيل | ملاحظات |
 |---|---|---|
-| **تطبيق iPhone وأندرويد** | [افتح التطبيق](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=ar) | اختر **إضافة إلى الشاشة الرئيسية**. بعد الزيارة الأولى تعمل الكتب العشرة وحساب المواقيت دون إنترنت. |
-| **ريموت أندرويد واستوديو التلفاز v1.4.7** | [`Islamic-TV-Remote.apk`](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk) | أندرويد 8.0 أو أحدث. يقترن برمز QR مع الخدمة المرافقة على تلفاز LG مروّت في الشبكة المنزلية نفسها. |
+| **تطبيق أندرويد الكامل + ريموت التلفاز** ‏(v6.0.0) | [`Islamic-TV-Remote.apk`](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk) | أندرويد 8.0 أو أحدث. تطبيق واحد فيه مواقيت الصلاة والأذان دون إنترنت، ومصحف المدينة في 604 صفحات، وقراءات من 10 كتب، ومكتبات مشايخ مختارة. ريموت تلفاز LG اختياري تفعّله بلمسة: اكتشاف تلقائي في الشبكة المنزلية، وإيقاظ عبر Wake-on-LAN، واقتران برمز QR. يُثبَّت فوق تطبيق «ريموت أندرويد» السابق. |
+| **iPhone و iPad** | [افتح التطبيق](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=ar) | تطبيق ويب. في Safari اضغط **مشاركة** ثم **إضافة إلى الشاشة الرئيسية**. بعد الزيارة الأولى تعمل الكتب العشرة وحساب المواقيت دون إنترنت. |
 
 <details>
 <summary><strong>تحقّق من سلامة التنزيل (SHA-256)</strong></summary>
@@ -165,9 +163,9 @@ python tools/setup.py
 
 يتيح معالج الإعداد **5 سمات و15 لغة** بالاتجاهين، وتتزامن السمة بين التلفاز والهاتف. اختر الكحلي الملكي أو أخضر المدينة أو كسوة مكة أو رمال الأندلس أو شفق دمشق. يعرض **الوضع المبسّط لكبار السن** خطاً أكبر وحركة أقل، ويحمي **رمز من أربعة أرقام** التطبيقات ومداخل HDMI والقنوات من وصول الأطفال.
 
-### هاتف أندرويد بدلاً من جهاز التحكم
+### تطبيق أندرويد واحد والريموت مدمج فيه
 
-يضم تطبيق **v1.4.7** تبويبات الرئيسية والتحكم والمحتوى والمزامنة والإعدادات. استخدم الأسهم ولوحة اللمس والأرقام والأزرار الملوّنة ومداخل HDMI وأزرار الصوت الجانبية للهاتف. يظهر رمز الاقتران تلقائيًا على شاشة التلفاز، ويتذكّر التطبيق التلفاز حتى لو تغيّر عنوانه. أيقظه من وضع الاستعداد عبر **Wake-on-LAN**، وزامن السمات والمحتوى وموضع الختمة، واحصل على تحديثات APK موقّعة عبر الشبكة المحلية.
+منذ الإصدار **v6.0.0** يحمل تطبيق أندرويد التجربة الكاملة دون إنترنت على هاتفك، وريموت تلفاز LG على بُعد لمسة واحدة. فعّله ليكتشف التطبيق تلفازك في الشبكة المنزلية، ثم استخدم الأسهم ولوحة اللمس والأرقام والأزرار الملوّنة ومداخل HDMI وأزرار الصوت الجانبية للهاتف. يظهر رمز الاقتران تلقائيًا على شاشة التلفاز ويُحفظ مشفّرًا عبر Android Keystore، ويتذكّر التطبيق التلفاز حتى لو تغيّر عنوانه. أيقظه من وضع الاستعداد عبر **Wake-on-LAN**، وزامن السمات والمحتوى وموضع الختمة، واحصل على تحديثات APK موقّعة عبر الشبكة المحلية.
 
 ### للناشرين ومجهّزي الحزم
 

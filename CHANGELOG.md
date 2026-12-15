@@ -4,6 +4,17 @@ All notable changes to **Islamic TV OS** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [6.0.0] - 2026-12-15
+
+### Added
+- **Unified Android Phone App (`android-app/`, `v6.0.0` / `versionCode 60000`):** `Islamic-TV-Remote.apk` (`com.islamic.tv.remote`) upgrades in place into the full Islamic TV OS app for phones, bundling the offline Sanctuary (prayer times and Adhan, the 604-page Mushaf, daily readings from 10 books, and curated scholar libraries) with the LG TV Remote behind a one-tap toggle (LAN auto-discovery, Wake-on-LAN, and QR pairing). Pairing PINs are encrypted with the Android Keystore, and the TV bridge is isolated from the offline app.
+- **Museum-Grade Scholars Hub:** Official `320×320` scholar portraits, a Featured Curated Series showcase, and scholar playlists that refresh automatically every week.
+- **Redesigned Local Content Studio:** A clear four-tab layout with scholar avatars, search, and tactile hide / show / pin switches.
+
+### Changed
+- **Luxury Atmospheric Download Page (`app/get.html`):** Architectural Damascus Teal and Andalus Sand backdrops, an etched eight-point star lattice, glass cards, and gentle GPU-composited motion that switches off under `prefers-reduced-motion`. It still makes zero external requests and meets WCAG AA contrast. The **My Phone** tab now offers two clear choices: the unified Android app (auto-recommended on Android phones) and the iPhone & iPad web app.
+- **Android Builds:** Android TV APK and Android phone app both move to `v6.0.0`.
+
 ## [5.5.0] - 2026-12-15
 
 ### Added

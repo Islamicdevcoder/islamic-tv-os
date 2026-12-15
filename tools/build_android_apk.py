@@ -1,19 +1,10 @@
 #!/usr/bin/env python3
-"""
-Compile, package, align, and sign the Native Android Remote APK
-(`dist/Islamic-TV-Remote.apk`) using the installed Android SDK & JDK 21.
-
-Produces a tiny (~300 KB), zero-bloat native Android app with:
-  - Automatic home Wi-Fi TV discovery
-  - Instant Layer-1 UI OTA (always loads latest luxury UI from TV companion)
-  - Layer-2 Native APK Self-Updater OTA (/api/mobile/version + /api/mobile/apk)
-  - Native Android GPS bridge -> TV exact prayer coordinates
-  - Native Haptic feedback + Hardware Volume keys -> TV Volume
-
-Usage:
-    python tools/build_android_apk.py
-"""
+"""Build and sign the unified offline Sanctuary and TV Remote phone APK."""
 import argparse
+import hashlib
+import json
+import re
+import zipfile
 import os
 import secrets
 import shutil
@@ -26,8 +17,8 @@ APP_DIR = ROOT / "android-app"
 BUILD_DIR = APP_DIR / "build"
 DIST_DIR = ROOT / "dist"
 OUT_APK = DIST_DIR / "Islamic-TV-Remote.apk"
-VERSION = "1.4.7"
-VERSION_CODE = 12
+VERSION = "6.0.0"
+VERSION_CODE = 60000
 KEYSTORE = Path(os.environ.get("ANDROID_KEYSTORE_PATH") or APP_DIR / "release.keystore")
 KEYSTORE_ENV = ROOT / ".keystore.env"
 
@@ -115,6 +106,100 @@ def run(cmd, env=None):
     return result
 
 
+EXCLUDE = {"sw.js", "manifest.webmanifest", "appinfo.json", ".nojekyll", "README-STANDALONE.md",
+           "get.html", "desktop-modes.js", "pwa-install.js", "ota-check.js"}
+
+
+def stage_assets():
+    # Source directly from app so an old dist/standalone cannot ship stale portraits or books.
+    src = ROOT / "app"
+    www = APP_DIR / "assets/www"
+    catalogs = src / "assets/library/scholars"
+    entries = json.loads((catalogs / "index.json").read_text(encoding="utf-8-sig"))["scholars"]
+    keep = {"index.json", "huwayni.json"} | {e["id"] + ".json" for e in entries if e.get("bundled")}
+
+    def ignore(directory, names):
+        directory = Path(directory)
+        if directory == catalogs:
+            return {name for name in names if name.endswith(".json") and name not in keep}
+        if directory == src / "assets/img":
+            return {"get"}
+        return EXCLUDE.intersection(names)
+
+    if www.exists():
+        shutil.rmtree(www)
+    shutil.copytree(src, www, ignore=ignore)
+    offline = APP_DIR / "offline"
+    text = (offline / "uthmani.txt").read_bytes()
+    if hashlib.sha256(text).hexdigest() != "ac0724796cbbda0f4801470fbbd11d0f3c5802067bae0493466d0128b0c667af":
+        raise RuntimeError("Unexpected Tanzil Uthmani text")
+    pages = json.loads((offline / "pages.json").read_text())
+    if len(pages) != 605 or pages[0] != 0 or pages[-1] != 6236 or sorted(set(pages)) != pages:
+        raise RuntimeError("Invalid Mushaf page boundaries")
+    shutil.copytree(offline, www / "offline")
+    for name in ("phone.js", "phone.css", "jsQR.js", "jsQR-LICENSE.txt", "pair.js"):
+        shutil.copyfile(APP_DIR / name, www / name)
+
+    index = www / "index.html"
+    html = index.read_text(encoding="utf-8")
+    html = re.sub(r' *<link rel="manifest"[^>]*>', '', html)
+    html = re.sub(r' *<script defer src="js/(?:desktop-modes|pwa-install|ota-check)\.js"></script>', '', html)
+    html = re.sub(r'data-app-version="[^"]+"', f'data-app-version="{VERSION}"', html)
+    html = html.replace('<script defer src="js/mushaf-engine.js">',
+                        '<link rel="stylesheet" href="phone.css">\n  <script defer src="phone.js"></script>\n  '
+                        '<script defer src="js/mushaf-engine.js">')
+    if 'src="phone.js"' not in html or 'src="js/mobile-ux.js"' not in html:
+        raise RuntimeError("Check the phone script loading order")
+    index.write_text(html, encoding="utf-8")
+
+    def patch(script, marker, replacement):
+        path = www / "js" / script
+        js = path.read_text(encoding="utf-8")
+        if js.count(marker) != 1:
+            raise RuntimeError(f"Check phone integration in {script}: {marker}")
+        path.write_text(js.replace(marker, replacement), encoding="utf-8")
+
+    patch("tv-bridge.js", "const base = 'http://' + hostname + ':8085';", "const base = '';")
+    # Keep the shared verse selection, tap targets, playback and bookmark logic.
+    patch("app.js", "const ch = svg.children;", "const ch = window.renderPhonePage(pageEl, data);")
+    patch("app.js", "pageEl.dataset.key = key;", "pageEl.dataset.key = key;\n    window.clearPhonePage(pageEl);")
+    for name, number in (("makkah", 1), ("madinah", 2), ("egypt", 3), ("aqsa", 15), ("fajr", 20)):
+        patch("app.js", f"https://www.islamcan.com/audio/adhan/azan{number}.mp3", f"offline/{name}.ogg")
+    return www
+
+
+def verify_assets(apk, www):
+    with zipfile.ZipFile(apk) as z:
+        if z.testzip():
+            raise RuntimeError("Damaged APK")
+        files = {name.removeprefix("assets/www/") for name in z.namelist() if name.startswith("assets/www/")}
+        required = {"index.html", "js/scholar-libraries.js", "assets/library/scholars/index.json",
+                    "assets/library/scholars/huwayni.json", "offline/uthmani.txt", "js/mobile-ux.js"}
+        catalog_dir = "assets/library/scholars/"
+        advertised = json.loads(z.read("assets/www/" + catalog_dir + "index.json"))["scholars"]
+        allowed = {"index.json", "huwayni.json"} | {e["id"] + ".json" for e in advertised if e.get("bundled")}
+        packaged = {Path(name).name for name in files if name.startswith(catalog_dir) and name.endswith(".json")}
+        if packaged != allowed:
+            raise RuntimeError("Unexpected scholar catalog selection")
+        books = json.loads(z.read("assets/www/assets/library/manifest.json"))["books"]
+        if len(books) < 10:
+            raise RuntimeError("Missing reading books")
+        for book in books:
+            if len(json.loads(z.read(f"assets/www/assets/library/{book['id']}.json"))) != book["count"]:
+                raise RuntimeError("Incomplete reading book")
+        required.update(f"offline/{name}.ogg" for name in ("makkah", "madinah", "egypt", "aqsa", "fajr"))
+        portraits = {p.name for p in (ROOT / "app/assets/img/scholars").glob("*.webp")}
+        required.update("assets/img/scholars/" + name for name in portraits)
+        if len(portraits) < 8 or not required <= files:
+            raise RuntimeError(f"Incomplete phone assets: {required - files}")
+        if any(Path(name).name in EXCLUDE or name.startswith("assets/img/get/") for name in files):
+            raise RuntimeError("Web-only assets included")
+        for path in www.rglob("*"):
+            if path.is_file() and z.read("assets/www/" + path.relative_to(www).as_posix()) != path.read_bytes():
+                raise RuntimeError(f"Incorrect packaged asset: {path.name}")
+        print(f"Verified {len(files)} phone assets including {len(portraits)} scholar portraits.")
+
+
 def main():
     signing = signing_options()
     sdk = detect_sdk()
@@ -139,14 +224,16 @@ def main():
     (BUILD_DIR / "dex").mkdir(parents=True)
     DIST_DIR.mkdir(parents=True, exist_ok=True)
 
-    # Copy Codex-generated flagship app icon into mipmap folders
+    # Avoid packaging a 512px icon for an Android launcher slot of 192px.
     icon_src = ROOT / "server" / "mobile-assets" / "app-icon-512.png"
-    icon_192 = ROOT / "server" / "mobile-assets" / "app-icon-192.png"
-    for folder, src in [("mipmap-xxxhdpi", icon_src), ("mipmap-xxhdpi", icon_192), ("mipmap-xhdpi", icon_192)]:
-        dst_dir = resources / folder
-        dst_dir.mkdir(parents=True, exist_ok=True)
-        if src.exists():
-            shutil.copy2(src, dst_dir / "ic_launcher.png")
+    if icon_src.exists():
+        from PIL import Image
+        with Image.open(icon_src) as icon:
+            for density, size in (("xhdpi", 96), ("xxhdpi", 144), ("xxxhdpi", 192)):
+                icon.resize((size, size), Image.Resampling.LANCZOS).save(
+                    resources / f"mipmap-{density}" / "ic_launcher.png")
+
+    www = stage_assets()
 
     # 1. Compile Android resources with aapt2
     res_flat = BUILD_DIR / "res.zip"
@@ -159,6 +246,7 @@ def main():
         "-I", android_jar,
         "--manifest", APP_DIR / "AndroidManifest.xml",
         "--replace-version", "--version-code", VERSION_CODE, "--version-name", VERSION,
+        "-A", www.parent,
         "--java", BUILD_DIR / "gen",
         "-o", unaligned_apk,
         res_flat,
@@ -184,7 +272,6 @@ def main():
     ])
 
     # 5. Add classes.dex into the APK archive
-    import zipfile
     with zipfile.ZipFile(unaligned_apk, "a", zipfile.ZIP_DEFLATED) as zf:
         zf.write(BUILD_DIR / "dex" / "classes.dex", "classes.dex")
 
@@ -196,16 +283,24 @@ def main():
     signed = BUILD_DIR / OUT_APK.name
     sign_apk(apksigner, aligned_apk, signed, signing)
     run([apksigner, "verify", "--verbose", signed])
+    # Android 8+ prefers v2, so exercise JAR verification against API 23 as well.
+    signatures = run([apksigner, "verify", "--min-sdk-version", "23", "--verbose", signed]).stdout
+    for version in (1, 2, 3):
+        if not re.search(rf"Verified using v{version} scheme .*: true", signatures):
+            raise RuntimeError(f"Missing APK signature v{version}")
+    print("Verified v1, v2 and v3 signatures.")
+    verify_assets(signed, www)
     run([zipalign, "-c", "4", signed])
-    if signed.stat().st_size > 10 * 1024 * 1024:
+    if signed.stat().st_size >= 10 * 1024 * 1024:
         raise RuntimeError("Remote APK exceeds the OTA download limit")
-    badging = run([aapt2, "dump", "badging", signed]).stdout.splitlines()[0]
+    badging = run([aapt2, "dump", "badging", signed]).stdout
+    if not re.search(r"(?:minSdkVersion|sdkVersion):'26'", badging) or "application-label:'Islamic TV OS'" not in badging:
+        raise RuntimeError("Check phone SDK and launcher label")
     for field in ("name='com.islamic.tv.remote'", f"versionCode='{VERSION_CODE}'", f"versionName='{VERSION}'"):
         if field not in badging:
             raise RuntimeError(f"Missing APK metadata: {field}")
     signed.replace(OUT_APK)
-    size_kb = OUT_APK.stat().st_size / 1024
-    print(f"\nSUCCESS: Built & signed Native Android APK -> {OUT_APK} ({size_kb:.1f} KB)")
+    print(f"Built and signed {OUT_APK.name} ({OUT_APK.stat().st_size:,} bytes)")
 
 
 if __name__ == "__main__":

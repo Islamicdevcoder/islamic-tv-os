@@ -80,6 +80,10 @@ jobs:
             "assets/library/scholars/ahmed-elsayed.json",
             "assets/library/scholars/mohammed-khairy.json",
             "assets/img/cards/art-library.webp",
+            "assets/img/scholars/huwayni.webp",
+            "assets/img/scholars/ahmed-elsayed.webp",
+            "assets/img/get/bg-dark.webp",
+            "assets/img/get/bg-light.webp",
             "assets/fonts/Amiri-700-arabic.woff2",
           ]
           for attempt in range(1, 5):

@@ -15,7 +15,7 @@ from PIL import Image, ImageDraw, ImageFont
 # Use the Remote's exact SDK selection and local signing configuration.
 sys.dont_write_bytecode = True
 import build_android_apk as remote
-from build_standalone import optional_scholars
+from build_standalone import offline_exclusions
 
 ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT / "android-tv-app"
@@ -23,8 +23,8 @@ BUILD = APP / "build"
 DIST = ROOT / "dist"
 APK = DIST / "Islamic-TV-AndroidTV.apk"
 EXCLUDE = {"sw.js", "manifest.webmanifest", "appinfo.json", ".nojekyll", "README-STANDALONE.md",
-           "ota-check.js"}
-VERSION = "5.5.0"
+           "ota-check.js", "get.html"}
+VERSION = "6.0.0"
 PACKAGE = "com.islamic.tv.sanctuary"
 
 
@@ -98,7 +98,7 @@ def stage_assets():
         raise RuntimeError("Standalone package or version does not match the Android TV build")
     www = BUILD / "assets/www"
     def ignore(directory, names):
-        return EXCLUDE.intersection(names) | optional_scholars(directory, names)
+        return EXCLUDE.intersection(names) | offline_exclusions(directory, names)
 
     shutil.copytree(src, www, ignore=ignore)
     # Only adapt the staged copy. Skip the PWA worker, PC hub and portrait gestures.
@@ -127,7 +127,7 @@ def verify(apk, aapt2, signer, align):
     for version in (1, 2, 3):
         if not re.search(rf"Verified using v{version} scheme .*: true", signatures):
             raise RuntimeError(f"Missing APK signature v{version}")
-    if apk.stat().st_size > 15 * 1024 * 1024:
+    if apk.stat().st_size >= 15 * 1024 * 1024:
         raise RuntimeError("APK exceeds the Android TV OTA download limit")
     run(align, "-c", "4", apk)
     badging = run(aapt2, "dump", "badging", apk)
@@ -166,6 +166,13 @@ def verify(apk, aapt2, signer, align):
                 raise RuntimeError(f"Packaged asset differs: {path.name}")
         if any(Path(name).name in EXCLUDE for name in z.namelist()):
             raise RuntimeError("PWA or webOS metadata included in APK")
+        if any(name.startswith("assets/www/assets/img/get/") for name in z.namelist()):
+            raise RuntimeError("Download-page artwork included in APK")
+        index = json.loads(z.read("assets/www/assets/library/scholars/index.json"))
+        for scholar in index["scholars"]:
+            portrait = f"assets/img/scholars/{scholar['id']}.webp"
+            if not z.getinfo("assets/www/" + portrait).file_size:
+                raise RuntimeError(f"Empty portrait: {portrait}")
     print("Verified Leanback launcher, tv_banner, alignment and all staged assets.")
 
 

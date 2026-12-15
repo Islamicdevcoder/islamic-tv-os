@@ -3146,6 +3146,21 @@
     }
   }
 
+  /* ------------------------------------------------------------------ *
+   * v6.0.0 additions: Scholars hub featured series, live-radio badge and topic chips. Other languages fall back
+   * to English through t().
+   * ------------------------------------------------------------------ */
+  var ADD60 = {
+    ar: { "sl.featured": "سلاسل مختارة للبداية", "sl.featuredSub": "ابدأ بأشهر سلاسل المشايخ ثم تابع من حيث توقفت", "sl.liveRadio": "إذاعة مباشرة", "sl.topic.books": "الكتب والمتون", "sl.topic.youth": "الشباب", "sl.topic.family": "الأسرة", "sl.libsTab": "مكتبات المشايخ", "sl.tstShown": "ظهرت مكتبة {n}", "sl.tstHidden": "أُخفيت مكتبة {n}", "sl.tstPinned": "ثُبّتت مكتبة {n} في المقدمة", "sl.tstUnpinned": "أُلغي تثبيت مكتبة {n}", "discoverTvsAuto": "اكتشاف تلقائي على الشبكة" },
+    en: { "sl.featured": "Featured Curated Series", "sl.featuredSub": "Start with each scholar's best-known series, then pick up where you left off", "sl.liveRadio": "Live Radio", "sl.topic.books": "Books & texts", "sl.topic.youth": "Youth", "sl.topic.family": "Family", "sl.libsTab": "Scholar Libraries", "sl.tstShown": "{n} library is now shown", "sl.tstHidden": "{n} library is now hidden", "sl.tstPinned": "{n} library pinned to the front", "sl.tstUnpinned": "{n} library unpinned", "discoverTvsAuto": "Auto-Discover TVs" }
+  };
+  for (var add60Lang in ADD60) {
+    if (!Object.prototype.hasOwnProperty.call(ADD60, add60Lang) || !STR[add60Lang]) continue;
+    for (var add60Key in ADD60[add60Lang]) {
+      if (Object.prototype.hasOwnProperty.call(ADD60[add60Lang], add60Key)) STR[add60Lang][add60Key] = ADD60[add60Lang][add60Key];
+    }
+  }
+
   var PRAYERS = {
     ar: { fajr: "الفجر", sunrise: "الشروق", dhuhr: "الظهر", asr: "العصر", maghrib: "المغرب", isha: "العشاء", third: "الثلث الأخير", imsak: "الإمساك", iftar: "الإفطار", jumuah: "الجمعة" },
     en: { fajr: "Fajr", sunrise: "Sunrise", dhuhr: "Dhuhr", asr: "Asr", maghrib: "Maghrib", isha: "Isha", third: "Last Third", imsak: "Imsak", iftar: "Iftar", jumuah: "Jumu'ah" },

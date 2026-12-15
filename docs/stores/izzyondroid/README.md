@@ -1,17 +1,17 @@
 # Android inclusion · IzzyOnDroid and F-Droid
 
-Submit each package separately. The TV app runs on its own. The phone remote needs a compatible companion on a TV on the same network.
+Submit each package separately. Both apps run independently. The phone app also includes a remote for TVs running the Islamic TV OS companion on the same network. Starting with `v6.0.0` (version code `60000`), both Android versions follow the main release tag. The phone app retains its original package ID and filename so existing remote users can upgrade.
 
 | App | Package ID | Signed release asset | Fastlane copy |
 |---|---|---|---|
 | Islamic TV OS for Android TV | `com.islamic.tv.sanctuary` | `Islamic-TV-AndroidTV.apk` | [English](androidtv/fastlane/metadata/android/en-US/) · [العربية](androidtv/fastlane/metadata/android/ar/) |
-| Islamic TV Remote | `com.islamic.tv.remote` | `Islamic-TV-Remote.apk` | [English](fastlane/metadata/android/en-US/) · [العربية](fastlane/metadata/android/ar/) |
+| Islamic TV OS for Android phones | `com.islamic.tv.remote` | `Islamic-TV-Remote.apk` | [English](fastlane/metadata/android/en-US/) · [العربية](fastlane/metadata/android/ar/) |
 
 ## Before requesting inclusion
 
-- Publish a stable, signed APK for each package on [GitHub Releases](https://github.com/Islamicdevcoder/islamic-tv-os/releases) with a matching source tag. Verify the package ID, signing certificate, increasing versionCode and exact build inputs. The phone release version can differ from the repository tag.
-- Document SDK, build tools, JDK and offline dependencies for [Remote](../../../tools/build_android_apk.py) and [Android TV](../../../tools/build_android_tv.py). TV requires [standalone assets](../../../tools/build_standalone.py) first. Document an unsigned build path without private signing material for reproducible builds.
-- Audit bundled binaries, fonts, images, media rights and network destinations. Explain Remote's LAN discovery, optional camera and location use, and companion-hosted interface. Review its APK updater and install permission with maintainers. Provide a store flavor without self-updates if required. Test fresh install, offline behavior and upgrade.
+- Publish both signed APKs on the same stable [GitHub release](https://github.com/Islamicdevcoder/islamic-tv-os/releases). Verify the package IDs, matching signing certificates, increasing version codes and exact build inputs.
+- Build the [standalone assets](../../../tools/build_standalone.py) before building either the [phone app](../../../tools/build_android_apk.py) or [Android TV app](../../../tools/build_android_tv.py). Document the SDK, build tools, JDK, offline dependencies and an unsigned build path for reproducible builds.
+- Audit bundled binaries, fonts, images, media rights and network destinations. Explain the remote’s LAN discovery, optional camera and location use, and companion-hosted controls. Review the APK updater and install permission with maintainers. Provide a store flavor without self-updates if required. Test fresh install, offline behavior and upgrade.
 
 ## Metadata and submission
 

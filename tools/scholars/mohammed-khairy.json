@@ -118,5 +118,7 @@
       "c": "hadith",
       "t": "شرح سلسلة الترغيب والترهيب"
     }
-  ]
+  ],
+  "portrait": "assets/img/scholars/mohammed-khairy.webp",
+  "portraitStyle": "emblem"
 }

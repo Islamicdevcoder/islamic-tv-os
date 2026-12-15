@@ -125,5 +125,7 @@
       "c": "seerah",
       "t": "نور اليقين في سيرة سيد المرسلين"
     }
-  ]
+  ],
+  "portrait": "assets/img/scholars/ibn-uthaymeen.webp",
+  "portraitStyle": "emblem"
 }

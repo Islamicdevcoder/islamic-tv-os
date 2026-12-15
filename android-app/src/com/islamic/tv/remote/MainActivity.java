@@ -9,6 +9,10 @@ import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.Signature;
 import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
+import android.view.Gravity;
+import android.widget.LinearLayout;
+import android.widget.TextView;
 import android.location.Location;
 import android.location.LocationListener;
 import android.location.LocationManager;
@@ -69,8 +73,8 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 public class MainActivity extends Activity {
-    private static final int APP_VERSION_CODE = 11;
-    private static final String APP_VERSION_NAME = "1.4.6";
+    private static final int APP_VERSION_CODE = 60000;
+    private static final String APP_VERSION_NAME = "6.0.0";
     private int resolvedVersionCode = APP_VERSION_CODE;
     private String resolvedVersionName = APP_VERSION_NAME;
     private boolean versionResolved = false;
@@ -97,7 +101,16 @@ public class MainActivity extends Activity {
     private static final String KEY_HOST = "tv_url";
 
     private FrameLayout rootLayout;
-    private WebView webView;
+    private WebView webView; // Live Studio and its built-in pairing page only.
+    private WebView sanctuary;
+    private LinearLayout modes;
+    private TextView homeTab, tvTab;
+    private boolean tvMode;
+    private boolean studioStarted;
+    private volatile String pairingHtml;
+    private PinVault vault;
+    private static final int TEAL = 0xff0a1a20;
+    private static final int GOLD = 0xffdfb25f;
     private ValueCallback<Uri[]> filePathCallback;
     private PermissionRequest pendingWebPerm;
     private boolean pendingQrOpen = false;
@@ -105,7 +118,7 @@ public class MainActivity extends Activity {
     private final ExecutorService pool = Executors.newCachedThreadPool();
     private SharedPreferences prefs;
     private static final String KEY_TVS = "known_tvs";
-    private static final String KEY_PINS = "device_pins";
+    private static final String KEY_MODE = "tv_mode";
     private static final String KEY_THEME_BG = "theme_bg";
     private static final String KEY_THEME_LIGHT = "theme_light";
     private static final String LOCAL_PAGE = "https://offline.invalid/";
@@ -225,9 +238,9 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
+        vault = new PinVault(prefs);
 
         String savedBg = prefs.getString(KEY_THEME_BG, "#060D11");
-        boolean savedLight = prefs.getBoolean(KEY_THEME_LIGHT, false);
         int initialBg;
         try {
             initialBg = Color.parseColor(savedBg);
@@ -237,6 +250,7 @@ public class MainActivity extends Activity {
         }
 
         Window w = getWindow();
+        if (Build.VERSION.SDK_INT >= 30) w.setDecorFitsSystemWindows(false);
         w.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
         w.setStatusBarColor(initialBg);
         w.setNavigationBarColor(initialBg);
@@ -246,6 +260,7 @@ public class MainActivity extends Activity {
             w.setAttributes(lp);
         }
 
+        sanctuary = createSanctuary();
         webView = new WebView(this);
         webView.setBackgroundColor(initialBg);
         WebSettings ws = webView.getSettings();
@@ -275,7 +290,7 @@ public class MainActivity extends Activity {
                     for (String r : res) {
                         if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(r)) { wantsCam = true; break; }
                     }
-                    if (!trustedPage() || !isTvOrigin(request.getOrigin()) || !wantsCam) { request.deny(); return; }
+                    if (!cameraAllowed(request) || !wantsCam) { request.deny(); return; }
                     if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
                         request.grant(new String[]{ PermissionRequest.RESOURCE_VIDEO_CAPTURE });
                     } else {
@@ -287,6 +302,7 @@ public class MainActivity extends Activity {
 
             @Override
             public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
+                if (!trustedPage()) return false;
                 if (filePathCallback != null) filePathCallback.onReceiveValue(null);
                 filePathCallback = callback;
                 try {
@@ -302,7 +318,29 @@ public class MainActivity extends Activity {
         webView.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-                return !request.isForMainFrame() || !isTvOrigin(request.getUrl());
+                return !request.isForMainFrame() || !matchesExpectedTvUrl(request.getUrl().toString());
+            }
+
+            @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                Uri uri = request.getUrl();
+                if (request.isForMainFrame()) {
+                    String local = pairingHtml;
+                    if (LOCAL_PAGE.equals(uri.toString()) && local != null && "GET".equals(request.getMethod())) {
+                        return PhoneAssets.pairing(local);
+                    }
+                    if (!"GET".equals(request.getMethod()) || !matchesExpectedTvUrl(uri.toString())) {
+                        return PhoneAssets.missing();
+                    }
+                    return PhoneAssets.studio("http://" + uri.getEncodedAuthority());
+                }
+                if ("offline.invalid".equals(uri.getHost())) {
+                    if (offlineScreenVisible && (uri.toString().equals(LOCAL_PAGE + "jsQR.js")
+                            || uri.toString().equals(LOCAL_PAGE + "pair.js"))) {
+                        return PhoneAssets.open(getAssets(), uri.getPath());
+                    }
+                    return PhoneAssets.missing();
+                }
+                return null;
             }
 
             @Override
@@ -355,12 +393,29 @@ public class MainActivity extends Activity {
         FrameLayout root = new FrameLayout(this);
         rootLayout = root;
         root.setBackgroundColor(initialBg);
-        root.addView(webView, new FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        LinearLayout column = new LinearLayout(this);
+        column.setOrientation(LinearLayout.VERTICAL);
+        root.addView(column);
+        modes = new LinearLayout(this);
+        modes.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        modes.setPadding(dp(3), dp(3), dp(3), dp(3));
+        modes.setBackground(pill(TEAL, true));
+        homeTab = modeTab("الواجهة الإسلامية", false);
+        tvTab = modeTab("ريموت التلفاز", true);
+        LinearLayout.LayoutParams bar = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        bar.gravity = Gravity.CENTER_HORIZONTAL;
+        bar.setMargins(dp(6), dp(4), dp(6), dp(4));
+        column.addView(modes, bar);
+        FrameLayout pages = new FrameLayout(this);
+        column.addView(pages, new LinearLayout.LayoutParams(-1, 0, 1));
+        pages.addView(sanctuary);
+        pages.addView(webView);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             root.setOnApplyWindowInsetsListener((v, insets) -> {
                 android.graphics.Insets bars = insets.getInsets(
-                    android.view.WindowInsets.Type.systemBars() | android.view.WindowInsets.Type.displayCutout());
+                    android.view.WindowInsets.Type.systemBars() | android.view.WindowInsets.Type.displayCutout()
+                            | android.view.WindowInsets.Type.ime());
                 v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
                 return android.view.WindowInsets.CONSUMED;
             });
@@ -368,8 +423,9 @@ public class MainActivity extends Activity {
             root.setFitsSystemWindows(true);
         }
         setContentView(root);
-        applyThemeColors(savedBg, savedLight);
         handleStartIntent(getIntent());
+        // Preload once, even for upgrading users who open directly in Studio.
+        sanctuary.loadUrl(PhoneAssets.START);
     }
 
     @Override
@@ -379,17 +435,157 @@ public class MainActivity extends Activity {
         handleStartIntent(intent);
     }
 
-    private void handleStartIntent(Intent intent) {
-        if (intent != null && intent.getData() != null) {
-            Uri uri = intent.getData();
-            String urlStr = uri.toString();
-            if (isLanTv(uri) && "/customize".equals(uri.getEncodedPath())) {
-                String base = "http://" + uri.getHost() + ":" + (uri.getPort() > 0 ? uri.getPort() : 8085);
-                verifyAndLoadTv(base, urlStr, false, 1200, "هذا العنوان لا يشير إلى تلفاز الواجهة الإسلامية أو أنه غير متصل الآن.");
-                return;
+    private int dp(int value) {
+        return Math.round(getResources().getDisplayMetrics().density * value);
+    }
+
+    private GradientDrawable pill(int color, boolean outline) {
+        GradientDrawable shape = new GradientDrawable();
+        shape.setCornerRadius(dp(28));
+        shape.setColor(color);
+        if (outline) shape.setStroke(dp(1), 0x66dfb25f);
+        return shape;
+    }
+
+    private TextView modeTab(String text, boolean tv) {
+        TextView tab = new TextView(this);
+        tab.setText(text);
+        tab.setGravity(Gravity.CENTER);
+        tab.setTextSize(14);
+        tab.setSingleLine();
+        tab.setPadding(dp(15), 0, dp(15), 0);
+        tab.setMinHeight(dp(40));
+        tab.setOnClickListener(v -> {
+            if (tv) openTvMode();
+            else showMode(false);
+        });
+        modes.addView(tab);
+        return tab;
+    }
+
+    private void updateModeBar() {
+        modes.setVisibility(tvMode || !savedTvBases().isEmpty() ? View.VISIBLE : View.GONE);
+        for (TextView tab : new TextView[]{homeTab, tvTab}) {
+            boolean active = tvMode == (tab == tvTab);
+            tab.setSelected(active);
+            tab.setTextColor(active ? TEAL : GOLD);
+            tab.setBackground(pill(active ? GOLD : Color.TRANSPARENT, false));
+        }
+    }
+
+    private WebView createSanctuary() {
+        WebView view = new WebView(this);
+        view.setBackgroundColor(TEAL);
+        WebSettings settings = view.getSettings();
+        settings.setJavaScriptEnabled(true);
+        settings.setDomStorageEnabled(true);
+        settings.setAllowFileAccess(false);
+        settings.setAllowContentAccess(false);
+        settings.setMediaPlaybackRequiresUserGesture(false);
+        settings.setUseWideViewPort(true);
+        settings.setTextZoom(100);
+        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        view.addJavascriptInterface(new SanctuaryBridge(), "IslamicAndroid");
+        view.setWebChromeClient(new WebChromeClient() {
+            @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> callback,
+                    FileChooserParams params) {
+                if (tvMode || !onSanctuaryPage() || filePathCallback != null) return false;
+                try {
+                    Intent picker = new Intent(Intent.ACTION_OPEN_DOCUMENT)
+                            .addCategory(Intent.CATEGORY_OPENABLE).setType("audio/*")
+                            .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+                    filePathCallback = callback;
+                    startActivityForResult(picker, REQ_FILE);
+                    return true;
+                } catch (RuntimeException unavailable) {
+                    filePathCallback = null;
+                    return false;
+                }
+            }
+        });
+        view.setWebViewClient(new WebViewClient() {
+            @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest request) {
+                Uri uri = request.getUrl();
+                if (PhoneAssets.local(uri) && "GET".equals(request.getMethod())) {
+                    if (request.isForMainFrame() && !"/index.html".equals(uri.getPath())) return PhoneAssets.missing();
+                    return PhoneAssets.open(getAssets(), uri.getPath());
+                }
+                // Optional catalogs, weather and streaming media use HTTPS. Never
+                // fall through to DNS for missing assets or a companion endpoint.
+                return !request.isForMainFrame() && "https".equals(uri.getScheme())
+                        && !"appassets.androidplatform.net".equals(uri.getHost()) && !lanIp(uri.getHost())
+                        ? null : PhoneAssets.missing();
+            }
+
+            @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest request) {
+                Uri uri = request.getUrl();
+                if (request.isForMainFrame() && request.hasGesture() && !PhoneAssets.local(uri)
+                        && "https".equals(uri.getScheme()) && !lanIp(uri.getHost())) {
+                    try { startActivity(new Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE)); }
+                    catch (RuntimeException unavailable) { /* No external browser installed. */ }
+                }
+                return true;
+            }
+        });
+        return view;
+    }
+
+    private boolean onSanctuaryPage() {
+        String url = sanctuary.getUrl();
+        return url != null && PhoneAssets.local(Uri.parse(url)) && "/index.html".equals(Uri.parse(url).getPath());
+    }
+
+    private final class SanctuaryBridge {
+        @JavascriptInterface public boolean hasPairedTv() { return !savedTvBases().isEmpty(); }
+        @JavascriptInterface public void openTvMode() {
+            mainHandler.post(() -> {
+                if (!tvMode && !isDestroyed() && !isFinishing() && onSanctuaryPage()) MainActivity.this.openTvMode();
+            });
+        }
+    }
+
+    private void showMode(boolean tv) {
+        tvMode = tv;
+        prefs.edit().putBoolean(KEY_MODE, tv).apply();
+        updateModeBar();
+        webView.setVisibility(tv ? View.VISIBLE : View.GONE);
+        sanctuary.setVisibility(tv ? View.GONE : View.VISIBLE);
+        if (!tv) {
+            cancelGps();
+            if (offlineScreenVisible) webView.evaluateJavascript("if(window.stopCamera)window.stopCamera()", null);
+            if (onSanctuaryPage()) {
+                sanctuary.evaluateJavascript("if(window.syncPhoneMode)window.syncPhoneMode()", null);
             }
         }
-        autoDiscoverAndLoad();
+        applyThemeColors(tv ? prefs.getString(KEY_THEME_BG, "#0a1a20") : "#0a1a20",
+                tv && prefs.getBoolean(KEY_THEME_LIGHT, false));
+        (tv ? webView : sanctuary).requestFocus();
+    }
+
+    private void openTvMode() {
+        showMode(true);
+        if (studioStarted) return;
+        studioStarted = true;
+        if (savedTvBases().isEmpty()) {
+            showOfflineDiscoveryScreen(loadGen.incrementAndGet(), "وصّل هاتفك والتلفاز بشبكة واي فاي واحدة، ثم اختر طريقة الاتصال.");
+        } else {
+            autoDiscoverAndLoad();
+        }
+    }
+
+    private boolean openTvLink(Uri uri) {
+        if (!isLanTv(uri) || !"/customize".equals(uri.getEncodedPath())) return false;
+        showMode(true);
+        studioStarted = true;
+        String base = "http://" + uri.getHost() + ":8085";
+        verifyAndLoadTv(base, uri.toString(), false, 1200, "هذا العنوان لا يشير إلى تلفاز الواجهة الإسلامية أو أنه غير متصل الآن.");
+        return true;
+    }
+
+    private void handleStartIntent(Intent intent) {
+        if (intent != null && openTvLink(intent.getData())) return;
+        if (!savedTvBases().isEmpty() && prefs.getBoolean(KEY_MODE, true)) openTvMode();
+        else showMode(false);
     }
 
     private static boolean lanIp(String ip) {
@@ -443,9 +639,23 @@ public class MainActivity extends Activity {
 
     // WebView.getUrl() must run on the UI thread, including for bridge calls.
     private boolean trustedPage() {
-        if (isDestroyed() || isFinishing() || webView == null) return false;
-        String url = webView.getUrl();
-        return url != null && (LOCAL_PAGE.equals(url) || isTvOrigin(Uri.parse(url)));
+        return tvMode && !isDestroyed() && !isFinishing() && webView != null
+                && matchesExpectedTvUrl(webView.getUrl());
+    }
+
+    private boolean pairingPage() {
+        return tvMode && offlineScreenVisible && currentTvBase.isEmpty() && !isDestroyed()
+                && !isFinishing() && LOCAL_PAGE.equals(webView.getUrl());
+    }
+
+    private boolean cameraAllowed(PermissionRequest request) {
+        return (trustedPage() && isTvOrigin(request.getOrigin()))
+                || (pairingPage() && "https".equals(request.getOrigin().getScheme())
+                    && "offline.invalid".equals(request.getOrigin().getEncodedAuthority()));
+    }
+
+    private void whenConnecting(Runnable task) {
+        mainHandler.post(() -> { if (pairingPage() || trustedPage()) task.run(); });
     }
 
     // Synchronous bridge reads run on WebView's bridge thread. Check the
@@ -471,6 +681,10 @@ public class MainActivity extends Activity {
     private void saveTvBase(String base) {
         currentTvBase = base;
         prefs.edit().putString(KEY_HOST, base).apply();
+        updateModeBar();
+        if (!tvMode && onSanctuaryPage()) {
+            sanctuary.evaluateJavascript("if(window.syncPhoneMode)window.syncPhoneMode()", null);
+        }
     }
 
     private void cancelLoadWatchdog() {
@@ -521,9 +735,10 @@ public class MainActivity extends Activity {
         expectedLoadUrl = fullUrl;
         runOnUiThread(() -> {
             if (gen != loadGen.get() || isDestroyed() || isFinishing()) return;
-            if (targetBase.isEmpty() || !targetBase.equals(currentTvBase)) return;
+            if (targetBase.isEmpty() || !targetBase.equals(currentTvBase) || !matchesExpectedTvUrl(fullUrl)) return;
             cancelDelayedSplash();
             cancelLoadWatchdog();
+            pairingHtml = null;
             activeLoadGen = gen;
             pageLoaded = false;
             pageFinished = false;
@@ -599,6 +814,7 @@ public class MainActivity extends Activity {
             : manualBlock;
         String html = "<!doctype html><html lang='ar' dir='rtl'><head><meta charset='utf-8'>"
             + "<meta name='viewport' content='width=device-width,initial-scale=1'>"
+            + "<meta http-equiv='Content-Security-Policy' content=\"default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; media-src blob:; base-uri 'none'\">"
             + "<style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#060D11;color:#F5F1E6;font-family:sans-serif;padding:20px;box-sizing:border-box;}"
             + ".card{width:100%;max-width:390px;background:#101E25;border:1px solid rgba(230,195,115,.25);border-radius:24px;padding:24px;text-align:center;box-sizing:border-box;}"
             + "h1{margin:0 0 8px;font-size:22px;color:#E6C373;}p{margin:0 0 14px;font-size:14px;color:rgba(245,241,230,.78);line-height:1.6;}"
@@ -613,10 +829,13 @@ public class MainActivity extends Activity {
             + ".sec{background:#182B34;color:#E6C373;border:1px solid rgba(230,195,115,.25);}"
             + ".manual{margin-top:8px;text-align:center;}.manual summary{cursor:pointer;font-size:13px;color:rgba(245,241,230,.65);padding:8px 0;list-style:none;}.m-in{margin-top:10px;}"
             + "</style></head><body><div class='card'>"
-            + "<h1>الواجهة الإسلامية</h1><p id='st'>" + TextUtils.htmlEncode(msg) + "</p>"
+            + "<h1>الاتصال بالتلفاز</h1><p id='st'>" + TextUtils.htmlEncode(msg) + "</p>"
             + (hasSavedTvs ? "<div class='watch'><span class='dot'></span><span id='wt'>مراقبة تلقائية — سيتصل فوراً عند تشغيل التلفاز</span></div>" : "")
             + wakes
-            + "<button class='sec' onclick='AndroidBridge.rescanLan()'>إعادة البحث في الشبكة</button>"
+            + "<video id='camera' autoplay muted playsinline hidden style='width:100%;aspect-ratio:1;object-fit:cover;border-radius:16px'></video>"
+            + "<button id='qr'>مسح رمز QR</button>"
+            + "<button class='sec' onclick='AndroidBridge.rescanLan()'>البحث عن تلفاز LG عبر Wi-Fi</button>"
+            + "<script defer src='/jsQR.js'></script><script defer src='/pair.js'></script>"
             + manualSection
             + "</div><script>"
             + "function wakeTv(btn,mac,ip){document.querySelectorAll('.wake-btn:disabled').forEach(function(b){b.disabled=false;b.textContent='تشغيل والاتصال';});btn.disabled=true;btn.textContent='جارٍ التشغيل…';var w=document.getElementById('wt');if(w)w.textContent='تم إرسال أمر التشغيل — جارٍ الاتصال تلقائياً…';AndroidBridge.wakeAndConnect(mac,ip);}"
@@ -632,8 +851,11 @@ public class MainActivity extends Activity {
             pageLoaded = false;
             pageFinished = false;
             optimisticAttempt = false;
-            webView.loadDataWithBaseURL(LOCAL_PAGE, html, "text/html", "utf-8", null);
-            startOfflineAutoWatch(gen);
+            offlineScreenVisible = true;
+            offlineScreenGen = gen;
+            pairingHtml = html;
+            webView.loadUrl(LOCAL_PAGE);
+            if (resumed && !savedTvBases().isEmpty()) startOfflineAutoWatch(gen);
         });
     }
 
@@ -722,6 +944,8 @@ public class MainActivity extends Activity {
     }
 
     private void scanLanAndLoad(String skipBase) {
+        offlineScreenVisible = false;
+        cancelOfflineWatch();
         final int gen = loadGen.incrementAndGet();
         runOnUiThread(() -> {
             if (gen != loadGen.get() || isDestroyed() || isFinishing()) return;
@@ -797,7 +1021,8 @@ public class MainActivity extends Activity {
             + "<body><div class='spin'></div><p>جارٍ الاتصال بالتلفاز…</p></body></html>";
         runOnUiThread(() -> {
             if (gen != loadGen.get() || isDestroyed() || isFinishing()) return;
-            webView.loadDataWithBaseURL(LOCAL_PAGE, html, "text/html", "utf-8", null);
+            pairingHtml = html;
+            webView.loadUrl(LOCAL_PAGE);
         });
     }
 
@@ -835,7 +1060,8 @@ public class MainActivity extends Activity {
             int ip = info != null ? info.getIpAddress() : 0;
             if (ip == 0) return null;
             int a = (ip & 0xff), b = ((ip >> 8) & 0xff), c = ((ip >> 16) & 0xff);
-            return a + "." + b + "." + c + ".";
+            String prefix = a + "." + b + "." + c + ".";
+            return lanIp(prefix + "1") ? prefix : null;
         } catch (Exception e) {
             return null;
         }
@@ -845,8 +1071,9 @@ public class MainActivity extends Activity {
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
         int code = event.getKeyCode();
-        if (code == KeyEvent.KEYCODE_VOLUME_UP || code == KeyEvent.KEYCODE_VOLUME_DOWN) {
-            if (event.getAction() == KeyEvent.ACTION_DOWN && pageLoaded) {
+        if ((code == KeyEvent.KEYCODE_VOLUME_UP || code == KeyEvent.KEYCODE_VOLUME_DOWN)
+                && tvMode && pageLoaded && trustedPage()) {
+            if (event.getAction() == KeyEvent.ACTION_DOWN) {
                 int delta = (code == KeyEvent.KEYCODE_VOLUME_UP) ? 3 : -3;
                 webView.evaluateJavascript("if(window.__tvVolumeDelta)window.__tvVolumeDelta(" + delta + ");", null);
                 webView.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
@@ -858,16 +1085,18 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        if (webView != null && pageLoaded) {
+        if (!tvMode) {
+            if (sanctuary.canGoBack()) sanctuary.goBack();
+            else super.onBackPressed();
+            return;
+        }
+        if (pageLoaded && trustedPage()) {
             webView.evaluateJavascript("(function(){return window.__tvBack ? window.__tvBack() : (window.__onAndroidBack ? window.__onAndroidBack() : false);})()", val -> {
-                if (!"true".equals(val)) {
-                    if (webView.canGoBack()) webView.goBack();
-                    else finish();
-                }
+                if (tvMode && !"true".equals(val)) showMode(false);
             });
             return;
         }
-        super.onBackPressed();
+        showMode(false);
     }
 
     private void cancelGps() {
@@ -970,7 +1199,7 @@ public class MainActivity extends Activity {
             if (pendingWebPerm != null) {
                 PermissionRequest req = pendingWebPerm;
                 pendingWebPerm = null;
-                if (granted && trustedPage() && isTvOrigin(req.getOrigin())) req.grant(new String[]{ PermissionRequest.RESOURCE_VIDEO_CAPTURE });
+                if (granted && cameraAllowed(req)) req.grant(new String[]{ PermissionRequest.RESOURCE_VIDEO_CAPTURE });
                 else req.deny();
             }
             if (pendingQrOpen) {
@@ -1000,7 +1229,7 @@ public class MainActivity extends Activity {
                 }
                 List<String> targets = new ArrayList<>();
                 targets.add("255.255.255.255");
-                if (targetIp != null && targetIp.matches("\\d+\\.\\d+\\.\\d+\\.\\d+")) {
+                if (lanIp(targetIp)) {
                     String[] p = targetIp.split("\\.");
                     targets.add(p[0] + "." + p[1] + "." + p[2] + ".255");
                 }
@@ -1125,7 +1354,7 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void haptic(String style) {
-            mainHandler.post(() -> {
+            whenTrusted(() -> {
                 if (webView != null) {
                     int flag = "heavy".equals(style) ? HapticFeedbackConstants.LONG_PRESS : HapticFeedbackConstants.KEYBOARD_TAP;
                     webView.performHapticFeedback(flag);
@@ -1163,7 +1392,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public boolean wakeAndConnect(String mac, String ip) {
             if (mac == null || mac.replaceAll("[^0-9a-fA-F]", "").length() != 12 || !lanIp(ip)) return false;
-            whenTrusted(() -> wakeAndAutoConnect(mac, ip));
+            whenConnecting(() -> wakeAndAutoConnect(mac, ip));
             return true;
         }
 
@@ -1193,36 +1422,33 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public String getSavedPin(String deviceId) {
-            if (deviceId == null || !deviceId.matches("[a-fA-F0-9]{12,32}") || !isTrustedBridgeCaller()) return "";
-            try {
-                JSONObject map = new JSONObject(prefs.getString(KEY_PINS, "{}"));
-                String pin = map.optString(deviceId.toLowerCase(), "");
-                return pin.matches("\\d{4}") ? pin : "";
-            } catch (Exception ignored) {
-                return "";
-            }
+            if (!PinVault.validId(deviceId) || !isTrustedBridgeCaller()) return "";
+            return vault.get(deviceId);
         }
 
         @JavascriptInterface
         public void saveDevicePin(String deviceId, String pin) {
-            if (deviceId == null || !deviceId.matches("[a-fA-F0-9]{12,32}")) return;
-            if (pin == null || !pin.matches("\\d{4}")) return;
-            final String k = deviceId.toLowerCase();
-            final String p = pin;
-            whenTrusted(() -> {
-                try {
-                    JSONObject map = new JSONObject(prefs.getString(KEY_PINS, "{}"));
-                    map.put(k, p);
-                    prefs.edit().putString(KEY_PINS, map.toString()).apply();
-                } catch (Exception ignored) {}
+            if (PinVault.validId(deviceId) && isTrustedBridgeCaller()) vault.save(deviceId, pin);
+        }
+
+        @JavascriptInterface
+        public void connectQr(String link) {
+            mainHandler.post(() -> {
+                if (!pairingPage()) return;
+                if (link == null || link.length() > 4096 || !openTvLink(Uri.parse(link))) {
+                    Toast.makeText(MainActivity.this, "رمز التلفاز غير صالح", Toast.LENGTH_SHORT).show();
+                }
             });
         }
 
         @JavascriptInterface
         public void connectIp(String rawIp) {
-            whenTrusted(() -> {
+            whenConnecting(() -> {
                 String clean = rawIp == null ? "" : rawIp.trim();
-                if (!lanIp(clean)) return;
+                if (!lanIp(clean)) {
+                    Toast.makeText(MainActivity.this, "أدخل عنوان IP محلياً صحيحاً", Toast.LENGTH_SHORT).show();
+                    return;
+                }
                 String base = "http://" + clean + ":8085";
                 verifyAndLoadTv(base, base + "/customize", false, 1500,
                     "لم يتم العثور على خدمة الواجهة الإسلامية على هذا العنوان.");
@@ -1231,7 +1457,7 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void rescanLan() {
-            whenTrusted(() -> scanLanAndLoad(null));
+            whenConnecting(() -> scanLanAndLoad(null));
         }
     }
 
@@ -1246,7 +1472,7 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         resumed = true;
-        if (offlineScreenVisible && offlineScreenGen == loadGen.get()) {
+        if (offlineScreenVisible && offlineScreenGen == loadGen.get() && !savedTvBases().isEmpty()) {
             startOfflineAutoWatch(offlineScreenGen);
         }
     }
@@ -1261,6 +1487,11 @@ public class MainActivity extends Activity {
         cancelLoadWatchdog();
         mainHandler.removeCallbacksAndMessages(null);
         pool.shutdownNow();
+        for (WebView page : new WebView[]{webView, sanctuary}) {
+            ((FrameLayout) page.getParent()).removeView(page);
+            page.stopLoading();
+            page.destroy();
+        }
         super.onDestroy();
     }
 }

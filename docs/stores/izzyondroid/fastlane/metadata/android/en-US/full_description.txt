@@ -1,3 +1,5 @@
-Connect your phone to the same trusted network as your TV running the Islamic TV OS companion. Find the TV automatically or enter its address, then navigate, change the volume and adjust prayer settings.
+Read the Quran, check daily prayer times and explore the library on your phone. The app works without a TV. You can use the built-in reading material offline.
+
+To use the TV remote, connect your phone to the same trusted network as a TV running the Islamic TV OS companion. Find the TV automatically or enter its address, then navigate, change the volume and adjust prayer settings.
 
 Scan a pairing code with the optional camera permission or share your location with the TV to calculate prayer times. You can choose a city manually. No account is required.

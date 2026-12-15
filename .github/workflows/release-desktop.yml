@@ -139,7 +139,7 @@ jobs:
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
           python -m pip install pillow
           python tools/build_standalone.py
-      - name: Sign and verify both APKs
+      - name: Build and sign both APKs
         if: steps.keys.outputs.signed == 'true'
         env:
           ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
@@ -154,7 +154,50 @@ jobs:
           unset ANDROID_KEYSTORE_B64
           python tools/build_android_apk.py
           python tools/build_android_tv.py
-          test -s dist/Islamic-TV-Remote.apk && test -s dist/Islamic-TV-AndroidTV.apk
+      - name: Verify APK signatures, signing identity, versions and sizes
+        if: steps.keys.outputs.signed == 'true'
+        env:
+          APK_DIR: dist
+        run: &verify-apks |
+          python -I - <<'PY'
+          import json, os, pathlib, re, subprocess
+          sdk = pathlib.Path(os.environ['ANDROID_HOME']) / 'build-tools'
+          tools = max((p for p in sdk.iterdir() if re.fullmatch(r'\d+\.\d+\.\d+', p.name)),
+                      key=lambda p: tuple(map(int, p.name.split('.'))))
+          version = json.loads(pathlib.Path('desktop-app/src-tauri/tauri.conf.json').read_bytes())['version']
+          tag = os.environ['RELEASE_TAG']
+          if tag and tag != 'v' + version:
+              raise SystemExit('Android release tag does not match desktop version')
+          major, minor, patch = map(int, version.split('.'))
+          expected_code = major * 10000 + minor * 100 + patch
+          certificates = set()
+          for target, package, limit in (
+              ('Remote', 'com.islamic.tv.remote', 10),
+              ('AndroidTV', 'com.islamic.tv.sanctuary', 15),
+          ):
+              apk = pathlib.Path(os.environ['APK_DIR'], f'Islamic-TV-{target}.apk')
+              size = apk.stat().st_size
+              if not 0 < size < limit * 1024 * 1024:
+                  raise SystemExit(f'{target} must be non-empty and under {limit} MiB')
+              report = subprocess.check_output(
+                  [tools / 'apksigner', 'verify', '--verbose', '--print-certs', apk], text=True)
+              for scheme in (2, 3):
+                  if not re.search(rf'^Verified using v{scheme} scheme .*: true$', report, re.M):
+                      raise SystemExit(f'{target} lacks a valid v{scheme} signature')
+              fingerprints = re.findall(r'^Signer #\d+ certificate SHA-256 digest: ([a-fA-F0-9]{64})$', report, re.M)
+              if len(fingerprints) != 1:
+                  raise SystemExit(f'{target} must have exactly one signing certificate')
+              certificates.add(fingerprints[0].lower())
+              line = subprocess.check_output([tools / 'aapt2', 'dump', 'badging', apk], text=True).splitlines()[0]
+              fields = dict(re.findall(r"(\w+)='([^']*)'", line))
+              code = int(fields.get('versionCode', '0'))
+              if (fields.get('name') != package or fields.get('versionName') != version
+                      or code < 60000 or code != expected_code):
+                  raise SystemExit('Unexpected APK identity or version for ' + target)
+              print(f'{target} v{version} ({code}), {size:,} bytes, v2 and v3 verified')
+          if len(certificates) != 1:
+              raise SystemExit('Phone and TV signing certificates differ')
+          PY
       - uses: actions/upload-artifact@v4
         if: steps.keys.outputs.signed == 'true'
         with:
@@ -366,27 +409,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Verify both Android signatures, package IDs and versions
-        run: |
-          python -I - <<'PY'
-          import os, pathlib, re, subprocess, xml.etree.ElementTree as ET
-          sdk = pathlib.Path(os.environ['ANDROID_HOME']) / 'build-tools'
-          tools = max((p for p in sdk.iterdir() if re.fullmatch(r'\d+\.\d+\.\d+', p.name)),
-                      key=lambda p: tuple(map(int, p.name.split('.'))))
-          remote = ET.parse('android-app/AndroidManifest.xml').getroot()
-          version = remote.attrib['{http://schemas.android.com/apk/res/android}versionName']
-          for target, package, expected, minimum in (
-              ('Remote', 'com.islamic.tv.remote', version, 11),
-              ('AndroidTV', 'com.islamic.tv.sanctuary', os.environ['RELEASE_TAG'][1:], 50300),
-          ):
-              apk = pathlib.Path('packages', f'Islamic-TV-{target}.apk')
-              subprocess.run([tools / 'apksigner', 'verify', '--verbose', apk], check=True)
-              line = subprocess.check_output([tools / 'aapt2', 'dump', 'badging', apk], text=True).splitlines()[0]
-              fields = dict(re.findall(r"(\w+)='([^']*)'", line))
-              if (fields.get('name') != package or fields.get('versionName') != expected
-                      or int(fields.get('versionCode', '0')) < minimum):
-                  raise SystemExit('Unexpected APK identity or version for ' + target)
-          PY
+      - name: Recheck signed and recovered APKs before publication
+        env:
+          APK_DIR: packages
+        run: *verify-apks
       - run: python -m pip install cryptography
       - name: Validate assets and build TV bundle, checksums and OTA manifest
         id: bundle
@@ -430,9 +456,6 @@ jobs:
               if not (pkg / name).is_file() or not (pkg / name).stat().st_size:
                   raise SystemExit('Missing required release asset: ' + name)
               if name.endswith('.apk'):
-                  limit = 10 if name.endswith('Remote.apk') else 15
-                  if (pkg / name).stat().st_size > limit * 1024 * 1024:
-                      raise SystemExit('APK exceeds OTA limit: ' + name)
                   with zipfile.ZipFile(pkg / name) as apk:
                       if not {'AndroidManifest.xml', 'classes.dex'} <= set(apk.namelist()) or apk.testzip():
                           raise SystemExit('Invalid APK: ' + name)
@@ -567,7 +590,7 @@ jobs:
               ]),
               ...table('My Phone', [
                 ['iPhone & Android', '[Open the web app](' + site + '?demo=1), then **Add to Home Screen**'],
-                ['Android Remote & TV Studio', link('Remote (.apk)', 'Islamic-TV-Remote.apk')],
+                ['Android phone', link('Full Android App + TV Remote (.apk)', 'Islamic-TV-Remote.apk')],
               ]),
               '## What’s new in ' + tag, '',
               whatsNew, '',

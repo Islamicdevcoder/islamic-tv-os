@@ -67,7 +67,6 @@ jobs:
               raise SystemExit(f'{errors} policy violations. Matched contents withheld.')
           PY
       - name: Validate scholar catalogs
-        if: hashFiles('tools/build_scholar_library.py') != ''
         run: python tools/build_scholar_library.py --check
       - name: Build standalone, browser extensions and wallpaper
         run: |
@@ -76,35 +75,48 @@ jobs:
           python tools/build_extension.py
           python tools/build_wallpaper.py
           node --check dist/standalone/sw.js
-      - name: Verify packaged browser extensions
+      - name: Verify standalone, extension and wallpaper assets
         run: |
           python - <<'PY'
           import json, pathlib, zipfile
-          folder = pathlib.Path('assets/library/scholars')
-          source = pathlib.Path('app') / folder
-          index = source / 'index.json'
-          bundled = {'index.json', 'huwayni.json'}
-          if index.exists():
-              data = json.loads(index.read_text(encoding='utf-8-sig'))
-              entries = data if isinstance(data, list) else data['scholars']
-              bundled.update(s['id'] + '.json' for s in entries if s.get('bundled') is True)
-          else:
-              bundled = {name for name in bundled if (source / name).is_file()}
-          for browser in ('chrome', 'firefox'):
-              with zipfile.ZipFile(f'dist/islamic-tv-extension-{browser}.zip') as archive:
+          from PIL import Image
+          app = pathlib.Path('app')
+          site = pathlib.Path('dist/standalone')
+          folder = 'assets/library/scholars/'
+          index = folder + 'index.json'
+          entries = json.loads((app / index).read_bytes())['scholars']
+          assert entries and len({s['id'] for s in entries}) == len(entries)
+          bundled = {index} | {folder + s['catalog'] for s in entries if s['bundled'] is True}
+          worker = (site / 'sw.js').read_text(encoding='utf-8')
+          core, _ = json.JSONDecoder().raw_decode(worker.split('const CORE = ', 1)[1])
+          portraits = set()
+          for scholar in entries:
+              path = f"assets/img/scholars/{scholar['id']}.webp"
+              assert scholar['portrait'] == path and './' + path in core, path
+              with Image.open(app / path) as image:
+                  assert image.format == 'WEBP' and image.size == (320, 320), path
+                  image.load()
+              portraits.add(path)
+          for path in portraits | {'assets/img/get/bg-dark.webp', 'assets/img/get/bg-light.webp'}:
+              assert (site / path).stat().st_size and (site / path).read_bytes() == (app / path).read_bytes(), path
+          for target in ('extension-chrome', 'extension-firefox', 'wallpaper'):
+              with zipfile.ZipFile(f'dist/islamic-tv-{target}.zip') as archive:
                   names = archive.namelist()
                   assert not archive.testzip()
-                  assert [n for n in names if pathlib.PurePosixPath(n).name == 'manifest.json'] == ['manifest.json']
                   assert not any(pathlib.PurePosixPath(n).name == 'get.html' for n in names)
+                  assert not any(n.startswith('assets/img/get/') for n in names), target
+                  catalogs = [n for n in names if n.startswith(folder) and n.endswith('.json')]
+                  assert sorted(catalogs) == sorted(bundled), target
+                  for name in bundled | portraits:
+                      assert archive.read(name) == (app / name).read_bytes(), (target, name)
+                  if target == 'wallpaper':
+                      continue
+                  assert [n for n in names if pathlib.PurePosixPath(n).name == 'manifest.json'] == ['manifest.json']
                   assert 'assets/library/catalog.json' in names
                   manifest = json.loads(archive.read('manifest.json'))
                   assert manifest['manifest_version'] == 3 and manifest['permissions'] == []
                   assert not manifest.get('host_permissions') and not manifest.get('optional_permissions')
                   assert not manifest.get('optional_host_permissions')
-                  catalogs = [n for n in names if n.startswith(folder.as_posix() + '/') and n.endswith('.json')]
-                  assert sorted(catalogs) == sorted((folder / name).as_posix() for name in bundled)
-                  for name in catalogs:
-                      assert archive.read(name) == (pathlib.Path('app') / name).read_bytes()
                   assert manifest['default_locale'] == 'en'
                   assert manifest['homepage_url'] == 'https://islamicdevcoder.github.io/islamic-tv-os/get.html'
                   assert manifest['name'] == '__MSG_extName__' and manifest['description'] == '__MSG_extDesc__'

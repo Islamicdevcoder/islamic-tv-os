@@ -1,5 +1,5 @@
 /* ════════════════════════════════════════════════════════════════════════
-   Islamic TV OS · scholar-libraries.js (v5.5)
+   Islamic TV OS · scholar-libraries.js (v6.0)
    «مكتبات المشايخ»: the multi-scholar library engine inside the Scholars room (#room-youtube).
    - Index:    assets/library/scholars/index.json { v, remoteBase, scholars: [...] }; when it is missing, a
                one-scholar index is synthesised from assets/library/heweny-library.json.
@@ -30,6 +30,12 @@
   var SYNC_VID = /^[A-Za-z0-9_-]{11}$/;     // the companion only stores canonical 11-character YouTube IDs
   var VALID_CATALOG = /^[A-Za-z0-9_\-\/.]{1,160}\.json$/;
   var VALID_ACCENT = /^#[0-9A-Fa-f]{3,8}$/;
+  var VALID_PORTRAIT = /^(assets\/img\/scholars\/[a-z0-9-]{2,40}\.(webp|png|jpe?g)|https:\/\/[A-Za-z0-9.\-]+\/[A-Za-z0-9_\-\/.]{1,200}\.(webp|png|jpe?g))$/;
+  var FALLBACK_ART = 'assets/img/cards/art-library.webp';
+  var FRESH_KEY = 'itv.scholars.freshAt.v1';
+  var FRESH_COOLDOWN = 6 * 3600 * 1000;
+  var REMOTE_INDEX_KEY = 'index:remote';
+  var FEATURED_MAX = 12;
   var RAIL_MAX = 4;
   var SEARCH_SERIES_MAX = 24;
   var SEARCH_EPS_MAX = 40;
@@ -514,8 +520,16 @@
     var l = String(s.lang || langs[0] || 'ar').slice(0, 2);
     if (langs.indexOf(l) < 0) langs.unshift(l);
     var counts = obj(s.counts);
+    var portrait = typeof s.portrait === 'string' && VALID_PORTRAIT.test(s.portrait) && s.portrait.indexOf('..') < 0 ? s.portrait : '';
+    var featured = (Array.isArray(s.featured) ? s.featured : []).map(function (f) {
+      f = obj(f);
+      var fid = String(f.id || ''), tv = String(f.thumbVid || '');
+      if (!fid || fid.length > 128 || !f.t) return null;
+      return { id: fid, t: f.t, c: String(f.c || ''), n: Math.max(0, +f.n || 0), thumbVid: SYNC_VID.test(tv) ? tv : '' };
+    }).filter(Boolean).slice(0, 6);
     return {
       id: id, order: i, lang: l, langs: langs,
+      portrait: portrait, portraitStyle: s.portraitStyle === 'emblem' ? 'emblem' : 'photo', featured: featured,
       name: s.name || id, title: s.title || '', specialty: s.specialty || '',
       accent: VALID_ACCENT.test(String(s.accent || '')) ? s.accent : '',
       topics: Array.isArray(s.topics) ? s.topics.slice(0, 40) : [],
@@ -575,8 +589,87 @@
       if (cached && applyIndex(obj(cached))) return H.index;
       applyIndex(fallbackIndex());
       return H.index;
+    }).then(function (ix) {
+      // A newer index fetched earlier from GitHub Pages (weekly refresh) upgrades catalog hashes for this launch.
+      return idbGet(REMOTE_INDEX_KEY).then(function (c) {
+        if (c && c.text) { try { mergeRemoteIndex(JSON.parse(c.text)); } catch (_) {} }
+        return ix;
+      }, function () { return ix; });
     }).then(function (ix) { H.indexLoading = null; return ix; });
     return H.indexLoading;
+  }
+  function remoteRoot() { return H.remoteBase.replace(/assets\/library\/scholars\/$/, ''); }
+  /**
+   * Adopts per-scholar catalog hashes / counts / featured series from a remote index when it is strictly larger
+   * (more episodes or series). Scholars whose catalog is already open this session keep it until next launch.
+   * Returns the ids that changed.
+   */
+  function mergeRemoteIndex(raw) {
+    var list = Array.isArray(obj(raw).scholars) ? raw.scholars : [];
+    var changed = [];
+    list.forEach(function (rs, i) {
+      var n = normScholar(rs, 1000 + i);
+      if (!n || !n.sha256 || !n.catalog) return;
+      var cur = H.byId[n.id];
+      if (!cur) {
+        if (H.index && H.index.synthetic) return;
+        if (n.portrait && n.portrait.indexOf('assets/') === 0 && H.remoteBase) n.portrait = remoteRoot() + n.portrait;
+        n.bundled = false;
+        n.remoteFresh = true;
+        n.order = H.scholars.length;
+        H.byId[n.id] = n;
+        H.scholars.push(n);
+        changed.push(n.id);
+        return;
+      }
+      if (cur.sha256 === n.sha256) return;
+      // Only a strictly larger catalog (new episodes / series) wins over the packaged one: never step back.
+      var ne = n.counts.episodes || 0, ce = cur.counts.episodes || 0;
+      if (!(ne > ce || (ne === ce && (n.counts.lists || 0) > (cur.counts.lists || 0)))) return;
+      var st = H.cat[cur.id];
+      if (st && (st.data || st.loading)) return;
+      cur.sha256 = n.sha256;
+      cur.catalog = n.catalog;
+      cur.url = '';
+      cur.remoteFresh = true;
+      cur.counts = n.counts;
+      if (n.featured.length) cur.featured = n.featured;
+      if (n.topics.length) cur.topics = n.topics;
+      cur._f = '';
+      changed.push(cur.id);
+    });
+    return changed;
+  }
+  /**
+   * Quiet weekly-refresh pickup: away from GitHub Pages itself (desktop app, extension, APK, LG TV), fetch the
+   * published index at most every 6 hours; a changed sha256 is stored in IndexedDB so the next open of that scholar
+   * pulls the newest episodes. Always silent when offline or on any failure.
+   */
+  function freshnessCheck() {
+    if (!H.remoteBase || typeof fetch !== 'function' || (H.index && H.index.synthetic)) return;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+    if (String(location.hostname || '').toLowerCase() === 'islamicdevcoder.github.io') return;
+    var last = 0;
+    try { last = +localStorage.getItem(FRESH_KEY) || 0; } catch (_) { return; }
+    if (last && last <= now() && now() - last < FRESH_COOLDOWN) return;
+    var ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+    var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 12000) : null;
+    var opts = { cache: 'no-store', credentials: 'omit' };
+    if (ctrl) opts.signal = ctrl.signal;
+    fetch(H.remoteBase + 'index.json', opts).then(function (r) { return r.ok ? r.text() : ''; }).then(function (txt) {
+      if (timer) clearTimeout(timer);
+      if (!txt || txt.length > 1024 * 1024) return;
+      var raw = JSON.parse(txt);
+      if (!raw || !Array.isArray(raw.scholars) || !raw.scholars.length) return;
+      try { localStorage.setItem(FRESH_KEY, String(now())); } catch (_) {}
+      idbSet(REMOTE_INDEX_KEY, { text: txt, at: now() });
+      var changed = mergeRemoteIndex(raw);
+      if (changed.length && H.view === 'hub' && H.rendered && !H.hubTokens.length && activeHere()) {
+        var keep = hkOfFocus();
+        renderResults();
+        if (keep) restoreFocus(keep);
+      }
+    }).catch(function () { if (timer) clearTimeout(timer); });
   }
 
   /* ─────────────────────────────────────────────── catalogs */
@@ -628,12 +721,15 @@
   }
   function catalogSources(sc) {
     // Packaged file first (a quick 404 when a build ships only the index), then the TV companion's cache, then HTTPS.
+    // A hash adopted from the remote index means the packaged file is older: try HTTPS first, packaged file last.
     var out = [];
-    if (sc.url) out.push({ url: sc.url, local: true });
-    else if (sc.catalog) out.push({ url: SCHOLARS_DIR + sc.catalog, local: true });
+    var local = sc.url ? { url: sc.url, local: true } : (sc.catalog ? { url: SCHOLARS_DIR + sc.catalog, local: true } : null);
+    if (local && !sc.remoteFresh) out.push(local);
+    if (sc.remoteFresh && sc.catalog && H.remoteBase) out.push({ url: H.remoteBase + sc.catalog, local: false });
     var cb = companionBase();
     if (cb) out.push({ url: cb + '/api/scholars/catalog?id=' + encodeURIComponent(sc.id), local: false });
-    if (sc.catalog && H.remoteBase) out.push({ url: H.remoteBase + sc.catalog, local: false });
+    if (!sc.remoteFresh && sc.catalog && H.remoteBase) out.push({ url: H.remoteBase + sc.catalog, local: false });
+    if (local && sc.remoteFresh) out.push(local);
     return out;
   }
   function fetchCatalogNetwork(sc) {
@@ -643,9 +739,9 @@
       return fetchText(srcs[i].url).then(function (txt) {
         JSON.parse(txt); // must be valid JSON before it is trusted or cached
         return verify(txt, sc.sha256).then(function (res) {
-          if (res !== 'bad') return { text: txt, verified: res === 'ok' };
+          if (res !== 'bad') return { text: txt, verified: res === 'ok', stale: !!(srcs[i].local && sc.remoteFresh && res !== 'ok') };
           // A packaged file with a stale index hash is still the app's own content; remote content must match.
-          if (srcs[i].local && !soft) soft = { text: txt, verified: false };
+          if (srcs[i].local && !soft) soft = { text: txt, verified: false, stale: !!sc.remoteFresh };
           return next(i + 1);
         });
       }).catch(function () { return next(i + 1); });
@@ -671,7 +767,8 @@
               if (ok) { st.offline = true; if (H.view !== 'hub' && H.sid === sid) refreshHero(); }
             });
           };
-          if (sc.sha256) save(sc.sha256); else sha256Hex(res.text).then(save);
+          // A stale packaged copy is cached without the new hash, so the next open tries the network again.
+          if (res.stale) save('-'); else if (sc.sha256) save(sc.sha256); else sha256Hex(res.text).then(save);
         }
         return st;
       }, function (err) {
@@ -719,9 +816,16 @@
     return l.toUpperCase();
   }
   function initials(s) {
-    var n = scName(s).replace(/^(الشيخ|الإمام|العلامة|د\.|الدكتور|Sheikh|Shaykh|Imam|Dr\.?)\s+/i, '').trim();
-    var parts = n.split(/\s+/).filter(function (w) { return w && !/^(ibn|bin|bint|al|el|abu|ابن|بن|بنت|[—–-])$/i.test(w); }).slice(0, 2);
-    var letters = parts.map(function (w) { return w.charAt(0); });
+    // Drop a «— Centre» suffix and honorifics, then the definite article of each word: «عثمان الخميس» → «ع خ».
+    var n = scName(s).split(/\s+[—–-]\s+/)[0]
+      .replace(/^((الشيخ|الإمام|العلامة|المفتي|د\.|الدكتور|Sheikh|Shaykh|Imam|Mufti|Dr\.?)\s+)+/i, '')
+      .replace(/\s+(رحمه الله|حفظه الله)$/, '').trim();
+    var parts = n.split(/\s+/).filter(function (w) { return w && !/^(ibn|bin|bint|al|el|abu|ابن|بن|بنت|أبو|ابو|أبي|[—–-])$/i.test(w); }).slice(0, 2);
+    var letters = parts.map(function (w) {
+      w = w.replace(/^(al|el)-/i, '');
+      if (/^ال[ء-ي]{2,}/.test(w)) w = w.slice(2);
+      return w.charAt(0).toUpperCase();
+    });
     // Arabic letters would join into a ligature without a space; Latin initials read better tight ("TH").
     return letters.join(/[\u0600-\u06FF]/.test(letters.join('')) ? ' ' : '');
   }
@@ -754,6 +858,48 @@
     return c.ar ? String(c.ar) : (cid || T('sl.catOther', null, 'متفرقات'));
   }
   function accentStyle(s) { return s.accent ? ' style="--sl-accent:' + esc(s.accent) + '"' : ''; }
+  /** Portrait medallion: official photo (cover) or calligraphic emblem on ivory parchment; initials beneath as fallback. */
+  function medalHtml(s, cls) {
+    var img = s.portrait ? ' has-img ' + (s.portraitStyle === 'emblem' ? 'is-emblem' : 'is-photo') : '';
+    return '<span class="sl-medal' + img + (cls ? ' ' + cls : '') + '" aria-hidden="true"><span class="sl-medal-ini">' + esc(initials(s)) + '</span>' +
+      (s.portrait ? '<img alt="" decoding="async" width="160" height="160" src="' + esc(s.portrait) + '">' : '') + '</span>';
+  }
+  /** Soft blurred ambient layer behind a card (portrait for photos, the accent glow for emblems). */
+  function ambHtml(s) {
+    var bg = s.portrait && s.portraitStyle !== 'emblem' ? ' style="background-image:url(\'' + esc(s.portrait) + '\')"' : '';
+    return '<span class="sl-amb' + (bg ? '' : ' is-glow') + '" aria-hidden="true"' + bg + '></span><span class="sl-amb-veil" aria-hidden="true"></span>';
+  }
+  var TOPIC_FB = {
+    books: ['الكتب والمتون', 'Books & texts'], youth: ['الشباب', 'Youth'], family: ['الأسرة', 'Family'],
+    dawah: ['الدعوة', "Da'wah"]
+  };
+  function topicLabel(t) {
+    var id = String(t || '');
+    if (has('sl.topic.' + id)) return T('sl.topic.' + id);
+    if (has('heweny.cat.' + id)) return T('heweny.cat.' + id);
+    var fb = TOPIC_FB[id];
+    return fb ? (lang() === 'ar' ? fb[0] : fb[1]) : '';
+  }
+  function topicChips(s, max) {
+    var out = [];
+    for (var i = 0; i < s.topics.length && out.length < max; i++) {
+      var l = typeof s.topics[i] === 'object' ? pick(s.topics[i]) : topicLabel(s.topics[i]);
+      if (l && out.indexOf(l) < 0) out.push(l);
+    }
+    return out.map(function (l) { return '<span class="sl-topic">' + esc(l) + '</span>'; }).join('');
+  }
+  function liveBadge(s) {
+    return s.radio ? '<span class="sl-live">' + esc(T('sl.liveRadio', null, 'إذاعة مباشرة')) + '</span>' : '';
+  }
+  /** Large 16:9 thumbnail (hqdefault) with an offline fallback to the library artwork. */
+  function bigThumb(id) {
+    var b = window.TvBridge;
+    if (isTv() && b && b.companionBaseUrl && companionBase()) return b.companionBaseUrl + '/api/youtube/thumb/' + id;
+    return 'https://i.ytimg.com/vi/' + id + '/hqdefault.jpg';
+  }
+  function thumbImg(id, w, h) {
+    return '<img alt="" decoding="async" loading="lazy" width="' + w + '" height="' + h + '" src="' + esc(bigThumb(id)) + '" data-fb="' + FALLBACK_ART + '">';
+  }
 
   /* catalog helpers (per scholar) */
   function epFold(ep) { if (ep.f === undefined) ep.f = fold(ep.t); return ep.f; }
@@ -816,7 +962,11 @@
       img.addEventListener('error', function () {
         var src = img.getAttribute('src') || '';
         var m = src.match(/\/api\/youtube\/thumb\/([A-Za-z0-9_-]+)/);
-        if (m) { img.src = 'https://i.ytimg.com/vi/' + m[1] + '/mqdefault.jpg'; return; }
+        if (m) { img.src = 'https://i.ytimg.com/vi/' + m[1] + '/hqdefault.jpg'; return; }
+        var fb = img.getAttribute('data-fb');
+        if (fb && src !== fb) { img.removeAttribute('data-fb'); img.classList.add('is-fb'); img.src = fb; return; }
+        var p = img.parentNode;
+        if (p && p.classList && p.classList.contains('sl-medal')) { p.classList.remove('has-img', 'is-photo', 'is-emblem'); p.removeChild(img); return; }
         img.style.visibility = 'hidden';
       });
     });
@@ -981,14 +1131,48 @@
     var pinned = isPinned(s.id);
     var summary = scSummary(s);
     var spec = pick(s.specialty) || pick(s.title);
-    return btn('sl-card' + (pinned ? ' is-pinned' : ''), 'slOpen', s.id, 'sc:' + s.id,
-      '<span class="sl-medal" aria-hidden="true">' + esc(initials(s)) + '</span>' +
+    var chips = topicChips(s, 3);
+    return btn('sl-card' + (pinned ? ' is-pinned' : '') + (s.radio ? ' has-live' : ''), 'slOpen', s.id, 'sc:' + s.id,
+      ambHtml(s) +
       (pinned ? '<span class="sl-star" title="' + esc(T('sl.pinned', null, 'مثبّت')) + '">' + icon('star') + '</span>' : '') +
+      liveBadge(s) +
+      medalHtml(s) +
       '<span class="sl-card-body"><b class="sl-card-name"><bdi>' + esc(scName(s)) + '</bdi></b>' +
         (spec ? '<small class="sl-card-spec"><bdi>' + esc(spec) + '</bdi></small>' : '') +
+        (chips ? '<span class="sl-topics">' + chips + '</span>' : '') +
         '<span class="sl-card-meta"><span class="sl-lbadge">' + esc(langLabel(s.lang)) + '</span>' +
-          (summary ? '<span class="sl-card-sum">' + esc(summary) + '</span>' : '') + '</span></span>',
+          (summary ? '<span class="sl-card-sum">' + esc(summary) + '</span>' : '') +
+          (s.radio ? liveBadge(s).replace('class="sl-live"', 'class="sl-live is-inline"') : '') + '</span></span>',
       accentStyle(s));
+  }
+  /** Curated flagship series of the visible scholars (language pill + hidden respected), interleaved per scholar. */
+  function featuredItems() {
+    var list = orderedScholars(visibleScholars()), rounds = [], out = [];
+    list.forEach(function (s) { s.featured.forEach(function (f, i) { (rounds[i] = rounds[i] || []).push({ s: s, f: f }); }); });
+    rounds.forEach(function (r) { out = out.concat(r); });
+    var n = out.length;
+    if (n > 4 && n % 4 && n % 3) n = Math.floor(n / 4) * 4;
+    return out.slice(0, Math.min(n, FEATURED_MAX));
+  }
+  function featuredHtml() {
+    var items = featuredItems();
+    if (!items.length) return '';
+    var cols = items.length % 4 === 0 || items.length < 4 ? 4 : (items.length % 3 === 0 ? 3 : 4);
+    return '<section class="sl-feats" aria-label="' + esc(T('sl.featured', null, 'سلاسل مختارة للبداية')) + '">' +
+      '<div class="sl-sec-row"><h3 class="sl-sec">' + esc(T('sl.featured', null, 'سلاسل مختارة للبداية')) + '</h3>' +
+        '<small class="sl-sec-sub">' + esc(T('sl.featuredSub', null, 'ابدأ بأشهر سلاسل المشايخ ثم تابع من حيث توقفت')) + '</small></div>' +
+      '<div class="sl-feat-row is-c' + cols + '">' + items.map(function (x) {
+        var s = x.s, f = x.f, vid = f.thumbVid;
+        return btn('sl-feat', 'slFeat', s.id + '|' + f.id + '|' + vid, 'feat:' + s.id + ':' + f.id,
+          '<span class="sl-feat-cover">' + (vid ? thumbImg(vid, 480, 270) : '<img alt="" decoding="async" src="' + FALLBACK_ART + '">') +
+            '<span class="sl-feat-scrim"></span>' +
+            '<span class="sl-feat-play">' + icon('play') + '</span>' +
+            (f.n ? '<span class="sl-feat-n">' + esc(T('heweny.episodes', { n: N(f.n) }, '{n} حلقة')) + '</span>' : '') +
+          '</span>' +
+          '<span class="sl-feat-body"><span class="sl-feat-by">' + medalHtml(s, 'is-xs') + '<bdi>' + esc(scName(s)) + '</bdi></span>' +
+            '<b class="sl-feat-t"><bdi>' + esc(pick(f.t)) + '</bdi></b></span>',
+          accentStyle(s));
+      }).join('') + '</div></section>';
   }
   function gridHtml() {
     var vis = visibleScholars();
@@ -1005,13 +1189,14 @@
     var n = list.length;
     var cls = n <= 8 ? ' is-row is-n' + n : ' is-many';
     return '<h3 class="sl-sec">' + esc(T('sl.pick', null, 'اختر الشيخ لتصفّح مكتبته الكاملة')) + '</h3>' +
-      '<div class="sl-grid' + cls + '">' + list.map(scholarCard).join('') + '</div>';
+      '<div class="sl-grid' + cls + '">' + list.map(scholarCard).join('') + '</div>' + featuredHtml();
   }
   function renderHub(focusKey) {
     var r = root();
     if (!r) return;
     H.view = 'hub';
     H.rendered = true;
+    r.classList.toggle('is-tv', isTv());
     r.innerHTML = '<div class="sl-scroll" id="sl-scroll" data-scroll><div class="sl-hub">' + hubToolsHtml() +
       '<div id="sl-rail-wrap">' + railHtml() + '</div><div id="sl-results"></div></div></div>';
     renderResults();
@@ -1183,7 +1368,7 @@
       var hidden = isHidden(s.id), pinned = isPinned(s.id);
       var spec = pick(s.specialty) || pick(s.title);
       return '<div class="sl-cm-row' + (hidden ? ' is-hidden' : '') + '"' + accentStyle(s) + '>' +
-        '<span class="sl-medal is-sm" aria-hidden="true">' + esc(initials(s)) + '</span>' +
+        medalHtml(s, 'is-sm') +
         '<span class="sl-cm-text"><b><bdi>' + esc(scName(s)) + '</bdi></b><small><span class="sl-lbadge">' + esc(langLabel(s.lang)) + '</span>' +
           (hidden ? ' <span class="sl-tag">' + esc(T('sl.hidden', null, 'مخفي')) + '</span>' : '') +
           (spec ? ' <bdi>' + esc(spec) + '</bdi>' : '') + '</small></span>' +
@@ -1198,6 +1383,7 @@
         cmBtn('sl-cm-reset', 'slResetPrefs', null, 'reset', icon('refresh') + '<span>' + esc(T('sl.reset', null, 'استعادة الافتراضي')) + '</span>', false) +
         '<button type="button" class="set-btn is-on sl-cm-done" data-focusable data-zone="slcm" data-action="closeModal" data-hk="done">' + esc(T('sl.done', null, 'تم')) + '</button>' +
       '</div>';
+    bindImages(body);
     var a = v53();
     if (a && typeof a.invalidateFocus === 'function') a.invalidateFocus();
     if (focusKey) {
@@ -1211,12 +1397,13 @@
     renderModal();
     a.openModal(m);
   }
-  function prefsChanged(focusKey) {
+  function prefsChanged(focusKey, fromStudio) {
     savePrefs(true);
     if (CM.el && CM.el.classList.contains('is-open')) renderModal(focusKey);
     H.rendered = false;
-    H.focusCustomize = true;
+    if (!fromStudio) H.focusCustomize = true;
     if (activeHereOrIdle()) ensureView();
+    try { window.dispatchEvent(new CustomEvent('itv:scholars-prefs', { detail: { hidden: H.prefs.hidden.slice(), pinned: H.prefs.pinned.slice() } })); } catch (_) {}
   }
   function activeHereOrIdle() { var a = v54(); return !!(a && a.activeRoom() === 'youtube'); }
 
@@ -1244,6 +1431,10 @@
     ensureCatalog(sid).then(function () {
       if (H.sid !== sid || H.view === 'hub') return;
       var lid = opts.listId || (wantDetail ? H.listId : '');
+      if (lid && !catState(sid).byId[lid] && opts.vid) {
+        var byVid = findList(sid, '', opts.vid);
+        if (byVid) lid = byVid.id;
+      }
       if (lid && catState(sid).byId[lid]) renderDetail(lid, opts.keepFocus ? null : opts.focus);
       else renderGrid(opts.keepFocus ? null : (opts.focus || ''));
       if (opts.keepFocus) afterAsyncRender();
@@ -1287,10 +1478,13 @@
   function heroHtml(sc) {
     var spec = pick(sc.specialty), ttl = pick(sc.title);
     var st = catState(sc.id);
-    var intro = '<div class="sl-intro"' + accentStyle(sc) + '><span class="sl-medal" aria-hidden="true">' + esc(initials(sc)) + '</span>' +
+    var chips = topicChips(sc, 4);
+    var intro = '<div class="sl-intro"' + accentStyle(sc) + '>' + ambHtml(sc) + medalHtml(sc, 'is-hero') +
       '<span class="sl-intro-text"><b><bdi>' + esc(scName(sc)) + '</bdi></b>' +
         (spec || ttl ? '<small><bdi>' + esc(spec || ttl) + '</bdi></small>' : '') +
-        '<span class="sl-intro-meta"><span class="sl-lbadge">' + esc(langLabel(sc.lang)) + '</span>' +
+        (chips ? '<span class="sl-topics">' + chips + '</span>' : '') +
+        '<span class="sl-intro-meta"><span class="sl-lbadge">' + esc(langLabel(sc.lang)) + '</span>' + liveBadge(sc) +
+          (sc.counts.lists ? '<span class="sl-statpill">' + esc(scSummary(sc)) + '</span>' : '') +
           (st.offline ? '<span class="sl-offline" id="sl-offline">' + icon('check') + '<span>' + esc(T('sl.offline', null, 'متاحة دون اتصال')) + '</span></span>' : '') +
         '</span></span></div>';
     var side = '';
@@ -1319,6 +1513,7 @@
     if (!h || !sc || H.view !== 'grid') return;
     var keep = hkOfFocus();
     h.outerHTML = heroHtml(sc);
+    bindImages(document.getElementById('sl-hero'));
     invalidate();
     if (keep === 'radio' || keep === 'books') restoreFocus(keep);
   }
@@ -1388,7 +1583,7 @@
   function cardInner(sid, l) {
     var st = seriesStats(sid, l);
     var first = l.e[0] ? l.e[0].id : l.id;
-    return '<span class="hlib-cover"><img alt="" decoding="async" loading="lazy" width="320" height="180" src="' + esc(thumb(first)) + '">' +
+    return '<span class="hlib-cover">' + thumbImg(first, 480, 270) +
         '<span class="hlib-badge">' + esc(catLabel(sid, l.c)) + '</span>' +
         '<span class="hlib-count-pill">' + esc(l.kind === 'video' ? T('heweny.single', null, 'درس مفرد') : T('heweny.episodes', { n: N(l.e.length) }, '{n} حلقة')) + '</span></span>' +
       '<span class="hlib-card-body"><span class="hlib-card-title"><bdi>' + esc(l.t) + '</bdi></span>' +
@@ -1531,7 +1726,7 @@
       st0.lists.forEach(function (x) { updateCard(sid, x); });
       setTop(scName(H.byId[sid]), libStats(sid));
       var hero = document.getElementById('sl-hero');
-      if (hero) hero.outerHTML = heroHtml(H.byId[sid]);
+      if (hero) { hero.outerHTML = heroHtml(H.byId[sid]); bindImages(document.getElementById('sl-hero')); }
       invalidate();
       if (keep && activeHere()) restoreFocus(keep);
     }
@@ -1631,6 +1826,12 @@
       slOpenSeries: function (arg) {
         var parts = String(arg || '').split('|');
         if (H.byId[parts[0]]) { H.direct = visibleScholars().length === 1; openScholar(parts[0], { listId: parts[1] }); }
+      },
+      slFeat: function (arg) {
+        var p = String(arg || '').split('|');
+        if (!H.byId[p[0]]) return;
+        H.direct = visibleScholars().length === 1;
+        openScholar(p[0], { listId: p[1] || '', vid: VALID_VID.test(p[2] || '') ? p[2] : '' });
       },
       slResume: function (sid) { resume(sid || H.sid); },
       slPlay: function (vid, el) {
@@ -1777,7 +1978,12 @@
       new MutationObserver(onLangChange).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
     }
     // Warm the index while the app is idle so the room opens instantly.
-    var warm = function () { loadIndex().then(function () { if (activeHereOrIdle() && effectiveSub() === 'libraries') { H.rendered = false; ensureView(); afterAsyncRender(); } }); };
+    var warm = function () {
+      loadIndex().then(function () {
+        if (activeHereOrIdle() && effectiveSub() === 'libraries') { H.rendered = false; ensureView(); afterAsyncRender(); }
+        setTimeout(freshnessCheck, 5000);
+      });
+    };
     if (typeof requestIdleCallback === 'function') requestIdleCallback(warm, { timeout: 2500 });
     else setTimeout(warm, 1200);
   }
@@ -1798,6 +2004,34 @@
     openHub: function () { if (H.view !== 'hub' && !H.direct) backToHub(); },
     view: function () { return H.view; },
     scholars: function () { return H.scholars.map(function (s) { return { id: s.id, hidden: isHidden(s.id), pinned: isPinned(s.id) }; }); },
+    /** Rich rows for the Local Content Studio (desktop-modes.js). */
+    list: function () {
+      return H.scholars.map(function (s) {
+        return {
+          id: s.id, name: scName(s), spec: pick(s.specialty) || pick(s.title), lang: s.lang, langLabel: langLabel(s.lang),
+          portrait: s.portrait, portraitStyle: s.portraitStyle, accent: s.accent, initials: initials(s),
+          summary: scSummary(s), radio: !!s.radio, hidden: isHidden(s.id), pinned: isPinned(s.id)
+        };
+      });
+    },
+    setHidden: function (sid, on) {
+      if (!H.byId[sid]) return false;
+      var i = H.prefs.hidden.indexOf(sid);
+      if (on && i < 0) { H.prefs.hidden.push(sid); var p = H.prefs.pinned.indexOf(sid); if (p >= 0) H.prefs.pinned.splice(p, 1); }
+      else if (!on && i >= 0) H.prefs.hidden.splice(i, 1);
+      else return true;
+      prefsChanged('', true);
+      return true;
+    },
+    setPinned: function (sid, on) {
+      if (!H.byId[sid]) return false;
+      var i = H.prefs.pinned.indexOf(sid);
+      if (on && i < 0) { H.prefs.pinned.push(sid); var h = H.prefs.hidden.indexOf(sid); if (h >= 0) H.prefs.hidden.splice(h, 1); }
+      else if (!on && i >= 0) H.prefs.pinned.splice(i, 1);
+      else return true;
+      prefsChanged('', true);
+      return true;
+    },
     progress: function () { return JSON.parse(JSON.stringify(H.progress)); },
     prefs: function () { return JSON.parse(JSON.stringify(H.prefs)); },
     ready: function () { return loadIndex().then(function () { return { scholars: H.scholars.length, synthetic: !!(H.index && H.index.synthetic) }; }); }

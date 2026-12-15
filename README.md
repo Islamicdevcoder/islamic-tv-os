@@ -11,7 +11,7 @@
 [![Try Live Demo](https://img.shields.io/badge/Try%20Live%20Demo-%E2%96%B6-0d4a46?style=for-the-badge)](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=en)
 [![Download for Your Device](https://img.shields.io/badge/Download%20for%20Your%20Device-%E2%86%93-9a6b1f?style=for-the-badge)](https://islamicdevcoder.github.io/islamic-tv-os/get.html)
 
-[![Version v5.5.0](https://img.shields.io/badge/version-v5.5.0-0d4a46?style=flat-square)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
+[![Version v6.0.0](https://img.shields.io/badge/version-v6.0.0-0d4a46?style=flat-square)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
 [![License MIT](https://img.shields.io/badge/license-MIT-9a6b1f?style=flat-square)](LICENSE)
 ![15 Languages](https://img.shields.io/badge/languages-15-465880?style=flat-square)
 ![Zero Telemetry](https://img.shields.io/badge/telemetry-zero-146c42?style=flat-square)
@@ -41,13 +41,12 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 | ![Full-screen reading and book selection](docs/gallery/03-reading-10books.webp)<br>**Choose from 10 books and collections** | ![Prayer board and dhikr counter](docs/gallery/04-masjid-dhikr.webp)<br>**Display prayer times or focus on one dhikr** |
 | ![Theme and language settings](docs/gallery/05-themes-languages.webp)<br>**Choose a theme and language for your home** | ![Android remote controls](docs/gallery/06-android-remote.webp)<br>**Control the TV from your phone** |
 
-## What’s new in v5.5.0
+## What’s new in v6.0.0
 
-- **Multi-scholar libraries and clean YouTube split.** The Scholars tab now separates **Scholar Libraries** from **Latest on YouTube** inside a clean five-tab dock (and Simple Mode keeps Scholar Libraries accessible while hiding raw YouTube feeds).
-- **Curated Arabic & English scholar libraries.** Expanded beyond Sheikh Abu Ishaq Al-Heweny (bundled offline) with verified lazy-loaded libraries for Sheikh Ahmed Al-Sayed, Sheikh Mohammed Khairy (Ayat Center), Sheikh Othman Al-Khamis, Sheikh Ibn Uthaymeen, Ustadh Tim Humble, Sheikh Assim Al-Hakeem, and Mufti Menk — with language filters, cross-scholar search, and global Continue Watching.
-- **Hide, show, and pin scholars.** Families can customize which scholars appear both inside the app and from TV Studio (`/customize`), synced via `/api/scholars/progress`.
-- **Safe single-transponder LG satellite scan.** Add channels from any single Nilesat transponder right from TV Studio without erasing existing channel lists.
-- **Desktop native Wake-on-LAN & quiet browser TV pill.** Wake paired LG TVs natively from Windows, macOS, and Linux, while keeping browser extensions strictly zero-permission (`permissions: []`).
+- **One Android app for everything.** `Islamic-TV-Remote.apk` is now the full Islamic TV OS app for your phone: offline prayer times and Adhan, the 604-page Mushaf, daily readings from 10 books and curated scholar libraries. The LG TV Remote is built in. Switch it on in one tap to find your TV on the home network, wake it with Wake-on-LAN and pair by QR code. It installs over the earlier Android Remote app.
+- **A scholars hub worthy of the library.** Official portraits, a featured curated-series showcase and scholar playlists that refresh automatically every week.
+- **A redesigned Local Content Studio.** Four clear tabs with avatars, search and tactile hide, show and pin switches.
+- **A calmer, richer download page.** The [device picker](https://islamicdevcoder.github.io/islamic-tv-os/get.html) now sits on an architectural backdrop with gentle motion, and still makes zero external requests.
 
 See the full [changelog](CHANGELOG.md).
 
@@ -59,7 +58,7 @@ The easiest way is the **[device picker](https://islamicdevcoder.github.io/islam
 
 | Device | Download | Notes |
 |---|---|---|
-| **Android TV · Google TV · Fire TV** | [`Islamic-TV-AndroidTV.apk`](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk) | No root. D-pad and Leanback launcher. The app updates itself with SHA-256 verification. |
+| **Android TV · Google TV · Fire TV** (v6.0.0) | [`Islamic-TV-AndroidTV.apk`](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk) | For the TV itself. No root. D-pad and Leanback launcher. The app updates itself with SHA-256 verification. |
 | **LG webOS Smart TV — No Root** | [`.ipk` from the latest release](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest) | Install with LG Developer Mode ([webOS Dev Manager](https://github.com/webosbrew/dev-manager-desktop)) or the [webOS Homebrew Channel](https://github.com/webosbrew/webos-homebrew-channel). LG Home stays in place. |
 | **Any Smart TV browser** | [Open the live app](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=en) | Nothing to install. |
 | **LG webOS — Rooted** | [`islamic-tv.zip`](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/islamic-tv.zip) | Full home launcher and companion. See [advanced setup](#advanced-rooted-lg-webos) below. |
@@ -86,8 +85,8 @@ The easiest way is the **[device picker](https://islamicdevcoder.github.io/islam
 
 | Device | Download | Notes |
 |---|---|---|
-| **iPhone & Android app** | [Open the app](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=en) | Choose **Add to Home Screen**. After the first visit, all 10 books and the prayer engine work offline. |
-| **Android Remote & TV Studio v1.4.7** | [`Islamic-TV-Remote.apk`](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk) | Android 8.0+. Pairs by QR code with the companion on a rooted LG TV on the same home network. |
+| **Android app — full app + built-in TV Remote** (v6.0.0) | [`Islamic-TV-Remote.apk`](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk) | Android 8.0+. One app with offline prayer times and Adhan, the 604-page Mushaf, readings from 10 books and curated scholar libraries. The LG TV Remote is optional: switch it on in one tap for home-network discovery, Wake-on-LAN and QR pairing. Installs over the earlier Android Remote app. |
+| **iPhone & iPad** | [Open the app](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=en) | Web app. In Safari, tap **Share**, then **Add to Home Screen**. After the first visit, all 10 books and the prayer engine work offline. |
 
 <details>
 <summary><strong>Verify your downloads (SHA-256)</strong></summary>
@@ -158,9 +157,9 @@ In **Content Hub**, add a scholar’s YouTube channel by URL, handle or ID, hide
 
 The first-run wizard offers **5 themes × 15 languages**. Royal Navy, Madinah Emerald, Makkah Kiswah, Andalus Sand and Damascus Twilight Teal sync across TV and phone. **Simple Mode** offers larger text and less motion for elders. A **four-digit Child Safe PIN** restricts apps, HDMI inputs and TV channels.
 
-### Use your Android phone as the remote
+### One Android app, with the remote built in
 
-The native **v1.4.7** app has Home, Remote, Content Hub, Multi-TV Sync and Settings tabs. Use the D-pad, touchpad, number and color keys, HDMI selector or your phone’s volume buttons. The pairing PIN pops up on the TV, and the app remembers the TV even if its IP address changes. Wake it from standby with **Wake-on-LAN**, sync themes, content and Khatmah progress, and get signed APK updates over the LAN.
+Since **v6.0.0**, the Android app carries the full offline experience on your phone, and the LG TV Remote is one tap away. Turn it on and the app finds your TV on the home network. Use the D-pad, touchpad, number and color keys, HDMI selector or your phone’s volume buttons. The pairing PIN pops up on the TV and is stored encrypted with the Android Keystore. The app remembers the TV even if its IP address changes. Wake it from standby with **Wake-on-LAN**, sync themes, content and Khatmah progress, and get signed APK updates over the LAN.
 
 ### For publishers and packagers
 

@@ -49,42 +49,83 @@
       src: url('assets/fonts/Cairo-arabic.woff2') format('woff2');
       unicode-range: U+0600-06FF, U+0750-077F, U+0870-08FF, U+200C-200E, U+FB50-FDFF, U+FE70-FEFC;
     }
+    /* Surfaces are translucent glass over the architectural backdrop; every text
+       token keeps WCAG AA contrast against the most opaque state of its surface. */
     :root {
       color-scheme: dark;
-      --bg:#061317; --bg-glow:#0d2a30; --surface:#0b1f25; --surface-2:#10292f; --surface-3:#14323a;
-      --line:rgba(223,178,95,.16); --line-strong:rgba(223,178,95,.34);
-      --text:#f5f0e6; --muted:#b9c7c2; --soft:#8fa7a1;
+      --bg:#061317; --surface:rgba(11,31,37,.66); --surface-2:rgba(16,41,47,.72); --surface-3:rgba(24,56,64,.86);
+      --line:rgba(223,178,95,.18); --line-strong:rgba(223,178,95,.38);
+      --rim:rgba(255,228,170,.13); --sheen:rgba(255,222,150,.95);
+      --text:#f5f0e6; --muted:#c0cdc8; --soft:#9fb4ae;
       --link:#ecc883; --gold:#dfb25f; --gold-text:#ecc883;
       --btn:#dfb25f; --btn-hover:#ecc47b; --btn-ink:#071316;
-      --btn2:rgba(245,240,230,.04); --btn2-hover:rgba(245,240,230,.1); --btn2-line:rgba(245,240,230,.28);
+      --btn2:rgba(245,240,230,.06); --btn2-hover:rgba(245,240,230,.12); --btn2-line:rgba(245,240,230,.3);
       --badge:#dfb25f; --badge-ink:#071316;
-      --chip:rgba(223,178,95,.08); --chip-line:rgba(223,178,95,.22);
-      --code:#04100f; --focus:#ffd27a;
-      --shadow:0 24px 60px -28px rgba(0,0,0,.7);
+      --chip:rgba(223,178,95,.1); --chip-line:rgba(223,178,95,.26);
+      --code:rgba(3,12,13,.82); --focus:#ffd27a;
+      --shadow:0 24px 60px -28px rgba(0,0,0,.75);
+      --glow:rgba(223,178,95,.42);
+      --aura-1:rgba(223,178,95,.2); --aura-2:rgba(46,138,130,.2);
+      --backdrop:url('assets/img/get/bg-dark.webp');
+      --veil:
+        radial-gradient(70% 48% at 50% -6%, rgba(6,19,23,.4), transparent 72%),
+        radial-gradient(130% 95% at 50% 35%, transparent 38%, rgba(3,10,12,.78) 100%),
+        linear-gradient(180deg, rgba(6,19,23,.5) 0%, rgba(6,19,23,.3) 34%, rgba(6,19,23,.66) 72%, rgba(6,19,23,.92) 100%);
+      --lattice:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96' viewBox='0 0 96 96'%3E%3Cg fill='none' stroke='%23f3cf86' stroke-width='1.3' stroke-linejoin='round'%3E%3Cpath d='M28 28h40v40H28zM48 20l28 28-28 28-28-28zM48 0v20m0 56v20M0 48h20m56 0h20M0 14 14 0m68 0 14 14m0 68-14 14M14 96 0 82'/%3E%3Ccircle cx='48' cy='48' r='9'/%3E%3C/g%3E%3C/svg%3E");
+      --lattice-opacity:.045;
     }
     :root[data-theme="light"] {
       color-scheme: light;
-      --bg:#f6f1e7; --bg-glow:#efe4cf; --surface:#fffdf8; --surface-2:#f8f2e6; --surface-3:#f1e8d6;
-      --line:#e3d7c0; --line-strong:#cdb98f;
-      --text:#172125; --muted:#475659; --soft:#5d6b6c;
-      --link:#0d4a46; --gold:#9a6b1f; --gold-text:#7a5310;
+      --bg:#f6f1e7; --surface:rgba(255,253,248,.74); --surface-2:rgba(250,244,232,.8); --surface-3:rgba(255,253,248,.95);
+      --line:rgba(154,107,31,.22); --line-strong:#c8b083;
+      --rim:rgba(255,255,255,.85); --sheen:rgba(154,107,31,.85);
+      --text:#172125; --muted:#3c4a47; --soft:#4d5856;
+      --link:#0d4a46; --gold:#9a6b1f; --gold-text:#654307;
       --btn:#0d4a46; --btn-hover:#0a3b38; --btn-ink:#fffdf8;
-      --btn2:#fffdf8; --btn2-hover:#f1e9da; --btn2-line:#b9a983;
+      --btn2:rgba(255,253,248,.82); --btn2-hover:#f4ecdc; --btn2-line:#b9a983;
       --badge:#8a5d14; --badge-ink:#fffdf8;
-      --chip:#fffdf8; --chip-line:#e0d2b5;
-      --code:#f3ecdf; --focus:#0d4a46;
+      --chip:rgba(255,253,248,.8); --chip-line:#dccba8;
+      --code:rgba(243,236,223,.92); --focus:#0d4a46;
       --shadow:0 22px 50px -30px rgba(60,45,20,.45);
+      --glow:rgba(154,107,31,.3);
+      --aura-1:rgba(223,178,95,.24); --aura-2:rgba(13,74,70,.1);
+      --backdrop:url('assets/img/get/bg-light.webp');
+      --veil:
+        radial-gradient(85% 60% at 30% 10%, rgba(255,250,240,.5), transparent 70%),
+        radial-gradient(140% 100% at 50% 40%, transparent 50%, rgba(232,218,190,.3) 100%),
+        linear-gradient(180deg, rgba(248,244,235,.6) 0%, rgba(248,244,235,.5) 40%, rgba(248,244,235,.74) 78%, rgba(246,241,231,.95) 100%);
+      --lattice:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96' viewBox='0 0 96 96'%3E%3Cg fill='none' stroke='%230d4a46' stroke-width='1.3' stroke-linejoin='round'%3E%3Cpath d='M28 28h40v40H28zM48 20l28 28-28 28-28-28zM48 0v20m0 56v20M0 48h20m56 0h20M0 14 14 0m68 0 14 14m0 68-14 14M14 96 0 82'/%3E%3Ccircle cx='48' cy='48' r='9'/%3E%3C/g%3E%3C/svg%3E");
+      --lattice-opacity:.055;
     }
     * { box-sizing:border-box }
     [hidden] { display:none !important }
-    html { -webkit-text-size-adjust:100%; scroll-behavior:smooth }
-    @media (prefers-reduced-motion: reduce) { html { scroll-behavior:auto } * { transition:none !important } }
+    html { -webkit-text-size-adjust:100%; scroll-behavior:smooth; background:var(--bg) }
     body {
-      margin:0; min-height:100vh; color:var(--text);
-      background:radial-gradient(80rem 40rem at 85% -10%, var(--bg-glow), transparent 60%), var(--bg);
+      margin:0; min-height:100vh; color:var(--text); background:var(--bg); isolation:isolate;
       font:1rem/1.6 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
       overflow-x:hidden;
     }
+
+    /* Atmospheric canvas: architectural backdrop, readability veil and an etched
+       eight-point star lattice. Fixed layers stay composited while the page scrolls. */
+    body::before, body::after { content:""; position:fixed; inset:0; z-index:-1; pointer-events:none }
+    body::before { background:var(--veil), var(--backdrop) center top / cover no-repeat, var(--bg) }
+    body::after { background:var(--lattice) center top / 96px 96px repeat; opacity:var(--lattice-opacity);
+      -webkit-mask-image:radial-gradient(120% 85% at 50% 12%, #000 0%, rgba(0,0,0,.55) 45%, transparent 82%);
+      mask-image:radial-gradient(120% 85% at 50% 12%, #000 0%, rgba(0,0,0,.55) 45%, transparent 82%) }
+
+    /* Glass surfaces with a hairline rim highlight. */
+    .glass, .chips li, .trust li, .tablist, .card, .steps li, details.drawer, .ctl {
+      -webkit-backdrop-filter:blur(14px) saturate(1.25); backdrop-filter:blur(14px) saturate(1.25) }
+    .trust li, .tablist, .card, .steps li, details.drawer { box-shadow:inset 0 1px 0 var(--rim), var(--shadow) }
+
+    @keyframes auraFloat {
+      0% { transform:translate3d(0,0,0) scale(1); opacity:.7 }
+      50% { opacity:1 }
+      100% { transform:translate3d(-1.25rem,1rem,0) scale(1.08); opacity:.8 }
+    }
+    @keyframes panelReveal { from { opacity:0; transform:translate3d(0,14px,0) } to { opacity:1; transform:none } }
+    @keyframes riseIn { from { opacity:0; transform:translate3d(0,18px,0) } to { opacity:1; transform:none } }
     :root[lang="ar"] body { font-family:'ITV Cairo',"Segoe UI",Tahoma,"Geeza Pro",Arial,sans-serif; line-height:1.75 }
     h1,h2,h3,p,figure { margin:0 }
     h1,h2,h3 { line-height:1.2; text-wrap:balance }
@@ -121,7 +162,7 @@
     .try-live { border-color:var(--line-strong); color:var(--gold-text) }
 
     /* Hero */
-    .hero { display:grid; grid-template-columns:minmax(0,1.08fr) minmax(0,1fr); gap:clamp(1.5rem,4vw,3.5rem);
+    .hero { position:relative; isolation:isolate; display:grid; grid-template-columns:minmax(0,1.08fr) minmax(0,1fr); gap:clamp(1.5rem,4vw,3.5rem);
       align-items:center; padding-block:clamp(1.5rem,4vw,3.25rem) clamp(1.5rem,3vw,2.5rem) }
     .pill { display:inline-flex; align-items:center; gap:.5rem; padding:.4rem .85rem .4rem .55rem; border-radius:99px;
       background:var(--chip); border:1px solid var(--chip-line); color:var(--gold-text); font-size:.88rem; font-weight:650 }
@@ -141,8 +182,14 @@
       padding:.6rem 1.15rem; border-radius:.85rem; font-weight:700; font-size:.97rem; text-decoration:none;
       border:1px solid transparent; cursor:pointer; text-align:start; transition:background .15s, transform .15s }
     .btn:hover { transform:translateY(-1px) }
-    .btn-primary { background:var(--btn); color:var(--btn-ink); box-shadow:0 10px 30px -14px var(--btn) }
-    .btn-primary:hover { background:var(--btn-hover) }
+    .btn-primary { position:relative; overflow:hidden; isolation:isolate; background:var(--btn); color:var(--btn-ink);
+      box-shadow:inset 0 1px 0 rgba(255,255,255,.32), 0 10px 30px -14px var(--btn) }
+    .btn-primary:hover { background:var(--btn-hover); box-shadow:inset 0 1px 0 rgba(255,255,255,.4), 0 14px 34px -12px var(--glow) }
+    /* Warm sheen that sweeps across primary buttons on hover. */
+    .btn-primary::after { content:""; position:absolute; inset:0; z-index:-1; pointer-events:none;
+      background:linear-gradient(105deg, transparent 30%, rgba(255,248,226,.5) 50%, transparent 70%);
+      transform:translate3d(-130%,0,0); transition:transform .9s cubic-bezier(.2,.7,.2,1) }
+    .btn-primary:hover::after, .btn-primary:focus-visible::after { transform:translate3d(130%,0,0) }
     .btn-secondary { background:var(--btn2); color:var(--text); border-color:var(--btn2-line) }
     .btn-secondary:hover { background:var(--btn2-hover) }
     .cta { min-height:60px; padding:.7rem 1.4rem .7rem 1.15rem; border-radius:1rem }
@@ -163,7 +210,24 @@
     .jewel::after { content:""; position:absolute; inset:clamp(.4rem,1.1vw,.75rem); border-radius:1.15rem; pointer-events:none;
       box-shadow:inset 0 0 0 1px rgba(223,178,95,.12), inset 0 0 40px 10px rgba(6,19,23,.55) }
     .jewel img { width:100%; height:auto; border-radius:1.15rem; background:#0b2026 }
-    .hero .jewel { border-radius:2rem }
+    .hero .jewel { border-radius:2rem; box-shadow:var(--shadow), 0 30px 90px -40px var(--glow), inset 0 1px 0 rgba(255,236,190,.12) }
+
+    /* Slow-breathing sanctuary aura behind the hero showcase. */
+    .hero::before, .hero::after { content:""; position:absolute; z-index:-1; pointer-events:none; border-radius:50%;
+      aspect-ratio:1; will-change:transform, opacity; animation:auraFloat 16s ease-in-out infinite alternate }
+    .hero::before { width:min(34rem,62vw); inset-inline-end:6%; top:4%;
+      background:radial-gradient(closest-side, var(--aura-1), transparent) }
+    .hero::after { width:min(26rem,56vw); inset-inline-start:4%; bottom:2%; animation-duration:21s; animation-delay:-7s;
+      background:radial-gradient(closest-side, var(--aura-2), transparent) }
+
+    /* Gentle staggered entrance. */
+    .hero-copy > *, .hero .jewel { animation:riseIn .8s cubic-bezier(.2,.7,.2,1) backwards }
+    .hero-copy > :nth-child(2) { animation-delay:.06s }
+    .hero-copy > :nth-child(3) { animation-delay:.12s }
+    .hero-copy > :nth-child(4) { animation-delay:.18s }
+    .hero-copy > :nth-child(5) { animation-delay:.24s }
+    .hero-copy > :nth-child(6) { animation-delay:.3s }
+    .hero .jewel { animation-duration:1s; animation-delay:.15s }
 
     /* Trust strip */
     .trust { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:.75rem; margin:0; padding:0; list-style:none }
@@ -200,8 +264,30 @@
     .cards { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1rem }
     .cards > .card:last-child:nth-child(odd) { grid-column:1 / -1 }
     .card { position:relative; display:flex; flex-direction:column; gap:.6rem; padding:1.25rem; border-radius:1.15rem;
-      background:var(--surface); border:1px solid var(--line); scroll-margin-top:1rem }
-    .card.is-recommended { border-color:var(--gold); box-shadow:0 0 0 1px var(--gold), var(--shadow) }
+      background:var(--surface); border:1px solid var(--line); scroll-margin-top:1rem;
+      transition:transform .35s cubic-bezier(.2,.7,.2,1), border-color .35s, box-shadow .35s }
+    .card:hover { transform:translateY(-3px); border-color:var(--line-strong);
+      box-shadow:inset 0 1px 0 var(--rim), 0 30px 60px -30px rgba(0,0,0,.55) }
+    .card.is-recommended { border-color:var(--gold);
+      box-shadow:inset 0 1px 0 var(--rim), 0 0 0 1px var(--gold), 0 24px 60px -30px var(--glow), var(--shadow) }
+    /* Top-edge gold sheen, brightest on the recommended card and on hover. */
+    .card::after { content:""; position:absolute; top:-1px; inset-inline:10%; height:1px; pointer-events:none;
+      background:linear-gradient(90deg, transparent, var(--sheen), transparent); opacity:.35;
+      transform:scaleX(.55); transition:transform .7s cubic-bezier(.2,.7,.2,1), opacity .5s }
+    .card:hover::after, .card.is-recommended::after { opacity:1; transform:none }
+    .panel:not([hidden]) .panel-visual, .panel:not([hidden]) .card { animation:panelReveal .6s cubic-bezier(.2,.7,.2,1) backwards }
+    .panel .card:nth-child(1) { animation-delay:.08s }
+    .panel .card:nth-child(2) { animation-delay:.14s }
+    .panel .card:nth-child(3) { animation-delay:.2s }
+    .panel .card:nth-child(4) { animation-delay:.26s }
+    .feature-list { display:grid; gap:.35rem; margin:.1rem 0 0; padding:0; list-style:none; font-size:.9rem; color:var(--text) }
+    .feature-list li { display:flex; align-items:flex-start; gap:.5rem; line-height:1.45 }
+    .feature-list .icon { width:1rem; height:1rem; margin-top:.15rem; color:var(--gold); stroke-width:2.4 }
+    .howto { display:grid; gap:.3rem; margin:0; padding:0; list-style:none; counter-reset:howto; font-size:.9rem }
+    .howto li { display:flex; align-items:flex-start; gap:.55rem; line-height:1.45; counter-increment:howto }
+    .howto li::before { content:counter(howto); flex:none; width:1.35rem; height:1.35rem; border-radius:50%; display:grid;
+      place-items:center; margin-top:.05rem; font-size:.75rem; font-weight:800; background:var(--chip);
+      border:1px solid var(--chip-line); color:var(--gold-text) }
     .badge { align-self:flex-start; display:inline-flex; align-items:center; gap:.35rem; padding:.22rem .6rem;
       border-radius:99px; background:var(--badge); color:var(--badge-ink); font-size:.76rem; font-weight:750 }
     .badge .icon { width:.85rem; height:.85rem; stroke-width:2.6 }
@@ -255,7 +341,8 @@
     .linklist .icon { width:1rem; height:1rem }
 
     /* Footer */
-    footer { margin-top:clamp(2.5rem,5vw,4rem); border-top:1px solid var(--line) }
+    footer { margin-top:clamp(2.5rem,5vw,4rem); border-top:1px solid var(--line);
+      background:linear-gradient(180deg, transparent, var(--surface)) }
     .foot { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:1rem; padding-block:1.5rem 2rem;
       color:var(--muted); font-size:.88rem }
     .foot nav { display:flex; flex-wrap:wrap; gap:.25rem 1.1rem }
@@ -295,6 +382,18 @@
     }
     @media (max-width: 23rem) {
       .version { display:none }
+    }
+
+    /* Without backdrop blur, surfaces become nearly opaque to keep text crisp. */
+    @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) {
+      :root { --surface:rgba(11,31,37,.93); --surface-2:rgba(16,41,47,.95) }
+      :root[data-theme="light"] { --surface:rgba(255,253,248,.95); --surface-2:rgba(250,244,232,.96) }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior:auto }
+      *, *::before, *::after { animation:none !important; transition:none !important }
+      .btn:hover, .card:hover { transform:none }
+      .btn-primary::after { display:none }
     }
   </style>
 </head>
@@ -342,7 +441,7 @@
         <path d="M22 11a9 9 0 1 0 7 12 8 8 0 0 1-7-12Z" fill="currentColor" stroke="none"/><path d="M26 12v6m-3-3h6"/></svg>
       <span class="wordmark" dir="ltr" lang="en">Islamic TV OS</span>
     </a>
-    <a class="version" id="version" dir="ltr" href="https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest" aria-label="Version 5.5.0 release notes" data-ar-label="ملاحظات الإصدار 5.5.0">v5.5.0</a>
+    <a class="version" id="version" dir="ltr" href="https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest" aria-label="Version 6.0.0 release notes" data-ar-label="ملاحظات الإصدار 6.0.0">v6.0.0</a>
     </div>
     <div class="controls">
       <a class="ctl try-live" data-demo href="./?demo=1">
@@ -372,7 +471,8 @@
           <li><svg class="icon" aria-hidden="true"><use href="#i-book"/></svg><span data-ar="المصحف والتفسير">Mushaf &amp; Tafsir</span></li>
           <li><svg class="icon" aria-hidden="true"><use href="#i-scroll"/></svg><span data-ar="قراءات موثّقة">Authentic Readings</span></li>
           <li><svg class="icon" aria-hidden="true"><use href="#i-radio"/></svg><span data-ar="إذاعات القرآن">Quran Radio</span></li>
-          <li><svg class="icon" aria-hidden="true"><use href="#i-lesson"/></svg><span data-ar="دروس المشايخ">Sheikh Lessons</span></li>
+          <li><svg class="icon" aria-hidden="true"><use href="#i-lesson"/></svg><span data-ar="مكتبات المشايخ · تتجدد أسبوعيًا">Scholar Libraries · Updated Weekly</span></li>
+          <li><svg class="icon" aria-hidden="true"><use href="#i-remote"/></svg><span data-ar="ريموت التلفاز من هاتفك">TV Remote on Your Phone</span></li>
         </ul>
         <div class="actions">
           <a class="btn btn-primary cta" id="install" href="#devices">
@@ -433,7 +533,7 @@
           </figure>
           <div>
             <h3 data-ar="شاشة البيت الكبيرة">The big screen at home</h3>
-            <p data-ar="مواقيت الصلاة والأذان والمصحف والإذاعات على تلفاز العائلة، بأزرار جهاز التحكم المعتاد.">Prayer times, the Adhan, the Mushaf and radio on the family TV — all with your usual remote.</p>
+            <p data-ar="مواقيت الصلاة والأذان والمصحف والإذاعات ومكتبات المشايخ المختارة على تلفاز العائلة، بأزرار جهاز التحكم المعتاد.">Prayer times, the Adhan, the Mushaf, radio and curated scholar libraries on the family TV — all with your usual remote.</p>
           </div>
         </div>
         <div class="cards">
@@ -463,7 +563,7 @@
             <span class="badge" hidden><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span class="badge-text">Recommended for you</span></span>
             <div class="card-head"><span class="card-icon" aria-hidden="true"><svg class="icon"><use href="#i-crown"/></svg></span>
               <div><h3 data-ar="تلفاز LG — مع روت">LG webOS — Rooted</h3><p class="meta" data-ar="واجهة رئيسية كاملة + الخدمة المرافقة · للمستخدمين المتقدمين">Full home launcher + companion · For advanced users</p></div></div>
-            <p data-ar="اجعل الواجهة الإسلامية الشاشة الرئيسية لتلفازك: أذان فوق أي مدخل، واستماع والشاشة مطفأة، وإدارة القنوات الفضائية، والتحكم من الهاتف.">Make Islamic TV OS your TV’s full home screen: the Adhan over any input, listening with the panel off, satellite channel management and phone control.</p>
+            <p data-ar="اجعل الواجهة الإسلامية الشاشة الرئيسية لتلفازك: أذان فوق أي مدخل، واستماع والشاشة مطفأة، وإدارة القنوات الفضائية مع مسح آمن لتردد واحد لا يمسّ قنواتك الحالية، والتحكم من الهاتف.">Make Islamic TV OS your TV’s full home screen: the Adhan over any input, listening with the panel off, satellite channel management with a safe single-transponder scan that keeps your current channels, and phone control.</p>
             <div class="links">
               <a class="btn btn-secondary" id="webos-root" href="https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/islamic-tv.zip">
                 <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg><span data-ar="الواجهة والخدمة المرافقة">Launcher + companion</span><bdi class="ext">.zip</bdi></a>
@@ -600,32 +700,45 @@
         <div class="panel-visual">
           <figure class="jewel">
             <img src="assets/img/get/card-phone.webp" width="960" height="540" loading="lazy" decoding="async"
-              alt="Two phones: the Islamic TV OS app and the Android TV remote" data-ar-alt="هاتفان: تطبيق الواجهة الإسلامية وتطبيق التحكم في التلفاز">
+              alt="Two phones showing the Islamic TV OS app and its built-in TV remote" data-ar-alt="هاتفان يعرضان تطبيق الواجهة الإسلامية وريموت التلفاز المدمج فيه">
           </figure>
           <div>
-            <h3 data-ar="في جيبك">In your pocket</h3>
-            <p data-ar="التطبيق نفسه على هاتفك بعد إضافته إلى الشاشة الرئيسية، وريموت أندرويد للتحكم في تلفاز LG.">The same app on your phone’s home screen, plus an Android remote for your LG TV.</p>
+            <h3 data-ar="تطبيق واحد في جيبك">One app in your pocket</h3>
+            <p data-ar="كل ما على التلفاز صار على هاتفك: المواقيت والمصحف والقراءات ومكتبات المشايخ — ومعه ريموت لتلفاز LG تفعّله بلمسة عند الحاجة.">Everything from the TV is now on your phone — prayer times, the Mushaf, readings and scholar libraries — with a remote for your LG TV you switch on in one tap.</p>
           </div>
         </div>
         <div class="cards">
-          <article class="card" id="card-pwa">
+          <article class="card" id="card-android">
             <span class="badge" hidden><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span class="badge-text">Recommended for you</span></span>
             <div class="card-head"><span class="card-icon" aria-hidden="true"><svg class="icon"><use href="#i-phone"/></svg></span>
-              <div><h3 data-ar="تطبيق iPhone وأندرويد">iPhone &amp; Android app</h3><p class="meta" data-ar="تطبيق ويب قابل للتثبيت · يعمل دون إنترنت">Installable web app · Works offline</p></div></div>
-            <p data-ar="افتح التطبيق ثم اختر «إضافة إلى الشاشة الرئيسية» (في Safari من زر المشاركة، وفي Chrome من القائمة). بعد الزيارة الأولى يعمل دون إنترنت.">Open the app, then choose Add to Home Screen (Safari: Share button · Chrome: menu). After the first visit it works without internet.</p>
+              <div><h3 data-ar="تطبيق أندرويد الكامل + ريموت التلفاز">Android App — Full App + Built-In TV Remote</h3><p class="meta"><bdi dir="ltr">v6.0.0 · Android 8+</bdi></p></div></div>
+            <p data-ar="تطبيق واحد يجمع كل شيء ويعمل دون إنترنت:">One app with everything, working offline:</p>
+            <ul class="feature-list">
+              <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span data-ar="مواقيت الصلاة والأذان دون إنترنت">Offline prayer times &amp; Adhan</span></li>
+              <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span data-ar="مصحف المدينة كاملًا في 604 صفحات مع التفسير">The full 604-page Mushaf with tafsir</span></li>
+              <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span data-ar="قراءات يومية من 10 كتب ومجموعات">Daily readings from 10 books &amp; collections</span></li>
+              <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span data-ar="مكتبات مشايخ مختارة تتجدد أسبوعيًا">Curated scholar libraries, refreshed weekly</span></li>
+              <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span data-ar="ريموت اختياري لتلفاز LG بلمسة: اكتشاف تلقائي في الشبكة المنزلية، وإيقاظ التلفاز من الاستعداد عبر الشبكة، واقتران برمز QR">Optional 1-tap LG TV Remote: home-network auto-discovery, Wake-on-LAN &amp; QR pairing</span></li>
+            </ul>
+            <div class="links">
+              <a class="btn btn-primary" id="android-app" href="https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk">
+                <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg><span data-ar="تنزيل تطبيق أندرويد">Download Android app</span><bdi class="ext">.apk</bdi></a>
+            </div>
+            <p class="note" data-ar="لديك تطبيق «ريموت أندرويد» القديم؟ هذا التحديث يُثبَّت فوقه مباشرة — لا حاجة لحذفه.">Already have the old Android Remote app? This update installs right over it — no need to uninstall.</p>
+          </article>
+          <article class="card" id="card-pwa">
+            <span class="badge" hidden><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span class="badge-text">Recommended for you</span></span>
+            <div class="card-head"><span class="card-icon" aria-hidden="true"><svg class="icon"><use href="#i-apple"/></svg></span>
+              <div><h3 data-ar="تطبيق iPhone و iPad">iPhone &amp; iPad</h3><p class="meta" data-ar="تطبيق ويب · يعمل دون إنترنت">Web app · Works offline</p></div></div>
+            <p data-ar="ثبّته من Safari في ثلاث خطوات:">Install it from Safari in three steps:</p>
+            <ol class="howto">
+              <li><span data-ar="افتح التطبيق في Safari.">Open the app in Safari.</span></li>
+              <li><span data-ar="اضغط زر المشاركة ثم «إضافة إلى الشاشة الرئيسية».">Tap Share, then Add to Home Screen.</span></li>
+              <li><span data-ar="بعد الزيارة الأولى يعمل دون إنترنت.">After the first visit it works offline.</span></li>
+            </ol>
             <div class="links">
               <a class="btn btn-primary" id="pwa" data-demo href="./?demo=1">
-                <svg class="icon" aria-hidden="true"><use href="#i-play"/></svg><span data-ar="افتح التطبيق">Open the app</span></a>
-            </div>
-          </article>
-          <article class="card" id="card-remote">
-            <span class="badge" hidden><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span class="badge-text">Recommended for you</span></span>
-            <div class="card-head"><span class="card-icon" aria-hidden="true"><svg class="icon"><use href="#i-remote"/></svg></span>
-              <div><h3 data-ar="ريموت أندرويد واستوديو التلفاز">Android Remote &amp; TV Studio</h3><p class="meta" dir="ltr">Android 8+ · v1.4.7</p></div></div>
-            <p data-ar="حوّل هاتفك إلى جهاز تحكم لتلفاز LG: الأسهم والصوت والإيقاظ من الاستعداد والمحتوى والسمات. يقترن برمز QR مع الخدمة المرافقة على تلفاز LG مروّت.">Turn your phone into a remote for your LG TV: arrows, volume, wake from standby, content and themes. Pairs by QR code with the companion on a rooted LG TV.</p>
-            <div class="links">
-              <a class="btn btn-secondary" id="remote" href="https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk">
-                <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg><span data-ar="تنزيل الريموت">Download remote</span><bdi class="ext">.apk</bdi></a>
+                <svg class="icon" aria-hidden="true"><use href="#i-play"/></svg><span data-ar="افتح التطبيق">Open App</span></a>
             </div>
           </article>
         </div>
@@ -775,9 +888,9 @@
       ios: { tab: 'phone', card: 'card-pwa', link: 'pwa',
         pill: ['Recommended for your iPhone or iPad', 'مناسب لجهازك: iPhone أو iPad'],
         label: ['Open the app', 'افتح التطبيق'], sub: ['Then Share → Add to Home Screen', 'ثم «مشاركة» ← «إضافة إلى الشاشة الرئيسية»'] },
-      android: { tab: 'phone', card: 'card-pwa', link: 'pwa',
+      android: { tab: 'phone', card: 'card-android', link: 'android-app', download: true,
         pill: ['Recommended for your Android phone', 'مناسب لجهازك: هاتف أندرويد'],
-        label: ['Open the app', 'افتح التطبيق'], sub: ['Then menu → Install app', 'ثم القائمة ← «تثبيت التطبيق»'] },
+        label: ['Download the Android app', 'حمّل تطبيق أندرويد'], sub: ['Full app + built-in TV remote · Android 8+', 'التطبيق الكامل + ريموت التلفاز · أندرويد 8+'] },
       other: { tab: 'tv', card: '', link: '',
         pill: ['Works on every screen at home', 'يعمل على كل شاشات البيت'],
         label: ['Choose your device', 'اختر جهازك'], sub: ['TV, computer, browser or phone', 'تلفاز أو كمبيوتر أو متصفح أو هاتف'] },
@@ -819,8 +932,9 @@
       selectTab(tabs[(next + tabs.length) % tabs.length], true);
     });
     function openHash() {
-      const id = decodeURIComponent(location.hash.slice(1));
+      let id = decodeURIComponent(location.hash.slice(1));
       if (!id) return false;
+      if (id === 'card-remote') id = 'card-android'; // The remote is now part of the Android app.
       const tab = byId('tab-' + id);
       const card = !tab && /^card-/.test(id) && byId(id);
       const panel = card && card.closest('[role="tabpanel"]');

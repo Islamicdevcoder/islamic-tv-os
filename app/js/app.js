@@ -1362,7 +1362,8 @@
   /* Top bar fit: when the pills + location/weather no longer fit their column (Ramadan Tarawih pill, Kahf/Eid pills,
      the demo "All platforms" pill, long translations), step through progressively tighter layouts so nothing
      spills over the centred Gregorian date or the weather. */
-  const TB_FIT_LEVELS = 4;
+  const TB_FIT_LEVELS = 5;
+  const TB_FIT_BREATH = 10; // keep the city / weather clear of the centred date, never flush against it
   let tbFitTimer = 0;
   function scheduleTopbarFit() {
     if (tbFitTimer) return;
@@ -1388,7 +1389,7 @@
     for (let i = 1; i <= TB_FIT_LEVELS; i++) tb.classList.remove('tb-fit-' + i);
     if (stage.classList.contains('is-mobile-portrait') || getComputedStyle(side).display !== 'flex') return;
     for (let lvl = 1; lvl <= TB_FIT_LEVELS; lvl++) {
-      if (topbarNeed(side) <= side.clientWidth + 1) return;
+      if (topbarNeed(side) <= side.clientWidth - TB_FIT_BREATH) return;
       tb.classList.add('tb-fit-' + lvl);
     }
   }
@@ -6051,6 +6052,13 @@
       if (!side || typeof MutationObserver !== 'function') return;
       const mo = new MutationObserver(scheduleTopbarFit);
       mo.observe(side, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['hidden'] });
+      // The centred Gregorian date is filled in after boot and changes the side columns' width: refit then too.
+      const greg = $('#greg-date');
+      if (greg) mo.observe(greg, { subtree: true, childList: true, characterData: true });
+      if (typeof ResizeObserver === 'function') {
+        let lastSideW = 0;
+        new ResizeObserver(() => { const w = side.clientWidth; if (w !== lastSideW) { lastSideW = w; scheduleTopbarFit(); } }).observe(side);
+      }
       if (pills) scheduleTopbarFit();
       new MutationObserver(scheduleTopbarFit).observe(document.documentElement, { attributes: true, attributeFilter: ['lang', 'dir'] });
       if (document.fonts && document.fonts.ready) document.fonts.ready.then(scheduleTopbarFit).catch(() => {});
@@ -6311,9 +6319,9 @@
     toast: (msg) => toast(msg),
     getState: () => ({ theme: S.theme, lang: S.lang, cityId: S.cityId }),
     getBaseData: () => ({
-      sheikhs: BASE_DATA.sheikhs.map((s) => ({ id: s.id, name: s.name, specialty: s.specialty || '' })),
-      radios: BASE_DATA.radios.map((r) => ({ id: r.id, name: r.name, subtitle: r.subtitle || '' })),
-      channels: BASE_DATA.channels.map((c) => ({ id: c.id, name: c.name, subtitle: c.subtitle || '' }))
+      sheikhs: BASE_DATA.sheikhs.map((s) => ({ id: s.id, name: s.name, specialty: s.specialty || '', img: s.avatar || '', accent: s.accentColor || '' })),
+      radios: BASE_DATA.radios.map((r) => ({ id: r.id, name: r.name, subtitle: r.subtitle || '', img: r.art || '' })),
+      channels: BASE_DATA.channels.map((c) => ({ id: c.id, name: c.name, subtitle: c.subtitle || '', img: c.art || '' }))
     }),
     applyLocalCustom: (customObj) => {
       lastCustomSig = null;

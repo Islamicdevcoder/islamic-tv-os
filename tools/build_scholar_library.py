@@ -193,6 +193,25 @@ def inspect(recipe, raw):
                 f"{sid}: playlists differ from recipe")
     require(used == set(topics), f"{sid}: unused category")
     meta = {k: recipe[k] for k in ("id", "lang", "name", "title", "specialty", "accent", "bundled")}
+    if recipe.get("portrait"):
+        p_rel = recipe["portrait"]
+        require((TOOLS.parent / "app" / p_rel).is_file(), f"{sid}: missing portrait {p_rel}")
+        meta["portrait"] = p_rel
+        meta["portraitStyle"] = recipe.get("portraitStyle", "photo")
+    featured, seen_cats = [], set()
+    for row in lists:
+        if len(featured) >= 2:
+            break
+        if row["c"] not in seen_cats and row["n"] >= 4 and row["e"]:
+            seen_cats.add(row["c"])
+            featured.append({"id": row["id"], "t": row["t"], "c": row["c"], "n": row["n"], "thumbVid": row["e"][0]["id"]})
+    if len(featured) < 2:
+        for row in lists:
+            if len(featured) >= 2:
+                break
+            if row["e"] and not any(f["id"] == row["id"] for f in featured):
+                featured.append({"id": row["id"], "t": row["t"], "c": row["c"], "n": row["n"], "thumbVid": row["e"][0]["id"]})
+    meta["featured"] = featured
     meta.update(langs=[lang], topics=topics, counts={"lists": len(lists), "episodes": total},
                 catalog=sid + ".json", sha256=hashlib.sha256(raw).hexdigest())
     if sid == "huwayni":
@@ -206,6 +225,7 @@ def main():
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--all", action="store_true", help="Refresh all recipes")
     mode.add_argument("--scholar", metavar="ID", help="Refresh one recipe and its index entry")
+    mode.add_argument("--reindex", action="store_true", help="Rebuild index.json from local catalogs only")
     mode.add_argument("--check", action="store_true", help="Check local files only")
     args = parser.parse_args()
     recipes = read_recipes()
@@ -231,7 +251,7 @@ def main():
     else:
         raw = pack(manifest)
     require(len(raw) < 20000, "index.json exceeds size budget")
-    if updates:
+    if updates or args.reindex:
         # Validate the complete set before replacing any existing catalog.
         OUT.mkdir(parents=True, exist_ok=True)
         for path, data in updates.items():

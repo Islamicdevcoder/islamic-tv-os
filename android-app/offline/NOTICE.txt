@@ -1,0 +1,17 @@
+The Uthmani text in uthmani.txt is a verbatim copy from the Tanzil Project
+https://tanzil.net/download/ (version 1.1, CC BY 3.0). Full terms are included
+at the end of that file. The zero-based first verse of each Madinah page in
+pages.json was derived from Tanzil's metadata (CC BY, © 2008–2009 Tanzil.info)
+https://tanzil.net/res/text/metadata/quran-data.xml
+
+The five Adhan tracks use the same IslamCan sources as the standalone app.
+They were transcoded to mono Ogg Opus for offline playback.
+https://www.islamcan.com/audio/adhan/azan1.mp3   makkah
+https://www.islamcan.com/audio/adhan/azan2.mp3   madinah
+https://www.islamcan.com/audio/adhan/azan3.mp3   egypt
+https://www.islamcan.com/audio/adhan/azan15.mp3  aqsa
+https://www.islamcan.com/audio/adhan/azan20.mp3  fajr
+
+The QR reader uses jsQR 1.4.0 (Apache License 2.0).
+https://github.com/cozmo/jsQR
+The license is included in jsQR-LICENSE.txt.

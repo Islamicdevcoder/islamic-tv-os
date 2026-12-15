@@ -16,5 +16,7 @@
   },
   "accent": "#dfb25f",
   "bundled": true,
-  "source": "heweny-library.json"
+  "source": "heweny-library.json",
+  "portrait": "assets/img/scholars/huwayni.webp",
+  "portraitStyle": "photo"
 }

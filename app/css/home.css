@@ -83,7 +83,21 @@
   align-items: center;
   justify-content: center;
   gap: 14px;
+  min-width: 0;
+  padding: 0 14px;
 }
+.tb-center > .tb-greg { flex: none; }
+/* The left column packs to its far edge; on overflow (safe alignment) it spills outward, never over the date. */
+.tb-left { justify-content: flex-end; justify-content: safe flex-end; }
+.tb-left > .tb-loc,
+.tb-left > .tb-weather,
+.tb-left > .tb-pills { flex: none; }
+.tb-loc #loc-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* Fifth (tightest) fit level, after .tb-fit-1…4 in v53-features.css */
+.topbar.tb-fit-5 .tb-side.tb-left { gap: 8px; }
+.topbar.tb-fit-5 .tb-pills { gap: 6px; padding-inline-start: 10px; }
+.topbar.tb-fit-5 .tb-pills .pill-btn { width: 44px; height: 44px; font-size: 20px; }
+.topbar.tb-fit-5 .tb-pills .platforms-pill { display: none; }
 .tb-center::before,
 .tb-center::after {
   content: '';

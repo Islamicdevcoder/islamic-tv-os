@@ -1,0 +1,75 @@
+name: Refresh scholar playlists
+
+"on":
+  schedule:
+    - cron: '0 3 * * 0'
+  workflow_dispatch:
+    inputs:
+      scholar:
+        description: Scholar ID (leave blank for all scholars)
+        type: string
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency:
+  group: refresh-scholars
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    outputs:
+      changed: ${{ steps.publish.outputs.changed }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install yt-dlp
+      - name: Refresh selected playlists
+        env:
+          SCHOLAR: ${{ inputs.scholar }}
+        run: |
+          if [[ -n "$SCHOLAR" ]]; then
+            python tools/build_scholar_library.py --scholar "$SCHOLAR"
+          else
+            python tools/build_scholar_library.py --all
+          fi
+      - name: Validate all catalogs and index hashes
+        run: python tools/build_scholar_library.py --check
+      - name: Publish changed catalogs to main
+        id: publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git add -- app/assets/library/scholars/*.json
+          if git diff --cached --quiet -- app/assets/library/scholars/; then
+            echo "Catalogs are current."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "chore(scholars): refresh verified scholar playlists"
+          gh auth setup-git
+          git push origin HEAD:main
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+  deploy-pages:
+    needs: refresh
+    if: needs.refresh.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      # Pushes using GITHUB_TOKEN do not trigger push workflows.
+      - name: Deploy the updated catalogs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref main

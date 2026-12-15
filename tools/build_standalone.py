@@ -22,7 +22,7 @@ import shutil
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 APP_DIR = os.path.join(ROOT, "app")
 OUT_DIR = os.path.join(ROOT, "dist", "standalone")
-VERSION = "5.5.0"
+VERSION = "6.0.0"
 TITLE = f"Islamic TV OS v{VERSION}"
 DESCRIPTION = (
     "15 Global Languages · 263 Global Cities · 10-Book 851-Entry Library · "
@@ -48,6 +48,13 @@ def optional_scholars(directory, names):
         entries = data if isinstance(data, list) else data.get("scholars", [])
         keep.update(entry["id"] + ".json" for entry in entries if entry.get("bundled") is True)
     return {name for name in names if name.endswith(".json") and name not in keep}
+
+
+def offline_exclusions(directory, names):
+    """Keep scholar portraits but omit download-page art and on-demand catalogs."""
+    if Path(directory).parts[-2:] == ("assets", "img"):
+        return {"get"}
+    return optional_scholars(directory, names)
 
 
 def resolve_download(match):
