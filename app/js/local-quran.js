@@ -528,6 +528,12 @@
 
   function play(key) {
     if (!AE || typeof AE.playLocal !== 'function') return false;
+    var st = typeof AE.getState === 'function' ? AE.getState() : null;
+    if (st && st.active && st.mode === 'local' && String(st.localKey || '') === String(key)) {
+      if (typeof AE.stop === 'function') AE.stop();
+      if (API && typeof API.toast === 'function') API.toast(lang() === 'ar' ? 'تم إيقاف الصوت' : 'Audio stopped');
+      return true;
+    }
     var ok = AE.playLocal(PROVIDER, key);
     if (ok && API) API.toast(s('playing', { title: titleOf(trackOf(key)) }));
     return ok;

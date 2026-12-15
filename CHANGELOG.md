@@ -4,6 +4,16 @@ All notable changes to **Islamic TV OS** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [6.0.1] - 2026-12-15
+
+### Added
+- **App-Wide In-Place Audio Play/Stop Toggles & Global Mini Now-Playing Bar:** Every radio card, Scholar Library radio button, Full-Surah recitation button, Local Quran track, and Night Dim quick radio now toggles directly between Play and Stop (`■ إيقاف` / `■ Stop`) right where you started it — plus a floating global Now-Playing Stop/Pause bar (`#global-np`) appears above the dock in every room outside Home.
+- **16:9 YouTube Episode Thumbnails Inside Playlists:** Every episode row inside Scholar Libraries now displays its crisp 16:9 YouTube video thumbnail with episode number badge, hover play ring, and offline fallback artwork, along with accurate "Back to series" navigation labels.
+- **Complete Official YouTube Playlists Auto-Discovery (`tools/build_scholar_library.py`):** Expanded the 7 live scholar libraries from 183 to **1,067 full official playlists (29,129 verified episodes)** across Ahmed Al-Sayed, Mohammed Khairy (Ayat Center), Othman Al-Khamis, Ibn Uthaymeen, Tim Humble, Assim Al-Hakeem, and Mufti Menk — with automatic weekly discovery of both new episodes and brand-new playlists.
+
+### Fixed
+- **Full 5-Theme Surface Parity (`app/css/desktop-modes.css`, `theme.css`, `v53-features.css`):** Replaced hardcoded navy-blue backgrounds on Local Content Studio, LG TV Pairing, the floating dock, and Ramadan Iftar cards with live theme surface tokens so Madinah Emerald, Makkah Kiswah, Andalus Sand, Damascus Teal, and Royal Navy all match seamlessly.
+
 ## [6.0.0] - 2026-12-15
 
 ### Added

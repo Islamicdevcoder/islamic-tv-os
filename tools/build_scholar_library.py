@@ -1,16 +1,18 @@
-"""Build curated scholar catalogs from public YouTube metadata (no API key).
+"""Build scholar catalogs from public YouTube metadata (no API key).
 
 Install yt-dlp for --all or --scholar ID. --check uses only the standard
-library and never goes online. Recipes pin playlist and publisher IDs. Order
-follows the recipe and then the publisher, unless the recipe reverses
-or sorts a series by its lesson numbers. For a series inside a shared
-playlist, "include" pins the lessons in playback order.
-Only refreshes read live data, so a new lesson can change the output.
+library and never goes online. Each refresh appends eligible playlists
+from the official channel after the pinned series. Episodes follow publisher
+order unless a recipe reverses or sorts a series by lesson number. For a
+series inside a shared playlist, "include" pins the lessons in playback order.
 """
 import argparse
+import gzip
 import hashlib
 import json
 import re
+import time
+import unicodedata
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -32,11 +34,60 @@ CATEGORIES = {
     "family": ("الأسرة والتربية", "Marriage & Family"),
 }
 VIDEO = re.compile(r"[A-Za-z0-9_-]{11}")
-PLAYLIST = re.compile(r"PL[A-Za-z0-9_-]{10,32}")
+# YouTube also issues 11-character suffixes, e.g. PLbTaPRF6tsYY.
+PLAYLIST = re.compile(r"PL[A-Za-z0-9_-]{11,36}")
+CHANNEL_URL = re.compile(r"https://www\.youtube\.com/channel/(UC[A-Za-z0-9_-]{22})/playlists")
+MAX_BYTES = 2_000_000
+PROMO = re.compile(r"\b(?:shorts|promos?|trailers?)\b|برومو|تشويقة فقط")
+CONTACT = re.compile(r"\b\d{9,}\b|[\w.-]+@[\w.-]+\.\w+|wa\.me/", re.I)
 UNAVAILABLE = re.compile(
     r"\[?(?:(?:private|deleted|unavailable) video|video (?:unavailable|removed)"
     r"|فيديو (?:خاص|محذوف|غير متاح)|تم حذف الفيديو)\]?", re.I
 )
+# Specific subjects take priority over generic terms such as "book".
+TOPICS = {
+    "hadith": (
+        r"حديث|احاديث|البخاري|صحيح مسلم|الصحيحين|السنن|النووي|الاربعين|البيقونية|بلوغ المرام|رياض الصالحين"
+        r"|hadeeth|hadith|bukhari|nawawi|bul(?:oo|u)gh|sahih|sunnah"),
+    "quran": (
+        r"قران|تفسير|تدبر|سورة|ايات|تلاوة|تجويد|المصحف|رحاب اية|جزء عم"
+        r"|qur.?an|tafsi+r|tafseer|surah|tajweed|juz|verses"),
+    "scholars": (
+        r"سير العلماء|سير الاعلام|سير اعلام|السلف|التابعين|scholars|early generations|salaf"),
+    "seerah": (
+        r"السيرة|سيرة |الصحابة|الصحابيات|الانبياء|الرسل|الرسول|النبي|الخلفاء الراشد"
+        r"|seerah|sirah|prophet|companions?|sahab|messenger|life of muhammad"),
+    "belief": (
+        r"عقيد|عقدي|ايمان|توحيد|الشرك|الصفات|اسماء الله|الحسني|الواسطية|الطحاوية|ثلاثة الاصول"
+        r"|الاصول الثلاثة|القيامة|الاخرة|aq[ei]+d|belief|faith|tawh|shirk|names of allah|hereafter"),
+    "family": (
+        r"اسرة|اسري|زواج|زوج|تربية|الوالدين|الطلاق|family|marriage|married|parent|relationship|divorce"),
+    "youth": r"اطفال|الشباب|الصغار|ناشئة|الجيل|الفتية|kids|children|youth|\bteens?\b",
+    "fiqh": (
+        r"فقه|احكام|فتاو|فتوي|عبادات|صلاة|الصلاه|الطهارة|الوضوء|الصوم|الصيام|الحج|العمرة|الزكاة"
+        r"|المعاملات|الصائم|زاد المستقنع|دليل الطالب|مختصر المقنع|منهج السالكين"
+        r"|fiqh|worship|prayer|salah|zakah|fasting|hajj|umrah|fatwa|halal|haram"),
+    "heart": (
+        r"تزكية|قلوب|القلب|الاخلاق|التوبة|الصبر|اداب|اذكار|الدعاء|السالكين"
+        r"|heart|manners|character|spiritual|repentance|tazki|patience|supplication"),
+    "books": r"كتاب|كتب|طالب العلم|طلب العلم|العلمية|منظومة|متن |العلوم|book|knowledge|student",
+}
+
+
+def normalize(title):
+    text = unicodedata.normalize("NFKD", title.casefold()).replace("ـ", "").replace("ى", "ي")
+    return "".join(ch for ch in text if not unicodedata.combining(ch))
+
+
+def noise(title, *, playlist=False):
+    text = normalize(title)
+    # إعلان also occurs in ordinary lesson titles (e.g. announcing a prayer).
+    return CONTACT.search(text) or PROMO.search(text) or (playlist and "اعلان" in text)
+
+
+def category(title):
+    text = normalize(title)
+    return next((key for key, pattern in TOPICS.items() if re.search(pattern, text)), "lectures")
 
 
 def require(condition, message):
@@ -66,6 +117,8 @@ def read_recipes():
         if sid == "huwayni":
             require(r["source"] == "heweny-library.json", "Wrong legacy catalog")
         else:
+            match = CHANNEL_URL.fullmatch(r["channelPlaylistsUrl"])
+            require(match and match[1] in r["channels"].values(), f"{sid}: invalid discovery URL")
             seen = set()
             for item in r["playlists"]:
                 pid = item["id"]
@@ -89,23 +142,63 @@ def migrate(recipe):
     return doc
 
 
-def fetch(recipe, item):
+def extract(recipe, url):
+    # Python equivalent of yt-dlp --flat-playlist -J. Never download media.
     from yt_dlp import YoutubeDL
+    from yt_dlp.utils import DownloadError
 
-    pid = item["id"]
-    owner = recipe["channels"][item["source"]]
     options = {
         "extract_flat": True, "quiet": True, "cachedir": False, "no_warnings": True,
         "socket_timeout": 25, "extractor_retries": 3,
         "extractor_args": {"youtube": {"lang": [recipe["lang"]]}},
     }
-    with YoutubeDL(options) as ydl:
-        data = ydl.extract_info("https://www.youtube.com/playlist?list=" + pid, download=False)
-    require(data["id"] == pid and data.get("channel_id") == owner, f"{pid}: publisher or ID changed")
+    for attempt in range(3):
+        try:
+            with YoutubeDL(options) as ydl:
+                return ydl.extract_info(url, download=False)
+        except DownloadError as exc:
+            if attempt == 2:
+                raise ValueError(f"Could not refresh {url}: {exc}") from exc
+            time.sleep(2 ** (attempt + 1))
+
+
+def discover(recipe):
+    url = recipe["channelPlaylistsUrl"]
+    owner = CHANNEL_URL.fullmatch(url)[1]
+    source = next(k for k, v in recipe["channels"].items() if v == owner)
+    data = extract(recipe, url)
+    require(data["id"] == owner and data.get("channel_id") == owner and data["entries"],
+            f"{recipe['id']}: wrong or empty channel")
+    seen = {item["id"] for item in recipe["playlists"]}
+    extra = []
+    for entry in data["entries"]:
+        if not entry or not valid_title(entry.get("title")):
+            continue
+        pid = entry.get("id") or ""
+        title = " ".join(entry["title"].split())
+        if pid in seen or not PLAYLIST.fullmatch(pid) or noise(title, playlist=True):
+            continue
+        seen.add(pid)
+        extra.append({"id": pid, "source": source, "t": title, "c": category(title)})
+    print(f"{recipe['id']}: {len(data['entries'])} on channel, {len(extra)} candidates", flush=True)
+    return extra
+
+
+def fetch(recipe, item, pinned):
+    pid = item["id"]
+    owner = recipe["channels"][item["source"]]
+    data = extract(recipe, "https://www.youtube.com/playlist?list=" + pid)
+    require(data["id"] == pid, f"{pid}: playlist ID changed")
+    if not pinned and (not data["entries"] or data.get("channel_id") != owner):
+        return None  # Channels also display saved playlists owned by others.
+    require(data.get("channel_id") == owner, f"{pid}: publisher changed")
     episodes = []
+    clips = 0
     seen = set()
     for entry in data["entries"]:
         if not entry or not valid_title(entry.get("title")):
+            continue
+        if not pinned and noise(entry["title"]):
             continue
         if entry.get("availability") not in (None, "public", "unlisted"):
             continue
@@ -114,10 +207,16 @@ def fetch(recipe, item):
         vid = entry["id"]
         require(VIDEO.fullmatch(vid), f"{pid}: invalid video ID")
         # Co-published videos sometimes have no individual channel ID.
-        require(entry.get("channel_id") in (None, owner), f"{pid}: unexpected uploader for {vid}")
+        if entry.get("channel_id") not in (None, owner):
+            require(not pinned, f"{pid}: unexpected uploader for {vid}")
+            continue
         if vid not in seen:
             seen.add(vid)
+            if 0 < (entry.get("duration") or 0) < 600:
+                clips += 1
             episodes.append({"id": vid, "t": " ".join(entry["title"].split())})
+    if not pinned and len(episodes) < 2:
+        return None
     require(episodes, f"{pid}: no public episodes")
     if "include" in item:
         by_id = {e["id"]: e for e in episodes}
@@ -135,27 +234,113 @@ def fetch(recipe, item):
             return int(match[1])
 
         episodes.sort(key=lesson_number)
-    return {"id": pid, "t": item["t"], "c": item["c"], "n": len(episodes), "o": 1, "e": episodes}
+    row = {"id": pid, "t": item["t"], "c": item["c"], "n": len(episodes), "o": 1, "e": episodes}
+    if not pinned:
+        row["clips"] = clips * 2 > len(episodes)
+    return row
 
 
-def categories(recipe):
-    keys = dict.fromkeys(item["c"] for item in recipe["playlists"])
+def categories(recipe, lists):
+    keys = dict.fromkeys(item["c"] for item in lists)
     language = 0 if recipe["lang"] == "ar" else 1
     return [{"id": key, "t": CATEGORIES[key][language]} for key in keys]
+
+
+def recent(entries, limit):
+    # Flat metadata lacks reliable publication dates. Numbered series often
+    # run oldest first. Keep their last lessons in the original playback order.
+    if len(entries) <= limit:
+        return entries
+    first, last = (re.match(r"\D{0,4}(\d+)", e["t"]) for e in (entries[0], entries[-1]))
+    if first and last and int(first[1]) < int(last[1]):
+        return entries[-limit:]
+    return entries[:limit]
+
+
+def fit_catalog(doc, extra):
+    # Keep every eligible playlist, and keep full lectures in preference to
+    # collections of short clips. Never shorten pinned series.
+    clips = {row["id"] for row in extra if row.pop("clips")}
+    originals = {row["id"]: row["e"] for row in extra}
+    for row in extra:
+        if row["n"] >= 3000:
+            row["e"] = recent(row["e"], 300)
+            row["n"] = len(row["e"])
+
+    def fits():
+        raw = pack(doc)
+        return len(raw) < 1_500_000 and len(gzip.compress(raw, compresslevel=6, mtime=0)) < 300_000
+
+    if fits():
+        return
+
+    # Find the largest common allowance that fits. Preserve at least two
+    # episodes per series. Fall back to limiting full series only if needed.
+    for rows in ([row for row in extra if row["id"] in clips], extra):
+        if not rows:
+            continue
+        upper = max(row["n"] for row in rows)
+        lower = 2
+
+        def apply_limit(limit):
+            for row in rows:
+                entries = originals[row["id"]]
+                row["e"] = recent(entries, min(limit, 300) if len(entries) >= 3000 else limit)
+                row["n"] = len(row["e"])
+
+        while lower < upper:
+            mid = (lower + upper + 1) // 2
+            apply_limit(mid)
+            if fits():
+                lower = mid
+            else:
+                upper = mid - 1
+        apply_limit(lower)
+        if fits():
+            break
+    trimmed = sum(row["n"] < len(originals[row["id"]]) for row in extra)
+    print(f"{doc['scholar']}: limited {trimmed} large series to fit catalog budget", flush=True)
+
+
+def assemble(recipe, pinned, extra):
+    # Give overlapping videos to the pinned lessons, then to specific series
+    # before large compilations. Keep channel order for display and playback.
+    used = {e["id"] for row in pinned for e in row["e"]}
+    for row in sorted(extra, key=lambda row: row["n"]):
+        entries = [e for e in row["e"] if e["id"] not in used]
+        if len(entries) < 2:
+            row["n"] = 0
+            continue
+        row["e"], row["n"] = entries, len(entries)
+        used.update(e["id"] for e in entries)
+    extra = [row for row in extra if row["n"]]
+    lists = pinned + extra
+    lang = recipe["lang"]
+    doc = {"v": 1, "scholar": recipe["id"], "lang": lang, "t": recipe["title"][lang],
+           "cats": categories(recipe, lists), "lists": lists}
+    fit_catalog(doc, extra)
+    return doc
 
 
 def build(recipe):
     if recipe["id"] == "huwayni":
         return migrate(recipe)
-    lang = recipe["lang"]
-    with ThreadPoolExecutor(max_workers=3) as pool:
-        lists = list(pool.map(lambda item: fetch(recipe, item), recipe["playlists"]))
-    return {"v": 1, "scholar": recipe["id"], "lang": lang, "t": recipe["title"][lang],
-            "cats": categories(recipe), "lists": lists}
+    items = recipe["playlists"]
+    candidates = discover(recipe)
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        pinned = list(pool.map(lambda item: fetch(recipe, item, True), items))
+        extra = []
+        for i, row in enumerate(pool.map(lambda item: fetch(recipe, item, False), candidates), 1):
+            if row:
+                extra.append(row)
+            if i % 50 == 0:
+                print(f"{recipe['id']}: fetched {i}/{len(candidates)} candidates", flush=True)
+    return assemble(recipe, pinned, extra)
 
 
 def inspect(recipe, raw):
     sid, lang = recipe["id"], recipe["lang"]
+    require(len(raw) < MAX_BYTES, f"{sid}: {len(raw)} bytes exceeds catalog budget")
     doc = json.loads(raw)
     require((doc["v"], doc["scholar"], doc["lang"], doc["t"]) ==
             (1, sid, lang, recipe["title"][lang]), f"{sid}: invalid header")
@@ -177,6 +362,7 @@ def inspect(recipe, raw):
         total += len(entries)
     used = {row["c"] for row in lists}
     if sid == "huwayni":
+        # The exact legacy migration intentionally shares videos across series.
         require(doc == migrate(recipe) and (len(lists), total, len(topics)) == (64, 2524, 9),
                 "Legacy catalog mismatch")
         used.add("books")  # The standalone book shelf has its own category.
@@ -184,20 +370,29 @@ def inspect(recipe, raw):
             require(VIDEO.fullmatch(e["id"]) and valid_title(e["t"]) and e["c"] in topics,
                     "Invalid standalone video")
     else:
-        require(doc["cats"] == categories(recipe), f"{sid}: category mismatch")
+        require(doc["cats"] == categories(recipe, lists), f"{sid}: category mismatch")
+        pinned = len(recipe["playlists"])
+        require(len({e["id"] for row in lists for e in row["e"]}) == total,
+                f"{sid}: repeated video across playlists")
+        for row in lists[pinned:]:
+            require(row["n"] >= 2 and not noise(row["t"], playlist=True) and
+                    row["c"] == category(row["t"]) and not any(noise(e["t"]) for e in row["e"]),
+                    f"{sid}: invalid discovery {row['id']}")
         for row, item in zip(lists, recipe["playlists"]):
             if "include" in item:
                 require([e["id"] for e in row["e"]] == item["include"], f"{sid}: wrong selection")
-        require([{k: row[k] for k in ("id", "c", "t")} for row in lists] ==
+        require([{k: row[k] for k in ("id", "c", "t")} for row in lists[:pinned]] ==
                 [{k: row[k] for k in ("id", "c", "t")} for row in recipe["playlists"]],
                 f"{sid}: playlists differ from recipe")
     require(used == set(topics), f"{sid}: unused category")
     meta = {k: recipe[k] for k in ("id", "lang", "name", "title", "specialty", "accent", "bundled")}
-    if recipe.get("portrait"):
-        p_rel = recipe["portrait"]
-        require((TOOLS.parent / "app" / p_rel).is_file(), f"{sid}: missing portrait {p_rel}")
-        meta["portrait"] = p_rel
-        meta["portraitStyle"] = recipe.get("portraitStyle", "photo")
+    portrait = recipe["portrait"]
+    require(re.fullmatch(r"assets/img/scholars/[a-z0-9-]{2,40}\.(webp|png|jpe?g)", portrait),
+            f"{sid}: invalid portrait path")
+    path = TOOLS.parent / "app" / portrait
+    require(path.is_file() and path.stat().st_size > 0, f"{sid}: missing or empty portrait")
+    meta["portrait"] = portrait
+    meta["portraitStyle"] = recipe.get("portraitStyle", "photo")
     featured, seen_cats = [], set()
     for row in lists:
         if len(featured) >= 2:
@@ -255,7 +450,8 @@ def main():
         # Validate the complete set before replacing any existing catalog.
         OUT.mkdir(parents=True, exist_ok=True)
         for path, data in updates.items():
-            path.write_bytes(data)
+            if not path.exists() or path.read_bytes() != data:
+                path.write_bytes(data)
         index.write_bytes(raw)
     print(f"OK: {len(scholars)} scholars, index.json {len(raw)} bytes")
 

@@ -267,7 +267,7 @@ html[data-theme="andalus-sand"] .modal .qb-latin { color: #6B4913; }   /* 7.2:1 
 
 /* ── 2 · RAMADAN · Iftar dua card (floats over any room; dark island in every theme) ── */
 .iftar-dua {
-  --ifd-bg: linear-gradient(180deg, rgba(16, 42, 64, .98), rgba(7, 18, 34, .98));
+  --ifd-bg: var(--t-card, linear-gradient(180deg, var(--navy-800), var(--navy-950)));
   --ifd-ink: #FFFDF6;                 /* 17:1 on #0A1A2E */
   --ifd-gold: #F7D46B;                /* 11:1 */
   --ifd-dim: #E8DDBA;                 /* 12:1 */

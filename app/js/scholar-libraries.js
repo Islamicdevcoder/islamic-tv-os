@@ -1466,6 +1466,12 @@
     var t = document.getElementById('sl-top-title'), s = document.getElementById('sl-top-sub');
     if (t) t.innerHTML = '<bdi>' + esc(title) + '</bdi>';
     if (s) s.textContent = sub || '';
+    var backBtn = root() && root().querySelector('.hlib-back[data-action="slBack"] span');
+    if (backBtn) {
+      backBtn.textContent = H.view === 'detail'
+        ? T('sl.backSeries', null, lang() === 'ar' ? 'العودة إلى السلاسل' : 'Back to series')
+        : T('sl.back', null, lang() === 'ar' ? 'العودة إلى المشايخ' : 'Back to scholars');
+    }
   }
   function libStats(sid) {
     var st = catState(sid), sc = H.byId[sid] || { counts: {} };
@@ -1494,7 +1500,7 @@
         '<span class="hlib-radio-ic">' + icon('radio') + '<span class="hlib-eq"><i></i><i></i><i></i></span></span>' +
         '<span class="hlib-radio-text"><b>' + esc(pick(sc.radio.name) || (lang() === 'ar' ? sc.radio.ar : sc.radio.en) || sc.radio.ar || T('sl.radio', null, 'البث المباشر')) + '</b>' +
         '<small>' + esc(T('sl.radio', null, 'البث المباشر')) + '</small></span>' +
-        '<span class="hlib-radio-go">' + icon('play') + '<span>' + esc(on ? T('heweny.radioOn', null, 'يُبث الآن') : T('heweny.radioPlay', null, 'استمع الآن')) + '</span></span>');
+        '<span class="hlib-radio-go' + (on ? ' is-stop' : '') + '">' + icon(on ? 'stop' : 'play') + '<span>' + esc(on ? T('stop', null, lang() === 'ar' ? 'إيقاف' : 'Stop') : T('heweny.radioPlay', null, 'استمع الآن')) + '</span></span>');
     }
     if (sc.books) {
       side += btn('hlib-books sl-books', 'slBooks', sc.id, 'books',
@@ -1654,8 +1660,13 @@
     setTop(l.t, scName(H.byId[sid]) + ' · ' + catLabel(sid, l.c) + ' · ' + T('heweny.episodes', { n: N(l.e.length) }, '{n} حلقة'));
     var rows = info.eps.map(function (ep) {
       var w = isWatched(sid, ep.id), idx = epIndex(l, ep.id) + 1, isLast = !!(last && last.vid === ep.id);
+      var th = thumbUrl(ep.id);
       return '<li class="hlib-ep' + (w ? ' is-watched' : '') + (isLast ? ' is-last' : '') + '" data-vid="' + esc(ep.id) + '">' +
-        '<span class="hlib-ep-no">' + esc(N(idx)) + '</span>' +
+        '<button type="button" class="hlib-ep-thumb" data-action="slPlay" data-arg="' + esc(ep.id) + '" data-sid="' + esc(sid) + '" data-list="' + esc(l.id) + '" tabindex="-1" aria-label="' + esc(ep.t) + '">' +
+          '<img src="' + esc(th) + '" alt="" loading="lazy" decoding="async" width="160" height="90">' +
+          '<span class="hlib-ep-no-badge">' + esc(N(idx)) + '</span>' +
+          '<span class="hlib-ep-tplay" aria-hidden="true">' + icon('play') + '</span>' +
+        '</button>' +
         '<span class="hlib-ep-text"><span class="hlib-ep-title"><bdi>' + esc(ep.t) + '</bdi></span>' +
           (isLast ? '<small class="hlib-ep-tag">' + esc(T('heweny.lastOpened', null, 'آخر ما فتحته')) + '</small>' : '') + '</span>' +
         btn('hlib-ep-play', 'slPlay', ep.id, 'ep:p:' + ep.id, icon('play') + '<span>' + esc(T('heweny.play', null, 'تشغيل')) + '</span>', ' data-sid="' + esc(sid) + '" data-list="' + esc(l.id) + '"') +
@@ -1682,6 +1693,7 @@
       (rows ? '<ol class="hlib-eps">' + rows + '</ol>' : '<p class="hlib-empty">' + esc(T('heweny.noResults', null, 'لا توجد نتائج مطابقة')) + '</p>');
     var sc = document.getElementById('sl-lib-scroll');
     if (sc && !focusKey) sc.scrollTop = 0;
+    bindThumbFallbacks(body);
     applySub();
     invalidate();
     if (focusKey !== null && activeHere()) restoreFocus(focusKey);
@@ -1796,11 +1808,19 @@
   function playRadio(sc) {
     var a = v54(), r = sc && sc.radio;
     if (!a || !r) return;
+    if (radioIsOn(sc) && typeof a.stopAudio === 'function') {
+      a.stopAudio();
+      setTimeout(function () { if (activeHere() && H.view === 'grid' && H.sid === sc.id) refreshHero(); }, 120);
+      return;
+    }
     var nm = pick(r.name) || (lang() === 'ar' ? r.ar : (r.en || r.ar)) || scName(sc);
     var urls = [r.url].concat(Array.isArray(r.urls) ? r.urls : []).filter(function (u, i, arr) { return u && arr.indexOf(u) === i; });
     a.playRadio({ id: r.id || (sc.id + '-radio'), name: nm, subtitle: T('sl.radio', null, 'البث المباشر'), url: r.url, urls: urls });
-    setTimeout(function () { if (activeHere() && H.view === 'grid' && H.sid === sc.id) refreshAll('radio'); }, 700);
+    setTimeout(function () { if (activeHere() && H.view === 'grid' && H.sid === sc.id) refreshHero(); }, 350);
   }
+  window.addEventListener('itv:audio-state', function () {
+    if (activeHere() && H.view === 'grid' && H.sid && H.byId[H.sid] && H.byId[H.sid].radio) refreshHero();
+  });
 
   function registerActions() {
     var a = v53();

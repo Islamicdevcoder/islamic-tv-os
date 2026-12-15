@@ -2483,6 +2483,7 @@
       stage.dataset.room = name;
       $$('.dock-tab').forEach((t) => t.classList.toggle('is-active', t.dataset.arg === name));
       if (ROOM_ENTER[name]) ROOM_ENTER[name]();
+      syncGlobalNowPlaying(audioState());
       reportRemoteNow(false);
       emitV53('room', { room: name });
     }
@@ -2767,6 +2768,43 @@
       setFocus(active ? $('#nd-toggle') : $('#nd-qs-mushaf'));
     }
   }
+  function syncGlobalNowPlaying(st) {
+    const gnp = $('#global-np');
+    if (!gnp) return;
+    const active = !!(st && st.active);
+    const show = active && activeRoom !== 'home' && !(activeRoom === 'mushaf' && st.mode === 'mushaf');
+    const wasHidden = gnp.hidden;
+    gnp.hidden = !show;
+    if (stage) stage.classList.toggle('has-gnp', show);
+    if (show) {
+      const playing = !!st.playing && !st.loading;
+      gnp.classList.toggle('is-playing', playing);
+      const t = $('#gnp-title'), sub = $('#gnp-sub'), icEl = $('#gnp-toggle-ic');
+      if (t) t.textContent = st.title || 'القرآن الكريم';
+      if (sub) sub.textContent = st.loading ? T('loadingTxt') : (st.error || st.subtitle || '');
+      if (icEl) setIcon(icEl, st.playing ? 'pause' : 'play');
+    }
+    if (wasHidden !== gnp.hidden) invalidateFocusCache();
+  }
+  function isRadioActive(r, st) {
+    return !!(st && st.active && st.mode === 'radio' && r && (st.radioId === r.id || st.id === r.id || st.title === r.name));
+  }
+  function isSelectedSurahActive(st) {
+    if (!st || !st.active || st.mode !== 'surah') return false;
+    if (+st.surahNum !== +AU.surah) return false;
+    const rc = reciterById(AU.reciterId);
+    return !rc || !st.subtitle || st.subtitle === rc.name;
+  }
+  function syncSurahPlayBtn(st) {
+    const b = $('#pl-go');
+    if (!b) return;
+    const on = isSelectedSurahActive(st || audioState());
+    b.classList.toggle('is-stop', on);
+    const icEl = b.querySelector('i[data-icon]');
+    const sp = b.querySelector('span');
+    if (icEl) setIcon(icEl, on ? 'stop' : 'play');
+    if (sp) sp.textContent = on ? T('stop', null, S.lang === 'ar' ? 'إيقاف' : 'Stop') : T('playLabel', null, S.lang === 'ar' ? 'تشغيل' : 'Play');
+  }
   let lastNpReportSig = null;
   function renderNowPlaying(st) {
     const active = !!(st && st.active);
@@ -2803,6 +2841,9 @@
     renderNightDimPanel(st);
     updateSleepUi();
     markCurrentRadio(st);
+    syncSurahPlayBtn(st);
+    syncGlobalNowPlaying(st);
+    try { window.dispatchEvent(new CustomEvent('itv:audio-state', { detail: st || {} })); } catch (_) {}
   }
   function npToggle() { transport('toggle'); }
   function npStop() { transport('stop'); }
@@ -3568,11 +3609,15 @@
     invalidateFocusCache();
   }
   function markCurrentRadio(st) {
+    const stopLbl = S.lang === 'ar' ? '■ إيقاف' : '■ Stop';
+    const liveLbl = T('liveBadge', null, S.lang === 'ar' ? 'مباشر' : 'Live');
     $$('#radio-grid .radio-card').forEach((card) => {
       const r = DATA.radios[+card.dataset.arg];
-      const cur = !!(st && st.active && st.mode === 'radio' && r && (st.title === r.name || st.radioId === r.id || st.id === r.id));
+      const cur = isRadioActive(r, st);
       card.classList.toggle('is-current', cur);
       card.classList.toggle('is-playing', cur && !!st.playing);
+      const badge = card.querySelector('.rc-live');
+      if (badge) badge.textContent = cur ? stopLbl : liveLbl;
     });
   }
   let plQuickBuilt = false;
@@ -3591,8 +3636,14 @@
         btns[i].classList.toggle('is-on', +btns[i].dataset.arg === AU.surah);
       }
     }
+    syncSurahPlayBtn(audioState());
   }
   function playSurah() {
+    if (isSelectedSurahActive(audioState())) {
+      transport('stop');
+      toast(S.lang === 'ar' ? 'تم إيقاف التلاوة' : 'Playback stopped');
+      return;
+    }
     const rc = reciterById(AU.reciterId);
     if (!rc) { toast(T('tstPickReciter')); return; }
     ae('playSurah', rc, AU.surah);
@@ -4193,8 +4244,13 @@
     if (arg === 'cairo' || arg === 'makkah') {
       const r = DATA.radios.find((x) => x.id === arg);
       if (r) {
-        ae('playRadio', r);
-        toast(T('tstRadio', { name: r.name }));
+        if (isRadioActive(r, audioState())) {
+          transport('stop');
+          toast(S.lang === 'ar' ? 'تم إيقاف الإذاعة' : 'Radio stopped');
+        } else {
+          ae('playRadio', r);
+          toast(T('tstRadio', { name: r.name }));
+        }
       }
       return;
     }
@@ -5361,7 +5417,17 @@
         renderAdhkar();
       }
     },
-    playRadio: (i) => { const r = DATA.radios[+i]; if (r) { ae('playRadio', r); toast(T('tstRadio', { name: r.name })); } },
+    playRadio: (i) => {
+      const r = DATA.radios[+i];
+      if (!r) return;
+      if (isRadioActive(r, audioState())) {
+        transport('stop');
+        toast(S.lang === 'ar' ? 'تم إيقاف الإذاعة' : 'Radio stopped');
+        return;
+      }
+      ae('playRadio', r);
+      toast(T('tstRadio', { name: r.name }));
+    },
     audioPickReciter: () => openPicker({
       title: T('chooseReciter'), sub: T('pickReciterSub'), cols: 3, items: reciterItems(AU.reciterId),
       onPick: (it) => { AU.reciterId = it.value; S.audioReciter = it.value; saveSettings(); renderPlayer(); }
@@ -6410,8 +6476,17 @@
       playRadio: (r) => {
         if (!r) return;
         const known = DATA.radios.find((x) => x.id === r.id) || r;
+        if (isRadioActive(known, audioState())) {
+          transport('stop');
+          toast(S.lang === 'ar' ? 'تم إيقاف الإذاعة' : 'Radio stopped');
+          return;
+        }
         ae('playRadio', known);
         toast(T('tstRadio', { name: known.name }));
+      },
+      stopAudio: () => {
+        transport('stop');
+        toast(S.lang === 'ar' ? 'تم إيقاف الصوت' : 'Audio stopped');
       },
       audioState: () => audioState()
     }

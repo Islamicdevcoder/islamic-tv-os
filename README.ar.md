@@ -11,7 +11,7 @@
 [![جرّب مباشرة](https://img.shields.io/badge/%D8%AC%D8%B1%D9%91%D8%A8%20%D9%85%D8%A8%D8%A7%D8%B4%D8%B1%D8%A9-%E2%96%B6-0d4a46?style=for-the-badge)](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=ar)
 [![نزّل لجهازك](https://img.shields.io/badge/%D9%86%D8%B2%D9%91%D9%84%20%D9%84%D8%AC%D9%87%D8%A7%D8%B2%D9%83-%E2%86%93-9a6b1f?style=for-the-badge)](https://islamicdevcoder.github.io/islamic-tv-os/get.html?lang=ar)
 
-[![Version v6.0.0](https://img.shields.io/badge/version-v6.0.0-0d4a46?style=flat-square)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
+[![Version v6.0.1](https://img.shields.io/badge/version-v6.0.1-0d4a46?style=flat-square)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
 [![License MIT](https://img.shields.io/badge/license-MIT-9a6b1f?style=flat-square)](LICENSE)
 ![15 Languages](https://img.shields.io/badge/languages-15-465880?style=flat-square)
 ![Zero Telemetry](https://img.shields.io/badge/telemetry-zero-146c42?style=flat-square)

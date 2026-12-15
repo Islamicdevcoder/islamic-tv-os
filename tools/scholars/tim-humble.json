@@ -16,7 +16,9 @@
   },
   "accent": "#387889",
   "bundled": false,
+  "channelPlaylistsUrl": "https://www.youtube.com/channel/UCTsey7p1BAigPbHMof1-f-g/playlists",
   "channels": {
+    "tim-humble": "UCTsey7p1BAigPbHMof1-f-g",
     "amau": "UCmTqZ28TaM7V_g7uJVuBAMw",
     "newcastle-central-mosque": "UCo5b9nI_hLRjJCP2weKE4SQ",
     "kalemah": "UCCs8F45glsrbYZK5OAxE-Ow",

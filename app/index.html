@@ -363,7 +363,7 @@
           <div class="pl-picks">
             <button class="pl-pick" data-focusable data-zone="player" data-action="audioPickReciter"><small data-i18n="reciterLabel">القارئ</small><b id="pl-reciter">—</b><i data-icon="chev-d"></i></button>
             <button class="pl-pick" data-focusable data-zone="player" data-action="audioPickSurah"><small data-i18n="surahLabel">السورة</small><b id="pl-surah">—</b><i data-icon="chev-d"></i></button>
-            <button class="pl-go" data-focusable data-zone="player" data-action="audioPlaySurah"><i data-icon="play"></i><span data-i18n="playLabel">تشغيل</span></button>
+            <button class="pl-go" id="pl-go" data-focusable data-zone="player" data-action="audioPlaySurah"><i data-icon="play"></i><span data-i18n="playLabel">تشغيل</span></button>
           </div>
           <div class="pl-quick" id="pl-quick"></div>
         </div>
@@ -442,6 +442,19 @@
       <div class="sat-grid" id="sat-grid"></div>
     </div>
   </section>
+
+  <!-- ═══════════════════════════════ GLOBAL MINI NOW-PLAYING BAR ═══════════════════════════════ -->
+  <div class="global-np" id="global-np" role="region" aria-label="المشغّل الصوتي" hidden>
+    <span class="gnp-eq" aria-hidden="true"><i></i><i></i><i></i></span>
+    <span class="gnp-info">
+      <b id="gnp-title">—</b>
+      <small id="gnp-sub"></small>
+    </span>
+    <div class="gnp-btns">
+      <button class="gnp-btn" id="gnp-toggle" data-focusable data-zone="gnp" data-action="npToggle" aria-label="إيقاف مؤقت / استئناف"><i data-icon="pause" id="gnp-toggle-ic"></i></button>
+      <button class="gnp-btn is-stop" id="gnp-stop" data-focusable data-zone="gnp" data-action="npStop"><i data-icon="stop"></i><span data-i18n="stop">إيقاف</span></button>
+    </div>
+  </div>
 
   <!-- ═══════════════════════════════ FLOATING DOCK ═══════════════════════════════ -->
   <nav class="dock" id="dock">

@@ -303,6 +303,82 @@ i[data-icon] svg .f { fill: currentColor; stroke: none; }
 }
 .sec-title:first-child { margin-top: 4px; }
 
+/* ── Global mini now-playing stop bar (visible outside Home) ───────── */
+.global-np {
+  position: absolute;
+  bottom: 110px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 42;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  max-width: 760px;
+  padding: 8px 14px 8px 18px;
+  border-radius: 999px;
+  background: var(--t-card, linear-gradient(180deg, var(--glass-hi), var(--glass)));
+  border: 1.5px solid var(--gold-line-strong);
+  box-shadow: 0 18px 42px -14px rgba(0, 0, 0, .72);
+  color: var(--alabaster);
+}
+.global-np[hidden],
+#stage.nd-open .global-np { display: none !important; }
+.gnp-eq { display: inline-flex; align-items: flex-end; gap: 3px; height: 18px; flex: none; }
+.gnp-eq i { display: block; width: 3px; height: 6px; border-radius: 2px; background: var(--gold-hi); }
+.global-np.is-playing .gnp-eq i { animation: gnpEq 1s ease-in-out infinite alternate; }
+.global-np.is-playing .gnp-eq i:nth-child(2) { animation-delay: .22s; }
+.global-np.is-playing .gnp-eq i:nth-child(3) { animation-delay: .44s; }
+@keyframes gnpEq { from { height: 5px; } to { height: 18px; } }
+.gnp-info { display: flex; flex-direction: column; min-width: 0; max-width: 420px; }
+.gnp-info b { font-size: 17px; font-weight: 700; color: var(--alabaster); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gnp-info small { font-size: 13px; color: var(--alabaster-70); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gnp-btns { display: inline-flex; align-items: center; gap: 8px; flex: none; }
+.gnp-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 38px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--gold-line-strong);
+  background: var(--v3-well, var(--glass-soft));
+  color: var(--alabaster);
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.gnp-btn.is-stop {
+  background: linear-gradient(180deg, #B83A3A 0%, #8A2424 100%);
+  border-color: rgba(255, 196, 196, .4);
+  color: #FFFDF8;
+}
+.gnp-btn.is-focused { background: var(--gold-grad); color: var(--navy-900); border-color: transparent; box-shadow: var(--halo); }
+.pl-go.is-stop {
+  background: linear-gradient(180deg, #B83A3A 0%, #8A2424 100%) !important;
+  color: #FFFDF8 !important;
+  border-color: rgba(255, 196, 196, .45) !important;
+}
+.pl-go.is-stop i[data-icon] { color: #FFFDF8 !important; }
+.radio-card.is-current .rc-live {
+  background: linear-gradient(180deg, #B83A3A 0%, #8A2424 100%);
+  color: #FFFDF8;
+  border-color: rgba(255, 196, 196, .5);
+}
+#stage.is-mobile-portrait .global-np {
+  position: fixed;
+  bottom: 78px;
+  left: 12px;
+  right: 12px;
+  transform: none;
+  max-width: none;
+  padding: 6px 10px 6px 12px;
+  gap: 8px;
+}
+#stage.is-mobile-portrait .gnp-info b { font-size: 13px; }
+#stage.is-mobile-portrait .gnp-info small { display: none; }
+#stage.is-mobile-portrait .gnp-btn { height: 32px; padding: 0 10px; font-size: 12px; }
+
 /* ── Floating dock ─────────────────────────────────────────────────── */
 .dock {
   position: absolute;
@@ -315,7 +391,7 @@ i[data-icon] svg .f { fill: currentColor; stroke: none; }
   height: 76px;
   padding: 8px;
   border-radius: 38px;
-  background: linear-gradient(180deg, rgba(16, 29, 50, .95), rgba(8, 16, 30, .97));
+  background: var(--t-card, linear-gradient(180deg, var(--glass-hi), var(--glass)));
   border: 1px solid var(--gold-line);
   box-shadow: 0 24px 60px -20px rgba(0, 0, 0, .85), inset 0 1px 0 rgba(240, 214, 138, .10);
   transition: opacity 140ms var(--ease), transform 140ms var(--ease), visibility 0s;

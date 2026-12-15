@@ -19,7 +19,7 @@ let createSmartHome = null;
 try { createSmartHome = require('./smarthome.js'); } catch (_) {}
 let OtaCtrl = null;
 try { OtaCtrl = require('./ota.js'); } catch (_) {}
-const COMPANION_VERSION = '6.0.0';
+const COMPANION_VERSION = '6.0.1';
 let SmartHomeCtrl = null;
 
 function gzipAsync(buf, level) {
