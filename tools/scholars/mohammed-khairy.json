@@ -1,0 +1,122 @@
+{
+  "id": "mohammed-khairy",
+  "order": 2,
+  "lang": "ar",
+  "name": {
+    "ar": "محمد خيري — مركز آيات",
+    "en": "Mohammed Khairy — Ayat Center"
+  },
+  "title": {
+    "ar": "مكتبة الشيخ محمد خيري — مركز آيات",
+    "en": "Sheikh Mohammed Khairy Library — Ayat Center"
+  },
+  "specialty": {
+    "ar": "تدبر القرآن والسيرة وأعمال القلوب",
+    "en": "Quranic reflection, Seerah & spiritual growth"
+  },
+  "accent": "#4c6a58",
+  "bundled": false,
+  "channels": {
+    "ayat-center": "UCu0dh-FKUAna8eAcM3b_HMw"
+  },
+  "playlists": [
+    {
+      "id": "PLPq7duxpJ2hTfitJ81FjbLrfdcjI4Ag8J",
+      "source": "ayat-center",
+      "c": "quran",
+      "t": "رحلة تدبرية مع سورة يوسف | سلسلة أيها الصِّدِّيق"
+    },
+    {
+      "id": "PLPq7duxpJ2hRdYHemZaU86WsyRrOE3KwA",
+      "source": "ayat-center",
+      "c": "quran",
+      "t": "أسرار مع القصار | رمضان 1444 ه‍ـ"
+    },
+    {
+      "id": "PLPq7duxpJ2hTl3lK3jxGIoCLwMBYtzyFA",
+      "source": "ayat-center",
+      "c": "quran",
+      "t": "سلسلة قرأ الإمام | رمضان 1445هـ"
+    },
+    {
+      "id": "PLPq7duxpJ2hSyIBX5DmQ8HLDoVAjRzwCO",
+      "source": "ayat-center",
+      "c": "quran",
+      "t": "سلسلة حدائق ذات بهجة | التراويح رمضان 1443هـ"
+    },
+    {
+      "id": "PLPq7duxpJ2hRtjlDWPOwx-8mxFXel0kC4",
+      "source": "ayat-center",
+      "c": "seerah",
+      "t": "سلسلة إطلالة سريعة على أجمل سيرة"
+    },
+    {
+      "id": "PLMXHyhAh0Mw0",
+      "source": "ayat-center",
+      "c": "seerah",
+      "t": "نفحات العبير في مجالس السراج المنيرﷺ"
+    },
+    {
+      "id": "PLexIoTpWsLwM",
+      "source": "ayat-center",
+      "c": "seerah",
+      "t": "سلسلة إلا خديجة"
+    },
+    {
+      "id": "PLbhM6B2OeYpI",
+      "source": "ayat-center",
+      "c": "seerah",
+      "t": "سلسلة الطيِّبة حبيبة رسول الله ﷺ"
+    },
+    {
+      "id": "PLAWqUCBsqB-k",
+      "source": "ayat-center",
+      "c": "heart",
+      "t": "سلسلة إغاثة اللهفان"
+    },
+    {
+      "id": "PLPq7duxpJ2hRKGZAVU0fX0iBDzDOdZ5ey",
+      "source": "ayat-center",
+      "c": "heart",
+      "t": "سلسلة جددوا الإيمان | دروس تهجد العشر الأواخر | رمضان 1447 هـ"
+    },
+    {
+      "id": "PLPq7duxpJ2hSakZGufXDBzy07SX-TneqZ",
+      "source": "ayat-center",
+      "c": "heart",
+      "t": "لكل داء دواء | دروس المسجد رمضان 1447 هـ",
+      "reverse": true
+    },
+    {
+      "id": "PLPq7duxpJ2hSd62R5T3yfY3gfXMI1hFZR",
+      "source": "ayat-center",
+      "c": "heart",
+      "t": "سلسلة مطمئنون"
+    },
+    {
+      "id": "PLPq7duxpJ2hSf_Evx8-MxOaVK_wnZnAMK",
+      "source": "ayat-center",
+      "c": "heart",
+      "t": "سلسلة حدِّثنا عن الجنة | رمضان 1443 ه‍ـ"
+    },
+    {
+      "id": "PLBzRxOIVwk0I",
+      "source": "ayat-center",
+      "c": "belief",
+      "t": "سلسلة الحسنى"
+    },
+    {
+      "id": "PLPq7duxpJ2hRP4bRnifDIoYEfT1SEXlPW",
+      "source": "ayat-center",
+      "c": "belief",
+      "t": "إنني أنا الله | دروس الفجر رمضان 1447 هـ",
+      "reverse": true
+    },
+    {
+      "id": "PLPq7duxpJ2hTLluHNquB3VUKMbACgkR5M",
+      "source": "ayat-center",
+      "c": "hadith",
+      "t": "شرح سلسلة الترغيب والترهيب"
+    }
+  ]
+}

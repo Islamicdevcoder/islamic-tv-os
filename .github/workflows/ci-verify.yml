@@ -66,6 +66,9 @@ jobs:
           if errors:
               raise SystemExit(f'{errors} policy violations. Matched contents withheld.')
           PY
+      - name: Validate scholar catalogs
+        if: hashFiles('tools/build_scholar_library.py') != ''
+        run: python tools/build_scholar_library.py --check
       - name: Build standalone, browser extensions and wallpaper
         run: |
           python -m pip install pillow
@@ -77,6 +80,16 @@ jobs:
         run: |
           python - <<'PY'
           import json, pathlib, zipfile
+          folder = pathlib.Path('assets/library/scholars')
+          source = pathlib.Path('app') / folder
+          index = source / 'index.json'
+          bundled = {'index.json', 'huwayni.json'}
+          if index.exists():
+              data = json.loads(index.read_text(encoding='utf-8-sig'))
+              entries = data if isinstance(data, list) else data['scholars']
+              bundled.update(s['id'] + '.json' for s in entries if s.get('bundled') is True)
+          else:
+              bundled = {name for name in bundled if (source / name).is_file()}
           for browser in ('chrome', 'firefox'):
               with zipfile.ZipFile(f'dist/islamic-tv-extension-{browser}.zip') as archive:
                   names = archive.namelist()
@@ -87,6 +100,11 @@ jobs:
                   manifest = json.loads(archive.read('manifest.json'))
                   assert manifest['manifest_version'] == 3 and manifest['permissions'] == []
                   assert not manifest.get('host_permissions') and not manifest.get('optional_permissions')
+                  assert not manifest.get('optional_host_permissions')
+                  catalogs = [n for n in names if n.startswith(folder.as_posix() + '/') and n.endswith('.json')]
+                  assert sorted(catalogs) == sorted((folder / name).as_posix() for name in bundled)
+                  for name in catalogs:
+                      assert archive.read(name) == (pathlib.Path('app') / name).read_bytes()
                   assert manifest['default_locale'] == 'en'
                   assert manifest['homepage_url'] == 'https://islamicdevcoder.github.io/islamic-tv-os/get.html'
                   assert manifest['name'] == '__MSG_extName__' and manifest['description'] == '__MSG_extDesc__'

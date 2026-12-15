@@ -1,0 +1,114 @@
+{
+  "id": "othman-alkhamis",
+  "order": 3,
+  "lang": "ar",
+  "name": {
+    "ar": "عثمان الخميس",
+    "en": "Othman Al-Khamis"
+  },
+  "title": {
+    "ar": "مكتبة الشيخ عثمان الخميس",
+    "en": "Sheikh Othman Al-Khamis Library"
+  },
+  "specialty": {
+    "ar": "العقيدة والفقه وسير الخلفاء الراشدين",
+    "en": "Aqeedah, Fiqh & the Rightly Guided Caliphs"
+  },
+  "accent": "#625878",
+  "bundled": false,
+  "channels": {
+    "othman-alkhamis": "UCWjCSGhmSGu0VLf2mPFS0Kg"
+  },
+  "playlists": [
+    {
+      "id": "PLx3Fh1kiMbrdBk1ydgkS6jI-qErkpXprG",
+      "source": "othman-alkhamis",
+      "c": "belief",
+      "t": "شرح العقيدة الواسطية - مفاتح الطلب"
+    },
+    {
+      "id": "PLx3Fh1kiMbreVIuo1OXVC9mvYF6kwrI9L",
+      "source": "othman-alkhamis",
+      "c": "belief",
+      "t": "شرح كتاب التوحيد"
+    },
+    {
+      "id": "PLx3Fh1kiMbrf4Hd2ISMN00247XV1aCyXR",
+      "source": "othman-alkhamis",
+      "c": "belief",
+      "t": "شرح الأصول الثلاثة"
+    },
+    {
+      "id": "PLx3Fh1kiMbrcPt1fhC009sDKAs3Fab_61",
+      "source": "othman-alkhamis",
+      "c": "fiqh",
+      "t": "عمدة الفقه باب الصيام"
+    },
+    {
+      "id": "PLx3Fh1kiMbreXVBWAwF68Bv6ECIPI0C9x",
+      "source": "othman-alkhamis",
+      "c": "fiqh",
+      "t": "عمدة الفقه لابن قدامة | كتاب الحج"
+    },
+    {
+      "id": "PLx3Fh1kiMbreMLMUah4hdjeoptbcwkzgQ",
+      "source": "othman-alkhamis",
+      "c": "fiqh",
+      "t": "عمدة الفقه - كتاب النكاح"
+    },
+    {
+      "id": "PLPZEKnmp4Buo",
+      "source": "othman-alkhamis",
+      "c": "seerah",
+      "t": "سيرة النبي ﷺ | مواقف وعبر"
+    },
+    {
+      "id": "PLx3Fh1kiMbrevGDPhUWMQc7-3TIqs5li6",
+      "source": "othman-alkhamis",
+      "c": "seerah",
+      "t": "سير الخلفاء الراشدين"
+    },
+    {
+      "id": "PLx3Fh1kiMbrejQa_9bPZeJIZS5QshemCB",
+      "source": "othman-alkhamis",
+      "c": "seerah",
+      "t": "برنامج كنوز من السيرة - قناة صفا"
+    },
+    {
+      "id": "PLx3Fh1kiMbrd2S__f2bBKXhH8IUc28Vwr",
+      "source": "othman-alkhamis",
+      "c": "seerah",
+      "t": "حقبة من التاريخ | من وفاة النبي ﷺ إلى مقتل الحسين"
+    },
+    {
+      "id": "PLx3Fh1kiMbrdyyW5an82OWMJkp8sCX7Dz",
+      "source": "othman-alkhamis",
+      "c": "quran",
+      "t": "تفسير سورة البقرة"
+    },
+    {
+      "id": "PLx3Fh1kiMbrf8edmsCEG3fHLAYxegozUO",
+      "source": "othman-alkhamis",
+      "c": "quran",
+      "t": "تفسير سورة آل عمران"
+    },
+    {
+      "id": "PLx3Fh1kiMbrcE-eqXSVuIZAZ29H87Kks4",
+      "source": "othman-alkhamis",
+      "c": "quran",
+      "t": "تفسير سورة النساء"
+    },
+    {
+      "id": "PLx3Fh1kiMbregOhLc-aFqBUJRr56HHuPw",
+      "source": "othman-alkhamis",
+      "c": "quran",
+      "t": "تفسير سورة الأنفال"
+    },
+    {
+      "id": "PLx3Fh1kiMbregoacdMy0DeSyxhpuhzAKT",
+      "source": "othman-alkhamis",
+      "c": "hadith",
+      "t": "دورة شرح الأحاديث الأربعين النووية مع زيادات ابن رجب"
+    }
+  ]
+}

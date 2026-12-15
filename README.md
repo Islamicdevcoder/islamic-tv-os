@@ -11,7 +11,7 @@
 [![Try Live Demo](https://img.shields.io/badge/Try%20Live%20Demo-%E2%96%B6-0d4a46?style=for-the-badge)](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=en)
 [![Download for Your Device](https://img.shields.io/badge/Download%20for%20Your%20Device-%E2%86%93-9a6b1f?style=for-the-badge)](https://islamicdevcoder.github.io/islamic-tv-os/get.html)
 
-[![Version v5.4.0](https://img.shields.io/badge/version-v5.4.0-0d4a46?style=flat-square)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
+[![Version v5.5.0](https://img.shields.io/badge/version-v5.5.0-0d4a46?style=flat-square)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
 [![License MIT](https://img.shields.io/badge/license-MIT-9a6b1f?style=flat-square)](LICENSE)
 ![15 Languages](https://img.shields.io/badge/languages-15-465880?style=flat-square)
 ![Zero Telemetry](https://img.shields.io/badge/telemetry-zero-146c42?style=flat-square)
@@ -41,13 +41,13 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 | ![Full-screen reading and book selection](docs/gallery/03-reading-10books.webp)<br>**Choose from 10 books and collections** | ![Prayer board and dhikr counter](docs/gallery/04-masjid-dhikr.webp)<br>**Display prayer times or focus on one dhikr** |
 | ![Theme and language settings](docs/gallery/05-themes-languages.webp)<br>**Choose a theme and language for your home** | ![Android remote controls](docs/gallery/06-android-remote.webp)<br>**Control the TV from your phone** |
 
-## What’s new in v5.4.0
+## What’s new in v5.5.0
 
-- **Sheikh Abu Ishaq Al-Heweny lessons library.** A full-screen library in the Sheikhs room with curated series, episode lists, category filters, live search, a Continue Watching card and watched/unwatched progress that syncs with your TV.
-- **Official 24/7 Al-Heweny radio.** The Sheikh’s official live radio now plays from the built-in Radios list and from the library header.
-- **LG satellite channel manager and Laptop TV Studio.** A PIN-protected channel audit with timestamped backups, a one-tap family Nilesat preset that clears scrambled and duplicate channels, multi-TV ordering sync, and a wide two-column TV Studio for laptops.
-- **Desktop LAN TV auto-discovery.** The Windows, macOS and Linux apps find your TVs on the home network automatically.
-- **Polish in all 15 languages.** Refined translations and layouts, plus Android TV APK v5.4.0 and Android Remote v1.4.7.
+- **Multi-scholar libraries and clean YouTube split.** The Scholars tab now separates **Scholar Libraries** from **Latest on YouTube** inside a clean five-tab dock (and Simple Mode keeps Scholar Libraries accessible while hiding raw YouTube feeds).
+- **Curated Arabic & English scholar libraries.** Expanded beyond Sheikh Abu Ishaq Al-Heweny (bundled offline) with verified lazy-loaded libraries for Sheikh Ahmed Al-Sayed, Sheikh Mohammed Khairy (Ayat Center), Sheikh Othman Al-Khamis, Sheikh Ibn Uthaymeen, Ustadh Tim Humble, Sheikh Assim Al-Hakeem, and Mufti Menk — with language filters, cross-scholar search, and global Continue Watching.
+- **Hide, show, and pin scholars.** Families can customize which scholars appear both inside the app and from TV Studio (`/customize`), synced via `/api/scholars/progress`.
+- **Safe single-transponder LG satellite scan.** Add channels from any single Nilesat transponder right from TV Studio without erasing existing channel lists.
+- **Desktop native Wake-on-LAN & quiet browser TV pill.** Wake paired LG TVs natively from Windows, macOS, and Linux, while keeping browser extensions strictly zero-permission (`permissions: []`).
 
 See the full [changelog](CHANGELOG.md).
 

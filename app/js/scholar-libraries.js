@@ -1,0 +1,1821 @@
+/* ════════════════════════════════════════════════════════════════════════
+   Islamic TV OS · scholar-libraries.js (v5.5)
+   «مكتبات المشايخ»: the multi-scholar library engine inside the Scholars room (#room-youtube).
+   - Index:    assets/library/scholars/index.json { v, remoteBase, scholars: [...] }; when it is missing, a
+               one-scholar index is synthesised from assets/library/heweny-library.json.
+   - Catalogs: IndexedDB cache → bundled assets/library/scholars/<catalog> → companion /api/scholars/catalog?id=
+               → index.remoteBase + catalog (HTTPS only). sha256 verified with crypto.subtle when available.
+   - Progress: localStorage itv.scholars.progress.v1 (legacy itv.heweny.progress.v1 migrated once into
+               scholars.huwayni) + companion GET/POST /api/scholars/progress (falls back to /api/heweny/progress).
+   - Prefs:    localStorage itv.scholars.prefs.v1 { hidden, pinned, langFilter, subView } (hidden/pinned synced).
+   - Views:    Scholars hub (continue-watching rail, language pills, cross-scholar search, customise modal,
+               scholar cards) → a scholar's library (hero, category chips from THAT catalog, search, series grid)
+               → series detail (episodes with Play + Watched). D-pad, mouse, touch, keyboard.
+   Chromium 68 safe: ES5 only, no optional chaining / nullish coalescing / Object.fromEntries / flex gap on TV rows.
+   ════════════════════════════════════════════════════════════════════════ */
+(function () {
+  'use strict';
+
+  var INDEX_URL = 'assets/library/scholars/index.json';
+  var SCHOLARS_DIR = 'assets/library/scholars/';
+  var LEGACY_CATALOG = 'assets/library/heweny-library.json';
+  var PROGRESS_KEY = 'itv.scholars.progress.v1';
+  var LEGACY_PROGRESS_KEY = 'itv.heweny.progress.v1';
+  var MIGRATED_KEY = 'itv.scholars.migrated.v1';
+  var PREFS_KEY = 'itv.scholars.prefs.v1';
+  var INDEX_CACHE_KEY = 'itv.scholars.index.v1';
+  var LEGACY_ID = 'huwayni';
+  var VALID_VID = /^[A-Za-z0-9_-]{6,20}$/;
+  var VALID_SID = /^[a-z0-9-]{2,40}$/;
+  var SYNC_VID = /^[A-Za-z0-9_-]{11}$/;     // the companion only stores canonical 11-character YouTube IDs
+  var VALID_CATALOG = /^[A-Za-z0-9_\-\/.]{1,160}\.json$/;
+  var VALID_ACCENT = /^#[0-9A-Fa-f]{3,8}$/;
+  var RAIL_MAX = 4;
+  var SEARCH_SERIES_MAX = 24;
+  var SEARCH_EPS_MAX = 40;
+
+  var H = {
+    index: null, scholars: [], byId: {}, indexLoading: null, indexFailed: false, remoteBase: '',
+    cat: {},                       // per-scholar catalog state { data, lists, byId, cats, total, loading, failed, offline }
+    view: 'hub', sid: '', listId: '', direct: false,
+    catFilter: 'all', status: 'all', query: '', tokens: [],
+    hubQuery: '', hubTokens: [], searchingAll: false,
+    progress: null, prefs: loadPrefs(),
+    cards: {}, pushTimer: null, pulling: false, legacyCompanion: false, qr: false,
+    focusCustomize: false, rendered: false, booted: false
+  };
+  H.progress = loadProgress();
+
+  /* ─────────────────────────────────────────────── helpers */
+  var $ = function (sel, root) { return (root || document).querySelector(sel); };
+  var $$ = function (sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); };
+  function api() { return window.__ISLAMIC_APP__ || null; }
+  function v53() { var a = api(); return a && a.v53 ? a.v53 : null; }
+  function v54() { var a = api(); return a && a.v54 ? a.v54 : null; }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function has(key) {
+    var I = window.IslamicI18n;
+    if (!I || typeof I.t !== 'function') return false;
+    var v = I.t(key);
+    return !!v && v !== key;
+  }
+  function T(key, vars, fb) {
+    var I = window.IslamicI18n;
+    var v = I && typeof I.t === 'function' ? I.t(key, vars) : '';
+    if (!v || v === key) {
+      v = fb || key;
+      if (vars) Object.keys(vars).forEach(function (k) { v = v.split('{' + k + '}').join(vars[k]); });
+    }
+    return v;
+  }
+  function lang() {
+    var a = v53();
+    var l = a && typeof a.lang === 'function' ? a.lang() : (document.documentElement.lang || 'ar');
+    return String(l || 'ar').slice(0, 2);
+  }
+  function N(v) { var a = v53(); return a && typeof a.n === 'function' ? a.n(v) : String(v); }
+  function icon(name) { var a = v53(); return a && typeof a.icon === 'function' ? a.icon(name) : ''; }
+  function toast(msg) { var a = v53(); if (a && typeof a.toast === 'function') a.toast(msg); }
+  function isTv() { var a = v54(); return !!(a && a.isTv()); }
+  function isSimple() { var a = v53(); return !!(a && typeof a.isSimple === 'function' && a.isSimple()); }
+  function invalidate() { var a = v53(); if (a && typeof a.invalidateFocus === 'function') a.invalidateFocus(); }
+  function focusEl(el, opts) { var a = v54(); if (a && el) a.setFocus(el, opts); }
+  function focusedEl() { var a = v54(); return a ? a.focused() : null; }
+  function usable(el) { var a = v54(); return !!(a && el && a.isUsable(el)); }
+  function now() { return Date.now(); }
+  function obj(v) { return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; }
+  /** Localised value of an {ar, en, …} object (or a plain string). */
+  function pick(v) {
+    if (v == null) return '';
+    if (typeof v !== 'object') return String(v);
+    var l = lang();
+    return String(v[l] || (l !== 'ar' ? v.en : '') || v.ar || v.en || '');
+  }
+
+  /** Arabic-aware search folding: no tashkeel / tatweel, unified alef, ta marbuta, alef maqsura, hamza seats. */
+  function fold(s) {
+    return String(s || '').toLowerCase()
+      .replace(/[ً-ٰٟـ]/g, '')
+      .replace(/[أإآٱ]/g, 'ا')
+      .replace(/ة/g, 'ه')
+      .replace(/ى/g, 'ي')
+      .replace(/ؤ/g, 'و')
+      .replace(/ئ/g, 'ي')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+  function tokensOf(q) { var f = fold(q); return f ? f.split(' ').filter(Boolean) : []; }
+  function matches(folded, tokens) {
+    for (var i = 0; i < tokens.length; i++) if (folded.indexOf(tokens[i]) < 0) return false;
+    return true;
+  }
+
+  /* ─────────────────────────────────────────────── prefs */
+  function loadPrefs() {
+    var p = { hidden: [], pinned: [], langFilter: '', subView: 'libraries', dirty: false, synced: '' };
+    try {
+      var raw = JSON.parse(localStorage.getItem(PREFS_KEY) || 'null');
+      if (raw && typeof raw === 'object') {
+        if (Array.isArray(raw.hidden)) p.hidden = raw.hidden.filter(function (x) { return VALID_SID.test(String(x)); });
+        if (Array.isArray(raw.pinned)) p.pinned = raw.pinned.filter(function (x) { return VALID_SID.test(String(x)); });
+        if (raw.langFilter === 'all' || raw.langFilter === 'ar' || raw.langFilter === 'en') p.langFilter = raw.langFilter;
+        if (raw.subView === 'youtube') p.subView = 'youtube';
+        p.dirty = !!raw.dirty;
+        p.synced = typeof raw.synced === 'string' ? raw.synced : '';
+      }
+    } catch (_) { /* private mode / corrupt value */ }
+    return p;
+  }
+  function prefsSig(hidden, pinned) { return JSON.stringify([hidden, pinned]); }
+  function savePrefs(syncedField) {
+    if (syncedField) H.prefs.dirty = true;
+    try { localStorage.setItem(PREFS_KEY, JSON.stringify(H.prefs)); } catch (_) {}
+    if (syncedField) schedulePush();
+  }
+  function isHidden(id) { return H.prefs.hidden.indexOf(id) >= 0; }
+  function isPinned(id) { return H.prefs.pinned.indexOf(id) >= 0; }
+  function langFilter() {
+    var f = H.prefs.langFilter;
+    if (f === 'all' || f === 'ar' || f === 'en') return f;
+    return lang() === 'ar' ? 'ar' : 'all';
+  }
+
+  /* ─────────────────────────────────────────────── progress (local first, companion sync) */
+  function emptyProgress() { return { v: 1, updatedAt: 0, scholars: {}, lastGlobal: null }; }
+  function cleanLast(l, sid) {
+    if (!l || typeof l !== 'object') return null;
+    var vid = String(l.vid || l.videoId || '');
+    var s = String(l.scholarId || sid || '');
+    if (!VALID_VID.test(vid) || !VALID_SID.test(s)) return null;
+    return {
+      scholarId: s, listId: String(l.listId || '').slice(0, 128), vid: vid,
+      t: String(l.t || l.title || '').slice(0, 512), listTitle: String(l.listTitle || '').slice(0, 512),
+      idx: typeof l.idx === 'number' ? l.idx : -1, at: +l.at || +l.ts || 0
+    };
+  }
+  function cleanMap(m) {
+    var out = {};
+    m = obj(m);
+    Object.keys(m).forEach(function (k) { var ts = +m[k] || 0; if (VALID_VID.test(k) && ts > 0) out[k] = ts; });
+    return out;
+  }
+  function normProgress(raw) {
+    var p = emptyProgress();
+    raw = obj(raw);
+    p.updatedAt = +raw.updatedAt || 0;
+    var sc = obj(raw.scholars);
+    Object.keys(sc).forEach(function (id) {
+      if (!VALID_SID.test(id)) return;
+      var s = obj(sc[id]);
+      p.scholars[id] = { watched: cleanMap(s.watched), deleted: cleanMap(s.deleted), last: cleanLast(s.last, id) };
+    });
+    p.lastGlobal = cleanLast(raw.lastGlobal);
+    return p;
+  }
+  function loadProgress() {
+    var p = null;
+    try {
+      var raw = JSON.parse(localStorage.getItem(PROGRESS_KEY) || 'null');
+      if (raw && typeof raw === 'object') p = normProgress(raw);
+    } catch (_) {}
+    if (!p) p = emptyProgress();
+    // One-time migration of the v5.4 single-scholar progress into scholars.huwayni.
+    var migrated = false;
+    try { migrated = localStorage.getItem(MIGRATED_KEY) === '1'; } catch (_) { migrated = true; }
+    if (!migrated) {
+      try {
+        var old = JSON.parse(localStorage.getItem(LEGACY_PROGRESS_KEY) || 'null');
+        if (old && typeof old === 'object') {
+          var s = p.scholars[LEGACY_ID] || (p.scholars[LEGACY_ID] = { watched: {}, deleted: {}, last: null });
+          var w = cleanMap(old.watched), d = cleanMap(old.removed);
+          Object.keys(w).forEach(function (k) { if (!s.watched[k] && !(s.deleted[k] >= w[k])) s.watched[k] = w[k]; });
+          Object.keys(d).forEach(function (k) { if (!s.deleted[k] && !s.watched[k]) s.deleted[k] = d[k]; });
+          var ol = old.last && old.last.videoId ? cleanLast({ scholarId: LEGACY_ID, listId: old.last.listId, vid: old.last.videoId, t: old.last.title, at: old.last.ts }) : null;
+          if (ol && (!s.last || ol.at > s.last.at)) s.last = ol;
+          if (ol && (!p.lastGlobal || ol.at > p.lastGlobal.at)) p.lastGlobal = ol;
+          p.updatedAt = now();
+          try { localStorage.setItem(PROGRESS_KEY, JSON.stringify(p)); } catch (_) {}
+        }
+        localStorage.setItem(MIGRATED_KEY, '1');
+      } catch (_) {}
+    }
+    return p;
+  }
+  function saveProgress(sync) {
+    H.progress.updatedAt = now();
+    try { localStorage.setItem(PROGRESS_KEY, JSON.stringify(H.progress)); } catch (_) {}
+    if (sync !== false) schedulePush();
+  }
+  function ps(sid) {
+    var s = H.progress.scholars[sid];
+    if (!s) s = H.progress.scholars[sid] = { watched: {}, deleted: {}, last: null };
+    return s;
+  }
+  function isWatched(sid, vid) { var s = H.progress.scholars[sid]; return !!(s && s.watched[vid]); }
+  function setWatched(sid, vid, on) {
+    if (!VALID_VID.test(vid)) return;
+    var s = ps(sid);
+    if (on) {
+      if (!s.watched[vid]) s.watched[vid] = now();
+      delete s.deleted[vid];
+    } else {
+      delete s.watched[vid];
+      s.deleted[vid] = now();
+    }
+  }
+  function watchedCount(sid) {
+    var s = H.progress.scholars[sid];
+    return s ? Object.keys(s.watched).length : 0;
+  }
+
+  /* companion */
+  function companionBase() {
+    var b = window.TvBridge;
+    if (!b || !b.companionBaseUrl) return '';
+    try {
+      if (typeof b.isCompanionDown === 'function' && b.isCompanionDown()) return '';
+      if (typeof b.isCompanionReachable === 'function' && !b.isCompanionReachable()) return '';
+    } catch (_) { return ''; }
+    return String(b.companionBaseUrl);
+  }
+  /** Resolves { status, json } (status 0 on network failure). */
+  function companionReq(path, method, body) {
+    var base = companionBase();
+    if (!base || typeof fetch !== 'function') return Promise.resolve({ status: 0, json: null });
+    var ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+    var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 7000) : null;
+    var opts = { method: method, cache: 'no-store' };
+    if (ctrl) opts.signal = ctrl.signal;
+    if (body) { opts.headers = { 'Content-Type': 'application/json' }; opts.body = JSON.stringify(body); }
+    return fetch(base + path, opts)
+      .then(function (r) {
+        var st = r.status;
+        if (!r.ok) return { status: st, json: null };
+        return r.json().then(function (j) { return { status: st, json: j }; }, function () { return { status: st, json: null }; });
+      })
+      .catch(function () { return { status: 0, json: null }; })
+      .then(function (v) { if (timer) clearTimeout(timer); return v; });
+  }
+  /** Last-writer-wins per video: the newest of watched[vid] / deleted[vid] across both sides decides. */
+  function mergeScholar(local, remote) {
+    var changed = false, behind = false;
+    var keys = {};
+    [local.watched, local.deleted, remote.watched, remote.deleted].forEach(function (m) { Object.keys(m).forEach(function (k) { keys[k] = 1; }); });
+    Object.keys(keys).forEach(function (vid) {
+      var lw = local.watched[vid] || 0, ld = local.deleted[vid] || 0, rw = remote.watched[vid] || 0, rd = remote.deleted[vid] || 0;
+      var w = Math.max(lw, rw), d = Math.max(ld, rd);
+      if (w > d) {
+        if (local.watched[vid] !== w) { local.watched[vid] = w; changed = true; }
+        if (local.deleted[vid]) { delete local.deleted[vid]; changed = true; }
+      } else if (d) {
+        if (local.deleted[vid] !== d) { local.deleted[vid] = d; changed = true; }
+        if (local.watched[vid]) { delete local.watched[vid]; changed = true; }
+      }
+      if (lw !== rw || ld !== rd) {
+        if ((w > d ? rw !== w : rd !== d)) behind = true;
+      }
+    });
+    var rl = remote.last;
+    if (rl && (!local.last || rl.at > local.last.at)) { local.last = rl; changed = true; }
+    else if (local.last && (!rl || local.last.at > rl.at)) behind = true;
+    return { changed: changed, behind: behind };
+  }
+  function mergeRemote(raw) {
+    if (!raw || typeof raw !== 'object') return { changed: false, behind: false };
+    var remote = normProgress(raw);
+    var changed = false, behind = false;
+    var ids = {};
+    Object.keys(remote.scholars).forEach(function (k) { ids[k] = 1; });
+    Object.keys(H.progress.scholars).forEach(function (k) { ids[k] = 1; });
+    Object.keys(ids).forEach(function (id) {
+      var r = remote.scholars[id] || { watched: {}, deleted: {}, last: null };
+      var m = mergeScholar(ps(id), r);
+      if (m.changed) changed = true;
+      if (m.behind) behind = true;
+    });
+    var rg = remote.lastGlobal, lg = H.progress.lastGlobal;
+    if (rg && (!lg || rg.at > lg.at)) { H.progress.lastGlobal = rg; changed = true; }
+    else if (lg && (!rg || lg.at > rg.at)) behind = true;
+    // Prefs carry no timestamps on the companion: a local edit not yet acknowledged wins; otherwise a remote
+    // change (made on another device or in the phone Studio) is adopted.
+    var rp = obj(raw.prefs);
+    if (Array.isArray(rp.hidden) && Array.isArray(rp.pinned)) {
+      var rh = rp.hidden.filter(function (x) { return VALID_SID.test(String(x)); });
+      var rpn = rp.pinned.filter(function (x) { return VALID_SID.test(String(x)); });
+      var sig = prefsSig(rh, rpn);
+      if (H.prefs.dirty) {
+        if (sig === prefsSig(H.prefs.hidden, H.prefs.pinned)) { H.prefs.dirty = false; H.prefs.synced = sig; savePrefs(false); }
+        else behind = true;
+      } else if (sig !== H.prefs.synced) {
+        var localSig = prefsSig(H.prefs.hidden, H.prefs.pinned);
+        H.prefs.hidden = rh;
+        H.prefs.pinned = rpn;
+        H.prefs.synced = sig;
+        savePrefs(false);
+        if (localSig !== sig) { changed = true; H.rendered = false; }
+      }
+    }
+    return { changed: changed, behind: behind };
+  }
+  function mergeLegacy(raw) {
+    if (!raw || typeof raw !== 'object') return { changed: false, behind: false };
+    var r = {
+      watched: cleanMap(raw.watched), deleted: cleanMap(raw.removed),
+      last: raw.last && raw.last.videoId ? cleanLast({ scholarId: LEGACY_ID, listId: raw.last.listId, vid: raw.last.videoId, t: raw.last.title, at: raw.last.ts }) : null
+    };
+    return mergeScholar(ps(LEGACY_ID), r);
+  }
+  /** A last-opened entry in the companion's strict shape, or null when it cannot be represented there. */
+  function syncLast(l, limit) {
+    if (!l || !SYNC_VID.test(l.vid) || !VALID_SID.test(l.scholarId) || !String(l.listId || '').trim()) return null;
+    return {
+      scholarId: l.scholarId, listId: String(l.listId).slice(0, 128), vid: l.vid,
+      t: String(l.t || '').slice(0, 512), listTitle: String(l.listTitle || '').slice(0, 512),
+      idx: Math.max(0, Math.floor(+l.idx || 0)), at: Math.min(Math.floor(+l.at || now()), limit)
+    };
+  }
+  function pushBody() {
+    var limit = now() + 60000, out = { scholars: {} };
+    function clip(m) {
+      var o = {}, keys = Object.keys(m).sort(function (a, b) { return (m[b] || 0) - (m[a] || 0); }).slice(0, 4000);
+      keys.forEach(function (k) { var ts = Math.floor(+m[k] || 0); if (SYNC_VID.test(k) && ts > 0 && ts <= limit) o[k] = ts; });
+      return o;
+    }
+    Object.keys(H.progress.scholars).slice(0, 30).forEach(function (id) {
+      if (!VALID_SID.test(id)) return;
+      var s = H.progress.scholars[id], patch = { watched: clip(s.watched), deleted: clip(s.deleted) };
+      var l = syncLast(s.last, limit);
+      if (l) patch.last = l;
+      out.scholars[id] = patch;
+    });
+    var g = syncLast(H.progress.lastGlobal, limit);
+    if (g) out.lastGlobal = g;
+    if (H.prefs.dirty) {
+      out.prefs = {
+        hidden: H.prefs.hidden.filter(function (x) { return VALID_SID.test(x); }).slice(0, 100),
+        pinned: H.prefs.pinned.filter(function (x) { return VALID_SID.test(x); }).slice(0, 100)
+      };
+    }
+    return out;
+  }
+  function legacyBody() {
+    var s = H.progress.scholars[LEGACY_ID] || { watched: {}, last: null };
+    var body = { watched: {} }, limit = now() + 60000;
+    Object.keys(s.watched).forEach(function (k) { var ts = Math.floor(+s.watched[k] || 0); if (ts > 0 && ts <= limit) body.watched[k] = ts; });
+    if (s.last && s.last.listId) {
+      body.last = { listId: s.last.listId, videoId: s.last.vid, title: s.last.t || '', ts: Math.min(Math.floor(s.last.at || now()), limit) };
+    }
+    return body;
+  }
+  function schedulePush() {
+    if (!companionBase()) return;
+    clearTimeout(H.pushTimer);
+    H.pushTimer = setTimeout(function () {
+      H.pushTimer = null;
+      var p = H.legacyCompanion
+        ? companionReq('/api/heweny/progress', 'POST', legacyBody()).then(function (r) { return r.json ? mergeLegacy(r.json) : null; })
+        : companionReq('/api/scholars/progress', 'POST', pushBody()).then(function (r) {
+            if (r.status === 404) { H.legacyCompanion = true; schedulePush(); return null; }
+            return r.json ? mergeRemote(r.json) : null;
+          });
+      p.then(function (m) { if (m && m.changed) afterMerge(); });
+    }, 1200);
+  }
+  function afterMerge() {
+    saveProgress(false);
+    if (!H.rendered && activeHereOrIdle() && effectiveSub() === 'libraries') ensureView();
+    else refreshAll();
+  }
+  function pull() {
+    if (H.pulling || !companionBase()) return;
+    H.pulling = true;
+    var done = function (m) {
+      H.pulling = false;
+      if (!m) return;
+      if (m.changed) afterMerge();
+      if (m.behind) schedulePush();
+    };
+    if (H.legacyCompanion) {
+      companionReq('/api/heweny/progress', 'GET').then(function (r) { done(r.json ? mergeLegacy(r.json) : null); });
+      return;
+    }
+    companionReq('/api/scholars/progress', 'GET').then(function (r) {
+      if (r.status === 404) {
+        H.legacyCompanion = true;
+        return companionReq('/api/heweny/progress', 'GET').then(function (r2) { done(r2.json ? mergeLegacy(r2.json) : null); });
+      }
+      done(r.json ? mergeRemote(r.json) : null);
+    });
+  }
+
+  /* ─────────────────────────────────────────────── transport, cache, integrity */
+  function fetchText(url) {
+    return new Promise(function (resolve, reject) {
+      function viaFetch() {
+        if (typeof fetch !== 'function') { reject(new Error('no transport')); return; }
+        fetch(url, { cache: 'no-cache' }).then(function (r) {
+          if (!r.ok) throw new Error('HTTP ' + r.status);
+          return r.text();
+        }).then(resolve, reject);
+      }
+      if (typeof XMLHttpRequest !== 'function' || /^https?:\/\//i.test(url)) { viaFetch(); return; }
+      try {
+        var xhr = new XMLHttpRequest();
+        xhr.open('GET', url, true);
+        xhr.timeout = 15000;
+        if (xhr.overrideMimeType) xhr.overrideMimeType('application/json; charset=utf-8');
+        xhr.onload = function () {
+          // status 0 is a successful read for packaged file:// apps (LG webOS)
+          if ((xhr.status >= 200 && xhr.status < 300) || (xhr.status === 0 && xhr.responseText)) resolve(xhr.responseText);
+          else if (xhr.status === 404) reject(new Error('HTTP 404'));
+          else viaFetch();
+        };
+        xhr.onerror = viaFetch;
+        xhr.ontimeout = function () { reject(new Error('timeout')); };
+        xhr.send();
+      } catch (e) { viaFetch(); }
+    });
+  }
+  function sha256Hex(text) {
+    var c = window.crypto && window.crypto.subtle;
+    if (!c || typeof c.digest !== 'function' || typeof TextEncoder !== 'function') return Promise.resolve('');
+    try {
+      return Promise.resolve(c.digest('SHA-256', new TextEncoder().encode(text))).then(function (buf) {
+        var a = new Uint8Array(buf), s = '';
+        for (var i = 0; i < a.length; i++) s += (a[i] < 16 ? '0' : '') + a[i].toString(16);
+        return s;
+      }, function () { return ''; });
+    } catch (_) { return Promise.resolve(''); }
+  }
+  /** Resolves 'ok' | 'skip' (cannot verify here: Chromium 68 over plain HTTP) | 'bad'. */
+  function verify(text, expected) {
+    if (!expected) return Promise.resolve('skip');
+    return sha256Hex(text).then(function (h) {
+      if (!h) return 'skip';
+      return h === String(expected).toLowerCase() ? 'ok' : 'bad';
+    });
+  }
+  var IDB = { p: null };
+  function idb() {
+    if (IDB.p) return IDB.p;
+    IDB.p = new Promise(function (resolve) {
+      var settled = false;
+      var finish = function (v) { if (!settled) { settled = true; resolve(v); } };
+      setTimeout(function () { finish(null); }, 1500);
+      try {
+        if (!window.indexedDB) { finish(null); return; }
+        var rq = window.indexedDB.open('itv-scholars', 1);
+        rq.onupgradeneeded = function () { try { rq.result.createObjectStore('catalogs'); } catch (_) {} };
+        rq.onsuccess = function () { finish(rq.result); };
+        rq.onerror = function () { finish(null); };
+        rq.onblocked = function () { finish(null); };
+      } catch (_) { finish(null); }
+    });
+    return IDB.p;
+  }
+  function idbGet(key) {
+    return idb().then(function (db) {
+      if (!db) return null;
+      return new Promise(function (resolve) {
+        try {
+          var rq = db.transaction('catalogs', 'readonly').objectStore('catalogs').get(key);
+          rq.onsuccess = function () { resolve(rq.result || null); };
+          rq.onerror = function () { resolve(null); };
+        } catch (_) { resolve(null); }
+      });
+    });
+  }
+  function idbSet(key, val) {
+    return idb().then(function (db) {
+      if (!db) return false;
+      return new Promise(function (resolve) {
+        try {
+          var tx = db.transaction('catalogs', 'readwrite');
+          tx.objectStore('catalogs').put(val, key);
+          tx.oncomplete = function () { resolve(true); };
+          tx.onerror = function () { resolve(false); };
+          tx.onabort = function () { resolve(false); };
+        } catch (_) { resolve(false); }
+      });
+    });
+  }
+
+  /* ─────────────────────────────────────────────── index */
+  function normScholar(s, i) {
+    s = obj(s);
+    var id = String(s.id || '');
+    if (!VALID_SID.test(id)) return null;
+    var catalog = typeof s.catalog === 'string' && VALID_CATALOG.test(s.catalog) && s.catalog.indexOf('..') < 0 ? s.catalog : '';
+    var langs = Array.isArray(s.langs) ? s.langs.map(function (x) { return String(x).slice(0, 2); }) : [];
+    var l = String(s.lang || langs[0] || 'ar').slice(0, 2);
+    if (langs.indexOf(l) < 0) langs.unshift(l);
+    var counts = obj(s.counts);
+    return {
+      id: id, order: i, lang: l, langs: langs,
+      name: s.name || id, title: s.title || '', specialty: s.specialty || '',
+      accent: VALID_ACCENT.test(String(s.accent || '')) ? s.accent : '',
+      topics: Array.isArray(s.topics) ? s.topics.slice(0, 40) : [],
+      counts: { lists: +counts.lists || 0, episodes: +counts.episodes || 0 },
+      bundled: s.bundled !== false, catalog: catalog, url: s._url === LEGACY_CATALOG ? LEGACY_CATALOG : '',
+      sha256: typeof s.sha256 === 'string' && /^[0-9a-fA-F]{64}$/.test(s.sha256) ? s.sha256.toLowerCase() : '',
+      radio: s.radio && typeof s.radio === 'object' && s.radio.url ? s.radio : null,
+      books: s.books && typeof s.books === 'object' && s.books.url ? s.books : null
+    };
+  }
+  function fallbackIndex() {
+    return {
+      v: 1, remoteBase: '', synthetic: true,
+      scholars: [{
+        id: LEGACY_ID, lang: 'ar', langs: ['ar'],
+        name: { ar: 'الشيخ أبو إسحاق الحويني', en: 'Sheikh Abu Ishaq Al-Heweny' },
+        title: { ar: 'محدّث الديار المصرية', en: 'Hadith scholar of Egypt' },
+        specialty: { ar: 'الحديث وعلومه', en: 'Hadith sciences' },
+        accent: '#D4AF37', topics: ['hadith'], counts: { lists: 0, episodes: 0 },
+        bundled: true, _url: LEGACY_CATALOG
+      }]
+    };
+  }
+  function applyIndex(raw) {
+    var list = Array.isArray(raw.scholars) ? raw.scholars : [];
+    var out = [], byId = {};
+    list.forEach(function (s, i) {
+      var n = normScholar(s, i);
+      if (n && !byId[n.id]) { byId[n.id] = n; out.push(n); }
+    });
+    if (!out.length) return false;
+    H.index = raw;
+    H.scholars = out;
+    H.byId = byId;
+    var rb = String(raw.remoteBase || '');
+    H.remoteBase = /^https:\/\//i.test(rb) ? (rb.charAt(rb.length - 1) === '/' ? rb : rb + '/') : '';
+    return true;
+  }
+  function loadIndex() {
+    if (H.index) return Promise.resolve(H.index);
+    if (H.indexLoading) return H.indexLoading;
+    H.indexFailed = false;
+    H.indexLoading = fetchText(INDEX_URL).then(function (txt) {
+      var raw = JSON.parse(txt);
+      if (!applyIndex(obj(raw))) throw new Error('empty index');
+      try { localStorage.setItem(INDEX_CACHE_KEY, txt); } catch (_) {}
+      return H.index;
+    }).catch(function () {
+      if (!companionBase()) throw new Error('no companion');
+      return companionReq('/api/scholars/catalog?id=index', 'GET').then(function (r) {
+        if (!r.json || !applyIndex(obj(r.json))) throw new Error('no index');
+        return H.index;
+      });
+    }).catch(function () {
+      var cached = null;
+      try { cached = JSON.parse(localStorage.getItem(INDEX_CACHE_KEY) || 'null'); } catch (_) {}
+      if (cached && applyIndex(obj(cached))) return H.index;
+      applyIndex(fallbackIndex());
+      return H.index;
+    }).then(function (ix) { H.indexLoading = null; return ix; });
+    return H.indexLoading;
+  }
+
+  /* ─────────────────────────────────────────────── catalogs */
+  function catState(sid) {
+    var st = H.cat[sid];
+    if (!st) st = H.cat[sid] = { data: null, lists: [], byId: {}, cats: [], catMap: {}, total: 0, loading: null, failed: false, offline: false };
+    return st;
+  }
+  function parseCatalog(sid, txt) {
+    var raw = JSON.parse(txt);
+    var st = catState(sid);
+    var lists = (raw.lists || []).map(function (l) {
+      return { id: String(l.id), t: String(l.t || ''), c: String(l.c || ''), n: l.n, e: Array.isArray(l.e) ? l.e : [], kind: 'list' };
+    });
+    (raw.videos || []).forEach(function (v) {
+      lists.push({ id: String(v.id), t: String(v.t || ''), c: String(v.c || ''), n: 1, e: [{ id: v.id, t: v.t }], kind: 'video' });
+    });
+    var byId = {}, uniq = {}, used = {};
+    lists.forEach(function (l) {
+      byId[l.id] = l;
+      l.f = fold(l.t);
+      used[l.c] = (used[l.c] || 0) + 1;
+      l.e.forEach(function (ep) { uniq[ep.id] = 1; });
+    });
+    // Category chips come strictly from THIS catalog: its own cats (in order) that have series, then any orphan ids.
+    var cats = [], catMap = {};
+    (Array.isArray(raw.cats) ? raw.cats : []).forEach(function (c) {
+      var id = typeof c === 'string' ? c : (c && c.id ? String(c.id) : '');
+      if (!id || catMap[id]) return;
+      catMap[id] = typeof c === 'string' ? { id: id } : c;
+      if (used[id]) cats.push(id);
+    });
+    Object.keys(used).forEach(function (id) { if (id && !catMap[id]) { catMap[id] = { id: id }; cats.push(id); } });
+    st.data = raw;
+    st.lists = lists;
+    st.byId = byId;
+    st.cats = cats;
+    st.catMap = catMap;
+    st.total = Object.keys(uniq).length;
+    var sc = H.byId[sid];
+    if (sc) {
+      // The index's counts stay authoritative (hub card and library header show the same numbers).
+      if (!sc.counts.lists) sc.counts.lists = lists.length;
+      if (!sc.counts.episodes) sc.counts.episodes = st.total;
+      if (!sc.radio && raw.radio && raw.radio.url) sc.radio = raw.radio;
+      if (!sc.books && raw.books && raw.books.url) sc.books = raw.books;
+    }
+    return st;
+  }
+  function catalogSources(sc) {
+    // Packaged file first (a quick 404 when a build ships only the index), then the TV companion's cache, then HTTPS.
+    var out = [];
+    if (sc.url) out.push({ url: sc.url, local: true });
+    else if (sc.catalog) out.push({ url: SCHOLARS_DIR + sc.catalog, local: true });
+    var cb = companionBase();
+    if (cb) out.push({ url: cb + '/api/scholars/catalog?id=' + encodeURIComponent(sc.id), local: false });
+    if (sc.catalog && H.remoteBase) out.push({ url: H.remoteBase + sc.catalog, local: false });
+    return out;
+  }
+  function fetchCatalogNetwork(sc) {
+    var srcs = catalogSources(sc), soft = null;
+    function next(i) {
+      if (i >= srcs.length) return soft ? Promise.resolve(soft) : Promise.reject(new Error('unavailable'));
+      return fetchText(srcs[i].url).then(function (txt) {
+        JSON.parse(txt); // must be valid JSON before it is trusted or cached
+        return verify(txt, sc.sha256).then(function (res) {
+          if (res !== 'bad') return { text: txt, verified: res === 'ok' };
+          // A packaged file with a stale index hash is still the app's own content; remote content must match.
+          if (srcs[i].local && !soft) soft = { text: txt, verified: false };
+          return next(i + 1);
+        });
+      }).catch(function () { return next(i + 1); });
+    }
+    return next(0);
+  }
+  function ensureCatalog(sid) {
+    var sc = H.byId[sid];
+    if (!sc) return Promise.reject(new Error('unknown scholar'));
+    var st = catState(sid);
+    if (st.data) return Promise.resolve(st);
+    if (st.loading) return st.loading;
+    st.failed = false;
+    var key = 'cat:' + sid;
+    st.loading = idbGet(key).then(function (cached) {
+      var fresh = cached && cached.text && sc.sha256 && cached.sha === sc.sha256;
+      if (fresh) { parseCatalog(sid, cached.text); st.offline = true; return st; }
+      return fetchCatalogNetwork(sc).then(function (res) {
+        parseCatalog(sid, res.text);
+        if (res.text.length < 6 * 1024 * 1024) {
+          var save = function (sha) {
+            idbSet(key, { text: res.text, sha: sha || sc.sha256 || '', at: now() }).then(function (ok) {
+              if (ok) { st.offline = true; if (H.view !== 'hub' && H.sid === sid) refreshHero(); }
+            });
+          };
+          if (sc.sha256) save(sc.sha256); else sha256Hex(res.text).then(save);
+        }
+        return st;
+      }, function (err) {
+        if (cached && cached.text) { parseCatalog(sid, cached.text); st.offline = true; return st; }
+        throw err;
+      });
+    }).then(function (v) { st.loading = null; return v; }, function (err) {
+      st.loading = null;
+      st.failed = true;
+      throw err;
+    });
+    return st.loading;
+  }
+
+  /* ─────────────────────────────────────────────── scholars: visibility, order, labels */
+  function visibleScholars() { return H.scholars.filter(function (s) { return !isHidden(s.id); }); }
+  function speaks(s, l) { return s.lang === l || s.langs.indexOf(l) >= 0; }
+  function orderedScholars(list) {
+    var lf = langFilter(), ui = lang();
+    var arr = list.filter(function (s) { return lf === 'all' || speaks(s, lf); });
+    arr.sort(function (a, b) {
+      var pa = H.prefs.pinned.indexOf(a.id), pb = H.prefs.pinned.indexOf(b.id);
+      if (pa >= 0 || pb >= 0) {
+        if (pa < 0) return 1;
+        if (pb < 0) return -1;
+        return pa - pb;
+      }
+      if (lf === 'all' && ui !== 'ar') {
+        var ea = speaks(a, ui) ? 0 : (speaks(a, 'en') ? 1 : 2), eb = speaks(b, ui) ? 0 : (speaks(b, 'en') ? 1 : 2);
+        if (ea !== eb) return ea - eb;
+      }
+      return a.order - b.order;
+    });
+    return arr;
+  }
+  function langsInUse() {
+    var seen = {};
+    visibleScholars().forEach(function (s) { s.langs.forEach(function (l) { seen[l] = 1; }); });
+    return seen;
+  }
+  function scName(s) { return pick(s.name) || s.id; }
+  function langLabel(l) {
+    if (l === 'ar') return T('sl.langAr', null, 'العربية');
+    if (l === 'en') return T('sl.langEn', null, 'English');
+    return l.toUpperCase();
+  }
+  function initials(s) {
+    var n = scName(s).replace(/^(الشيخ|الإمام|العلامة|د\.|الدكتور|Sheikh|Shaykh|Imam|Dr\.?)\s+/i, '').trim();
+    var parts = n.split(/\s+/).filter(function (w) { return w && !/^(ibn|bin|bint|al|el|abu|ابن|بن|بنت|[—–-])$/i.test(w); }).slice(0, 2);
+    var letters = parts.map(function (w) { return w.charAt(0); });
+    // Arabic letters would join into a ligature without a space; Latin initials read better tight ("TH").
+    return letters.join(/[\u0600-\u06FF]/.test(letters.join('')) ? ' ' : '');
+  }
+  function scSearchText(s) {
+    if (s._f) return s._f;
+    var bits = [s.id];
+    [s.name, s.title, s.specialty].forEach(function (v) {
+      if (v && typeof v === 'object') Object.keys(v).forEach(function (k) { bits.push(v[k]); });
+      else if (v) bits.push(v);
+    });
+    s.topics.forEach(function (t) { bits.push(typeof t === 'object' ? pick(t) : t); });
+    s._f = fold(bits.join(' '));
+    return s._f;
+  }
+  function scSummary(s) {
+    if (!s.counts.lists && !s.counts.episodes) return '';
+    return T('sl.summary', { s: N(s.counts.lists), v: N(s.counts.episodes) }, '{s} سلسلة · {v} درس');
+  }
+  /** Category label: the catalog's own words when they are in the UI language, else the app's translation. */
+  function catLabel(sid, cid) {
+    var st = catState(sid), c = st.catMap[cid] || {}, sc = H.byId[sid] || {};
+    var ui = lang(), catLang = String((st.data && st.data.lang) || sc.lang || 'ar').slice(0, 2);
+    var key = 'heweny.cat.' + cid;
+    if (c.t && typeof c.t === 'object') return pick(c.t);
+    if (catLang === ui && typeof c.t === 'string' && c.t) return c.t;
+    if (c[ui]) return String(c[ui]);
+    if (has(key)) return T(key);
+    if (ui !== 'ar' && c.en) return String(c.en);
+    if (typeof c.t === 'string' && c.t) return c.t;
+    return c.ar ? String(c.ar) : (cid || T('sl.catOther', null, 'متفرقات'));
+  }
+  function accentStyle(s) { return s.accent ? ' style="--sl-accent:' + esc(s.accent) + '"' : ''; }
+
+  /* catalog helpers (per scholar) */
+  function epFold(ep) { if (ep.f === undefined) ep.f = fold(ep.t); return ep.f; }
+  function seriesStats(sid, l) {
+    var w = 0;
+    for (var i = 0; i < l.e.length; i++) if (isWatched(sid, l.e[i].id)) w++;
+    return { watched: w, total: l.e.length };
+  }
+  function filterEpisodes(sid, l) {
+    var tokens = H.tokens, titleHit = !tokens.length || matches(l.f, tokens);
+    var out = [];
+    for (var i = 0; i < l.e.length; i++) {
+      var ep = l.e[i];
+      if (!titleHit && !matches(epFold(ep), tokens)) continue;
+      if (H.status === 'watched' && !isWatched(sid, ep.id)) continue;
+      if (H.status === 'unwatched' && isWatched(sid, ep.id)) continue;
+      out.push(ep);
+    }
+    return { eps: out, titleHit: titleHit };
+  }
+  function thumb(id) {
+    var b = window.TvBridge;
+    if (isTv() && b && b.companionBaseUrl && companionBase()) return b.companionBaseUrl + '/api/youtube/thumb/' + id;
+    return 'https://i.ytimg.com/vi/' + id + '/mqdefault.jpg';
+  }
+  function epIndex(l, id) {
+    for (var i = 0; i < l.e.length; i++) if (l.e[i].id === id) return i;
+    return -1;
+  }
+  function nextEpisode(sid, l, afterId) {
+    var start = afterId ? epIndex(l, afterId) + 1 : 0;
+    for (var k = 0; k < l.e.length; k++) {
+      var ep = l.e[(start + k) % l.e.length];
+      if (!isWatched(sid, ep.id) && ep.id !== afterId) return ep;
+    }
+    return null;
+  }
+  function findList(sid, listId, vid) {
+    var st = catState(sid);
+    if (listId && st.byId[listId]) return st.byId[listId];
+    for (var i = 0; i < st.lists.length; i++) if (epIndex(st.lists[i], vid) >= 0) return st.lists[i];
+    return null;
+  }
+
+  /* ─────────────────────────────────────────────── DOM primitives */
+  function root() { return document.getElementById('slib'); }
+  function room() { return document.getElementById('room-youtube'); }
+  function btn(cls, action, arg, hk, inner, extra) {
+    return '<button type="button" class="' + cls + '" data-focusable data-zone="slib" data-action="' + action + '"' +
+      (arg != null ? ' data-arg="' + esc(arg) + '"' : '') + ' data-hk="' + esc(hk) + '"' + (extra || '') + '>' + inner + '</button>';
+  }
+  function bar(pct, cls) {
+    return '<span class="hlib-bar' + (cls ? ' ' + cls : '') + '"><span style="width:' + Math.round(pct * 100) + '%"></span></span>';
+  }
+  function pctOf(st) { return st.total ? st.watched / st.total : 0; }
+  function bindImages(scope) {
+    $$('img', scope).forEach(function (img) {
+      if (img._slBound) return;
+      img._slBound = true;
+      img.addEventListener('error', function () {
+        var src = img.getAttribute('src') || '';
+        var m = src.match(/\/api\/youtube\/thumb\/([A-Za-z0-9_-]+)/);
+        if (m) { img.src = 'https://i.ytimg.com/vi/' + m[1] + '/mqdefault.jpg'; return; }
+        img.style.visibility = 'hidden';
+      });
+    });
+  }
+  function hkOfFocus() {
+    var f = focusedEl(), r = root();
+    return f && r && r.contains(f) ? (f.getAttribute('data-hk') || '') : '';
+  }
+  function restoreFocus(key) {
+    var r = root();
+    if (!r || !activeHere()) return;
+    var el = null;
+    if (key) el = $$('[data-hk]', r).filter(function (n) { return n.getAttribute('data-hk') === key; })[0] || null;
+    if (!usable(el)) el = defaultTarget();
+    if (el) focusEl(el, { noScroll: false });
+  }
+  function activeHere() {
+    var a = v54();
+    return !!(a && a.activeRoom() === 'youtube' && effectiveSub() === 'libraries');
+  }
+  function defaultTarget() {
+    var r = root();
+    if (!r) return null;
+    if (H.focusCustomize) {
+      var a54 = v54();
+      if (!a54 || !a54.topModal()) {
+        H.focusCustomize = false;
+        var cb = $('[data-hk="customize"]', r);
+        if (usable(cb)) return cb;
+      }
+    }
+    var picks = H.view === 'detail'
+      ? ['[data-hk="d:next"]', '.hlib-ep-play', '[data-hk="d:markall"]', '.hlib-back']
+      : H.view === 'grid'
+        ? ['[data-hk="resume:play"]', '.hlib-card:not([hidden])', '.hlib-chip.is-on', '.hlib-back', '[data-hk="customize"]']
+        : ['.sl-rail-card', '.sl-card', '.sl-row', '[data-hk="restore"]', '[data-hk="customize"]', '[data-hk="hubsearch"]'];
+    for (var i = 0; i < picks.length; i++) {
+      var el = $(picks[i], r);
+      if (usable(el)) return el;
+    }
+    return null;
+  }
+
+  /* ─────────────────────────────────────────────── sub-view switch: Libraries | YouTube */
+  function effectiveSub() { return isSimple() ? 'libraries' : (H.prefs.subView === 'youtube' ? 'youtube' : 'libraries'); }
+  function applySub() {
+    var rm = room(), sub = effectiveSub();
+    if (rm) {
+      rm.setAttribute('data-sub', sub);
+      rm.classList.toggle('sl-inlib', sub === 'libraries' && H.view !== 'hub' && !H.direct);
+    }
+    $$('#sl-switch .sl-sw').forEach(function (b) {
+      var on = b.getAttribute('data-arg') === sub;
+      b.classList.toggle('is-on', on);
+      b.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    invalidate();
+    return sub;
+  }
+  function setSubView(sub) {
+    sub = sub === 'youtube' ? 'youtube' : 'libraries';
+    if (H.prefs.subView === sub && room() && room().getAttribute('data-sub') === sub) return;
+    H.prefs.subView = sub;
+    savePrefs(false);
+    applySub();
+    var a = v54();
+    if (sub === 'youtube') { if (a && typeof a.loadFeed === 'function') a.loadFeed(); }
+    else ensureView();
+  }
+  function onRoomEnter() {
+    var sub = applySub();
+    if (sub === 'youtube') return false;
+    ensureView();
+    return true;
+  }
+
+  /* ─────────────────────────────────────────────── view orchestration */
+  function ensureView() {
+    var r = root();
+    if (!r) return;
+    if (!H.index) {
+      if (!H.rendered) {
+        r.innerHTML = '<div class="sl-scroll" data-scroll><p class="hlib-empty sl-loading">' + esc(T('sl.loading', null, 'جارٍ تحميل المكتبات…')) + '</p></div>';
+        invalidate();
+      }
+      loadIndex().then(function () { H.rendered = false; ensureView(); afterAsyncRender(); });
+      return;
+    }
+    var vis = visibleScholars();
+    var direct = vis.length === 1;
+    if (direct && (!H.direct || H.sid !== vis[0].id || H.view === 'hub')) {
+      H.direct = true;
+      openScholar(vis[0].id, { keepFocus: true });
+      pull();
+      return;
+    }
+    if (!direct && H.direct) { H.direct = false; H.view = 'hub'; H.rendered = false; }
+    if (H.view !== 'hub' && H.sid && (isHidden(H.sid) || !H.byId[H.sid])) { H.view = 'hub'; H.rendered = false; }
+    if (!H.rendered) {
+      if (H.view === 'hub') renderHub();
+      else openScholar(H.sid, { keepFocus: true });
+    } else if (H.view === 'hub') {
+      refreshRail();
+    } else {
+      refreshAll();
+    }
+    applySub();
+    pull();
+  }
+  /** After an async render while the room is showing: only move focus when it was lost (never steal it from the dock). */
+  function afterAsyncRender() {
+    if (!activeHere()) return;
+    var a = v53();
+    if (a && typeof a.focusIfLost === 'function') a.focusIfLost();
+  }
+
+  /* ─────────────────────────────────────────────── hub */
+  function railItems() {
+    var items = [];
+    visibleScholars().forEach(function (s) {
+      var p = H.progress.scholars[s.id];
+      if (p && p.last && p.last.vid) items.push({ s: s, last: p.last });
+    });
+    items.sort(function (a, b) { return (b.last.at || 0) - (a.last.at || 0); });
+    return items.slice(0, RAIL_MAX);
+  }
+  function railHtml() {
+    var items = railItems();
+    if (!items.length) return '';
+    var cards = items.map(function (it) {
+      var l = it.last, s = it.s;
+      var sub = scName(s) + (l.listTitle ? ' · ' + l.listTitle : '');
+      return btn('sl-rail-card', 'slResume', s.id, 'rail:' + s.id,
+        '<span class="sl-rail-cover"><img alt="" decoding="async" width="240" height="135" src="' + esc(thumb(l.vid)) + '">' +
+          '<span class="sl-rail-play">' + icon('play') + '</span></span>' +
+        '<span class="sl-rail-text"><b><bdi>' + esc(l.t || scName(s)) + '</bdi></b><small><bdi>' + esc(sub) + '</bdi></small></span>',
+        accentStyle(s));
+    }).join('');
+    return '<section class="sl-rail" aria-label="' + esc(T('sl.continue', null, 'متابعة المشاهدة')) + '">' +
+      '<h3 class="sl-sec">' + esc(T('sl.continue', null, 'متابعة المشاهدة')) + '</h3><div class="sl-rail-row">' + cards + '</div></section>';
+  }
+  function hubToolsHtml() {
+    var seen = langsInUse(), lf = langFilter();
+    var langs = Object.keys(seen);
+    var pills = '';
+    if (langs.length > 1) {
+      pills = '<div class="seg sl-langs" role="group" aria-label="' + esc(T('sl.language', null, 'اللغة')) + '">' +
+        ['all', 'ar', 'en'].filter(function (l) { return l === 'all' || seen[l]; }).map(function (l) {
+          return btn('seg-btn sl-lang' + (lf === l ? ' is-on' : ''), 'slLang', l, 'lang:' + l,
+            '<span>' + esc(l === 'all' ? T('sl.all', null, 'الكل') : langLabel(l)) + '</span>', ' aria-pressed="' + (lf === l) + '"');
+        }).join('') + '</div>';
+    }
+    return '<div class="sl-tools">' +
+      '<label class="hlib-search sl-search" data-focusable data-zone="slib" data-action="slFocusInput" data-hk="hubsearch">' + icon('scroll') +
+        '<input id="sl-q" type="search" autocomplete="off" spellcheck="false" enterkeyhint="search" dir="auto" value="' + esc(H.hubQuery) + '"' +
+        ' placeholder="' + esc(T('sl.searchPh', null, 'ابحث عن شيخ أو سلسلة أو درس…')) + '" aria-label="' + esc(T('sl.searchPh', null, 'ابحث عن شيخ أو سلسلة أو درس…')) + '"></label>' +
+      pills +
+      btn('sl-custom-btn', 'slCustomize', null, 'customize', icon('sliders') + '<span>' + esc(T('sl.customize', null, 'إخفاء وإظهار المشايخ')) + '</span>') +
+    '</div>';
+  }
+  function scholarCard(s) {
+    var pinned = isPinned(s.id);
+    var summary = scSummary(s);
+    var spec = pick(s.specialty) || pick(s.title);
+    return btn('sl-card' + (pinned ? ' is-pinned' : ''), 'slOpen', s.id, 'sc:' + s.id,
+      '<span class="sl-medal" aria-hidden="true">' + esc(initials(s)) + '</span>' +
+      (pinned ? '<span class="sl-star" title="' + esc(T('sl.pinned', null, 'مثبّت')) + '">' + icon('star') + '</span>' : '') +
+      '<span class="sl-card-body"><b class="sl-card-name"><bdi>' + esc(scName(s)) + '</bdi></b>' +
+        (spec ? '<small class="sl-card-spec"><bdi>' + esc(spec) + '</bdi></small>' : '') +
+        '<span class="sl-card-meta"><span class="sl-lbadge">' + esc(langLabel(s.lang)) + '</span>' +
+          (summary ? '<span class="sl-card-sum">' + esc(summary) + '</span>' : '') + '</span></span>',
+      accentStyle(s));
+  }
+  function gridHtml() {
+    var vis = visibleScholars();
+    if (!vis.length) {
+      return '<div class="sl-empty"><b>' + esc(T('sl.none', null, 'لا يوجد مشايخ ظاهرون')) + '</b>' +
+        '<p>' + esc(T('sl.noneSub', null, 'كل المشايخ مخفيون الآن، ويمكنك إظهارهم في أي وقت.')) + '</p>' +
+        btn('hlib-act is-primary', 'slRestore', null, 'restore', icon('refresh') + '<span>' + esc(T('sl.restore', null, 'إظهار المشايخ المخفيين')) + '</span>') + '</div>';
+    }
+    var list = orderedScholars(vis);
+    if (!list.length) {
+      return '<p class="hlib-empty">' + esc(T('heweny.noResults', null, 'لا توجد نتائج مطابقة')) + ' ' +
+        btn('hlib-link', 'slLang', 'all', 'lang:clear', esc(T('sl.all', null, 'الكل'))) + '</p>';
+    }
+    var n = list.length;
+    var cls = n <= 8 ? ' is-row is-n' + n : ' is-many';
+    return '<h3 class="sl-sec">' + esc(T('sl.pick', null, 'اختر الشيخ لتصفّح مكتبته الكاملة')) + '</h3>' +
+      '<div class="sl-grid' + cls + '">' + list.map(scholarCard).join('') + '</div>';
+  }
+  function renderHub(focusKey) {
+    var r = root();
+    if (!r) return;
+    H.view = 'hub';
+    H.rendered = true;
+    r.innerHTML = '<div class="sl-scroll" id="sl-scroll" data-scroll><div class="sl-hub">' + hubToolsHtml() +
+      '<div id="sl-rail-wrap">' + railHtml() + '</div><div id="sl-results"></div></div></div>';
+    renderResults();
+    bindHubSearch();
+    bindImages(r);
+    applySub();
+    invalidate();
+    if (focusKey) restoreFocus(focusKey);
+  }
+  function refreshRail() {
+    var w = document.getElementById('sl-rail-wrap');
+    if (!w) return;
+    var keep = hkOfFocus();
+    var html = railHtml();
+    if (w._html === html) return;
+    w._html = html;
+    w.innerHTML = html;
+    bindImages(w);
+    invalidate();
+    if (keep && keep.indexOf('rail:') === 0) restoreFocus(keep);
+  }
+  function renderResults() {
+    var box = document.getElementById('sl-results');
+    if (!box) return;
+    if (!H.hubTokens.length) { box.innerHTML = gridHtml(); invalidate(); return; }
+    var tokens = H.hubTokens, vis = orderedScholars(visibleScholars());
+    var hitsS = vis.filter(function (s) { return matches(scSearchText(s), tokens); });
+    var series = [], eps = [], unloaded = 0;
+    vis.forEach(function (s) {
+      var st = catState(s.id);
+      if (!st.data) { unloaded++; return; }
+      st.lists.forEach(function (l) {
+        if (series.length < SEARCH_SERIES_MAX && matches(l.f, tokens)) series.push({ s: s, l: l });
+        if (eps.length >= SEARCH_EPS_MAX) return;
+        for (var i = 0; i < l.e.length && eps.length < SEARCH_EPS_MAX; i++) {
+          if (matches(epFold(l.e[i]), tokens)) eps.push({ s: s, l: l, ep: l.e[i], idx: i });
+        }
+      });
+    });
+    var html = '';
+    if (hitsS.length) html += '<h3 class="sl-sec">' + esc(T('sl.secScholars', null, 'المشايخ')) + '</h3><div class="sl-grid is-many">' + hitsS.map(scholarCard).join('') + '</div>';
+    if (series.length) {
+      html += '<h3 class="sl-sec">' + esc(T('sl.secSeries', null, 'السلاسل')) + '</h3><div class="sl-rows">' + series.map(function (x) {
+        var first = x.l.e[0] ? x.l.e[0].id : x.l.id;
+        return btn('sl-row', 'slOpenSeries', x.s.id + '|' + x.l.id, 'ser:' + x.s.id + ':' + x.l.id,
+          '<span class="sl-row-cover"><img alt="" decoding="async" width="160" height="90" src="' + esc(thumb(first)) + '"></span>' +
+          '<span class="sl-row-text"><b><bdi>' + esc(x.l.t) + '</bdi></b><small><bdi>' + esc(scName(x.s)) + '</bdi> · ' +
+          esc(x.l.kind === 'video' ? T('heweny.single', null, 'درس مفرد') : T('heweny.episodes', { n: N(x.l.e.length) }, '{n} حلقة')) + '</small></span>',
+          accentStyle(x.s));
+      }).join('') + '</div>';
+    }
+    if (eps.length) {
+      html += '<h3 class="sl-sec">' + esc(T('sl.secLessons', null, 'الدروس')) + '</h3><div class="sl-rows">' + eps.map(function (x) {
+        var w = isWatched(x.s.id, x.ep.id);
+        return btn('sl-row' + (w ? ' is-watched' : ''), 'slPlay', x.ep.id, 'ep:' + x.s.id + ':' + x.ep.id,
+          '<span class="sl-row-cover"><img alt="" decoding="async" width="160" height="90" src="' + esc(thumb(x.ep.id)) + '"><span class="sl-rail-play">' + icon('play') + '</span></span>' +
+          '<span class="sl-row-text"><b><bdi>' + esc(x.ep.t) + '</bdi></b><small><bdi>' + esc(scName(x.s)) + '</bdi> · <bdi>' + esc(x.l.t) + '</bdi>' +
+          (w ? ' · ' + esc(T('heweny.watched', null, 'تمت المشاهدة')) : '') + '</small></span>',
+          ' data-sid="' + esc(x.s.id) + '" data-list="' + esc(x.l.id) + '"' + accentStyle(x.s));
+      }).join('') + '</div>';
+    }
+    if (unloaded) {
+      html += '<p class="sl-searchall">' + (H.searchingAll
+        ? '<span class="sl-muted">' + esc(T('sl.searching', null, 'جارٍ البحث…')) + '</span>'
+        : btn('hlib-act', 'slSearchAll', null, 'searchall', icon('scroll') + '<span>' + esc(T('sl.searchAll', null, 'البحث داخل كل المكتبات')) + '</span>')) + '</p>';
+    }
+    if (!hitsS.length && !series.length && !eps.length && !unloaded) {
+      html += '<p class="hlib-empty">' + esc(T('heweny.noResults', null, 'لا توجد نتائج مطابقة')) + ' ' +
+        btn('hlib-link', 'slHubClear', null, 'hubclear', esc(T('heweny.clearFilters', null, 'مسح التصفية'))) + '</p>';
+    }
+    box.innerHTML = html;
+    bindImages(box);
+    invalidate();
+  }
+  var hubTimer = null;
+  function setHubQuery(q) {
+    H.hubQuery = q;
+    H.hubTokens = tokensOf(q);
+    renderResults();
+  }
+  function searchAll() {
+    if (H.searchingAll) return;
+    var pending = visibleScholars().filter(function (s) { return !catState(s.id).data; });
+    if (!pending.length) return;
+    H.searchingAll = true;
+    renderResults();
+    var i = 0;
+    (function step() {
+      if (i >= pending.length) {
+        H.searchingAll = false;
+        if (H.view === 'hub') {
+          var keep = hkOfFocus();
+          renderResults();
+          if (activeHere()) restoreFocus(keep && keep !== 'searchall' ? keep : '');
+        }
+        return;
+      }
+      var s = pending[i++];
+      ensureCatalog(s.id).then(step, step);
+    })();
+  }
+  function bindSearchInput(input, onChange, onLeave) {
+    if (!input) return;
+    var timer = null;
+    input.addEventListener('input', function () {
+      clearTimeout(timer);
+      timer = setTimeout(function () { onChange(input.value); }, 200);
+    });
+    input.addEventListener('keydown', function (e) {
+      var k = e.keyCode;
+      // The app's D-pad handler ignores keys typed into inputs; only these leave the field.
+      if (k === 13 || k === 27 || k === 461 || k === 40 || k === 38) {
+        e.preventDefault();
+        e.stopPropagation();
+        clearTimeout(timer);
+        onChange(input.value);
+        input.blur();
+        onLeave(k, input.parentNode);
+      }
+    });
+    input.addEventListener('focus', function () {
+      var label = input.parentNode;
+      if (label && focusedEl() !== label) focusEl(label, { noScroll: true });
+    });
+  }
+  function bindHubSearch() {
+    bindSearchInput(document.getElementById('sl-q'), setHubQuery, function (k, label) {
+      if (k === 13 && H.hubTokens.length) searchAll();
+      var target = label;
+      if (k === 13 || k === 40) target = $('#sl-results [data-focusable]', root()) || label;
+      focusEl(target);
+    });
+  }
+
+  /* ─────────────────────────────────────────────── customise modal (show / hide / pin / reset) */
+  var CM = { el: null };
+  function ensureModal() {
+    if (CM.el && document.body.contains(CM.el)) return CM.el;
+    var anchor = document.getElementById('settings-modal');
+    var parent = anchor ? anchor.parentNode : document.getElementById('stage');
+    if (!parent) return null;
+    var m = document.createElement('div');
+    m.id = 'sl-custom-modal';
+    m.className = 'modal sl-cm';
+    m.setAttribute('aria-hidden', 'true');
+    m.innerHTML =
+      '<div class="modal-scrim"></div>' +
+      '<div class="modal-card sl-cm-card" role="dialog" aria-modal="true" aria-labelledby="sl-cm-title">' +
+        '<header class="modal-head"><div><h2 id="sl-cm-title"></h2><p id="sl-cm-sub"></p></div>' +
+          '<button type="button" class="m-icon-btn" data-focusable data-zone="mhead" data-action="closeModal" id="sl-cm-close">' + icon('close') + '</button></header>' +
+        '<div class="modal-body" data-scroll><div id="sl-cm-body"></div></div>' +
+      '</div>';
+    parent.appendChild(m);
+    CM.el = m;
+    return m;
+  }
+  function cmBtn(cls, action, arg, hk, label, pressed) {
+    return '<button type="button" class="set-btn sl-cm-btn ' + cls + (pressed ? ' is-on' : '') + '" data-focusable data-zone="slcm" data-action="' + action + '"' +
+      (arg != null ? ' data-arg="' + esc(arg) + '"' : '') + ' data-hk="' + esc(hk) + '" aria-pressed="' + (pressed ? 'true' : 'false') + '">' + label + '</button>';
+  }
+  function renderModal(focusKey) {
+    var m = ensureModal();
+    if (!m) return;
+    document.getElementById('sl-cm-title').textContent = T('sl.customize', null, 'إخفاء وإظهار المشايخ');
+    document.getElementById('sl-cm-sub').textContent = T('sl.customizeSub', null, 'اختر المشايخ الظاهرين وثبّت المفضّلين في المقدمة');
+    var close = document.getElementById('sl-cm-close');
+    close.setAttribute('aria-label', T('tvClose', null, 'إغلاق'));
+    var rows = H.scholars.map(function (s) {
+      var hidden = isHidden(s.id), pinned = isPinned(s.id);
+      var spec = pick(s.specialty) || pick(s.title);
+      return '<div class="sl-cm-row' + (hidden ? ' is-hidden' : '') + '"' + accentStyle(s) + '>' +
+        '<span class="sl-medal is-sm" aria-hidden="true">' + esc(initials(s)) + '</span>' +
+        '<span class="sl-cm-text"><b><bdi>' + esc(scName(s)) + '</bdi></b><small><span class="sl-lbadge">' + esc(langLabel(s.lang)) + '</span>' +
+          (hidden ? ' <span class="sl-tag">' + esc(T('sl.hidden', null, 'مخفي')) + '</span>' : '') +
+          (spec ? ' <bdi>' + esc(spec) + '</bdi>' : '') + '</small></span>' +
+        '<span class="sl-cm-acts">' +
+          cmBtn('sl-cm-vis', 'slToggleHide', s.id, 'vis:' + s.id, icon(hidden ? 'check' : 'close') + '<span>' + esc(hidden ? T('sl.show', null, 'إظهار') : T('sl.hide', null, 'إخفاء')) + '</span>', false) +
+          cmBtn('sl-cm-pin', 'slTogglePin', s.id, 'pin:' + s.id, icon('star') + '<span>' + esc(pinned ? T('sl.unpin', null, 'إلغاء التثبيت') : T('sl.pin', null, 'تثبيت')) + '</span>', pinned) +
+        '</span></div>';
+    }).join('');
+    var body = document.getElementById('sl-cm-body');
+    body.innerHTML = '<div class="sl-cm-list">' + rows + '</div>' +
+      '<div class="sl-cm-foot">' +
+        cmBtn('sl-cm-reset', 'slResetPrefs', null, 'reset', icon('refresh') + '<span>' + esc(T('sl.reset', null, 'استعادة الافتراضي')) + '</span>', false) +
+        '<button type="button" class="set-btn is-on sl-cm-done" data-focusable data-zone="slcm" data-action="closeModal" data-hk="done">' + esc(T('sl.done', null, 'تم')) + '</button>' +
+      '</div>';
+    var a = v53();
+    if (a && typeof a.invalidateFocus === 'function') a.invalidateFocus();
+    if (focusKey) {
+      var el = $$('[data-hk]', body).filter(function (n) { return n.getAttribute('data-hk') === focusKey; })[0];
+      if (el) focusEl(el, { noScroll: false });
+    }
+  }
+  function openCustomize() {
+    var a = v54(), m = ensureModal();
+    if (!a || !m || !H.index) return;
+    renderModal();
+    a.openModal(m);
+  }
+  function prefsChanged(focusKey) {
+    savePrefs(true);
+    if (CM.el && CM.el.classList.contains('is-open')) renderModal(focusKey);
+    H.rendered = false;
+    H.focusCustomize = true;
+    if (activeHereOrIdle()) ensureView();
+  }
+  function activeHereOrIdle() { var a = v54(); return !!(a && a.activeRoom() === 'youtube'); }
+
+  /* ─────────────────────────────────────────────── scholar library */
+  function openScholar(sid, opts) {
+    var sc = H.byId[sid];
+    var r = root();
+    if (!sc || !r) return;
+    opts = opts || {};
+    if (H.sid !== sid) { H.catFilter = 'all'; H.status = 'all'; H.query = ''; H.tokens = []; H.qr = false; H.listId = ''; }
+    H.sid = sid;
+    var wantDetail = opts.listId || (H.view === 'detail' && H.listId && opts.keepFocus);
+    H.view = 'grid';
+    H.rendered = true;
+    renderLibShell();
+    applySub();
+    var st = catState(sid);
+    if (!st.data) {
+      setTop(scName(sc), '');
+      var body = document.getElementById('sl-lib-body');
+      if (body) body.innerHTML = '<p class="hlib-empty">' + esc(T('heweny.loading', null, 'جارٍ تحميل المكتبة…')) + '</p>';
+      invalidate();
+      if (!opts.keepFocus) restoreFocus('back');
+    }
+    ensureCatalog(sid).then(function () {
+      if (H.sid !== sid || H.view === 'hub') return;
+      var lid = opts.listId || (wantDetail ? H.listId : '');
+      if (lid && catState(sid).byId[lid]) renderDetail(lid, opts.keepFocus ? null : opts.focus);
+      else renderGrid(opts.keepFocus ? null : (opts.focus || ''));
+      if (opts.keepFocus) afterAsyncRender();
+      pull();
+    }).catch(function () {
+      if (H.sid !== sid) return;
+      var body = document.getElementById('sl-lib-body');
+      if (!body) return;
+      body.innerHTML = '<p class="hlib-empty">' + esc(T('heweny.loadFail', null, 'تعذّر تحميل المكتبة')) + '</p>' +
+        '<p class="hlib-empty">' + btn('hlib-act', 'slRetry', sid, 'retry', icon('refresh') + '<span>' + esc(T('heweny.retry', null, 'إعادة المحاولة')) + '</span>') + '</p>';
+      invalidate();
+      if (activeHere()) restoreFocus('retry');
+    });
+  }
+  function renderLibShell() {
+    var r = root();
+    if (!r) return;
+    var lead = H.direct
+      ? btn('hlib-back sl-chip-custom', 'slCustomize', null, 'customize', icon('sliders') + '<span>' + esc(T('sl.customize', null, 'إخفاء وإظهار المشايخ')) + '</span>')
+      : btn('hlib-back', 'slBack', null, 'back', icon('back') + '<span>' + esc(T('sl.back', null, 'العودة إلى المشايخ')) + '</span>');
+    r.innerHTML =
+      '<div class="hlib-top sl-top">' + lead +
+        '<div class="hlib-top-text"><h2 id="sl-top-title"></h2><p id="sl-top-sub"></p></div>' +
+      '</div>' +
+      '<div class="hlib-scroll sl-lib-scroll" id="sl-lib-scroll" data-scroll><div class="hlib-body" id="sl-lib-body"></div></div>';
+    H.cards = {};
+  }
+  function setTop(title, sub) {
+    var t = document.getElementById('sl-top-title'), s = document.getElementById('sl-top-sub');
+    if (t) t.innerHTML = '<bdi>' + esc(title) + '</bdi>';
+    if (s) s.textContent = sub || '';
+  }
+  function libStats(sid) {
+    var st = catState(sid), sc = H.byId[sid] || { counts: {} };
+    return T('heweny.stats', { s: N(sc.counts.lists || st.lists.length), v: N(sc.counts.episodes || st.total || 0), w: N(watchedCount(sid)) }, '{s} سلسلة · {v} درس · شاهدت {w}');
+  }
+  function radioIsOn(sc) {
+    var a = v54(), st = a ? a.audioState() : null, r = sc.radio;
+    return !!(r && st && st.active && st.mode === 'radio' && (st.radioId === r.id || st.id === r.id));
+  }
+  function heroHtml(sc) {
+    var spec = pick(sc.specialty), ttl = pick(sc.title);
+    var st = catState(sc.id);
+    var intro = '<div class="sl-intro"' + accentStyle(sc) + '><span class="sl-medal" aria-hidden="true">' + esc(initials(sc)) + '</span>' +
+      '<span class="sl-intro-text"><b><bdi>' + esc(scName(sc)) + '</bdi></b>' +
+        (spec || ttl ? '<small><bdi>' + esc(spec || ttl) + '</bdi></small>' : '') +
+        '<span class="sl-intro-meta"><span class="sl-lbadge">' + esc(langLabel(sc.lang)) + '</span>' +
+          (st.offline ? '<span class="sl-offline" id="sl-offline">' + icon('check') + '<span>' + esc(T('sl.offline', null, 'متاحة دون اتصال')) + '</span></span>' : '') +
+        '</span></span></div>';
+    var side = '';
+    if (sc.radio) {
+      var on = radioIsOn(sc);
+      side += btn('hlib-radio sl-radio' + (on ? ' is-live' : ''), 'slRadio', sc.id, 'radio',
+        '<span class="hlib-radio-ic">' + icon('radio') + '<span class="hlib-eq"><i></i><i></i><i></i></span></span>' +
+        '<span class="hlib-radio-text"><b>' + esc(pick(sc.radio.name) || (lang() === 'ar' ? sc.radio.ar : sc.radio.en) || sc.radio.ar || T('sl.radio', null, 'البث المباشر')) + '</b>' +
+        '<small>' + esc(T('sl.radio', null, 'البث المباشر')) + '</small></span>' +
+        '<span class="hlib-radio-go">' + icon('play') + '<span>' + esc(on ? T('heweny.radioOn', null, 'يُبث الآن') : T('heweny.radioPlay', null, 'استمع الآن')) + '</span></span>');
+    }
+    if (sc.books) {
+      side += btn('hlib-books sl-books', 'slBooks', sc.id, 'books',
+        icon('book') + '<span class="hlib-books-text"><b>' + esc(T('sl.books', null, 'الكتب والمؤلفات')) + '</b>' +
+        '<small>' + esc((sc.books.t && typeof sc.books.t === 'object') ? pick(sc.books.t)
+          : (lang() === 'ar' && sc.books.t ? sc.books.t : T('sl.booksSub', null, 'فتح مكتبة كتب الشيخ'))) + '</small></span>');
+      if (H.qr && window.QrSvg && typeof window.QrSvg.toSvg === 'function') {
+        side += '<div class="hlib-qr"><div class="hlib-qr-code">' + window.QrSvg.toSvg(sc.books.url) + '</div><p>' +
+          esc(T('heweny.booksScan', null, 'امسح الرمز بهاتفك لفتح مكتبة الكتب')) + '</p></div>';
+      }
+    }
+    return '<section class="sl-hero' + (side ? '' : ' is-solo') + '" id="sl-hero">' + intro + (side ? '<div class="sl-hero-side">' + side + '</div>' : '') + '</section>';
+  }
+  function refreshHero() {
+    var h = document.getElementById('sl-hero'), sc = H.byId[H.sid];
+    if (!h || !sc || H.view !== 'grid') return;
+    var keep = hkOfFocus();
+    h.outerHTML = heroHtml(sc);
+    invalidate();
+    if (keep === 'radio' || keep === 'books') restoreFocus(keep);
+  }
+  function resumeHtml(sid) {
+    var last = (H.progress.scholars[sid] || {}).last;
+    var l = last ? findList(sid, last.listId, last.vid) : null;
+    if (!last || !l) return '';
+    var ep = l.e[epIndex(l, last.vid)] || { id: last.vid, t: last.t };
+    var st = seriesStats(sid, l), w = isWatched(sid, ep.id), nx = nextEpisode(sid, l, ep.id);
+    return '<section class="hlib-resume">' +
+      '<span class="hlib-resume-cover"><img alt="" decoding="async" width="240" height="135" src="' + esc(thumb(ep.id)) + '"></span>' +
+      '<div class="hlib-resume-text"><span class="hlib-kicker">' + esc(T('sl.continue', null, 'متابعة المشاهدة')) + '</span>' +
+        '<b><bdi>' + esc(ep.t || last.t) + '</bdi></b>' +
+        '<small><bdi>' + esc(l.t) + '</bdi> · ' + esc(T('heweny.watchedOf', { x: N(st.watched), y: N(st.total) }, 'شاهدت {x} من {y}')) + '</small>' +
+        bar(pctOf(st)) +
+      '</div>' +
+      '<div class="hlib-resume-actions">' +
+        btn('hlib-act is-primary', 'slResume', sid, 'resume:play', icon('play') + '<span>' + esc(T('heweny.resume', null, 'استئناف')) + '</span>') +
+        btn('hlib-act hlib-wbtn' + (w ? ' is-on' : ''), 'slToggle', ep.id, 'resume:w', icon('check') + '<span>' + esc(w ? T('heweny.watched', null, 'تمت المشاهدة') : T('heweny.markWatched', null, 'علّم كمُشاهَد')) + '</span>', ' aria-pressed="' + w + '"') +
+        (nx ? btn('hlib-act', 'slPlay', nx.id, 'resume:next', icon('skip-l') + '<span>' + esc(T('heweny.nextEp', null, 'الحلقة التالية')) + '</span>', ' data-sid="' + esc(sid) + '" data-list="' + esc(l.id) + '"') : '') +
+        btn('hlib-act', 'slCard', l.id, 'resume:open', icon('list') + '<span>' + esc(T('heweny.openSeries', null, 'فتح السلسلة')) + '</span>') +
+      '</div></section>';
+  }
+  function statusSeg() {
+    return ['all', 'unwatched', 'watched'].map(function (s) {
+      var key = s === 'all' ? 'heweny.stAll' : s === 'unwatched' ? 'heweny.stUnwatched' : 'heweny.stWatched';
+      var fb = s === 'all' ? 'الكل' : s === 'unwatched' ? 'لم أشاهده' : 'شاهدته';
+      return btn('seg-btn hlib-st' + (H.status === s ? ' is-on' : ''), 'slStatus', s, 'st:' + s, '<span>' + esc(T(key, null, fb)) + '</span>');
+    }).join('');
+  }
+  function toolsHtml(sid) {
+    var st = catState(sid);
+    var chips = st.cats.length > 1 ? ['all'].concat(st.cats).map(function (c) {
+      return btn('chip hlib-chip' + (H.catFilter === c ? ' is-on' : ''), 'slCat', c, 'cat:' + c,
+        esc(c === 'all' ? T('heweny.all', null, 'الكل') : catLabel(sid, c)));
+    }).join('') : '';
+    return '<div class="hlib-tools">' +
+      (chips ? '<div class="hlib-cats" id="sl-cats" role="group">' + chips + '</div>' : '') +
+      '<div class="hlib-filterbar">' +
+        '<label class="hlib-search" data-focusable data-zone="slib" data-action="slFocusInput" data-hk="search">' + icon('scroll') +
+          '<input id="sl-lq" type="search" autocomplete="off" spellcheck="false" enterkeyhint="search" dir="auto" value="' + esc(H.query) + '"' +
+          ' placeholder="' + esc(T('heweny.searchPh', null, 'ابحث في السلاسل والدروس…')) + '" aria-label="' + esc(T('heweny.searchPh', null, 'ابحث في السلاسل والدروس…')) + '"></label>' +
+        '<div class="seg hlib-status" role="group">' + statusSeg() + '</div>' +
+      '</div></div>';
+  }
+  function renderGrid(focusKey) {
+    var body = document.getElementById('sl-lib-body'), sc = H.byId[H.sid];
+    if (!body || !sc) return;
+    H.view = 'grid';
+    if (H.catFilter !== 'all' && catState(sc.id).cats.indexOf(H.catFilter) < 0) H.catFilter = 'all';
+    setTop(scName(sc), libStats(sc.id));
+    body.innerHTML = heroHtml(sc) + '<div id="sl-resume-wrap">' + resumeHtml(sc.id) + '</div>' + toolsHtml(sc.id) +
+      '<p class="hlib-count" id="sl-count"></p><div class="hlib-grid" id="sl-grid"></div>';
+    bindSearchInput(document.getElementById('sl-lq'), setQuery, function (k, label) {
+      var target = label;
+      if (k === 13 || k === 40) target = $('#sl-grid .hlib-card:not([hidden])', root()) || $('#sl-count .hlib-link', root()) || label;
+      else if (k === 38) target = $('.hlib-chip.is-on', root()) || label;
+      focusEl(target);
+    });
+    buildGrid(sc.id);
+    applyFilters();
+    bindImages(body);
+    applySub();
+    invalidate();
+    if (focusKey !== null && activeHere()) restoreFocus(focusKey || '');
+  }
+  function cardInner(sid, l) {
+    var st = seriesStats(sid, l);
+    var first = l.e[0] ? l.e[0].id : l.id;
+    return '<span class="hlib-cover"><img alt="" decoding="async" loading="lazy" width="320" height="180" src="' + esc(thumb(first)) + '">' +
+        '<span class="hlib-badge">' + esc(catLabel(sid, l.c)) + '</span>' +
+        '<span class="hlib-count-pill">' + esc(l.kind === 'video' ? T('heweny.single', null, 'درس مفرد') : T('heweny.episodes', { n: N(l.e.length) }, '{n} حلقة')) + '</span></span>' +
+      '<span class="hlib-card-body"><span class="hlib-card-title"><bdi>' + esc(l.t) + '</bdi></span>' +
+        '<span class="hlib-card-meta"><span class="hlib-wof">' + esc(T('heweny.watchedOf', { x: N(st.watched), y: N(st.total) }, 'شاهدت {x} من {y}')) + '</span>' +
+        '<span class="hlib-match"></span></span>' + bar(pctOf(st)) + '</span>';
+  }
+  function buildGrid(sid) {
+    var grid = document.getElementById('sl-grid');
+    if (!grid) return;
+    grid.innerHTML = catState(sid).lists.map(function (l) {
+      var st = seriesStats(sid, l);
+      return btn('hlib-card' + (st.total && st.watched === st.total ? ' is-done' : ''), 'slCard', l.id, 'card:' + l.id, cardInner(sid, l));
+    }).join('');
+    H.cards = {};
+    $$('.hlib-card', grid).forEach(function (el) { H.cards[el.getAttribute('data-arg')] = el; });
+  }
+  function updateCard(sid, l) {
+    var el = H.cards[l.id];
+    if (!el) return;
+    var st = seriesStats(sid, l);
+    var w = el.querySelector('.hlib-wof');
+    if (w) w.textContent = T('heweny.watchedOf', { x: N(st.watched), y: N(st.total) }, 'شاهدت {x} من {y}');
+    var fill = el.querySelector('.hlib-bar > span');
+    if (fill) fill.style.width = Math.round(pctOf(st) * 100) + '%';
+    el.classList.toggle('is-done', st.total > 0 && st.watched === st.total);
+    el.classList.toggle('is-started', st.watched > 0);
+  }
+  function applyFilters() {
+    var sid = H.sid, shown = 0;
+    catState(sid).lists.forEach(function (l) {
+      var el = H.cards[l.id];
+      if (!el) return;
+      var ok = H.catFilter === 'all' || l.c === H.catFilter;
+      var info = null;
+      if (ok) {
+        info = filterEpisodes(sid, l);
+        ok = info.eps.length > 0 || (!H.tokens.length && H.status === 'all');
+      }
+      el.hidden = !ok;
+      var m = el.querySelector('.hlib-match');
+      if (m) m.textContent = ok && H.tokens.length && !info.titleHit ? T('heweny.matches', { n: N(info.eps.length) }, '{n} حلقة تطابق البحث') : '';
+      updateCard(sid, l);
+      if (ok) shown++;
+    });
+    var c = document.getElementById('sl-count');
+    if (c) {
+      c.innerHTML = shown
+        ? esc(T('heweny.countSeries', { n: N(shown) }, '{n} سلسلة'))
+        : esc(T('heweny.noResults', null, 'لا توجد نتائج مطابقة')) + ' ' + btn('hlib-link', 'slClear', null, 'clear', esc(T('heweny.clearFilters', null, 'مسح التصفية')));
+    }
+    invalidate();
+  }
+  function setQuery(q) {
+    H.query = q;
+    H.tokens = tokensOf(q);
+    if (H.view === 'grid') applyFilters();
+  }
+  function renderDetail(listId, focusKey) {
+    var sid = H.sid, st0 = catState(sid), l = st0.byId[listId];
+    var body = document.getElementById('sl-lib-body');
+    if (!l || !body) return;
+    H.view = 'detail';
+    H.listId = listId;
+    var st = seriesStats(sid, l), info = filterEpisodes(sid, l);
+    var filtered = info.eps.length !== l.e.length;
+    var last = (H.progress.scholars[sid] || {}).last;
+    var allDone = st.total > 0 && st.watched === st.total;
+    setTop(l.t, scName(H.byId[sid]) + ' · ' + catLabel(sid, l.c) + ' · ' + T('heweny.episodes', { n: N(l.e.length) }, '{n} حلقة'));
+    var rows = info.eps.map(function (ep) {
+      var w = isWatched(sid, ep.id), idx = epIndex(l, ep.id) + 1, isLast = !!(last && last.vid === ep.id);
+      return '<li class="hlib-ep' + (w ? ' is-watched' : '') + (isLast ? ' is-last' : '') + '" data-vid="' + esc(ep.id) + '">' +
+        '<span class="hlib-ep-no">' + esc(N(idx)) + '</span>' +
+        '<span class="hlib-ep-text"><span class="hlib-ep-title"><bdi>' + esc(ep.t) + '</bdi></span>' +
+          (isLast ? '<small class="hlib-ep-tag">' + esc(T('heweny.lastOpened', null, 'آخر ما فتحته')) + '</small>' : '') + '</span>' +
+        btn('hlib-ep-play', 'slPlay', ep.id, 'ep:p:' + ep.id, icon('play') + '<span>' + esc(T('heweny.play', null, 'تشغيل')) + '</span>', ' data-sid="' + esc(sid) + '" data-list="' + esc(l.id) + '"') +
+        btn('hlib-ep-w hlib-wbtn' + (w ? ' is-on' : ''), 'slToggle', ep.id, 'ep:w:' + ep.id,
+          icon('check') + '<span>' + esc(w ? T('heweny.watched', null, 'تمت المشاهدة') : T('heweny.markWatched', null, 'علّم كمُشاهَد')) + '</span>',
+          ' aria-pressed="' + w + '"') +
+        '</li>';
+    }).join('');
+    body.innerHTML =
+      '<section class="hlib-dhead">' +
+        '<div class="hlib-dinfo"><span class="hlib-badge">' + esc(catLabel(sid, l.c)) + '</span>' +
+          '<b class="hlib-dprog" id="sl-dprog">' + esc(T('heweny.watchedOf', { x: N(st.watched), y: N(st.total) }, 'شاهدت {x} من {y}')) + '</b>' +
+          bar(pctOf(st), 'is-big') + '</div>' +
+        '<div class="hlib-dactions">' +
+          (allDone ? '' : btn('hlib-act is-primary', 'slNext', l.id, 'd:next', icon('play') + '<span>' + esc(T('heweny.playNext', null, 'تشغيل الحلقة التالية')) + '</span>')) +
+          (allDone ? '' : btn('hlib-act', 'slMarkNext', l.id, 'd:marknext', icon('check') + '<span>' + esc(T('heweny.markNext', null, 'علّم الحلقة التالية كمُشاهَدة')) + '</span>')) +
+          btn('hlib-act', 'slMarkAll', l.id, 'd:markall', icon(allDone ? 'refresh' : 'layers') + '<span>' + esc(allDone ? T('heweny.unmarkAll', null, 'إلغاء تحديد السلسلة') : T('heweny.markAll', null, 'علّم السلسلة كلها')) + '</span>') +
+        '</div>' +
+      '</section>' +
+      '<div class="hlib-dfilter"><div class="seg hlib-status" role="group">' + statusSeg() + '</div>' +
+        (filtered ? '<span class="hlib-showing">' + esc(T('heweny.showing', { x: N(info.eps.length), y: N(l.e.length) }, 'عرض {x} من {y}')) + '</span>' +
+          btn('hlib-link', 'slClear', null, 'clear', esc(T('heweny.clearFilters', null, 'مسح التصفية'))) : '') +
+      '</div>' +
+      (rows ? '<ol class="hlib-eps">' + rows + '</ol>' : '<p class="hlib-empty">' + esc(T('heweny.noResults', null, 'لا توجد نتائج مطابقة')) + '</p>');
+    var sc = document.getElementById('sl-lib-scroll');
+    if (sc && !focusKey) sc.scrollTop = 0;
+    applySub();
+    invalidate();
+    if (focusKey !== null && activeHere()) restoreFocus(focusKey);
+  }
+  /** In-place refresh after a watched toggle / remote merge: rows, cards, resume and headers keep their focus. */
+  function refreshAll(focusKey) {
+    if (!root()) return;
+    var keep = focusKey || hkOfFocus();
+    if (H.view === 'hub') {
+      refreshRail();
+      if (H.hubTokens.length) { renderResults(); if (keep) restoreFocus(keep); }
+      return;
+    }
+    var sid = H.sid, st0 = catState(sid);
+    if (!st0.data) return;
+    if (H.view === 'detail') {
+      var l = st0.byId[H.listId];
+      if (!l) return;
+      var st = seriesStats(sid, l);
+      $$('.hlib-ep', root()).forEach(function (row) {
+        var id = row.getAttribute('data-vid'), w = isWatched(sid, id);
+        row.classList.toggle('is-watched', w);
+        var b = row.querySelector('.hlib-ep-w');
+        if (b) {
+          b.classList.toggle('is-on', w);
+          b.setAttribute('aria-pressed', String(w));
+          var s = b.querySelector('span');
+          if (s) s.textContent = w ? T('heweny.watched', null, 'تمت المشاهدة') : T('heweny.markWatched', null, 'علّم كمُشاهَد');
+        }
+      });
+      var allDone = st.total > 0 && st.watched === st.total;
+      var hasNext = !!$('[data-hk="d:next"]', root());
+      if (allDone === hasNext) { renderDetail(l.id, keep && keep !== 'd:next' && keep !== 'd:marknext' ? keep : 'd:markall'); return; }
+      var dp = document.getElementById('sl-dprog');
+      if (dp) dp.textContent = T('heweny.watchedOf', { x: N(st.watched), y: N(st.total) }, 'شاهدت {x} من {y}');
+      var fill = $('.hlib-dhead .hlib-bar > span', root());
+      if (fill) fill.style.width = Math.round(pctOf(st) * 100) + '%';
+      updateCard(sid, l);
+    } else {
+      var wrap = document.getElementById('sl-resume-wrap');
+      if (wrap) { wrap.innerHTML = resumeHtml(sid); bindImages(wrap); }
+      st0.lists.forEach(function (x) { updateCard(sid, x); });
+      setTop(scName(H.byId[sid]), libStats(sid));
+      var hero = document.getElementById('sl-hero');
+      if (hero) hero.outerHTML = heroHtml(H.byId[sid]);
+      invalidate();
+      if (keep && activeHere()) restoreFocus(keep);
+    }
+  }
+  function backFromDetail() {
+    var from = H.listId;
+    renderGrid('card:' + from);
+    var card = H.cards[from];
+    if (card && card.hidden) restoreFocus('');
+  }
+  function backToHub() {
+    var from = H.sid;
+    H.view = 'hub';
+    H.rendered = true;
+    renderHub('sc:' + from);
+  }
+
+  /* ─────────────────────────────────────────────── actions */
+  function recordLast(sid, vid, listId) {
+    var l = findList(sid, listId, vid);
+    var ep = l ? l.e[epIndex(l, vid)] : null;
+    var prev = (H.progress.scholars[sid] || {}).last;
+    var entry = {
+      scholarId: sid, listId: l ? l.id : (listId || (prev && prev.vid === vid ? prev.listId : '')), vid: vid,
+      t: ep ? String(ep.t || '') : (prev && prev.vid === vid ? prev.t : ''),
+      listTitle: l ? l.t : (prev && prev.vid === vid ? prev.listTitle : ''),
+      idx: l ? epIndex(l, vid) : -1, at: now()
+    };
+    ps(sid).last = entry;
+    H.progress.lastGlobal = entry;
+    saveProgress();
+  }
+  function play(sid, vid, listId) {
+    if (!H.byId[sid] || !VALID_VID.test(vid || '')) return;
+    recordLast(sid, vid, listId);
+    var a = v54();
+    if (a) a.openVideo(vid);
+    setTimeout(function () {
+      if (!activeHere()) return;
+      if (H.view === 'detail' && H.sid === sid) {
+        $$('.hlib-ep', root()).forEach(function (row) {
+          var isLast = row.getAttribute('data-vid') === vid;
+          if (row.classList.contains('is-last') === isLast) return;
+          row.classList.toggle('is-last', isLast);
+          var txt = row.querySelector('.hlib-ep-text'), tag = row.querySelector('.hlib-ep-tag');
+          if (isLast && !tag && txt) txt.insertAdjacentHTML('beforeend', '<small class="hlib-ep-tag">' + esc(T('heweny.lastOpened', null, 'آخر ما فتحته')) + '</small>');
+          if (!isLast && tag) tag.parentNode.removeChild(tag);
+        });
+      } else refreshAll();
+    }, 60);
+  }
+  function resume(sid) {
+    var last = (H.progress.scholars[sid] || {}).last;
+    if (last) play(sid, last.vid, last.listId);
+  }
+  function toggle(sid, vid) {
+    var on = !isWatched(sid, vid);
+    setWatched(sid, vid, on);
+    saveProgress();
+    var l = H.view === 'detail' ? catState(sid).byId[H.listId] : findList(sid, ((H.progress.scholars[sid] || {}).last || {}).listId, vid);
+    if (on && l) {
+      var st = seriesStats(sid, l);
+      toast(st.watched === st.total ? T('heweny.tstAllDone', null, 'أكملت هذه السلسلة، بارك الله فيك') : T('heweny.tstMarked', null, 'تمت المشاهدة ✓'));
+    } else if (!on) toast(T('heweny.tstUnmarked', null, 'أُلغي التحديد'));
+    refreshAll();
+  }
+  function playRadio(sc) {
+    var a = v54(), r = sc && sc.radio;
+    if (!a || !r) return;
+    var nm = pick(r.name) || (lang() === 'ar' ? r.ar : (r.en || r.ar)) || scName(sc);
+    var urls = [r.url].concat(Array.isArray(r.urls) ? r.urls : []).filter(function (u, i, arr) { return u && arr.indexOf(u) === i; });
+    a.playRadio({ id: r.id || (sc.id + '-radio'), name: nm, subtitle: T('sl.radio', null, 'البث المباشر'), url: r.url, urls: urls });
+    setTimeout(function () { if (activeHere() && H.view === 'grid' && H.sid === sc.id) refreshAll('radio'); }, 700);
+  }
+
+  function registerActions() {
+    var a = v53();
+    if (!a || typeof a.registerActions !== 'function') return false;
+    a.registerActions({
+      slSub: function (sub) { setSubView(sub); },
+      slOpen: function (sid) { if (H.byId[sid]) { H.direct = false; openScholar(sid); } },
+      slBack: function () { if (H.view === 'detail') backFromDetail(); else backToHub(); },
+      slRetry: function (sid) { if (H.byId[sid || H.sid]) openScholar(sid || H.sid); },
+      slCustomize: function () { openCustomize(); },
+      slRestore: function () { H.prefs.hidden = []; prefsChanged(''); toast(T('sl.tstRestored', null, 'عاد كل المشايخ إلى الظهور')); },
+      slLang: function (l) {
+        H.prefs.langFilter = l === 'ar' || l === 'en' ? l : 'all';
+        savePrefs(false);
+        if (H.view === 'hub') renderHub('lang:' + H.prefs.langFilter);
+      },
+      slFocusInput: function (_, el) {
+        var input = el && el.querySelector('input');
+        if (input) { try { input.focus(); } catch (_) {} }
+      },
+      slHubClear: function () { setHubQuery(''); renderHub('hubsearch'); },
+      slSearchAll: function () { searchAll(); },
+      slOpenSeries: function (arg) {
+        var parts = String(arg || '').split('|');
+        if (H.byId[parts[0]]) { H.direct = visibleScholars().length === 1; openScholar(parts[0], { listId: parts[1] }); }
+      },
+      slResume: function (sid) { resume(sid || H.sid); },
+      slPlay: function (vid, el) {
+        var sid = (el && el.getAttribute('data-sid')) || H.sid;
+        play(sid, vid, (el && el.getAttribute('data-list')) || (H.view === 'detail' ? H.listId : ''));
+      },
+      slToggle: function (vid) { if (VALID_VID.test(vid || '') && H.sid) toggle(H.sid, vid); },
+      slRadio: function (sid) { playRadio(H.byId[sid || H.sid]); },
+      slBooks: function (sid) {
+        var sc = H.byId[sid || H.sid], url = sc && sc.books && sc.books.url;
+        if (!url || !/^https?:\/\//i.test(url)) return;
+        if (isTv()) { H.qr = !H.qr; refreshHero(); return; }
+        try { window.open(url, '_blank', 'noopener'); } catch (_) {}
+      },
+      slCat: function (c) {
+        H.catFilter = c || 'all';
+        $$('.hlib-chip', root()).forEach(function (el) { el.classList.toggle('is-on', el.getAttribute('data-arg') === H.catFilter); });
+        applyFilters();
+      },
+      slStatus: function (s) {
+        H.status = s || 'all';
+        if (H.view === 'detail') { renderDetail(H.listId, 'st:' + H.status); return; }
+        $$('.hlib-st', root()).forEach(function (el) { el.classList.toggle('is-on', el.getAttribute('data-arg') === H.status); });
+        applyFilters();
+      },
+      slClear: function () {
+        H.catFilter = 'all'; H.status = 'all'; setQuery('');
+        if (H.view === 'detail') renderDetail(H.listId, 'st:all');
+        else renderGrid('search');
+      },
+      slCard: function (id) { if (catState(H.sid).byId[id]) renderDetail(id); },
+      slNext: function (listId) {
+        var sid = H.sid, l = catState(sid).byId[listId], last = (H.progress.scholars[sid] || {}).last;
+        if (!l) return;
+        var ep = nextEpisode(sid, l, last && last.listId === l.id ? last.vid : '') || nextEpisode(sid, l, '');
+        if (ep) play(sid, ep.id, l.id);
+      },
+      slMarkNext: function (listId) {
+        var sid = H.sid, l = catState(sid).byId[listId];
+        var ep = l ? nextEpisode(sid, l, '') : null;
+        if (!ep) return;
+        setWatched(sid, ep.id, true);
+        saveProgress();
+        var st = seriesStats(sid, l);
+        toast(st.watched === st.total ? T('heweny.tstAllDone', null, 'أكملت هذه السلسلة، بارك الله فيك')
+          : T('heweny.tstMarkedEp', { t: ep.t }, 'تمت المشاهدة: {t}'));
+        refreshAll();
+      },
+      slMarkAll: function (listId) {
+        var sid = H.sid, l = catState(sid).byId[listId];
+        if (!l) return;
+        var st = seriesStats(sid, l), all = st.watched === st.total;
+        l.e.forEach(function (ep) { setWatched(sid, ep.id, !all); });
+        saveProgress();
+        toast(all ? T('heweny.tstSeriesUnmarked', null, 'أُلغي تحديد السلسلة') : T('heweny.tstSeriesMarked', null, 'تم تحديد السلسلة كلها كمُشاهَدة'));
+        renderDetail(l.id, 'd:markall');
+      },
+      slToggleHide: function (sid) {
+        if (!H.byId[sid]) return;
+        var i = H.prefs.hidden.indexOf(sid);
+        if (i >= 0) H.prefs.hidden.splice(i, 1); else H.prefs.hidden.push(sid);
+        prefsChanged('vis:' + sid);
+      },
+      slTogglePin: function (sid) {
+        if (!H.byId[sid]) return;
+        var i = H.prefs.pinned.indexOf(sid);
+        if (i >= 0) H.prefs.pinned.splice(i, 1);
+        else { H.prefs.pinned.push(sid); var h = H.prefs.hidden.indexOf(sid); if (h >= 0) H.prefs.hidden.splice(h, 1); }
+        prefsChanged('pin:' + sid);
+      },
+      slResetPrefs: function () {
+        H.prefs.hidden = []; H.prefs.pinned = []; H.prefs.langFilter = '';
+        prefsChanged('reset');
+        toast(T('sl.tstReset', null, 'أُعيدت قائمة المشايخ إلى الوضع الافتراضي'));
+      }
+    });
+    var b = v54();
+    if (b) {
+      b.registerBack(function (activeRoom) {
+        if (activeRoom !== 'youtube') return false;
+        var sub = effectiveSub();
+        if (sub === 'libraries') {
+          var ae = document.activeElement;
+          if (ae && (ae.id === 'sl-q' || ae.id === 'sl-lq')) { ae.blur(); focusEl(ae.parentNode); return true; }
+          if (H.view === 'detail') { backFromDetail(); return true; }
+          if (H.view === 'grid' && !H.direct) { backToHub(); return true; }
+          if (H.view === 'hub' && H.hubTokens.length) { setHubQuery(''); renderHub('hubsearch'); return true; }
+        }
+        // TV remote: the room's last Back step lands on the dock (Scholars tab); the next Back goes Home.
+        if (isTv()) {
+          var f = focusedEl(), dock = document.getElementById('dock');
+          if (dock && f && !dock.contains(f)) {
+            var tab = $('#dock .dock-tab.is-active', dock);
+            if (usable(tab)) { focusEl(tab); return true; }
+          }
+        }
+        return false;
+      });
+      b.registerFocus(function (activeRoom) {
+        if (activeRoom !== 'youtube' || effectiveSub() !== 'libraries') return null;
+        return defaultTarget();
+      });
+    }
+    return true;
+  }
+
+  function onLangChange() {
+    H.scholars.forEach(function (s) { s._f = ''; });
+    var sw = document.getElementById('sl-switch');
+    var a = v53();
+    if (sw && a && typeof a.hydrateIcons === 'function') a.hydrateIcons(sw);
+    if (!H.rendered || !root()) return;
+    var keep = hkOfFocus() || null;
+    if (H.view === 'hub') renderHub(keep);
+    else if (catState(H.sid).data) {
+      var wasDetail = H.view === 'detail';
+      renderLibShell();
+      if (wasDetail) renderDetail(H.listId, keep); else renderGrid(keep);
+    }
+    if (CM.el && CM.el.classList.contains('is-open')) renderModal(hkOfModal());
+  }
+  function hkOfModal() {
+    var f = focusedEl();
+    return f && CM.el && CM.el.contains(f) ? (f.getAttribute('data-hk') || '') : '';
+  }
+
+  function boot() {
+    if (H.booted) return;
+    if (!registerActions()) { setTimeout(boot, 120); return; }
+    H.booted = true;
+    var a = v53();
+    if (a && typeof a.hydrateIcons === 'function') a.hydrateIcons(document.getElementById('sl-switch'));
+    applySub();
+    // Back from YouTube on the TV / tab switch on PC: pick up progress recorded elsewhere.
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) return;
+      if (activeHere()) { pull(); refreshAll(); }
+    });
+    window.addEventListener('itv:room', function (e) {
+      var r = e && e.detail ? e.detail.room : '';
+      if (r === 'youtube' && effectiveSub() === 'libraries' && H.rendered && H.view === 'hub') refreshRail();
+    });
+    if (typeof MutationObserver === 'function') {
+      new MutationObserver(onLangChange).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
+    }
+    // Warm the index while the app is idle so the room opens instantly.
+    var warm = function () { loadIndex().then(function () { if (activeHereOrIdle() && effectiveSub() === 'libraries') { H.rendered = false; ensureView(); afterAsyncRender(); } }); };
+    if (typeof requestIdleCallback === 'function') requestIdleCallback(warm, { timeout: 2500 });
+    else setTimeout(warm, 1200);
+  }
+
+  var PUBLIC = {
+    onRoomEnter: onRoomEnter,
+    subView: effectiveSub,
+    setSubView: setSubView,
+    open: function (sid) {
+      var go = function () {
+        var a = v54();
+        if (a && a.activeRoom() !== 'youtube') a.showRoom('youtube');
+        if (effectiveSub() !== 'libraries') setSubView('libraries');
+        if (H.byId[sid]) { H.direct = visibleScholars().length === 1; openScholar(sid); }
+      };
+      if (H.index) go(); else loadIndex().then(go);
+    },
+    openHub: function () { if (H.view !== 'hub' && !H.direct) backToHub(); },
+    view: function () { return H.view; },
+    scholars: function () { return H.scholars.map(function (s) { return { id: s.id, hidden: isHidden(s.id), pinned: isPinned(s.id) }; }); },
+    progress: function () { return JSON.parse(JSON.stringify(H.progress)); },
+    prefs: function () { return JSON.parse(JSON.stringify(H.prefs)); },
+    ready: function () { return loadIndex().then(function () { return { scholars: H.scholars.length, synthetic: !!(H.index && H.index.synthetic) }; }); }
+  };
+  window.ScholarLibraries = PUBLIC;
+  // v5.4 compatibility shim: the single-scholar API now opens that scholar inside the multi-scholar engine.
+  window.HewenyLibrary = window.HewenyLib = {
+    open: function () { PUBLIC.open(LEGACY_ID); },
+    close: function () { PUBLIC.openHub(); },
+    isOpen: function () { return H.view !== 'hub' && H.sid === LEGACY_ID && activeHere(); },
+    view: function () { return H.view === 'hub' ? 'grid' : H.view; },
+    progress: function () { return JSON.parse(JSON.stringify(H.progress.scholars[LEGACY_ID] || { watched: {}, deleted: {}, last: null })); },
+    ready: function () {
+      return loadIndex().then(function () { return ensureCatalog(H.byId[LEGACY_ID] ? LEGACY_ID : H.scholars[0].id); })
+        .then(function (st) { return { lists: st.lists.length, videos: st.total }; });
+    }
+  };
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+})();

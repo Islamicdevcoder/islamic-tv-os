@@ -4,6 +4,19 @@ All notable changes to **Islamic TV OS** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.5.0] - 2026-12-15
+
+### Added
+- **Multi-Scholar Libraries & YouTube Split (`app/js/scholar-libraries.js` & `app/assets/library/scholars/`):** Kept a clean 5-tab dock with a dedicated **Scholars** room featuring a `[Scholar Libraries | Latest on YouTube]` segmented switch (Simple Mode shows Scholar Libraries only for elders and kids).
+- **Verified Wave 1 Arabic & English Scholar Catalogs (`tools/build_scholar_library.py`):** Expanded beyond Sheikh Abu Ishaq Al-Heweny (bundled offline) with lazy-loaded, SHA-256-verified curated libraries for Sheikh Ahmed Al-Sayed, Sheikh Mohammed Khairy (Ayat Center), Sheikh Othman Al-Khamis, Sheikh Ibn Uthaymeen, Ustadh Tim Humble, Sheikh Assim Al-Hakeem, and Mufti Menk, with language filter pills (`All`, `العربية`, `English`), global Continue Watching, and cross-scholar Arabic-aware search.
+- **Family Scholar Customization (Hide / Show / Pin):** Families can hide, show, or pin favorite scholars directly inside the app and from TV Studio (`/customize`), synced via `/api/scholars/progress` (with tombstone-aware unwatch sync, bounded on-disk catalog cache, and full `/api/heweny/progress` backward compatibility).
+- **Safe Single-Transponder LG Satellite Scan (`server/companion.js`):** Added PIN-protected `/api/tv/channels/scan-transponder` and a TV Studio card that safely disables network/blind sweep, backs up channels first, and adds channels from one transponder without erasing existing lists.
+- **Desktop Native Wake-on-LAN & Quiet Browser TV Pill (`desktop-app/src-tauri/src/lib.rs` & `app/js/desktop-modes.js`):** Added main-window-restricted Rust UDP Wake-on-LAN (`wake_tv`), removed legacy browser subnet probing, added a quiet Settings-gated Home TV pill that opens `/customize` in a separate tab while keeping browser extensions strictly `permissions: []`, and added `frame-ancestors 'none'` to TV Studio CSP.
+
+### Changed
+- **Lean Multi-Platform Packaging:** Bundled `scholars/index.json` + `huwayni.json` offline across Standalone PWA, Chrome/Edge/Firefox extensions, Live Wallpaper, and Android TV APK while lazy-loading additional scholar catalogs on demand from GitHub Pages.
+- **Android TV APK:** Bumped to `v5.5.0` (`versionCode 50500`).
+
 ## [5.4.0] - 2026-12-15
 
 ### Added

@@ -695,6 +695,15 @@ html[lang="en"] #stage.is-mobile-portrait #home-strip [data-arg="mushaf"] b {
   font-size: 20px;
 }
 
+/* v5.5: long translations never spill into the neighbouring tab (4 tabs in Simple Mode, 5 otherwise). */
+#stage.is-mobile-portrait #dock .dock-tab span {
+  display: block;
+  max-width: 100%;
+  padding: 0 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 #stage.is-mobile-portrait #dock .dock-tab.is-active {
   color: var(--gold-hi);
   background: radial-gradient(ellipse at 50% 0, var(--gold-wash), transparent 85%), var(--gold-wash);

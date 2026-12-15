@@ -17,10 +17,12 @@ import zipfile
 from pathlib import Path
 from PIL import Image
 
+from build_standalone import optional_scholars
+
 ROOT = Path(__file__).resolve().parent.parent
 STANDALONE_DIR = ROOT / "dist" / "standalone"
 ICON_SRC = ROOT / "server" / "mobile-assets" / "app-icon-512.png"
-VERSION = "5.4.0"
+VERSION = "5.5.0"
 
 SKIP_FILES = {"get.html", "appinfo.json", "manifest.webmanifest", "sw.js", ".nojekyll", "README-STANDALONE.md"}
 # Artwork used only by the hosted get.html download page.
@@ -30,7 +32,7 @@ SKIP_DIRS = {Path("assets/img/get")}
 def skip_dirs(directory, names):
     """Leave out download-page-only folders when copying the standalone build."""
     relative = Path(directory).relative_to(STANDALONE_DIR)
-    return {name for name in names if relative / name in SKIP_DIRS}
+    return optional_scholars(directory, names) | {name for name in names if relative / name in SKIP_DIRS}
 
 
 def ensure_standalone():

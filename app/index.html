@@ -26,6 +26,7 @@
   <link rel="stylesheet" href="css/mobile-pwa.css">
   <link rel="stylesheet" href="css/v53-features.css">
   <link rel="stylesheet" href="css/heweny-library.css">
+  <link rel="stylesheet" href="css/scholar-libraries.css">
   <script defer src="js/adhan.js"></script>
   <script defer src="js/prayer.js"></script>
   <script defer src="js/i18n.js"></script>
@@ -40,7 +41,7 @@
   <script defer src="js/app.js"></script>
   <script defer src="js/local-quran.js"></script>
   <script defer src="js/ramadan-mode.js"></script>
-  <script defer src="js/heweny-library.js"></script>
+  <script defer src="js/scholar-libraries.js"></script>
   <script defer src="js/desktop-modes.js"></script>
   <script defer src="js/mobile-ux.js"></script>
   <script defer src="js/pwa-install.js"></script>
@@ -315,29 +316,26 @@
     </div>
   </section>
 
-  <!-- ═══════════════════════════════ 3. SHEIKHS & YOUTUBE ═══════════════════════════════ -->
-  <section id="room-youtube" class="room room-generic" data-room="youtube">
+  <!-- ═══════════════════════════════ 3. SCHOLARS (libraries | latest on YouTube) ═══════════════════════════════ -->
+  <!-- Room id stays "youtube" (saved state, deep links, companion); showRoom('scholars') and #scholars are aliases. -->
+  <section id="room-youtube" class="room room-generic" data-room="youtube" data-sub="libraries">
     <div class="room-bg" aria-hidden="true"></div>
     <header class="room-head">
       <div class="rh-title">
-        <span class="rh-emblem"><i data-icon="youtube"></i></span>
-        <div><h1 data-i18n="roomYoutube">المشايخ ويوتيوب</h1><p data-i18n="roomYoutubeSub">أحدث دروس علماء أهل السنة · تُفتح مباشرة في يوتيوب بدون إعلانات</p></div>
+        <span class="rh-emblem"><i data-icon="book"></i></span>
+        <div><h1 data-i18n="roomYoutube">المشايخ</h1><p data-i18n="roomYoutubeSub">مكتبات المشايخ الكاملة وأحدث دروسهم على يوتيوب</p></div>
       </div>
-      <button class="hlib-head-btn" id="hlib-head-btn" type="button" data-focusable data-zone="ythead" data-action="hlibOpen"><i data-icon="book"></i><span data-i18n="heweny.headBtn">مكتبة الشيخ الحويني</span></button>
+      <div class="seg sl-switch" id="sl-switch" role="tablist" data-adv>
+        <button type="button" class="seg-btn sl-sw is-on" role="tab" aria-selected="true" data-focusable data-zone="slsw" data-action="slSub" data-arg="libraries"><i data-icon="book"></i><span data-i18n="sl.libraries">مكتبات المشايخ</span></button>
+        <button type="button" class="seg-btn sl-sw" role="tab" aria-selected="false" data-focusable data-zone="slsw" data-action="slSub" data-arg="youtube"><i data-icon="youtube"></i><span data-i18n="sl.latest">آخر فيديوهات يوتيوب</span></button>
+      </div>
       <div class="rh-status"><span class="rh-next" data-bind="next"></span><span class="rh-time" data-bind="time"></span></div>
     </header>
-    <div class="chip-row" id="yt-filters" data-scroll></div>
-    <div class="hlib-entry" id="hlib-entry" hidden>
-      <button class="hlib-entry-btn" id="hlib-entry-btn" type="button" data-focusable data-zone="hlibentry" data-action="hlibOpen">
-        <span class="hlib-entry-ic"><i data-icon="book"></i></span>
-        <span class="hlib-entry-text"><b data-i18n="heweny.open">مكتبة الشيخ الكاملة</b><small data-i18n="heweny.openSub">كل السلاسل والدروس مرتبة حسب الموضوع، مع متابعة ما شاهدته</small></span>
-        <span class="hlib-entry-go"><i data-icon="chev-l"></i></span>
-      </button>
-    </div>
-    <div class="room-scroll" id="yt-scroll" data-scroll>
+    <div class="slib" id="slib" aria-live="polite"></div>
+    <div class="chip-row" id="yt-filters" data-scroll data-adv></div>
+    <div class="room-scroll" id="yt-scroll" data-scroll data-adv>
       <div class="yt-grid" id="yt-grid"></div>
     </div>
-    <div class="hlib" id="hlib" hidden aria-live="polite"></div>
   </section>
 
   <!-- ═══════════════════════════════ 4. QURAN AUDIO & ADHKAR ═══════════════════════════════ -->
@@ -449,7 +447,7 @@
   <nav class="dock" id="dock">
     <button class="dock-tab is-active" data-focusable data-zone="dock" data-action="room" data-arg="home"><i data-icon="home"></i><span data-i18n="home">الرئيسية</span></button>
     <button class="dock-tab" data-focusable data-zone="dock" data-action="room" data-arg="mushaf"><i data-icon="mushaf"></i><span data-i18n="mushaf">المصحف</span></button>
-    <button class="dock-tab" data-adv data-focusable data-zone="dock" data-action="room" data-arg="youtube"><i data-icon="youtube"></i><span data-i18n="youtube">المشايخ ويوتيوب</span></button>
+    <button class="dock-tab" data-focusable data-zone="dock" data-action="room" data-arg="youtube"><i data-icon="book"></i><span data-i18n="youtube">المشايخ</span></button>
     <button class="dock-tab" data-focusable data-zone="dock" data-action="room" data-arg="audio"><i data-icon="headphones"></i><span data-i18n="audio">التلاوات والأذكار</span></button>
     <button class="dock-tab" data-adv data-focusable data-zone="dock" data-action="room" data-arg="channels"><i data-icon="tv"></i><span data-i18n="channels">القنوات والتطبيقات</span></button>
   </nav>

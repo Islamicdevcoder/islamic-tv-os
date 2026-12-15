@@ -1,0 +1,156 @@
+{
+  "id": "ahmed-elsayed",
+  "order": 1,
+  "lang": "ar",
+  "name": {
+    "ar": "أحمد السيد",
+    "en": "Ahmed Al-Sayed"
+  },
+  "title": {
+    "ar": "مكتبة الشيخ أحمد السيد",
+    "en": "Sheikh Ahmed Al-Sayed Library"
+  },
+  "specialty": {
+    "ar": "السيرة وتدبر القرآن والبناء المعرفي",
+    "en": "Seerah, Quranic reflection & foundations of knowledge"
+  },
+  "accent": "#436f71",
+  "bundled": false,
+  "channels": {
+    "ahmed-elsayed": "UC7AbKZa30XPMInZIsViiBOQ"
+  },
+  "playlists": [
+    {
+      "id": "PLbTaPRF6tsYY",
+      "source": "ahmed-elsayed",
+      "c": "seerah",
+      "t": "سيرة رسول الله ﷺ"
+    },
+    {
+      "id": "PLZmiPrHYOIsT7oyU-UPfnsEhDabaESJWO",
+      "source": "ahmed-elsayed",
+      "c": "seerah",
+      "t": "سير الصحابة"
+    },
+    {
+      "id": "PLZmiPrHYOIsQKAjv6rhq5clGlihS1Xlgu",
+      "source": "ahmed-elsayed",
+      "c": "seerah",
+      "t": "السيرة النبوية للمصلحين"
+    },
+    {
+      "id": "PLZmiPrHYOIsSUCiNhKwu6puFBgof23Six",
+      "source": "ahmed-elsayed",
+      "c": "quran",
+      "t": "تدبر سورة التوبة"
+    },
+    {
+      "id": "PLZmiPrHYOIsS6t7VgREMbNqXsQ1merohw",
+      "source": "ahmed-elsayed",
+      "c": "quran",
+      "t": "تدبّر سورة الأنفال"
+    },
+    {
+      "id": "PLZmiPrHYOIsTXcXwO6Cr4zBlYi7792iOe",
+      "source": "ahmed-elsayed",
+      "c": "quran",
+      "t": "دراسة سورة الأنعام"
+    },
+    {
+      "id": "PLZmiPrHYOIsTSedCe0b8icp-eFH9UomDk",
+      "source": "ahmed-elsayed",
+      "c": "quran",
+      "t": "أنوار الأنبياء | سلسلة تدبر لآيات الأنبياء في القرآن"
+    },
+    {
+      "id": "PLZmiPrHYOIsSUYQocH46buncMe2uH3D-l",
+      "source": "ahmed-elsayed",
+      "c": "quran",
+      "t": "مقاصد السور"
+    },
+    {
+      "id": "PLZmiPrHYOIsT0PkIptFKZNq9YG6w9bnYW",
+      "source": "ahmed-elsayed",
+      "c": "belief",
+      "t": "الحقيبة الشرعية | مادة العقيدة"
+    },
+    {
+      "id": "PLZmiPrHYOIsTqE2zBxZU24nOn1VvNhkVz",
+      "source": "ahmed-elsayed",
+      "c": "belief",
+      "t": "البناء العقدي للجيل الصاعد"
+    },
+    {
+      "id": "PLZmiPrHYOIsR7TsogfFTMSLjABbfPvUP7",
+      "source": "ahmed-elsayed",
+      "c": "belief",
+      "t": "مصادر التلقي والمعرفة"
+    },
+    {
+      "id": "PLZmiPrHYOIsSqiCIfHi5cEsdZgQrtI5c8",
+      "source": "ahmed-elsayed",
+      "c": "hadith",
+      "t": "أنوار الصحيحين | كتاب فضائل القرآن | شرح الجمع بين الصحيحين"
+    },
+    {
+      "id": "PLZmiPrHYOIsR8BQzb8IVbFthVbJzZxaQh",
+      "source": "ahmed-elsayed",
+      "c": "hadith",
+      "t": "أنوار الصحيحين | كتاب الإيمان | شرح الجمع بين الصحيحين"
+    },
+    {
+      "id": "PLZmiPrHYOIsQOKuGyFVGIrOKeRXrEKqCG",
+      "source": "ahmed-elsayed",
+      "c": "hadith",
+      "t": "الشرح الجديد على البيقونية"
+    },
+    {
+      "id": "PLZmiPrHYOIsS4K-kzQCQJ9bcpipyPIya6",
+      "source": "ahmed-elsayed",
+      "c": "books",
+      "t": "طالب العلم وصعوبات الطريق"
+    },
+    {
+      "id": "PLZmiPrHYOIsT6wiFhefIw7nvtTNUWvcv3",
+      "source": "ahmed-elsayed",
+      "c": "books",
+      "t": "كتاب ومؤلف | أبجديات الثقافة"
+    },
+    {
+      "id": "PLZmiPrHYOIsRwfw11u26vLGgDmLYnmr7t",
+      "source": "ahmed-elsayed",
+      "c": "books",
+      "t": "مداخل العلوم"
+    },
+    {
+      "id": "PLZmiPrHYOIsTpFeqeSEP_fZKxhbcLTdnx",
+      "source": "ahmed-elsayed",
+      "c": "books",
+      "t": "تعرّف على كتاب"
+    },
+    {
+      "id": "PLZmiPrHYOIsRcr7UrmQKbXQvUqw1CMePy",
+      "source": "ahmed-elsayed",
+      "c": "heart",
+      "t": "التزكية للمصلحين"
+    },
+    {
+      "id": "PLZmiPrHYOIsTKo0QAbQ8OOL2DP8wKhjgm",
+      "source": "ahmed-elsayed",
+      "c": "heart",
+      "t": "مقاصد مدارج السالكين"
+    },
+    {
+      "id": "PLZmiPrHYOIsRv9lJzz-27tp-Pfv0G3Apz",
+      "source": "ahmed-elsayed",
+      "c": "youth",
+      "t": "علو الهمة للجيل الصاعد"
+    },
+    {
+      "id": "PLZmiPrHYOIsTjYR50ulEHJrixwiJU_aWj",
+      "source": "ahmed-elsayed",
+      "c": "youth",
+      "t": "الهداية المعرفية || للجيل الصاعد"
+    }
+  ]
+}

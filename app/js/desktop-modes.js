@@ -154,6 +154,11 @@
   }
 
   /* ══════════════════════════════════════════════ 3. NATIVE DESKTOP APP */
+  /** LG / Android TV screens (TvBridge) never show desktop TV-control entries. */
+  function isTvScreen() {
+    try { return !!(window.TvBridge && typeof window.TvBridge.isTvEnvironment === 'function' && window.TvBridge.isTvEnvironment()); } catch (_) { return false; }
+  }
+
   function invokeTauri(cmd, args) {
     if (!window.__TAURI__ || !window.__TAURI__.core || typeof window.__TAURI__.core.invoke !== 'function') {
       return Promise.resolve(null);
@@ -184,8 +189,9 @@
         '<svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="4 14 12 21 20 14"></polyline><line x1="12" y1="3" x2="12" y2="21"></line></svg>' +
         '<span class="tip">' + (isAr ? 'تصغير لشريط المهام' : 'Minimize to Tray') + '</span>';
 
-      // v5.4: TV Remote & Studio (native LAN discovery + Studio window)
-      var tvBtn = document.createElement('button');
+      // v5.4: TV Remote & Studio (native LAN discovery + Studio window). Never on the live wallpaper or a TV screen.
+      var tvBtn = isWallpaper || isTvScreen() ? null : document.createElement('button');
+      if (tvBtn) {
       tvBtn.type = 'button';
       tvBtn.id = 'dt-tv-btn';
       tvBtn.className = 'pill-btn dt-pill';
@@ -194,8 +200,9 @@
         '<span class="tip" data-i18n="tvRemoteBtn">' + i18nText('tvRemoteBtn', 'TV Remote & Studio') + '</span>';
       tvBtn.setAttribute('aria-label', i18nText('tvRemoteBtn', 'TV Remote & Studio'));
       tvBtn.addEventListener('click', function () { openTvPicker(true); });
+      }
 
-      pills.insertBefore(tvBtn, pills.firstChild);
+      if (tvBtn) pills.insertBefore(tvBtn, pills.firstChild);
       pills.insertBefore(trayBtn, pills.firstChild);
       pills.insertBefore(fsBtn, pills.firstChild);
 
@@ -629,7 +636,8 @@
         try { window.open(url, '_blank', 'noopener'); } catch (_) {}
       }
 
-      // Auto-discover button (native Rust LAN scan in Desktop App; subnet probe in Extension/HTTP)
+      // Auto-discover: native Rust LAN scan in the Desktop App only. Browsers (extension / web) never probe the
+      // local network; they keep a manually saved TV address instead.
       var scanRow = document.createElement('div');
       scanRow.className = 'pc-tabs';
       var scanBtn = document.createElement('button');
@@ -643,7 +651,7 @@
       scanStatus.style.opacity = '0.8';
       scanRow.appendChild(scanBtn);
       scanRow.appendChild(scanStatus);
-      tvCard.appendChild(scanRow);
+      if (hasTauri) tvCard.appendChild(scanRow);
 
       function mergeDiscovered(foundList) {
         if (!Array.isArray(foundList) || !foundList.length) return 0;
@@ -654,72 +662,27 @@
         foundList.forEach(function (tv) {
           if (!tv || !tv.ip) return;
           if (!byIp[tv.ip]) added++;
-          byIp[tv.ip] = { name: tv.name || ('LG TV (' + tv.ip + ')'), ip: tv.ip };
+          var prev = byIp[tv.ip];
+          byIp[tv.ip] = { name: tv.name || ('LG TV (' + tv.ip + ')'), ip: tv.ip, mac: tv.mac || (prev && prev.mac) || '' };
         });
         saveSavedTvs(Object.keys(byIp).map(function (k) { return byIp[k]; }));
         return foundList.length;
       }
 
-      function browserSubnetProbe(prefix) {
-        var found = [];
-        var ips = [];
-        for (var d = 1; d <= 254; d++) ips.push(prefix + '.' + d);
-        var idx = 0;
-        function worker() {
-          if (idx >= ips.length) return Promise.resolve();
-          var ip = ips[idx++];
-          var ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-          var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 320) : null;
-          return fetch('http://' + ip + ':8085/api/health', ctrl ? { signal: ctrl.signal } : {})
-            .then(function (r) { return r.ok ? r.json() : null; })
-            .then(function (j) {
-              if (j && j.ok && (j.audioBackend || j.uiVersion || j.roomName)) {
-                found.push({ ip: ip, name: j.roomName || ('LG TV (' + ip + ')') });
-              }
-            })
-            .catch(function () {})
-            .finally(function () { if (timer) clearTimeout(timer); return worker(); });
-        }
-        var pool = [];
-        for (var w = 0; w < 24; w++) pool.push(worker());
-        return Promise.all(pool).then(function () { return found; });
-      }
-
       function runAutoDiscover(silent) {
+        if (!hasTauri) return;
         scanBtn.disabled = true;
         scanStatus.textContent = ar ? 'جارٍ البحث في الشبكة المحلية…' : 'Scanning home Wi-Fi…';
-        if (hasTauri) {
-          discoverNativeTvs().then(function (list) {
-            scanBtn.disabled = false;
-            var count = mergeDiscovered(list || []);
-            if (count > 0) {
-              scanStatus.textContent = ar ? ('تم العثور على ' + count + ' تلفاز ✓') : ('Found ' + count + ' TV(s) ✓');
-              renderPcHub();
-            } else if (!silent) {
-              scanStatus.textContent = ar ? 'لم يُعثر على تلفاز يعمل الآن — تأكد من تشغيله أو أدخل IP يدوياً' : 'No active TV found — wake your TV or enter its IP below';
-            } else {
-              scanStatus.textContent = '';
-            }
-          });
-          return;
-        }
-        if (location.protocol === 'https:') {
-          scanBtn.disabled = false;
-          scanStatus.textContent = ar
-            ? 'المتصفح يمنع المسح التلقائي من HTTPS — أدخل IP التلفاز بالأسفل أو استخدم تطبيق الديسكتوب للبحث التلقائي'
-            : 'HTTPS browsers block LAN scans — enter TV IP below, or use the Desktop App for auto-discovery';
-          return;
-        }
-        browserSubnetProbe('192.168.1').then(function (list) {
-          return list.length ? list : browserSubnetProbe('192.168.0');
-        }).then(function (list) {
+        discoverNativeTvs().then(function (list) {
           scanBtn.disabled = false;
           var count = mergeDiscovered(list || []);
           if (count > 0) {
             scanStatus.textContent = ar ? ('تم العثور على ' + count + ' تلفاز ✓') : ('Found ' + count + ' TV(s) ✓');
             renderPcHub();
           } else if (!silent) {
-            scanStatus.textContent = ar ? 'لم يُعثر على تلفاز على 192.168.1.x — أدخل IP يدوياً بالأسفل' : 'No TV found on 192.168.1.x / 0.x — enter IP manually below';
+            scanStatus.textContent = ar ? 'لم يُعثر على تلفاز يعمل الآن — تأكد من تشغيله أو أدخل IP يدوياً' : 'No active TV found — wake your TV or enter its IP below';
+          } else {
+            scanStatus.textContent = '';
           }
         });
       }
@@ -735,9 +698,13 @@
         var ip = (tvIpIn.value || '').trim().replace(/^https?:\/\//i, '').replace(/\/.*$/, '');
         if (!ip) return;
         var nm = (tvNameIn.value || '').trim() || ('LG TV (' + ip + ')');
-        var list = loadSavedTvs().filter(function (x) { return x.ip !== ip; });
-        list.unshift({ name: nm, ip: ip });
-        saveSavedTvs(list);
+        var clean = cleanTvIp(ip);
+        if (clean) rememberTv(clean, nm);
+        else {
+          var list = loadSavedTvs().filter(function (x) { return x.ip !== ip; });
+          list.unshift({ name: nm, ip: ip });
+          saveSavedTvs(list);
+        }
         openTvStudio(ip, nm);
         renderPcHub();
       });
@@ -828,16 +795,82 @@
   function preferredTvIp() {
     try { return localStorage.getItem(TV_IP_KEY) || ''; } catch (_) { return ''; }
   }
-  function rememberTv(ip, name) {
-    try { localStorage.setItem(TV_IP_KEY, ip); } catch (_) {}
-    var list = loadSavedTvs().filter(function (x) { return x.ip !== ip; });
-    list.unshift({ name: name || ('LG TV (' + ip + ')'), ip: ip });
-    saveSavedTvs(list.slice(0, 12));
+  function cleanMac(v) {
+    var s = String(v || '').trim().toUpperCase().replace(/-/g, ':');
+    if (/^[0-9A-F]{12}$/.test(s)) s = s.match(/.{2}/g).join(':');
+    return /^([0-9A-F]{2}:){5}[0-9A-F]{2}$/.test(s) ? s : '';
   }
-  function launchTvStudio(ip, name) {
+  function savedTv(ip) { return loadSavedTvs().filter(function (x) { return x.ip === ip; })[0] || null; }
+  function rememberTv(ip, name, mac) {
+    try { localStorage.setItem(TV_IP_KEY, ip); } catch (_) {}
+    var prev = savedTv(ip);
+    var list = loadSavedTvs().filter(function (x) { return x.ip !== ip; });
+    list.unshift({ name: name || (prev && prev.name) || ('LG TV (' + ip + ')'), ip: ip, mac: cleanMac(mac) || (prev && prev.mac) || '' });
+    saveSavedTvs(list.slice(0, 12));
+    refreshHomeTvPill();
+  }
+  /** Wake-on-LAN through the desktop app (Tauri `wake_tv`); browsers have no way to send it. */
+  function wakeTv(ip) {
+    var tv = savedTv(ip) || tvPicker.found.filter(function (t) { return t.ip === ip; })[0];
+    var mac = tv && cleanMac(tv.mac);
+    if (!hasTauri || !mac) return;
+    var host = String(ip || '').split(':')[0];
+    var parts = host.split('.');
+    var args = { mac: mac };
+    if (parts.length === 4) args.broadcastIp = parts[0] + '.' + parts[1] + '.' + parts[2] + '.255';
+    invokeTauri('wake_tv', args).then(function (res) {
+      var v53 = window.__ISLAMIC_APP__ && window.__ISLAMIC_APP__.v53;
+      var msg = typeof res === 'string' ? i18nText('wakeSent', 'Wake signal sent to the TV') : i18nText('wakeFail', "Couldn't send the wake signal");
+      if (v53 && typeof v53.toast === 'function') v53.toast(msg);
+    });
+  }
+
+  /*
+   * Quiet Home TV Control (browser extension New Tab & web): no pill at all until a TV address has been saved once
+   * (Settings → Open TV Studio, or the Channels hub). Then a single pill opens http://<ip>:8085/customize in its own
+   * tab (noopener), never inside the New Tab. The desktop app keeps its own #dt-tv-btn; wallpaper and TVs show none.
+   */
+  function homeTvIp() {
+    var ip = cleanTvIp(preferredTvIp());
+    if (ip) return ip;
+    var first = loadSavedTvs()[0];
+    return first ? cleanTvIp(first.ip) : '';
+  }
+  function refreshHomeTvPill() {
+    if (isDesktop || hasTauri || isWallpaper || isTvScreen()) return;
+    var pills = document.querySelector('#room-home .tb-pills');
+    if (!pills) return;
+    var ip = homeTvIp();
+    var pill = document.getElementById('home-tv-pill');
+    if (!ip) { if (pill && pill.parentNode) pill.parentNode.removeChild(pill); return; }
+    var label = i18nText('homeTvControl', 'Home TV Control');
+    if (!pill) {
+      pill = document.createElement('button');
+      pill.type = 'button';
+      pill.id = 'home-tv-pill';
+      pill.className = 'pill-btn dt-pill home-tv-pill';
+      pill.setAttribute('data-focusable', '');
+      pill.setAttribute('data-zone', 'header');
+      pill.setAttribute('data-action', 'openHomeTv');
+      pill.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6.5" width="18" height="12" rx="2"></rect><path d="M8.5 3 12 6.5 15.5 3M8 21.5h8"></path></svg><span class="tip"></span>';
+      pills.insertBefore(pill, pills.firstChild);
+      var v53 = window.__ISLAMIC_APP__ && window.__ISLAMIC_APP__.v53;
+      if (v53 && typeof v53.invalidateFocus === 'function') v53.invalidateFocus();
+    }
+    pill.querySelector('.tip').textContent = label;
+    pill.setAttribute('aria-label', label);
+    pill.title = label;
+  }
+  function openHomeTv() {
+    var ip = homeTvIp();
+    if (!ip) return;
+    var host = ip.indexOf(':') >= 0 ? ip : (ip + ':8085');
+    try { window.open('http://' + host + '/customize', '_blank', 'noopener'); } catch (_) {}
+  }
+  function launchTvStudio(ip, name, mac) {
     var clean = cleanTvIp(ip);
     if (!clean) return false;
-    rememberTv(clean, name);
+    rememberTv(clean, name, mac);
     var host = clean.indexOf(':') >= 0 ? clean : (clean + ':8085');
     var url = 'http://' + host + '/customize';
     var viaTab = function () { try { window.open(url, '_blank', 'noopener'); } catch (_) {} };
@@ -927,7 +960,13 @@
       rows.forEach(function (tv) {
         var label = (tv.name || ('LG TV (' + tv.ip + ')')) + (tv.ip === pref ? '  ★' : '');
         var meta = tv.ip + (tv.version ? '  ·  v' + tv.version : '');
-        list.appendChild(tvpButton('tvp-tv', 'tvpOpen', tv.ip, label, meta));
+        var mac = cleanMac(tv.mac || ((savedTv(tv.ip) || {}).mac));
+        if (!(hasTauri && mac)) { list.appendChild(tvpButton('tvp-tv', 'tvpOpen', tv.ip, label, meta)); return; }
+        var row = document.createElement('div');
+        row.className = 'tvp-row';
+        row.appendChild(tvpButton('tvp-tv', 'tvpOpen', tv.ip, label, meta));
+        row.appendChild(tvpButton('set-btn tvp-wake', 'tvpWake', tv.ip, i18nText('wakeTv', 'Wake TV')));
+        list.appendChild(row);
       });
       body.appendChild(list);
     } else if (!hasTauri) {
@@ -938,7 +977,7 @@
     }
 
     var form = document.createElement('form');
-    form.className = 'tvp-manual';
+    form.className = 'tvp-manual' + (hasTauri ? ' has-mac' : '');
     var lab = document.createElement('label');
     lab.className = 'tvp-label';
     lab.setAttribute('for', 'tvp-ip');
@@ -958,6 +997,34 @@
     var go = tvpButton('set-btn is-on tvp-go', 'tvpManual', null, i18nText('tvOpen', 'Open'));
     form.appendChild(lab);
     form.appendChild(input);
+    if (hasTauri) {
+      // Optional MAC so the desktop app can wake a TV that is fully off (Wake-on-LAN).
+      var macIn = document.createElement('input');
+      macIn.id = 'tvp-mac';
+      macIn.className = 'pc-input tvp-input tvp-mac';
+      macIn.dir = 'ltr';
+      macIn.autocomplete = 'off';
+      macIn.spellcheck = false;
+      macIn.placeholder = 'AA:BB:CC:DD:EE:FF';
+      macIn.setAttribute('aria-label', i18nText('tvMacLabel', 'TV MAC address (optional, for Wake TV)'));
+      macIn.title = i18nText('tvMacLabel', 'TV MAC address (optional, for Wake TV)');
+      macIn.value = ((pref && savedTv(pref)) || {}).mac || '';
+      macIn.setAttribute('data-focusable', '');
+      macIn.setAttribute('data-zone', 'tvp');
+      macIn.setAttribute('data-action', 'tvpFocusInput');
+      macIn.addEventListener('keydown', function (ev) {
+        var k = ev.keyCode;
+        if (k === 13) { ev.preventDefault(); submitManual(); return; }
+        if (k === 27 || k === 461 || k === 40 || k === 38) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          macIn.blur();
+          var app2 = window.__ISLAMIC_APP__ && window.__ISLAMIC_APP__.v54;
+          if (app2) app2.setFocus(k === 40 ? go : macIn);
+        }
+      });
+      form.appendChild(macIn);
+    }
     form.appendChild(go);
     form.addEventListener('submit', function (ev) { ev.preventDefault(); submitManual(); });
     input.addEventListener('keydown', function (ev) {
@@ -989,7 +1056,8 @@
       return;
     }
     if (err) err.textContent = '';
-    launchTvStudio(ip, '');
+    var macEl = document.getElementById('tvp-mac');
+    launchTvStudio(ip, '', macEl ? macEl.value : '');
     closeTvPicker();
   }
   function closeTvPicker() {
@@ -1036,6 +1104,8 @@
         if (launchTvStudio(ip, tv && tv.name)) closeTvPicker();
       },
       tvpManual: function () { submitManual(); },
+      tvpWake: function (ip) { wakeTv(ip); },
+      openHomeTv: function () { openHomeTv(); },
       tvpFocusInput: function (_, el) { if (el && typeof el.focus === 'function') el.focus(); }
     });
     // Re-translate an open picker on language change.
@@ -1043,12 +1113,16 @@
       if (tvPicker.el && tvPicker.el.classList.contains('is-open')) renderTvPicker();
       var tip = document.querySelector('#dt-tv-btn .tip');
       if (tip) tip.textContent = i18nText('tvRemoteBtn', 'TV Remote & Studio');
+      refreshHomeTvPill();
     }).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
   }
   window.__ISLAMIC_TV_STUDIO__ = { open: function () { openTvPicker(hasTauri); }, isExtension: isExtension };
 
   function bootDesktopModes() {
     initTvStudioAccess();
+    refreshHomeTvPill();
+    // A TV address saved in another tab (e.g. Settings in a second New Tab) shows the pill here too.
+    window.addEventListener('storage', function (e) { if (!e || e.key === TV_IP_KEY || e.key === PC_TVS_KEY) refreshHomeTvPill(); });
     initPlatformsPill();
     if (isWallpaper) initWallpaper();
     if (isDesktop) initDesktop();

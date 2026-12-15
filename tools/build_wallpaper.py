@@ -17,12 +17,14 @@ import zipfile
 from pathlib import Path
 from PIL import Image
 
+from build_standalone import optional_scholars
+
 ROOT = Path(__file__).resolve().parent.parent
 STANDALONE_DIR = ROOT / "dist" / "standalone"
 OUT_DIR = ROOT / "dist" / "wallpaper"
 ZIP_PATH = ROOT / "dist" / "islamic-tv-wallpaper.zip"
 PREVIEW_SRC = ROOT / "docs" / "gallery" / "01-home-sanctuary.webp"
-VERSION = "5.4.0"
+VERSION = "5.5.0"
 
 SKIP_FILES = {"get.html", "appinfo.json", "manifest.webmanifest", "sw.js", ".nojekyll", "README-STANDALONE.md"}
 # Artwork used only by the hosted get.html download page.
@@ -32,7 +34,7 @@ SKIP_DIRS = {Path("assets/img/get")}
 def skip_dirs(directory, names):
     """Leave out download-page-only folders when copying the standalone build."""
     relative = Path(directory).relative_to(STANDALONE_DIR)
-    return {name for name in names if relative / name in SKIP_DIRS}
+    return optional_scholars(directory, names) | {name for name in names if relative / name in SKIP_DIRS}
 
 
 def ensure_standalone():
@@ -64,9 +66,9 @@ def build():
     html, count = re.subn(r'<html\b', '<html data-mode="wallpaper" data-offline="1"', html, count=1)
     if not count:
         raise ValueError("Missing wallpaper root element")
-    # Keep optional weather, companion, artwork and stream requests local.
+    # Only allow outbound requests for optional scholar catalogs.
     html = html.replace("<head>", """<head>
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob:; script-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'">""", 1)
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob:; connect-src 'self' data: blob: https://islamicdevcoder.github.io/islamic-tv-os/assets/library/scholars/; script-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'">""", 1)
     idx_path.write_text(html, encoding="utf-8")
 
     # Crisp 960x540 preview thumbnail for Lively Wallpaper & Wallpaper Engine

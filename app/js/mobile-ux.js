@@ -12,7 +12,7 @@
 
   const labels = {
     ar: ['الرئيسية', 'المصحف', 'المشايخ', 'التلاوات', 'القنوات'],
-    en: ['Home', 'Mushaf', 'Sheikhs', 'Audio', 'Channels'],
+    en: ['Home', 'Mushaf', 'Scholars', 'Audio', 'Channels'],
     fr: ['Accueil', 'Coran', 'Cheikhs', 'Audio', 'Chaînes'],
     tr: ['Ana', 'Mushaf', 'Hocalar', 'Ses', 'Kanallar'],
     ur: ['گھر', 'مصحف', 'علماء', 'تلاوت', 'چینلز'],

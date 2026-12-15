@@ -213,6 +213,91 @@ async fn discover_lan_tvs(window: WebviewWindow) -> Result<Vec<DiscoveredTv>, St
     discover_tvs(window).await
 }
 
+fn wake_packet(mac: &str) -> Result<[u8; 102], String> {
+    let invalid = "Enter six hexadecimal MAC bytes separated by colons or hyphens";
+    let separator = match mac.as_bytes().get(2) {
+        Some(b':') => ':',
+        Some(b'-') => '-',
+        _ => return Err(invalid.into()),
+    };
+    let mut bytes = [0u8; 6];
+    let mut parts = mac.split(separator);
+    for byte in &mut bytes {
+        let part = parts.next().ok_or(invalid)?;
+        if part.len() != 2 || !part.bytes().all(|b| b.is_ascii_hexdigit()) {
+            return Err(invalid.into());
+        }
+        *byte = u8::from_str_radix(part, 16).map_err(|_| invalid)?;
+    }
+    if parts.next().is_some() {
+        return Err(invalid.into());
+    }
+    let mut packet = [0xff; 102];
+    for chunk in packet[6..].chunks_exact_mut(6) {
+        chunk.copy_from_slice(&bytes);
+    }
+    Ok(packet)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::wake_packet;
+
+    #[test]
+    fn validates_and_repeats_mac_without_network_access() {
+        let parts = ["02", "aB", "01", "02", "03", "04"];
+        for separator in [":", "-"] {
+            let packet = wake_packet(&parts.join(separator)).unwrap();
+            assert_eq!(&packet[..6], &[0xff; 6]);
+            for chunk in packet[6..].chunks_exact(6) {
+                assert_eq!(chunk, &[2, 0xab, 1, 2, 3, 4]);
+            }
+        }
+        for invalid in [
+            "",
+            "02-ab",
+            "02-ab-01-02-03:04",
+            "02-ab-01-02-03-gg",
+            "02-ab-01-02-03-04-05",
+        ] {
+            assert!(wake_packet(invalid).is_err());
+        }
+    }
+}
+
+#[tauri::command]
+fn wake_tv(
+    window: WebviewWindow,
+    mac: String,
+    broadcast_ip: Option<String>,
+) -> Result<String, String> {
+    if window.label() != "main" {
+        return Err("Wake-on-LAN requires the main window".into());
+    }
+    let packet = wake_packet(&mac)?;
+    let mut targets = vec![(Ipv4Addr::BROADCAST, 9u16), (Ipv4Addr::BROADCAST, 7)];
+    if let Some(address) = broadcast_ip {
+        let ip = address
+            .parse::<Ipv4Addr>()
+            .ok()
+            .filter(Ipv4Addr::is_private)
+            .ok_or("Enter a private IPv4 broadcast address")?;
+        targets.push((ip, 9));
+    }
+    let socket = UdpSocket::bind((Ipv4Addr::UNSPECIFIED, 0)).map_err(|e| e.to_string())?;
+    socket.set_broadcast(true).map_err(|e| e.to_string())?;
+    let mut sent = 0;
+    for target in targets {
+        if matches!(socket.send_to(&packet, target), Ok(102)) {
+            sent += 1;
+        }
+    }
+    if sent == 0 {
+        return Err("Could not send Wake-on-LAN packets".into());
+    }
+    Ok(format!("Sent {sent} Wake-on-LAN packets"))
+}
+
 #[tauri::command]
 async fn open_tv_studio(
     app: AppHandle,
@@ -419,6 +504,7 @@ pub fn run() {
             hide_to_tray,
             discover_tvs,
             discover_lan_tvs,
+            wake_tv,
             open_tv_studio
         ])
         .build(tauri::generate_context!())

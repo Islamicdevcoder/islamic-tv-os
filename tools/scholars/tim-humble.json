@@ -1,0 +1,133 @@
+{
+  "id": "tim-humble",
+  "order": 5,
+  "lang": "en",
+  "name": {
+    "ar": "محمد تيم همبل",
+    "en": "Tim Humble"
+  },
+  "title": {
+    "ar": "مكتبة الأستاذ محمد تيم همبل",
+    "en": "Ustadh Tim Humble Library"
+  },
+  "specialty": {
+    "ar": "العقيدة والتفسير والحديث والأسرة",
+    "en": "Aqeedah, Tafsir, Hadith & family life"
+  },
+  "accent": "#387889",
+  "bundled": false,
+  "channels": {
+    "amau": "UCmTqZ28TaM7V_g7uJVuBAMw",
+    "newcastle-central-mosque": "UCo5b9nI_hLRjJCP2weKE4SQ",
+    "kalemah": "UCCs8F45glsrbYZK5OAxE-Ow",
+    "digital-mimbar": "UCyxM7MgZkDe5stZpb6CiOcA"
+  },
+  "playlists": [
+    {
+      "id": "PL2dRQaGGWZOCHPQQCTnkah7wQ2NFYtaJE",
+      "source": "amau",
+      "c": "quran",
+      "t": "Tafseer Juz Amma"
+    },
+    {
+      "id": "PL2dRQaGGWZODo_DjU9tHWhIfN2ODrmX32",
+      "source": "amau",
+      "c": "quran",
+      "t": "Tafsir Juz Tabarak"
+    },
+    {
+      "id": "PL2dRQaGGWZOBYkqSWcfhzetBvPKOUFkf4",
+      "source": "amau",
+      "c": "quran",
+      "t": "Your Daily Juz | Tafseer 2024"
+    },
+    {
+      "id": "PL2dRQaGGWZOAUeP0gfx_rmP-vMWTEjKrm",
+      "source": "amau",
+      "c": "belief",
+      "t": "The Names and Attributes of Allah"
+    },
+    {
+      "id": "PL2dRQaGGWZOA547mVTq3Ibh6JTuIU51KD",
+      "source": "amau",
+      "c": "heart",
+      "t": "Tazkiyatun Nafs"
+    },
+    {
+      "id": "PL2dRQaGGWZODYHp3D6gCNU0EXg4nucb70",
+      "source": "amau",
+      "c": "heart",
+      "t": "For Every Believing Heart - Ramadan Series"
+    },
+    {
+      "id": "PL2dRQaGGWZOBWZuRCMbCVVdxuXY3mxrs4",
+      "source": "amau",
+      "c": "heart",
+      "t": "Ta'iyyah of Abu Ishaq al-Ilbiri"
+    },
+    {
+      "id": "PLYDi9Ohk_b7g",
+      "source": "amau",
+      "c": "scholars",
+      "t": "Stories from the Golden Generations of Islam"
+    },
+    {
+      "id": "PL2dRQaGGWZOBYFF3KWlJALo5jkUBjkJnu",
+      "source": "amau",
+      "c": "family",
+      "t": "The Muslim Family"
+    },
+    {
+      "id": "PLgDm80WVgLr0VB9YKDcFfyL7Z7C5WIOPP",
+      "source": "newcastle-central-mosque",
+      "c": "belief",
+      "t": "Basics Of Belief Series | Muhammad Tim Humble"
+    },
+    {
+      "id": "PLgDm80WVgLr1-A9t2JRVAs0Z4BRMFCQan",
+      "source": "newcastle-central-mosque",
+      "c": "belief",
+      "t": "Explanation of Aqeedah At Tahawiyyah"
+    },
+    {
+      "id": "PLgDm80WVgLr0CvvHRlFlOIjyjXI5usB_C",
+      "source": "newcastle-central-mosque",
+      "c": "belief",
+      "t": "Understanding Shirk In The 21st Century | Muhammad Tim Humble | 2022 Lecture"
+    },
+    {
+      "id": "PLgDm80WVgLr2fqB51GHG55R-1ny1G9oDX",
+      "source": "newcastle-central-mosque",
+      "c": "hadith",
+      "t": "Buloogh al Maram | The Book of Zakah"
+    },
+    {
+      "id": "PLo8-JRSO3j92z_TfuF1UwYMqrMB731DJY",
+      "source": "kalemah",
+      "c": "hadith",
+      "t": "Buloogh al Maram"
+    },
+    {
+      "id": "PLo8-JRSO3j93SMfqIKUrlCrn29VJdF9Ox",
+      "source": "kalemah",
+      "c": "belief",
+      "t": "Explanation of the Beautiful Names of Allah"
+    },
+    {
+      "id": "PLo8-JRSO3j93iQI-RPNiB4jLq-LDeWkEc",
+      "source": "kalemah",
+      "c": "family",
+      "t": "Secrets of Successful Relationships"
+    },
+    {
+      "id": "PL0l3xlkh7Unu_hiB-NcoimDEBcfCYJPJN",
+      "t": "Imam Nawawi’s Forty Hadith | Sessions 1–2",
+      "c": "hadith",
+      "source": "digital-mimbar",
+      "include": [
+        "650Adlk1cIc",
+        "qHb5rs2C6v0"
+      ]
+    }
+  ]
+}

@@ -15,6 +15,7 @@ from PIL import Image, ImageDraw, ImageFont
 # Use the Remote's exact SDK selection and local signing configuration.
 sys.dont_write_bytecode = True
 import build_android_apk as remote
+from build_standalone import optional_scholars
 
 ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT / "android-tv-app"
@@ -23,7 +24,7 @@ DIST = ROOT / "dist"
 APK = DIST / "Islamic-TV-AndroidTV.apk"
 EXCLUDE = {"sw.js", "manifest.webmanifest", "appinfo.json", ".nojekyll", "README-STANDALONE.md",
            "ota-check.js"}
-VERSION = "5.4.0"
+VERSION = "5.5.0"
 PACKAGE = "com.islamic.tv.sanctuary"
 
 
@@ -96,7 +97,10 @@ def stage_assets():
     if metadata.get("id") != PACKAGE or metadata.get("version") != VERSION:
         raise RuntimeError("Standalone package or version does not match the Android TV build")
     www = BUILD / "assets/www"
-    shutil.copytree(src, www, ignore=shutil.ignore_patterns(*EXCLUDE))
+    def ignore(directory, names):
+        return EXCLUDE.intersection(names) | optional_scholars(directory, names)
+
+    shutil.copytree(src, www, ignore=ignore)
     # Only adapt the staged copy. Skip the PWA worker, PC hub and portrait gestures.
     index = www / "index.html"
     html = index.read_text(encoding="utf-8")

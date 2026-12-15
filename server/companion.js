@@ -19,7 +19,7 @@ let createSmartHome = null;
 try { createSmartHome = require('./smarthome.js'); } catch (_) {}
 let OtaCtrl = null;
 try { OtaCtrl = require('./ota.js'); } catch (_) {}
-const COMPANION_VERSION = '5.4.0';
+const COMPANION_VERSION = '5.5.0';
 let SmartHomeCtrl = null;
 
 function gzipAsync(buf, level) {
@@ -612,7 +612,7 @@ async function cached(key, ttl, loader, binary, noMem, offline) {
   return refresh(key, ttl, loader, binary, undefined, noMem);
 }
 
-function download(address, accept, timeoutMs, redirects) {
+function download(address, accept, timeoutMs, redirects, limits = {}) {
   return new Promise((resolve, reject) => {
     const ms = timeoutMs || 14000;
     const urlObj = typeof address === 'string' ? new URL(address) : address;
@@ -629,13 +629,13 @@ function download(address, accept, timeoutMs, redirects) {
       else resolve(val);
     };
     const req = transport.get(urlObj, { agent, headers: { 'User-Agent': 'Mozilla/5.0', Accept: accept } }, res => {
-      if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location && (redirects || 0) < 4) {
+      if (!limits.noRedirect && res.statusCode >= 300 && res.statusCode < 400 && res.headers.location && (redirects || 0) < 4) {
         res.resume();
         const next = new URL(res.headers.location, urlObj);
         if (next.protocol !== 'https:') return finish(new Error('Invalid redirect'));
         clearTimeout(timer);
         settled = true;
-        return download(next, accept, ms, (redirects || 0) + 1).then(resolve, reject);
+        return download(next, accept, ms, (redirects || 0) + 1, limits).then(resolve, reject);
       }
       if (res.statusCode !== 200) {
         res.resume();
@@ -645,8 +645,10 @@ function download(address, accept, timeoutMs, redirects) {
       let size = 0;
       res.on('data', chunk => {
         size += chunk.length;
-        if (size > 6 * 1024 * 1024) {
-          req.destroy(new Error('Upstream response too large'));
+        if (size > (limits.maxBytes || 6 * 1024 * 1024)) {
+          const error = new Error('Upstream response too large');
+          finish(error);
+          req.destroy(error);
           return;
         }
         parts.push(chunk);
@@ -2647,6 +2649,12 @@ const SleepCtrl = (() => {
 function studioDashboard(html) {
   const style = `<style>
     .dock [data-tab="satellite"] { display:none }
+    #scholar-rows { max-height:45vh; overflow:auto }
+    #scholar-rows .row { flex-wrap:wrap; gap:10px; padding:10px 2px }
+    #scholar-rows .row-t { min-width:90px; white-space:normal; overflow-wrap:anywhere }
+    #scholar-rows label { display:flex; align-items:center; gap:6px; font-size:13px; min-height:44px }
+    #scholar-rows input { width:20px; height:20px; accent-color:var(--gold); cursor:pointer }
+    #scholar-status { font-size:13px; color:var(--muted) }
     .sat-link { margin-top:14px }
     #p-satellite .btn { white-space:normal; height:auto; min-height:46px; padding:10px 14px }
     #p-satellite .card { display:grid; gap:14px; min-width:0 }
@@ -2752,10 +2760,81 @@ function studioDashboard(html) {
     .replace('</nav>', () => tab + '</nav>')
     .replace('<div id="content-body">', '<button class="sat-link btn btn-line wide" data-tab="satellite">قنوات الدش / Satellite</button><div id="content-body">')
     .replace('const TAB_TITLES = {', "const TAB_TITLES = { satellite: 'قنوات الدش',")
+    .replace("addCard('add-sh',", () => "addCard('scholar-panel', 'مكتبات المشايخ (إخفاء / إظهار)', 'اختر المكتبات الظاهرة وثبّت المفضلة في المقدمة', " +
+      "'<div id=\"scholar-rows\"></div><div id=\"scholar-status\" role=\"status\"></div>') + addCard('add-sh',")
+    .replace('ensureContent();', 'ensureContent(); bindScholars();')
     .replace('curTab = name;', "curTab = name; if (name === 'satellite') satellite.refresh();")
     .replace('fleet.activeId = id; saveFleet();', "fleet.activeId = id; saveFleet(); if (curTab === 'satellite') satellite.refresh();")
-    .replace('  boot();', () => '  const satellite = (' + satellitePanel.toString() +
+    .replace('  boot();', () => '  const bindScholars = (' + scholarPanel.toString() +
+      ')({ $, api, tvSession, isCurrent, itemRow, esc });\n  const satellite = (' + satellitePanel.toString() +
       ')({ $, api, tvSession, isCurrent, sameHost, hasPin, findTv, getFleet: () => fleet.tvs });\n  boot();');
+}
+
+// Load on expansion and discard stale results when the household switches TVs.
+function scholarPanel({ $, api, tvSession, isCurrent, itemRow, esc }) {
+  let session, panel, revision = 0;
+  return function bind() {
+    if (panel === $('scholar-panel') && session && isCurrent(session)) return;
+    panel = $('scholar-panel');
+    if (!panel) return;
+    session = tvSession();
+    const target = session, rows = $('scholar-rows'), status = $('scholar-status');
+    const route = '/api/scholars/progress';
+    let saving = false, prefs;
+    rows.textContent = status.textContent = '';
+    panel.ontoggle = async () => {
+      if (!panel.open || saving || !isCurrent(target)) return;
+      const request = ++revision;
+      rows.textContent = '';
+      status.textContent = 'جارٍ تحميل المكتبات…';
+      try {
+        const tv = tvSession().tv; // Pairing may have completed since the section was built.
+        const [index, state] = await Promise.all([
+          api('/api/scholars/catalog?id=index', 'GET', undefined, tv, 15000),
+          api(route, 'GET', undefined, tv, 8000)
+        ]);
+        if (!isCurrent(target) || request !== revision) return;
+        const list = Array.isArray(index) ? index : index.scholars;
+        prefs = state.prefs;
+        rows.innerHTML = list.filter(s => /^[a-z0-9-]{2,40}$/.test(s.id)).map(s => {
+          const name = s.nameAr || (s.name && s.name.ar) || s.name || s.id;
+          const toggle = (key, label, checked) => '<label><input type="checkbox" data-pref="' + key +
+            '" data-id="' + esc(s.id) + '" aria-label="' + label + ' ' + esc(name) + '"' +
+            (checked ? ' checked' : '') + '>' + label + '</label>';
+          return itemRow('', name, '', toggle('hidden', 'إظهار', !prefs.hidden.includes(s.id)) +
+            toggle('pinned', 'تثبيت', prefs.pinned.includes(s.id)));
+        }).join('');
+        status.textContent = rows.children.length ? '' : 'لا توجد مكتبات متاحة';
+      } catch (_) {
+        if (isCurrent(target) && request === revision) status.textContent = 'تعذّر تحميل المكتبات. أغلق القسم وافتحه للمحاولة مجددًا.';
+      }
+    };
+    rows.onchange = async event => {
+      const input = event.target, { pref, id } = input.dataset;
+      if (!pref || saving || !isCurrent(target)) return;
+      const ids = new Set(prefs[pref]);
+      if (pref === 'hidden' ? !input.checked : input.checked) ids.add(id);
+      else ids.delete(id);
+      saving = true;
+      const controls = rows.querySelectorAll('input');
+      controls.forEach(el => { el.disabled = true; });
+      status.textContent = 'جارٍ الحفظ…';
+      try {
+        const saved = await api(route, 'POST', { prefs: { [pref]: Array.from(ids) } }, tvSession().tv, 8000);
+        if (!isCurrent(target)) return;
+        prefs = saved.prefs;
+        status.textContent = 'حُفظت التغييرات على التلفاز';
+      } catch (_) {
+        if (!isCurrent(target)) return;
+        input.checked = !input.checked;
+        status.textContent = 'تعذّر الحفظ. حاول مجددًا.';
+      } finally {
+        saving = false;
+        controls.forEach(el => { el.disabled = false; });
+      }
+    };
+    if (panel.open) panel.ontoggle();
+  };
 }
 
 // Runs inside the Studio IIFE, using the existing paired-session API.
@@ -3588,60 +3667,241 @@ const CustomCtrl = (() => {
   };
 })();
 
-// The SSE stream is public. Only announce a revision, never a viewing history.
-const HewenyProgress = (() => {
-  const file = 'heweny-progress.json';
-  const validId = id => typeof id === 'string' && /^[A-Za-z0-9_-]{6,20}$/.test(id);
-  const validTime = ts => Number.isSafeInteger(ts) && ts > 0 && ts <= Date.now() + 300000;
-  let pending = Promise.resolve();
+function scholarId(id) {
+  if (typeof id !== 'string' || !/^[a-z0-9-]{2,40}$/.test(id)) fail(400, 'Invalid scholar ID');
+  return id;
+}
 
-  function read() {
-    return Object.assign({ ok: true, watched: {}, last: null, updatedAt: 0 }, readStored(file, {}));
+// Serialize migration and the entire read/merge/write across both API versions.
+const ScholarProgress = (() => {
+  const file = 'scholars-progress.json';
+  const legacyId = 'huwayni';
+  const empty = () => ({ watched: {}, deleted: {}, last: null });
+  const validTime = ts => Number.isSafeInteger(ts) && ts > 0 && ts <= Date.now() + 300000;
+  const validVideo = (vid, legacy) => typeof vid === 'string' &&
+    (legacy ? /^[A-Za-z0-9_-]{6,20}$/ : /^[A-Za-z0-9_-]{11}$/).test(vid);
+  let current = null, pending = Promise.resolve();
+
+  function lastVideo(value, id, legacy) {
+    const last = objectBody(value);
+    const { listId, listTitle = '', idx = 0 } = last;
+    const vid = legacy ? last.videoId : last.vid;
+    const t = legacy ? last.title : last.t;
+    const at = legacy ? last.ts : last.at;
+    if ((!legacy && last.scholarId !== undefined && last.scholarId !== id) ||
+        !validVideo(vid, legacy) || !validTime(at) || typeof listId !== 'string' ||
+        !listId.trim() || listId.length > 128 || typeof t !== 'string' || t.length > 512 ||
+        typeof listTitle !== 'string' || listTitle.length > 512 || !Number.isSafeInteger(idx) || idx < 0) {
+      fail(400, 'Invalid last video');
+    }
+    return { scholarId: id, listId, vid, t, listTitle, idx, at };
   }
 
-  async function merge(body) {
-    const state = read();
-    const watched = Object.assign(Object.create(null), state.watched);
-    let changed = false, lastChanged = false;
-    if (body.watched !== undefined) {
-      for (const [id, ts] of Object.entries(objectBody(body.watched))) {
-        if (!validId(id) || !validTime(ts)) fail(400, 'Invalid video ID or timestamp');
-        if (!watched[id] || ts < watched[id]) {
-          watched[id] = ts;
-          changed = true;
-        }
+  function mergeScholar(state, id, patch, legacy) {
+    scholarId(id);
+    objectBody(patch);
+    if (!legacy && patch.scholarId !== undefined && patch.scholarId !== id) fail(400, 'Conflicting scholar IDs');
+    const prev = state.scholars[id] || empty();
+    const watched = Object.assign(Object.create(null), prev.watched);
+    const deleted = Object.assign(Object.create(null), prev.deleted);
+    for (const [changes, dest] of [[patch.watched, watched], [legacy ? patch.removed : patch.deleted, deleted]]) {
+      if (changes === undefined) continue;
+      const entries = Object.entries(objectBody(changes));
+      if (!legacy && entries.length > 5000) fail(400, 'Too many video IDs');
+      for (const [vid, ts] of entries) {
+        if (!validVideo(vid, legacy) || !validTime(ts)) fail(400, 'Invalid video ID or timestamp');
+        // The original endpoint records the first watch. Modern clients send the latest action.
+        if (legacy && dest === watched && dest[vid]) dest[vid] = Math.min(dest[vid], ts);
+        else if (ts > (dest[vid] || 0)) dest[vid] = ts;
       }
     }
-    if (body.last != null) {
-      const { listId, videoId, title, ts } = objectBody(body.last);
-      if (!validId(videoId) || !validTime(ts) || typeof listId !== 'string' ||
-          !listId.trim() || listId.length > 128 || typeof title !== 'string' || title.length > 512) {
-        fail(400, 'Invalid last video');
-      }
-      if (!state.last || ts > state.last.ts) {
-        state.last = { listId, videoId, title, ts };
-        lastChanged = changed = true;
-      }
+    // An unwatch wins a tie. Stale watches cannot resurrect a removed episode.
+    for (const vid of Object.keys(deleted)) {
+      if (watched[vid] > deleted[vid]) delete deleted[vid];
+      else delete watched[vid];
     }
-    if (!changed) return state;
-    const entries = Object.entries(watched);
-    if (entries.length > 5000) entries.sort((a, b) => b[1] - a[1]);
-    const next = Object.fromEntries(entries.slice(0, 5000));
-    // A full history can receive the same out-of-window IDs on every sync.
-    if (!lastChanged && entries.length > 5000 && JSON.stringify(next) === JSON.stringify(state.watched)) return state;
-    state.watched = next;
-    state.updatedAt = Math.max(Date.now(), state.updatedAt + 1);
-    await persist(file, JSON.stringify(state));
-    TvMedia.emitEvent({ type: 'heweny-progress', updatedAt: state.updatedAt });
+    let last = prev.last;
+    if (patch.last != null) {
+      const video = lastVideo(patch.last, id, legacy);
+      if (!last || video.at > last.at) last = video;
+      if (!state.lastGlobal || video.at > state.lastGlobal.at) state.lastGlobal = video;
+    }
+    function bounded(map) {
+      const entries = Object.entries(map);
+      if (entries.length <= 5000) return map;
+      return Object.fromEntries(entries.sort((a, b) => b[1] - a[1]).slice(0, 5000));
+    }
+    const next = { watched: bounded(watched), deleted: bounded(deleted), last };
+    if (JSON.stringify(prev) === JSON.stringify(next)) return false;
+    state.scholars[id] = next;
+    if (Object.keys(state.scholars).length > 30) fail(400, 'Too many scholars');
+    return true;
+  }
+
+  async function load() {
+    const saved = readStored(file, null);
+    if (saved) return saved;
+    const state = { v: 1, updatedAt: 0, scholars: Object.create(null), lastGlobal: null, prefs: { hidden: [], pinned: [] } };
+    const old = readStored('heweny-progress.json', null);
+    if (old) {
+      mergeScholar(state, legacyId, old, true);
+      if (!state.scholars[legacyId]) state.scholars[legacyId] = empty();
+      state.updatedAt = old.updatedAt || Date.now();
+      await persist(file, JSON.stringify(state));
+    }
     return state;
   }
 
-  return { read, update(body) {
-    // Serialize the entire read/merge/write, including concurrent phone and TV requests.
-    const job = pending.then(() => merge(body));
-    pending = job.catch(() => {});
+  async function update(body, legacy, scope) {
+    const state = Object.assign({}, current, {
+      scholars: Object.assign(Object.create(null), current.scholars),
+      prefs: Object.assign({}, current.prefs)
+    });
+    let changed = false;
+    if (legacy) {
+      changed = mergeScholar(state, legacyId, body, true);
+    } else {
+      const id = body.scholarId === undefined ? scope : scholarId(body.scholarId);
+      if (scope && id !== scope) fail(400, 'Conflicting scholar IDs');
+      if (body.scholars !== undefined) {
+        const entries = Object.entries(objectBody(body.scholars));
+        if (entries.length > 30) fail(400, 'Too many scholars');
+        for (const [key, patch] of entries) {
+          if (scope && key !== scope) fail(400, 'Conflicting scholar IDs');
+          if (mergeScholar(state, key, patch, false)) changed = true;
+        }
+      }
+      if (body.watched !== undefined || body.deleted !== undefined || body.last !== undefined) {
+        if (mergeScholar(state, id, body, false)) changed = true;
+      }
+      if (body.lastGlobal != null) {
+        const key = scholarId(objectBody(body.lastGlobal).scholarId);
+        if (scope && key !== scope) fail(400, 'Conflicting scholar IDs');
+        if (mergeScholar(state, key, { last: body.lastGlobal }, false)) changed = true;
+      }
+      if (body.prefs !== undefined) {
+        const prefs = objectBody(body.prefs);
+        for (const name of ['hidden', 'pinned']) {
+          if (prefs[name] === undefined) continue;
+          if (!Array.isArray(prefs[name]) || prefs[name].length > 100) fail(400, 'Invalid scholar preferences');
+          const list = Array.from(new Set(prefs[name].map(scholarId)));
+          if (JSON.stringify(list) !== JSON.stringify(state.prefs[name])) {
+            state.prefs[name] = list;
+            changed = true;
+          }
+        }
+      }
+    }
+    if (!changed) return;
+    state.updatedAt = Math.max(Date.now(), current.updatedAt + 1);
+    await persist(file, JSON.stringify(state));
+    const legacyChanged = current.scholars[legacyId] !== state.scholars[legacyId];
+    current = state;
+    // The SSE stream is public. Only announce a revision, never a viewing history.
+    TvMedia.emitEvent({ type: 'scholars-progress', updatedAt: state.updatedAt });
+    if (legacyChanged) TvMedia.emitEvent({ type: 'heweny-progress', updatedAt: state.updatedAt });
+  }
+
+  function view(legacy, scope) {
+    const { updatedAt, scholars, prefs, lastGlobal } = current;
+    if (legacy) {
+      const { watched, last } = scholars[legacyId] || empty();
+      return { ok: true, watched, updatedAt, last: last && {
+        listId: last.listId, videoId: last.vid, title: last.t, ts: last.at
+      } };
+    }
+    if (scope) return Object.assign({ ok: true, v: 1, updatedAt, scholarId: scope, prefs, lastGlobal },
+      Object.prototype.hasOwnProperty.call(scholars, scope) ? scholars[scope] : empty());
+    return Object.assign({ ok: true }, current);
+  }
+
+  return async function handle(req, legacy, query) {
+    const scope = !legacy && query !== null ? scholarId(query) : null;
+    if (req.method !== 'POST' && req.method !== 'GET') fail(405, 'Method not allowed');
+    const body = req.method === 'POST' ? objectBody(await readBody(req, 256 * 1024)) : null;
+    const job = pending.then(async () => {
+      if (!current) current = await load();
+      if (body) await update(body, legacy, scope);
+      return view(legacy, scope);
+    });
+    pending = job.then(() => {}, () => {});
     return job;
-  } };
+  };
+})();
+
+const ScholarCatalog = (() => {
+  const { TextDecoder } = require('util');
+  const bundled = path.join(__dirname, '../app/assets/library/scholars');
+  const dir = path.join(storageDir, 'scholars-cache');
+  const origin = 'https://islamicdevcoder.github.io/islamic-tv-os/assets/library/scholars/';
+  const maxBytes = 2 * 1024 * 1024, budget = 20 * 1024 * 1024, ttl = 7 * 86400000;
+  const inflight = new Map();
+  let writes = Promise.resolve();
+
+  function parse(bytes) {
+    if (bytes.length > maxBytes) fail(502, 'Scholar catalog too large');
+    try {
+      const data = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
+      if (data && typeof data === 'object') return data;
+    } catch (_) {}
+    fail(502, 'Invalid scholar catalog');
+  }
+
+  async function cache(name, bytes) {
+    await fsp.mkdir(dir, { recursive: true });
+    let total = bytes.length;
+    const files = [];
+    for (const entry of await fsp.readdir(dir)) {
+      if (entry === name || !/^[a-z0-9-]{2,40}\.json$/.test(entry)) continue;
+      const file = path.join(dir, entry);
+      const stat = await fsp.lstat(file);
+      if (!stat.isFile()) continue;
+      if (Date.now() - stat.mtimeMs >= ttl || stat.size > maxBytes) {
+        await fsp.unlink(file);
+      } else {
+        total += stat.size;
+        files.push({ file, size: stat.size, time: stat.mtimeMs });
+      }
+    }
+    for (const entry of files.sort((a, b) => a.time - b.time)) {
+      if (total <= budget) break;
+      await fsp.unlink(entry.file);
+      total -= entry.size;
+    }
+    await persist(path.join('scholars-cache', name), bytes);
+  }
+
+  async function load(name) {
+    try {
+      const file = path.join(bundled, name);
+      const stat = await fsp.stat(file);
+      if (stat.isFile() && stat.size <= maxBytes) return parse(await fsp.readFile(file));
+    } catch (err) { if (err.code !== 'ENOENT') throw err; }
+    try {
+      const file = path.join(dir, name);
+      const stat = await fsp.lstat(file);
+      if (stat.isFile() && stat.size <= maxBytes && Date.now() - stat.mtimeMs < ttl) {
+        return parse(await fsp.readFile(file));
+      }
+    } catch (_) { /* Missing or corrupt cache entries are replaced after validation. */ }
+    const bytes = await download(origin + name, 'application/json', 12000, 0, { noRedirect: true, maxBytes });
+    const catalog = parse(bytes);
+    // Serialize eviction and atomic replacement, even for simultaneous cache misses.
+    writes = writes.then(() => cache(name, bytes)).catch(() => {
+      console.warn('[scholars] Could not cache catalog');
+    });
+    await writes;
+    return catalog;
+  }
+
+  return function get(id) {
+    const name = scholarId(id) + '.json';
+    if (inflight.has(name)) return inflight.get(name);
+    if (inflight.size >= 6) fail(429, 'Too many catalog requests');
+    const job = load(name).finally(() => inflight.delete(name));
+    inflight.set(name, job);
+    return job;
+  };
 })();
 
 const Satellite = (() => {
@@ -5492,13 +5752,16 @@ const server = http.createServer(async (req,res) => {
       }
     }
     if (req.method === 'GET' && route === '/api/audio/events') return TvMedia.handleEvents(req, res, target.searchParams.get('role') || target.searchParams.get('client'));
-    if (route === '/api/heweny/progress' || route.startsWith('/api/tv/channels/')) {
+    if (route === '/api/scholars/catalog' && req.method === 'GET') {
+      result = await ScholarCatalog(target.searchParams.get('id'));
+    } else if (route === '/api/heweny/progress' || route === '/api/scholars/progress') {
       CustomCtrl.requirePin(req);
       res.setHeader('Cache-Control', 'no-store');
-      if (route !== '/api/heweny/progress') result = await Satellite.handle(req, route.slice('/api/tv/channels/'.length));
-      else if (req.method === 'GET') result = HewenyProgress.read();
-      else if (req.method === 'POST') result = await HewenyProgress.update(objectBody(await readBody(req, 262144)));
-      else fail(405, 'Method not allowed');
+      result = await ScholarProgress(req, route === '/api/heweny/progress', target.searchParams.get('scholarId'));
+    } else if (route.startsWith('/api/tv/channels/')) {
+      CustomCtrl.requirePin(req);
+      res.setHeader('Cache-Control', 'no-store');
+      result = await Satellite.handle(req, route.slice('/api/tv/channels/'.length));
     } else if (route === '/api/remote/report' && req.method === 'POST') {
       if (!CustomCtrl.isLoopbackReq(req)) fail(403, 'Loopback only');
       result = await RemoteCtrl.report(objectBody(await readBody(req, 262144)));
@@ -5765,7 +6028,7 @@ const server = http.createServer(async (req,res) => {
     else if (req.method !== 'GET') fail(405,'Method not allowed');
     else if (route === '/customize' || route === '/customize/') {
       const doc = await CustomCtrl.getStudioHtml();
-      res.setHeader('Content-Security-Policy', "frame-src 'none'; object-src 'none'");
+      res.setHeader('Content-Security-Policy', "frame-src 'none'; object-src 'none'; frame-ancestors 'none'");
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
       res.setHeader('Cache-Control', 'no-cache');
       res.setHeader('Vary', 'Accept-Encoding');

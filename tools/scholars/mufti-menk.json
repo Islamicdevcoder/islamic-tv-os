@@ -1,0 +1,105 @@
+{
+  "id": "mufti-menk",
+  "order": 7,
+  "lang": "en",
+  "name": {
+    "ar": "المفتي إسماعيل منك",
+    "en": "Mufti Menk"
+  },
+  "title": {
+    "ar": "مكتبة المفتي إسماعيل منك",
+    "en": "Mufti Menk Library"
+  },
+  "specialty": {
+    "ar": "قصص الأنبياء والسيرة والأسرة ومجالس رمضان",
+    "en": "Prophets, Seerah, family & Ramadan reflections"
+  },
+  "accent": "#39765e",
+  "bundled": false,
+  "channels": {
+    "mufti-menk": "UCNB_OaI4524fASt8h0IL8dw"
+  },
+  "playlists": [
+    {
+      "id": "PL9821CA747E7E0674",
+      "source": "mufti-menk",
+      "c": "seerah",
+      "t": "Ramadan 2011 - Stories of the Prophets"
+    },
+    {
+      "id": "PLs-QYOYqew76Z4YWPpTibjJ5AfWrslIeJ",
+      "source": "mufti-menk",
+      "c": "seerah",
+      "t": "Life of the Final Messenger ﷺ | Ramadan Series 2026",
+      "reverse": true
+    },
+    {
+      "id": "PLs-QYOYqew77BmN7AYOTBjUtT7HScMTfQ",
+      "source": "mufti-menk",
+      "c": "seerah",
+      "t": "Ramadan 2014 - Getting to know the Companions"
+    },
+    {
+      "id": "PL91FA0E3B7837B214",
+      "source": "mufti-menk",
+      "c": "seerah",
+      "t": "Ramadan 2012 - Life of Muhammad - PBUH"
+    },
+    {
+      "id": "PLs-QYOYqew74zyzfbWVCJNwbVb-jfXapN",
+      "source": "mufti-menk",
+      "c": "quran",
+      "t": "Ramadan 2015 - Reasons of Revelation"
+    },
+    {
+      "id": "PLs-QYOYqew74WXR2Hh2jRv4VL7cXSpx1F",
+      "source": "mufti-menk",
+      "c": "quran",
+      "t": "Ramadan 2021 - Verses of Hope & Healing",
+      "reverse": true
+    },
+    {
+      "id": "PLs-QYOYqew75TcSCET7K5gC3PX2-OBAho",
+      "source": "mufti-menk",
+      "c": "quran",
+      "t": "Ramadan '22 - Reconnecting with Revelation"
+    },
+    {
+      "id": "PLs-QYOYqew759lLH2TwovkbhOOQwU2KDC",
+      "source": "mufti-menk",
+      "c": "quran",
+      "t": "Juz A Day"
+    },
+    {
+      "id": "PLs-QYOYqew76hbH3XWno4JCz5EOFvkD5-",
+      "source": "mufti-menk",
+      "c": "family",
+      "t": "Marriage Talk"
+    },
+    {
+      "id": "PLs-QYOYqew74q_6ZduCAe8qan8o_FnFzV",
+      "source": "mufti-menk",
+      "c": "heart",
+      "t": "Ramadan 2020 - Comfort in times of Crisis"
+    },
+    {
+      "id": "PLs-QYOYqew75kmpgqE5qtJkx0KD3AcaBa",
+      "source": "mufti-menk",
+      "c": "heart",
+      "t": "Ramadan 2019 - Contentment from Revelation"
+    },
+    {
+      "id": "PLs-QYOYqew75JiTDO5e2BuLdrm7_u2uVv",
+      "source": "mufti-menk",
+      "c": "heart",
+      "t": "Ramadan 2016 - Save Yourself Series"
+    },
+    {
+      "id": "PLs-QYOYqew76ujEgMI_tzHx25y3PlY6wD",
+      "source": "mufti-menk",
+      "c": "youth",
+      "t": "Children's Series | 2021",
+      "reverse": true
+    }
+  ]
+}

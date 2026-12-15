@@ -1,0 +1,129 @@
+{
+  "id": "ibn-uthaymeen",
+  "order": 4,
+  "lang": "ar",
+  "name": {
+    "ar": "محمد بن صالح العثيمين رحمه الله",
+    "en": "Muhammad ibn Salih Al-Uthaymeen"
+  },
+  "title": {
+    "ar": "مكتبة الشيخ محمد بن صالح العثيمين رحمه الله",
+    "en": "Sheikh Muhammad ibn Salih Al-Uthaymeen Library"
+  },
+  "specialty": {
+    "ar": "التفسير والحديث والتوحيد وفقه العبادات",
+    "en": "Tafsir, Hadith, Tawhid & Fiqh of worship"
+  },
+  "accent": "#9b7045",
+  "bundled": false,
+  "channels": {
+    "foundation": "UCtF3YygTiodnYSw8vD3UJtQ"
+  },
+  "playlists": [
+    {
+      "id": "PLiTKQO5a7ZXmHKKU7s3JnzDg1-f0FkXoA",
+      "source": "foundation",
+      "c": "quran",
+      "t": "تفسير جزء عم",
+      "lessonNumber": "(\\d+)$"
+    },
+    {
+      "id": "PLiTKQO5a7ZXnL1xguqJbmk3e3-Y6GFRC7",
+      "source": "foundation",
+      "c": "quran",
+      "t": "تفسير سورة العنكبوت"
+    },
+    {
+      "id": "PLiTKQO5a7ZXlRk_xR2pSu8ArTVE1svSiB",
+      "source": "foundation",
+      "c": "quran",
+      "t": "تفسير سورة ق"
+    },
+    {
+      "id": "PLiTKQO5a7ZXmpi1-BTd1d4tb8F_TZFDUy",
+      "source": "foundation",
+      "c": "quran",
+      "t": "تفسير سورة يس"
+    },
+    {
+      "id": "PLiTKQO5a7ZXmw1yXJV8_UhXfxokiSIlGq",
+      "source": "foundation",
+      "c": "quran",
+      "t": "أصول في التفسير الشرح الأول",
+      "lessonNumber": "(\\d+)$"
+    },
+    {
+      "id": "PLiTKQO5a7ZXlMgT8KQEYSkpFt-OdZU32D",
+      "source": "foundation",
+      "c": "belief",
+      "t": "شرح كتاب التوحيد | الدروس ١–٢٠٠"
+    },
+    {
+      "id": "PLiTKQO5a7ZXkSnX5beeqPBp17d6Zcv6iT",
+      "source": "foundation",
+      "c": "belief",
+      "t": "شرح كتاب التوحيد | الدروس ٢٠١–٢٣٩"
+    },
+    {
+      "id": "PLiTKQO5a7ZXkJGpuAxFPO4XCNl06lNSsl",
+      "source": "foundation",
+      "c": "belief",
+      "t": "الشرح الثاني للعقيدة الواسطية"
+    },
+    {
+      "id": "PLiTKQO5a7ZXk7462OvRA1qTlJdX8y5ipu",
+      "source": "foundation",
+      "c": "hadith",
+      "t": "كتاب الأربعين النووية"
+    },
+    {
+      "id": "PLiTKQO5a7ZXmaY2Pz6QZhhLz2Lmdjl_eF",
+      "source": "foundation",
+      "c": "hadith",
+      "t": "كتاب بدء الوحي من صحيح البخاري",
+      "lessonNumber": "(\\d+)$"
+    },
+    {
+      "id": "PLiTKQO5a7ZXn8pofnbLe-OK7X69bF1dEM",
+      "source": "foundation",
+      "c": "hadith",
+      "t": "شرح فضائل القران من البخاري"
+    },
+    {
+      "id": "PLiTKQO5a7ZXmT7N3qAJPuSwszbFdRyZST",
+      "source": "foundation",
+      "c": "fiqh",
+      "t": "شرح كتاب الطهارة من عمدة الأحكام"
+    },
+    {
+      "id": "PLiTKQO5a7ZXlqTUHqxMYdaQVblJTlZSRq",
+      "source": "foundation",
+      "c": "fiqh",
+      "t": "كتاب الصلاة والجنائز من عمدة الأحكام"
+    },
+    {
+      "id": "PLiTKQO5a7ZXl6OORLLQxKqe3lARVHg53e",
+      "source": "foundation",
+      "c": "fiqh",
+      "t": "شرح كتاب الزكاة من زاد المستقنع"
+    },
+    {
+      "id": "PLiTKQO5a7ZXl2q-rVYXflfHYP0JiFHsvj",
+      "source": "foundation",
+      "c": "fiqh",
+      "t": "كتاب فقه العبادات"
+    },
+    {
+      "id": "PLiTKQO5a7ZXmbjN_pAywNYHCHdOxiukLB",
+      "source": "foundation",
+      "c": "books",
+      "t": "التعليق على حلية طالب العلم"
+    },
+    {
+      "id": "PLiTKQO5a7ZXm7l2aXmzRzpzvCt9LnUvfh",
+      "source": "foundation",
+      "c": "seerah",
+      "t": "نور اليقين في سيرة سيد المرسلين"
+    }
+  ]
+}

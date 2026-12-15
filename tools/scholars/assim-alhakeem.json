@@ -1,0 +1,140 @@
+{
+  "id": "assim-alhakeem",
+  "order": 6,
+  "lang": "en",
+  "name": {
+    "ar": "عاصم الحكيم",
+    "en": "Assim Al-Hakeem"
+  },
+  "title": {
+    "ar": "مكتبة الشيخ عاصم الحكيم",
+    "en": "Sheikh Assim Al-Hakeem Library"
+  },
+  "specialty": {
+    "ar": "فقه الصلاة والعبادات والعقيدة",
+    "en": "Prayer, Fiqh of worship & Aqeedah"
+  },
+  "accent": "#83653d",
+  "bundled": false,
+  "channels": {
+    "assim-alhakeem": "UCWsdcrre0WbCWML_PnuzoAg"
+  },
+  "playlists": [
+    {
+      "id": "PLmeZZmICk2QfA1XUWrCgPtnhwmxYIRAtw",
+      "source": "assim-alhakeem",
+      "c": "fiqh",
+      "t": "Zad Academy | Fiqh, Semester 1"
+    },
+    {
+      "id": "PLmeZZmICk2QcqIqNxZU3yl3SdQW_nuqTG",
+      "source": "assim-alhakeem",
+      "c": "fiqh",
+      "t": "Umdatul Ahkaam | Purification"
+    },
+    {
+      "id": "PLmeZZmICk2Qc-FVrQ1wTbFqNC92SWXUon",
+      "source": "assim-alhakeem",
+      "c": "fiqh",
+      "t": "Umdatul Ahkaam | Prayer"
+    },
+    {
+      "id": "PLmeZZmICk2QeYCEiAwgz55JJZp9cJWCIG",
+      "source": "assim-alhakeem",
+      "c": "fiqh",
+      "t": "Umdatul Ahkaam | Charity"
+    },
+    {
+      "id": "PLmeZZmICk2Qeh2ke2lnCeotdmxYWY2nwK",
+      "source": "assim-alhakeem",
+      "c": "fiqh",
+      "t": "Umdatul Ahkaam | Fasting"
+    },
+    {
+      "id": "PLmeZZmICk2QeP-6qms3iVwJIxce3-ZUqV",
+      "source": "assim-alhakeem",
+      "c": "fiqh",
+      "t": "Umdatul Ahkaam | Hajj"
+    },
+    {
+      "id": "PLmeZZmICk2QeCTpL9-zIFSdWijsZgvrX2",
+      "source": "assim-alhakeem",
+      "c": "fiqh",
+      "t": "Daurah Fiqh (6 part series)"
+    },
+    {
+      "id": "PLmeZZmICk2Qc9JcFa1UEwel2yKu-IwRfQ",
+      "source": "assim-alhakeem",
+      "c": "belief",
+      "t": "The 3 Fundamental Principles (Thalaathat-ul-usool)"
+    },
+    {
+      "id": "PLmeZZmICk2QdFcPZIHMQ6pzjw2Ij_Q4iu",
+      "source": "assim-alhakeem",
+      "c": "belief",
+      "t": "Islamic Faith"
+    },
+    {
+      "id": "PLmeZZmICk2Qch2TL6VMAFVPHqZflNDa4i",
+      "source": "assim-alhakeem",
+      "c": "belief",
+      "t": "At-Tawheed Series"
+    },
+    {
+      "id": "PLmeZZmICk2Qftlp-sCyxRyT5VwW5yGsMB",
+      "source": "assim-alhakeem",
+      "c": "hadith",
+      "t": "Imam Nawawi’s Forty Hadith",
+      "lessonNumber": "Part (\\d+)"
+    },
+    {
+      "id": "PLmeZZmICk2QfJbd09F7x-42ig89oADmuZ",
+      "source": "assim-alhakeem",
+      "c": "hadith",
+      "t": "Forty Prophetic Hadith to Bring the Heart Relief | Ramadan 2025"
+    },
+    {
+      "id": "PLmeZZmICk2QeepKMprSGEQlnJJPmmRFLJ",
+      "source": "assim-alhakeem",
+      "c": "seerah",
+      "t": "Characteristics of the Prophet ﷺ | Ash-Shama’il"
+    },
+    {
+      "id": "PLmeZZmICk2Qdv8g2pBFv43CuHPooOkDIO",
+      "source": "assim-alhakeem",
+      "c": "seerah",
+      "t": "Women Around the Prophet ﷺ | Ramadan 2020"
+    },
+    {
+      "id": "PLmeZZmICk2QdB3nJ_9m7Zq8QRmDelfLmG",
+      "source": "assim-alhakeem",
+      "c": "heart",
+      "t": "Akhlaaq | Manners and Character"
+    },
+    {
+      "id": "PLmeZZmICk2QfGFV_HmP0JTe0x8b7rUN40",
+      "source": "assim-alhakeem",
+      "c": "heart",
+      "t": "The Prophetic Way Of Dealing With Mistakes - Ramadan Series 2024"
+    },
+    {
+      "id": "PLmeZZmICk2Qdi5uXb6y_eodikZcP4OQY2",
+      "source": "assim-alhakeem",
+      "c": "heart",
+      "t": "Basics | Ramadan 2022"
+    },
+    {
+      "id": "PLmeZZmICk2Qf1JCTiozMV9Uc8AcEyWpig",
+      "source": "assim-alhakeem",
+      "c": "family",
+      "t": "Fiqh of Marriage"
+    },
+    {
+      "id": "PL3CEA2D40F7421C3D",
+      "source": "assim-alhakeem",
+      "c": "quran",
+      "t": "Sciences of the Quran",
+      "reverse": true
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "id": "huwayni",
+  "order": 0,
+  "lang": "ar",
+  "name": {
+    "ar": "أبو إسحاق الحويني",
+    "en": "Abu Ishaq Al-Heweny"
+  },
+  "title": {
+    "ar": "مكتبة الشيخ أبي إسحاق الحويني",
+    "en": "Sheikh Abu Ishaq Al-Heweny Library"
+  },
+  "specialty": {
+    "ar": "الحديث والسيرة والخطب والرقائق",
+    "en": "Hadith, Seerah, Khutbahs & Raqa'iq"
+  },
+  "accent": "#dfb25f",
+  "bundled": true,
+  "source": "heweny-library.json"
+}

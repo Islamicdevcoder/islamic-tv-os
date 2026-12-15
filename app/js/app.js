@@ -437,8 +437,11 @@
     // v5.3: body.simple-mode drives the calm, motion-free styles in v53-features.css (elders / family mode)
     if (document.body) document.body.classList.toggle('simple-mode', m === 'simple');
     if (changed) invalidateFocusCache();
-    if (m === 'simple' && (activeRoom === 'youtube' || activeRoom === 'channels')) {
+    // v5.5: Simple Mode keeps the Scholars room (libraries only, no raw YouTube feed); Channels stays advanced-only.
+    if (m === 'simple' && activeRoom === 'channels') {
       showRoom('home');
+    } else if (changed && activeRoom === 'youtube') {
+      ROOM_ENTER.youtube();
     }
   }
   function applyLargePrint(on) {
@@ -485,7 +488,7 @@
     // Refresh open surfaces cleanly
     YT.filtersBuilt = false;
     YT.cache = {};
-    if (activeRoom === 'youtube') enterYouTube();
+    if (activeRoom === 'youtube') ROOM_ENTER.youtube();
     if (AU.built) { renderRadios(); markCurrentRadio(audioState()); }
     if (CH.at) { CH.at = 0; if (activeRoom === 'channels') enterChannels(); }
     refreshQuickLaunch();
@@ -2409,7 +2412,15 @@
   const ROOM_ENTER = {
     home: () => { refreshQuickLaunch(); },
     mushaf: () => enterMushaf(),
-    youtube: () => enterYouTube(),
+    // v5.5: the Scholars room opens on «Scholar Libraries» (scholar-libraries.js); the raw feed loads only when the
+    // «Latest on YouTube» sub-view is chosen (never in Simple Mode).
+    youtube: () => {
+      const SL = window.ScholarLibraries;
+      if (SL && typeof SL.onRoomEnter === 'function') {
+        try { if (SL.onRoomEnter() === true) return; } catch (e) { console.warn('[scholars]', e); }
+      }
+      if (S.uiMode !== 'simple') enterYouTube();
+    },
     audio: () => enterAudio(),
     channels: () => enterChannels()
   };
@@ -2449,7 +2460,10 @@
     }
     bridge('reportRemote', payload);
   }
+  /** v5.5 room aliases: «scholars» is the Scholars room, whose DOM id stays room-youtube for saved state & deep links. */
+  const ROOM_ALIAS = { scholars: 'youtube', sheikhs: 'youtube' };
   function showRoom(name, opts) {
+    if (ROOM_ALIAS[name]) name = ROOM_ALIAS[name];
     const next = $('#room-' + name);
     if (!next) return;
     opts = opts || {};
@@ -2483,7 +2497,7 @@
   const DOCK_ROOM_LABELS = {
     home: 'الرئيسية',
     mushaf: 'المصحف',
-    youtube: 'المشايخ ويوتيوب',
+    youtube: 'المشايخ',
     audio: 'التلاوات والأذكار',
     channels: 'القنوات والتطبيقات'
   };
@@ -2492,7 +2506,7 @@
     closeNightDim();
     closeDhikrFocus();
     exitCursor();
-    const rooms = S.uiMode === 'simple' ? ['home', 'mushaf', 'audio'] : DOCK_ROOMS;
+    const rooms = S.uiMode === 'simple' ? ['home', 'mushaf', 'youtube', 'audio'] : DOCK_ROOMS;
     const idx = rooms.indexOf(activeRoom);
     const next = rooms[(idx >= 0 ? idx + 1 : 0) % rooms.length];
     showRoom(next);
@@ -2514,7 +2528,7 @@
   }
 
   /*
-   * v5.4 room sub-views (heweny-library.js): a module can claim Back inside the active room (series detail ->
+   * v5.4/v5.5 room sub-views (scholar-libraries.js): a module can claim Back inside the active room (series detail ->
    * library grid -> room) and provide the room's default focus while its sub-view is open.
    */
   const EXT = { back: [], focus: [] };
@@ -6003,6 +6017,7 @@
   /** Deep links (index.html#mushaf, #youtube, #audio, #adhkar, #channels, #night, #settings, #books, #wizard, #pin …). */
   function openFromHash(hash) {
     if (!hash) return;
+    if (ROOM_ALIAS[hash]) hash = ROOM_ALIAS[hash];
     if (ROOM_ENTER[hash]) showRoom(hash);
     else if (hash === 'adhkar') { showRoom('audio'); ACTIONS.audioTab('adhkar'); }
     else if (hash === 'night') openNightDim();
@@ -6088,7 +6103,7 @@
     const maybeOpenFirstRunWizard = () => {
       if (isDemoPreview || isWallpaperSurface) return;
       const hash = (location.hash || '').slice(1);
-      const hasHashOverlay = !!(ROOM_ENTER[hash] || ['adhkar', 'night', 'settings', 'books', 'wizard', 'pin', 'masjid', 'khatmah', 'reading'].indexOf(hash) >= 0);
+      const hasHashOverlay = !!(ROOM_ENTER[hash] || ROOM_ALIAS[hash] || ['adhkar', 'night', 'settings', 'books', 'wizard', 'pin', 'masjid', 'khatmah', 'reading'].indexOf(hash) >= 0);
       const pending = IS_TV ? (!S.wizardDone || S.wizardPending) : (!!S.wizardPending && !S.wizardDone);
       if (!hasHashOverlay && pending && topModal() !== $('#wizard-modal')) openWizard();
     };
@@ -6362,7 +6377,7 @@
       refreshSpecialPills: () => refreshSpecialPills()
     },
     /**
-     * v5.4 module API for heweny-library.js and desktop-modes.js: D-pad focus, Back/sub-view hooks, the shared
+     * v5.4 module API for scholar-libraries.js and desktop-modes.js: D-pad focus, Back/sub-view hooks, the shared
      * modal stack, the YouTube launch path (TvBridge on TV, a new tab elsewhere) and AudioEngine radio playback.
      */
     v54: {
@@ -6381,6 +6396,8 @@
       topModal: () => topModal(),
       openVideo: (id) => openVideo(id),
       ytFilter: () => YT.filter,
+      /** v5.5: load / refresh the «Latest on YouTube» feed (scholar-libraries.js sub-view switch). */
+      loadFeed: () => { if (S.uiMode !== 'simple') enterYouTube(); },
       sheikh: (id) => sheikhById(id),
       playRadio: (r) => {
         if (!r) return;

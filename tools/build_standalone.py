@@ -22,7 +22,7 @@ import shutil
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 APP_DIR = os.path.join(ROOT, "app")
 OUT_DIR = os.path.join(ROOT, "dist", "standalone")
-VERSION = "5.4.0"
+VERSION = "5.5.0"
 TITLE = f"Islamic TV OS v{VERSION}"
 DESCRIPTION = (
     "15 Global Languages · 263 Global Cities · 10-Book 851-Entry Library · "
@@ -32,6 +32,22 @@ DESCRIPTION = (
 
 SITE = "https://islamicdevcoder.github.io/islamic-tv-os/"
 DOWNLOAD = f"https://github.com/Islamicdevcoder/islamic-tv-os/releases/download/v{VERSION}/"
+SCHOLAR_DIR = Path("assets/library/scholars")
+CORE_SCHOLARS = {"index.json", "huwayni.json"}
+
+
+def optional_scholars(directory, names):
+    """shutil.copytree filter for packages that fetch optional catalogs on demand."""
+    folder = Path(directory)
+    if folder.parts[-3:] != SCHOLAR_DIR.parts:
+        return set()
+    keep = CORE_SCHOLARS.copy()
+    index = folder / "index.json"
+    if index.is_file():
+        data = json.loads(index.read_text(encoding="utf-8-sig"))
+        entries = data if isinstance(data, list) else data.get("scholars", [])
+        keep.update(entry["id"] + ".json" for entry in entries if entry.get("bundled") is True)
+    return {name for name in names if name.endswith(".json") and name not in keep}
 
 
 def resolve_download(match):
@@ -91,7 +107,7 @@ def build():
         shutil.rmtree(OUT_DIR)
     os.makedirs(OUT_DIR, exist_ok=True)
 
-    # 1. Copy full web frontend cleanly (HTML, CSS, JS, fonts, WebP artworks)
+    # Publish every scholar catalog on Pages, including those omitted from offline packages.
     shutil.copytree(APP_DIR, OUT_DIR, dirs_exist_ok=True)
     (Path(OUT_DIR) / ".nojekyll").write_bytes(b"")
 
@@ -161,14 +177,19 @@ def build():
     # The full app copy above also publishes the optional download page on Pages.
     if (out / "get.html").is_file():
         core.append("./get.html")
+    on_demand = []
     for pattern in ("js/*.js", "css/*.css", "assets/library/**/*.json",
                     "assets/fonts/*.woff2", "assets/img/**/*.webp", "assets/img/*.png"):
-        core.extend("./" + path.relative_to(out).as_posix() for path in sorted(out.glob(pattern)))
+        for path in sorted(out.glob(pattern)):
+            relative = path.relative_to(out)
+            optional = relative.parent == SCHOLAR_DIR and relative.name not in CORE_SCHOLARS
+            (on_demand if optional else core).append("./" + relative.as_posix())
     sw_js = (
         f"const CACHE = 'islamic-tv-pwa-v{VERSION}';\n"
         f"const CORE = {json.dumps(core, indent=2)};\n"
+        f"const ON_DEMAND = {json.dumps(on_demand)};\n"
     ) + r"""
-const assets = new Set(CORE.map(path => new URL(path, self.location.href).href));
+const assets = new Set(CORE.concat(ON_DEMAND).map(path => new URL(path, self.location.href).href));
 
 async function checkedFetch(request) {
   const response = await fetch(request);
