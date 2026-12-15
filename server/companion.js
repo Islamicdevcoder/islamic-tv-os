@@ -2728,6 +2728,19 @@ function studioDashboard(html) {
         <button class="btn btn-line" id="sat-import">استيراد ومعاينة</button></div>
       <input type="file" id="sat-file" hidden accept=".json,application/json">
     </article>
+    <article class="card sat-half">
+      <div class="card-h"><span class="ic-tile"><svg class="ic"><use href="#i-sat"/></svg></span>
+        <div><b>مسح تردد واحد (آمن)</b><small>يضيف قنوات التردد فقط دون مسح القنوات الحالية</small></div></div>
+      <div class="sat-pair">
+        <input class="field" id="sat-tp-freq" type="number" min="10700" max="12750" step="1" placeholder="التردد (مثل 11373)" inputmode="numeric">
+        <select class="field" id="sat-tp-pol"><option value="H">أفقي (H)</option><option value="V">عمودي (V)</option></select>
+      </div>
+      <div class="sat-pair">
+        <input class="field" id="sat-tp-sr" type="number" min="1000" max="45000" step="1" value="27500" placeholder="معدل الترميز" inputmode="numeric">
+        <select class="field" id="sat-tp-sys"><option value="AUTO">تلقائي (DVB-S / S2)</option><option value="DVBS2">DVB-S2 (HD)</option><option value="DVBS">DVB-S</option></select>
+      </div>
+      <button class="btn btn-gold" id="sat-scan-tp">مسح التردد وإضافة القنوات الجديدة</button>
+    </article>
     <article class="card sat-half"><label for="sat-peer">مزامنة الترتيب مع تلفاز مقترن</label>
       <select class="field" id="sat-peer"></select>
       <button class="btn btn-line" id="sat-sync">معاينة المزامنة على التلفاز الآخر</button>
@@ -2876,6 +2889,37 @@ function satellitePanel({ $, api, tvSession, isCurrent, sameHost, hasPin, findTv
       await preview(session, valid, { preset, customOrder: map.customOrder, removeJunk: 'none' });
     });
   };
+  $('sat-scan-tp').onclick = () => run(async (session, valid) => {
+    const frequency = Number($('sat-tp-freq').value);
+    const polarisation = $('sat-tp-pol').value;
+    const symbolRate = Number($('sat-tp-sr').value) || 27500;
+    const transmissionSystem = $('sat-tp-sys').value;
+    if (!Number.isInteger(frequency) || frequency < 10700 || frequency > 12750) {
+      throw new Error('أدخل ترددًا صحيحًا بين 10700 و 12750');
+    }
+    clearPreview();
+    status('جارٍ أخذ نسخة احتياطية ومسح التردد ' + frequency + ' ' + polarisation + '…');
+    const res = await api(base + 'scan-transponder', 'POST', { frequency, polarisation, symbolRate, transmissionSystem }, session.tv);
+    if (!valid()) return;
+    await readSummary(session, valid);
+    if (!valid()) return;
+    const fragment = document.createDocumentFragment();
+    for (const row of (res.added || [])) {
+      const line = document.createElement('div'), name = document.createElement('bdi'), num = document.createElement('span');
+      name.textContent = (row.name || 'بدون اسم') + (row.frequency ? ' · ' + row.frequency : '');
+      num.dir = 'ltr';
+      num.textContent = '#' + row.number;
+      line.append(name, num);
+      fragment.appendChild(line);
+    }
+    $('sat-rows').appendChild(fragment);
+    $('sat-summary').textContent = (res.locked ? 'تم قفل الإشارة · ' : 'لم تُقفل الإشارة · ') +
+      frequency + ' ' + polarisation + ' · أُضيفت ' + (res.addedCount || 0) + ' قناة جديدة' +
+      (res.backupId ? ' · النسخة ' + res.backupId : '');
+    $('sat-apply').hidden = true;
+    $('sat-result').hidden = false;
+    status(res.locked ? 'اكتمل مسح التردد بأمان دون مسح القنوات الحالية.' : 'تعذّر التقاط إشارة على هذا التردد.');
+  });
   $('sat-sync').onclick = () => run(async (session, valid) => {
     const tv = findTv(peer.value);
     if (!paired(tv) || sameHost(tv, session.tv)) throw new Error('اختر تلفازًا مقترنًا آخر');
@@ -3614,12 +3658,12 @@ const Satellite = (() => {
     ['Al Nas', 'Al Nass', 'الناس'], ['Al Rahma', 'الرحمة'], ['Al Nada', 'الندى'],
     ['Bin Othaimeen', 'Ibn Othaimeen', 'ابن عثيمين'], ['Zad TV', 'زاد'],
     ['Al Resala', 'Al Risala', 'الرسالة'], ['Al Basira', 'البصيرة'], ['Iqraa', 'اقرأ'],
-    ['Sunnah TV', 'السنة'], ['Makkah TV', 'مكة'], ['Huda TV', 'هدى']
+    ['Sunnah TV', 'السنة'], ['Makkah TV', 'مكة'], ['Almajd General', 'المجد العامة'], ['Huda TV', 'هدى']
   ];
   const rank = new Map();
   priority.forEach((names, index) => names.forEach(name => rank.set(key(name), index)));
   const kids = new Set(['Baraem', 'براعم', 'Majid Kids', 'ماجد', 'طيور الجنة', 'Toyor Al Janah',
-    'كراميش', 'Karameesh', 'Space Toon', 'سبيستون', 'Jeem TV', 'جيم', '5 KIDS'].map(key));
+    'كراميش', 'Karameesh', 'Space Toon', 'سبيستون', 'Jeem TV', 'جيم', 'YAMAN KIDS', 'يمان كيدز', '5 KIDS'].map(key));
   const flag = value => value === true || value === 1 || value === '1' || value === 'true';
   const text = value => value == null ? '' : String(value).trim();
   const pick = (...values) => text(values.find(v => v != null && v !== ''));
@@ -3839,7 +3883,7 @@ const Satellite = (() => {
           completed++;
         }
         if (row.action === 'skip') {
-          await mutate('setChannelSkip', { channelId: row.id, skip: true });
+          await mutate('setChannelSkip', { channelId: [row.id] });
           completed++;
         }
       }
@@ -3859,18 +3903,142 @@ const Satellite = (() => {
     }
   }
 
+  async function scanOneTransponder(configurationId, transponder) {
+    return new Promise((resolve, reject) => {
+      let settled = false, bid = null, sub = null, timer = null, saved = false;
+      const opener = spawn(luna, ['-i', 'luna://com.webos.service.utp.broadcast/open',
+        JSON.stringify({ options: { appId: 'com.webos.app.channelsetting', windowId: '', purpose: 'SCAN' } })]);
+      const finish = async (result, err) => {
+        if (settled) return;
+        settled = true;
+        if (timer) clearTimeout(timer);
+        try { if (sub) sub.kill(); } catch (_) {}
+        if (bid) await lunaCall('luna://com.webos.service.utp.broadcast/close', { broadcastId: bid }).catch(() => {});
+        try { opener.kill(); } catch (_) {}
+        if (err) reject(err); else resolve(result);
+      };
+      const parseOpen = createJsonStreamParser(async msg => {
+        if (bid || !msg || !msg.broadcastId) return;
+        bid = msg.broadcastId;
+        sub = spawn(luna, ['-i', 'luna://com.webos.service.utp.channel/scan/getDvbSatelliteTuningStatus',
+          JSON.stringify({ broadcastId: bid, subscribe: true })]);
+        const parseStatus = createJsonStreamParser(async ev => {
+          const tf = ev && ev.tuneFullInfo;
+          const st = tf && tf.tuneState;
+          if (st === 'TUNE_LOCK' && !saved) {
+            saved = true;
+            const saveRes = await lunaCall('luna://com.webos.service.utp.channel/scan/saveDvbSatelliteManualTuning',
+              { broadcastId: bid, configurationId, transponder }, 1024 * 1024).catch(() => ({ returnValue: false }));
+            if (saveRes && saveRes.returnValue === false && saveRes.errorCode === 'CHANNEL_SCAN_ERROR_1002') {
+              finish(null, Object.assign(new Error('TV channel storage is full'), { status: 409 }));
+            }
+          } else if (st === 'TUNE_COMPLETED') {
+            let signal = null;
+            try { signal = (await lunaCall('luna://com.webos.service.utp.broadcast/getSignalStatus', { broadcastId: bid })).signal || null; } catch (_) {}
+            await delay(1000);
+            finish({ locked: true, saved: true, signal, serviceTypeInfoList: tf.serviceTypeInfoList || [] });
+          }
+        });
+        sub.stdout.on('data', parseStatus);
+        try {
+          const setRes = await lunaCall('luna://com.webos.service.utp.channel/scan/setDvbSatelliteManualTuning',
+            { broadcastId: bid, configurationId, transponder });
+          if (setRes && setRes.returnValue === false) {
+            return finish(null, Object.assign(new Error('LG rejected manual tuning setup'), { status: 502 }));
+          }
+        } catch (err) {
+          return finish(null, err);
+        }
+        timer = setTimeout(async () => {
+          let signal = null;
+          try { signal = (await lunaCall('luna://com.webos.service.utp.broadcast/getSignalStatus', { broadcastId: bid })).signal || null; } catch (_) {}
+          finish({ locked: !!(signal && signal.locked), saved, signal, timedOut: true });
+        }, 14000);
+      });
+      opener.stdout.on('data', parseOpen);
+      opener.on('error', err => finish(null, err));
+      setTimeout(() => { if (!bid) finish(null, Object.assign(new Error('Could not open satellite scan pipeline'), { status: 503 })); }, 8000);
+    });
+  }
+
+  async function scanTransponder(snap, body) {
+    const frequency = Number(body.frequency);
+    const polRaw = String(body.polarisation || 'H').trim().toUpperCase();
+    const polarisation = polRaw === 'V' || polRaw === 'VERTICAL_POLARISATION' ? 'VERTICAL_POLARISATION'
+      : (polRaw === 'H' || polRaw === 'HORIZONTAL_POLARISATION' ? 'HORIZONTAL_POLARISATION' : '');
+    const symbolRate = body.symbolRate == null ? 27500 : Number(body.symbolRate);
+    const sysRaw = String(body.transmissionSystem || 'AUTO').trim().toUpperCase();
+    const configurationId = body.configurationId == null ? 0 : Number(body.configurationId);
+    if (!Number.isInteger(frequency) || frequency < 10700 || frequency > 12750) fail(400, 'Invalid frequency (10700-12750 MHz)');
+    if (!polarisation) fail(400, 'Invalid polarisation (H or V)');
+    if (!Number.isInteger(symbolRate) || symbolRate < 1000 || symbolRate > 45000) fail(400, 'Invalid symbol rate');
+    if (!['AUTO', 'DVBS', 'DVBS2', 'TRANSMISSIONSYSTEM_DVBS', 'TRANSMISSIONSYSTEM_DVBS2'].includes(sysRaw)) fail(400, 'Invalid transmission system');
+    if (!Number.isInteger(configurationId) || configurationId < 0 || configurationId > 16) fail(400, 'Invalid configurationId');
+
+    const cfgReply = await lunaCall('luna://com.webos.service.utp.channel/scan/getDvbSatelliteConfigurationList', {});
+    const cfg = Array.isArray(cfgReply.configurationList)
+      ? (cfgReply.configurationList.find(c => c.configurationId === configurationId) || cfgReply.configurationList[0])
+      : null;
+    if (!cfg || !cfg.scanOption || !cfg.satelliteInfo) fail(503, 'Satellite configuration unavailable');
+
+    const saved = await backup(snap);
+    const beforeIds = new Set(snap.channels.map(ch => ch.id));
+    const tpReply = await lunaCall('luna://com.webos.service.utp.channel/scan/getDvbSatelliteTransponderList', {
+      satelliteId: cfg.satelliteInfo.satelliteId,
+      lnbFrequency: cfg.scanInfo.lnbFrequency
+    }, 4 * 1024 * 1024).catch(() => ({ transponderInfoList: [] }));
+    const existingTp = (tpReply.transponderInfoList || []).find(t => t.frequency === frequency && t.polarisation === polarisation);
+    const primarySys = sysRaw === 'DVBS' || sysRaw === 'TRANSMISSIONSYSTEM_DVBS' ? 'TRANSMISSIONSYSTEM_DVBS'
+      : (sysRaw === 'DVBS2' || sysRaw === 'TRANSMISSIONSYSTEM_DVBS2' ? 'TRANSMISSIONSYSTEM_DVBS2'
+        : (existingTp && existingTp.transmissionSystem) || 'TRANSMISSIONSYSTEM_DVBS2');
+    const makeTp = sys => Object.assign({
+      transponderId: existingTp ? existingTp.transponderId : 24575,
+      frequency, polarisation, symbolRate, transmissionSystem: sys,
+      homeTp: false, tkgsPid: 0, isScanned: false
+    }, existingTp ? { transponderId: existingTp.transponderId, frequency, polarisation, symbolRate, transmissionSystem: sys } : {});
+
+    const origOpt = Object.assign({}, cfg.scanOption);
+    const safeOpt = Object.assign({}, origOpt, { networkSearch: false, blindSearch: false });
+    await lunaCall('luna://com.webos.service.utp.channel/scan/setDvbSatelliteScanOption',
+      { configurationId: cfg.configurationId, scanOption: safeOpt });
+    let usedSys = primarySys;
+    let res;
+    try {
+      res = await scanOneTransponder(cfg.configurationId, makeTp(primarySys));
+      if (!res.locked && !res.saved && sysRaw === 'AUTO') {
+        usedSys = primarySys === 'TRANSMISSIONSYSTEM_DVBS2' ? 'TRANSMISSIONSYSTEM_DVBS' : 'TRANSMISSIONSYSTEM_DVBS2';
+        res = await scanOneTransponder(cfg.configurationId, makeTp(usedSys));
+      }
+    } finally {
+      await lunaCall('luna://com.webos.service.utp.channel/scan/setDvbSatelliteScanOption',
+        { configurationId: cfg.configurationId, scanOption: origOpt }).catch(() => {});
+      CustomCtrl.fetchLiveTvChannels(true).catch(() => {});
+    }
+    const fresh = await snapshot();
+    const added = fresh.channels.filter(ch => !beforeIds.has(ch.id))
+      .map(({ id, name, number, frequency: freq, scrambled, hd }) => ({ id, name, number, frequency: freq, scrambled, hd }));
+    return {
+      ok: true, backupId: saved.backupId,
+      frequency, polarisation: polarisation === 'HORIZONTAL_POLARISATION' ? 'H' : 'V',
+      symbolRate, transmissionSystem: usedSys === 'TRANSMISSIONSYSTEM_DVBS2' ? 'DVBS2' : 'DVBS',
+      locked: !!res.locked, signal: res.signal || null,
+      addedCount: added.length, added
+    };
+  }
+
   let busy = false;
   async function handle(req, action) {
     if (req.method === 'GET' && action === 'backups') return { ok: true, backups: await backups() };
     if (busy) fail(409, 'Channel operation in progress');
     if (req.method === 'GET' && action === 'audit') return (await snapshot()).audit;
-    if (req.method !== 'POST' || !['backup', 'apply-preset', 'sync-peer'].includes(action)) fail(404, 'Unknown channel operation');
+    if (req.method !== 'POST' || !['backup', 'apply-preset', 'sync-peer', 'scan-transponder'].includes(action)) fail(404, 'Unknown channel operation');
     const body = objectBody(await readBody(req, 2 * 1024 * 1024));
     if (busy) fail(409, 'Channel operation in progress');
     busy = true;
     try {
       const snap = await snapshot();
       if (action === 'backup') return await backup(snap);
+      if (action === 'scan-transponder') return await scanTransponder(snap, body);
       if (action === 'sync-peer') {
         // Studio relays the map to the paired destination using its own PIN.
         // This avoids giving the source TV another TV's credentials or a proxy API.
