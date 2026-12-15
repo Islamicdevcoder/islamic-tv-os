@@ -522,33 +522,68 @@ jobs:
               return '[' + label + '](' + base + name + ')'
             }
             const desktop = 'Islamic.TV.OS_' + version + '_'
-            const mac = process.env.DMG_BUILT === 'true' ? link('Disk image', dmg) : 'Building / coming shortly'
+            const site = 'https://islamicdevcoder.github.io/islamic-tv-os/'
+            const source = 'https://github.com/' + repo.owner + '/' + repo.repo
+            const mac = process.env.DMG_BUILT === 'true'
+              ? link('Disk image (.dmg)', dmg) : 'Building — attached shortly'
             const web = names.includes('islamic-tv-standalone.zip')
               ? ' · ' + link('Self-hosted ZIP', 'islamic-tv-standalone.zip') : ''
+            const table = (heading, rows) => ['### ' + heading, '', '| Device | Download |', '| --- | --- |',
+              ...rows.map(([device, download]) => '| ' + device + ' | ' + download + ' |'), '']
+            // "What's new" comes from the matching CHANGELOG.md section of the tagged commit.
+            const changelog = fs.existsSync('CHANGELOG.md') ? fs.readFileSync('CHANGELOG.md', 'utf8') : ''
+            const heading = new RegExp('^## \\[' + version.replace(/\./g, '\\.') + '\\][^\\n]*\\n([\\s\\S]*?)(?=^## \\[|(?![\\s\\S]))', 'm')
+            const section = (changelog.match(heading) || [])[1] || ''
+            const whatsNew = section.trim().replace(/^### /gm, '#### ') ||
+              'See the [changelog](' + source + '/blob/' + tag + '/CHANGELOG.md) for this release.'
+            const signed = names.includes('update-manifest.json.sig')
+            const minisign = names.includes('SHA256SUMS.txt.minisig')
             const lines = [
               '<!-- itv:downloads -->',
-              '**[Choose your device and download Islamic TV OS](https://islamicdevcoder.github.io/islamic-tv-os/get.html)**',
+              '<p align="center"><img src="https://raw.githubusercontent.com/Islamicdevcoder/islamic-tv-os/main/docs/hero-banner.webp" alt="Islamic TV OS on a TV, a laptop and a phone" width="100%"></p>',
               '',
-              '## Which file do I download?',
+              '> [!TIP]',
+              '> **Not sure which file to pick?** The [device picker](' + site + 'get.html) detects your device and offers the right download.',
+              '> Or [try the live demo](' + site + '?demo=1) in your browser without installing anything.',
               '',
-              '| Device | Download |', '| --- | --- |',
-              '| Windows (64-bit) | ' + link('Setup EXE', desktop + 'x64-setup.exe') + ' · ' + link('MSI', desktop + 'x64_en-US.msi') + ' |',
-              '| Mac (Apple Silicon) | ' + mac + ' |',
-              '| Linux (64-bit) | ' + link('AppImage', desktop + 'amd64.AppImage') + ' · ' + link('Debian / Ubuntu', desktop + 'amd64.deb') + ' |',
-              '| Android TV / Fire TV | ' + link('TV app', 'Islamic-TV-AndroidTV.apk') + ' |',
-              '| Android phone | ' + link('TV remote', 'Islamic-TV-Remote.apk') + ' |',
-              '| LG webOS | ' + link('Developer Mode IPK', 'com.islamic.tv.sanctuary_' + version + '_all.ipk') + ' · ' + link('Homebrew manifest', 'com.islamic.tv.sanctuary.manifest.json') + ' |',
-              '| Rooted LG TV | ' + link('Launcher and companion', 'islamic-tv.zip') + ' |',
-              '| New tab | ' + link('Chrome / Edge', 'islamic-tv-extension-chrome.zip') + ' · ' + link('Firefox', 'islamic-tv-extension-firefox.zip') + ' |',
-              '| Desktop wallpaper | ' + link('Lively / Wallpaper Engine', 'islamic-tv-wallpaper.zip') + ' |',
-              '| Web | [Open in browser](https://islamicdevcoder.github.io/islamic-tv-os/)' + web + ' |',
-              '', '## What’s new', '',
-              '- Choose Quran recordings from local storage on Android TV or play MP3 files from USB on a rooted LG TV.',
-              '- Open a new tab in English or Arabic and use the web app offline after the first visit.',
-              '- Android TV checks the app signature and requires a newer build before installing updates.',
-              '', '## Verify your download', '',
-              'Save ' + link('SHA256SUMS.txt', 'SHA256SUMS.txt') + ' beside the downloaded files. On Linux, run the following in that folder.',
-              '', '```sh', 'sha256sum --ignore-missing -c SHA256SUMS.txt', '```',
+              '## Downloads',
+              '',
+              ...table('My TV', [
+                ['Android TV · Google TV · Fire TV', link('TV app (.apk)', 'Islamic-TV-AndroidTV.apk')],
+                ['LG webOS — No Root', link('Developer Mode IPK', 'com.islamic.tv.sanctuary_' + version + '_all.ipk') + ' · ' + link('Homebrew manifest', 'com.islamic.tv.sanctuary.manifest.json')],
+                ['LG webOS — Rooted', link('Launcher + companion (.zip)', 'islamic-tv.zip')],
+              ]),
+              ...table('My Computer', [
+                ['Windows 10 & 11 (64-bit)', link('Setup (.exe)', desktop + 'x64-setup.exe') + ' · ' + link('MSI', desktop + 'x64_en-US.msi')],
+                ['macOS (Apple Silicon)', mac + ' · `brew install --cask islamicdevcoder/tap/islamic-tv-os`'],
+                ['Linux (64-bit)', link('AppImage', desktop + 'amd64.AppImage') + ' · ' + link('Debian / Ubuntu (.deb)', desktop + 'amd64.deb')],
+                ['Live wallpaper', link('Lively / Wallpaper Engine (.zip)', 'islamic-tv-wallpaper.zip')],
+              ]),
+              ...table('My Browser', [
+                ['Chrome · Brave · Opera', '[Chrome Web Store](https://chromewebstore.google.com/detail/fckijnloohonggkipfeedfcclibfapma) · ' + link('ZIP', 'islamic-tv-extension-chrome.zip')],
+                ['Microsoft Edge', '[Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/meellfgjfakonbkdioggenanbgbdkonc)'],
+                ['Firefox', link('ZIP', 'islamic-tv-extension-firefox.zip') + ' (Mozilla review pending)'],
+                ['Any browser', '[Open in browser](' + site + '?demo=1)' + web],
+              ]),
+              ...table('My Phone', [
+                ['iPhone & Android', '[Open the web app](' + site + '?demo=1), then **Add to Home Screen**'],
+                ['Android Remote & TV Studio', link('Remote (.apk)', 'Islamic-TV-Remote.apk')],
+              ]),
+              '## What’s new in ' + tag, '',
+              whatsNew, '',
+              '<details>',
+              '<summary><strong>Verify your downloads (SHA-256)</strong></summary>',
+              '',
+              'Save ' + link('SHA256SUMS.txt', 'SHA256SUMS.txt') + ' beside the downloaded files, then run this in that folder.',
+              '', '```sh', 'sha256sum --ignore-missing -c SHA256SUMS.txt', '```', '',
+              'On macOS, use `shasum -a 256 --ignore-missing -c SHA256SUMS.txt`. On Windows (PowerShell):',
+              '', '```powershell',
+              "Get-Content SHA256SUMS.txt | ForEach-Object { $h, $f = $_ -split '\\s+', 2; if (Test-Path $f) { \"$f : $(if ((Get-FileHash $f -Algorithm SHA256).Hash -eq $h) { 'OK' } else { 'MISMATCH' })\" } }",
+              '```',
+              ...(minisign ? ['', 'Check the signature with minisign: ' + link('SHA256SUMS.txt.minisig', 'SHA256SUMS.txt.minisig') + ', then run `minisign -Vm SHA256SUMS.txt -P <public key>`.'] : []),
+              ...(signed ? ['', 'The one-tap LG TV updater also verifies the Ed25519-signed ' + link('update-manifest.json', 'update-manifest.json') + ' before installing.'] : []),
+              '',
+              '</details>',
               '<!-- /itv:downloads -->'
             ]
             const body = [lines.join('\n'), highlights].filter(Boolean).join('\n\n')

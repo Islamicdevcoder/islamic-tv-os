@@ -1,360 +1,733 @@
 <!doctype html>
-<html lang="en" dir="ltr">
+<html lang="en" dir="ltr" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Get Islamic TV OS for your browser, desktop, TV or phone. Local prayer times, 604-page Mushaf, daily readings and zero tracking.">
-  <meta name="theme-color" content="#0A1424">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+  <meta name="description" content="Get Islamic TV OS for your TV, computer, browser or phone. Prayer times, the Mushaf with tafsir, authentic daily readings and Quran radio. Free, open source, zero ads, zero tracking.">
+  <meta name="theme-color" content="#061317">
+  <meta name="color-scheme" content="dark light">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="x-dns-prefetch-control" content="off">
   <link rel="canonical" href="https://islamicdevcoder.github.io/islamic-tv-os/get.html">
   <meta property="og:type" content="website">
   <meta property="og:title" content="Choose your device · Islamic TV OS">
-  <meta property="og:description" content="Get Islamic TV OS for your browser, desktop, TV or phone. Local prayer times, 604-page Mushaf, daily readings and zero tracking.">
+  <meta property="og:description" content="Get Islamic TV OS for your TV, computer, browser or phone. Free, open source, zero ads, zero tracking.">
   <meta property="og:url" content="https://islamicdevcoder.github.io/islamic-tv-os/get.html">
   <meta property="og:image" content="https://islamicdevcoder.github.io/islamic-tv-os/assets/img/social-preview.png">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Choose your device · Islamic TV OS">
-  <meta name="twitter:description" content="Get Islamic TV OS for your browser, desktop, TV or phone. Local prayer times, 604-page Mushaf, daily readings and zero tracking.">
+  <meta name="twitter:description" content="Get Islamic TV OS for your TV, computer, browser or phone. Free, open source, zero ads, zero tracking.">
   <meta name="twitter:image" content="https://islamicdevcoder.github.io/islamic-tv-os/assets/img/social-preview.png">
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='8' fill='%230c393c'/%3E%3Cpath d='m20 3 5.1 5.1h7.1v7.1L37 20l-4.8 4.8v7.1h-7.1L20 37l-5.1-5.1H7.8v-7.1L3 20l4.8-4.8V8.1h7.1Z' fill='none' stroke='%23f4d698' stroke-width='1.8' stroke-linejoin='round'/%3E%3Cpath d='M21.8 11.5a8.5 8.5 0 1 0 6.6 11.4 7.5 7.5 0 0 1-6.6-11.4Z' fill='%23f4d698'/%3E%3Cpath d='M25.8 12.5v5.5m-2.75-2.75h5.5' stroke='%23f4d698' stroke-width='1.7' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='8' fill='%230b1f25'/%3E%3Cpath d='m20 3 5.1 5.1h7.1v7.1L37 20l-4.8 4.8v7.1h-7.1L20 37l-5.1-5.1H7.8v-7.1L3 20l4.8-4.8V8.1h7.1Z' fill='none' stroke='%23dfb25f' stroke-width='1.8' stroke-linejoin='round'/%3E%3Cpath d='M21.8 11.5a8.5 8.5 0 1 0 6.6 11.4 7.5 7.5 0 0 1-6.6-11.4Z' fill='%23dfb25f'/%3E%3Cpath d='M25.8 12.5v5.5m-2.75-2.75h5.5' stroke='%23dfb25f' stroke-width='1.7' stroke-linecap='round'/%3E%3C/svg%3E">
   <title>Choose your device · Islamic TV OS</title>
+  <noscript><style>[role="tabpanel"][hidden] { display:grid !important } .badge[hidden] { display:none !important }</style></noscript>
+  <script>
+    // Apply the saved or requested theme and language before first paint.
+    (function () {
+      var root = document.documentElement, query = new URLSearchParams(location.search);
+      function saved(key) { try { return localStorage.getItem(key); } catch (e) { return null; } }
+      var theme = query.get('theme');
+      if (theme !== 'light' && theme !== 'dark') theme = saved('itv-get-theme');
+      if (theme !== 'light' && theme !== 'dark') {
+        theme = window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+      }
+      var lang = query.get('lang');
+      if (lang !== 'ar' && lang !== 'en') lang = saved('itv-get-lang');
+      if (lang !== 'ar' && lang !== 'en') lang = /^ar\b/i.test(navigator.language || '') ? 'ar' : 'en';
+      root.setAttribute('data-theme', theme);
+      root.lang = lang;
+      root.dir = lang === 'ar' ? 'rtl' : 'ltr';
+    })();
+  </script>
   <style>
+    @font-face {
+      font-family: 'ITV Cairo';
+      font-style: normal;
+      font-weight: 400 800;
+      font-display: swap;
+      src: url('assets/fonts/Cairo-arabic.woff2') format('woff2');
+      unicode-range: U+0600-06FF, U+0750-077F, U+0870-08FF, U+200C-200E, U+FB50-FDFF, U+FE70-FEFC;
+    }
     :root {
       color-scheme: dark;
-      --page:#071e21; --panel:#0e2b2e; --text:#f5f5e9; --muted:#bbcfcb;
-      --line:#2c494a; --action:#90e4ce; --gold:#f4d698; --hover:#1b4141;
-      --edge:#72908b; --focus:#ffd880;
+      --bg:#061317; --bg-glow:#0d2a30; --surface:#0b1f25; --surface-2:#10292f; --surface-3:#14323a;
+      --line:rgba(223,178,95,.16); --line-strong:rgba(223,178,95,.34);
+      --text:#f5f0e6; --muted:#b9c7c2; --soft:#8fa7a1;
+      --link:#ecc883; --gold:#dfb25f; --gold-text:#ecc883;
+      --btn:#dfb25f; --btn-hover:#ecc47b; --btn-ink:#071316;
+      --btn2:rgba(245,240,230,.04); --btn2-hover:rgba(245,240,230,.1); --btn2-line:rgba(245,240,230,.28);
+      --badge:#dfb25f; --badge-ink:#071316;
+      --chip:rgba(223,178,95,.08); --chip-line:rgba(223,178,95,.22);
+      --code:#04100f; --focus:#ffd27a;
+      --shadow:0 24px 60px -28px rgba(0,0,0,.7);
     }
-    :root.light {
+    :root[data-theme="light"] {
       color-scheme: light;
-      --page:#f6f1e5; --panel:#fffdf6; --text:#133632; --muted:#46615b;
-      --line:#d9cfb8; --action:#006156; --gold:#805619; --hover:#eee7d5;
-      --edge:#77847b; --focus:#014b43;
+      --bg:#f6f1e7; --bg-glow:#efe4cf; --surface:#fffdf8; --surface-2:#f8f2e6; --surface-3:#f1e8d6;
+      --line:#e3d7c0; --line-strong:#cdb98f;
+      --text:#172125; --muted:#475659; --soft:#5d6b6c;
+      --link:#0d4a46; --gold:#9a6b1f; --gold-text:#7a5310;
+      --btn:#0d4a46; --btn-hover:#0a3b38; --btn-ink:#fffdf8;
+      --btn2:#fffdf8; --btn2-hover:#f1e9da; --btn2-line:#b9a983;
+      --badge:#8a5d14; --badge-ink:#fffdf8;
+      --chip:#fffdf8; --chip-line:#e0d2b5;
+      --code:#f3ecdf; --focus:#0d4a46;
+      --shadow:0 22px 50px -30px rgba(60,45,20,.45);
     }
     * { box-sizing:border-box }
     [hidden] { display:none !important }
-    body { margin:0 auto; max-width:82rem; padding:0 clamp(1rem,4vw,3rem);
-      font:1rem/1.55 system-ui,"Segoe UI",Tahoma,Arial,sans-serif; background:var(--page); color:var(--text) }
-    :root:lang(ar) body { font-family:"Segoe UI",Tahoma,"Geeza Pro",Arial,sans-serif; line-height:1.75 }
-    h1,h2,h3,p { margin:0 }
-    h1,h2,h3 { line-height:1.25; text-wrap:balance }
-    :root:lang(ar) :is(h1,h2,h3) { line-height:1.5 }
-    a,button { display:inline-flex; align-items:center; justify-content:center; gap:.5rem;
-      min-height:44px; color:var(--action); font:inherit; font-weight:650; text-decoration:none;
-      cursor:pointer; border:0; padding:0; background:none; text-align:start }
-    a:hover,button:hover { text-decoration:underline; text-underline-offset:4px }
-    :focus-visible { outline:3px solid var(--focus); outline-offset:3px }
-    svg { flex:none; width:1.25rem; height:1.25rem; fill:none; stroke:currentColor;
-      stroke-width:1.7; stroke-linejoin:round; stroke-linecap:round }
-    .defs { position:absolute; width:0; height:0 }
-    header,footer,.brand,.controls,.actions,.eyebrow,.section-title,.links,.package,.trust,.footer-links { display:flex; align-items:center }
-    header,footer { justify-content:space-between; gap:.75rem; padding-block:1.35rem }
-    .brand { gap:.7rem; font-size:1.25rem; font-weight:700; letter-spacing:-.03em }
-    .brand svg { width:2.4rem; height:2.4rem; color:var(--gold) }
-    .controls { gap:.7rem }
-    .controls button { border:1px solid var(--edge); border-radius:2rem; color:var(--text); min-width:44px }
-    .controls button:hover,.links a:hover,.copy:hover { background:var(--hover); text-decoration:none }
-    #language { padding-inline:.95rem }
-    .light .sun,:root:not(.light) .moon { display:none }
-    .hero { position:relative; isolation:isolate; overflow:hidden; border-radius:1.6rem;
-      background:#0c393c; color:#fffdf5; --focus:#ffde93; border:1px solid #3c6461 }
-    .scene { position:absolute; z-index:-2; width:auto; min-width:56%; height:100%; inset-block-end:0;
-      inset-inline-end:0; stroke:none; fill:initial }
-    [dir=rtl] .scene { transform:scaleX(-1) }
-    .hero::before { content:""; position:absolute; inset:0; z-index:-1;
-      background:linear-gradient(to right,#0c393c 45%,transparent 72%) }
-    [dir=rtl] .hero::before { transform:scaleX(-1) }
-    .intro { width:59%; padding:clamp(2rem,4vw,3.4rem) 0; padding-inline-start:clamp(1.5rem,4vw,3.4rem) }
-    .eyebrow { gap:.5rem; color:#f6d595; font-size:.9rem; font-weight:650 }
-    h1 { font-size:clamp(2rem,3.85vw,3.25rem); margin:.75rem 0 .65rem }
-    :lang(en):is(h1,h2,h3) { letter-spacing:-.035em }
-    .intro p { max-width:30rem; color:#d6e8e2; font-size:1.08rem; text-wrap:pretty }
-    .actions { flex-wrap:wrap; gap:.8rem; margin-top:1.7rem }
-    .actions a { min-height:52px; background:#f6d594; color:#0b302e; padding:.7rem 1.15rem; border-radius:.8rem }
-    .actions a:hover { background:#ffe6ae; text-decoration:none }
-    .actions .demo { background:#0a3033; color:#fffdf5; border:1px solid #91b5ad }
-    .actions .demo:hover { background:#215151 }
-    .alt-link { margin-top:.45rem; min-height:38px; color:#d6e8e2; font-size:.92rem; font-weight:600 }
-    .alt-link:hover { color:#fffdf5; text-decoration:underline; text-underline-offset:4px }
-    .trust { justify-content:center; flex-wrap:wrap; gap:.6rem; margin-top:1rem; padding:.72rem 1.1rem;
-      background:var(--panel); border:1px solid var(--line); border-radius:.95rem;
-      color:var(--muted); font-size:.9rem; font-weight:600; text-align:center }
-    .trust svg { width:1.1rem; height:1.1rem; color:var(--gold) }
-    .section-title { margin:2.1rem 0 1.25rem; gap:1.2rem }
-    h2 { font-size:clamp(1.6rem,3vw,2.05rem) }
-    .section-title::after { content:""; flex:1; border-top:1px solid var(--line) }
-    .grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:1rem }
-    article { display:flex; flex-direction:column; align-items:flex-start; padding:1.4rem;
-      background:var(--panel); border:1px solid var(--line); border-radius:1.15rem; scroll-margin-top:1.5rem }
-    article>svg { width:2.15rem; height:2.15rem; color:var(--gold); stroke-width:1.45; margin-bottom:1.1rem }
-    h3 { font-size:1.25rem }
-    article p { color:var(--muted); margin:.55rem 0 1rem; font-size:.95rem; text-wrap:pretty }
-    article p.note { margin:.75rem 0 0; font-size:.82rem; line-height:1.45; color:var(--muted) }
-    article a,article button { font-size:.93rem }
-    .links { margin-top:auto; flex-wrap:wrap; gap:.5rem; width:100% }
-    .links a,.copy { border:1px solid var(--edge); border-radius:.65rem; padding:.45rem .8rem }
-    .links a:only-child { width:100% }
-    .package { width:100%; gap:.4rem; margin-top:.5rem; justify-content:space-between; flex-wrap:wrap }
-    .package a { font-size:.85rem; text-decoration:underline; text-underline-offset:3px; color:var(--muted) }
-    .copy { font-size:.84rem; padding-inline:.6rem }
-    .copy svg { width:1rem }
-    .command { width:100%; font-size:.86rem; margin-top:.7rem }
-    code { display:block; overflow-wrap:anywhere; user-select:all; padding:.5rem; background:var(--page) }
-    footer { flex-wrap:wrap; margin-block:1.25rem 1.5rem; padding-top:1.25rem;
-      border-top:1px solid var(--line); color:var(--muted); font-size:.9rem }
-    .footer-links { flex-wrap:wrap; gap:.25rem 1.05rem }
-    .footer-links a { font-size:.88rem; min-height:40px; color:var(--muted); font-weight:600 }
-    .footer-links a:hover { color:var(--action) }
-    @media(max-width:74rem) {
-      .grid { grid-template-columns:repeat(2,minmax(0,1fr)) }
-      .intro { width:62% }
-      .scene { inset-inline-end:-5% }
-      .actions a { font-size:.94rem }
-      .hero::before { background:linear-gradient(to right,#0c393c 50%,transparent 78%) }
+    html { -webkit-text-size-adjust:100%; scroll-behavior:smooth }
+    @media (prefers-reduced-motion: reduce) { html { scroll-behavior:auto } * { transition:none !important } }
+    body {
+      margin:0; min-height:100vh; color:var(--text);
+      background:radial-gradient(80rem 40rem at 85% -10%, var(--bg-glow), transparent 60%), var(--bg);
+      font:1rem/1.6 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+      overflow-x:hidden;
     }
-    @media(max-width:50rem) {
-      .hero { display:flex; flex-direction:column }
-      .intro { width:100%; padding:1.7rem 1.4rem 0 }
-      .hero::before { background:linear-gradient(#0c393c calc(100% - 49vw), transparent calc(100% - 39vw)) }
-      .scene { position:relative; width:100%; height:auto; inset-inline-end:0; order:1 }
-      .intro p { max-width:37rem }
+    :root[lang="ar"] body { font-family:'ITV Cairo',"Segoe UI",Tahoma,"Geeza Pro",Arial,sans-serif; line-height:1.75 }
+    h1,h2,h3,p,figure { margin:0 }
+    h1,h2,h3 { line-height:1.2; text-wrap:balance }
+    :root[lang="en"] :is(h1,h2) { letter-spacing:-.025em }
+    :root[lang="ar"] :is(h1,h2,h3) { line-height:1.45 }
+    a { color:var(--link); text-underline-offset:3px }
+    button { font:inherit; color:inherit }
+    :focus-visible { outline:3px solid var(--focus); outline-offset:3px; border-radius:.5rem }
+    img { max-width:100%; height:auto; display:block; transform:none }
+    [dir="rtl"] img { transform:none }
+    bdi { unicode-bidi:isolate }
+    .sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap }
+    .defs { position:absolute; width:0; height:0; overflow:hidden }
+    .icon { width:1.15rem; height:1.15rem; flex:none; fill:none; stroke:currentColor; stroke-width:1.8;
+      stroke-linecap:round; stroke-linejoin:round }
+    .wrap { width:100%; max-width:76rem; margin-inline:auto; padding-inline:clamp(1rem,4vw,2.5rem) }
+
+    /* Header */
+    .top { display:flex; align-items:center; justify-content:space-between; gap:.75rem; padding-block:1rem }
+    .brand-group { display:flex; align-items:center; gap:.6rem; min-width:0 }
+    .brand { display:flex; align-items:center; gap:.6rem; min-width:0; color:var(--text); text-decoration:none }
+    .crest { width:2.25rem; height:2.25rem; color:var(--gold); flex:none }
+    .wordmark { font-weight:750; font-size:1.08rem; letter-spacing:-.01em; white-space:nowrap }
+    .version { font:600 .74rem/1 ui-monospace,SFMono-Regular,Consolas,monospace; color:var(--gold-text);
+      border:1px solid var(--line-strong); border-radius:99px; padding:.3rem .5rem; white-space:nowrap; text-decoration:none }
+    .version:hover { background:var(--chip) }
+    .controls { display:flex; align-items:center; gap:.45rem }
+    .ctl { display:inline-flex; align-items:center; justify-content:center; gap:.4rem; min-height:44px; min-width:44px;
+      padding:0 .8rem; border-radius:99px; border:1px solid var(--btn2-line); background:var(--btn2);
+      color:var(--text); font-size:.9rem; font-weight:600; cursor:pointer; text-decoration:none; white-space:nowrap }
+    .ctl:hover { background:var(--btn2-hover) }
+    #theme { padding:0 }
+    :root[data-theme="light"] .i-sun, :root[data-theme="dark"] .i-moon { display:none }
+    .try-live { border-color:var(--line-strong); color:var(--gold-text) }
+
+    /* Hero */
+    .hero { display:grid; grid-template-columns:minmax(0,1.08fr) minmax(0,1fr); gap:clamp(1.5rem,4vw,3.5rem);
+      align-items:center; padding-block:clamp(1.5rem,4vw,3.25rem) clamp(1.5rem,3vw,2.5rem) }
+    .pill { display:inline-flex; align-items:center; gap:.5rem; padding:.4rem .85rem .4rem .55rem; border-radius:99px;
+      background:var(--chip); border:1px solid var(--chip-line); color:var(--gold-text); font-size:.88rem; font-weight:650 }
+    [dir="rtl"] .pill { padding:.4rem .55rem .4rem .85rem }
+    .pill .dot { width:1.5rem; height:1.5rem; border-radius:50%; display:grid; place-items:center;
+      background:var(--badge); color:var(--badge-ink) }
+    .pill .dot .icon { width:.9rem; height:.9rem; stroke-width:2.4 }
+    h1 { font-size:clamp(2.1rem,4.4vw,3.55rem); font-weight:800; margin:1rem 0 .85rem }
+    h1 .accent { color:var(--gold-text) }
+    .lede { font-size:clamp(1.02rem,1.5vw,1.17rem); color:var(--muted); max-width:34rem; text-wrap:pretty }
+    .chips { display:flex; flex-wrap:wrap; gap:.5rem; margin:1.35rem 0 0; padding:0; list-style:none }
+    .chips li { display:inline-flex; align-items:center; gap:.4rem; padding:.38rem .75rem; border-radius:99px;
+      background:var(--surface); border:1px solid var(--line); font-size:.86rem; font-weight:600; color:var(--text) }
+    .chips .icon { width:1rem; height:1rem; color:var(--gold) }
+    .actions { display:flex; flex-wrap:wrap; gap:.75rem; margin-top:1.75rem }
+    .btn { display:inline-flex; align-items:center; justify-content:center; gap:.55rem; min-height:48px;
+      padding:.6rem 1.15rem; border-radius:.85rem; font-weight:700; font-size:.97rem; text-decoration:none;
+      border:1px solid transparent; cursor:pointer; text-align:start; transition:background .15s, transform .15s }
+    .btn:hover { transform:translateY(-1px) }
+    .btn-primary { background:var(--btn); color:var(--btn-ink); box-shadow:0 10px 30px -14px var(--btn) }
+    .btn-primary:hover { background:var(--btn-hover) }
+    .btn-secondary { background:var(--btn2); color:var(--text); border-color:var(--btn2-line) }
+    .btn-secondary:hover { background:var(--btn2-hover) }
+    .cta { min-height:60px; padding:.7rem 1.4rem .7rem 1.15rem; border-radius:1rem }
+    [dir="rtl"] .cta { padding:.7rem 1.15rem .7rem 1.4rem }
+    .cta .icon { width:1.45rem; height:1.45rem; stroke-width:2 }
+    .cta-text { display:flex; flex-direction:column; line-height:1.25 }
+    .cta-text strong { font-size:1.05rem }
+    .cta-text small { font-size:.78rem; font-weight:600; opacity:.85 }
+    .alt { display:inline-flex; align-items:center; gap:.35rem; margin-top:.9rem; min-height:44px; color:var(--muted);
+      font-size:.92rem; font-weight:600; text-decoration:underline; text-decoration-color:var(--line-strong) }
+    .alt:hover { color:var(--text) }
+    .alt .icon { width:1rem; height:1rem }
+
+    /* Jewel-box frames stay deep teal in both themes so the artwork blends. */
+    .jewel { position:relative; border-radius:1.6rem; padding:clamp(.4rem,1.1vw,.75rem); isolation:isolate;
+      background:radial-gradient(120% 85% at 50% 0%, #1a4a50 0%, #0c252b 48%, #061317 100%);
+      border:1px solid rgba(223,178,95,.3); box-shadow:var(--shadow), inset 0 1px 0 rgba(255,236,190,.12) }
+    .jewel::after { content:""; position:absolute; inset:clamp(.4rem,1.1vw,.75rem); border-radius:1.15rem; pointer-events:none;
+      box-shadow:inset 0 0 0 1px rgba(223,178,95,.12), inset 0 0 40px 10px rgba(6,19,23,.55) }
+    .jewel img { width:100%; height:auto; border-radius:1.15rem; background:#0b2026 }
+    .hero .jewel { border-radius:2rem }
+
+    /* Trust strip */
+    .trust { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:.75rem; margin:0; padding:0; list-style:none }
+    .trust li { display:flex; align-items:center; gap:.7rem; padding:.85rem 1rem; border-radius:1rem;
+      background:var(--surface); border:1px solid var(--line); font-size:.9rem; font-weight:650; line-height:1.35 }
+    .trust .tile { width:2.25rem; height:2.25rem; border-radius:.7rem; display:grid; place-items:center; flex:none;
+      background:var(--chip); border:1px solid var(--chip-line); color:var(--gold) }
+
+    /* Sections */
+    section { scroll-margin-top:1rem }
+    .section { padding-block:clamp(2.25rem,5vw,3.75rem) 0 }
+    .section-head { display:flex; flex-direction:column; gap:.4rem; margin-bottom:1.35rem }
+    .eyebrow { color:var(--gold-text); font-size:.8rem; font-weight:750; text-transform:uppercase; letter-spacing:.12em }
+    :root[lang="ar"] .eyebrow { letter-spacing:0; font-size:.9rem }
+    h2 { font-size:clamp(1.55rem,3vw,2.2rem); font-weight:800 }
+    .section-head p { color:var(--muted); max-width:42rem }
+
+    /* Tabs */
+    .tablist { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:.4rem; padding:.4rem;
+      background:var(--surface); border:1px solid var(--line); border-radius:1.15rem }
+    .tab { display:flex; align-items:center; justify-content:center; gap:.55rem; min-height:52px; padding:.5rem .6rem;
+      border:1px solid transparent; border-radius:.85rem; background:none; cursor:pointer; color:var(--muted);
+      font-weight:700; font-size:.98rem }
+    .tab .icon { width:1.3rem; height:1.3rem }
+    .tab:hover { background:var(--surface-2); color:var(--text) }
+    .tab[aria-selected="true"] { background:var(--surface-3); color:var(--text); border-color:var(--line-strong);
+      box-shadow:inset 0 -2px 0 var(--gold) }
+    .tab[aria-selected="true"] .icon { color:var(--gold) }
+    .panel { display:grid; grid-template-columns:minmax(0,.95fr) minmax(0,1.55fr); gap:clamp(1rem,2.5vw,1.75rem);
+      margin-top:1.25rem; align-items:start }
+    .panel-visual { position:sticky; top:1rem; display:flex; flex-direction:column; gap:.9rem }
+    .panel-visual h3 { font-size:1.25rem }
+    .panel-visual p { color:var(--muted); font-size:.95rem }
+    .cards { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1rem }
+    .cards > .card:last-child:nth-child(odd) { grid-column:1 / -1 }
+    .card { position:relative; display:flex; flex-direction:column; gap:.6rem; padding:1.25rem; border-radius:1.15rem;
+      background:var(--surface); border:1px solid var(--line); scroll-margin-top:1rem }
+    .card.is-recommended { border-color:var(--gold); box-shadow:0 0 0 1px var(--gold), var(--shadow) }
+    .badge { align-self:flex-start; display:inline-flex; align-items:center; gap:.35rem; padding:.22rem .6rem;
+      border-radius:99px; background:var(--badge); color:var(--badge-ink); font-size:.76rem; font-weight:750 }
+    .badge .icon { width:.85rem; height:.85rem; stroke-width:2.6 }
+    .card-head { display:flex; align-items:center; gap:.8rem }
+    .card-icon { width:2.6rem; height:2.6rem; border-radius:.8rem; display:grid; place-items:center; flex:none;
+      background:var(--chip); border:1px solid var(--chip-line); color:var(--gold) }
+    .card-icon .icon { width:1.35rem; height:1.35rem }
+    .card h3 { font-size:1.08rem; font-weight:750 }
+    .meta { color:var(--soft); font-size:.82rem; font-weight:600; margin-top:.1rem }
+    .card > p { color:var(--muted); font-size:.93rem; text-wrap:pretty }
+    .card .links { display:flex; flex-wrap:wrap; gap:.5rem; margin-top:auto; padding-top:.35rem }
+    .card .btn { min-height:44px; font-size:.9rem; padding:.5rem .9rem; border-radius:.75rem }
+    .card .btn .icon { width:1.05rem; height:1.05rem }
+    .ext { font:600 .82em ui-monospace,SFMono-Regular,Consolas,monospace; opacity:.85 }
+    .note { font-size:.82rem; line-height:1.5; color:var(--muted); padding:.6rem .75rem; border-radius:.7rem;
+      background:var(--surface-2); border:1px solid var(--line) }
+    .note strong { color:var(--text) }
+    .textlink { font-size:.88rem; font-weight:650 }
+
+    /* Steps */
+    .steps { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:1rem; margin:0; padding:0; list-style:none; counter-reset:step }
+    .steps li { position:relative; padding:1.3rem 1.25rem; border-radius:1.15rem; background:var(--surface); border:1px solid var(--line) }
+    .num { width:2.4rem; height:2.4rem; border-radius:50%; display:grid; place-items:center; margin-bottom:.8rem;
+      background:var(--badge); color:var(--badge-ink); font-weight:800; font-size:1.05rem }
+    .steps h3 { font-size:1.08rem; margin-bottom:.3rem }
+    .steps p { color:var(--muted); font-size:.92rem }
+
+    /* Advanced drawer */
+    details.drawer { border-radius:1.15rem; background:var(--surface); border:1px solid var(--line) }
+    details.drawer > summary { display:flex; align-items:center; gap:.75rem; min-height:60px; padding:.9rem 1.25rem;
+      cursor:pointer; list-style:none; font-weight:750; font-size:1.05rem }
+    details.drawer > summary::-webkit-details-marker { display:none }
+    summary .sub { display:block; font-weight:500; font-size:.86rem; color:var(--muted) }
+    summary .chev { margin-inline-start:auto; transition:transform .2s }
+    details[open] > summary .chev { transform:rotate(180deg) }
+    .drawer-body { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1rem; padding:0 1.25rem 1.25rem }
+    .tool { display:flex; flex-direction:column; gap:.55rem; padding:1rem; border-radius:.95rem; background:var(--surface-2);
+      border:1px solid var(--line); min-width:0 }
+    .tool h3 { font-size:.98rem }
+    .tool p { color:var(--muted); font-size:.86rem }
+    .codebox { display:flex; align-items:stretch; gap:.5rem; min-width:0 }
+    .codebox code { flex:1; min-width:0; display:block; padding:.6rem .7rem; border-radius:.6rem; background:var(--code);
+      border:1px solid var(--line); font:.8rem/1.5 ui-monospace,SFMono-Regular,Consolas,monospace; overflow-wrap:anywhere;
+      white-space:pre-wrap; text-align:left; direction:ltr; user-select:all }
+    .copy { display:inline-flex; align-items:center; justify-content:center; gap:.35rem; min-width:44px; min-height:44px;
+      padding:0 .7rem; border-radius:.6rem; border:1px solid var(--btn2-line); background:var(--btn2); cursor:pointer;
+      font-size:.82rem; font-weight:700; color:var(--text); flex:none; align-self:flex-start }
+    .copy:hover { background:var(--btn2-hover) }
+    .linklist { display:flex; flex-direction:column; gap:.15rem; margin:0; padding:0; list-style:none }
+    .linklist a { display:inline-flex; align-items:center; gap:.45rem; min-height:40px; font-weight:650; font-size:.9rem }
+    .linklist .icon { width:1rem; height:1rem }
+
+    /* Footer */
+    footer { margin-top:clamp(2.5rem,5vw,4rem); border-top:1px solid var(--line) }
+    .foot { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:1rem; padding-block:1.5rem 2rem;
+      color:var(--muted); font-size:.88rem }
+    .foot nav { display:flex; flex-wrap:wrap; gap:.25rem 1.1rem }
+    .foot nav a { display:inline-flex; align-items:center; min-height:40px; color:var(--muted); font-weight:600; text-decoration:none }
+    .foot nav a:hover { color:var(--link); text-decoration:underline }
+
+    @media (max-width: 64rem) {
+      .trust { grid-template-columns:repeat(2,minmax(0,1fr)) }
+      .panel { grid-template-columns:1fr }
+      .panel-visual { position:static; display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); align-items:center; gap:1.25rem }
     }
-    @media(max-width:40rem) {
-      header { padding-block:1rem }
-      .brand { gap:.4rem; font-size:1rem }
-      .brand svg { width:1.8rem; height:1.8rem }
-      .controls { gap:.45rem }
-      #language { padding-inline:.7rem }
-      #language svg { display:none }
-      .grid { grid-template-columns:1fr }
-      .actions { margin-top:1.2rem; gap:.7rem }
-      .actions a { width:100%; padding-inline:.4rem }
-      .intro { padding:1.5rem 1.2rem 0 }
-      .intro p { font-size:1rem }
-      .eyebrow { font-size:.84rem }
-      h1 { font-size:1.95rem }
-      .trust { font-size:.84rem; padding:.65rem .85rem }
-      .section-title { margin-block:1.6rem 1rem }
-      article { padding:1.2rem }
-      article>svg { margin-bottom:.8rem }
+    @media (max-width: 56rem) {
+      .hero { grid-template-columns:1fr }
+      .lede { max-width:none }
+      .drawer-body { grid-template-columns:1fr }
+    }
+    @media (max-width: 40rem) {
+      .top { padding-block:.75rem }
+      .crest { width:1.9rem; height:1.9rem }
+      .wordmark { font-size:.98rem }
+      .try-live { display:none }
+      .ctl { padding:0 .65rem; font-size:.85rem }
+      #language .icon { display:none }
+      h1 { font-size:2rem; margin-top:.85rem }
+      .actions { flex-direction:column; align-items:stretch }
+      .actions .btn { width:100% }
+      .trust { grid-template-columns:1fr; gap:.5rem }
+      .trust li { padding:.7rem .85rem }
+      .tablist { gap:.25rem; padding:.3rem }
+      .tab { flex-direction:column; gap:.2rem; min-height:58px; font-size:.8rem; padding:.4rem .2rem; line-height:1.2 }
+      .panel-visual { grid-template-columns:1fr }
+      .cards { grid-template-columns:1fr }
+      .steps { grid-template-columns:1fr }
+      .card { padding:1.1rem }
+      details.drawer > summary { padding:.85rem 1rem }
+      .drawer-body { padding:0 1rem 1rem }
+    }
+    @media (max-width: 23rem) {
+      .version { display:none }
     }
   </style>
 </head>
 <body>
   <svg class="defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
-    <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></symbol>
-    <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 5V3H3v13h2"/></symbol>
-    <symbol id="external" viewBox="0 0 24 24"><path d="M14 4h6v6m0-6L10 14m0-9H4v15h15v-6"/></symbol>
-    <symbol id="shield" viewBox="0 0 24 24"><path d="M12 3 5 6v6c0 4.5 3 7.8 7 9 4-1.2 7-4.5 7-9V6l-7-3Z"/><path d="m9 12 2 2 4-4"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 17v3h16v-3"/></symbol>
+    <symbol id="i-external" viewBox="0 0 24 24"><path d="M14 4h6v6m0-6-9 9M18 14v6H4V6h6"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m10 8.5 5.5 3.5-5.5 3.5Z"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 5V4H4v12h1"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M12 5v14m-6-6 6 6 6-6"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5Z"/></symbol>
+    <symbol id="i-tv" viewBox="0 0 24 24"><rect x="2.5" y="4" width="19" height="13" rx="2"/><path d="M8 21h8m-4-4v4"/></symbol>
+    <symbol id="i-laptop" viewBox="0 0 24 24"><rect x="4" y="4.5" width="16" height="11" rx="1.5"/><path d="M2 19.5h20l-1.5-4h-17Z"/></symbol>
+    <symbol id="i-browser" viewBox="0 0 24 24"><rect x="2.5" y="3.5" width="19" height="17" rx="2.5"/><path d="M2.5 8.5h19M6 6h.01M9 6h.01"/></symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M10.5 5.5h3M11 18.5h2"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><path d="M12 2.5 14 5h3v3l2.5 2-1 3 1 3-2.5 2v3h-3L12 21.5 10 19H7v-3l-2.5-2 1-3-1-3L7 8V5h3Z"/><path d="M12 8.5V12l2.5 1.5"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M12 6.5C10 5 7 4.5 3 5v13c4-.5 7 0 9 1.5 2-1.5 5-2 9-1.5V5c-4-.5-7 0-9 1.5Zm0 0v13"/></symbol>
+    <symbol id="i-scroll" viewBox="0 0 24 24"><path d="M7 3.5h11a2 2 0 0 1 2 2V7h-4m2-3.5a2 2 0 0 0-2 2v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V17h11v1.5a2 2 0 0 0 2 2M7 3.5a2 2 0 0 0-2 2V17M9 8h4m-4 4h4"/></symbol>
+    <symbol id="i-radio" viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="12.5" rx="2"/><path d="m7 8 10-4.5"/><circle cx="15.5" cy="14.25" r="2.75"/><path d="M6.5 12.5h4m-4 3.5h4"/></symbol>
+    <symbol id="i-lesson" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="m10 7.5 4.5 2.5-4.5 2.5ZM8 20h8m-4-4v4"/></symbol>
+    <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7a4.3 4.3 0 0 1 7.5 2.8C19.5 15.4 12 20 12 20Z"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 5 6v6c0 4.5 3 7.8 7 9 4-1.2 7-4.5 7-9V6l-7-3Z"/><path d="m9 12 2 2 4-4"/></symbol>
+    <symbol id="i-offline" viewBox="0 0 24 24"><path d="M12 20h.01M8.5 16.5a5 5 0 0 1 7 0M5 13a10 10 0 0 1 5-2.7m4 0A10 10 0 0 1 19 13M2 9.5a15 15 0 0 1 4.5-3M10 5.1A15 15 0 0 1 22 9.5M3 3l18 18"/></symbol>
+    <symbol id="i-family" viewBox="0 0 24 24"><circle cx="8" cy="7" r="2.5"/><circle cx="16.5" cy="9" r="2"/><path d="M3.5 20v-3.5A4.5 4.5 0 0 1 12.5 16.5V20M13 20v-2.5a3.5 3.5 0 0 1 7 0V20"/></symbol>
+    <symbol id="i-windows" viewBox="0 0 24 24"><path d="M3 5.5 10.5 4.5v7H3Zm9.5-1.3L21 3v8.5h-8.5ZM3 12.5h7.5v7L3 18.5Zm9.5 0H21V21l-8.5-1.2Z"/></symbol>
+    <symbol id="i-apple" viewBox="0 0 24 24"><path d="M16 12.5c0-2.4 2-3.4 2-3.5-1.1-1.6-2.8-1.8-3.4-1.8-1.4-.1-2.8.9-3.5.9-.7 0-1.9-.9-3-.8C6.4 7.3 4.6 8.7 4.6 11.6c0 1.8.7 3.7 1.5 4.9.7 1.1 1.4 2.5 2.6 2.5 1.1 0 1.5-.7 2.9-.7s1.7.7 2.9.7 1.9-1.4 2.6-2.5c.6-.9.9-1.7 1-1.8-.1 0-2.1-.8-2.1-2.2ZM14 5.6c.6-.7 1-1.7.9-2.6-.9 0-1.9.6-2.5 1.3-.5.6-1 1.6-.9 2.5 1 .1 1.9-.5 2.5-1.2Z"/></symbol>
+    <symbol id="i-terminal" viewBox="0 0 24 24"><rect x="2.5" y="4" width="19" height="16" rx="2.5"/><path d="m7 9.5 3 2.5-3 2.5m5.5 0H17"/></symbol>
+    <symbol id="i-image" viewBox="0 0 24 24"><rect x="2.5" y="4" width="19" height="16" rx="2.5"/><circle cx="8.5" cy="9.5" r="1.8"/><path d="m2.5 17 5.5-4.5 3.5 3 4.5-5 5.5 6"/></symbol>
+    <symbol id="i-puzzle" viewBox="0 0 24 24"><path d="M10 4.5a2 2 0 1 1 4 0V6h4v4h-1.5a2 2 0 1 0 0 4H18v4.5H6V14h1.5a2 2 0 1 0 0-4H6V6h4Z"/></symbol>
+    <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2.5 4.5 13.5H12l-1 8 8.5-11H12Z"/></symbol>
+    <symbol id="i-remote" viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="3"/><circle cx="12" cy="8.5" r="2.2"/><path d="M10 14h.01M14 14h.01M10 17h.01M14 17h.01"/></symbol>
+    <symbol id="i-crown" viewBox="0 0 24 24"><path d="M4 18.5h16M5 15.5 3.5 7l5 3.5L12 4.5l3.5 6 5-3.5-1.5 8.5Z"/></symbol>
+    <symbol id="i-pointer" viewBox="0 0 24 24"><path d="M5 3.5 18.5 10l-6 1.5-2.5 6Z"/><path d="m12.5 11.5 5 5"/></symbol>
+    <symbol id="i-sparkle" viewBox="0 0 24 24"><path d="M12 3c.6 4.5 2.4 6.4 7 7-4.6.6-6.4 2.5-7 7-.6-4.5-2.4-6.4-7-7 4.6-.6 6.4-2.5 7-7Z"/><path d="M19 16.5c.2 1.4.8 2 2.2 2.2-1.4.2-2 .8-2.2 2.2-.2-1.4-.8-2-2.2-2.2 1.4-.2 2-.8 2.2-2.2Z"/></symbol>
   </svg>
-  <header>
-    <div class="brand">
-      <svg viewBox="0 0 40 40" aria-hidden="true"><path d="m20 1 5.6 5.6h7.8v7.8L39 20l-5.6 5.6v7.8h-7.8L20 39l-5.6-5.6H6.6v-7.8L1 20l5.6-5.6V6.6h7.8Z"/>
+
+  <header class="wrap top">
+    <div class="brand-group">
+    <a class="brand" href="#top" aria-label="Islamic TV OS">
+      <svg class="crest" viewBox="0 0 40 40" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><path d="m20 1.5 5.4 5.4h7.7v7.7l5.4 5.4-5.4 5.4v7.7h-7.7L20 38.5l-5.4-5.4H6.9v-7.7L1.5 20l5.4-5.4V6.9h7.7Z"/>
         <path d="M22 11a9 9 0 1 0 7 12 8 8 0 0 1-7-12Z" fill="currentColor" stroke="none"/><path d="M26 12v6m-3-3h6"/></svg>
-      <span dir="ltr" lang="en">Islamic TV OS</span>
+      <span class="wordmark" dir="ltr" lang="en">Islamic TV OS</span>
+    </a>
+    <a class="version" id="version" dir="ltr" href="https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest" aria-label="Version 5.4.0 release notes" data-ar-label="ملاحظات الإصدار 5.4.0">v5.4.0</a>
     </div>
     <div class="controls">
-      <button type="button" id="language">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>
-        <span lang="ar">العربية</span>
+      <a class="ctl try-live" data-demo href="./?demo=1">
+        <svg class="icon" aria-hidden="true"><use href="#i-play"/></svg><span data-ar="جرّب مباشرة">Try Live</span>
+      </a>
+      <button type="button" class="ctl" id="language">
+        <svg class="icon" aria-hidden="true"><use href="#i-globe"/></svg><span lang="ar">العربية</span>
       </button>
-      <button type="button" id="theme" aria-label="Andalus Sand · Light" title="Andalus Sand · Light">
-        <svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>
-        <svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 14A9 9 0 0 1 10 3a9 9 0 1 0 11 11Z"/></svg>
+      <button type="button" class="ctl" id="theme" aria-label="Switch to light theme">
+        <svg class="icon i-sun" aria-hidden="true"><use href="#i-sun"/></svg>
+        <svg class="icon i-moon" aria-hidden="true"><use href="#i-moon"/></svg>
       </button>
     </div>
   </header>
-  <main>
-    <section class="hero" aria-labelledby="recommendation">
-      <div class="intro">
-        <div class="eyebrow">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>
-          <span data-ar="الخيار الأنسب لجهازك">Recommended for your device</span>
-        </div>
-        <h1 id="recommendation">Islamic TV OS</h1>
-        <p id="summary">Check prayer times, read the Quran and find a daily reminder on your favorite screen.</p>
+
+  <main id="top">
+    <section class="wrap hero" aria-labelledby="headline">
+      <div class="hero-copy">
+        <p class="pill" id="pill">
+          <span class="dot" aria-hidden="true"><svg class="icon"><use href="#i-check"/></svg></span>
+          <span id="pill-text">Works on every screen at home</span>
+        </p>
+        <h1 id="headline"><span data-ar="سكينة إسلامية">Calm Islamic screens</span> <span class="accent" data-ar="لكل بيت مسلم">for your whole home</span></h1>
+        <p class="lede" data-ar="مواقيت الصلاة والمصحف والتذكرة اليومية على التلفاز والكمبيوتر والمتصفح والهاتف — مجانًا، بلا إعلانات، ويعمل دون إنترنت.">Prayer times, the Quran and a daily reminder on your TV, computer, browser and phone — free, ad-free and working offline.</p>
+        <ul class="chips" aria-label="Main features" data-ar-label="أهم المزايا">
+          <li><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg><span data-ar="الصلاة والأذان">Prayer &amp; Adhan</span></li>
+          <li><svg class="icon" aria-hidden="true"><use href="#i-book"/></svg><span data-ar="المصحف والتفسير">Mushaf &amp; Tafsir</span></li>
+          <li><svg class="icon" aria-hidden="true"><use href="#i-scroll"/></svg><span data-ar="قراءات موثّقة">Authentic Readings</span></li>
+          <li><svg class="icon" aria-hidden="true"><use href="#i-radio"/></svg><span data-ar="إذاعات القرآن">Quran Radio</span></li>
+          <li><svg class="icon" aria-hidden="true"><use href="#i-lesson"/></svg><span data-ar="دروس المشايخ">Sheikh Lessons</span></li>
+        </ul>
         <div class="actions">
-          <a id="install" href="https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest">
-            <svg aria-hidden="true"><use href="#download"/></svg><span>Get Islamic TV OS</span>
+          <a class="btn btn-primary cta" id="install" href="#devices">
+            <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg>
+            <span class="cta-text"><strong id="cta-label">Choose your device</strong><small id="cta-sub">TV, computer, browser or phone</small></span>
           </a>
-          <a class="demo" href="https://islamicdevcoder.github.io/islamic-tv-os/?demo=1">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4v16l13-8Z"/></svg>
-            <span data-ar="جرّب الآن دون تثبيت">Try Live Demo (No Install)</span>
+          <a class="btn btn-secondary cta" data-demo href="./?demo=1">
+            <svg class="icon" aria-hidden="true"><use href="#i-play"/></svg>
+            <span class="cta-text"><strong data-ar="جرّب مباشرة في المتصفح">Try Live in Browser</strong><small data-ar="بلا تثبيت ولا حساب">No install, no account</small></span>
           </a>
         </div>
-        <a id="desktop-alt" class="alt-link" href="#card-windows" hidden data-ar="أو حمّل تطبيق الكمبيوتر ↓">or download the Desktop App ↓</a>
+        <a class="alt" href="#devices"><span data-ar="اختر جهازًا آخر">Choose another device</span><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg></a>
       </div>
-      <svg class="scene" viewBox="0 0 720 390" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">
-        <defs>
-          <linearGradient id="sky" x2="0" y2="1">
-            <stop stop-color="#092e36"/><stop offset=".46" stop-color="#145459"/>
-            <stop offset=".76" stop-color="#669d8e"/><stop offset="1" stop-color="#e6bd7b"/>
-          </linearGradient>
-          <radialGradient id="halo">
-            <stop stop-color="#ffe4a0" stop-opacity=".33"/><stop offset="1" stop-color="#ffdf91" stop-opacity="0"/>
-          </radialGradient>
-          <linearGradient id="tile">
-            <stop stop-color="#659789"/><stop offset=".28" stop-color="#347574"/><stop offset=".78" stop-color="#104246"/><stop offset="1" stop-color="#0c3035"/>
-          </linearGradient>
-          <linearGradient id="stone">
-            <stop stop-color="#30615d"/><stop offset=".5" stop-color="#123e40"/><stop offset="1" stop-color="#082a30"/>
-          </linearGradient>
-          <pattern id="lattice" width="14" height="14" patternUnits="userSpaceOnUse">
-            <path d="M7 0 14 7 7 14 0 7ZM2 2H12V12H2Z" stroke="#ffe2a0" stroke-width=".65" fill="none"/>
-          </pattern>
-          <pattern id="stars" width="153" height="125" patternUnits="userSpaceOnUse" fill="#f8dfaa">
-            <circle cx="36" cy="97" r="1.2"/><circle cx="87" cy="38" r=".9"/><circle cx="116" cy="111" r=".9"/>
-            <circle cx="62" cy="75" r=".65"/><circle cx="144" cy="50" r="1"/><circle cx="13" cy="11" r=".8"/>
-          </pattern>
-          <path id="spark" d="M0-7 1.4-1.5 6 0 1.4 1.5 0 7-1.4 1.5-6 0-1.4-1.5Z" fill="#ffe6ac"/>
-          <g id="tower">
-            <path d="M-10 215-6 60H6L10 215Z" fill="url(#stone)"/>
-            <path d="M-6 60Q-10 47 0 35 10 47 6 60Z" fill="url(#tile)"/>
-            <path d="M0 36V20M-7 60H7M-10 89H10M-12 128H12" stroke="#dfbd80" stroke-width="1.8"/>
-            <path d="M-11 91H11L7 98H-7ZM-13 130H13L8 138H-8Z" fill="#103437"/>
-            <path d="M-4 85V72Q-2 65 0 72V85ZM-5 123V107Q-3 101-1 107V123Z" fill="#ffd792"/>
-            <path d="M3 85V70M3 123V105" stroke="#c19e6e" stroke-width="2"/>
-          </g>
-          <path id="cap" d="M-80 0Q-95-44-39-70Q-9-83 0-95Q9-83 39-70Q95-44 80 0Z"/>
-          <g id="dome">
-            <path d="M0-94V-121" stroke="#ffde9a" stroke-width="2"/>
-            <circle cy="-104" r="3.8" fill="#edca86"/>
-            <path d="M-5-130A7 7 0 1 0 6-130A6 6 0 0 1-5-130" fill="#ffe0a4"/>
-            <use href="#cap" fill="url(#tile)"/><use href="#cap" fill="url(#lattice)" opacity=".26"/>
-            <path d="M-80 0Q-95-44-39-70Q-9-83 0-95M0-95Q-62-48-51 0M0-95Q-25-45-20 0M0-95Q24-45 20 0M0-95Q62-48 51 0" fill="none" stroke="#ffe4a4" opacity=".48" stroke-width="1.5"/>
-            <path d="M-81 0H81V108H-81Z" fill="url(#stone)"/>
-            <path d="M-84 1H84M-85 7H85M-86 42H86" stroke="#d3ac71" stroke-width="2"/>
-            <path d="M-80 11H80V38H-80Z" fill="url(#arches)"/>
-          </g>
-          <pattern id="arches" patternUnits="userSpaceOnUse" width="20" height="44">
-            <path d="M5 35V22Q5 18 10 14Q15 18 15 22V35Z" fill="#092e32"/>
-            <path d="M7 33V22L10 17 13 22V33Z" fill="#f9cf88"/>
-          </pattern>
-          <path id="tree" d="M-11 0Q-17-51 0-91Q17-51 11 0Z"/>
-        </defs>
-        <path fill="url(#sky)" d="M0 0H720V390H0Z"/>
-        <path fill="url(#stars)" opacity=".75" d="M0 0H720V245H0Z"/>
-        <circle cx="409" cy="94" r="159" fill="url(#halo)"/>
-        <path d="M421 57a39 39 0 1 0 26 54 34 34 0 0 1-26-54Z" fill="#ffe6ab"/>
-        <use href="#spark" x="450" y="77"/><use href="#spark" x="330" y="124"/>
-        <use href="#spark" x="577" y="48"/><use href="#spark" x="682" y="119"/>
-        <path d="M0 273 100 194 210 255 290 230 330 243 425 204 513 241 660 192 720 211V390H0Z" fill="#35716d" opacity=".67"/>
-        <path d="M0 300 270 260 351 279 414 252 507 279 655 260 720 225V390H0Z" fill="#316763"/>
-        <g opacity=".75"><use href="#tower" transform="translate(292 189) scale(.75)"/><use href="#dome" transform="translate(356 301) scale(.54)"/></g>
-        <use href="#tower" transform="translate(636 27) scale(1.62)"/>
-        <use href="#tower" transform="translate(429 135) scale(1.04)"/>
-        <use href="#dome" transform="translate(530 255) scale(1.1)"/>
-        <use href="#dome" transform="translate(408 320) scale(.64)"/>
-        <use href="#dome" transform="translate(659 309) scale(.7)"/>
-        <path d="M238 390V351H436V310H624V346H720V390Z" fill="#0a3033"/>
-        <path d="M434 309H626M240 351H436M624 346H720" stroke="#d4b67a" stroke-width="2"/>
-        <path d="M442 314H618V340H442Z" fill="url(#lattice)" opacity=".33"/>
-        <path d="M444 342H616V389H444Z" fill="url(#arches)"/>
-        <g fill="#082629">
-          <use href="#tree" x="302" y="390"/><use href="#tree" transform="translate(328 395) scale(.8)"/>
-          <use href="#tree" transform="translate(688 390) scale(1.45)"/><use href="#tree" transform="translate(716 390) scale(1.8)"/>
-          <path d="M0 351Q180 344 304 379Q381 362 439 378Q538 394 655 363L720 363V390H0Z"/>
-        </g>
-      </svg>
+      <figure class="jewel">
+        <img src="assets/img/get/hero-ecosystem.webp" width="1440" height="900" fetchpriority="high" decoding="async"
+          alt="Islamic TV OS on a television, a laptop and a phone, showing prayer times, the Mushaf and a daily verse"
+          data-ar-alt="الواجهة الإسلامية على تلفاز وكمبيوتر محمول وهاتف، تعرض مواقيت الصلاة والمصحف وآية اليوم">
+      </figure>
     </section>
-    <div class="trust" role="region" aria-label="Security and privacy summary">
-      <svg aria-hidden="true"><use href="#shield"/></svg>
-      <span data-ar="مفتوح المصدر MIT · صفر صلاحيات · صفر تتبّع · موثّق بـ SHA-256">MIT Open Source · Zero Permissions · Zero Tracking · SHA-256 Verified</span>
+
+    <div class="wrap">
+      <ul class="trust" aria-label="Why families trust it" data-ar-label="لماذا تثق بها الأسر">
+        <li><span class="tile" aria-hidden="true"><svg class="icon"><use href="#i-heart"/></svg></span><span data-ar="مجاني 100% · مفتوح المصدر MIT">100% Free · MIT Open Source</span></li>
+        <li><span class="tile" aria-hidden="true"><svg class="icon"><use href="#i-shield"/></svg></span><span data-ar="بلا إعلانات · بلا حسابات">Zero Ads · Zero Accounts</span></li>
+        <li><span class="tile" aria-hidden="true"><svg class="icon"><use href="#i-offline"/></svg></span><span data-ar="يعمل دون إنترنت">Works Offline</span></li>
+        <li><span class="tile" aria-hidden="true"><svg class="icon"><use href="#i-family"/></svg></span><span data-ar="15 لغة · مناسب للكبار والصغار">15 Languages · Elder &amp; Kid Friendly</span></li>
+      </ul>
     </div>
-    <div class="section-title"><h2 data-ar="اختر جهازك">Choose your device</h2></div>
-    <div class="grid">
-      <article id="card-extension">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3" width="20" height="18" rx="3"/><path d="M2 8h20M6 5.5h.2m3 0h.2M12 11v7m-3.5-3.5h7"/></svg>
-        <h3 data-ar="إضافة المتصفح">New Tab extension</h3>
-        <p data-ar="مواقيت الصلاة وتذكرة يومية في كل علامة تبويب جديدة. لمتصفح Brave اختر متجر Chrome.">See prayer times and a daily reminder in every new tab. For Brave, use the Chrome store.</p>
-        <div class="links">
-          <a id="chrome" href="https://chromewebstore.google.com/detail/fckijnloohonggkipfeedfcclibfapma">Chrome</a>
-          <a id="edge" href="https://microsoftedge.microsoft.com/addons/detail/meellfgjfakonbkdioggenanbgbdkonc">Edge</a>
-          <a id="firefox" href="https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/islamic-tv-extension-firefox.zip" data-ar="فايرفوكس (قيد المراجعة · تحميل ZIP)">Firefox (Review pending · ZIP)</a>
+
+    <section class="wrap section" id="devices" aria-labelledby="devices-title">
+      <div class="section-head">
+        <span class="eyebrow" data-ar="التنزيلات">Downloads</span>
+        <h2 id="devices-title" data-ar="اختر شاشتك">Choose your screen</h2>
+        <p data-ar="كل الخيارات مجانية ومفتوحة المصدر. اخترنا لك الأنسب لجهازك، ويمكنك التبديل في أي وقت.">Every option is free and open source. We picked the best fit for your device — switch anytime.</p>
+      </div>
+
+      <div class="tablist" role="tablist" aria-label="Device type" data-ar-label="نوع الجهاز">
+        <button class="tab" role="tab" id="tab-tv" aria-controls="panel-tv" aria-selected="true" tabindex="0" type="button">
+          <svg class="icon" aria-hidden="true"><use href="#i-tv"/></svg><span data-ar="تلفازي">My TV</span>
+        </button>
+        <button class="tab" role="tab" id="tab-computer" aria-controls="panel-computer" aria-selected="false" tabindex="-1" type="button">
+          <svg class="icon" aria-hidden="true"><use href="#i-laptop"/></svg><span data-ar="كمبيوتري">My Computer</span>
+        </button>
+        <button class="tab" role="tab" id="tab-browser" aria-controls="panel-browser" aria-selected="false" tabindex="-1" type="button">
+          <svg class="icon" aria-hidden="true"><use href="#i-browser"/></svg><span data-ar="متصفحي">My Browser</span>
+        </button>
+        <button class="tab" role="tab" id="tab-phone" aria-controls="panel-phone" aria-selected="false" tabindex="-1" type="button">
+          <svg class="icon" aria-hidden="true"><use href="#i-phone"/></svg><span data-ar="هاتفي">My Phone</span>
+        </button>
+      </div>
+
+      <!-- My TV -->
+      <div class="panel" role="tabpanel" id="panel-tv" aria-labelledby="tab-tv">
+        <div class="panel-visual">
+          <figure class="jewel">
+            <img src="assets/img/get/card-tv.webp" width="960" height="540" loading="lazy" decoding="async"
+              alt="Islamic TV OS home screen on a living-room television" data-ar-alt="الشاشة الرئيسية للواجهة الإسلامية على تلفاز غرفة المعيشة">
+          </figure>
+          <div>
+            <h3 data-ar="شاشة البيت الكبيرة">The big screen at home</h3>
+            <p data-ar="مواقيت الصلاة والأذان والمصحف والإذاعات على تلفاز العائلة، بأزرار جهاز التحكم المعتاد.">Prayer times, the Adhan, the Mushaf and radio on the family TV — all with your usual remote.</p>
+          </div>
         </div>
-        <p class="note" data-ar="حساب مطوّر جديد: قد يعرض Chrome تنبيه الحماية المحسّنة مؤقتًا — اضغط «متابعة» للتثبيت. صفر صلاحيات ومفتوح المصدر MIT.">New developer account: Chrome Enhanced Safe Browsing may show a caution prompt — click Continue to install. 0 permissions, open-source MIT.</p>
-      </article>
-      <article id="card-windows">
-        <svg viewBox="0 0 24 24" aria-hidden="true" style="fill:currentColor;stroke:none"><path d="m2 5 8-1v7H2Zm10-1.3L22 2v9H12ZM2 13h8v7l-8-1Zm10 0h10v9l-10-1.7Z"/></svg>
-        <h3>Windows</h3>
-        <p data-ar="تطبيق خفيف لأجهزة x64 مع أيقونة في شريط المهام وتنبيهات الأذان. نزّل المثبّت المباشر ‎.exe‏ أو اختر ‎.msi‏ من الإصدار.">Lightweight x64 desktop app with system tray and Adhan alerts. Download the direct .exe installer or pick .msi from releases.</p>
-        <div class="links"><a id="windows" href="https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest" data-release-asset="Islamic.TV.OS_{version}_x64-setup.exe" data-ar="تنزيل مثبّت Windows ‏(.exe)">Download Windows .exe</a></div>
-        <div class="package">
-          <a href="https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest" data-ar="جميع حزم Windows ‏(.exe / .msi)">All Windows builds (.exe / .msi)</a>
+        <div class="cards">
+          <article class="card" id="card-androidtv">
+            <span class="badge" hidden><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span class="badge-text">Recommended for you</span></span>
+            <div class="card-head"><span class="card-icon" aria-hidden="true"><svg class="icon"><use href="#i-tv"/></svg></span>
+              <div><h3>Android TV · Google TV · Fire TV</h3><p class="meta" data-ar="بلا روت · يحدّث نفسه تلقائيًا">No root · Updates itself</p></div></div>
+            <p data-ar="ثبّت تطبيق التلفاز مرة واحدة، وافتحه من الشاشة الرئيسية وتنقّل بأسهم جهاز التحكم. يتحدّث تلقائيًا وبأمان مع التحقق من بصمة SHA-256.">Install the TV app once, open it from your home screen and move around with the remote’s arrow keys. It updates itself safely, verified with SHA-256.</p>
+            <div class="links">
+              <a class="btn btn-primary" id="androidtv" href="https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk">
+                <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg><span data-ar="تنزيل تطبيق التلفاز">Download TV app</span><bdi class="ext">.apk</bdi></a>
+            </div>
+          </article>
+          <article class="card" id="card-webos">
+            <span class="badge" hidden><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span class="badge-text">Recommended for you</span></span>
+            <div class="card-head"><span class="card-icon" aria-hidden="true"><svg class="icon"><use href="#i-tv"/></svg></span>
+              <div><h3 data-ar="تلفاز LG الذكي — بلا روت">LG webOS Smart TV — No Root</h3><p class="meta" data-ar="وضع المطوّر أو Homebrew Channel">Developer Mode or Homebrew Channel</p></div></div>
+            <p data-ar="ثبّت الحزمة عبر برنامج webOS Dev Manager المجاني (وضع المطوّر من LG) أو عبر Homebrew Channel. تبقى شاشة LG الرئيسية كما هي.">Install the package with the free webOS Dev Manager (LG Developer Mode) or the Homebrew Channel. Your LG home screen stays just as it is.</p>
+            <div class="links">
+              <a class="btn btn-primary" id="webos" href="https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest" data-release-asset="com.islamic.tv.sanctuary_{version}_all.ipk">
+                <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg><span data-ar="تنزيل لتلفاز LG">Download for LG</span><bdi class="ext">.ipk</bdi></a>
+              <a class="btn btn-secondary" href="https://github.com/webosbrew/dev-manager-desktop">
+                <svg class="icon" aria-hidden="true"><use href="#i-external"/></svg><span>webOS Dev Manager</span></a>
+            </div>
+          </article>
+          <article class="card" id="card-webos-root">
+            <span class="badge" hidden><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span class="badge-text">Recommended for you</span></span>
+            <div class="card-head"><span class="card-icon" aria-hidden="true"><svg class="icon"><use href="#i-crown"/></svg></span>
+              <div><h3 data-ar="تلفاز LG — مع روت">LG webOS — Rooted</h3><p class="meta" data-ar="واجهة رئيسية كاملة + الخدمة المرافقة · للمستخدمين المتقدمين">Full home launcher + companion · For advanced users</p></div></div>
+            <p data-ar="اجعل الواجهة الإسلامية الشاشة الرئيسية لتلفازك: أذان فوق أي مدخل، واستماع والشاشة مطفأة، وإدارة القنوات الفضائية، والتحكم من الهاتف.">Make Islamic TV OS your TV’s full home screen: the Adhan over any input, listening with the panel off, satellite channel management and phone control.</p>
+            <div class="links">
+              <a class="btn btn-secondary" id="webos-root" href="https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/islamic-tv.zip">
+                <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg><span data-ar="الواجهة والخدمة المرافقة">Launcher + companion</span><bdi class="ext">.zip</bdi></a>
+              <a class="btn btn-secondary" href="https://github.com/Islamicdevcoder/islamic-tv-os/blob/main/AI_SETUP_PROMPT.md">
+                <svg class="icon" aria-hidden="true"><use href="#i-sparkle"/></svg><span data-ar="دليل الإعداد خطوة بخطوة">Step-by-step setup guide</span></a>
+            </div>
+          </article>
         </div>
-      </article>
-      <article id="card-mac">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="13" rx="2"/><path d="M4 17 1.5 20h21L20 17M9 8v1m6-1v1m-6 3q3 3 6 0"/></svg>
-        <h3>macOS</h3>
-        <p data-ar="لأجهزة Mac بمعالجات Apple Silicon. نزّل ملف ‎aarch64.dmg‏ مباشرة أو ثبّته عبر Homebrew.">For Apple Silicon Macs. Download the aarch64.dmg directly or install with Homebrew.</p>
-        <div class="links"><a id="mac" href="https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest" data-release-asset="Islamic.TV.OS_{version}_aarch64.dmg" data-ar="تنزيل حزمة Mac ‏(.dmg)">Download Mac .dmg</a></div>
-        <div class="package">
-          <a href="https://github.com/Islamicdevcoder/homebrew-tap" data-ar="مستودع Homebrew">Homebrew tap</a>
-          <button class="copy" type="button" data-command="brew install --cask islamicdevcoder/tap/islamic-tv-os"><svg aria-hidden="true"><use href="#copy"/></svg><span data-ar="نسخ أمر brew">Copy brew</span></button>
+      </div>
+
+      <!-- My Computer -->
+      <div class="panel" role="tabpanel" id="panel-computer" aria-labelledby="tab-computer" hidden>
+        <div class="panel-visual">
+          <figure class="jewel">
+            <img src="assets/img/get/card-desktop.webp" width="960" height="540" loading="lazy" decoding="async"
+              alt="Islamic TV OS desktop app showing the Mushaf and prayer times" data-ar-alt="تطبيق الكمبيوتر يعرض المصحف ومواقيت الصلاة">
+          </figure>
+          <div>
+            <h3 data-ar="على مكتبك">On your desk</h3>
+            <p data-ar="تطبيق خفيف بأذان وتذكير قبل الصلاة، أو خلفية حيّة تجعل سطح المكتب ساعة صلاة هادئة.">A light app with the Adhan and prayer reminders, or a live wallpaper that turns your desktop into a calm prayer clock.</p>
+          </div>
         </div>
-      </article>
-      <article id="card-linux">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m6 9 3 3-3 3m6 0h5"/></svg>
-        <h3>Linux</h3>
-        <p data-ar="اختر ‎.AppImage‏ للتشغيل المباشر أو ‎.deb‏ لتوزيعات Debian وUbuntu على أجهزة amd64.">Choose the portable .AppImage or the .deb package for Debian and Ubuntu on amd64.</p>
-        <div class="links">
-          <a id="linux" href="https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest" data-release-asset="Islamic.TV.OS_{version}_amd64.AppImage" data-ar="تنزيل ‎.AppImage">Download .AppImage</a>
-          <a id="linux-deb" href="https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest" data-release-asset="Islamic.TV.OS_{version}_amd64.deb" data-ar="تنزيل ‎.deb">Download .deb</a>
+        <div class="cards">
+          <article class="card" id="card-windows">
+            <span class="badge" hidden><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span class="badge-text">Recommended for you</span></span>
+            <div class="card-head"><span class="card-icon" aria-hidden="true"><svg class="icon"><use href="#i-windows"/></svg></span>
+              <div><h3>Windows</h3><p class="meta" data-ar="ويندوز 10 و 11 · 64 بت">Windows 10 &amp; 11 · 64-bit</p></div></div>
+            <p data-ar="تطبيق خفيف بأيقونة في شريط المهام تعرض الصلاة القادمة، مع الأذان في وقته.">A light desktop app with the next prayer in the system tray and the Adhan right on time.</p>
+            <div class="links">
+              <a class="btn btn-primary" id="windows" href="https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest" data-release-asset="Islamic.TV.OS_{version}_x64-setup.exe">
+                <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg><span data-ar="تنزيل">Download</span><bdi class="ext">.exe</bdi></a>
+              <a class="btn btn-secondary" id="windows-msi" href="https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest" data-release-asset="Islamic.TV.OS_{version}_x64_en-US.msi">
+                <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg><bdi class="ext">.msi</bdi></a>
+            </div>
+          </article>
+          <article class="card" id="card-mac">
+            <span class="badge" hidden><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span class="badge-text">Recommended for you</span></span>
+            <div class="card-head"><span class="card-icon" aria-hidden="true"><svg class="icon"><use href="#i-apple"/></svg></span>
+              <div><h3>macOS</h3><p class="meta" data-ar="أجهزة Apple Silicon ‏(M1 وما بعده)">Apple Silicon (M1 and newer)</p></div></div>
+            <p data-ar="افتح ملف القرص واسحب التطبيق إلى مجلد التطبيقات، أو ثبّته بأمر Homebrew واحد.">Open the disk image and drag the app into Applications, or install it with one Homebrew command.</p>
+            <div class="links">
+              <a class="btn btn-primary" id="mac" href="https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest" data-release-asset="Islamic.TV.OS_{version}_aarch64.dmg">
+                <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg><span data-ar="تنزيل">Download</span><bdi class="ext">.dmg</bdi></a>
+              <button class="copy btn-secondary" type="button" data-copy-from="cmd-brew">
+                <svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg><span class="copy-label" data-ar="نسخ أمر brew">Copy brew</span></button>
+            </div>
+            <p class="note"><span data-ar="نسخة Mac الأحدث ما زالت قيد التجهيز؟">Newest Mac build still on its way?</span>
+              <a href="https://github.com/Islamicdevcoder/islamic-tv-os/releases" data-ar="تجدها في صفحة الإصدارات">Find it on the Releases page</a></p>
+          </article>
+          <article class="card" id="card-linux">
+            <span class="badge" hidden><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span class="badge-text">Recommended for you</span></span>
+            <div class="card-head"><span class="card-icon" aria-hidden="true"><svg class="icon"><use href="#i-terminal"/></svg></span>
+              <div><h3>Linux</h3><p class="meta" data-ar="64 بت · Debian و Ubuntu وغيرها">64-bit · Debian, Ubuntu &amp; more</p></div></div>
+            <p data-ar="شغّل نسخة AppImage المحمولة على أي توزيعة، أو ثبّت حزمة deb على Debian و Ubuntu.">Run the portable AppImage on any distribution, or install the deb package on Debian and Ubuntu.</p>
+            <div class="links">
+              <a class="btn btn-primary" id="linux" href="https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest" data-release-asset="Islamic.TV.OS_{version}_amd64.AppImage">
+                <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg><bdi class="ext">.AppImage</bdi></a>
+              <a class="btn btn-secondary" id="linux-deb" href="https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest" data-release-asset="Islamic.TV.OS_{version}_amd64.deb">
+                <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg><bdi class="ext">.deb</bdi></a>
+            </div>
+          </article>
+          <article class="card" id="card-wallpaper">
+            <span class="badge" hidden><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span class="badge-text">Recommended for you</span></span>
+            <div class="card-head"><span class="card-icon" aria-hidden="true"><svg class="icon"><use href="#i-image"/></svg></span>
+              <div><h3 data-ar="خلفية حيّة لسطح المكتب">Live Wallpaper</h3><p class="meta">Lively · Wallpaper Engine</p></div></div>
+            <p data-ar="اجعل خلفية سطح المكتب ساعة صلاة هادئة مع آية وحديث يتجددان.">Turn your desktop background into a calm prayer clock with a rotating verse and hadith.</p>
+            <div class="links">
+              <a class="btn btn-secondary" id="wallpaper" href="https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/islamic-tv-wallpaper.zip">
+                <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg><span data-ar="تنزيل الخلفية">Download wallpaper</span><bdi class="ext">.zip</bdi></a>
+            </div>
+          </article>
         </div>
-      </article>
-      <article id="card-androidtv">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M7 21h10m-7-13 5 3-5 3Z"/></svg>
-        <h3>Android TV</h3>
-        <p data-ar="يعمل أيضًا على Google TV وFire TV دون روت. يتحقق التطبيق من تحديثات OTA باستخدام SHA-256.">Also for Google TV and Fire TV. No root needed. The built-in OTA updater verifies SHA-256.</p>
-        <div class="links"><a id="androidtv" href="https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk" data-ar="تنزيل تطبيق التلفاز APK">Download TV APK</a></div>
-      </article>
-      <article id="card-webos">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="m7 18-2 3m12-3 2 3M6 8h12m-12 3h4m-4 3h7"/></svg>
-        <h3>LG webOS</h3>
-        <p data-ar="ثبّت ملف ‎.ipk‏ عبر وضع المطوّر دون روت. الواجهة الرئيسية الكاملة تتطلب تلفازًا بصلاحيات الروت.">Install the .ipk in Developer Mode without root. The full home launcher requires a rooted TV.</p>
-        <div class="links">
-          <a id="webos" href="https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest" data-release-asset="com.islamic.tv.sanctuary_{version}_all.ipk" data-ar="تنزيل ملف ‎.ipk">Download .ipk</a>
-          <a href="https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/islamic-tv.zip" data-ar="الواجهة الكاملة ZIP">Launcher ZIP</a>
+      </div>
+
+      <!-- My Browser -->
+      <div class="panel" role="tabpanel" id="panel-browser" aria-labelledby="tab-browser" hidden>
+        <div class="panel-visual">
+          <figure class="jewel">
+            <img src="assets/img/get/card-browser.webp" width="960" height="540" loading="lazy" decoding="async"
+              alt="A browser new tab showing the next prayer and a daily verse" data-ar-alt="تبويب جديد في المتصفح يعرض الصلاة القادمة وآية اليوم">
+          </figure>
+          <div>
+            <h3 data-ar="في كل تبويب جديد">In every new tab</h3>
+            <p data-ar="الصلاة القادمة والتاريخ الهجري وآية اليوم كلما فتحت تبويبًا جديدًا. بلا أي صلاحيات.">The next prayer, the Hijri date and a daily verse whenever you open a new tab — with zero permissions.</p>
+          </div>
         </div>
-        <div class="package"><a href="https://github.com/Islamicdevcoder/islamic-tv-os/blob/main/AI_SETUP_PROMPT.md" data-ar="دليل إعداد LG بالروت (تعليمات AI)">Rooted LG setup guide (AI prompt)</a></div>
-      </article>
-      <article id="card-pwa">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M10 5h4m-3 14h2"/></svg>
-        <h3 data-ar="الهاتف والجهاز اللوحي">Phone &amp; tablet</h3>
-        <p data-ar="افتح تطبيق الويب في Safari على iOS أو Chrome على Android، ثم اختر «إضافة إلى الشاشة الرئيسية» لاستخدامه دون اتصال.">Open the web app in iOS Safari or Android Chrome. Choose Add to Home Screen for offline access.</p>
-        <div class="links"><a id="pwa" href="https://islamicdevcoder.github.io/islamic-tv-os/?demo=1" data-ar="فتح تطبيق الويب">Open offline PWA</a></div>
-        <div class="package"><a href="https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk" data-ar="ريموت Android للتلفاز المقترن APK">Android Remote APK for paired TVs</a></div>
-      </article>
-      <article id="card-wallpaper">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><circle cx="8" cy="9" r="2"/><path d="m2 18 6-5 3 3 6-7 5 6"/></svg>
-        <h3 data-ar="خلفية سطح المكتب الحية">Live desktop wallpaper</h3>
-        <p data-ar="استورد ملف ZIP في Lively Wallpaper على Windows لعرض مواقيت الصلاة على سطح المكتب.">Import the ZIP into Lively Wallpaper on Windows to see prayer times on your desktop.</p>
-        <div class="links"><a href="https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/islamic-tv-wallpaper.zip" data-ar="تنزيل الخلفية ZIP">Download wallpaper ZIP</a></div>
-      </article>
-    </div>
+        <div class="cards">
+          <article class="card" id="card-chrome">
+            <span class="badge" hidden><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span class="badge-text">Recommended for you</span></span>
+            <div class="card-head"><span class="card-icon" aria-hidden="true"><svg class="icon"><use href="#i-puzzle"/></svg></span>
+              <div><h3>Chrome · Brave · Opera</h3><p class="meta" data-ar="إضافة التبويب الجديد · بلا صلاحيات">New Tab extension · Zero permissions</p></div></div>
+            <p data-ar="من متجر Chrome الرسمي، ويعمل أيضًا مع Brave و Opera و Vivaldi.">From the official Chrome Web Store — also works in Brave, Opera and Vivaldi.</p>
+            <div class="links">
+              <a class="btn btn-primary" id="chrome" href="https://chromewebstore.google.com/detail/fckijnloohonggkipfeedfcclibfapma">
+                <svg class="icon" aria-hidden="true"><use href="#i-external"/></svg><span data-ar="أضِف إلى Chrome">Add to Chrome</span></a>
+            </div>
+            <p class="note" data-ar="قد يعرض Google تنبيه «الحماية المحسّنة» المعتاد للناشرين الجدد. اختر «متابعة التثبيت» — الإضافة لا تطلب أي صلاحيات ومفتوحة المصدر بالكامل.">Google may show its standard Enhanced Safe Browsing notice for new publishers. Choose <strong>Continue to install</strong> — the extension asks for zero permissions and is 100% open source.</p>
+          </article>
+          <article class="card" id="card-edge">
+            <span class="badge" hidden><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span class="badge-text">Recommended for you</span></span>
+            <div class="card-head"><span class="card-icon" aria-hidden="true"><svg class="icon"><use href="#i-puzzle"/></svg></span>
+              <div><h3>Microsoft Edge</h3><p class="meta" data-ar="متجر إضافات Edge الرسمي">Official Edge Add-ons store</p></div></div>
+            <p data-ar="نفس الإضافة الهادئة، من متجر Microsoft مباشرة.">The same calm New Tab, straight from Microsoft’s store.</p>
+            <div class="links">
+              <a class="btn btn-primary" id="edge" href="https://microsoftedge.microsoft.com/addons/detail/meellfgjfakonbkdioggenanbgbdkonc">
+                <svg class="icon" aria-hidden="true"><use href="#i-external"/></svg><span data-ar="احصل عليها لـ Edge">Get it for Edge</span></a>
+            </div>
+          </article>
+          <article class="card" id="card-firefox">
+            <span class="badge" hidden><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span class="badge-text">Recommended for you</span></span>
+            <div class="card-head"><span class="card-icon" aria-hidden="true"><svg class="icon"><use href="#i-puzzle"/></svg></span>
+              <div><h3>Firefox</h3><p class="meta" data-ar="مراجعة متجر Mozilla قيد الانتظار">Mozilla add-ons review pending</p></div></div>
+            <p data-ar="إلى أن تكتمل المراجعة، نزّل ملف ZIP وحمّله من صفحة about:debugging (يبقى حتى إعادة تشغيل Firefox)، أو استخدم وضع المتصفح الفوري.">Until the review is done, download the ZIP and load it from about:debugging (it stays until Firefox restarts), or use Instant Browser Mode.</p>
+            <div class="links">
+              <a class="btn btn-secondary" id="firefox" href="https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/islamic-tv-extension-firefox.zip">
+                <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg><span data-ar="تنزيل">Download</span><bdi class="ext">.zip</bdi></a>
+            </div>
+          </article>
+          <article class="card" id="card-instant">
+            <span class="badge" hidden><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span class="badge-text">Recommended for you</span></span>
+            <div class="card-head"><span class="card-icon" aria-hidden="true"><svg class="icon"><use href="#i-bolt"/></svg></span>
+              <div><h3 data-ar="وضع المتصفح الفوري">Instant Browser Mode</h3><p class="meta" data-ar="أي متصفح حديث · بلا تثبيت">Any modern browser · No install</p></div></div>
+            <p data-ar="افتح التطبيق كاملًا الآن على الكمبيوتر أو الجهاز اللوحي أو متصفح التلفاز الذكي.">Open the full app right now on a PC, tablet or Smart TV browser.</p>
+            <div class="links">
+              <a class="btn btn-secondary" id="instant" data-demo href="./?demo=1">
+                <svg class="icon" aria-hidden="true"><use href="#i-play"/></svg><span data-ar="افتح الآن">Open now</span></a>
+            </div>
+          </article>
+        </div>
+      </div>
+
+      <!-- My Phone -->
+      <div class="panel" role="tabpanel" id="panel-phone" aria-labelledby="tab-phone" hidden>
+        <div class="panel-visual">
+          <figure class="jewel">
+            <img src="assets/img/get/card-phone.webp" width="960" height="540" loading="lazy" decoding="async"
+              alt="Two phones: the Islamic TV OS app and the Android TV remote" data-ar-alt="هاتفان: تطبيق الواجهة الإسلامية وتطبيق التحكم في التلفاز">
+          </figure>
+          <div>
+            <h3 data-ar="في جيبك">In your pocket</h3>
+            <p data-ar="التطبيق نفسه على هاتفك بعد إضافته إلى الشاشة الرئيسية، وريموت أندرويد للتحكم في تلفاز LG.">The same app on your phone’s home screen, plus an Android remote for your LG TV.</p>
+          </div>
+        </div>
+        <div class="cards">
+          <article class="card" id="card-pwa">
+            <span class="badge" hidden><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span class="badge-text">Recommended for you</span></span>
+            <div class="card-head"><span class="card-icon" aria-hidden="true"><svg class="icon"><use href="#i-phone"/></svg></span>
+              <div><h3 data-ar="تطبيق iPhone وأندرويد">iPhone &amp; Android app</h3><p class="meta" data-ar="تطبيق ويب قابل للتثبيت · يعمل دون إنترنت">Installable web app · Works offline</p></div></div>
+            <p data-ar="افتح التطبيق ثم اختر «إضافة إلى الشاشة الرئيسية» (في Safari من زر المشاركة، وفي Chrome من القائمة). بعد الزيارة الأولى يعمل دون إنترنت.">Open the app, then choose Add to Home Screen (Safari: Share button · Chrome: menu). After the first visit it works without internet.</p>
+            <div class="links">
+              <a class="btn btn-primary" id="pwa" data-demo href="./?demo=1">
+                <svg class="icon" aria-hidden="true"><use href="#i-play"/></svg><span data-ar="افتح التطبيق">Open the app</span></a>
+            </div>
+          </article>
+          <article class="card" id="card-remote">
+            <span class="badge" hidden><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span class="badge-text">Recommended for you</span></span>
+            <div class="card-head"><span class="card-icon" aria-hidden="true"><svg class="icon"><use href="#i-remote"/></svg></span>
+              <div><h3 data-ar="ريموت أندرويد واستوديو التلفاز">Android Remote &amp; TV Studio</h3><p class="meta" dir="ltr">Android 8+ · v1.4.7</p></div></div>
+            <p data-ar="حوّل هاتفك إلى جهاز تحكم لتلفاز LG: الأسهم والصوت والإيقاظ من الاستعداد والمحتوى والسمات. يقترن برمز QR مع الخدمة المرافقة على تلفاز LG مروّت.">Turn your phone into a remote for your LG TV: arrows, volume, wake from standby, content and themes. Pairs by QR code with the companion on a rooted LG TV.</p>
+            <div class="links">
+              <a class="btn btn-secondary" id="remote" href="https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk">
+                <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg><span data-ar="تنزيل الريموت">Download remote</span><bdi class="ext">.apk</bdi></a>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="wrap section" aria-labelledby="how-title">
+      <div class="section-head">
+        <span class="eyebrow" data-ar="بسيط جدًا">Simple by design</span>
+        <h2 id="how-title" data-ar="كيف يعمل؟">How it works</h2>
+      </div>
+      <ol class="steps">
+        <li><span class="num" aria-hidden="true">1</span><h3 data-ar="اختر شاشتك">Pick your screen</h3>
+          <p data-ar="تلفاز أو كمبيوتر أو متصفح أو هاتف — اقترحنا لك الأنسب تلقائيًا.">TV, computer, browser or phone — we already suggested the best fit.</p></li>
+        <li><span class="num" aria-hidden="true">2</span><h3 data-ar="ثبّت بنقرة واحدة">Install in one click</h3>
+          <p data-ar="بلا حساب ولا تسجيل ولا إعلانات. اختر مدينتك ولغتك وابدأ.">No account, no sign-up, no ads. Choose your city and language and you’re set.</p></li>
+        <li><span class="num" aria-hidden="true">3</span><h3 data-ar="استمتع بالسكينة كل يوم">Enjoy daily peace</h3>
+          <p data-ar="مواقيت الصلاة والقرآن والتذكرة اليومية — ويبقى محدّثًا تلقائيًا.">Prayer times, the Quran and a daily reminder — and it stays updated automatically.</p></li>
+      </ol>
+    </section>
+
+    <section class="wrap section" aria-labelledby="advanced-title">
+      <details class="drawer" id="advanced">
+        <summary>
+          <svg class="icon" aria-hidden="true"><use href="#i-terminal"/></svg>
+          <span><span id="advanced-title" data-ar="للمستخدمين المتقدمين">For advanced users</span>
+            <span class="sub" data-ar="Homebrew، والتحقق من SHA-256، والدليل بالذكاء الاصطناعي، و Home Assistant، والملفات الخام">Homebrew, SHA-256 checks, AI setup guide, Home Assistant and raw files</span></span>
+          <svg class="icon chev" aria-hidden="true"><use href="#i-down"/></svg>
+        </summary>
+        <div class="drawer-body">
+          <div class="tool">
+            <h3 data-ar="macOS عبر Homebrew">macOS via Homebrew</h3>
+            <div class="codebox"><code id="cmd-brew">brew install --cask islamicdevcoder/tap/islamic-tv-os</code>
+              <button class="copy" type="button" data-copy-from="cmd-brew" aria-label="Copy Homebrew command" data-ar-label="نسخ أمر Homebrew"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg></button></div>
+          </div>
+          <div class="tool">
+            <h3 data-ar="مستودع webOS Homebrew">webOS Homebrew manifest</h3>
+            <div class="codebox"><code id="cmd-webosbrew">https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/com.islamic.tv.sanctuary.manifest.json</code>
+              <button class="copy" type="button" data-copy-from="cmd-webosbrew" aria-label="Copy webOS Homebrew manifest URL" data-ar-label="نسخ رابط ملف webOS Homebrew"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg></button></div>
+          </div>
+          <div class="tool">
+            <h3 data-ar="التحقق من التنزيل — PowerShell">Verify downloads — PowerShell</h3>
+            <p data-ar="ضع SHA256SUMS.txt بجانب الملفات التي نزّلتها، ثم شغّل الأمر في المجلد نفسه.">Save SHA256SUMS.txt next to your downloads, then run this in that folder.</p>
+            <div class="codebox"><code id="cmd-ps">Get-Content SHA256SUMS.txt | ForEach-Object { $h, $f = $_ -split '\s+', 2; if (Test-Path $f) { "$f : $(if ((Get-FileHash $f -Algorithm SHA256).Hash -eq $h) { 'OK' } else { 'MISMATCH' })" } }</code>
+              <button class="copy" type="button" data-copy-from="cmd-ps" aria-label="Copy PowerShell command" data-ar-label="نسخ أمر PowerShell"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg></button></div>
+          </div>
+          <div class="tool">
+            <h3 data-ar="التحقق من التنزيل — Linux و macOS">Verify downloads — Linux &amp; macOS</h3>
+            <p data-ar="في مجلد التنزيلات نفسه (على macOS استخدم shasum -a 256 بدلًا من sha256sum).">In the same folder (on macOS, use shasum -a 256 instead of sha256sum).</p>
+            <div class="codebox"><code id="cmd-sh">sha256sum --ignore-missing -c SHA256SUMS.txt</code>
+              <button class="copy" type="button" data-copy-from="cmd-sh" aria-label="Copy bash command" data-ar-label="نسخ أمر bash"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg></button></div>
+          </div>
+          <div class="tool">
+            <h3 data-ar="أدلة الإعداد">Setup guides</h3>
+            <ul class="linklist">
+              <li><a href="https://github.com/Islamicdevcoder/islamic-tv-os/blob/main/AI_SETUP_PROMPT.md"><svg class="icon" aria-hidden="true"><use href="#i-sparkle"/></svg><span data-ar="الإعداد الكامل بمساعدة الذكاء الاصطناعي">AI setup prompt (AI_SETUP_PROMPT.md)</span></a></li>
+              <li><a href="https://github.com/Islamicdevcoder/islamic-tv-os/blob/main/docs/HOME_ASSISTANT.md"><svg class="icon" aria-hidden="true"><use href="#i-external"/></svg><span data-ar="دليل Home Assistant عبر MQTT">Home Assistant MQTT guide</span></a></li>
+              <li><a href="https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/SHA256SUMS.txt"><svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg><span>SHA256SUMS.txt</span></a></li>
+            </ul>
+          </div>
+          <div class="tool">
+            <h3 data-ar="ملفات أخرى">Other files</h3>
+            <ul class="linklist">
+              <li><a href="https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/islamic-tv-standalone.zip"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg><span data-ar="النسخة المستقلة دون اتصال (ZIP)">Standalone offline edition (ZIP)</span></a></li>
+              <li><a href="https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/islamic-tv-extension-chrome.zip"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg><span data-ar="إضافة Chrome/Edge (ZIP)">Chrome / Edge extension (ZIP)</span></a></li>
+              <li><a id="releases" href="https://github.com/Islamicdevcoder/islamic-tv-os/releases"><svg class="icon" aria-hidden="true"><use href="#i-external"/></svg><span data-ar="كل إصدارات GitHub">All GitHub releases</span></a></li>
+            </ul>
+          </div>
+        </div>
+      </details>
+    </section>
   </main>
+
   <footer>
-    <span data-ar="مفتوح المصدر · لا حاجة إلى حساب">Open source · No account required</span>
-    <nav class="footer-links" aria-label="Project links">
-      <a href="https://github.com/Islamicdevcoder/islamic-tv-os" data-ar="مستودع GitHub">GitHub Repo</a>
-      <a href="https://github.com/Islamicdevcoder/islamic-tv-os/blob/main/LICENSE" data-ar="ترخيص MIT">MIT License</a>
-      <a href="https://github.com/Islamicdevcoder/islamic-tv-os/blob/main/docs/stores/PRIVACY_POLICY.md" data-ar="سياسة الخصوصية">Privacy Policy</a>
-      <a href="https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/SHA256SUMS.txt">SHA256SUMS.txt</a>
-      <a href="https://github.com/Islamicdevcoder/islamic-tv-os/blob/main/CHANGELOG.md" data-ar="سجل التغييرات">Changelog</a>
-      <a href="https://github.com/Islamicdevcoder/islamic-tv-os/blob/main/AI_SETUP_PROMPT.md" data-ar="دليل الإعداد بالذكاء الاصطناعي">AI Setup Prompt</a>
-      <a id="releases" href="https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest"><span data-ar="أحدث إصدار">Latest release</span><svg aria-hidden="true"><use href="#external"/></svg></a>
-    </nav>
+    <div class="wrap foot">
+      <span data-ar="مجاني ومفتوح المصدر · بلا إعلانات ولا تتبّع ولا حسابات">Free &amp; open source · No ads, no tracking, no accounts</span>
+      <nav aria-label="Project links" data-ar-label="روابط المشروع">
+        <a href="https://github.com/Islamicdevcoder/islamic-tv-os" data-ar="مستودع GitHub">GitHub</a>
+        <a href="https://github.com/Islamicdevcoder/islamic-tv-os/blob/main/CHANGELOG.md" data-ar="سجل التغييرات">Changelog</a>
+        <a href="https://github.com/Islamicdevcoder/islamic-tv-os/blob/main/docs/stores/PRIVACY_POLICY.md" data-ar="سياسة الخصوصية">Privacy</a>
+        <a href="https://github.com/Islamicdevcoder/islamic-tv-os/blob/main/LICENSE" data-ar="ترخيص MIT">MIT License</a>
+      </nav>
+    </div>
   </footer>
+  <p class="sr-only" id="copy-status" role="status" aria-live="polite"></p>
+
   <script>
     'use strict';
-    const byId = id => document.getElementById(id);
     const root = document.documentElement;
-    const language = new URLSearchParams(location.search).get('lang');
-    let arabic = language === 'ar' || (language !== 'en' && /^ar/i.test(navigator.language));
-    const local = (en, ar) => arabic ? ar : en;
-    const translations = Array.from(document.querySelectorAll('[data-ar]'), node => [node, node.textContent]);
+    const byId = id => document.getElementById(id);
+    const all = selector => Array.from(document.querySelectorAll(selector));
+    const store = {
+      get(key) { try { return localStorage.getItem(key); } catch (_) { return null; } },
+      set(key, value) { try { localStorage.setItem(key, value); } catch (_) { /* Storage may be blocked. */ } },
+    };
+    const isArabic = () => root.lang === 'ar';
+    const local = (en, ar) => isArabic() ? ar : en;
+
+    // English originals come from the markup; Arabic comes from data-ar*.
+    const texts = all('[data-ar]').map(node => [node, node.innerHTML]);
+    const labels = all('[data-ar-label]').map(node => [node, node.getAttribute('aria-label')]);
+    const alts = all('[data-ar-alt]').map(node => [node, node.getAttribute('alt')]);
 
     const ua = navigator.userAgent;
     function detectPlatform() {
@@ -364,126 +737,196 @@
       if (/smart[- ]?tv|tizen|hbbtv|viera|roku|\btv\b/i.test(ua)) return 'tv';
       if (/ipad|iphone|ipod/i.test(ua) || (navigator.maxTouchPoints > 1 && /Mac/i.test(navigator.platform))) return 'ios';
       if (/android/i.test(ua)) return 'android';
+      if (/cros/i.test(ua)) return 'chromeos';
       if (/windows/i.test(ua)) return 'windows';
       if (/macintosh/i.test(ua)) return 'mac';
       if (/linux/i.test(ua)) return 'linux';
-      return 'releases';
+      return 'other';
+    }
+    function detectBrowser() {
+      if (/edg(e|a|ios)?\//i.test(ua)) return 'edge';
+      if (/firefox\/|fxios/i.test(ua)) return 'firefox';
+      if (/chrome\/|crios/i.test(ua)) return 'chrome';
+      return '';
     }
 
-    function recommendTarget(platform) {
-      if (!['windows', 'mac', 'linux', 'releases'].includes(platform)) return platform;
-      if (/edg(e)?\//i.test(ua)) return 'edge';
-      if (/firefox\//i.test(ua)) return 'firefox';
-      if (navigator.brave || /brave\//i.test(ua)) return 'brave';
-      if (/chrome\//i.test(ua) && !/opr\/|vivaldi/i.test(ua)) return 'chrome';
-      return platform;
-    }
-
+    const PLATFORMS = {
+      windows: { tab: 'computer', card: 'card-windows', link: 'windows', download: true,
+        pill: ['Recommended for your Windows PC', 'مناسب لجهازك: كمبيوتر ويندوز'],
+        label: ['Download for Windows', 'حمّل لويندوز'], sub: ['Windows 10 & 11 · 64-bit installer', 'ويندوز 10 و 11 · مثبّت 64 بت'] },
+      mac: { tab: 'computer', card: 'card-mac', link: 'mac', download: true,
+        pill: ['Recommended for your Mac', 'مناسب لجهازك: Mac'],
+        label: ['Download for Mac', 'حمّل لجهاز Mac'], sub: ['Apple Silicon (M1 and newer)', 'أجهزة Apple Silicon ‏(M1 وما بعده)'] },
+      linux: { tab: 'computer', card: 'card-linux', link: 'linux', download: true,
+        pill: ['Recommended for your Linux PC', 'مناسب لجهازك: كمبيوتر لينكس'],
+        label: ['Download for Linux', 'حمّل للينكس'], sub: ['Portable AppImage · 64-bit', 'نسخة AppImage محمولة · 64 بت'] },
+      chromeos: { tab: 'browser', card: 'card-chrome', link: 'chrome',
+        pill: ['Recommended for your Chromebook', 'مناسب لجهازك: Chromebook'],
+        label: ['Add to Chrome', 'أضِف إلى Chrome'], sub: ['Free New Tab extension · Zero permissions', 'إضافة تبويب جديد مجانية · بلا صلاحيات'] },
+      webos: { tab: 'tv', card: 'card-webos', link: 'webos', download: true,
+        pill: ['Recommended for your LG Smart TV', 'مناسب لجهازك: تلفاز LG الذكي'],
+        label: ['Get the LG TV app', 'حمّل تطبيق تلفاز LG'], sub: ['webOS · No root needed', 'webOS · بلا روت'] },
+      androidtv: { tab: 'tv', card: 'card-androidtv', link: 'androidtv', download: true,
+        pill: ['Recommended for your Android TV', 'مناسب لجهازك: Android TV'],
+        label: ['Download for Android TV', 'حمّل لـ Android TV'], sub: ['Google TV & Fire TV too · Updates itself', 'وأيضًا Google TV و Fire TV · يتحدّث تلقائيًا'] },
+      tv: { tab: 'browser', card: 'card-instant', link: 'instant',
+        pill: ['Recommended for your Smart TV', 'مناسب لجهازك: التلفاز الذكي'],
+        label: ['Open in your TV browser', 'افتح في متصفح التلفاز'], sub: ['No install needed', 'بلا تثبيت'] },
+      ios: { tab: 'phone', card: 'card-pwa', link: 'pwa',
+        pill: ['Recommended for your iPhone or iPad', 'مناسب لجهازك: iPhone أو iPad'],
+        label: ['Open the app', 'افتح التطبيق'], sub: ['Then Share → Add to Home Screen', 'ثم «مشاركة» ← «إضافة إلى الشاشة الرئيسية»'] },
+      android: { tab: 'phone', card: 'card-pwa', link: 'pwa',
+        pill: ['Recommended for your Android phone', 'مناسب لجهازك: هاتف أندرويد'],
+        label: ['Open the app', 'افتح التطبيق'], sub: ['Then menu → Install app', 'ثم القائمة ← «تثبيت التطبيق»'] },
+      other: { tab: 'tv', card: '', link: '',
+        pill: ['Works on every screen at home', 'يعمل على كل شاشات البيت'],
+        label: ['Choose your device', 'اختر جهازك'], sub: ['TV, computer, browser or phone', 'تلفاز أو كمبيوتر أو متصفح أو هاتف'] },
+    };
     const platform = detectPlatform();
-    const device = recommendTarget(platform);
-    function recommend() {
-      const browsers = { chrome:'Chrome', edge:'Edge', firefox:'Firefox', brave:'Brave' };
-      const browser = browsers[device];
-      const mobile = device === 'ios' || device === 'android';
-      const store = device === 'brave' ? 'chrome' : device;
-      const target = byId(mobile || device === 'tv' ? 'pwa' : store);
-      const names = {windows:'Windows', mac:'macOS', linux:'Linux', webos:'LG webOS',
-        androidtv:'Android TV', ios:'iPhone & iPad', android:'Android', tv:local('Smart TV', 'التلفاز الذكي')};
-      const name = names[platform];
-      if (browser && name) {
-        document.querySelector('.eyebrow span').textContent += ' · ' + name;
-      }
-      let title = name ? local('Islamic TV OS for ' + name, 'الواجهة الإسلامية على ' + name) : 'Islamic TV OS';
-      let action = target.textContent.trim();
-      const card = target.closest('article');
-      let summary = card && card.querySelector('p').textContent;
-      if (browser) {
-        title = local('New Tab for ' + browser, 'علامة تبويب جديدة في ' + browser);
-        action = device === 'firefox' ? local('Download Firefox ZIP', 'تنزيل إضافة فايرفوكس ZIP') :
-          local('Add to ' + browser, 'إضافة إلى ' + browser);
-        summary = device === 'firefox'
-          ? local('Firefox AMO review is pending — download the official signed-ready ZIP from GitHub Releases, or use the Desktop App.',
-              'المراجعة على متجر فايرفوكس جارية — نزّل الحزمة الرسمية ZIP من إصدارات GitHub، أو استخدم تطبيق الكمبيوتر.')
-          : local('See local prayer times, read the Quran and find a daily reminder whenever you open a new tab.',
-              'تابع مواقيت الصلاة في مدينتك، واقرأ القرآن وتذكرة اليوم مع كل علامة تبويب جديدة.');
-      } else if (mobile) {
-        const ios = device === 'ios';
-        summary = ios ? local('Open in Safari, tap Share, then Add to Home Screen to use the app offline.',
-          'افتح التطبيق في Safari، واضغط على «مشاركة» ثم «إضافة إلى الشاشة الرئيسية» لاستخدامه دون اتصال.') :
-          local('Open in Chrome and choose Add to Home screen → Install app from the menu for offline access.',
-          'افتح التطبيق في Chrome واختر من القائمة «إضافة إلى الشاشة الرئيسية» ثم «تثبيت التطبيق» لاستخدامه دون اتصال.');
-        action = local('Open web app', 'فتح تطبيق الويب');
-      } else if (device === 'tv' || !summary) {
-        summary = local('Check prayer times, read the Quran and find a daily reminder on your favorite screen.',
-          'تابع مواقيت الصلاة واقرأ القرآن وتذكرة اليوم على شاشتك المفضلة.');
-        if (device === 'tv') action = local('Open on TV', 'فتح على التلفاز');
-      }
-      byId('recommendation').textContent = title;
-      byId('summary').textContent = summary;
-      const install = byId('install');
-      install.href = target.href;
-      install.querySelector('span').textContent = action;
-      const isDirectDownload = ['androidtv', 'firefox', 'windows', 'mac', 'linux', 'webos'].includes(device);
-      install.querySelector('use').setAttribute('href', isDirectDownload ? '#download' : '#external');
+    const browser = ['windows', 'mac', 'linux', 'chromeos'].includes(platform) ? detectBrowser() : '';
+    const profile = PLATFORMS[platform];
+    const browserCard = browser && platform !== 'chromeos' ? 'card-' + browser : '';
 
-      const alt = byId('desktop-alt');
-      if (browser && ['windows', 'mac', 'linux'].includes(platform)) {
-        alt.href = '#card-' + platform;
-        alt.hidden = false;
-      } else {
-        alt.hidden = true;
-      }
+    // Recommended badges are set once; their text is localized in render().
+    if (profile.card) byId(profile.card).classList.add('is-recommended');
+    for (const id of [profile.card, browserCard]) {
+      if (id) byId(id).querySelector('.badge').hidden = false;
     }
 
-    function labelTheme() {
-      const label = root.classList.contains('light') ? local('Damascus Teal · Dark', 'دمشق الفيروزية · داكن') :
-        local('Andalus Sand · Light', 'رمال الأندلس · فاتح');
-      byId('theme').title = label;
-      byId('theme').setAttribute('aria-label', label);
+    // Tabs follow the WAI-ARIA pattern with automatic activation.
+    const tabs = all('[role="tab"]');
+    function selectTab(tab, focus) {
+      for (const other of tabs) {
+        const selected = other === tab;
+        other.setAttribute('aria-selected', String(selected));
+        other.tabIndex = selected ? 0 : -1;
+        byId(other.getAttribute('aria-controls')).hidden = !selected;
+      }
+      if (focus) tab.focus();
     }
+    tabs.forEach(tab => tab.addEventListener('click', () => selectTab(tab, false)));
+    document.querySelector('[role="tablist"]').addEventListener('keydown', event => {
+      const index = tabs.indexOf(document.activeElement);
+      if (index < 0) return;
+      const step = root.dir === 'rtl' ? -1 : 1;
+      let next = null;
+      if (event.key === 'ArrowRight') next = index + step;
+      else if (event.key === 'ArrowLeft') next = index - step;
+      else if (event.key === 'Home') next = 0;
+      else if (event.key === 'End') next = tabs.length - 1;
+      if (next === null) return;
+      event.preventDefault();
+      selectTab(tabs[(next + tabs.length) % tabs.length], true);
+    });
+    function openHash() {
+      const id = decodeURIComponent(location.hash.slice(1));
+      if (!id) return false;
+      const tab = byId('tab-' + id);
+      const card = !tab && /^card-/.test(id) && byId(id);
+      const panel = card && card.closest('[role="tabpanel"]');
+      if (tab) selectTab(tab, false);
+      else if (panel) selectTab(byId(panel.getAttribute('aria-labelledby')), false);
+      else return false;
+      (card || byId('devices')).scrollIntoView();
+      return true;
+    }
+    if (!openHash()) selectTab(byId('tab-' + profile.tab), false);
+    window.addEventListener('hashchange', openHash);
+
+    function demoUrl() { return './?demo=1&lang=' + root.lang; }
 
     function render() {
-      root.lang = local('en', 'ar');
-      root.dir = local('ltr', 'rtl');
       document.title = local('Choose your device', 'اختر جهازك') + ' · Islamic TV OS';
+      texts.forEach(([node, en]) => { if (isArabic()) node.textContent = node.dataset.ar; else node.innerHTML = en; });
+      labels.forEach(([node, en]) => node.setAttribute('aria-label', local(en, node.dataset.arLabel)));
+      alts.forEach(([node, en]) => node.setAttribute('alt', local(en, node.dataset.arAlt)));
+      all('.badge-text').forEach(node => {
+        const own = node.closest('.card').id === profile.card;
+        node.textContent = own ? local('Recommended for you', 'مقترح لك') : local('For your browser', 'لمتصفحك');
+      });
+      all('[data-demo]').forEach(link => { link.href = demoUrl(); });
       const toggle = byId('language').querySelector('span');
       toggle.lang = local('ar', 'en');
       toggle.textContent = local('العربية', 'English');
-      translations.forEach(([node, en]) => { node.textContent = local(en, node.dataset.ar); });
-      document.querySelectorAll('.command').forEach(node => node.remove());
-      document.querySelector('.demo').href = byId('pwa').href =
-        'https://islamicdevcoder.github.io/islamic-tv-os/?demo=1' + local('', '&lang=ar');
-      labelTheme();
-      recommend();
-    }
-    byId('language').onclick = () => { arabic = !arabic; render(); };
-    byId('theme').onclick = () => { root.classList.toggle('light'); labelTheme(); };
+      byId('language').setAttribute('aria-label', local('التبديل إلى العربية · Switch to Arabic', 'Switch to English · التبديل إلى الإنجليزية'));
 
-    document.querySelectorAll('.copy').forEach(button => {
-      const command = button.dataset.command;
-      button.title = command;
-      button.onclick = async () => {
-        const card = button.closest('article');
-        let status = card.querySelector('.command');
-        if (!status) {
-          status = document.createElement('div');
-          status.className = 'command';
-          status.setAttribute('role', 'status');
-          card.append(status);
+      // Primary call to action bound to the detected device.
+      const [pillEn, pillAr] = profile.pill;
+      byId('pill-text').textContent = local(pillEn, pillAr);
+      byId('cta-label').textContent = local(profile.label[0], profile.label[1]);
+      byId('cta-sub').textContent = local(profile.sub[0], profile.sub[1]);
+      const install = byId('install');
+      const target = profile.link && byId(profile.link);
+      install.href = target ? target.href : '#devices';
+      const icon = !target ? '#i-arrow' : profile.download ? '#i-download' : target.hasAttribute('data-demo') ? '#i-play' : '#i-external';
+      install.querySelector('use').setAttribute('href', icon);
+      labelTheme();
+    }
+
+    function labelTheme() {
+      const light = root.getAttribute('data-theme') === 'light';
+      const label = light ? local('Switch to dark theme', 'التبديل إلى المظهر الداكن')
+        : local('Switch to light theme', 'التبديل إلى المظهر الفاتح');
+      const button = byId('theme');
+      button.setAttribute('aria-label', label);
+      button.title = label;
+      const meta = document.querySelector('meta[name="theme-color"]');
+      if (meta) meta.content = light ? '#f6f1e7' : '#061317';
+    }
+
+    function updateQuery(key, value) {
+      try {
+        const url = new URL(location.href);
+        if (url.searchParams.has(key)) {
+          url.searchParams.set(key, value);
+          history.replaceState(null, '', url);
         }
-        try {
-          await navigator.clipboard.writeText(command);
-          status.textContent = local('Command copied', 'تم نسخ الأمر');
-        } catch {
-          status.textContent = local('Select and copy this command', 'حدّد الأمر وانسخه');
-          const code = document.createElement('code');
-          code.dir = 'ltr';
-          code.textContent = command;
-          status.append(code);
-          window.getSelection().selectAllChildren(code);
-        }
-      };
+      } catch (_) { /* Some embedded browsers block history updates. */ }
+    }
+
+    byId('language').addEventListener('click', () => {
+      const lang = isArabic() ? 'en' : 'ar';
+      root.lang = lang;
+      root.dir = lang === 'ar' ? 'rtl' : 'ltr';
+      store.set('itv-get-lang', lang);
+      updateQuery('lang', lang);
+      render();
     });
+    byId('theme').addEventListener('click', () => {
+      const theme = root.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+      root.setAttribute('data-theme', theme);
+      store.set('itv-get-theme', theme);
+      updateQuery('theme', theme);
+      labelTheme();
+    });
+
+    async function copyText(button, text) {
+      const status = byId('copy-status');
+      try {
+        await navigator.clipboard.writeText(text);
+        status.textContent = local('Copied to clipboard', 'تم النسخ');
+        const label = button.querySelector('.copy-label');
+        const use = button.querySelector('use');
+        use.setAttribute('href', '#i-check');
+        if (label) label.textContent = local('Copied', 'تم النسخ');
+        setTimeout(() => {
+          use.setAttribute('href', '#i-copy');
+          if (label) label.textContent = local('Copy brew', label.dataset.ar);
+        }, 2000);
+      } catch (_) {
+        // Clipboard access can be blocked; reveal and select the text so it can be copied manually.
+        const code = byId(button.dataset.copyFrom);
+        const drawer = code.closest('details');
+        if (drawer) drawer.open = true;
+        code.scrollIntoView({ block: 'center' });
+        window.getSelection().selectAllChildren(code);
+        status.textContent = local('Select the command and copy it', 'حدّد الأمر وانسخه');
+      }
+    }
+    all('[data-copy-from]').forEach(button => {
+      button.addEventListener('click', () => copyText(button, byId(button.dataset.copyFrom).textContent.trim()));
+    });
+
     render();
   </script>
 </body>

@@ -25,6 +25,14 @@ PREVIEW_SRC = ROOT / "docs" / "gallery" / "01-home-sanctuary.webp"
 VERSION = "5.4.0"
 
 SKIP_FILES = {"get.html", "appinfo.json", "manifest.webmanifest", "sw.js", ".nojekyll", "README-STANDALONE.md"}
+# Artwork used only by the hosted get.html download page.
+SKIP_DIRS = {Path("assets/img/get")}
+
+
+def skip_dirs(directory, names):
+    """Leave out download-page-only folders when copying the standalone build."""
+    relative = Path(directory).relative_to(STANDALONE_DIR)
+    return {name for name in names if relative / name in SKIP_DIRS}
 
 
 def ensure_standalone():
@@ -44,7 +52,7 @@ def build():
             continue
         dst = OUT_DIR / item.name
         if item.is_dir():
-            shutil.copytree(item, dst)
+            shutil.copytree(item, dst, ignore=skip_dirs)
         else:
             shutil.copy2(item, dst)
 

@@ -124,17 +124,18 @@ class NewTabHandler(QuietHandler):
 
 
 @contextmanager
-def browser():
+def browser(handler_class=NewTabHandler):
     chrome = find_chrome()
     if not chrome:
         raise RuntimeError("Install Chrome to capture the store screenshots.")
-    handler = functools.partial(NewTabHandler, directory=str(SITE))
+    handler = functools.partial(handler_class, directory=str(SITE))
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as profile, \
             http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler) as server:
         threading.Thread(target=server.serve_forever, daemon=True).start()
         base = f"http://127.0.0.1:{server.server_port}/index.html"
         proc = subprocess.Popen([
             chrome, "--headless=new", "--no-first-run", "--no-default-browser-check",
+            "--disable-background-networking", "--disable-sync",
             "--remote-debugging-port=0",
             f"--user-data-dir={profile}", "about:blank"
         ], stderr=subprocess.DEVNULL)
@@ -157,17 +158,48 @@ def browser():
             client.send("Network.enable")
             # Do not connect the temporary profile to any running personal companion.
             client.send("Network.setBlockedURLs", {"urls": ["*:8085/*"]})
+            # Preboot reads the fast cache. The bridge (or app.js fallback)
+            # then reconciles it against the authoritative settings.
+            client.send("Page.enable")
+            client.send("Page.addScriptToEvaluateOnNewDocument", {"source": """
+                if (location.href.startsWith(%s)) {
+                    const query = new URLSearchParams(location.search);
+                    const saved = JSON.stringify({
+                        wizardDone: true, wizardPending: false,
+                        digits: query.get('lang') === 'en' ? 'latn' : 'ar'
+                    });
+                    for (const key of ['itv.settings.fast', 'islamic-tv.settings', 'itv.settings'])
+                        localStorage.setItem(key, saved);
+                }
+            """ % json.dumps(base)})
             yield client, base
         finally:
             if client:
+                try:
+                    client.send("Browser.close")
+                except (OSError, RuntimeError):
+                    pass
                 client.close()
-            proc.terminate()
+            else:
+                proc.terminate()
             try:
                 proc.wait(timeout=5)
             except subprocess.TimeoutExpired:
                 proc.kill()
                 proc.wait()
             server.shutdown()
+
+
+def prepare_screenshot(client):
+    # Exclude changeable library totals and the selected reciter from publicity.
+    client.eval("""document.querySelectorAll('.pc-counter, #rm-progress, #m-reciter-val')
+        .forEach(el => el.style.setProperty('display', 'none', 'important'))""")
+    if not client.eval("""(() => {
+        const wizard = document.getElementById('wizard-modal');
+        return wizard?.getAttribute('aria-hidden') === 'true' &&
+            !wizard.getClientRects().length && !wizard.classList.contains('is-open');
+    })()"""):
+        raise RuntimeError("Cannot verify that the Welcome wizard is hidden. Refusing capture.")
 
 
 def capture(client, base, name, lang, theme, section):
@@ -195,6 +227,7 @@ def capture(client, base, name, lang, theme, section):
     if client.eval("""document.documentElement.dataset.mode !== 'newtab' ||
             performance.getEntriesByType('resource').some(r => r.name.includes('open-meteo.com'))"""):
         raise RuntimeError("New Tab privacy defaults failed. Verify the extension marker and weather opt-in.")
+    prepare_screenshot(client)
     data = client.send("Page.captureScreenshot", {"format": "png"})["data"]
     publish(Image.open(io.BytesIO(base64.b64decode(data))), "screenshots/" + name, (1280, 800))
 
