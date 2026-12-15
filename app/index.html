@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ar" dir="rtl" data-app-version="5.2.0">
+<html lang="ar" dir="rtl" data-app-version="5.3.0">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -24,6 +24,7 @@
   <link rel="stylesheet" href="css/mobile-rooms.css">
   <link rel="stylesheet" href="css/mobile-modals.css">
   <link rel="stylesheet" href="css/mobile-pwa.css">
+  <link rel="stylesheet" href="css/v53-features.css">
   <script defer src="js/adhan.js"></script>
   <script defer src="js/prayer.js"></script>
   <script defer src="js/i18n.js"></script>
@@ -36,6 +37,8 @@
   <script defer src="js/audio-engine.js"></script>
   <script defer src="js/mushaf-engine.js"></script>
   <script defer src="js/app.js"></script>
+  <script defer src="js/local-quran.js"></script>
+  <script defer src="js/ramadan-mode.js"></script>
   <script defer src="js/desktop-modes.js"></script>
   <script defer src="js/mobile-ux.js"></script>
   <script defer src="js/pwa-install.js"></script>
@@ -74,6 +77,7 @@
         <div class="tb-pills">
           <button class="kahf-pill" id="kahf-btn" data-focusable data-zone="header" data-action="openKahf" hidden><i data-icon="mushaf"></i><span data-i18n="kahfReminder">سورة الكهف · الجمعة</span></button>
           <button class="eid-pill" id="eid-btn" data-focusable data-zone="header" data-action="playEidTakbeerat" hidden><i data-icon="sparkles"></i><span data-i18n="eidTakbeerat">تكبيرات العيد</span></button>
+          <button class="kahf-pill tarawih-pill" id="tarawih-btn" data-focusable data-zone="header" data-action="openTarawihJuz" hidden><i data-icon="mushaf"></i><span id="tarawih-txt">تراويح الليلة</span></button>
           <button class="khatmah-pill" id="khatmah-btn" data-focusable data-zone="header" data-action="openKhatmah"><i data-icon="book"></i><span id="khatmah-pill-txt">الختمة · ٠/٣٠</span></button>
           <button class="pill-btn" data-focusable data-zone="header" data-action="openMasjid"><i data-icon="mosque"></i><span class="tip" data-i18n="masjidMode">شاشة المسجد</span></button>
           <button class="pill-btn" data-focusable data-zone="header" data-action="nightDim"><i data-icon="moon"></i><span class="tip" data-i18n="nightDim">تعتيم ليلي</span></button>
@@ -147,6 +151,7 @@
             <span class="rs-moon" aria-hidden="true"></span>
             <div class="rs-item" id="rs-iftar"><small><span data-i18n="iftar">الإفطار</span><em class="rs-count" id="rs-iftar-rem"></em></small><b id="rs-iftar-time">--:--</b></div>
           </div>
+          <div class="rs-pace" id="rs-pace" hidden><span class="rs-pace-txt" id="rs-pace-txt"></span><b class="rs-pace-st" id="rs-pace-st"></b></div>
 
           <ol class="prayer-list" id="prayer-list"></ol>
         </div>
@@ -366,6 +371,23 @@
           <kbd class="key key-green">أخضر</kbd>
         </button>
       </div>
+
+      <!-- v5.3 · Local Quran audio (folder / files / USB) — local-quran.js fills and relabels this section -->
+      <h2 class="sec-title lq-title" id="lq-title"><span id="lq-title-txt">تلاواتي المحلية · بدون إنترنت</span><small id="lq-title-sub">مجلد أو ملفات من جهازك أو ذاكرة USB، مثل <bdi dir="ltr">001.mp3 … 114.mp3</bdi></small></h2>
+      <section class="player-card lq-panel" id="local-quran" aria-labelledby="lq-title-txt">
+        <div class="lq-head">
+          <p class="lq-status" id="lq-status" role="status" aria-live="polite">لم تُحمَّل ملفات بعد</p>
+          <div class="lq-actions">
+            <button class="chip lq-btn" id="lq-pick-folder" data-focusable data-zone="lq" data-action="lqPickFolder"><i data-icon="layers"></i><span id="lq-pick-folder-txt">اختيار مجلد</span></button>
+            <button class="chip lq-btn" id="lq-pick-files" data-focusable data-zone="lq" data-action="lqPickFiles"><i data-icon="list"></i><span id="lq-pick-files-txt">اختيار ملفات</span></button>
+            <button class="chip lq-btn" id="lq-usb" data-focusable data-zone="lq" data-action="lqUsb" hidden><i data-icon="hdmi"></i><span id="lq-usb-txt">ذاكرة USB</span></button>
+            <button class="chip lq-btn lq-clear" id="lq-clear" data-focusable data-zone="lq" data-action="lqClear" hidden><i data-icon="close"></i><span id="lq-clear-txt">إزالة الملفات</span></button>
+          </div>
+        </div>
+        <div class="lq-grid" id="lq-grid"></div>
+        <input class="lq-input" type="file" id="lq-input-dir" webkitdirectory multiple accept="audio/*" tabindex="-1" aria-hidden="true" hidden>
+        <input class="lq-input" type="file" id="lq-input-files" multiple accept="audio/*,.mp3,.m4a,.aac,.ogg,.oga,.opus,.wav,.flac,.webm" tabindex="-1" aria-hidden="true" hidden>
+      </section>
     </div>
 
     <div class="room-scroll" id="audio-adhkar" data-scroll hidden>
@@ -563,8 +585,14 @@
         <div class="kh-summary">
           <div class="kh-meta" id="kh-meta"></div>
           <div class="kh-bar"><div class="kh-fill" id="kh-fill"></div></div>
+          <div class="kh-ramadan" id="kh-ramadan" hidden>
+            <p class="khr-text" id="khr-text"></p>
+            <div class="khr-bar" aria-hidden="true"><span class="khr-fill" id="khr-fill"></span><i class="khr-target" id="khr-target"></i></div>
+            <p class="khr-status" id="khr-status"></p>
+          </div>
           <div class="kh-actions">
             <button class="set-btn is-on" data-focusable data-zone="khatmah" data-action="khContinue"><i data-icon="mushaf"></i><span data-i18n="khatmahOpenMushaf">متابعة القراءة</span></button>
+            <button class="set-btn" id="khr-juz-btn" data-focusable data-zone="khatmah" data-action="openTarawihJuz" hidden><i data-icon="moon"></i><span id="khr-juz-txt">جزء التراويح الليلة</span></button>
             <button class="set-btn" data-focusable data-zone="khatmah" data-action="khReset"><i data-icon="refresh"></i><span data-i18n="khatmahReset">بدء ختمة جديدة</span></button>
           </div>
         </div>
@@ -579,6 +607,7 @@
       <div>
         <h1 id="mj-city">—</h1>
         <p id="mj-date">—</p>
+        <p class="mj-qibla" id="mj-qibla" hidden></p>
       </div>
       <button id="mj-exit" class="mj-exit" data-focusable data-zone="masjid" data-action="closeMasjid"><i data-icon="back"></i><span data-i18n="masjidExit">اضغط رجوع للخروج</span></button>
     </header>
@@ -630,6 +659,20 @@
     <div class="pad-kicker" data-i18n="postAdhanDuaTitle">دعاء ما بعد الأذان</div>
     <p class="pad-text">«اللَّهُمَّ رَبَّ هَذِهِ الدَّعْوَةِ التَّامَّةِ، وَالصَّلَاةِ الْقَائِمَةِ، آتِ مُحَمَّدًا الْوَسِيلَةَ وَالْفَضِيلَةَ، وَابْعَثْهُ مَقَامًا مَحْمُودًا الَّذِي وَعَدْتَهُ»</p>
     <div class="pad-src">صحيح البخاري · ٦١٤</div>
+  </div>
+
+  <!-- ═══════════════════════════════ v5.3 · IFTAR DUA CARD (Ramadan, around Maghrib) ═══════════════════════════════ -->
+  <div id="iftar-dua" class="iftar-dua" hidden role="dialog" aria-modal="false" aria-labelledby="ifd-kicker">
+    <div class="ifd-head">
+      <span class="ifd-moon" aria-hidden="true"></span>
+      <div class="ifd-kicker" id="ifd-kicker">دعاء الإفطار</div>
+    </div>
+    <p class="ifd-text" lang="ar" dir="rtl">«ذَهَبَ الظَّمَأُ وَابْتَلَّتِ الْعُرُوقُ وَثَبَتَ الْأَجْرُ إِنْ شَاءَ اللَّهُ»</p>
+    <p class="ifd-meaning" id="ifd-meaning" hidden></p>
+    <div class="ifd-foot">
+      <span class="ifd-src" id="ifd-src">سنن أبي داود (٢٣٥٧)</span>
+      <button class="ifd-close" id="ifd-close" data-focusable data-zone="iftar" data-action="iftarDuaDismiss"><i data-icon="close"></i><span id="ifd-close-txt">إغلاق</span></button>
+    </div>
   </div>
 
   <!-- ═══════════════════════════════ CROSS-ROOM PRAYER BANNER ═══════════════════════════════ -->

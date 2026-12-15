@@ -21,7 +21,7 @@ import shutil
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 APP_DIR = os.path.join(ROOT, "app")
 OUT_DIR = os.path.join(ROOT, "dist", "standalone")
-VERSION = "5.2.0"
+VERSION = "5.3.0"
 TITLE = f"Islamic TV OS v{VERSION}"
 DESCRIPTION = (
     "15 Global Languages · 263 Global Cities · 10-Book 851-Entry Library · "
@@ -59,6 +59,7 @@ def build():
         "bgColor": "#0A1424",
         "iconColor": "#D4AF37",
         "resolution": "1920x1080",
+        "requiredACG": [],
         "handlesRelaunch": True,
         "disableBackHistoryAPI": True,
         "supportQuickStart": True
@@ -100,6 +101,9 @@ def build():
     # css/mobile-pwa.css. The first visit is not yet controlled by the worker.
     out = Path(OUT_DIR)
     core = ["./", "./index.html", "./manifest.webmanifest"]
+    # The full app copy above also publishes the optional download page on Pages.
+    if (out / "get.html").is_file():
+        core.append("./get.html")
     for pattern in ("js/*.js", "css/*.css", "assets/library/**/*.json",
                     "assets/fonts/*.woff2", "assets/img/**/*.webp", "assets/img/*.png"):
         core.extend("./" + path.relative_to(out).as_posix() for path in sorted(out.glob(pattern)))

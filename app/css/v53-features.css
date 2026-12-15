@@ -1,0 +1,437 @@
+/* ════════════════════════════════════════════════════════════════════════
+   Islamic TV · v53-features.css  (v5.3.0)
+   Local Quran panel · Ramadan Mode (Tarawih pill, pace line, Khatmah pace,
+   Iftar dua card) · Qibla compass · Reduced Motion & Simple Mode.
+
+   Contrast: every new surface either reuses an already-audited component
+   (.chip, .player-card, .set-btn, .kahf-pill, the Mihrab island, the Masjid
+   board tokens) or sets an explicit ink/background pair per theme below.
+   Ratios in comments are WCAG 2.1 for the given pair.
+   Loaded last, so it may refine earlier sheets without !important (except
+   the motion kill-switches, which must win over every animation).
+   ════════════════════════════════════════════════════════════════════════ */
+
+/* ── 1 · LOCAL QURAN (Audio room) ─────────────────────────────────────── */
+.lq-title { margin-top: 34px; }
+.lq-panel { gap: 16px; }
+.lq-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px 24px;
+}
+.lq-status {
+  margin: 0;
+  min-width: 0;
+  flex: 1 1 420px;
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--alabaster);            /* body ink token: ≥ 12:1 on every theme's card */
+  font-variant-numeric: tabular-nums;
+}
+.lq-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.lq-btn[hidden] { display: none; }
+.lq-btn { color: var(--alabaster); }  /* .chip's 70 % ink is fine at 22px, full ink reads better from the sofa */
+.lq-input { display: none; }
+.lq-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  max-height: 420px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 4px 2px 6px;
+  scrollbar-width: none;
+}
+.lq-grid::-webkit-scrollbar { display: none; }
+.lq-grid:empty { display: none; }
+.lq-track {
+  height: 52px;
+  padding: 0 18px 0 8px;
+  gap: 10px;
+  max-width: 100%;
+  color: var(--alabaster);
+}
+.lq-track b {
+  font-family: var(--f-classic);
+  font-size: 23px;
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 420px;
+}
+.lq-num {
+  flex: none;
+  min-width: 38px;
+  height: 38px;
+  padding: 0 8px;
+  border-radius: 19px;
+  display: inline-grid;
+  place-items: center;
+  font-size: 18px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--navy-900);
+  background: var(--gold-hi);         /* navy on gold-hi ≥ 9:1 (andalus-sand: navy on #70490F is replaced below) */
+}
+.lq-num-file { font-size: 15px; }
+.lq-track.is-on .lq-num { background: var(--navy-900); color: var(--gold-pale); }
+.lq-track.is-playing b::after {
+  content: '';
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin: 0;
+  border-radius: 50%;
+  background: currentColor;
+  vertical-align: middle;
+}
+html[dir="rtl"] .lq-track.is-playing b::after { margin-right: 10px; }
+html[dir="ltr"] .lq-track.is-playing b::after { margin-left: 10px; }
+html[data-theme="andalus-sand"] .lq-num { color: #FFFDF8; background: #7A4E10; }            /* 7.6:1 */
+html[data-theme="andalus-sand"] .lq-track.is-on .lq-num { color: #7A4E10; background: #FFFDF8; }
+
+/* ── 2 · RAMADAN · Tarawih pill (topbar; inherits .kahf-pill's audited palette) ── */
+.tarawih-pill[hidden] { display: none; }
+.tarawih-pill span { font-variant-numeric: tabular-nums; }
+
+/* ── 2 · RAMADAN · pace line under the Mihrab strip ── */
+.rs-pace {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-width: 0;
+  height: 32px;
+  margin: -4px 0 8px;
+  padding: 0 10px;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, .22);
+  border: 1px solid var(--gold-line);
+}
+.rs-pace[hidden] { display: none; }
+.rs-pace-txt {
+  min-width: 0;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--alabaster);            /* the Mihrab island re-defines this token for every theme */
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+.rs-pace-st {
+  flex: none;
+  min-width: 34px;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 12px;
+  display: inline-grid;
+  place-items: center;
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  unicode-bidi: isolate;
+  color: var(--navy-900);
+  background: var(--gold-hi);
+}
+.rs-pace-st.is-left { color: var(--gold-pale); background: rgba(0, 0, 0, .45); box-shadow: inset 0 0 0 1px var(--gold-line-strong); }
+
+/* one more notch of Mihrab compaction while the pace line is shown */
+.mihrab.is-ramadan.is-ramadan-plus .mihrab-content { padding-top: 40px; }
+.mihrab.is-ramadan.is-ramadan-plus .analog { width: 118px; height: 118px; }
+.mihrab.is-ramadan.is-ramadan-plus .dg-time { font-size: 44px; }
+.mihrab.is-ramadan.is-ramadan-plus .dg-sec { font-size: 26px; }
+.mihrab.is-ramadan.is-ramadan-plus .next-ribbon { margin-top: 6px; margin-bottom: 6px; padding-top: 4px; padding-bottom: 8px; }
+.mihrab.is-ramadan.is-ramadan-plus .nr-count { font-size: 34px; }
+.mihrab.is-ramadan.is-ramadan-plus .ramadan-strip { margin-bottom: 8px; }
+.mihrab.is-ramadan.is-ramadan-plus .prayer-list { gap: 0; }
+
+/* ── 2 · RAMADAN · 30-day pace inside the Khatmah modal ── */
+.kh-ramadan {
+  grid-column: 1 / -1;
+  grid-row: 3;
+  display: grid;
+  gap: 8px;
+  padding: 14px 18px;
+  border-radius: 16px;
+  background: var(--glass-soft);
+  border: 1px solid var(--gold-line-strong);
+}
+.kh-ramadan[hidden] { display: none; }
+.khr-text {
+  margin: 0;
+  font-size: 23px;
+  font-weight: 700;
+  color: var(--gold-hi);              /* ≥ 7:1 on each theme's modal card */
+  font-variant-numeric: tabular-nums;
+}
+.khr-status {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--alabaster);
+  font-variant-numeric: tabular-nums;
+}
+.khr-bar {
+  position: relative;
+  height: 12px;
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--v3-well, rgba(0, 0, 0, .3));
+  box-shadow: inset 0 0 0 1px var(--v3-well-line, rgba(212, 175, 55, .28));
+}
+.khr-fill {
+  --p: 0;
+  position: absolute;
+  top: 0; right: 0; bottom: 0; left: 0;
+  border-radius: inherit;
+  background: var(--gold-grad);
+  transform: scaleX(var(--p, 0));
+  transform-origin: right center;
+}
+html[dir="ltr"] .khr-fill { transform-origin: left center; }
+.khr-target {
+  --t: 0;
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  width: 3px;
+  right: calc(var(--t, 0) * 100% - 1.5px);   /* RTL: the inline start is the right edge */
+  background: var(--alabaster);
+  border-radius: 2px;
+}
+html[dir="ltr"] .khr-target { right: auto; left: calc(var(--t, 0) * 100% - 1.5px); }
+#khr-juz-btn[hidden] { display: none; }
+
+/* ── 3 · QIBLA · compass + bearing (Settings and Masjid Board) ── */
+.qibla-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+.qibla-compass {
+  flex: none;
+  width: 46px;
+  height: 46px;
+  overflow: visible;
+}
+.qibla-compass .qc-ring { fill: rgba(0, 0, 0, .18); stroke: var(--gold-line-strong); stroke-width: 1.6; }
+.qibla-compass .qc-ticks { fill: none; stroke: var(--alabaster); stroke-width: 1.6; stroke-linecap: round; opacity: .7; }
+.qibla-compass .qc-north { fill: var(--alabaster); }
+.qibla-compass .qc-needle { fill: var(--gold-hi); stroke: var(--navy-900); stroke-width: .8; stroke-linejoin: round; }
+.qibla-compass .qc-tail { stroke: var(--alabaster); stroke-width: 2; stroke-linecap: round; opacity: .55; }
+.qibla-compass .qc-hub { fill: var(--navy-900); stroke: var(--gold-hi); stroke-width: 1.4; }
+.qb-text {
+  min-width: 0;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--alabaster);
+  font-variant-numeric: tabular-nums;
+}
+.qb-latin { direction: ltr; unicode-bidi: isolate; color: var(--gold-hi); }
+.qb-sep { opacity: .7; }
+.qibla-setting { display: flex; align-items: center; min-height: 56px; }
+
+/* Masjid Board: under the date, on the board's own per-theme tokens */
+.mj-qibla { margin: 10px 0 0; }
+.mj-qibla[hidden] { display: none; }
+.mj-qibla .qibla-badge { gap: 12px; }
+.mj-qibla .qibla-compass { width: 40px; height: 40px; }
+.mj-qibla .qb-text { font-size: 22px; color: var(--mj-dim, #DCCDAF); }
+.mj-qibla .qb-latin { color: var(--mj-gold, #E5C56B); }
+.mj-qibla .qc-ring { stroke: var(--mj-line, rgba(212, 175, 55, .42)); }
+.mj-qibla .qc-ticks,
+.mj-qibla .qc-north,
+.mj-qibla .qc-tail { stroke: var(--mj-dim, #DCCDAF); fill: var(--mj-dim, #DCCDAF); }
+.mj-qibla .qc-ticks, .mj-qibla .qc-tail { fill: none; }
+.mj-qibla .qc-needle { fill: var(--mj-gold, #E5C56B); stroke: rgba(0, 0, 0, .55); }
+.mj-qibla .qc-hub { fill: rgba(0, 0, 0, .6); stroke: var(--mj-gold, #E5C56B); }
+
+/* andalus-sand is the one light theme: its settings card is limestone, so the needle and hub use deep bronze */
+html[data-theme="andalus-sand"] .modal .qibla-compass .qc-ring { fill: rgba(122, 78, 16, .06); }
+html[data-theme="andalus-sand"] .modal .qibla-compass .qc-needle { fill: #7A4E10; stroke: #FFFDF8; }
+html[data-theme="andalus-sand"] .modal .qibla-compass .qc-hub { fill: #FFFDF8; stroke: #7A4E10; }
+html[data-theme="andalus-sand"] .modal .qb-latin { color: #6B4913; }   /* 7.2:1 on #FFFDF8 */
+
+/* ── 2 · RAMADAN · Iftar dua card (floats over any room; dark island in every theme) ── */
+.iftar-dua {
+  --ifd-bg: linear-gradient(180deg, rgba(16, 42, 64, .98), rgba(7, 18, 34, .98));
+  --ifd-ink: #FFFDF6;                 /* 17:1 on #0A1A2E */
+  --ifd-gold: #F7D46B;                /* 11:1 */
+  --ifd-dim: #E8DDBA;                 /* 12:1 */
+  --ifd-line: #F0D68A;
+  position: fixed;
+  top: 108px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 97;
+  width: 1040px;
+  max-width: calc(100% - 48px);      /* % of #stage: the card is positioned inside the scaled stage */
+  padding: 22px 34px 20px;
+  border-radius: 24px;
+  text-align: center;
+  color: var(--ifd-ink);
+  background: var(--ifd-bg);
+  border: 2px solid var(--ifd-line);
+  box-shadow: 0 32px 80px -20px rgba(0, 0, 0, .9);
+  animation: ifdIn 260ms var(--ease, ease) both;
+}
+.iftar-dua[hidden] { display: none; }
+@keyframes ifdIn {
+  from { opacity: 0; transform: translate(-50%, -10px); }
+  to   { opacity: 1; transform: translate(-50%, 0); }
+}
+html[data-theme="madinah-emerald"] .iftar-dua { --ifd-bg: linear-gradient(180deg, #0F4C39, #062019); --ifd-line: #DFB958; --ifd-gold: #F4D883; }
+html[data-theme="makkah-kiswah"]   .iftar-dua { --ifd-bg: linear-gradient(180deg, #1C1A22, #09090D); --ifd-line: #F7D46B; }
+html[data-theme="damascus-teal"]   .iftar-dua { --ifd-bg: linear-gradient(180deg, #0F4C4F, #071923); --ifd-line: #EFE0B4; --ifd-gold: #EFE0B4; }
+html[data-theme="andalus-sand"]    .iftar-dua { --ifd-bg: linear-gradient(180deg, #4A3826, #2B2017); --ifd-line: #EBCB7A; --ifd-gold: #F6DE9E; --ifd-dim: #F0E4CC; }
+.ifd-head { display: flex; align-items: center; justify-content: center; gap: 12px; margin-bottom: 8px; }
+.ifd-moon {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  box-shadow: inset -7px 3px 0 0 var(--ifd-gold);
+  transform: rotate(-20deg);
+}
+.ifd-kicker { font-size: 22px; font-weight: 700; color: var(--ifd-gold); }
+.ifd-text {
+  margin: 0 0 6px;
+  font-family: var(--f-classic);
+  font-size: 36px;
+  line-height: 1.8;
+  color: var(--ifd-ink);
+}
+.ifd-meaning { margin: 0 0 6px; font-size: 21px; line-height: 1.5; color: var(--ifd-dim); }
+.ifd-meaning[hidden] { display: none; }
+.ifd-foot { display: flex; align-items: center; justify-content: center; gap: 22px; flex-wrap: wrap; }
+.ifd-src { font-size: 19px; font-weight: 600; color: var(--ifd-dim); }
+.ifd-close {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 48px;
+  padding: 0 22px;
+  border-radius: 999px;
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--ifd-ink);
+  background: rgba(0, 0, 0, .35);
+  border: 1.5px solid var(--ifd-line);
+}
+.ifd-close i[data-icon] { font-size: 20px; color: var(--ifd-gold); }
+.ifd-close.is-focused {
+  color: #0C1728;                     /* navy on pale gold ≥ 12:1 */
+  background: var(--ifd-gold);
+  border-color: transparent;
+  box-shadow: 0 0 0 3px #0C1728, 0 0 0 7px var(--ifd-gold);
+}
+.ifd-close.is-focused i[data-icon] { color: #0C1728; }
+
+/* ── 4 · PORTRAIT MOBILE (PWA / phone browser) ────────────────────────── */
+#stage.is-mobile-portrait .lq-title { margin-top: 22px; }
+#stage.is-mobile-portrait .lq-panel { padding: 14px; gap: 12px; }
+#stage.is-mobile-portrait .lq-status { flex-basis: 100%; font-size: 15px; }
+#stage.is-mobile-portrait .lq-actions { gap: 8px; width: 100%; }
+#stage.is-mobile-portrait .lq-actions .chip { height: 44px; padding: 0 14px; font-size: 15px; }
+#stage.is-mobile-portrait .lq-grid { max-height: 52vh; gap: 8px; }
+#stage.is-mobile-portrait .lq-track { height: 44px; padding: 0 12px 0 6px; }
+#stage.is-mobile-portrait .lq-track b { font-size: 17px; max-width: 60vw; }
+#stage.is-mobile-portrait .lq-num { min-width: 30px; height: 30px; font-size: 14px; }
+#stage.is-mobile-portrait .rs-pace { height: 26px; margin: -2px 0 6px; }
+#stage.is-mobile-portrait .rs-pace-txt { font-size: 12px; }
+#stage.is-mobile-portrait .rs-pace-st { font-size: 12px; height: 20px; min-width: 26px; }
+#stage.is-mobile-portrait .tb-pills .tarawih-pill { height: 36px; padding: 0 10px; font-size: 13px; }
+#stage.is-mobile-portrait .tb-pills .tarawih-pill i[data-icon] { font-size: 16px; }
+#stage.is-mobile-portrait .iftar-dua { top: 12px; width: calc(100vw - 24px); padding: 14px 16px; border-radius: 18px; }
+#stage.is-mobile-portrait .ifd-text { font-size: 22px; line-height: 1.7; }
+#stage.is-mobile-portrait .ifd-kicker { font-size: 16px; }
+#stage.is-mobile-portrait .ifd-meaning, #stage.is-mobile-portrait .ifd-src { font-size: 14px; }
+#stage.is-mobile-portrait .ifd-close { height: 40px; font-size: 15px; }
+html.is-mobile-portrait .qb-text { font-size: 15px; }
+html.is-mobile-portrait .qibla-compass { width: 34px; height: 34px; }
+html.is-mobile-portrait .mj-qibla .qb-text { font-size: 14px; }
+html.is-mobile-portrait .kh-ramadan { padding: 10px 12px; }
+html.is-mobile-portrait .khr-text { font-size: 15px; }
+html.is-mobile-portrait .khr-status { font-size: 13px; }
+/* Large print (elders) */
+html[data-fs="large"] .lq-status { font-size: 25px; }
+html[data-fs="large"] .rs-pace-txt { font-size: 18px; }
+html[data-fs="large"] .khr-text { font-size: 26px; }
+html[data-fs="large"] .khr-status { font-size: 22px; }
+
+/* ── 5 · REDUCED MOTION & SIMPLE MODE (elders) ────────────────────────────
+   Both switch off card fades, the countdown bar's shimmer/pulse, room and
+   modal transitions, the live/eq pulses and the Masjid board drift. State
+   still changes instantly; only the movement is removed. Simple Mode is set
+   by app.js on <body class="simple-mode"> (and #stage[data-ui="simple"]).
+   ──────────────────────────────────────────────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  /* Animations jump to their end state (so entrance "both" fills still end visible); transitions are removed
+     outright — a 1ms transition would give every element an implicit "transition: all" and lag colours a frame. */
+  *, *::before, *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    animation-delay: 0s !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+  .room, .room.is-active, .modal-card, .modal.is-open .modal-card, .nd.is-open, #reading-modal.is-open,
+  .prayer-banner, .iftar-dua, .post-adhan-dua, .mj-hero, .book.turn-next .page, .book.turn-prev .page,
+  .tafsir, .pwa-ios-sheet { animation: none !important; }
+  .nr-progress span, #next-progress, .kh-fill, .khr-fill, .offline-fill, .clock-arc { transition: none !important; }
+  .rc-live::before, .pb-dot, .is-playing .eq i, .offline-box.is-busy .offline-fill, .yt-grid.is-loading,
+  .lq-track.is-playing b::after, .pc-timer span, .rm-timer span { animation: none !important; }
+  .is-focused, [data-focusable].is-focused { transform: none !important; }
+  .iftar-dua { transform: translateX(-50%) !important; }
+}
+
+body.simple-mode *, body.simple-mode *::before, body.simple-mode *::after,
+#stage[data-ui="simple"] *, #stage[data-ui="simple"] *::before, #stage[data-ui="simple"] *::after {
+  animation-duration: 1ms !important;
+  animation-iteration-count: 1 !important;
+  animation-delay: 0s !important;
+  transition: none !important;
+}
+/* spelled out selector by selector: the LG webOS engine (Chromium 68) has no selector-list pseudo-classes */
+body.simple-mode .room, body.simple-mode .modal-card, body.simple-mode .nd, body.simple-mode #reading-modal,
+body.simple-mode .prayer-banner, body.simple-mode .iftar-dua, body.simple-mode .post-adhan-dua, body.simple-mode .mj-hero,
+body.simple-mode .tafsir, body.simple-mode .book .page, body.simple-mode .pc-timer span, body.simple-mode .rm-timer span,
+body.simple-mode .rc-live::before, body.simple-mode .pb-dot, body.simple-mode .eq i, body.simple-mode .yt-grid.is-loading,
+body.simple-mode .offline-fill, body.simple-mode .lq-track.is-playing b::after,
+#stage[data-ui="simple"] .room, #stage[data-ui="simple"] .modal-card, #stage[data-ui="simple"] .nd,
+#stage[data-ui="simple"] .prayer-banner, #stage[data-ui="simple"] .iftar-dua, #stage[data-ui="simple"] .post-adhan-dua,
+#stage[data-ui="simple"] .mj-hero, #stage[data-ui="simple"] .tafsir, #stage[data-ui="simple"] .rc-live::before,
+#stage[data-ui="simple"] .pb-dot, #stage[data-ui="simple"] .eq i {
+  animation: none !important;
+}
+body.simple-mode .nr-progress span, body.simple-mode #next-progress, body.simple-mode .kh-fill, body.simple-mode .khr-fill,
+body.simple-mode .clock-arc, body.simple-mode .offline-fill,
+#stage[data-ui="simple"] .nr-progress span, #stage[data-ui="simple"] #next-progress, #stage[data-ui="simple"] .kh-fill,
+#stage[data-ui="simple"] .clock-arc {
+  transition: none !important;
+}
+/* Focus still shows (halo / colour) without the scale "jump" */
+body.simple-mode .is-focused, #stage[data-ui="simple"] .is-focused { transform: none !important; }
+body.simple-mode .iftar-dua, #stage[data-ui="simple"] .iftar-dua { transform: translateX(-50%) !important; }
+
+/* Portrait phones: the Iftar card is a full-width sheet (no centring transform) */
+#stage.is-mobile-portrait .iftar-dua { left: 12px; transform: none; animation: none; }
+@media (prefers-reduced-motion: reduce) { #stage.is-mobile-portrait .iftar-dua { transform: none !important; } }
+body.simple-mode #stage.is-mobile-portrait .iftar-dua, #stage[data-ui="simple"].is-mobile-portrait .iftar-dua { transform: none !important; }
+
+/* ── 6 · Ramadan strip countdown: one separator, hidden when there is no countdown ── */
+.rs-count:empty { display: none; }
+/* RTL: a dash, not " · ", next to Arabic-Indic digits (the dot reads as the digit zero ٠) */
+html[dir="rtl"] .rs-count::before { content: ' — '; }

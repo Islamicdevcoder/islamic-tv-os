@@ -11,7 +11,12 @@ const child = require('child_process');
 const execFile = require('util').promisify(child.execFile);
 
 const REPO = 'Islamicdevcoder/islamic-tv-os';
-const ALLOWED_HOSTS = new Set(['api.github.com', 'github.com', 'objects.githubusercontent.com', 'release-assets.githubusercontent.com']);
+const RELEASES = 'https://github.com/' + REPO + '/releases/';
+const CDN = new Set(['objects.githubusercontent.com', 'release-assets.githubusercontent.com']);
+const MANIFEST = 'update-manifest.json';
+// CI embeds the SPKI PEM in signed distributions. A local pin also works on older installations.
+const EMBEDDED_PUBLIC_KEY = '';
+const PUBLIC_KEY = process.env.ISLAMIC_TV_OTA_PUBLIC_KEY || EMBEDDED_PUBLIC_KEY;
 const LATEST = 'https://api.github.com/repos/' + REPO + '/releases/latest';
 const ZIP = 'islamic-tv.zip';
 const APK = 'Islamic-TV-Remote.apk';
@@ -28,8 +33,10 @@ function getStatus() {
 }
 
 function versionParts(value) {
-  const match = /^v?(\d+(?:\.\d+){0,2})(?:-([\w.-]+))?(?:\+[\w.-]+)?$/i.exec(String(value).trim());
-  if (!match) throw new Error('Invalid version');
+  const match = typeof value === 'string' &&
+    /^v?((?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*))(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/.exec(value);
+  if (!match || (match[2] && match[2].split('.').some(id => /^0\d+$/.test(id))))
+    throw new Error('Invalid version');
   const numbers = match[1].split('.').map(Number);
   if (!numbers.every(Number.isSafeInteger)) throw new Error('Invalid version number');
   return { numbers, pre: match[2] && match[2].split('.') };
@@ -56,8 +63,11 @@ function compareSemver(a, b) {
 
 function trustedUrl(value, base) {
   const url = new URL(value, base);
-  if (url.protocol !== 'https:' || !ALLOWED_HOSTS.has(url.hostname) ||
-      url.port || url.username || url.password) throw new Error('Blocked untrusted OTA URL');
+  const cdnRedirect = base && base.href !== LATEST && CDN.has(url.hostname) &&
+    url.pathname.startsWith('/github-production-release-asset');
+  if (url.protocol !== 'https:' || url.port || url.username || url.password || url.hash ||
+      (base ? !cdnRedirect : url.href !== LATEST && !url.href.startsWith(RELEASES + 'download/')))
+    throw new Error('Blocked untrusted OTA URL');
   return url;
 }
 
@@ -130,12 +140,18 @@ async function latestRelease() {
   function asset(name) {
     const entries = list.filter(item => item.name === name);
     if (entries.length > 1) throw new Error('Duplicate release asset ' + name);
-    return entries.length ? trustedUrl(entries[0].browser_download_url).href : null;
+    if (!entries.length) return null;
+    const expected = RELEASES + 'download/' + tag + '/' + name;
+    if (entries[0].browser_download_url !== expected) throw new Error('Unexpected release URL for ' + name);
+    return expected;
   }
-  const assets = { tvZip: asset(ZIP), apk: asset(APK), checksums: asset(SUMS) };
+  const assets = { tvZip: asset(ZIP), apk: asset(APK), checksums: asset(SUMS),
+    manifest: asset(MANIFEST), signature: asset(MANIFEST + '.sig') };
+  const releaseUrl = RELEASES + 'tag/' + tag;
+  if (release.html_url && release.html_url !== releaseUrl) throw new Error('Unexpected release page');
   return {
     latestVersion: tag.replace(/^v/i, ''), tag,
-    releaseUrl: trustedUrl(release.html_url || 'https://github.com/' + REPO + '/releases/tag/' + tag).href,
+    releaseUrl,
     publishedAt: release.published_at || null, notes: String(release.body || '').slice(0, 500),
     hasTvZip: !!assets.tvZip, hasApk: !!assets.apk, hasChecksums: !!assets.checksums, assets
   };
@@ -170,11 +186,32 @@ async function checkForUpdate(currentVersion, options = {}) {
   }
 }
 
-async function verifiedAsset(url, name, sums, limit) {
+async function signedFiles(release) {
+  if (!PUBLIC_KEY) return null; // Legacy installations retain the original SHA256SUMS validation.
+  const assets = release.assets;
+  if (!assets.manifest || !assets.signature) throw new Error('Signed update manifest required');
+  const data = await download(assets.manifest, 128 * 1024, 10000);
+  const signature = await download(assets.signature, 64, 10000);
+  const key = crypto.createPublicKey(PUBLIC_KEY.replace(/\\n/g, '\n'));
+  if (key.asymmetricKeyType !== 'ed25519' || signature.length !== 64 ||
+      !crypto.verify(null, data, key, signature)) throw new Error('Invalid update manifest signature');
+  const manifest = JSON.parse(data.toString('utf8'));
+  if (manifest.tag !== release.tag || manifest.version !== release.latestVersion ||
+      !manifest.files || !!manifest.files[APK] !== release.hasApk)
+    throw new Error('Signed manifest does not match release');
+  return manifest.files;
+}
+
+async function verifiedAsset(url, name, sums, limit, signed) {
   const entries = sums.split(/\r?\n/).map(line => /^([a-f\d]{64})[ \t]+\*?(?:\.\/)?(.+)$/i.exec(line))
     .filter(match => match && match[2] === name);
   if (entries.length !== 1) throw new Error('Missing or ambiguous SHA256 for ' + name);
+  const entry = signed && signed[name];
+  if (signed && (!entry || entry.url !== url || entry.sha256 !== entries[0][1].toLowerCase() ||
+      !Number.isSafeInteger(entry.size) || entry.size <= 0 || entry.size > limit))
+    throw new Error('Invalid signed asset ' + name);
   const data = await download(url, limit, 120000);
+  if (entry && entry.size !== data.length) throw new Error('Signed size mismatch for ' + name);
   if (!data.length || crypto.createHash('sha256').update(data).digest('hex') !== entries[0][1].toLowerCase())
     throw new Error('SHA256 mismatch for ' + name);
   return data;
@@ -331,7 +368,7 @@ const sharedScripts = ['data.js', 'adhan.js', 'prayer.js'];
 const serverFiles = ['companion.js', 'customize.html', 'smarthome.js', 'ota.js'];
 const mobile = 'mobile-assets';
 
-async function prepare(stage, bundle, apk) {
+async function prepare(stage, bundle, apk, version) {
   const incoming = path.join(stage, 'new');
   fs.mkdirSync(incoming);
   const launcher = [];
@@ -358,6 +395,9 @@ async function prepare(stage, bundle, apk) {
     if (!names.includes(name) || !fs.statSync(path.join(incoming, name)).size)
       throw new Error('Missing or empty ' + name);
   }
+  const source = fs.readFileSync(path.join(incoming, 'companion.js'), 'utf8');
+  const declared = /^const COMPANION_VERSION = ['"]([^'"]+)['"];/m.exec(source);
+  if (!declared || declared[1] !== version) throw new Error('Companion version does not match release');
   if (!launcher.includes('index.html') || !fs.statSync(appFile('index.html')).size)
     throw new Error('Missing launcher index.html');
   if (launcher.includes('appinfo.json')) {
@@ -394,21 +434,46 @@ function copyTree(src, dst) {
   for (const name of fs.readdirSync(src)) copyTree(path.join(src, name), path.join(dst, name));
 }
 
+// Hash regular files and sorted directory entries. Never follow links during recovery.
+function treeDigest(file) {
+  let stat;
+  try { stat = fs.lstatSync(file); } catch (err) {
+    if (err.code === 'ENOENT') return null;
+    throw err;
+  }
+  const hash = crypto.createHash('sha256');
+  if (stat.isFile()) hash.update('file:').update(fs.readFileSync(file));
+  else if (stat.isDirectory()) {
+    hash.update('dir:');
+    for (const child of fs.readdirSync(file).sort())
+      hash.update(JSON.stringify([child, treeDigest(path.join(file, child))]));
+  } else throw new Error('Unexpected file type in OTA tree');
+  return hash.digest('hex');
+}
+
 function backupFiles(base, stage, names) {
+  const expected = {};
   const saved = path.join(stage, 'backup');
   const backup = path.join(base, '.ota-backup');
   fs.mkdirSync(saved, { mode: 0o700 });
   for (const name of names) {
     const live = path.join(base, name);
-    if (!fs.existsSync(live)) continue;
+    expected[name] = treeDigest(live);
+    if (expected[name] === null) continue;
     const stat = fs.lstatSync(live);
     if (name === mobile ? !stat.isDirectory() : !stat.isFile()) throw new Error('Unexpected live ' + name);
-    copyTree(live, path.join(saved, name));
+    const copy = path.join(saved, name);
+    copyTree(live, copy);
+    if (treeDigest(copy) !== expected[name]) throw new Error('Backup validation failed for ' + name);
   }
   const previous = path.join(stage, 'previous');
-  if (fs.existsSync(backup)) fs.renameSync(backup, previous);
+  if (fs.existsSync(backup)) {
+    if (!fs.lstatSync(backup).isDirectory()) throw new Error('Invalid OTA backup directory');
+    fs.renameSync(backup, previous);
+  }
   try {
     fs.renameSync(saved, backup);
+    return expected;
   } catch (err) {
     if (fs.existsSync(previous)) fs.renameSync(previous, backup);
     throw err;
@@ -416,27 +481,39 @@ function backupFiles(base, stage, names) {
 }
 
 // Files are replaced by same-filesystem rename. Non-empty directories need two renames.
-function swapFiles(base, stage, names, changed) {
+function swapFiles(base, stage, names, changed, expected) {
   for (const name of names) {
     const live = path.join(base, name);
+    const staged = path.join(stage, 'new', name);
+    const digest = treeDigest(staged);
+    if (!digest || treeDigest(live) !== expected[name]) throw new Error('Unexpected change to ' + name);
     if (name === mobile && fs.existsSync(live)) {
       fs.renameSync(live, path.join(stage, 'old-mobile'));
       changed.push(name);
-      fs.renameSync(path.join(stage, 'new', name), live);
+      fs.renameSync(staged, live);
     } else {
-      fs.renameSync(path.join(stage, 'new', name), live);
+      fs.renameSync(staged, live);
       changed.push(name);
     }
+    if (treeDigest(live) !== digest) throw new Error('Install validation failed for ' + name);
   }
 }
 
-function rollback(base, changed) {
+function rollback(base, changed, expected) {
+  if (!changed.length) return;
+  const backup = path.join(base, '.ota-backup');
+  if (!fs.lstatSync(backup).isDirectory()) throw new Error('Unsafe rollback directory');
   const errors = [];
   for (const name of changed.slice().reverse()) {
     const saved = path.join(base, '.ota-backup', name), live = path.join(base, name);
     try {
-      if (fs.existsSync(live) && (name === mobile || !fs.existsSync(saved))) removeTree(live);
-      if (fs.existsSync(saved)) fs.renameSync(saved, live);
+      if (treeDigest(saved) !== expected[name]) throw new Error('Damaged backup');
+      if (expected[name] === null) removeTree(live);
+      else {
+        if (name === mobile && fs.existsSync(live)) fs.renameSync(live, path.join(backup, 'failed-mobile'));
+        fs.renameSync(saved, live);
+      }
+      if (treeDigest(live) !== expected[name]) throw new Error('Restore validation failed');
     } catch (_) { errors.push(name); }
   }
   if (errors.length) throw new Error('Rollback failed for ' + errors.join(', '));
@@ -468,7 +545,7 @@ function restartWorker() {
 }
 
 if (require.main === module && process.argv[2] === '--ota-restart' && process.send) {
-  process.once('message', ({ base, hook, changed }) => {
+  process.once('message', ({ base, hook, changed, expected }) => {
     process.disconnect();
     setTimeout(async () => {
       const restart = () => execFile(hook, ['restart'], { timeout: 60000, windowsHide: true });
@@ -476,7 +553,7 @@ if (require.main === module && process.argv[2] === '--ota-restart' && process.se
         await restart();
       } catch (_) {
         try {
-          rollback(base, changed);
+          rollback(base, changed, expected);
           await restart();
         } catch (_) {
           process.exitCode = 2;
@@ -495,7 +572,7 @@ async function performTvOtaUpdate(opts = {}) {
   status.lastError = null;
   const base = opts.baseDir || __dirname;
   const hook = opts.hookPath || '/var/lib/webosbrew/init.d/95-islamic-tv-companion';
-  let stage, worker, backedUp = false;
+  let stage, worker, expected;
   const changed = [];
   function progress(stageName, pct) {
     status.stage = stageName;
@@ -510,26 +587,26 @@ async function performTvOtaUpdate(opts = {}) {
     if (!release.updateAvailable) throw new Error('No newer TV release available');
     if (!release.hasChecksums || !release.hasTvZip) throw new Error('Missing ' + ZIP + ' or ' + SUMS);
     progress('checksums', 10);
+    const signed = await signedFiles(release);
     const sums = (await download(release.assets.checksums, 128 * 1024, 10000)).toString('utf8');
     progress('download', 20);
-    const bundle = await verifiedAsset(release.assets.tvZip, ZIP, sums, 25 * MB);
+    const bundle = await verifiedAsset(release.assets.tvZip, ZIP, sums, 25 * MB, signed);
     progress('verify', 45);
-    const apk = release.hasApk ? await verifiedAsset(release.assets.apk, APK, sums, 10 * MB) : null;
+    const apk = release.hasApk ? await verifiedAsset(release.assets.apk, APK, sums, 10 * MB, signed) : null;
     progress('staging', 55);
     if (!path.isAbsolute(base) || !path.isAbsolute(hook)) throw new Error('Absolute OTA paths required');
     fs.accessSync(hook, fs.constants.X_OK);
     stage = fs.mkdtempSync(path.join(base, '.ota-stage-'));
-    const prepared = await prepare(stage, bundle, apk);
+    const prepared = await prepare(stage, bundle, apk, release.latestVersion);
     progress('backup', 70);
     worker = await restartWorker();
-    backupFiles(base, stage, prepared.names);
-    backedUp = true;
+    expected = backupFiles(base, stage, prepared.names);
     progress('installing', 80);
-    swapFiles(base, stage, prepared.names, changed);
+    swapFiles(base, stage, prepared.names, changed, expected);
     progress('uploading', 90);
     await uploadLauncher(opts.glasshouseUrl || 'http://127.0.0.1:8080', prepared.zip);
     await new Promise((resolve, reject) => {
-      worker.send({ base, hook, changed }, err => err ? reject(err) : resolve());
+      worker.send({ base, hook, changed, expected }, err => err ? reject(err) : resolve());
     });
     restartPending = true;
     worker.once('exit', code => {
@@ -547,8 +624,8 @@ async function performTvOtaUpdate(opts = {}) {
   } catch (err) {
     if (worker && worker.connected) worker.disconnect();
     try {
-      rollback(base, changed);
-      if (backedUp) {
+      rollback(base, changed, expected);
+      if (expected) {
         const backup = path.join(base, '.ota-backup');
         const previous = path.join(stage, 'previous');
         fs.renameSync(backup, path.join(stage, 'unused-backup'));
@@ -571,4 +648,4 @@ async function performTvOtaUpdate(opts = {}) {
   }
 }
 
-module.exports = { compareSemver, checkForUpdate, performTvOtaUpdate, getStatus };
+module.exports = { compareSemver, checkForUpdate, performTvOtaUpdate, getStatus, readZip };

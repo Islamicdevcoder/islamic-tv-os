@@ -88,7 +88,7 @@ def manifests(tag):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--tag", default="v5.2.0", help="Published stable tag, e.g. v5.2.0")
+    parser.add_argument("--tag", default="v5.3.0", help="Published stable tag, e.g. v5.3.0")
     parser.add_argument("--dry-run", action="store_true", help="Hash assets and print YAML without writing files")
     parser.add_argument("--output", type=Path, default=DEFAULT_OUT, help="Directory containing manifests/")
     args = parser.parse_args()

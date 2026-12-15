@@ -4,11 +4,9 @@
 import os
 from pathlib import Path
 import re
-import secrets
 import shutil
 import subprocess
 import sys
-import tempfile
 import zipfile
 
 from PIL import Image, ImageDraw, ImageFont
@@ -24,8 +22,21 @@ DIST = ROOT / "dist"
 APK = DIST / "Islamic-TV-AndroidTV.apk"
 EXCLUDE = {"sw.js", "manifest.webmanifest", "appinfo.json", ".nojekyll", "README-STANDALONE.md",
            "ota-check.js"}
-VERSION = "5.2.0"
+VERSION = "5.3.0"
 PACKAGE = "com.islamic.tv.sanctuary"
+
+
+def version_code(version):
+    if not re.fullmatch(r"(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]?)){2}", version):
+        raise ValueError("Expected major.minor.patch with minor and patch below 100")
+    major, minor, patch = map(int, version.split("."))
+    code = major * 10000 + minor * 100 + patch
+    if not 1 <= code <= 2100000000:
+        raise ValueError("versionCode outside Android's supported range")
+    return code
+
+
+VERSION_CODE = version_code(VERSION)
 
 
 def run(*args, env=None):
@@ -38,7 +49,8 @@ def run(*args, env=None):
 
 def artwork():
     icon = Image.open(ROOT / "server/mobile-assets/app-icon-512.png").convert("RGBA")
-    res = APP / "res"
+    res = BUILD / "res"
+    shutil.copytree(APP / "res", res, dirs_exist_ok=True)
     for density, size in zip(("mdpi", "hdpi", "xhdpi", "xxhdpi", "xxxhdpi"), (48, 72, 96, 144, 192)):
         folder = res / f"mipmap-{density}"
         folder.mkdir(exist_ok=True)
@@ -101,30 +113,6 @@ def stage_assets():
     bridge.write_text(js.replace(base, "const base = '';"), encoding="utf-8")
 
 
-def sign(signer, aligned, signed):
-    # Keep secrets off the command line, out of subprocess logs and out of the APK.
-    def sign_with(keystore, password):
-        run(signer, "sign", "--ks", keystore, "--ks-key-alias", "islamictv",
-            "--ks-pass", "env:TV_BUILD_PASSWORD", "--key-pass", "env:TV_BUILD_PASSWORD",
-            "--v4-signing-enabled", "false", "--out", signed, aligned,
-            env=dict(os.environ, TV_BUILD_PASSWORD=password))
-
-    if remote.KEYSTORE.is_file():
-        print("Using the Remote release keystore.")
-        sign_with(remote.KEYSTORE, remote.load_ks_pass())
-        return
-
-    print("WARNING: No release keystore. This is a temporary debug signature.")
-    with tempfile.TemporaryDirectory(dir=BUILD) as temp:
-        keystore = Path(temp) / "temporary.keystore"
-        password = secrets.token_urlsafe(32)
-        run("keytool", "-genkeypair", "-keystore", keystore, "-alias", "islamictv",
-            "-keyalg", "RSA", "-keysize", "2048", "-validity", "365",
-            "-storepass:env", "TV_BUILD_PASSWORD", "-keypass:env", "TV_BUILD_PASSWORD",
-            "-dname", "CN=Android Debug", env=dict(os.environ, TV_BUILD_PASSWORD=password))
-        sign_with(keystore, password)
-
-
 def verify(apk, aapt2, signer, align):
     signatures = run(signer, "verify", "--verbose", apk)
     print(signatures.strip())
@@ -136,7 +124,7 @@ def verify(apk, aapt2, signer, align):
     run(align, "-c", "4", apk)
     badging = run(aapt2, "dump", "badging", apk)
     print(badging.strip())
-    required = [f"name='{PACKAGE}'", "versionCode='1'", f"versionName='{VERSION}'",
+    required = [f"name='{PACKAGE}'", f"versionCode='{VERSION_CODE}'", f"versionName='{VERSION}'",
                 "targetSdkVersion:'34'", f"launchable-activity: name='{PACKAGE}.MainActivity'",
                 f"leanback-launchable-activity: name='{PACKAGE}.MainActivity'",
                 "uses-feature-not-required: name='android.software.leanback'",
@@ -174,6 +162,7 @@ def verify(apk, aapt2, signer, align):
 
 
 def main():
+    signing = remote.signing_options()
     sdk = remote.detect_sdk()
     bt = remote.latest_subdir(sdk / "build-tools")
     platform = sdk / "platforms/android-35"
@@ -182,7 +171,7 @@ def main():
     jar = platform / "android.jar"
     aapt2, d8, align, signer = (remote.pick_tool(bt, name) for name in ("aapt2", "d8", "zipalign", "apksigner"))
     print(f"Building TV APK with {bt.name} and {platform.name}")
-    for name in ("assets", "gen", "classes", "dex"):
+    for name in ("assets", "gen", "classes", "dex", "res"):
         folder = BUILD / name
         if folder.exists():
             shutil.rmtree(folder)
@@ -193,8 +182,9 @@ def main():
     unsigned = BUILD / "unsigned.apk"
     aligned = BUILD / "aligned.apk"
     signed = BUILD / APK.name
-    run(aapt2, "compile", "--dir", APP / "res", "-o", resources)
+    run(aapt2, "compile", "--dir", BUILD / "res", "-o", resources)
     run(aapt2, "link", "-I", jar, "--manifest", APP / "AndroidManifest.xml",
+        "--replace-version", "--version-code", VERSION_CODE, "--version-name", VERSION,
         "-A", BUILD / "assets", "--java", BUILD / "gen", "-o", unsigned, resources)
     sources = [p for folder in (APP / "src", BUILD / "gen") for p in folder.rglob("*.java")]
     run("javac", "--release", "11", "-encoding", "UTF-8", "-classpath", jar,
@@ -204,7 +194,7 @@ def main():
     with zipfile.ZipFile(unsigned, "a", zipfile.ZIP_DEFLATED) as z:
         z.write(BUILD / "dex/classes.dex", "classes.dex")
     run(align, "-f", "-p", "4", unsigned, aligned)
-    sign(signer, aligned, signed)
+    remote.sign_apk(signer, aligned, signed, signing)
     verify(signed, aapt2, signer, align)
     signed.replace(APK)
     print(f"Built dist/{APK.name} ({APK.stat().st_size:,} bytes)")

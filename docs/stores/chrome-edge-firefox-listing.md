@@ -1,9 +1,22 @@
 # Islamic TV OS · New Tab store copy
 
+**Live** · [Chrome Web Store](https://chromewebstore.google.com/detail/fckijnloohonggkipfeedfcclibfapma) · [Microsoft Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/meellfgjfakonbkdioggenanbgbdkonc)
+
+**Submitted** · [Firefox AMO](https://addons.mozilla.org/en-US/firefox/addon/islamic-tv-os/)
+
+## Arabic localization for v5.3.0
+
+- **Chrome Web Store** — Localize the package name and description with `__MSG_…__` keys, `default_locale: "en"` and matching `_locales/en/messages.json` and `_locales/ar/messages.json` files. Upload the localized ZIP, select Arabic in the listing editor and add the Arabic details and screenshots.
+- **Edge Add-ons** — Upload the localized Chromium ZIP. In Partner Center, complete the Arabic store listing under the listing languages, including description, keywords and screenshots.
+- **Firefox AMO** — In Developer Hub, edit the listing, select Arabic in the locale picker and translate the name, summary and description. Save the translation and check the Arabic listing preview.
+
+Use the recommended names below wherever the store permits. If a name comes from the manifest, coordinate the package change before submission. Check right-to-left layout and search terms in each store. The app’s language switch controls only the app interface.
+
 ## English
 
-**Name**  
-Islamic TV OS
+**Recommended name**
+
+Islamic TV OS — Prayer Times & Quran New Tab
 
 **Short description** (114/132)  
 Open a new tab to see local prayer times, read a daily reminder or turn the pages of the Quran. No account needed.
@@ -35,8 +48,9 @@ The developer collects no user data and uses no analytics, telemetry, accounts o
 
 ## العربية
 
-**الاسم**  
-Islamic TV OS
+**الاسم المقترح**
+
+الواجهة الإسلامية — مواقيت الصلاة والمصحف
 
 **الوصف المختصر** (108/132)  
 افتح علامة تبويب جديدة لتعرف مواقيت الصلاة في مدينتك، وتقرأ تذكرة يومية أو تتصفح المصحف دون الحاجة إلى حساب.

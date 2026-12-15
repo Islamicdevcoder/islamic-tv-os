@@ -1,10 +1,10 @@
-name: Build desktop and web packages
+name: Build and release Islamic TV OS
 
 "on":
   workflow_dispatch:
     inputs:
       release_tag:
-        description: Existing release tag to receive the packages (optional)
+        description: Existing tag to build and publish (leave empty for a build only)
         type: string
         required: false
         default: ""
@@ -14,23 +14,75 @@ name: Build desktop and web packages
 permissions:
   contents: read
 
+concurrency:
+  group: release-${{ inputs.release_tag || github.ref_name }}
+  cancel-in-progress: false
+
+env:
+  RELEASE_TAG: ${{ inputs.release_tag || (github.event_name == 'push' && github.ref_name) || '' }}
+
 jobs:
   package-web-targets:
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.release_tag && format('refs/tags/{0}', inputs.release_tag) || github.ref }}
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Build extensions and live wallpaper
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check release version before packaging
+        id: version
+        run: |
+          python - <<'PY'
+          import json, os, pathlib, re, sys, tomllib
+          sys.path.insert(0, 'tools')
+          from build_standalone import VERSION
+          tag = os.environ['RELEASE_TAG']
+          if not re.fullmatch(r'(0|[1-9]\d*)(\.(0|[1-9]\d*)){2}', VERSION) or (tag and tag != 'v' + VERSION):
+              raise SystemExit("Release tag must match the stable standalone version")
+          tauri = pathlib.Path("desktop-app/src-tauri")
+          assert json.loads((tauri / 'tauri.conf.json').read_text())['version'] == VERSION
+          assert tomllib.loads((tauri / 'Cargo.toml').read_text())['package']['version'] == VERSION
+          assert f"const COMPANION_VERSION = '{VERSION}';" in pathlib.Path('server/companion.js').read_text()
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as out:
+              print(f'version={VERSION}', file=out)
+          PY
+      - name: Build extensions, wallpaper and webOS IPK
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
         run: |
           python -m pip install pillow
-          python tools/build_standalone.py
           python tools/build_extension.py
           python tools/build_wallpaper.py
           for archive in dist/islamic-tv-{extension-chrome,extension-firefox,wallpaper}.zip; do
             python -m zipfile -t "$archive"
           done
+          npx --yes --package=@webos-tools/cli@3.2.6 ares-package dist/standalone -o dist --no-minify
+          python - <<'PY'
+          import json, hashlib, os, pathlib
+          dist = pathlib.Path('dist')
+          version = os.environ['VERSION']
+          app = json.loads((dist / 'standalone/appinfo.json').read_text())
+          ipk = dist / f"{app['id']}_{version}_all.ipk"
+          if not ipk.stat().st_size:
+              raise SystemExit("Empty webOS package")
+          repo = os.environ['GITHUB_REPOSITORY']
+          manifest = {
+              "id": app["id"], "version": version, "type": "web", "title": "Islamic TV OS",
+              "appDescription": "Prayer times, Quran reading and daily reminders for webOS.",
+              "iconUri": f"https://raw.githubusercontent.com/{repo}/v{version}/server/mobile-assets/app-icon-512.png",
+              "sourceUrl": f"https://github.com/{repo}", "rootRequired": False,
+              "ipkUrl": ipk.name, "ipkHash": {"sha256": hashlib.sha256(ipk.read_bytes()).hexdigest()},
+          }
+          (dist / (app['id'] + '.manifest.json')).write_text(json.dumps(manifest, indent=2) + '\n')
+          PY
       - uses: actions/upload-artifact@v4
         with:
           name: web-packages
@@ -38,6 +90,74 @@ jobs:
             dist/islamic-tv-extension-chrome.zip
             dist/islamic-tv-extension-firefox.zip
             dist/islamic-tv-wallpaper.zip
+            dist/com.islamic.tv.sanctuary_*_all.ipk
+            dist/com.islamic.tv.sanctuary.manifest.json
+          if-no-files-found: error
+          compression-level: 0
+
+  build-android:
+    runs-on: ubuntu-latest
+    outputs:
+      signed: ${{ steps.keys.outputs.signed }}
+    steps:
+      - name: Select production signing or existing release APKs
+        id: keys
+        env:
+          HAS_STORE: ${{ secrets.ANDROID_KEYSTORE_B64 != '' }}
+          HAS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS != '' }}
+          HAS_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS != '' }}
+          HAS_KEY_PASS: ${{ secrets.ANDROID_KEY_PASS != '' }}
+        run: |
+          case "$HAS_STORE:$HAS_PASS:$HAS_ALIAS:$HAS_KEY_PASS" in
+            true:true:true:true) echo signed=true >> "$GITHUB_OUTPUT" ;;
+            false:false:false:false)
+              echo signed=false >> "$GITHUB_OUTPUT"
+              echo "No Android credentials. Publishing will require both APKs on the selected release." ;;
+            *) echo "::error::Incomplete Android signing configuration"; exit 1 ;;
+          esac
+      - uses: actions/checkout@v4
+        if: steps.keys.outputs.signed == 'true'
+        with:
+          ref: ${{ inputs.release_tag && format('refs/tags/{0}', inputs.release_tag) || github.ref }}
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        if: steps.keys.outputs.signed == 'true'
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: actions/setup-python@v5
+        if: steps.keys.outputs.signed == 'true'
+        with:
+          python-version: "3.12"
+      - name: Prepare Android SDK and standalone assets
+        if: steps.keys.outputs.signed == 'true'
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
+          python -m pip install pillow
+          python tools/build_standalone.py
+      - name: Sign and verify both APKs
+        if: steps.keys.outputs.signed == 'true'
+        env:
+          ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          ANDROID_KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASS: ${{ secrets.ANDROID_KEY_PASS }}
+        run: |
+          umask 077
+          export ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/release.keystore"
+          trap 'rm -f "$ANDROID_KEYSTORE_PATH"' EXIT
+          printf '%s' "$ANDROID_KEYSTORE_B64" | base64 --decode > "$ANDROID_KEYSTORE_PATH"
+          unset ANDROID_KEYSTORE_B64
+          python tools/build_android_apk.py
+          python tools/build_android_tv.py
+          test -s dist/Islamic-TV-Remote.apk && test -s dist/Islamic-TV-AndroidTV.apk
+      - uses: actions/upload-artifact@v4
+        if: steps.keys.outputs.signed == 'true'
+        with:
+          name: android-packages
+          path: |
+            dist/Islamic-TV-Remote.apk
+            dist/Islamic-TV-AndroidTV.apk
           if-no-files-found: error
           compression-level: 0
 
@@ -58,6 +178,9 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.release_tag && format('refs/tags/{0}', inputs.release_tag) || github.ref }}
+          persist-credentials: false
       - name: Install Linux build dependencies
         if: runner.os == 'Linux'
         run: |
@@ -75,7 +198,7 @@ jobs:
       - run: python tools/build_standalone.py
       - uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "22"
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.target }}
@@ -98,6 +221,11 @@ jobs:
             macOS)   cp "$bundle"/dmg/*.dmg installers/ ;;
             Linux)   cp "$bundle"/appimage/*.AppImage "$bundle"/deb/*.deb installers/ ;;
           esac
+          # GitHub replaces spaces in asset names. Hash and publish the canonical names.
+          for file in installers/*; do
+            canonical="${file// /.}"
+            if [[ "$file" != "$canonical" ]]; then mv "$file" "$canonical"; fi
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: desktop-${{ matrix.target }}
@@ -106,80 +234,324 @@ jobs:
           compression-level: 0
 
   attach-to-release:
-    if: ${{ needs.package-web-targets.result == 'success' && needs.build-desktop.result == 'success' && ((github.event_name == 'workflow_dispatch' && inputs.release_tag != '') || startsWith(github.ref, 'refs/tags/v')) }}
-    needs: [package-web-targets, build-desktop]
+    needs: [package-web-targets, build-desktop, build-android]
+    if: github.event_name == 'push' || inputs.release_tag != ''
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    outputs:
+      version: ${{ needs.package-web-targets.outputs.version }}
+      dmg_sha256: ${{ steps.bundle.outputs.dmg_sha256 }}
+      winget: ${{ steps.stores.outputs.winget }}
+      brew: ${{ steps.stores.outputs.brew }}
+      chrome: ${{ steps.stores.outputs.chrome }}
+      edge: ${{ steps.stores.outputs.edge }}
+      firefox: ${{ steps.stores.outputs.firefox }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ env.RELEASE_TAG }}
+          persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
           path: packages
           merge-multiple: true
-      - name: Include TV bundle, APKs and OTA checksums
+      - name: Locate release and recover APKs only when signing secrets are absent
+        id: existing
+        uses: actions/github-script@v7
         env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          RELEASE_TAG: ${{ inputs.release_tag != '' && inputs.release_tag || github.ref_name }}
+          BUILT_ANDROID: ${{ needs.build-android.outputs.signed }}
+        with:
+          script: |
+            const fs = require('node:fs')
+            const repo = context.repo, tag = process.env.RELEASE_TAG
+            let release
+            try {
+              release = (await github.rest.repos.getReleaseByTag({...repo, tag})).data
+            } catch (e) {
+              if (e.status !== 404) throw e
+              // A tag may already have a draft containing manually signed APKs.
+              for await (const page of github.paginate.iterator(github.rest.repos.listReleases, {...repo, per_page: 100})) {
+                release = page.data.find(r => r.tag_name === tag)
+                if (release) break
+              }
+            }
+            if (release) core.setOutput('id', release.id)
+            if (process.env.BUILT_ANDROID === 'true') return
+            for (const name of ['Islamic-TV-Remote.apk', 'Islamic-TV-AndroidTV.apk']) {
+              const asset = release?.assets.find(a => a.name === name && a.state === 'uploaded')
+              if (!asset || !asset.size) throw Error('Missing existing release asset: ' + name)
+              const response = await github.rest.repos.getReleaseAsset({
+                ...repo, asset_id: asset.id, headers: {accept: 'application/octet-stream'}
+              })
+              const data = Buffer.from(response.data)
+              if (data.length !== asset.size) throw Error('Incomplete download: ' + name)
+              fs.writeFileSync('packages/' + name, data, {flag: 'wx'})
+            }
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Verify existing Android release assets before signing the manifest
+        if: needs.build-android.outputs.signed == 'false'
+        shell: bash
         run: |
-          zip -qr packages/islamic-tv.zip app server screensaver tools docs README.md README.ar.md ARCHITECTURE.md AI_SETUP_PROMPT.md LICENSE LICENSES.md
-          python3 -m zipfile -t packages/islamic-tv.zip
-          for extra in Islamic-TV-Remote.apk Islamic-TV-AndroidTV.apk 'com.islamic.tv.sanctuary_*.ipk'; do
-            if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
-              gh release download "$RELEASE_TAG" --pattern "$extra" -D packages --clobber 2>/dev/null || true
+          tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
+          for target in Remote AndroidTV; do
+            apk="packages/Islamic-TV-$target.apk"
+            "$tools/apksigner" verify "$apk"
+            metadata=$("$tools/aapt2" dump badging "$apk")
+            if [[ "$target" == Remote ]]; then
+              grep -Fq "package: name='com.islamic.tv.remote'" <<< "$metadata"
+            else
+              grep -Fq "package: name='com.islamic.tv.sanctuary'" <<< "$metadata"
+              grep -Fq "versionName='${RELEASE_TAG#v}'" <<< "$metadata"
             fi
           done
-          (cd packages && sha256sum *) > /tmp/SHA256SUMS.txt
-          mv /tmp/SHA256SUMS.txt packages/SHA256SUMS.txt
-          python3 - <<'PY'
-          import datetime, hashlib, json, os, pathlib
-          tag = os.environ["RELEASE_TAG"]
-          repo = os.environ["GH_REPO"]
-          pkg = pathlib.Path("packages")
+      - run: python -m pip install cryptography
+      - name: Validate assets and build TV bundle, checksums and OTA manifest
+        id: bundle
+        env:
+          RELEASE_SIGNING_PRIVATE_KEY: ${{ secrets.RELEASE_SIGNING_PRIVATE_KEY }}
+        run: |
+          python -I - <<'PY'
+          import datetime, hashlib, json, os, pathlib, subprocess, zipfile
+          from cryptography.hazmat.primitives import serialization
+          from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+          tag = os.environ['RELEASE_TAG']
+          version = tag[1:]
+          pkg = pathlib.Path('packages')
+          repo = os.environ['GITHUB_REPOSITORY']
+          dmg = f'Islamic.TV.OS_{version}_aarch64.dmg'
+          required = [
+              dmg, f'Islamic.TV.OS_{version}_x64-setup.exe', f'Islamic.TV.OS_{version}_x64_en-US.msi',
+              f'com.islamic.tv.sanctuary_{version}_all.ipk', 'com.islamic.tv.sanctuary.manifest.json',
+              'Islamic-TV-Remote.apk', 'Islamic-TV-AndroidTV.apk', 'islamic-tv-wallpaper.zip',
+              'islamic-tv-extension-chrome.zip', 'islamic-tv-extension-firefox.zip',
+          ]
+          for suffix in ('.deb', '.AppImage'):
+              installer, = pkg.glob('*' + suffix)
+              required.append(installer.name)
+          for name in required:
+              if not (pkg / name).is_file() or not (pkg / name).stat().st_size:
+                  raise SystemExit('Missing required release asset: ' + name)
+              if name.endswith('.apk'):
+                  limit = 10 if name.endswith('Remote.apk') else 15
+                  if (pkg / name).stat().st_size > limit * 1024 * 1024:
+                      raise SystemExit('APK exceeds OTA limit: ' + name)
+                  with zipfile.ZipFile(pkg / name) as apk:
+                      if not {'AndroidManifest.xml', 'classes.dex'} <= set(apk.namelist()) or apk.testzip():
+                          raise SystemExit('Invalid APK: ' + name)
+          key = None
+          secret = os.environ.pop('RELEASE_SIGNING_PRIVATE_KEY', '')
+          if secret:
+              key = serialization.load_pem_private_key(secret.replace('\\n', '\n').encode(), password=None)
+              if not isinstance(key, Ed25519PrivateKey):
+                  raise SystemExit('Expected Ed25519 PKCS#8 PEM')
+              pem = key.public_key().public_bytes(serialization.Encoding.PEM,
+                                                  serialization.PublicFormat.SubjectPublicKeyInfo).decode()
+          roots = 'app server screensaver tools docs README.md README.ar.md ARCHITECTURE.md AI_SETUP_PROMPT.md LICENSE LICENSES.md'
+          tracked = subprocess.check_output(['git', 'ls-files', '-z', '--', *roots.split()]).decode().split('\0')
+          with zipfile.ZipFile(pkg / 'islamic-tv.zip', 'w', zipfile.ZIP_DEFLATED) as bundle:
+              for name in filter(None, tracked):
+                  data = pathlib.Path(name).read_bytes()
+                  if key and name == 'server/ota.js':
+                      marker = b"const EMBEDDED_PUBLIC_KEY = '';"
+                      if data.count(marker) != 1:
+                          raise SystemExit('Missing OTA pin location')
+                      data = data.replace(marker, ('const EMBEDDED_PUBLIC_KEY = ' + json.dumps(pem) + ';').encode())
+                  bundle.writestr(name, data)
+          if (pkg / 'islamic-tv.zip').stat().st_size > 25 * 1024 * 1024:
+              raise SystemExit('TV update exceeds OTA size limit')
           files = {}
           for p in sorted(pkg.iterdir()):
-              if not p.is_file() or p.name in ("SHA256SUMS.txt", "update-manifest.json"):
-                  continue
-              files[p.name] = {
-                  "size": p.stat().st_size,
-                  "sha256": hashlib.sha256(p.read_bytes()).hexdigest(),
-                  "url": f"https://github.com/{repo}/releases/download/{tag}/{p.name}",
-              }
-          manifest = {
-              "version": tag.lstrip("v"),
-              "tag": tag,
-              "generatedAt": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-              "files": files,
-          }
-          (pkg / "update-manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
-          ipks = sorted(pkg.glob("com.islamic.tv.sanctuary_*.ipk"))
-          if ipks:
-              ipk = ipks[-1]
-              webos_manifest = {
-                  "id": "com.islamic.tv.sanctuary",
-                  "version": tag.lstrip("v"),
-                  "type": "web",
-                  "title": "Islamic TV OS",
-                  "appDescription": "Prayer times, Quran reading and daily reminders for webOS.",
-                  "iconUri": f"https://raw.githubusercontent.com/{repo}/{tag}/server/mobile-assets/app-icon-512.png",
-                  "sourceUrl": f"https://github.com/{repo}",
-                  "rootRequired": False,
-                  "ipkUrl": ipk.name,
-                  "ipkHash": {"sha256": files[ipk.name]["sha256"]},
-              }
-              (pkg / "com.islamic.tv.sanctuary.manifest.json").write_text(
-                  json.dumps(webos_manifest, indent=2) + "\n", encoding="utf-8"
-              )
+              with p.open('rb') as src:
+                  digest = hashlib.file_digest(src, 'sha256').hexdigest()
+              files[p.name] = dict(size=p.stat().st_size, sha256=digest,
+                                   url=f'https://github.com/{repo}/releases/download/{tag}/{p.name}')
+          manifest = dict(version=version, tag=tag, files=files,
+                          generatedAt=datetime.datetime.now(datetime.timezone.utc).isoformat())
+          data = (json.dumps(manifest, indent=2) + '\n').encode()
+          (pkg / 'update-manifest.json').write_bytes(data)
+          if key:
+              (pkg / 'update-manifest.json.sig').write_bytes(key.sign(data))
+          (pkg / 'SHA256SUMS.txt').write_text(''.join(f"{item['sha256']}  {name}\n" for name, item in files.items()))
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as out:
+              print('dmg_sha256=' + files[dmg]['sha256'], file=out)
           PY
-      - name: Upload packages to release
+      - name: Publish only after every required upload succeeds
+        uses: actions/github-script@v7
         env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          RELEASE_TAG: ${{ inputs.release_tag != '' && inputs.release_tag || github.ref_name }}
+          EXISTING_ID: ${{ steps.existing.outputs.id }}
+          BUILT_ANDROID: ${{ needs.build-android.outputs.signed }}
+        with:
+          script: |
+            const fs = require('node:fs')
+            const repo = context.repo, tag = process.env.RELEASE_TAG
+            const api = github.rest.repos
+            const release_id = Number(process.env.EXISTING_ID) || (await api.createRelease({
+              ...repo, tag_name: tag, name: 'Islamic TV OS ' + tag, draft: true, generate_release_notes: true
+            })).data.id
+            const assets = () => github.paginate(api.listReleaseAssets, {...repo, release_id, per_page: 100})
+            const old = await assets()
+            const names = fs.readdirSync('packages')
+            if (!names.includes('update-manifest.json.sig') && old.some(a => a.name === 'update-manifest.json.sig'))
+              throw Error('Refusing to replace a signed release without its signing key')
+            for (const name of names) {
+              if (name.endsWith('.apk') && process.env.BUILT_ANDROID !== 'true') continue
+              const prior = old.find(a => a.name === name)
+              if (prior) await api.deleteReleaseAsset({...repo, asset_id: prior.id})
+              await api.uploadReleaseAsset({...repo, release_id, name, data: fs.readFileSync('packages/' + name)})
+            }
+            const uploaded = await assets()
+            for (const name of names) {
+              const size = fs.statSync('packages/' + name).size
+              if (!uploaded.some(a => a.name === name && a.state === 'uploaded' && a.size === size))
+                throw Error('Missing or incomplete release asset: ' + name)
+            }
+            await api.updateRelease({...repo, release_id, draft: false, prerelease: false, make_latest: 'true'})
+      - name: Select configured stores
+        id: stores
         run: |
-          if ! gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
-            gh release create "$RELEASE_TAG" --title "Islamic TV OS $RELEASE_TAG" --generate-notes
-          fi
-          gh release upload --clobber -- "$RELEASE_TAG" packages/*
-          gh release edit "$RELEASE_TAG" --draft=false --latest
+          echo "winget=${{ secrets.WINGET_TOKEN != '' }}" >> "$GITHUB_OUTPUT"
+          echo "brew=${{ secrets.HOMEBREW_TAP_TOKEN != '' }}" >> "$GITHUB_OUTPUT"
+          echo "chrome=${{ secrets.CWS_REFRESH_TOKEN != '' && secrets.CWS_CLIENT_ID != '' && secrets.CWS_CLIENT_SECRET != '' && secrets.CWS_PUBLISHER_ID != '' && secrets.CWS_EXTENSION_ID != '' }}" >> "$GITHUB_OUTPUT"
+          echo "edge=${{ secrets.EDGE_API_KEY != '' && secrets.EDGE_CLIENT_ID != '' && secrets.EDGE_PRODUCT_ID != '' }}" >> "$GITHUB_OUTPUT"
+          echo "firefox=${{ secrets.AMO_JWT_ISSUER != '' && secrets.AMO_JWT_SECRET != '' }}" >> "$GITHUB_OUTPUT"
+
+  publish-winget:
+    needs: attach-to-release
+    if: needs.attach-to-release.outputs.winget == 'true'
+    runs-on: windows-latest
+    steps:
+      - uses: vedantmgoyal9/winget-releaser@b7370d4d152efdce803a26cc6ca9eee58cb2ad54 # v2
+        with:
+          identifier: Islamicdevcoder.IslamicTVOS
+          version: ${{ needs.attach-to-release.outputs.version }}
+          release-tag: ${{ env.RELEASE_TAG }}
+          installers-regex: '\.(exe|msi)$'
+          token: ${{ secrets.WINGET_TOKEN }}
+
+  publish-homebrew:
+    needs: attach-to-release
+    if: needs.attach-to-release.outputs.brew == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/github-script@v7
+        env:
+          VERSION: ${{ needs.attach-to-release.outputs.version }}
+          SHA256: ${{ needs.attach-to-release.outputs.dmg_sha256 }}
+        with:
+          github-token: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          script: |
+            const file = {owner: 'Islamicdevcoder', repo: 'homebrew-tap', path: 'Casks/islamic-tv-os.rb'}
+            const {data} = await github.rest.repos.getContent(file)
+            const original = Buffer.from(data.content, 'base64').toString('utf8')
+            let content = original
+            for (const [field, value] of [['version', process.env.VERSION], ['sha256', process.env.SHA256]]) {
+              const pattern = new RegExp('^  ' + field + ' "[^"]+"', 'gm')
+              if (!value || content.match(pattern)?.length !== 1) throw Error('Invalid cask field: ' + field)
+              content = content.replace(pattern, '  ' + field + ' "' + value + '"')
+            }
+            if (content !== original) await github.rest.repos.createOrUpdateFileContents({
+              ...file, sha: data.sha, message: 'Update Islamic TV OS to ' + process.env.VERSION,
+              content: Buffer.from(content).toString('base64')
+            })
+
+  publish-chrome-store:
+    needs: attach-to-release
+    if: needs.attach-to-release.outputs.chrome == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: web-packages
+      - name: Upload and submit to Chrome Web Store v2
+        env:
+          CWS_CLIENT_ID: ${{ secrets.CWS_CLIENT_ID }}
+          CWS_CLIENT_SECRET: ${{ secrets.CWS_CLIENT_SECRET }}
+          CWS_REFRESH_TOKEN: ${{ secrets.CWS_REFRESH_TOKEN }}
+          CWS_PUBLISHER_ID: ${{ secrets.CWS_PUBLISHER_ID }}
+          CWS_EXTENSION_ID: ${{ secrets.CWS_EXTENSION_ID }}
+        run: |
+          python3 - <<'PY'
+          import json, os, pathlib, time, urllib.parse, urllib.request
+          env = os.environ
+          form = urllib.parse.urlencode(dict(client_id=env['CWS_CLIENT_ID'], client_secret=env['CWS_CLIENT_SECRET'],
+              refresh_token=env['CWS_REFRESH_TOKEN'], grant_type='refresh_token')).encode()
+          token = json.load(urllib.request.urlopen('https://oauth2.googleapis.com/token', form, timeout=30))['access_token']
+          item = f"/v2/publishers/{env['CWS_PUBLISHER_ID']}/items/{env['CWS_EXTENSION_ID']}"
+          def api(method, data=None, upload=False):
+              url = 'https://chromewebstore.googleapis.com' + ('/upload' if upload else '') + item + ':' + method
+              req = urllib.request.Request(url, data, {'Authorization': 'Bearer ' + token,
+                  'Content-Type': 'application/zip' if upload else 'application/json'})
+              return json.load(urllib.request.urlopen(req, timeout=90))
+          package = pathlib.Path('islamic-tv-extension-chrome.zip').read_bytes()
+          status = api('upload', package, True)['uploadState']
+          for _ in range(30):
+              if status != 'IN_PROGRESS':
+                  break
+              time.sleep(10)
+              status = api('fetchStatus')['lastAsyncUploadState']
+          if status != 'SUCCEEDED':
+              raise SystemExit('Chrome upload failed or timed out')
+          if api('publish', b'{}')['state'] not in ('PENDING_REVIEW', 'PUBLISHED', 'PUBLISHED_TO_TESTERS', 'STAGED'):
+              raise SystemExit('Chrome submission rejected')
+          PY
+
+  publish-edge-store:
+    needs: attach-to-release
+    if: needs.attach-to-release.outputs.edge == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: web-packages
+      - name: Upload and submit to Edge Add-ons API v1.1
+        env:
+          EDGE_API_KEY: ${{ secrets.EDGE_API_KEY }}
+          EDGE_CLIENT_ID: ${{ secrets.EDGE_CLIENT_ID }}
+          EDGE_PRODUCT_ID: ${{ secrets.EDGE_PRODUCT_ID }}
+        run: |
+          python3 - <<'PY'
+          import json, os, pathlib, time, urllib.request
+          base = 'https://api.addons.microsoftedge.microsoft.com/v1/products/' + os.environ['EDGE_PRODUCT_ID'] + '/submissions'
+          headers = {'Authorization': 'ApiKey ' + os.environ['EDGE_API_KEY'], 'X-ClientID': os.environ['EDGE_CLIENT_ID']}
+          def submit(endpoint, body, mime):
+              req = urllib.request.Request(endpoint, body, {**headers, 'Content-Type': mime})
+              with urllib.request.urlopen(req, timeout=90) as res:
+                  op = res.headers['Location']
+                  if res.status != 202 or not op:
+                      raise SystemExit('Edge operation not accepted')
+              url = endpoint + '/operations/' + op.rstrip('/').split('/')[-1]
+              for _ in range(60):
+                  time.sleep(10)
+                  req = urllib.request.Request(url, headers=headers)
+                  state = json.load(urllib.request.urlopen(req, timeout=30))['status']
+                  if state == 'Succeeded':
+                      return
+                  if state == 'Failed':
+                      raise SystemExit('Edge operation failed')
+              raise SystemExit('Edge operation timed out')
+          submit(base + '/draft/package', pathlib.Path('islamic-tv-extension-chrome.zip').read_bytes(), 'application/zip')
+          submit(base, ('Islamic TV OS ' + os.environ['RELEASE_TAG']).encode(), 'text/plain')
+          PY
+
+  publish-firefox-amo:
+    needs: attach-to-release
+    if: needs.attach-to-release.outputs.firefox == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: web-packages
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: |
+          unzip -q islamic-tv-extension-firefox.zip -d extension
+          npm install --no-save --ignore-scripts web-ext@8
+      - name: Submit listed extension to AMO
+        env:
+          WEB_EXT_API_KEY: ${{ secrets.AMO_JWT_ISSUER }}
+          WEB_EXT_API_SECRET: ${{ secrets.AMO_JWT_SECRET }}
+        run: ./node_modules/.bin/web-ext sign --channel=listed --source-dir=extension

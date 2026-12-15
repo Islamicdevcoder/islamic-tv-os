@@ -579,9 +579,31 @@
 
   // ---------------------------------------------------------------- voluntary fasts (Afnon's Fasts.java)
 
-  /** Kinds; each but Thursday has its switch bit, and Thursday shares Monday's. */
+  /**
+   * Kinds; each but Thursday has its switch bit, and Thursday shares Monday's: one switch deliberately controls
+   * both weekly fasts together (fastKind below), so its label must say so — "Mondays & Thursdays".
+   */
   var WHITE_DAYS = 0, DHUL_HIJJAH = 1, ARAFAH = 2, TASUA = 3, ASHURA = 4, SHAWWAL = 5, MONDAY = 6, THURSDAY = 7;
   var FAST_SWITCHES = 7;
+  /**
+   * Each switch's label for a toggle, [Arabic, English], by switch bit (0 … FAST_SWITCHES - 1). The MONDAY bit
+   * also brings Thursday, so it is labelled as the pair; no switch exists for THURSDAY on its own.
+   */
+  var FAST_LABELS = [
+    ['الأيام البيض (١٣–١٥)', 'White Days (13–15)'],
+    ['العشر من ذي الحجة', 'First 9 days of Dhul-Hijjah'],
+    ['يوم عرفة', 'Day of Arafah'],
+    ['تاسوعاء', "Tasu'a (9 Muharram)"],
+    ['عاشوراء', 'Ashura (10 Muharram)'],
+    ['ستّ من شوال', 'Six days of Shawwal'],
+    ['الإثنين والخميس', 'Mondays & Thursdays']
+  ];
+  /** A switch's toggle label: Arabic for 'ar' (and the other RTL Arabic-script UIs fall back to it), else English. */
+  function fastSwitchLabel(bit, lang) {
+    var row = FAST_LABELS[bit === THURSDAY ? MONDAY : bit];
+    if (!row) return '';
+    return lang === 'ar' ? row[0] : row[1];
+  }
   /** All on, Monday and Thursday too (the user's choice, 2026-11-25; Afnon leaves those two off). */
   var FAST_DEFAULT = 127;
   /** A fast's card comes this long after each prayer's time, so the call and the prayer come first. */
@@ -608,6 +630,7 @@
     // Once, the evening before the first day they can be fasted, not every night of the month.
     if (month === SHAWWAL_M && day === 2 && on(bits, SHAWWAL)) return SHAWWAL;
     if (day >= 13 && day <= 15 && on(bits, WHITE_DAYS)) return WHITE_DAYS;
+    // One switch, both days ("Mondays & Thursdays", FAST_LABELS): Thursday reads Monday's bit on purpose.
     if (weekday === 1 && on(bits, MONDAY)) return MONDAY;
     if (weekday === 4 && on(bits, MONDAY)) return THURSDAY;
     return -1;
@@ -715,6 +738,22 @@
     return adhan.Qibla(new adhan.Coordinates(lat, lng));
   }
 
+  var COMPASS_EN = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+  var COMPASS_AR = ['شمال', 'شمال شرق', 'شرق', 'جنوب شرق', 'جنوب', 'جنوب غرب', 'غرب', 'شمال غرب'];
+  /**
+   * The Qibla bearing for display: degrees clockwise from true north (0–359, rounded) and its 8-point compass
+   * name in English and Arabic; null when the place has no usable coordinates.
+   */
+  function qiblaInfo(lat, lng) {
+    var la = Number(lat), lo = Number(lng);
+    if (!isFinite(la) || !isFinite(lo)) return null;
+    var deg = Number(qibla(la, lo));
+    if (!isFinite(deg)) return null;
+    deg = ((deg % 360) + 360) % 360;
+    var idx = Math.round(deg / 45) % 8;
+    return { deg: deg, rounded: Math.round(deg) % 360, en: COMPASS_EN[idx], ar: COMPASS_AR[idx] };
+  }
+
   /** Whether the moment falls on a Friday in the clock's zone. */
   function isFriday(clock, ms) {
     return clock.wall(ms).getUTCDay() === 5;
@@ -725,7 +764,8 @@
     METHODS: METHODS, CITIES: CITIES, REGIONS: REGIONS, region: region, ZONES: ZONES, cityById: cityById,
     Clock: Clock, zoneOffset: zoneOffset,
     deviceHasZone: deviceHasZone, deviceZoneName: deviceZoneName, clockFor: clockFor,
-    times: times, timesFor: timesFor, qibla: qibla, angles: angles, isFriday: isFriday, hijriOf: hijriOf,
+    times: times, timesFor: timesFor, qibla: qibla, qiblaInfo: qiblaInfo, angles: angles, isFriday: isFriday, hijriOf: hijriOf,
+    FAST_LABELS: FAST_LABELS, fastSwitchLabel: fastSwitchLabel,
     WHITE_DAYS: WHITE_DAYS, DHUL_HIJJAH: DHUL_HIJJAH, ARAFAH: ARAFAH, TASUA: TASUA, ASHURA: ASHURA,
     SHAWWAL_FAST: SHAWWAL, MONDAY: MONDAY, THURSDAY: THURSDAY, FAST_SWITCHES: FAST_SWITCHES, FAST_DEFAULT: FAST_DEFAULT,
     FAST_AFTER_PRAYER_MS: FAST_AFTER_PRAYER_MS, FAST_PRAYERS: FAST_PRAYERS, FAST_SAMPLE: FAST_SAMPLE,

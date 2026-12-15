@@ -19,7 +19,7 @@ let createSmartHome = null;
 try { createSmartHome = require('./smarthome.js'); } catch (_) {}
 let OtaCtrl = null;
 try { OtaCtrl = require('./ota.js'); } catch (_) {}
-const COMPANION_VERSION = '5.2.0';
+const COMPANION_VERSION = '5.3.0';
 let SmartHomeCtrl = null;
 
 function gzipAsync(buf, level) {
@@ -3815,7 +3815,7 @@ const OfflineTafsirCtrl = (() => {
 
 const PRAYER_NAMES_AR = { fajr: 'الفجر', dhuhr: 'الظهر', asr: 'العصر', maghrib: 'المغرب', isha: 'العشاء' };
 const PRAYER_INDICES = [['fajr', 0], ['dhuhr', 2], ['asr', 3], ['maghrib', 4], ['isha', 5]];
-function prayerContext(cfg) {
+function prayerCity(cfg) {
   if (!PrayerLib) throw new Error('Prayer library unavailable');
   let city = PrayerLib.cityById(cfg.cityId || 'cairo') || PrayerLib.CITIES[0];
   const loc = cfg.customLoc;
@@ -3825,6 +3825,17 @@ function prayerContext(cfg) {
     const near = PrayerLib.CITIES.reduce((best, c) => distance(c) < distance(best) ? c : best);
     city = Object.assign({}, near, { lat: loc.lat, lng: loc.lng, ar: loc.name || near.ar });
   }
+  return city;
+}
+
+function qiblaFor(cfg) {
+  if (!PrayerLib || typeof PrayerLib.qibla !== 'function') return null;
+  const city = prayerCity(cfg);
+  return PrayerLib.qibla(city.lat, city.lng);
+}
+
+function prayerContext(cfg) {
+  const city = prayerCity(cfg);
   const pref = { method: cfg.method || city.method, madhab: cfg.madhab || city.madhab, adjust: cfg.adjust || cfg.adj };
   return { clock: PrayerLib.clockFor(city), pref };
 }
@@ -3980,7 +3991,10 @@ const RemoteCtrl = (() => {
       });
     }
     for (const k of ['room','nowPlaying','catalog','prayers','mushaf','reading']) if (k in body) launcher[k] = stripSecrets(body[k]);
-    TvMedia.emitEvent({ type: 'remote-state', room: launcher.room, nowPlaying: launcher.nowPlaying, prayers: launcher.prayers, mushaf: launcher.mushaf, reading: launcher.reading || null });
+    const qiblaDeg = qiblaFor(settings());
+    const prayers = launcher.prayers && Object.assign({}, launcher.prayers, { qiblaDeg });
+    TvMedia.emitEvent({ type: 'remote-state', room: launcher.room, nowPlaying: launcher.nowPlaying,
+      prayers, qiblaDeg, mushaf: launcher.mushaf, reading: launcher.reading || null });
     return { ok: true };
   }
   const HIJRI_MONTHS_AR = ['محرم','صفر','ربيع الأول','ربيع الآخر','جمادى الأولى','جمادى الآخرة','رجب','شعبان','رمضان','شوال','ذو القعدة','ذو الحجة'];
@@ -4064,7 +4078,9 @@ const RemoteCtrl = (() => {
         { playing: media.playing, paused: media.paused, live: media.isLive })
       : launcher.nowPlaying;
     const currentSettings = settings();
-    const prayersNow = (TvMedia.launcherCount() && launcher.prayers) || computeLocalPrayers(currentSettings);
+    const qiblaDeg = qiblaFor(currentSettings);
+    const prayers = (TvMedia.launcherCount() && launcher.prayers) || computeLocalPrayers(currentSettings);
+    const prayersNow = prayers && Object.assign({}, prayers, { qiblaDeg });
     return {
       ok: true,
       roomName: fleet.roomName,
@@ -4078,6 +4094,7 @@ const RemoteCtrl = (() => {
       volume: Object.assign({ level: vol.volume, muted: vol.muteStatus }, vol),
       launcher: { room: launcher.room, nowPlaying: launcher.nowPlaying, prayers: prayersNow, mushaf: launcher.mushaf || null, reading: launcher.reading || null, connected: TvMedia.launcherCount() > 0 },
       prayers: prayersNow,
+      qiblaDeg,
       mushaf: launcher.mushaf || null,
       reading: launcher.reading || null,
       settings: currentSettings,
@@ -4442,6 +4459,209 @@ function shutdownMobileAssetWatch() {
   if (mobileAssetWatcher) { try { mobileAssetWatcher.close(); } catch (_) {} mobileAssetWatcher = null; }
 }
 
+const remoteApk = 'Islamic-TV-Remote.apk';
+let remoteMetadata;
+
+async function remoteApkPath() {
+  const deployed = path.join(__dirname, remoteApk);
+  try { await fsp.access(deployed); return deployed; }
+  catch (_) { return path.join(__dirname, '..', 'dist', remoteApk); }
+}
+
+// Read the root manifest attributes from AAPT's binary XML, including legacy APKs.
+// No Java/Android SDK or separately deployed metadata file is needed on the TV.
+function apkVersion(xml) {
+  const u16 = i => xml.readUInt16LE(i), u32 = i => xml.readUInt32LE(i);
+  if (u16(0) !== 3 || u32(4) !== xml.length) throw new Error('Invalid binary manifest');
+  let stringAt;
+  for (let pos = u16(2); pos < xml.length;) {
+    const type = u16(pos), header = u16(pos + 2), size = u32(pos + 4);
+    if (header < 8 || size < header || pos + size > xml.length) throw new Error('Invalid XML chunk');
+    if (type === 1) {
+      const pool = pos, utf8 = u32(pool + 16) & 256;
+      const strings = pool + u32(pool + 20);
+      stringAt = index => {
+        if (index >= u32(pool + 8)) throw new Error('Invalid string index');
+        let at = strings + u32(pool + header + index * 4);
+        if (utf8) {
+          at += xml[at] & 128 ? 2 : 1;
+          const length = xml[at] & 128 ? xml.readUInt16BE(at) & 32767 : xml[at];
+          at += xml[at] & 128 ? 2 : 1;
+          return xml.toString('utf8', at, at + length);
+        }
+        const length = u16(at);
+        if (length >= 32768) throw new Error('Oversized manifest string');
+        return xml.toString('utf16le', at + 2, at + 2 + length * 2);
+      };
+    } else if (type === 0x102 && stringAt) {
+      const root = pos + header;
+      if (stringAt(u32(root + 4)) !== 'manifest') break;
+      let apkVersionCode, apkVersionName, packageName;
+      const stride = u16(root + 10), count = u16(root + 12);
+      if (stride < 20 || count > 256) break;
+      for (let i = 0; i < count; i++) {
+        const attr = root + u16(root + 8) + i * stride;
+        const name = stringAt(u32(attr + 4)), value = u32(attr + 16);
+        if (name === 'versionCode' && xml[attr + 15] === 16) apkVersionCode = value;
+        if (name === 'versionName' && xml[attr + 15] === 3) apkVersionName = stringAt(value);
+        if (name === 'package' && xml[attr + 15] === 3) packageName = stringAt(value);
+      }
+      if (packageName === 'com.islamic.tv.remote' && apkVersionCode && apkVersionName)
+        return { apkVersionCode, apkVersionName };
+      break;
+    }
+    pos += size;
+  }
+  throw new Error('Invalid Remote APK metadata');
+}
+
+async function mobileVersion() {
+  const info = { ok: true, uiVersion: COMPANION_VERSION, hasApk: false,
+    apkVersionCode: null, apkVersionName: null, apkUrl: null };
+  try {
+    const file = await remoteApkPath();
+    const stat = await fsp.stat(file);
+    if (!stat.isFile() || stat.size > 10 * 1024 * 1024) return info;
+    const key = [file, stat.ino, stat.size, stat.mtimeMs, stat.ctimeMs].join(':');
+    if (!remoteMetadata || remoteMetadata.key !== key) {
+      const data = await fsp.readFile(file);
+      let version;
+      await OtaCtrl.readZip(data, (name, bytes) => {
+        if (name === 'AndroidManifest.xml') version = apkVersion(bytes);
+      });
+      if (!version) return info;
+      remoteMetadata = { key, version };
+    }
+    return Object.assign(info, remoteMetadata.version, { hasApk: true, apkUrl: '/api/mobile/apk' });
+  } catch (_) { return info; }
+}
+
+const usbTypes = { '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.ogg': 'audio/ogg' };
+const usbSecret = crypto.randomBytes(32);
+let usbIndex = new Map(), usbScan, usbScannedAt = 0;
+
+// webOS is Linux. Walk relative to open directory descriptors so even a concurrent
+// rename or symlink swap cannot redirect a scan or stream outside the USB tree.
+async function usbOpen(parent, name, directory) {
+  const flags = fs.constants;
+  if (!flags.O_NOFOLLOW || !flags.O_DIRECTORY || !name || /[\\/\x00-\x1f]/.test(name) ||
+      name.startsWith('.') || (!parent && name !== 'media')) throw new Error('Unsafe USB path');
+  const base = parent ? '/proc/self/fd/' + parent.fd : '';
+  return fsp.open(base + '/' + name, flags.O_RDONLY | flags.O_NOFOLLOW |
+    (directory ? flags.O_DIRECTORY : flags.O_NONBLOCK));
+}
+
+function usbSurah(stem) {
+  if (/(juz|jozz|para|part|hizb|hezb|page|صفحة|جزء|حزب|ربع)/i.test(stem)) return 0;
+  const digits = stem.replace(/[٠-٩۰-۹]/g, d => String(d.charCodeAt(0) & 15)).match(/\d+/);
+  if (digits) return digits[0].length <= 3 && Number(digits[0]) <= 114 ? Number(digits[0]) : 0;
+  const name = stem.replace(/[ً-ٟـ]/g, '').replace(/[_ .-]+/g, ' ').trim().replace(/^سورة /, '');
+  const chapter = data.SURAHS.find(row => row.name === name);
+  return chapter ? chapter.num : 0;
+}
+
+async function scanUsb() {
+  const found = new Map();
+  let budget = 12000;
+  async function walk(parent, parts) {
+    const dir = await fsp.opendir('/proc/self/fd/' + parent.fd);
+    for await (const entry of dir) {
+      if (--budget < 0 || found.size >= 2048) break;
+      const name = entry.name;
+      if (name.startsWith('.') || entry.isSymbolicLink() || (!parts.length && !name.startsWith('usb'))) continue;
+      const folder = entry.isDirectory();
+      const ext = path.extname(name);
+      const mime = usbTypes[ext.toLowerCase()];
+      if (folder ? parts.length >= 8 : !parts.length || !entry.isFile() || !mime) continue;
+      const surah = !folder && usbSurah(name.slice(0, -ext.length));
+      if (!folder && !surah) continue;
+      let handle;
+      try {
+        handle = await usbOpen(parent, name, folder);
+        const names = parts.concat(name);
+        if (folder) await walk(handle, names);
+        else {
+          const stat = await handle.stat();
+          if (!stat.isFile() || stat.size <= 0) continue;
+          const id = crypto.createHmac('sha256', usbSecret)
+            .update(JSON.stringify([names, stat.dev, stat.ino, stat.size, stat.mtimeMs])).digest('hex');
+          const file = { name, size: stat.size, surah, url: '/api/usb-quran/stream?f=' + id };
+          found.set(id, { names, file, mime, stat });
+        }
+      } catch (_) { /* An unreadable or unplugged entry does not invalidate other drives. */ }
+      finally { if (handle) await handle.close(); }
+    }
+  }
+  let media;
+  try {
+    media = await usbOpen(null, 'media', true);
+    await walk(media, []);
+  } catch (_) { /* No USB media available. */ }
+  finally { if (media) await media.close(); }
+  usbIndex = found;
+  usbScannedAt = Date.now();
+}
+
+async function usbFiles() {
+  if (Date.now() - usbScannedAt > 10000) {
+    if (!usbScan) usbScan = scanUsb().finally(() => { usbScan = null; });
+    await usbScan;
+  }
+  return { files: Array.from(usbIndex.values(), item => item.file)
+    .sort((a, b) => a.surah - b.surah || a.name.localeCompare(b.name)) };
+}
+
+async function streamUsb(req, res, id) {
+  const item = usbIndex.get(id);
+  if (!item) fail(404, 'Unknown USB track');
+  let handle;
+  try {
+    handle = await usbOpen(null, 'media', true);
+    for (let i = 0; i < item.names.length; i++) {
+      const previous = handle;
+      handle = await usbOpen(previous, item.names[i], i < item.names.length - 1);
+      await previous.close();
+    }
+    const stat = await handle.stat();
+    if (!stat.isFile() || ['dev', 'ino', 'size', 'mtimeMs'].some(k => stat[k] !== item.stat[k]))
+      throw new Error('USB track changed');
+  } catch (_) {
+    if (handle) await handle.close().catch(() => {});
+    fail(404, 'USB track unavailable');
+  }
+  const size = item.file.size;
+  let start = 0, end = size - 1;
+  const range = req.headers.range;
+  if (range) {
+    const m = /^bytes=(\d*)-(\d*)$/.exec(range);
+    if (m && m[1]) {
+      start = Number(m[1]);
+      if (m[2]) end = Math.min(end, Number(m[2]));
+    } else if (m && m[2]) start = Math.max(0, size - Number(m[2]));
+    else start = size;
+    if (start > end) {
+      await handle.close();
+      res.setHeader('Content-Range', 'bytes */' + size);
+      fail(416, 'Invalid byte range');
+    }
+    res.setHeader('Content-Range', 'bytes ' + start + '-' + end + '/' + size);
+  }
+  // Keep one owner for the descriptor on Node 12, which lacks FileHandle.createReadStream.
+  async function* chunks() {
+    for (let offset = start; offset <= end;) {
+      const buffer = Buffer.allocUnsafe(Math.min(65536, end - offset + 1));
+      const { bytesRead } = await handle.read(buffer, 0, buffer.length, offset);
+      if (!bytesRead) throw new Error('USB track truncated');
+      offset += bytesRead;
+      yield buffer.slice(0, bytesRead);
+    }
+  }
+  const { Readable, pipeline } = require('stream');
+  res.writeHead(range ? 206 : 200, { 'Content-Type': item.mime, 'Accept-Ranges': 'bytes',
+    'Content-Length': end - start + 1, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
+  pipeline(Readable.from(chunks(), { objectMode: false }), res, () => handle.close().catch(() => {}));
+}
+
 async function sendJson(req, res, payload) {
   const replacer = CustomCtrl.isLoopbackReq(req) ? undefined : (k, v) => k === 'safePin' ? undefined : v;
   const jsonStr = JSON.stringify(payload, replacer) || 'null';
@@ -4548,14 +4768,20 @@ const server = http.createServer(async (req,res) => {
       res.setHeader('Content-Length', asset.raw.length);
       return res.end(asset.raw);
     }
+    else if (req.method === 'GET' && route === '/api/usb-quran') {
+      CustomCtrl.requirePin(req);
+      cacheControl = 'no-store';
+      result = await usbFiles();
+    }
+    else if (req.method === 'GET' && route === '/api/usb-quran/stream') {
+      return await streamUsb(req, res, target.searchParams.get('f'));
+    }
     else if (req.method === 'GET' && route === '/api/mobile/version') {
-      const apkPath = path.join(__dirname, 'Islamic-TV-Remote.apk');
-      let hasApk = false;
-      try { await fsp.stat(apkPath); hasApk = true; } catch (_) {}
-      result = { ok: true, uiVersion: COMPANION_VERSION, apkVersionCode: 10, apkVersionName: '1.4.5', hasApk, apkUrl: hasApk ? '/api/mobile/apk' : null };
+      cacheControl = 'no-store';
+      result = await mobileVersion();
     }
     else if (req.method === 'GET' && route === '/api/mobile/apk') {
-      const apkPath = path.join(__dirname, 'Islamic-TV-Remote.apk');
+      const apkPath = await remoteApkPath();
       let fh = null;
       let st = null;
       try {

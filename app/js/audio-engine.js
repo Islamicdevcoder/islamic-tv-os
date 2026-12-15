@@ -10,8 +10,22 @@
   let currentSurahNum = 0;
   let currentRadioId = '';
   let autoContinue = true;
+  // v5.3: local Quran tracks ({provider, key}); provider = { resolve(key), step(key, delta, wrap) } from local-quran.js
+  let currentLocal = null;
+  // v5.3: page-only URLs (blob:) can't be handed to the native player, so such a session plays in the <audio> element
+  let forceElement = false;
+  // v5.3: gentle fade-in (Suhoor alarm); armed by setNextFadeIn() and applied by the next start()
+  let pendingFadeMs = 0;
+  let fadeTimer = null;
+  const FADE_FLOOR = 0.04;
+  // v5.3: "End of surah" browser fallback — one end per playback, even when both 'ended' and the watchdog see it
+  let endTimer = null;
+  let endHandledToken = -1;
+  let endArmedAt = 0;
+  const END_EPSILON_SEC = 0.35;
+  const END_GRACE_MS = 4000;
 
-  const idle = () => ({active:false,playing:false,loading:false,mode:null,title:'',subtitle:'',error:null,radioId:'',surahNum:0,sleepRemainingSec,sleepEndOfSurah});
+  const idle = () => ({active:false,playing:false,loading:false,mode:null,title:'',subtitle:'',error:null,radioId:'',surahNum:0,localKey:'',sleepRemainingSec,sleepEndOfSurah});
   const RETRY_DELAYS = [350, 700, 1200];
   const STALL_TIMEOUT_MS = 18000;
   const RADIO_BACKOFF_MS = [5000, 15000, 30000, 60000];
@@ -38,6 +52,31 @@
 
   function useNative() {
     return !!(window.TvBridge && typeof window.TvBridge.hasNativeAudio === 'function' && window.TvBridge.hasNativeAudio());
+  }
+  /** Whether this playback session goes through the native player (never for page-only blob: URLs). */
+  function sessionNative() {
+    return !forceElement && useNative();
+  }
+
+  function cancelFade(restore) {
+    if (fadeTimer) { clearInterval(fadeTimer); fadeTimer = null; }
+    if (restore) {
+      const el = sharedEl || document.getElementById('tvAudio');
+      if (el) { try { el.volume = 1; } catch (_) {} }
+    }
+  }
+  function beginFade(el, ms) {
+    cancelFade(false);
+    const startAt = Date.now();
+    const dur = Math.max(1000, ms | 0);
+    try { el.volume = FADE_FLOOR; } catch (_) {}
+    fadeTimer = setInterval(() => {
+      const k = Math.min(1, (Date.now() - startAt) / dur);
+      // ease-in: very soft at first, full volume at the end of the ramp
+      const v = FADE_FLOOR + (1 - FADE_FLOOR) * k * k;
+      try { el.volume = Math.max(0, Math.min(1, v)); } catch (_) {}
+      if (k >= 1) cancelFade(false);
+    }, 250);
   }
 
   function nextNativeToken() {
@@ -70,11 +109,12 @@
     if (radioReconnectTimer) { clearTimeout(radioReconnectTimer); radioReconnectTimer = null; }
     if (radioStableTimer) { clearTimeout(radioStableTimer); radioStableTimer = null; }
     if (nativeLoadingTimer) { clearTimeout(nativeLoadingTimer); nativeLoadingTimer = null; }
+    if (endTimer) { clearTimeout(endTimer); endTimer = null; }
   }
 
   function detachHandlers(el) {
     if (!el) return;
-    el.onplaying = el.onwaiting = el.onended = el.onerror = el.onpause = null;
+    el.onplaying = el.onwaiting = el.onended = el.onerror = el.onpause = el.ontimeupdate = null;
   }
 
   function claim(newOwner) {
@@ -83,6 +123,9 @@
     nativePaused = false;
     radioRetryCount = 0;
     clearTimers();
+    cancelFade(true);
+    forceElement = false;
+    currentLocal = null;
     const el = getElement();
     detachHandlers(el);
     owner = newOwner || 'external';
@@ -100,6 +143,8 @@
     nativePaused = false;
     radioRetryCount = 0;
     clearTimers();
+    cancelFade(true);
+    forceElement = false;
     const el = getElement();
     detachHandlers(el);
     owner = null;
@@ -167,8 +212,80 @@
       stallReconnected = true;
       console.warn('[AudioEngine] reconnecting stream once:', activeUrls[urlIndex]);
       loadCurrentUrl(token);
+    } else if (state.mode === 'surah' && sleepEndOfSurah) {
+      // "End of surah" is armed and the surah can't go on: treat it as the end, so the household still gets
+      // its quiet screen instead of a stuck error with the timer silently armed for the next recitation.
+      console.warn('[AudioEngine] surah failed while "end of surah" was armed; ending now');
+      triggerSleepEnd();
     } else {
       publish({playing:false,loading:false,error:message});
+    }
+  }
+
+  /**
+   * Single place a finished surah goes (element 'ended', the end watchdog, or the native player's 'ended'):
+   * "End of surah" sleep first, then auto-continue (local tracks or the reciter's next surah), else stop.
+   */
+  function handleSurahEnded(token) {
+    if (token === endHandledToken) return;
+    endHandledToken = token;
+    if (endTimer) { clearTimeout(endTimer); endTimer = null; }
+    if (sleepEndOfSurah) {
+      triggerSleepEnd();
+      return;
+    }
+    if (autoContinue && currentLocal && currentLocal.provider) {
+      const nextKey = safeStep(currentLocal.provider, currentLocal.key, 1, false);
+      if (nextKey != null) { playLocal(currentLocal.provider, nextKey); return; }
+      stop();
+      return;
+    }
+    if (autoContinue && currentReciter && currentSurahNum) {
+      const rec = currentReciter;
+      const nextNum = currentSurahNum < 114 ? currentSurahNum + 1 : 1;
+      playSurah(rec, nextNum);
+      return;
+    }
+    stop();
+  }
+
+  /**
+   * Browser fallback for "End of surah" (Android TV APK, Desktop, Extension, PWA — no companion): some
+   * WebViews never fire 'ended' after a network hiccup at the tail, or stall a few hundred ms before the end.
+   * While "End of surah" is armed we watch currentTime and keep a timer for the remaining duration, so the
+   * stop happens cleanly at the end of this surah either way.
+   */
+  function watchSurahEnd(el, token) {
+    if (!sleepEndOfSurah || state.mode !== 'surah' || token !== attempt || owner !== 'audio') return;
+    const dur = el.duration;
+    if (!isFinite(dur) || dur <= 0) return;
+    const cur = el.currentTime || 0;
+    if (el.ended || cur >= dur - END_EPSILON_SEC) {
+      handleSurahEnded(token);
+      return;
+    }
+    if (el.paused) return;
+    const now = Date.now();
+    if (endTimer && now - endArmedAt < 1000) return;
+    endArmedAt = now;
+    if (endTimer) clearTimeout(endTimer);
+    const rate = el.playbackRate > 0 ? el.playbackRate : 1;
+    const remainingMs = Math.max(0, (dur - cur) / rate * 1000);
+    endTimer = setTimeout(() => {
+      endTimer = null;
+      if (token !== attempt || owner !== 'audio' || state.mode !== 'surah' || !sleepEndOfSurah) return;
+      const d = el.duration;
+      if (el.ended || (isFinite(d) && (el.currentTime || 0) >= d - 1.5)) handleSurahEnded(token);
+    }, remainingMs + END_GRACE_MS);
+  }
+
+  function safeStep(provider, key, delta, wrap) {
+    try {
+      const k = provider && typeof provider.step === 'function' ? provider.step(key, delta, !!wrap) : null;
+      return k == null || k === '' ? null : k;
+    } catch (e) {
+      console.warn('[AudioEngine] local step failed:', e);
+      return null;
     }
   }
 
@@ -207,17 +324,15 @@
         fallbackOrFail(token, 'تعذر تحميل البث المباشر', true);
         return;
       }
-      if (state.mode === 'surah' && sleepEndOfSurah) {
-        triggerSleepEnd();
-        return;
-      }
-      if (state.mode === 'surah' && autoContinue && currentReciter && currentSurahNum) {
-        const rec = currentReciter;
-        const nextNum = currentSurahNum < 114 ? currentSurahNum + 1 : 1;
-        playSurah(rec, nextNum);
+      if (state.mode === 'surah') {
+        handleSurahEnded(token);
         return;
       }
       stop();
+    };
+    el.ontimeupdate = () => {
+      if (token !== attempt || owner !== 'audio' || state.mode !== 'surah' || !sleepEndOfSurah) return;
+      watchSurahEnd(el, token);
     };
   }
 
@@ -257,6 +372,8 @@
     detachHandlers(el);
     el.pause();
     el.preload = 'auto';
+    // A looping element never fires 'ended' (the special-audio paths may have set it): surahs must end.
+    el.loop = false;
     el.src = url;
     attachHandlers(el, token);
     tryPlay(el, token, 0);
@@ -297,7 +414,7 @@
 
   function armNativeLoadingWatchdog(token, nTok) {
     if (nativeLoadingTimer) { clearTimeout(nativeLoadingTimer); nativeLoadingTimer = null; }
-    if (!useNative() || owner !== 'audio') return;
+    if (!sessionNative() || owner !== 'audio') return;
     const base = window.TvBridge && window.TvBridge.companionBaseUrl;
     if (!base || typeof fetch !== 'function') return;
     nativeLoadingTimer = setTimeout(() => {
@@ -388,6 +505,7 @@
       currentReciter = null;
       currentSurahNum = 0;
       currentRadioId = '';
+      currentLocal = null;
       publish(idle());
     } else if (ev.type === 'ended') {
       if (state.mode === 'radio') {
@@ -397,20 +515,18 @@
         publish({playing:false,loading:false,error:'تعذر تحميل البث المباشر'});
         return;
       }
-      if (state.mode === 'surah' && sleepEndOfSurah) {
-        triggerSleepEnd();
-        return;
-      }
-      if (state.mode === 'surah' && autoContinue && currentReciter && currentSurahNum) {
-        const rec = currentReciter;
-        const nextNum = currentSurahNum < 114 ? currentSurahNum + 1 : 1;
-        playSurah(rec, nextNum);
+      if (state.mode === 'surah') {
+        handleSurahEnded(attempt);
         return;
       }
       stop();
     } else if (ev.type === 'error') {
       console.warn('[AudioEngine] native audio error:', ev);
       if (state.mode === 'radio' && !nativePaused && scheduleRadioReconnect(attempt, true)) return;
+      if (state.mode === 'surah' && sleepEndOfSurah) {
+        triggerSleepEnd();
+        return;
+      }
       clearTimers();
       nativePaused = false;
       publish({
@@ -429,6 +545,7 @@
     currentReciter = null;
     currentSurahNum = 0;
     currentRadioId = '';
+    currentLocal = null;
     if (state.mode === 'mushaf' && window.MushafEngine) return window.MushafEngine.stop();
     if (!state.active && !owner && !nativeToken) return;
     releaseElement();
@@ -526,6 +643,7 @@
   function playSurah(reciter, num) {
     const surah = window.IslamicData.getSurahByNumber(num);
     if (surah && reciter) {
+      currentLocal = null;
       currentReciter = reciter;
       currentSurahNum = Number(surah.num) || Number(num) || 0;
       currentRadioId = '';
@@ -533,8 +651,31 @@
     }
   }
 
+  /**
+   * v5.3: plays a local Quran track (folder / files / USB) as a 'surah', so the sleep timer, "End of surah",
+   * pause/resume, Night Dim transport and auto-continue all behave exactly as for an online reciter.
+   * provider.resolve(key) → { url, title, subtitle, surahNum, pageOnly }; page-only (blob:) URLs never go native.
+   */
+  function playLocal(provider, key) {
+    if (!provider || typeof provider.resolve !== 'function') return false;
+    let tr = null;
+    try { tr = provider.resolve(key); } catch (e) { console.warn('[AudioEngine] local resolve failed:', e); }
+    if (!tr || !tr.url) return false;
+    currentReciter = null;
+    currentSurahNum = Number(tr.surahNum) || 0;
+    currentRadioId = '';
+    currentLocal = { provider: provider, key: key };
+    start('surah', tr.title || '', tr.subtitle || '', tr.url, { forceElement: !!tr.pageOnly || /^blob:/i.test(tr.url) });
+    return true;
+  }
+
   function stepSurah(delta) {
     const d = Number(delta) >= 0 ? 1 : -1;
+    if (currentLocal && currentLocal.provider) {
+      const k = safeStep(currentLocal.provider, currentLocal.key, d, true);
+      if (k != null) playLocal(currentLocal.provider, k);
+      return;
+    }
     const rec = currentReciter || (window.IslamicData && window.IslamicData.RECITERS && window.IslamicData.RECITERS[0]);
     if (!rec) return;
     const base = currentSurahNum || 1;
@@ -561,12 +702,13 @@
     playRadio(list[nextIdx]);
   }
 
-  function start(mode, title, subtitle, urlList) {
+  function start(mode, title, subtitle, urlList, opts) {
     const urls = normalizeUrls(urlList);
     if (!urls.length) return;
     if (state.mode === 'mushaf' && window.MushafEngine) {
       window.MushafEngine.stop({ keepElement: true });
     }
+    const wasNativeSession = sessionNative() && !!(owner === 'audio' && (nativeToken || state.active));
     const token = ++attempt;
     nativeToken = 0;
     nativePaused = false;
@@ -579,23 +721,36 @@
     activeUrls = urls;
     urlIndex = 0;
     stallReconnected = false;
+    forceElement = !!(opts && opts.forceElement);
+    // Leaving a native session for an element-only one (a local file): the native player must go quiet first.
+    if (wasNativeSession && forceElement && window.TvBridge && typeof window.TvBridge.audioStop === 'function') {
+      window.TvBridge.audioStop().catch(() => {});
+    }
     if (mode !== 'surah') {
       currentReciter = null;
       currentSurahNum = 0;
+      currentLocal = null;
       if (sleepEndOfSurah) sleepEndOfSurah = false;
     }
     if (mode !== 'radio') {
       currentRadioId = '';
     }
-    publish({active:true,mode,title,subtitle,playing:false,loading:true,error:null,radioId:currentRadioId,surahNum:currentSurahNum,sleepRemainingSec,sleepEndOfSurah});
-    if (useNative()) startNative(token);
-    else loadCurrentUrl(token);
+    const fadeMs = pendingFadeMs;
+    pendingFadeMs = 0;
+    cancelFade(false);
+    try { el.volume = 1; } catch (_) {}
+    publish({active:true,mode,title,subtitle,playing:false,loading:true,error:null,radioId:currentRadioId,surahNum:currentSurahNum,localKey:currentLocal ? String(currentLocal.key) : '',sleepRemainingSec,sleepEndOfSurah});
+    if (sessionNative()) startNative(token);
+    else {
+      if (fadeMs > 0) beginFade(el, fadeMs);
+      loadCurrentUrl(token);
+    }
   }
 
   function togglePlay() {
     if (state.mode === 'mushaf' && window.MushafEngine) return window.MushafEngine.togglePlay();
     if (owner !== 'audio' || !activeUrls.length) return;
-    if (useNative()) {
+    if (sessionNative()) {
       if (state.playing) {
         clearTimers();
         radioRetryCount = 0;
@@ -646,6 +801,8 @@
       radioRetryCount = 0;
       nativePaused = true;
       clearTimers();
+      // A paused fade-in resumes at full volume rather than staying whisper-quiet.
+      cancelFade(true);
       el.pause();
       publish({playing:false,loading:false});
     } else {
@@ -668,6 +825,7 @@
     releaseElement,
     playRadio,
     playSurah,
+    playLocal,
     stepSurah,
     stepRadio,
     setAutoContinue(bool) { autoContinue = !!bool; },
@@ -678,9 +836,14 @@
     getSleepMode,
     togglePlay,
     stop,
+    /** v5.3: the next start() fades in from near-silence over ms (element playback; native plays at its volume). */
+    setNextFadeIn(ms) { pendingFadeMs = Math.max(0, Math.min(120000, Number(ms) || 0)); },
+    /** v5.3: the local-track provider now playing (or null), so local-quran.js can stop before revoking URLs. */
+    getLocalProvider() { return currentLocal ? currentLocal.provider : null; },
     getState: () => Object.assign({}, state, {
       radioId: currentRadioId,
       surahNum: currentSurahNum,
+      localKey: currentLocal ? String(currentLocal.key) : '',
       sleepRemainingSec: getSleepTimer().remainingSec,
       sleepEndOfSurah
     }),
@@ -691,15 +854,18 @@
         nativePaused = false;
         radioRetryCount = 0;
         clearTimers();
+        cancelFade(true);
         detachHandlers(getElement());
         activeUrls = [];
         urlIndex = 0;
         stallReconnected = false;
+        forceElement = false;
       }
       if (change && change.mode !== 'radio') currentRadioId = '';
       if (change && change.mode !== 'surah') {
         currentReciter = null;
         currentSurahNum = 0;
+        currentLocal = null;
         if (change.active && sleepEndOfSurah) sleepEndOfSurah = false;
       }
       if (change && !change.active && !change.mode) owner = null;

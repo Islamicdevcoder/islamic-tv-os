@@ -7,6 +7,7 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
+import android.content.pm.Signature;
 import android.graphics.Color;
 import android.location.Location;
 import android.location.LocationListener;
@@ -19,6 +20,7 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
+import android.util.Base64;
 import android.view.HapticFeedbackConstants;
 import android.view.KeyEvent;
 import android.view.View;
@@ -52,6 +54,7 @@ import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -66,8 +69,8 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 public class MainActivity extends Activity {
-    private static final int APP_VERSION_CODE = 10;
-    private static final String APP_VERSION_NAME = "1.4.5";
+    private static final int APP_VERSION_CODE = 11;
+    private static final String APP_VERSION_NAME = "1.4.6";
     private int resolvedVersionCode = APP_VERSION_CODE;
     private String resolvedVersionName = APP_VERSION_NAME;
     private boolean versionResolved = false;
@@ -1021,11 +1024,42 @@ public class MainActivity extends Activity {
         });
     }
 
+    private static long versionCodeOf(PackageInfo info) {
+        return Build.VERSION.SDK_INT >= 28 ? info.getLongVersionCode() : info.versionCode;
+    }
+
+    private static Set<String> signerDigests(PackageInfo info) throws Exception {
+        Signature[] signers = Build.VERSION.SDK_INT >= 28
+                ? (info.signingInfo == null ? null : info.signingInfo.getApkContentsSigners())
+                : info.signatures;
+        if (signers == null || signers.length == 0) throw new SecurityException("Missing APK signer");
+        MessageDigest digest = MessageDigest.getInstance("SHA-256");
+        Set<String> hashes = new LinkedHashSet<>();
+        for (Signature signer : signers) {
+            hashes.add(Base64.encodeToString(digest.digest(signer.toByteArray()), Base64.NO_WRAP));
+        }
+        return hashes;
+    }
+
+    private void verifyOtaApk(File archive) throws Exception {
+        PackageManager pm = getPackageManager();
+        int flags = Build.VERSION.SDK_INT >= 28
+                ? PackageManager.GET_SIGNING_CERTIFICATES : PackageManager.GET_SIGNATURES;
+        PackageInfo installed = pm.getPackageInfo(getPackageName(), flags);
+        PackageInfo offered = pm.getPackageArchiveInfo(archive.getAbsolutePath(), flags);
+        if (offered == null || !getPackageName().equals(offered.packageName))
+            throw new SecurityException("Unexpected APK package");
+        if (versionCodeOf(offered) <= versionCodeOf(installed))
+            throw new SecurityException("APK is not newer");
+        if (!signerDigests(installed).equals(signerDigests(offered)))
+            throw new SecurityException("APK signer mismatch");
+    }
+
     private void downloadAndInstallOtaApk(String apkUrl) {
         if (updating || currentTvBase.isEmpty() || !apkUrl.equals(currentTvBase + "/api/mobile/apk")) return;
         updating = true;
         pool.execute(() -> {
-            File temp = new File(getCacheDir(), "update.apk.part");
+            File temp = new File(getCacheDir(), "pending-update.apk");
             HttpURLConnection conn = null;
             try {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !getPackageManager().canRequestPackageInstalls()) {
@@ -1062,6 +1096,7 @@ public class MainActivity extends Activity {
                     if (size <= 50 * 1024 || (expected >= 0 && expected != size))
                         throw new Exception("Invalid APK size");
                 }
+                verifyOtaApk(temp);
                 if (!apkUrl.equals(currentTvBase + "/api/mobile/apk") || !temp.renameTo(out))
                     throw new Exception("Unable to stage update");
                 Uri contentUri = Uri.parse("content://" + ApkFileProvider.AUTHORITY + "/update.apk");

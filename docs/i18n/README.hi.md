@@ -4,15 +4,22 @@
 
 **LG webOS स्मार्ट टीवी की होम स्क्रीन पर क़ुरआन पढ़ें, नमाज़ का समय देखें और अज़ान सुनें। तिलावत सुनते हुए चाहें तो स्क्रीन बंद कर दें और अपने Android फ़ोन से आवाज़ कम या ज़्यादा करें।**
 
-[![Islamic TV OS v5.2.0](https://img.shields.io/badge/Islamic%20TV%20OS-v5.2.0-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
-[![Android रिमोट v1.4.5](https://img.shields.io/badge/Android%20%E0%A4%B0%E0%A4%BF%E0%A4%AE%E0%A5%8B%E0%A4%9F-v1.4.5-297342?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk)
-[![Android TV APK v5.2.0](https://img.shields.io/badge/Android%20TV%20APK-v5.2.0-08665B?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk)
+[![Islamic TV OS v5.3.0](https://img.shields.io/badge/Islamic%20TV%20OS-v5.3.0-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
+[![Android रिमोट v1.4.6](https://img.shields.io/badge/Android%20%E0%A4%B0%E0%A4%BF%E0%A4%AE%E0%A5%8B%E0%A4%9F-v1.4.6-297342?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk)
+[![Android TV APK v5.3.0](https://img.shields.io/badge/Android%20TV%20APK-v5.3.0-08665B?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk)
 [![भाषाएँ 15](https://img.shields.io/badge/%E0%A4%AD%E0%A4%BE%E0%A4%B7%E0%A4%BE%E0%A4%8F%E0%A4%81-15-264653?style=for-the-badge)](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=hi)
 [![लाइसेंस MIT](https://img.shields.io/badge/%E0%A4%B2%E0%A4%BE%E0%A4%87%E0%A4%B8%E0%A5%87%E0%A4%82%E0%A4%B8-MIT-8C641F?style=for-the-badge)](../../LICENSE)
 
 > **[एक क्लिक में हिन्दी डेमो खोलें](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=hi)** ब्राउज़र में डेमो फ़ोन की खड़ी स्क्रीन और कंप्यूटर व टीवी की चौड़ी स्क्रीन के हिसाब से अपने आप ढल जाता है। कुछ भी इंस्टॉल करने या रूट करने की ज़रूरत नहीं है।
 
-[टीवी पैकेज और Android Remote v1.4.5 डाउनलोड करें](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest) · [एआई से सेटअप कराने के लिए तैयार निर्देश](../../AI_SETUP_PROMPT.md) · [सिस्टम की बनावट](../../ARCHITECTURE.md) · [स्रोत और लाइसेंस](../../LICENSES.md) · [MIT लाइसेंस](../../LICENSE)
+[![अपना डिवाइस चुनें →](https://img.shields.io/badge/%E0%A4%85%E0%A4%AA%E0%A4%A8%E0%A4%BE%20%E0%A4%A1%E0%A4%BF%E0%A4%B5%E0%A4%BE%E0%A4%87%E0%A4%B8%20%E0%A4%9A%E0%A5%81%E0%A4%A8%E0%A5%87%E0%A4%82-%E2%86%92-126457?style=for-the-badge)](https://islamicdevcoder.github.io/islamic-tv-os/get.html)
+[![Chrome Web Store LIVE](https://img.shields.io/badge/Chrome%20Web%20Store-LIVE-146C42?style=for-the-badge)](https://chromewebstore.google.com/detail/fckijnloohonggkipfeedfcclibfapma)
+[![Microsoft Edge Add-ons LIVE](https://img.shields.io/badge/Microsoft%20Edge%20Add--ons-LIVE-096692?style=for-the-badge)](https://microsoftedge.microsoft.com/addons/detail/meellfgjfakonbkdioggenanbgbdkonc)
+[![macOS Homebrew Tap LIVE](https://img.shields.io/badge/macOS%20Homebrew%20Tap-LIVE-795016?style=for-the-badge)](https://github.com/Islamicdevcoder/homebrew-tap)
+
+macOS (Apple Silicon) · `brew install --cask islamicdevcoder/tap/islamic-tv-os`
+
+[टीवी पैकेज और Android Remote v1.4.6 डाउनलोड करें](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest) · [एआई से सेटअप कराने के लिए तैयार निर्देश](../../AI_SETUP_PROMPT.md) · [सिस्टम की बनावट](../../ARCHITECTURE.md) · [स्रोत और लाइसेंस](../../LICENSES.md) · [MIT लाइसेंस](../../LICENSE)
 
 ## बिना संगीत के 2 मिनट 52 सेकंड में पूरी झलक
 
@@ -32,16 +39,21 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 
 | तरीक़ा | क्या चाहिए | क्या कर सकते हैं |
 | --- | --- | --- |
-| **Android TV / Google TV / Fire TV** | [APK v5.2.0](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk) · रूट की ज़रूरत नहीं | D-Pad · Leanback · OTA (SHA-256) |
+| **Android TV / Google TV / Fire TV** | [APK v5.3.0](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk) · रूट की ज़रूरत नहीं | D-Pad · Leanback · OTA (SHA-256) |
 | **लाइव डेमो / ऑफ़लाइन डेस्कटॉप PWA** | कोई भी स्मार्ट टीवी या कंप्यूटर जिस पर आधुनिक ब्राउज़र हो | मदीना मुसहफ़ ऑफ़लाइन पढ़ें और हिफ़्ज़ के लिए पाठ छिपाएँ। तफ़सीर, अनुवाद, नमाज़ के वक़्त, पढ़ने के कार्ड, मस्जिद बोर्ड, अज़कार और क़ुरआन रेडियो भी उपलब्ध हैं। |
 | **नेटिव डेस्कटॉप ऐप** | Windows / macOS / Linux ([Tauri v2](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)) | यह हल्का ऐप सिस्टम ट्रे में रहता है, बैकग्राउंड में अज़ान सुनाता है और नमाज़ के वक़्त सिस्टम के ज़रिए सूचना देता है। कंप्यूटर चालू होते ही ऐप अपने आप खुल सकता है। `F11` से फ़ुल स्क्रीन एम्बिएंट मोड खुलता है। मिनिमाइज़ करने पर GPU का इस्तेमाल लगभग शून्य हो जाता है। |
 | **नए टैब का एक्सटेंशन** | Chrome / Edge / Firefox (`islamic-tv-extension-*.zip`, Manifest V3, निजता में दखल देने वाली अनुमतियाँ नहीं माँगता) | हर नए टैब में नमाज़ के वक़्त और पढ़ने की सामग्री एक सादे पेज पर दिखती है। छोटे से सर्च बार में आप सर्च इंजन बदल सकते हैं (`/` · Google / DuckDuckGo / Bing / Startpage)। |
 | **लाइव डेस्कटॉप वॉलपेपर** | [Lively Wallpaper](https://www.rocksdanister.com/lively/) (मुफ़्त और ओपन सोर्स) या Wallpaper Engine (`islamic-tv-wallpaper.zip`) | नमाज़ के वक़्त के साथ बारी-बारी से आयतें और हदीसें दिखती हैं। थीम, भाषा और शहर बदलते ही बदलाव दिखता है। |
+| **LG webOS (बिना रूट के `.ipk`)** | Developer Mode या [webOS Homebrew Channel](https://github.com/webosbrew/webos-homebrew-channel) | अलग ऐप में ऑफ़लाइन पढ़ें और नमाज़ के वक़्त देखें। LG की होम स्क्रीन वैसी ही रहती है। |
 | LG webOS पर सभी सुविधाएँ | ऐसा रूट किया हुआ LG टीवी जो इस ऐप को चला सके और जिस पर Homebrew Channel, SSH और Glasshouse तैयार हों | होम स्क्रीन बदलें, बैकलाइट कम करें और HDMI पर कुछ देखते समय भी अज़ान सुनें। |
 | Android फ़ोन को रिमोट बनाएँ | Android 8.0 या नया संस्करण और उसी घरेलू नेटवर्क पर टीवी में चल रही Companion सेवा | आवाज़ घटाएँ या बढ़ाएँ, HDMI इनपुट बदलें और कई टीवी की सेटिंग एक जैसी रखें। |
 
-## v5.2.0 की सुविधाएँ
+## v5.3.0 की सुविधाएँ
 
+- **अपनी फ़ाइलों से क़ुरआन सुनें।** कंप्यूटर, PWA या Android TV पर कोई फ़ोल्डर चुनें या रूट किए हुए LG webOS टीवी में USB ड्राइव लगाएँ। MP3, M4A और OGG फ़ाइलें ऑफ़लाइन सुनें। प्लेयर फ़ाइल के नाम में दिए गए नंबर `001`–`114` से सूरह अपने आप पहचानता है। स्लीप टाइमर लगाएँ या हिफ़्ज़ के लिए तिलावत दोहराएँ।
+- **रमज़ान मोड की सभी सुविधाएँ।** सहरी के अलार्म की आवाज़ धीरे-धीरे बढ़ती है। मग़रिब पर इफ़्तार की दुआ का कार्ड अपने आप दिखता है। एक टैप में आज रात की तरावीह का पारा मुसहफ़ में खोलें और 30 दिन में ख़त्म करने के लिए रोज़ की पढ़ाई का हिसाब रखें।
+- **क़िबला और बुज़ुर्गों की सुविधा।** मस्जिद बोर्ड और रिमोट पर उत्तर से क़िबले का सटीक कोण डिग्री में दिखता है। सरल मोड में अक्षर बड़े होते हैं और ऐनिमेशन कम हो जाते हैं।
+- **सत्यापित OTA अपडेट।** एक रिलीज़ टैग से Chrome Web Store, Microsoft Edge Add-ons, Firefox AMO, webOS Homebrew Channel (`manifest.json`), Android TV APK, Android Remote APK (v1.4.6), macOS Homebrew Tap और WinGet के लिए अपडेट अपने आप तैयार होते हैं। Firefox AMO, webOS Homebrew और WinGet पर प्रकाशन के अनुरोधों की समीक्षा जारी है। डिवाइस इंस्टॉल करने से पहले आपकी मंज़ूरी माँग सकता है।
 - **Android TV, Google TV और Fire TV।** बिना रूट किए [`Islamic-TV-AndroidTV.apk`](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk) इंस्टॉल करें। Leanback बैनर से ऐप खोलें और रिमोट के दिशा बटन (D-Pad) से चलाएँ। सभी 851 कार्ड और नमाज़ के समय की गणना ऑफ़लाइन उपलब्ध हैं। ऐप का OTA अपडेटर APK के SHA-256 हैश की जाँच करता है।
 - **हर प्लैटफ़ॉर्म पर अपडेट।** पहली बार इंस्टॉल करने के बाद Mobile Studio में एक टैप से LG की Glasshouse होम स्क्रीन, सहायक सेवा और उपलब्ध रिमोट APK अपडेट करें। कंप्यूटर या SSH की ज़रूरत नहीं है। टीवी SHA-256 की जाँच करता है और सेवा दोबारा शुरू न होने पर पिछला संस्करण अपने आप बहाल करता है। Android Remote स्थानीय नेटवर्क पर अपडेट होता है। डेस्कटॉप और वेब पर नए संस्करण की सूचना मिलती है। Service Worker मोबाइल PWA को अपने आप अपडेट करता है।
 - **[Home Assistant](../HOME_ASSISTANT.md) और स्मार्ट होम।** LG की सहायक सेवा बिना अतिरिक्त लाइब्रेरी के MQTT 3.1.1 से अपने आप डिवाइस खोजने की सुविधा देती है। अज़ान, रात में रोशनी कम होने या स्क्रीन बंद होने पर ऑटोमेशन चलाने के लिए HTTP/HTTPS वेबहुक इस्तेमाल करें।
@@ -74,11 +86,15 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 
 ## शुरू कैसे करें
 
-1. **ब्राउज़र में आज़माएँ।** Chrome या Edge में [डेमो खोलें](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=hi) और ऑफ़लाइन इस्तेमाल के लिए **Install App (PWA)** चुनें। [नए टैब](https://islamicdevcoder.github.io/islamic-tv-os/?newtab=1&lang=hi) और [वॉलपेपर](https://islamicdevcoder.github.io/islamic-tv-os/?wallpaper=1&lang=hi) का प्रीव्यू भी देखें। अपने सर्वर पर वेब संस्करण चलाने के लिए Python से [यह स्क्रिप्ट](../../tools/build_standalone.py) चलाएँ और `dist/standalone/` की सामग्री को स्टैटिक वेबसाइट के रूप में प्रकाशित करें।
-2. [नवीनतम रिलीज़](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest) से डेस्कटॉप ऐप, एक्सटेंशन और वॉलपेपर के तैयार पैकेज डाउनलोड करें। Windows `.exe` / `.msi` · macOS `.dmg` · Linux `.AppImage` / `.deb` · Chrome / Edge / Firefox `.zip` · Lively / Wallpaper Engine `.zip`
-3. **अपने टीवी की जाँच करें।** [सेटअप के लिए तैयार निर्देश](../../AI_SETUP_PROMPT.md) अपने एआई कोडिंग सहायक में पेस्ट करें। टीवी का मॉडल और webOS का संस्करण बताएँ ताकि वह सही तरीक़ा सुझा सके।
-4. **LG पर पूरा संस्करण इंस्टॉल करें।** रूट किए हुए टीवी पर [Homebrew Channel](https://github.com/webosbrew/webos-homebrew-channel), SSH और [Glasshouse](https://github.com/rorygallagher2024/glasshouse) सेट करें। जिस कंप्यूटर पर Python 3.9 या उससे नया संस्करण और OpenSSH हो, उस पर [सेटअप सहायक](../../tools/setup.py) चलाएँ। टीवी का स्थानीय नेटवर्क पता भरें और जाँच के लिए `preflight` चुनें। जाँच सफल होने पर सहायक दोबारा चलाएँ, `install` चुनें और `Custom Home` चालू करें।
-5. **फ़ोन जोड़ें।** [Islamic-TV-Remote.apk](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk) इंस्टॉल करें। फ़ोन को टीवी वाले वाई-फ़ाई से जोड़ें और टीवी पर दिख रहा QR कोड स्कैन करें।
+1. **LG webOS (बिना रूट के)** · Developer Mode या पहले से मौजूद webOS Homebrew Channel से [`.ipk`](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest) पैकेज इंस्टॉल करें। LG की होम स्क्रीन से ऐप खोलकर दिशा वाले बटन आज़माएँ।
+2. **ब्राउज़र में आज़माएँ।** Chrome या Edge में [डेमो खोलें](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=hi) और ऑफ़लाइन इस्तेमाल के लिए **Install App (PWA)** चुनें। [नए टैब](https://islamicdevcoder.github.io/islamic-tv-os/?newtab=1&lang=hi) और [वॉलपेपर](https://islamicdevcoder.github.io/islamic-tv-os/?wallpaper=1&lang=hi) का प्रीव्यू भी देखें। अपने सर्वर पर वेब संस्करण चलाने के लिए Python से [यह स्क्रिप्ट](../../tools/build_standalone.py) चलाएँ और `dist/standalone/` की सामग्री को स्टैटिक वेबसाइट के रूप में प्रकाशित करें।
+3. [नवीनतम रिलीज़](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest) से डेस्कटॉप ऐप, एक्सटेंशन और वॉलपेपर के तैयार पैकेज डाउनलोड करें। Windows `.exe` / `.msi` · macOS `.dmg` · Linux `.AppImage` / `.deb` · Chrome / Edge / Firefox `.zip` · Lively / Wallpaper Engine `.zip`
+
+### रूट किए हुए LG टीवी पर Glasshouse का वैकल्पिक सेटअप
+
+1. **अपने टीवी की जाँच करें।** [सेटअप के लिए तैयार निर्देश](../../AI_SETUP_PROMPT.md) अपने एआई कोडिंग सहायक में पेस्ट करें। टीवी का मॉडल और webOS का संस्करण बताएँ ताकि वह सही तरीक़ा सुझा सके।
+2. **LG पर पूरा संस्करण इंस्टॉल करें।** रूट किए हुए टीवी पर [Homebrew Channel](https://github.com/webosbrew/webos-homebrew-channel), SSH और [Glasshouse](https://github.com/rorygallagher2024/glasshouse) सेट करें। जिस कंप्यूटर पर Python 3.9 या उससे नया संस्करण और OpenSSH हो, उस पर [सेटअप सहायक](../../tools/setup.py) चलाएँ। टीवी का स्थानीय नेटवर्क पता भरें और जाँच के लिए `preflight` चुनें। जाँच सफल होने पर सहायक दोबारा चलाएँ, `install` चुनें और `Custom Home` चालू करें।
+3. **फ़ोन जोड़ें।** [Islamic-TV-Remote.apk](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk) इंस्टॉल करें। फ़ोन को टीवी वाले वाई-फ़ाई से जोड़ें और टीवी पर दिख रहा QR कोड स्कैन करें।
 
 ## निजता, लाइसेंस और ज़िम्मेदारी
 

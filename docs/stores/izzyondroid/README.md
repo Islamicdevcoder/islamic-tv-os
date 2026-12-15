@@ -1,6 +1,11 @@
 # Android inclusion · IzzyOnDroid and F-Droid
 
-Submit each package separately. The included [Fastlane metadata](fastlane/metadata/android/en-US/) describes **Islamic TV Remote** (`com.islamic.tv.remote`). It needs a compatible TV companion on the same network. **Islamic TV OS for Android TV** (`com.islamic.tv.sanctuary`) is a separate standalone app. Use its [own copy](androidtv/fastlane/metadata/android/en-US/) for a TV submission.
+Submit each package separately. The TV app runs on its own. The phone remote needs a compatible companion on a TV on the same network.
+
+| App | Package ID | Signed release asset | Fastlane copy |
+|---|---|---|---|
+| Islamic TV OS for Android TV | `com.islamic.tv.sanctuary` | `Islamic-TV-AndroidTV.apk` | [English](androidtv/fastlane/metadata/android/en-US/) · [العربية](androidtv/fastlane/metadata/android/ar/) |
+| Islamic TV Remote | `com.islamic.tv.remote` | `Islamic-TV-Remote.apk` | [English](fastlane/metadata/android/en-US/) · [العربية](fastlane/metadata/android/ar/) |
 
 ## Before requesting inclusion
 
@@ -10,7 +15,7 @@ Submit each package separately. The included [Fastlane metadata](fastlane/metada
 
 ## Metadata and submission
 
-Use the matching `fastlane/metadata/android/en-US/` tree in the source location agreed with the repository maintainer. These documentation examples are outside automatic discovery paths. For a monorepo, specify the metadata directory for each application. Keep `title.txt` within 30 characters and `short_description.txt` within 80. Add `images/icon.png`, device-specific screenshots in `images/phoneScreenshots/` or `images/tvScreenshots/` and `changelogs/<versionCode>.txt`. Use real Android captures.
+Use the matching `fastlane/metadata/android/` tree with both `en-US/` and `ar/` locales in the source location agreed with the repository maintainer. These documentation examples are outside automatic discovery paths. For a monorepo, specify the metadata directory for each application. Keep `title.txt` within 30 characters and `short_description.txt` within 80. Add `images/icon.png`, device-specific screenshots in `images/phoneScreenshots/` or `images/tvScreenshots/` and `changelogs/<versionCode>.txt`. Use real Android captures.
 
 1. **IzzyOnDroid** distributes developer-signed APKs. Review the [inclusion criteria](https://izzyondroid.org/contributing/NewAppInclusions/), search for an existing request, then open the [app inclusion form](https://codeberg.org/IzzyOnDroid/repodata/issues/new?template=.forgejo%2Fissue_template%2Fapp-inclusion-request.yaml) with source, license, APK, metadata path, build steps and privacy details.
 2. **F-Droid** builds from source. Check its [inclusion policy](https://f-droid.org/docs/Inclusion_Policy/) and [submission guide](https://f-droid.org/docs/Submitting_to_F-Droid/). File a [packaging request](https://gitlab.com/fdroid/rfp/-/issues/new) or submit an [fdroiddata merge request](https://gitlab.com/fdroid/fdroiddata/-/merge_requests/new) with one metadata YAML per package and a reproducible build recipe. Declare applicable anti-features, including non-free network dependencies where relevant. Do not ship release keystores or depend on prebuilt APKs for this route.

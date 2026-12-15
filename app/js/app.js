@@ -15,6 +15,11 @@
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const pad = (n) => (n < 10 ? '0' : '') + n;
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const APP_VERSION = (document.documentElement && document.documentElement.getAttribute('data-app-version')) || '5.3.0';
+  /** v5.3: tells local-quran.js / ramadan-mode.js what changed ('itv:room', 'itv:settings', …) without coupling. */
+  function emitV53(name, detail) {
+    try { window.dispatchEvent(new CustomEvent('itv:' + name, { detail: detail || {} })); } catch (_) {}
+  }
 
   /* ══════════════════════════════════════════════════════════ icons */
   const ICONS = {
@@ -194,8 +199,12 @@
     adhan: JSON.parse(JSON.stringify(DEFAULT_ADHAN)),
     khatmah: { doneJuz: [], lastPage: 1 },
     safeMode: false, safePin: '', wizardDone: false, wizardPending: false,
-    cardPalette: 'auto', readingIntervalSec: 45, favoriteIds: [], cardFilter: '', booksRev: 5
+    cardPalette: 'auto', readingIntervalSec: 45, favoriteIds: [], cardFilter: '', booksRev: 5,
+    // v5.3: Sunnah-fast switches (Prayer.FAST_LABELS bits; bit 6 = Mondays & Thursdays together) and Ramadan Mode
+    fastBits: 127,
+    ramadan: { preview: false, suhoor: false, suhoorMin: 45 }
   };
+  const SUHOOR_MINUTES = [30, 45, 60, 90];
   let S = JSON.parse(JSON.stringify(DEFAULTS));
   let settingsAuthoritative = false;
   let settingsReadyPromise = null;
@@ -277,6 +286,13 @@
     s.safePin = /^\d{4}$/.test(String(s.safePin || '')) ? String(s.safePin) : '';
     s.safeMode = !!(s.safeMode && s.safePin);
     s.wizardDone = !!s.wizardDone;
+    s.fastBits = Number.isFinite(Number(s.fastBits)) ? (Number(s.fastBits) & 127) : 127;
+    const rm = (s.ramadan && typeof s.ramadan === 'object') ? s.ramadan : {};
+    s.ramadan = {
+      preview: !!rm.preview,
+      suhoor: !!rm.suhoor,
+      suhoorMin: SUHOOR_MINUTES.indexOf(rm.suhoorMin | 0) >= 0 ? (rm.suhoorMin | 0) : 45
+    };
     if (!DATA || !Array.isArray(DATA.reciters) || !DATA.reciters.some((r) => r.id === s.mushafReciter && r.everyayahFolder)) {
       s.mushafReciter = 'husary';
     }
@@ -377,6 +393,8 @@
     const m = mode === 'simple' ? 'simple' : 'advanced';
     const changed = stage.dataset.ui !== m;
     stage.dataset.ui = m;
+    // v5.3: body.simple-mode drives the calm, motion-free styles in v53-features.css (elders / family mode)
+    if (document.body) document.body.classList.toggle('simple-mode', m === 'simple');
     if (changed) invalidateFocusCache();
     if (m === 'simple' && (activeRoom === 'youtube' || activeRoom === 'channels')) {
       showRoom('home');
@@ -1019,6 +1037,8 @@
   }
   let lastAdhanFiredKey = '';
   let PREVIEW_RAMADAN = false, PREVIEW_EID = false, eidPlaying = false;
+  /** v5.3: Ramadan Mode outside Ramadan — the ?ramadan=1 preview link or the Settings "Preview / Enable" switch. */
+  const isRamadanPreview = () => !!(PREVIEW_RAMADAN || (S.ramadan && S.ramadan.preview));
   function stopSpecialAudio() {
     eidPlaying = false;
     const eb = $('#eid-btn');
@@ -1076,10 +1096,19 @@
     }
   }
   let lastRamadanSig = '';
+  /** v5.3: re-evaluate the Ramadan strip right away (preview switch, Suhoor settings) and tell ramadan-mode.js. */
+  function refreshRamadanNow() {
+    lastRamadanSig = '';
+    if (P && clock) {
+      const now = Date.now();
+      updateRamadanAndEid(now, cachedPrayerState(now).ps);
+    }
+    if (window.RamadanMode && typeof window.RamadanMode.refresh === 'function') window.RamadanMode.refresh();
+  }
   function updateRamadanAndEid(now, ps) {
     if (!P || !clock) return;
     const h = hijriOf(now);
-    const isRamadan = PREVIEW_RAMADAN || h.month === 8;
+    const isRamadan = isRamadanPreview() || h.month === 8;
     const isEid = PREVIEW_EID || (h.month === 9 && h.day === 1) || (h.month === 11 && h.day >= 10 && h.day <= 13);
     let imStr = '', ifStr = '', beforeImsak = false, beforeIftar = false, remStr = '';
     if (isRamadan && ps && ps.d && ps.d.T0) {
@@ -1091,7 +1120,8 @@
       ifStr = ifT.text + (ifT.suf ? ' ' + ifT.suf : '');
       beforeImsak = now < imsakMs;
       beforeIftar = now >= ps.d.T0[0] && now < iftarMs;
-      remStr = beforeIftar ? (' · ' + hms(iftarMs - now, false)) : '';
+      // the separator comes from CSS (.rs-count::before); an extra ' · ' here printed it twice
+      remStr = beforeIftar ? hms(iftarMs - now, false) : '';
     }
     const sig = (isRamadan ? '1' : '0') + '|' + (isEid ? '1' : '0') + '|' + imStr + '|' + ifStr + '|' + (beforeImsak ? '1' : '0') + '|' + (beforeIftar ? '1' : '0') + '|' + remStr;
     if (sig === lastRamadanSig) return;
@@ -1194,7 +1224,7 @@
     }
     if (isKahfWindow) b.push(S.lang === 'ar' ? 'الجمعة · سورة الكهف' : 'Jumu\'ah · Surah Al-Kahf');
     if (P && typeof P.fastKind === 'function') {
-      const fk = P.fastKind(h.month, h.day, wd, P.FAST_DEFAULT);
+      const fk = P.fastKind(h.month, h.day, wd, S.fastBits != null ? (S.fastBits | 0) : P.FAST_DEFAULT);
       if (fk >= 0 && FAST_BADGE[fk]) b.push(FAST_BADGE[fk]);
     }
     return b.slice(0, 2);
@@ -1239,9 +1269,13 @@
         invalidateFocusCache();
       }
     }
+    refreshSpecialPills();
+  }
+  function refreshSpecialPills() {
     const tb = $('#room-home .topbar');
-    const eb = $('#eid-btn');
-    if (tb) tb.classList.toggle('has-special-pill', (kb && !kb.hidden) || (eb && !eb.hidden));
+    if (!tb) return;
+    const shown = ['#kahf-btn', '#eid-btn', '#tarawih-btn'].some((sel) => { const b = $(sel); return !!(b && !b.hidden); });
+    tb.classList.toggle('has-special-pill', shown);
   }
 
   function renderStatusBinds(now, ps) {
@@ -1984,6 +2018,9 @@
     if (MJ.open) return [$('#masjid-overlay')];
     if (DF.open) return [$('#dhikr-focus')];
     if (ND.open) return [$('#night-dim-overlay')];
+    // v5.3: the Iftar Dua card floats over any room; while shown its Close button is reachable with the D-pad.
+    const ifd = $('#iftar-dua');
+    if (ifd && !ifd.hidden) return [$('#room-' + activeRoom), $('#dock'), ifd];
     return [$('#room-' + activeRoom), $('#dock')];
   }
   const inLayer = (el) => layerRoots().some((r) => r && r.contains(el));
@@ -2308,6 +2345,7 @@
       $$('.dock-tab').forEach((t) => t.classList.toggle('is-active', t.dataset.arg === name));
       if (ROOM_ENTER[name]) ROOM_ENTER[name]();
       reportRemoteNow(false);
+      emitV53('room', { room: name });
     }
     if (name === 'home') { if (!paused) scheduleTick(); startCardTimer(); }
     else { stopCardTimer(); if (P && clock) updatePrayerBanner(cachedPrayerState(Date.now()).ps, Date.now()); if (!paused) scheduleTick(); }
@@ -2340,6 +2378,7 @@
   function goBack() {
     if (bannerVisible) { dismissPrayerBanner(); return; }
     if (topModal()) { closeModal(); return; }
+    if (window.RamadanMode && typeof window.RamadanMode.handleBack === 'function' && window.RamadanMode.handleBack()) return;
     if (MJ.open) { closeMasjid(); return; }
     if (DF.open) { closeDhikrFocus(); return; }
     if (ND.open) { closeNightDim(); return; }
@@ -4325,14 +4364,43 @@
     }).join('');
     invalidateFocusCache();
     updateKhatmahBadge();
+    if (window.RamadanMode && typeof window.RamadanMode.refresh === 'function') window.RamadanMode.refresh();
   }
   function openKhatmah() {
     renderKhatmah();
     openModal($('#khatmah-modal'));
   }
+  /* ── v5.3: Qibla bearing (Prayer.qiblaInfo) for the Masjid Board and Settings ── */
+  const QIBLA_WORD = { ar: 'القبلة', en: 'Qibla', fr: 'Qibla', tr: 'Kıble', ur: 'قبلہ', id: 'Kiblat', bn: 'কিবলা',
+    ms: 'Kiblat', ru: 'Кибла', de: 'Qibla', zh: 'Qibla', es: 'Alquibla', fa: 'قبله', hi: 'क़िबला', sw: 'Kibla' };
+  function qiblaData() {
+    if (!P || !city || typeof P.qiblaInfo !== 'function') return null;
+    try { return P.qiblaInfo(city.lat, city.lng); } catch (e) { return null; }
+  }
+  /** A tiny crisp compass: north tick on top, the needle rotated to the exact bearing (SVG attribute, CSP-safe). */
+  function qiblaCompassSvg(deg) {
+    const r = Math.round(deg * 10) / 10;
+    return '<svg class="qibla-compass" viewBox="0 0 48 48" aria-hidden="true" focusable="false">' +
+      '<circle class="qc-ring" cx="24" cy="24" r="20.5"/>' +
+      '<path class="qc-ticks" d="M24 4.5v4M24 39.5v4M4.5 24h4M39.5 24h4"/>' +
+      '<path class="qc-north" d="M24 .8l2.6 4.2h-5.2z"/>' +
+      '<g transform="rotate(' + r + ' 24 24)"><path class="qc-tail" d="M24 24v13"/><path class="qc-needle" d="M24 7l5.4 15.6L24 19.6l-5.4 3z"/></g>' +
+      '<circle class="qc-hub" cx="24" cy="24" r="2.6"/></svg>';
+  }
+  /** "136° SE · القبلة ١٣٦° جنوب شرق" in Arabic; "Qibla 136° SE" (localized word) elsewhere. */
+  function qiblaTextHtml(q) {
+    const latin = '<bdi dir="ltr" class="qb-latin">' + q.rounded + '° ' + q.en + '</bdi>';
+    if (S.lang === 'ar') return latin + '<span class="qb-sep"> · </span><bdi class="qb-ar">' + esc(QIBLA_WORD.ar + ' ' + N(q.rounded) + '° ' + q.ar) + '</bdi>';
+    return '<bdi class="qb-word">' + esc(QIBLA_WORD[S.lang] || QIBLA_WORD.en) + '</bdi> ' + latin;
+  }
+  function qiblaBadgeHtml() {
+    const q = qiblaData();
+    if (!q) return '';
+    return '<span class="qibla-badge">' + qiblaCompassSvg(q.deg) + '<span class="qb-text">' + qiblaTextHtml(q) + '</span></span>';
+  }
   const MJ_CACHE = {
     els: null,
-    citySig: '', dateSig: '', clockMinSig: '', secText: '', nextLabel: '', nextCount: '', iqamaSig: '', gridSig: ''
+    citySig: '', dateSig: '', clockMinSig: '', secText: '', nextLabel: '', nextCount: '', iqamaSig: '', gridSig: '', qiblaSig: ''
   };
   function masjidEls() {
     if (MJ_CACHE.els) return MJ_CACHE.els;
@@ -4345,7 +4413,8 @@
       nextLabel: $('#mj-next-label'),
       nextCount: $('#mj-next-count'),
       iqama: $('#mj-iqama'),
-      grid: $('#mj-grid')
+      grid: $('#mj-grid'),
+      qibla: $('#mj-qibla')
     };
     return MJ_CACHE.els;
   }
@@ -4395,6 +4464,15 @@
     if (cityText !== MJ_CACHE.citySig) {
       MJ_CACHE.citySig = cityText;
       if (els.city) els.city.textContent = cityText;
+    }
+    if (els.qibla) {
+      const qSig = (c.lat || '') + ',' + (c.lng || '') + '|' + S.lang + '|' + S.digits;
+      if (qSig !== MJ_CACHE.qiblaSig) {
+        MJ_CACHE.qiblaSig = qSig;
+        const qHtml = qiblaBadgeHtml();
+        els.qibla.innerHTML = qHtml;
+        els.qibla.hidden = !qHtml;
+      }
     }
     const w = clock.wall(now + (S.tzAdjustHr | 0) * 3600000);
     const minKey = Math.floor(now / 60000);
@@ -4640,6 +4718,29 @@
       setBtn('toggleLargePrint', '', S.largePrint ? (T('largePrintOn') || 'مفعّل · خط كبير') : (T('largePrintOff') || 'عادي'), 'sparkles', S.largePrint) +
       setBtn('openMasjid', '', T('masjidMode') || 'وضع شاشة المسجد', 'mosque') +
       setBtn('openKhatmah', '', T('khatmahTitle') || 'متابع الختمة العائلي', 'book');
+    // v5.3: Qibla bearing, Ramadan Mode (preview + Suhoor alarm) and the Sunnah-fast switches
+    const L = (ar, en) => (S.lang === 'ar' ? ar : en);
+    const qHtml = qiblaBadgeHtml();
+    const qiblaRow = qHtml
+      ? setRow(L('اتجاه القبلة', 'Qibla direction'), esc(cityLabel(c)) + ' · ' + L('من الشمال الحقيقي باتجاه عقارب الساعة', 'clockwise from true north'),
+        '<div class="qibla-setting">' + qHtml + '</div>', true, 'set-qibla')
+      : '';
+    const rmc = S.ramadan || DEFAULTS.ramadan;
+    const ramadanControls =
+      setBtn('ramadanPreview', '', rmc.preview ? L('معاينة وضع رمضان: مفعّلة ✓', 'Ramadan Mode preview: on ✓') : L('معاينة / تفعيل وضع رمضان', 'Preview / Enable Ramadan Mode'), 'moon', rmc.preview) +
+      setBtn('ramadanSuhoor', '', rmc.suhoor ? L('منبّه السحور: مفعّل ✓', 'Suhoor alarm: on ✓') : L('منبّه السحور: متوقف', 'Suhoor alarm: off'), 'sun', rmc.suhoor) +
+      (rmc.suhoor ? SUHOOR_MINUTES.map((m) => setBtn('ramadanSuhoorMin', String(m), L(N(m) + ' د قبل الإمساك', m + ' min before Imsak'), null, rmc.suhoorMin === m)).join('') : '') +
+      setBtn('ramadanTestAlarm', '', L('تجربة منبّه السحور', 'Test Suhoor alarm'), 'play');
+    const ramadanRow = setRow(L('وضع رمضان', 'Ramadan Mode'),
+      L('يعمل تلقائياً في رمضان: الإمساك والإفطار، دعاء الإفطار، جزء التراويح ووتيرة الختمة · منبّه السحور يرفع صوت التلاوة تدريجياً خلال ٣٠ ثانية',
+        'Turns on by itself in Ramadan: Imsak & Iftar, the Iftar dua, tonight\'s Tarawih Juz and Khatmah pace · the Suhoor alarm raises a recitation gently over 30 seconds'),
+      ramadanControls, true, 'set-ramadan');
+    const fastBtns = (P && Array.isArray(P.FAST_LABELS) && typeof P.fastSwitchLabel === 'function')
+      ? P.FAST_LABELS.map((_, bit) => setBtn('toggleFast', String(bit), P.fastSwitchLabel(bit, S.lang), null, ((S.fastBits | 0) & (1 << bit)) !== 0)).join('')
+      : '';
+    const fastRow = fastBtns
+      ? setRow(L('تذكير صيام السنن', 'Sunnah fasting reminders'), L('زر «الإثنين والخميس» يتحكم باليومين معاً', 'The “Mondays & Thursdays” switch controls both days together'), fastBtns, true, 'set-fasts')
+      : '';
     const isStandalone = hasBridge('isStandaloneMode') && window.TvBridge.isStandaloneMode();
     const safeControls =
       setBtn('toggleSafeMode', '', S.safeMode ? 'مفعّل · محمي برمز PIN ✓' : 'متوقف · تفعيل قفل الأطفال', 'power', S.safeMode) +
@@ -4651,10 +4752,12 @@
         setRow(T('langLabel') || 'اللغة · Language (10)', '', langBtns, true, 'set-lang') +
         setRow(T('themeLabel') || 'المظهر والألوان (5 ثيمات)', '', themeBtns, true, 'set-theme') +
         setRow(T('cityLabel') || 'المدينة', '', setBtn('setCity', '', c.ar + ' · ' + c.countryAr, 'pin'), true) +
+        qiblaRow +
+        ramadanRow +
         setRow(T('adhanLabel') || 'صوت الأذان وتكبيرات العيد', '', adhanControls, true, 'set-adhan') +
         setRow(T('safeModeLabel') || 'حماية الأطفال (Safe Mode)', '', safeControls, true, 'set-safe') +
         setRow(T('cardPaletteLabel') || 'لون بطاقة القراءة', TT('readingTitle', 'وضع القراءة المتأمّلة'), paletteBtns, true, 'set-card-palette') +
-        setRow((T('openWizardBtn') || 'معالج الإعداد السريع') + ' · v5.2.0', '', setBtn('openWizard', '', T('openWizardBtn') || 'معالج الإعداد السريع', 'sparkles'), true) +
+        setRow((T('openWizardBtn') || 'معالج الإعداد السريع') + ' · v' + APP_VERSION, '', setBtn('openWizard', '', T('openWizardBtn') || 'معالج الإعداد السريع', 'sparkles'), true) +
         '</div>';
     } else {
       body.innerHTML = '<div class="set-grid">' +
@@ -4675,6 +4778,9 @@
         setRow(T('madhabLabel') || 'مذهب صلاة العصر', '', setBtn('setMadhab', '', 'تلقائي', null, !S.madhab) + setBtn('setMadhab', 'shafi', 'الجمهور', null, S.madhab === 'shafi') + setBtn('setMadhab', 'hanafi', 'الحنفي', null, S.madhab === 'hanafi')) +
         setRow(T('hijriLabel') || 'تعديل التاريخ الهجري', 'بالأيام', setBtn('setHijri', '-1', '− يوم', null) + '<span class="adj-val' + (S.hijriAdjust ? ' nz' : '') + '" id="set-hijri-val">' + N((S.hijriAdjust > 0 ? '+' : '') + S.hijriAdjust) + '</span>' + setBtn('setHijri', '1', '+ يوم', null)) +
         setRow(T('prayerAdjLabel') || 'تعديل مواقيت الصلاة', 'بالدقائق لمطابقة توقيت مسجدك', adj, true) +
+        qiblaRow +
+        ramadanRow +
+        fastRow +
         setRow(T('sleepTimerLabel') || 'مؤقت النوم', T('sleepTimerSub') || 'إيقاف الصوت وإطفاء الشاشة تلقائياً', sleepBtns, false, 'set-sleep') +
         setRow(T('autoContinueLabel') || 'الانتقال التلقائي للسورة التالية', T('autoContinueSub') || 'متابعة التلاوة عند انتهاء السورة', setBtn('set-autocont', '', S.autoContinue ? 'مفعّل · تلاوة متواصلة' : 'متوقف · سورة واحدة', 'repeat', S.autoContinue, 'set-autocont')) +
         (isStandalone ? '' : (
@@ -4686,7 +4792,7 @@
         setRow(T('clockFormat') || 'صيغة الوقت', '', setBtn('setClock', '12', '١٢ ساعة (ص/م)', null, !S.clock24) + setBtn('setClock', '24', '٢٤ ساعة', null, S.clock24)) +
         setRow(T('digitsLabel') || 'الأرقام', '', setBtn('setDigits', 'ar', '١٢٣ عربية', null, S.digits !== 'latn') + setBtn('setDigits', 'latn', '123 لاتينية', null, S.digits === 'latn')) +
         setRow(T('mushafReciterLabel') || 'قارئ المصحف الافتراضي', '', setBtn('setMushafReciter', '', mr ? mr.name : 'حسب المصحف', 'mic')) +
-        setRow((isStandalone ? (T('standaloneBadge') || 'النسخة المستقلة') : 'التلفاز') + ' · v5.2.0', '', setBtn('openWizard', '', T('openWizardBtn') || 'معالج الإعداد السريع', 'sparkles') + (isStandalone ? '' : setBtn('lgHome', '', T('lgHome') || 'واجهة LG الرئيسية', 'tv')) + setBtn('refreshAll', '', T('refreshData') || 'تحديث البيانات', 'refresh')) +
+        setRow((isStandalone ? (T('standaloneBadge') || 'النسخة المستقلة') : 'التلفاز') + ' · v' + APP_VERSION, '', setBtn('openWizard', '', T('openWizardBtn') || 'معالج الإعداد السريع', 'sparkles') + (isStandalone ? '' : setBtn('lgHome', '', T('lgHome') || 'واجهة LG الرئيسية', 'tv')) + setBtn('refreshAll', '', T('refreshData') || 'تحديث البيانات', 'refresh')) +
         '</div>';
     }
     body.scrollTop = prevScroll;
@@ -5086,6 +5192,47 @@
     setDigits: (v) => { S.digits = v; applySettings({ digitsChanged: true }); },
     openKahf: () => { closeAllModals(); showRoom('mushaf'); setTimeout(() => me('goToSurah', 18), 80); toast(T('kahfReminder') || 'سورة الكهف · الجمعة'); },
     openKhatmah: () => openKhatmah(),
+    /* v5.3 · Ramadan Mode & Sunnah-fast switches (Settings) */
+    ramadanPreview: () => {
+      S.ramadan.preview = !S.ramadan.preview;
+      saveSettings();
+      refreshRamadanNow();
+      if (topModal() === $('#settings-modal')) renderSettings();
+      toast(S.ramadan.preview
+        ? (S.lang === 'ar' ? 'وضع رمضان مفعّل للمعاينة ✓' : 'Ramadan Mode preview on ✓')
+        : (S.lang === 'ar' ? 'أُوقفت معاينة وضع رمضان · يعمل تلقائياً في رمضان' : 'Preview off · Ramadan Mode still turns on by itself in Ramadan'));
+    },
+    ramadanSuhoor: () => {
+      S.ramadan.suhoor = !S.ramadan.suhoor;
+      saveSettings();
+      refreshRamadanNow();
+      if (topModal() === $('#settings-modal')) renderSettings();
+      const m = S.ramadan.suhoorMin;
+      toast(S.ramadan.suhoor
+        ? (S.lang === 'ar' ? ('منبّه السحور: قبل الإمساك بـ ' + N(m) + ' دقيقة ✓') : ('Suhoor alarm: ' + m + ' min before Imsak ✓'))
+        : (S.lang === 'ar' ? 'أُوقف منبّه السحور' : 'Suhoor alarm off'));
+    },
+    ramadanSuhoorMin: (arg) => {
+      const m = parseInt(arg, 10) || 45;
+      if (SUHOOR_MINUTES.indexOf(m) < 0) return;
+      S.ramadan.suhoorMin = m;
+      saveSettings();
+      refreshRamadanNow();
+      if (topModal() === $('#settings-modal')) renderSettings();
+    },
+    ramadanTestAlarm: () => {
+      if (window.RamadanMode && typeof window.RamadanMode.testAlarm === 'function') window.RamadanMode.testAlarm();
+      else toast(S.lang === 'ar' ? 'وضع رمضان غير جاهز بعد' : 'Ramadan Mode is not ready yet');
+    },
+    toggleFast: (arg) => {
+      const bit = parseInt(arg, 10);
+      if (!(bit >= 0 && bit < 7)) return;
+      S.fastBits = ((S.fastBits | 0) ^ (1 << bit)) & 127;
+      saveSettings();
+      lastSunnahHtml = '';
+      if (P && clock) renderDates(Date.now());
+      if (topModal() === $('#settings-modal')) renderSettings();
+    },
     khToggle: (arg) => {
       const n = clamp(parseInt(arg, 10) || 0, 1, 30);
       if (!S.khatmah) S.khatmah = { doneJuz: [], lastPage: 1 };
@@ -5917,6 +6064,63 @@
     applyLocalCustom: (customObj) => {
       lastCustomSig = null;
       applyCustomPayload({ ok: true, custom: customObj || {} });
+    },
+    /**
+     * v5.3 module API for local-quran.js and ramadan-mode.js (loaded after app.js, deferred). Read-mostly: the
+     * modules never touch S directly except through the named setters, and every call is safe before boot ends.
+     */
+    v53: {
+      version: APP_VERSION,
+      registerActions: (map) => {
+        if (!map || typeof map !== 'object') return;
+        Object.keys(map).forEach((k) => { if (typeof map[k] === 'function' && !ACTIONS[k]) ACTIONS[k] = map[k]; });
+      },
+      t: (key) => T(key),
+      n: (v) => N(v),
+      esc: (s) => esc(s),
+      lang: () => S.lang || 'ar',
+      isRtl: () => isRtlLang(),
+      icon: (name, cls) => ic(name, cls),
+      hydrateIcons: (root) => hydrateIcons(root),
+      toast: (msg, ms) => toast(msg, ms),
+      invalidateFocus: () => invalidateFocusCache(),
+      focusIfLost: () => { if (!Focus.cur || !isUsable(Focus.cur) || !inLayer(Focus.cur)) setFocus(defaultFocus(), { noScroll: true }); },
+      isSimple: () => S.uiMode === 'simple',
+      ready: () => !!(P && clock),
+      ramadanSettings: () => Object.assign({}, S.ramadan || DEFAULTS.ramadan),
+      isRamadanPreview: () => isRamadanPreview(),
+      /** Hijri date {day, month (0 = Muharram), year} of the local calendar day of ms (+ plusDays), Settings' ±days applied. */
+      hijri: (ms, plusDays) => {
+        if (!P || !clock) return null;
+        const w = clock.wall(ms);
+        return P.hijriOf(w.getUTCFullYear(), w.getUTCMonth(), w.getUTCDate() + (S.hijriAdjust | 0) + (plusDays | 0));
+      },
+      /** Today's times (T0), tomorrow's (T1) and yesterday's (Tm) as UTC ms: Fajr, Sunrise, Dhuhr, Asr, Maghrib, Isha. */
+      schedule: (ms) => {
+        if (!P || !clock) return null;
+        const d = daySchedule(ms != null ? ms : Date.now());
+        return { key: d.key, T0: d.T0.slice(), T1: d.T1.slice(), Tm: d.Tm.slice() };
+      },
+      dayKey: (ms) => todayKey(ms),
+      fmtTime: (ms) => { if (!clock) return ''; const t = hm(ms); return t.text + (t.suf ? ' ' + t.suf : ''); },
+      khatmah: () => {
+        const kh = S.khatmah || { doneJuz: [], lastPage: 1 };
+        return { lastPage: kh.lastPage || 1, doneJuz: (kh.doneJuz || []).slice() };
+      },
+      juzStartPage: (n) => (DATA.juz && DATA.juz[(n | 0) - 1]) || 1,
+      surahName: (n) => surahName(n),
+      defaultReciter: () => reciterById(S.audioReciter) || reciterById(AU.reciterId) || DATA.reciters[0] || null,
+      audioState: () => audioState(),
+      openJuz: (n) => {
+        const j = clamp(n | 0, 1, 30);
+        closeAllModals();
+        closeDhikrFocus();
+        closeNightDim();
+        closeMasjid();
+        showRoom('mushaf');
+        setTimeout(() => me('goToJuz', j), 80);
+      },
+      refreshSpecialPills: () => refreshSpecialPills()
     }
   };
 

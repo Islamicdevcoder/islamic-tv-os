@@ -1,7 +1,13 @@
-# Homebrew tap · Apple silicon
+# Homebrew · Apple Silicon · v5.3.0
 
-**One-time setup** — [create the public homebrew-tap repository](https://github.com/new?name=homebrew-tap&visibility=public) under `Islamicdevcoder` with [this cask](islamic-tv-os.rb) at `Casks/islamic-tv-os.rb` on the default branch. Homebrew automatically resolves the fully qualified cask name `Islamicdevcoder/tap/islamic-tv-os`. No central submission or separate tap registration is needed.
+The [Islamicdevcoder/homebrew-tap](https://github.com/Islamicdevcoder/homebrew-tap) tap is live. The fully qualified install command is `brew install --cask islamicdevcoder/tap/islamic-tv-os`. Homebrew resolves the tap automatically. The [published cask](https://github.com/Islamicdevcoder/homebrew-tap/blob/main/Casks/islamic-tv-os.rb) determines which version installs.
 
-The cask pins the published **5.1.2** ARM64 DMG and its SHA-256. For 5.2.0, first publish `Islamic.TV.OS_5.2.0_aarch64.dmg`, then replace both the version and checksum with the values verified from that download. Keep the version interpolation in the URL. Never disable checksum verification.
+## Release automation
 
-On an Apple silicon Mac, verify the mounted bundle name, signature and Gatekeeper result, run Homebrew's cask audit and style checks, then test installation, launch and removal from the tap. An unsigned build may be blocked by macOS. Publish signing status with the release.
+On each `v*` tag, the [desktop release workflow](../../../.github/workflows/release-desktop.yml) updates the tap’s `Casks/islamic-tv-os.rb` version and SHA-256 from the Apple Silicon DMG when the repository secret `HOMEBREW_TAP_TOKEN` is configured. The token needs contents write access to the tap. If absent, CI skips the tap update and the previous cask stays available.
+
+For v5.3.0, verify that [GitHub Releases](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest) serves `Islamic.TV.OS_5.3.0_aarch64.dmg` and that its SHA-256 matches both the published checksums and the live cask. If automation skipped or failed, update the version to `5.3.0` and the verified digest together in the tap. Preserve the version interpolation in the URL. The [local example](islamic-tv-os.rb) may lag the live tap.
+
+## Mac verification
+
+Audit the cask and check its style. On Apple Silicon, verify the mounted bundle name, signature and Gatekeeper result. Test a fresh install, launch, upgrade and removal. Publish the signing status with the release. Keep checksum verification enabled.

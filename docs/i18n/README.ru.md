@@ -4,15 +4,22 @@
 
 **Коран, время намаза и азан на главном экране умного телевизора LG с webOS. Читайте всей семьёй, слушайте Коран при выключенном экране и управляйте телевизором с телефона Android.**
 
-[![Islamic TV OS v5.2.0](https://img.shields.io/badge/Islamic%20TV%20OS-v5.2.0-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
-[![Пульт Android v1.4.5](https://img.shields.io/badge/%D0%9F%D1%83%D0%BB%D1%8C%D1%82%20Android-v1.4.5-297342?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk)
-[![Android TV APK v5.2.0](https://img.shields.io/badge/Android%20TV%20APK-v5.2.0-08665B?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk)
+[![Islamic TV OS v5.3.0](https://img.shields.io/badge/Islamic%20TV%20OS-v5.3.0-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
+[![Пульт Android v1.4.6](https://img.shields.io/badge/%D0%9F%D1%83%D0%BB%D1%8C%D1%82%20Android-v1.4.6-297342?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk)
+[![Android TV APK v5.3.0](https://img.shields.io/badge/Android%20TV%20APK-v5.3.0-08665B?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk)
 [![Языки 15](https://img.shields.io/badge/%D0%AF%D0%B7%D1%8B%D0%BA%D0%B8-15-264653?style=for-the-badge)](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=ru)
 [![Лицензия MIT](https://img.shields.io/badge/%D0%9B%D0%B8%D1%86%D0%B5%D0%BD%D0%B7%D0%B8%D1%8F-MIT-8C641F?style=for-the-badge)](../../LICENSE)
 
 > **[Открыть демоверсию на русском в один клик](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=ru)** Демоверсия в браузере подстраивается под вертикальный экран смартфона и широкие экраны ПК и телевизоров. Установка и root-доступ не нужны.
 
-[Скачать пакет для ТВ и Android Remote v1.4.5](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest) · [Инструкция для ИИ-помощника](../../AI_SETUP_PROMPT.md) · [Архитектура](../../ARCHITECTURE.md) · [Лицензии и источники](../../LICENSES.md) · [Лицензия MIT](../../LICENSE)
+[![Выберите устройство →](https://img.shields.io/badge/%D0%92%D1%8B%D0%B1%D0%B5%D1%80%D0%B8%D1%82%D0%B5%20%D1%83%D1%81%D1%82%D1%80%D0%BE%D0%B9%D1%81%D1%82%D0%B2%D0%BE-%E2%86%92-126457?style=for-the-badge)](https://islamicdevcoder.github.io/islamic-tv-os/get.html)
+[![Chrome Web Store LIVE](https://img.shields.io/badge/Chrome%20Web%20Store-LIVE-146C42?style=for-the-badge)](https://chromewebstore.google.com/detail/fckijnloohonggkipfeedfcclibfapma)
+[![Microsoft Edge Add-ons LIVE](https://img.shields.io/badge/Microsoft%20Edge%20Add--ons-LIVE-096692?style=for-the-badge)](https://microsoftedge.microsoft.com/addons/detail/meellfgjfakonbkdioggenanbgbdkonc)
+[![macOS Homebrew Tap LIVE](https://img.shields.io/badge/macOS%20Homebrew%20Tap-LIVE-795016?style=for-the-badge)](https://github.com/Islamicdevcoder/homebrew-tap)
+
+macOS (Apple Silicon) · `brew install --cask islamicdevcoder/tap/islamic-tv-os`
+
+[Скачать пакет для ТВ и Android Remote v1.4.6](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest) · [Инструкция для ИИ-помощника](../../AI_SETUP_PROMPT.md) · [Архитектура](../../ARCHITECTURE.md) · [Лицензии и источники](../../LICENSES.md) · [Лицензия MIT](../../LICENSE)
 
 ## Видеообзор за 2 минуты 52 секунды · без музыки
 
@@ -32,16 +39,21 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 
 | Вариант | Что понадобится | Что можно делать |
 | --- | --- | --- |
-| **Android TV / Google TV / Fire TV** | [APK v5.2.0](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk) · Без root-прав | D-Pad · Leanback · OTA (SHA-256) |
+| **Android TV / Google TV / Fire TV** | [APK v5.3.0](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk) · Без root-прав | D-Pad · Leanback · OTA (SHA-256) |
 | **Онлайн-демо / PWA для компьютера с офлайн-доступом** | Любой Smart TV или компьютер с современным браузером | Читайте Мединский мусхаф и скрывайте текст для заучивания. Без интернета доступны тафсир, переводы, расписание намазов, карточки для чтения, табло мечети и азкары. Есть и кораническое радио. |
 | **Нативное приложение для компьютера** | Windows / macOS / Linux ([Tauri v2](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)) | Лёгкое приложение работает в системном трее, воспроизводит азан в фоне и отправляет системные уведомления о намазе. Можно включить автозапуск при входе в систему. `F11` открывает полноэкранный фоновый режим. В свёрнутом виде приложение почти не нагружает GPU. |
 | **Расширение для новой вкладки** | Chrome / Edge / Firefox (`islamic-tv-extension-*.zip`, Manifest V3, без лишних разрешений) | На каждой новой вкладке открывается лаконичная панель с расписанием намазов и текстами для чтения. В компактной строке поиска можно сменить поисковую систему (`/` · Google / DuckDuckGo / Bing / Startpage). |
 | **Живые обои для рабочего стола** | [Lively Wallpaper](https://www.rocksdanister.com/lively/) (бесплатная программа с открытым исходным кодом) или Wallpaper Engine (`islamic-tv-wallpaper.zip`) | Рядом с расписанием намазов поочерёдно появляются аяты и хадисы. Изменения темы, языка и города видны сразу. |
+| **LG webOS (Без root-доступа `.ipk`)** | Developer Mode или [webOS Homebrew Channel](https://github.com/webosbrew/webos-homebrew-channel) | Читайте без интернета и проверяйте время намаза в отдельном приложении. Главный экран LG сохранится. |
 | Полная версия для LG webOS | Совместимый телевизор с root-доступом, Homebrew Channel, SSH и Glasshouse | Заменить главный экран, слышать азан даже при просмотре через HDMI и управлять подсветкой. |
 | Пульт для Android | Android 8.0 или новее и служба Companion на телевизоре в той же домашней сети | Менять громкость, выбирать вход HDMI и синхронизировать несколько телевизоров. |
 
-## Возможности v5.2.0
+## Возможности v5.3.0
 
+- **Записи чтения Корана.** Выберите папку на компьютере, в PWA или на Android TV либо подключите USB-накопитель к телевизору LG webOS с root-доступом. Проигрыватель автоматически сопоставляет файлы MP3, M4A и OGG с сурами по номерам `001`–`114` в названиях. Слушайте без интернета, включайте таймер сна и повтор для заучивания наизусть (хифз).
+- **Режим Рамадана.** Громкость будильника для сухура нарастает постепенно. С наступлением магриба автоматически появляется карточка с дуа для ифтара. Одним нажатием откройте в мусхафе джуз для сегодняшнего таравиха и следите за ежедневным темпом чтения, чтобы завершить хатм за 30 дней.
+- **Кибла и удобство чтения.** На табло мечети и пульте указано точное направление киблы в градусах от севера. В простом режиме для пожилых людей шрифт крупнее, а анимации меньше.
+- **Проверенные OTA-обновления.** Один тег версии запускает автоматическую подготовку обновлений для Chrome Web Store, Microsoft Edge Add-ons, Firefox AMO, webOS Homebrew Channel (`manifest.json`), Android TV APK, Android Remote APK (v1.4.6), macOS Homebrew Tap и WinGet. Заявки на публикацию в Firefox AMO, webOS Homebrew и WinGet ещё рассматриваются. Устройство может запросить подтверждение установки.
 - **Android TV, Google TV и Fire TV.** Установите [`Islamic-TV-AndroidTV.apk`](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk) без root-прав. Запустите приложение через баннер Leanback и используйте крестовину пульта (D-Pad). Без интернета доступны библиотека из 851 карточки и расчёт времени намаза. Встроенный модуль OTA проверяет контрольную сумму SHA-256 файла APK.
 - **Обновления на всех платформах.** После установки одним касанием в Mobile Studio можно обновить домашний экран Glasshouse на LG, фоновую службу и APK пульта при его наличии. ПК и SSH не нужны. Телевизор проверяет суммы SHA-256 и автоматически восстанавливает службу при сбое перезапуска. Android Remote обновляется по локальной сети. На компьютере и в браузере появляются уведомления о новых версиях. Service Worker автоматически обновляет мобильное PWA.
 - **[Home Assistant](../HOME_ASSISTANT.md) и умный дом.** Служба LG поддерживает автообнаружение по MQTT 3.1.1 без дополнительных зависимостей. Вебхуки HTTP/HTTPS запускают сценарии при азане, ночном затемнении или выключении экрана.
@@ -74,11 +86,15 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 
 ## Быстрый старт
 
-1. **Попробуйте в браузере.** Откройте [демоверсию](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=ru) в Chrome или Edge и нажмите **Install App (PWA)** для работы без интернета. Посмотрите, как выглядят [новая вкладка](https://islamicdevcoder.github.io/islamic-tv-os/?newtab=1&lang=ru) и [живые обои](https://islamicdevcoder.github.io/islamic-tv-os/?wallpaper=1&lang=ru). Для размещения на своём сервере соберите [автономную версию](../../tools/build_standalone.py) с помощью Python и опубликуйте содержимое `dist/standalone/` как статический сайт.
-2. Скачайте готовые пакеты приложения, расширения и живых обоев со [страницы последнего выпуска](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest). Windows `.exe` / `.msi` · macOS `.dmg` · Linux `.AppImage` / `.deb` · Chrome / Edge / Firefox `.zip` · Lively / Wallpaper Engine `.zip`
-3. **Проверьте совместимость.** Скопируйте [готовый запрос](../../AI_SETUP_PROMPT.md) в ИИ-помощник для программирования. Укажите модель телевизора и версию webOS, чтобы подобрать способ установки.
-4. **Для полной версии на LG** подготовьте [Homebrew Channel](https://github.com/webosbrew/webos-homebrew-channel), SSH и [Glasshouse](https://github.com/rorygallagher2024/glasshouse). На компьютере с Python 3.9+ и OpenSSH откройте [мастер установки](../../tools/setup.py). Укажите сетевой адрес телевизора и выберите `preflight`. Если проверка пройдена, запустите мастер ещё раз, выберите `install` и включите `Custom Home`.
-5. **Подключите телефон.** Скачайте [Islamic-TV-Remote.apk](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk), подключите телефон к домашней сети телевизора и отсканируйте QR-код с экрана.
+1. **LG webOS (Без root-доступа)** · Установите пакет [`.ipk`](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest) через режим разработчика (Developer Mode) или уже установленный webOS Homebrew Channel. Откройте приложение с главного экрана LG и проверьте кнопки навигации.
+2. **Попробуйте в браузере.** Откройте [демоверсию](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=ru) в Chrome или Edge и нажмите **Install App (PWA)** для работы без интернета. Посмотрите, как выглядят [новая вкладка](https://islamicdevcoder.github.io/islamic-tv-os/?newtab=1&lang=ru) и [живые обои](https://islamicdevcoder.github.io/islamic-tv-os/?wallpaper=1&lang=ru). Для размещения на своём сервере соберите [автономную версию](../../tools/build_standalone.py) с помощью Python и опубликуйте содержимое `dist/standalone/` как статический сайт.
+3. Скачайте готовые пакеты приложения, расширения и живых обоев со [страницы последнего выпуска](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest). Windows `.exe` / `.msi` · macOS `.dmg` · Linux `.AppImage` / `.deb` · Chrome / Edge / Firefox `.zip` · Lively / Wallpaper Engine `.zip`
+
+### Дополнительная настройка LG с root-доступом и Glasshouse
+
+1. **Проверьте совместимость.** Скопируйте [готовый запрос](../../AI_SETUP_PROMPT.md) в ИИ-помощник для программирования. Укажите модель телевизора и версию webOS, чтобы подобрать способ установки.
+2. **Для полной версии на LG** подготовьте [Homebrew Channel](https://github.com/webosbrew/webos-homebrew-channel), SSH и [Glasshouse](https://github.com/rorygallagher2024/glasshouse). На компьютере с Python 3.9+ и OpenSSH откройте [мастер установки](../../tools/setup.py). Укажите сетевой адрес телевизора и выберите `preflight`. Если проверка пройдена, запустите мастер ещё раз, выберите `install` и включите `Custom Home`.
+3. **Подключите телефон.** Скачайте [Islamic-TV-Remote.apk](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk), подключите телефон к домашней сети телевизора и отсканируйте QR-код с экрана.
 
 ## Конфиденциальность, лицензия и ответственность
 

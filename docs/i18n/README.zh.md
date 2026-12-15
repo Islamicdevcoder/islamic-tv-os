@@ -4,15 +4,22 @@
 
 **把 LG webOS 智能电视的主屏幕变成全家阅读《古兰经》、查看礼拜时间和聆听宣礼的地方。用安卓手机就能选择诵读章节，关掉屏幕也能继续听。**
 
-[![Islamic TV OS v5.2.0](https://img.shields.io/badge/Islamic%20TV%20OS-v5.2.0-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
-[![安卓遥控器 v1.4.5](https://img.shields.io/badge/%E5%AE%89%E5%8D%93%E9%81%A5%E6%8E%A7%E5%99%A8-v1.4.5-297342?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk)
-[![Android TV APK v5.2.0](https://img.shields.io/badge/Android%20TV%20APK-v5.2.0-08665B?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk)
+[![Islamic TV OS v5.3.0](https://img.shields.io/badge/Islamic%20TV%20OS-v5.3.0-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
+[![安卓遥控器 v1.4.6](https://img.shields.io/badge/%E5%AE%89%E5%8D%93%E9%81%A5%E6%8E%A7%E5%99%A8-v1.4.6-297342?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk)
+[![Android TV APK v5.3.0](https://img.shields.io/badge/Android%20TV%20APK-v5.3.0-08665B?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk)
 [![界面语言 15](https://img.shields.io/badge/%E7%95%8C%E9%9D%A2%E8%AF%AD%E8%A8%80-15-264653?style=for-the-badge)](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=zh)
 [![许可证 MIT](https://img.shields.io/badge/%E8%AE%B8%E5%8F%AF%E8%AF%81-MIT-8C641F?style=for-the-badge)](../../LICENSE)
 
 > **[一键体验简体中文版](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=zh)** 网页版可自动适配竖屏手机和宽屏电脑、电视，无需安装或获取 Root 权限。
 
-[下载电视端安装包和 Android Remote v1.4.5](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest) · [AI 安装助手提示词](../../AI_SETUP_PROMPT.md) · [系统架构](../../ARCHITECTURE.md) · [许可与来源](../../LICENSES.md) · [MIT 许可证](../../LICENSE)
+[![选择你的设备 →](https://img.shields.io/badge/%E9%80%89%E6%8B%A9%E4%BD%A0%E7%9A%84%E8%AE%BE%E5%A4%87-%E2%86%92-126457?style=for-the-badge)](https://islamicdevcoder.github.io/islamic-tv-os/get.html)
+[![Chrome Web Store LIVE](https://img.shields.io/badge/Chrome%20Web%20Store-LIVE-146C42?style=for-the-badge)](https://chromewebstore.google.com/detail/fckijnloohonggkipfeedfcclibfapma)
+[![Microsoft Edge Add-ons LIVE](https://img.shields.io/badge/Microsoft%20Edge%20Add--ons-LIVE-096692?style=for-the-badge)](https://microsoftedge.microsoft.com/addons/detail/meellfgjfakonbkdioggenanbgbdkonc)
+[![macOS Homebrew Tap LIVE](https://img.shields.io/badge/macOS%20Homebrew%20Tap-LIVE-795016?style=for-the-badge)](https://github.com/Islamicdevcoder/homebrew-tap)
+
+macOS (Apple Silicon) · `brew install --cask islamicdevcoder/tap/islamic-tv-os`
+
+[下载电视端安装包和 Android Remote v1.4.6](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest) · [AI 安装助手提示词](../../AI_SETUP_PROMPT.md) · [系统架构](../../ARCHITECTURE.md) · [许可与来源](../../LICENSES.md) · [MIT 许可证](../../LICENSE)
 
 ## 视频导览（2 分 52 秒，无背景音乐）
 
@@ -32,16 +39,21 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 
 | 方式 | 所需条件 | 主要用途 |
 | --- | --- | --- |
-| **Android TV / Google TV / Fire TV** | [APK v5.2.0](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk) · 无需 root 权限 | D-Pad · Leanback · OTA (SHA-256) |
+| **Android TV / Google TV / Fire TV** | [APK v5.3.0](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk) · 无需 root 权限 | D-Pad · Leanback · OTA (SHA-256) |
 | **在线演示 / 离线桌面 PWA** | 配有现代浏览器的智能电视或电脑，品牌不限 | 可离线阅读麦地那版《古兰经》，隐藏经文辅助背诵，查阅经注、译文和礼拜时间。另有阅读卡片、清真寺看板、记主词和古兰经电台。 |
 | **原生桌面应用** | Windows / macOS / Linux ([Tauri v2](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)) | 轻量应用常驻系统托盘，可在后台播放宣礼，并通过系统通知提醒礼拜。支持开机自启，按 `F11` 即可进入全屏氛围模式。最小化后几乎不占用 GPU。 |
 | **新标签页扩展** | Chrome / Edge / Firefox (`islamic-tv-extension-*.zip`, Manifest V3, 无需敏感权限) | 每次打开新标签页，都能在简洁的页面上查看礼拜时间和阅读内容。小巧的搜索栏支持切换搜索引擎 (`/` · Google / DuckDuckGo / Bing / Startpage)。 |
 | **动态桌面壁纸** | [Lively Wallpaper](https://www.rocksdanister.com/lively/) (免费开源) 或 Wallpaper Engine (`islamic-tv-wallpaper.zip`) | 常驻显示礼拜时间，轮流展示经文和圣训。切换主题、语言和城市后立即生效。 |
+| **LG webOS (无需 Root `.ipk`)** | Developer Mode 或 [webOS Homebrew Channel](https://github.com/webosbrew/webos-homebrew-channel) | 在独立应用中离线阅读、查看礼拜时间，保留 LG 原有主屏幕。 |
 | LG webOS 完整版 | 兼容的 LG 电视，已获取 Root 权限并配置 Homebrew Channel、SSH 和 Glasshouse | 替换主屏幕、调节背光，观看 HDMI 信号源时也能听到宣礼。 |
 | 安卓手机遥控 | 安卓 8.0 或更高版本，手机与运行 Companion 服务的电视连接同一家庭网络 | 调节音量、切换 HDMI 输入源，在多台电视之间同步设置和阅读进度。 |
 
-## v5.2.0 功能一览
+## v5.3.0 功能一览
 
+- **本地《古兰经》音频。** 在电脑、PWA 或 Android TV 上选择文件夹，也可以在已取得 Root 权限的 LG webOS 电视上插入 USB 存储设备。播放器会根据文件名中的编号 `001`–`114` 自动匹配章节，支持离线播放 MP3、M4A 和 OGG 文件、睡眠定时及背诵时的重复播放。
+- **完整斋月模式。** 封斋饭闹铃的音量逐渐升高，昏礼时自动显示开斋祈祷词卡片。轻点一下即可在经本中跳到当晚间歇拜要诵读的那一卷，并可跟踪每日进度，按 30 天的计划读完全经。
+- **礼拜朝向与长者辅助。** 清真寺看板和遥控器会以正北为基准，显示精确的朝向角度。简易模式会放大文字并减少动画，方便长者阅读。
+- **经过验证的 OTA 更新。** 只需一个版本标签，系统就会自动为 Chrome Web Store、Microsoft Edge Add-ons、Firefox AMO、webOS Homebrew Channel (`manifest.json`)、Android TV APK、Android Remote APK (v1.4.6)、macOS Homebrew Tap 和 WinGet 准备更新。Firefox AMO、webOS Homebrew 和 WinGet 的上架申请仍在审核中。设备可能会要求你确认安装。
 - **Android TV、Google TV 和 Fire TV。** 无需 root 即可安装 [`Islamic-TV-AndroidTV.apk`](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk)。通过 Leanback 横幅启动应用，用遥控器方向键（D-Pad）操作。全部 851 条内容和礼拜时间计算均可离线使用。内置 OTA 更新程序会校验 APK 的 SHA-256 值。
 - **跨平台更新。** 首次安装后，在 Mobile Studio 中轻点一下，即可更新 LG 电视上的 Glasshouse 主屏幕、配套服务和可用的遥控器 APK，无需电脑或 SSH。电视会校验 SHA-256，若重启失败则自动回滚配套服务。Android Remote 通过局域网更新。桌面版和网页版会检查新版本，移动 PWA 由 Service Worker 自动更新。
 - **[Home Assistant](../HOME_ASSISTANT.md) 与智能家居。** LG 配套服务内置 MQTT 3.1.1 自动发现功能，无需额外依赖。可通过 HTTP/HTTPS Webhook 在宣礼、夜间调暗或关闭屏幕时触发自动化操作。
@@ -74,11 +86,15 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 
 ## 快速上手
 
-1. **先在浏览器里试用。** 在 Chrome 或 Edge 中打开[演示版](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=zh)，点击**Install App (PWA)**即可离线使用。还可以预览[新标签页](https://islamicdevcoder.github.io/islamic-tv-os/?newtab=1&lang=zh)和[动态壁纸](https://islamicdevcoder.github.io/islamic-tv-os/?wallpaper=1&lang=zh)。 想自行托管网页版，可以用 Python 运行[独立版构建脚本](../../tools/build_standalone.py)，把 `dist/standalone/` 目录中的内容发布为静态网站。
-2. 从[最新发布页](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)下载可直接使用的桌面应用、浏览器扩展和动态壁纸安装包。 Windows `.exe` / `.msi` · macOS `.dmg` · Linux `.AppImage` / `.deb` · Chrome / Edge / Firefox `.zip` · Lively / Wallpaper Engine `.zip`
-3. **确认电视是否兼容。** 把[安装提示词](../../AI_SETUP_PROMPT.md)复制给 AI 编程助手，提供电视型号和 webOS 版本，按提示选择安装方式。
-4. **在 LG 电视上安装完整版。** 在已获取 Root 权限的电视上配置 [Homebrew Channel](https://github.com/webosbrew/webos-homebrew-channel)、SSH 和 [Glasshouse](https://github.com/rorygallagher2024/glasshouse)。在装有 Python 3.9 或更高版本和 OpenSSH 的电脑上运行[安装向导](../../tools/setup.py)。输入电视的局域网地址，选择 `preflight` 检查环境。检查通过后，再次运行向导，选择 `install` 并启用 `Custom Home`。
-5. **配对手机。** 下载并安装 [Islamic-TV-Remote.apk](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk)，将手机和电视连接到同一家庭网络，扫描电视屏幕上的二维码。
+1. **LG webOS (无需 Root)** · 通过开发者模式（Developer Mode）或已安装的 webOS Homebrew Channel 安装 [`.ipk`](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest) 软件包。从 LG 主屏幕打开应用，试用遥控器方向键。
+2. **先在浏览器里试用。** 在 Chrome 或 Edge 中打开[演示版](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=zh)，点击**Install App (PWA)**即可离线使用。还可以预览[新标签页](https://islamicdevcoder.github.io/islamic-tv-os/?newtab=1&lang=zh)和[动态壁纸](https://islamicdevcoder.github.io/islamic-tv-os/?wallpaper=1&lang=zh)。 想自行托管网页版，可以用 Python 运行[独立版构建脚本](../../tools/build_standalone.py)，把 `dist/standalone/` 目录中的内容发布为静态网站。
+3. 从[最新发布页](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)下载可直接使用的桌面应用、浏览器扩展和动态壁纸安装包。 Windows `.exe` / `.msi` · macOS `.dmg` · Linux `.AppImage` / `.deb` · Chrome / Edge / Firefox `.zip` · Lively / Wallpaper Engine `.zip`
+
+### 可选步骤 · 在已取得 Root 权限的 LG 电视上配置 Glasshouse
+
+1. **确认电视是否兼容。** 把[安装提示词](../../AI_SETUP_PROMPT.md)复制给 AI 编程助手，提供电视型号和 webOS 版本，按提示选择安装方式。
+2. **在 LG 电视上安装完整版。** 在已获取 Root 权限的电视上配置 [Homebrew Channel](https://github.com/webosbrew/webos-homebrew-channel)、SSH 和 [Glasshouse](https://github.com/rorygallagher2024/glasshouse)。在装有 Python 3.9 或更高版本和 OpenSSH 的电脑上运行[安装向导](../../tools/setup.py)。输入电视的局域网地址，选择 `preflight` 检查环境。检查通过后，再次运行向导，选择 `install` 并启用 `Custom Home`。
+3. **配对手机。** 下载并安装 [Islamic-TV-Remote.apk](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk)，将手机和电视连接到同一家庭网络，扫描电视屏幕上的二维码。
 
 ## 隐私、许可与免责声明
 

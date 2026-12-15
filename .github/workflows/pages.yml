@@ -48,6 +48,7 @@ jobs:
           base = (os.environ.get("PAGE_URL") or "https://islamicdevcoder.github.io/islamic-tv-os/").rstrip("/") + "/"
           critical = [
             "index.html",
+            "get.html",
             "sw.js",
             "css/theme.css",
             "css/home.css",
@@ -58,6 +59,7 @@ jobs:
             "css/mobile-rooms.css",
             "css/mobile-modals.css",
             "css/mobile-pwa.css",
+            "css/v53-features.css",
             "js/adhan.js",
             "js/prayer.js",
             "js/card-layout.js",
@@ -66,6 +68,8 @@ jobs:
             "js/mobile-ux.js",
             "js/pwa-install.js",
             "js/ota-check.js",
+            "js/local-quran.js",
+            "js/ramadan-mode.js",
             "assets/library/bukhari.json",
             "assets/img/cards/art-library.webp",
             "assets/fonts/Amiri-700-arabic.woff2",
