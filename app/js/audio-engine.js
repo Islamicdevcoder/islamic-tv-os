@@ -14,6 +14,8 @@
   let currentLocal = null;
   // v5.3: page-only URLs (blob:) can't be handed to the native player, so such a session plays in the <audio> element
   let forceElement = false;
+  /** v5.4: extra fields for the native /api/audio/play of this session (a USB track's id), or null. */
+  let nativeExtra = null;
   // v5.3: gentle fade-in (Suhoor alarm); armed by setNextFadeIn() and applied by the next start()
   let pendingFadeMs = 0;
   let fadeTimer = null;
@@ -451,12 +453,13 @@
     nativeToken = nTok;
     publish({loading:true,error:null});
     armNativeLoadingWatchdog(token, nTok);
-    window.TvBridge.audioPlay(activeUrls, nTok, state.mode === 'radio').catch(err => {
+    window.TvBridge.audioPlay(activeUrls, nTok, state.mode === 'radio', undefined, nativeExtra).catch(err => {
       if (token !== attempt || owner !== 'audio' || nativeToken !== nTok) return;
       console.warn('[AudioEngine] native audioPlay failed:', {
         message: err && err.message,
         urls: activeUrls
       });
+      if (canFallBackToElement()) { nativeToElement(token); return; }
       if (state.mode === 'radio' && !nativePaused && scheduleRadioReconnect(token, true)) return;
       clearTimers();
       publish({
@@ -465,6 +468,32 @@
         error:state.mode === 'radio' ? 'تعذر تحميل البث المباشر' : 'تعذر تشغيل الصوت'
       });
     });
+  }
+
+  /** A local / USB track whose native playback failed can still play in the page's own <audio> element. */
+  function canFallBackToElement() {
+    return state.mode === 'surah' && !!currentLocal && !forceElement && activeUrls.length > 0;
+  }
+  /**
+   * v5.4: native playback of a local / USB track failed (companion error, 415 for a non-MP3, network): quiet the
+   * native player and continue the same track in the page's <audio> element instead of failing silently.
+   */
+  function nativeToElement(token) {
+    if (token !== attempt || owner !== 'audio') return;
+    console.warn('[AudioEngine] native playback failed for a local track; continuing in the page player');
+    clearTimers();
+    const hadNative = !!nativeToken;
+    nativeToken = 0;
+    nativePaused = false;
+    forceElement = true;
+    nativeExtra = null;
+    if (hadNative && window.TvBridge && typeof window.TvBridge.audioStop === 'function') {
+      window.TvBridge.audioStop().catch(() => {});
+    }
+    urlIndex = 0;
+    stallReconnected = false;
+    publish({ loading: true, error: null });
+    loadCurrentUrl(token);
   }
 
   function handleNativeEvent(ev) {
@@ -523,6 +552,7 @@
     } else if (ev.type === 'error') {
       console.warn('[AudioEngine] native audio error:', ev);
       if (state.mode === 'radio' && !nativePaused && scheduleRadioReconnect(attempt, true)) return;
+      if (canFallBackToElement()) { nativeToElement(attempt); return; }
       if (state.mode === 'surah' && sleepEndOfSurah) {
         triggerSleepEnd();
         return;
@@ -654,7 +684,8 @@
   /**
    * v5.3: plays a local Quran track (folder / files / USB) as a 'surah', so the sleep timer, "End of surah",
    * pause/resume, Night Dim transport and auto-continue all behave exactly as for an online reciter.
-   * provider.resolve(key) → { url, title, subtitle, surahNum, pageOnly }; page-only (blob:) URLs never go native.
+   * provider.resolve(key) → { url, title, subtitle, surahNum, pageOnly, usbTrackId? }; page-only URLs (blob:, and
+   * non-MP3 USB files) never go native; a USB MP3 goes native with its usbTrackId and falls back to the page player.
    */
   function playLocal(provider, key) {
     if (!provider || typeof provider.resolve !== 'function') return false;
@@ -665,7 +696,7 @@
     currentSurahNum = Number(tr.surahNum) || 0;
     currentRadioId = '';
     currentLocal = { provider: provider, key: key };
-    start('surah', tr.title || '', tr.subtitle || '', tr.url, { forceElement: !!tr.pageOnly || /^blob:/i.test(tr.url) });
+    start('surah', tr.title || '', tr.subtitle || '', tr.url, { forceElement: !!tr.pageOnly || /^blob:/i.test(tr.url), usbTrackId: tr.usbTrackId || '' });
     return true;
   }
 
@@ -722,6 +753,7 @@
     urlIndex = 0;
     stallReconnected = false;
     forceElement = !!(opts && opts.forceElement);
+    nativeExtra = (opts && opts.usbTrackId) ? { usbTrackId: String(opts.usbTrackId) } : null;
     // Leaving a native session for an element-only one (a local file): the native player must go quiet first.
     if (wasNativeSession && forceElement && window.TvBridge && typeof window.TvBridge.audioStop === 'function') {
       window.TvBridge.audioStop().catch(() => {});

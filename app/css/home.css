@@ -875,3 +875,22 @@
   transform: rotate(-20deg);
 }
 #room-home.has-np .np-sleep { height: 32px; font-size: 18px; }
+
+/* Latin/Cyrillic/CJK titles run longer than the Arabic originals: give the subtitle room instead of clipping it. */
+html[dir="ltr"] .ql-text b { font-size: 19px; line-height: 1.25; }
+html[dir="ltr"] .ql-text small {
+  font-size: 16px;
+  line-height: 1.3;
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+}
+
+/* Parchment card palette: the artwork ends in a ~50px ornamental band (7% of the 1344x756 art, drawn
+   "center bottom / cover"). Keep the Books / Prev / counter / Next / Reading row on plain paper above it,
+   and pull the fitted text box up by the same amount so the two never touch. */
+#stage[data-card-palette="parchment"]:not(.is-mobile-portrait) #room-home .pc-controls { bottom: 58px; }
+#stage[data-card-palette="parchment"]:not(.is-mobile-portrait) #room-home .pc-body { bottom: 118px; }
+#stage[data-card-palette="parchment"]:not(.is-mobile-portrait) #room-home.has-np .pc-controls { bottom: 56px; }
+#stage[data-card-palette="parchment"]:not(.is-mobile-portrait) #room-home.has-np .pc-body { bottom: 112px; }

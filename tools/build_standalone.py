@@ -15,6 +15,7 @@ Usage:
 from html import escape
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 
@@ -27,6 +28,62 @@ DESCRIPTION = (
     "15 Global Languages · 263 Global Cities · 10-Book 851-Entry Library · "
     "Full-Screen Reading Mode"
 )
+
+
+SITE = "https://islamicdevcoder.github.io/islamic-tv-os/"
+DOWNLOAD = f"https://github.com/Islamicdevcoder/islamic-tv-os/releases/download/v{VERSION}/"
+
+
+def resolve_download(match):
+    tag = match.group()
+    asset = re.search(r"""\sdata-release-asset\s*=\s*(["'])(.*?)\1""", tag, re.I | re.S)
+    if not asset:
+        return tag
+    filename = asset[2].replace("{version}", VERSION)
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._+-]*", filename):
+        raise ValueError(f"Invalid release asset filename: {filename}")
+    href = f'href="{DOWNLOAD}{filename}"'
+    updated, count = re.subn(r"""\shref\s*=\s*(["']).*?\1""", " " + href, tag, count=1, flags=re.I | re.S)
+    return updated if count else tag[:-1] + " " + href + ">"
+
+
+def add_metadata(page):
+    head, closing, body = page.read_text(encoding="utf-8").partition("</head>")
+    if not closing:
+        raise ValueError(f"Missing </head> in {page.name}")
+    download = page.name == "get.html"
+    url = SITE + ("get.html" if download else "")
+    title = "Choose your device · Islamic TV OS" if download else TITLE
+    description = "Get Islamic TV OS for your browser, desktop, TV or phone." if download else DESCRIPTION
+    image = SITE + "assets/img/social-preview.png"
+    tags = {
+        'rel="canonical"': f'<link rel="canonical" href="{url}">',
+        'name="description"': f'<meta name="description" content="{escape(description)}">',
+        'property="og:title"': f'<meta property="og:title" content="{escape(title)}">',
+        'property="og:description"': f'<meta property="og:description" content="{escape(description)}">',
+        'property="og:type"': '<meta property="og:type" content="website">',
+        'property="og:url"': f'<meta property="og:url" content="{url}">',
+        'property="og:image"': f'<meta property="og:image" content="{image}">',
+        'name="twitter:card"': '<meta name="twitter:card" content="summary_large_image">',
+        'name="twitter:title"': f'<meta name="twitter:title" content="{escape(title)}">',
+        'name="twitter:description"': f'<meta name="twitter:description" content="{escape(description)}">',
+        'name="twitter:image"': f'<meta name="twitter:image" content="{image}">',
+    }
+    if download:
+        body = re.sub(r"""<[a-zA-Z][\w:-]*(?:[^>"']|"[^"]*"|'[^']*')*>""", resolve_download, body)
+    else:
+        tags.update({
+            'rel="manifest"': '<link rel="manifest" href="manifest.webmanifest">',
+            'rel="icon"': '<link rel="icon" href="assets/img/app-icon-192.png">',
+            'name="theme-color"': '<meta name="theme-color" content="#0A1424">',
+            'name="mobile-web-app-capable"': '<meta name="mobile-web-app-capable" content="yes">',
+            'name="apple-mobile-web-app-capable"': '<meta name="apple-mobile-web-app-capable" content="yes">',
+            'name="apple-mobile-web-app-status-bar-style"': '<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">',
+            'name="apple-mobile-web-app-title"': '<meta name="apple-mobile-web-app-title" content="Islamic TV">',
+            'rel="apple-touch-icon"': '<link rel="apple-touch-icon" href="assets/img/app-icon-192.png">',
+        })
+    additions = "".join(f"  {tag}\n" for key, tag in tags.items() if key not in head)
+    page.write_text(head + additions + closing + body, encoding="utf-8")
 
 
 def build():
@@ -97,9 +154,9 @@ def build():
     with open(os.path.join(OUT_DIR, "manifest.webmanifest"), "w", encoding="utf-8") as f:
         json.dump(manifest, f, ensure_ascii=False, indent=2)
 
-    # 3b. Precache the complete shell, including js/pwa-install.js and
-    # css/mobile-pwa.css. The first visit is not yet controlled by the worker.
+    # 3b. Precache the shell and share image, including offline fonts and library data.
     out = Path(OUT_DIR)
+    shutil.copyfile(Path(ROOT) / "docs/social-preview.png", out / "assets/img/social-preview.png")
     core = ["./", "./index.html", "./manifest.webmanifest"]
     # The full app copy above also publishes the optional download page on Pages.
     if (out / "get.html").is_file():
@@ -110,7 +167,7 @@ def build():
     sw_js = (
         f"const CACHE = 'islamic-tv-pwa-v{VERSION}';\n"
         f"const CORE = {json.dumps(core, indent=2)};\n"
-    ) + """
+    ) + r"""
 const assets = new Set(CORE.map(path => new URL(path, self.location.href).href));
 
 async function checkedFetch(request) {
@@ -126,15 +183,18 @@ self.addEventListener('install', event => {
   // Retain the previous worker if the new shell or library is incomplete.
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE);
-    await Promise.all(CORE.map(async path => {
+    async function precache(path) {
       const request = new Request(new URL(path, self.location.href), { cache: 'no-store' });
       try {
         await cache.put(path, await checkedFetch(request));
       } catch (error) {
         // A missing decorative image should not block offline prayer times.
-        if (!path.endsWith('.webp')) throw error;
+        if (!path.endsWith('.webp') && !path.endsWith('/social-preview.png')) throw error;
       }
-    }));
+    }
+    for (let offset = 0; offset < CORE.length; offset += 8) {
+      await Promise.all(CORE.slice(offset, offset + 8).map(precache));
+    }
     await self.skipWaiting();
   })());
 });
@@ -165,6 +225,13 @@ self.addEventListener('fetch', event => {
   url.hash = '';
   if (!assets.has(url.href)) return;
   event.respondWith((async () => {
+    // The next version's install refreshes immutable assets in the background.
+    if (/\.(woff2|webp|png)$/i.test(url.pathname)) {
+      try {
+        const cached = await caches.match(url.href, { cacheName: CACHE });
+        if (cached) return cached;
+      } catch (_) { /* Cache storage may be unavailable. Try the network. */ }
+    }
     let response;
     try {
       response = await checkedFetch(request);
@@ -182,22 +249,9 @@ self.addEventListener('fetch', event => {
     (out / "sw.js").write_text(sw_js, encoding="utf-8")
 
     # 4. Add only missing metadata to the standalone copy.
-    idx_path = Path(OUT_DIR) / "index.html"
-    head, closing, body = idx_path.read_text(encoding="utf-8").partition("</head>")
-    if not closing:
-        raise ValueError("Missing </head> in standalone index.html")
-    tags = {
-        'rel="manifest"': '<link rel="manifest" href="manifest.webmanifest">',
-        'name="apple-mobile-web-app-capable"': '<meta name="apple-mobile-web-app-capable" content="yes">',
-        'name="apple-mobile-web-app-status-bar-style"': '<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">',
-        'name="apple-mobile-web-app-title"': '<meta name="apple-mobile-web-app-title" content="Islamic TV">',
-        'rel="apple-touch-icon"': '<link rel="apple-touch-icon" href="assets/img/app-icon-192.png">',
-        'property="og:title"': f'<meta property="og:title" content="{escape(TITLE)}">',
-        'property="og:description"': f'<meta property="og:description" content="{escape(DESCRIPTION)}">',
-        'name="description"': f'<meta name="description" content="{escape(DESCRIPTION)}">',
-    }
-    additions = "".join(f"  {tag}\n" for key, tag in tags.items() if key not in head)
-    idx_path.write_text(head + additions + closing + body, encoding="utf-8")
+    add_metadata(out / "index.html")
+    if (out / "get.html").is_file():
+        add_metadata(out / "get.html")
 
     # 5. Concise deployment guide for Non-Rooted LG TV, Android TV, and Web Hosting
     readme = f"""# {TITLE} — Non-Rooted Standalone Edition

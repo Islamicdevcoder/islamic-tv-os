@@ -11,7 +11,11 @@
  *      before to 10 min after Maghrib on Ramadan days; Back or Close dismisses it for that day.
  *   c) Tarawih "Juz of the night" — night N of Ramadan (from Maghrib to Fajr, as the Hijri night) opens Juz N
  *      in the Mushaf in one click (topbar pill and Khatmah modal).
- *   d) 30-day Khatmah pace — "Day X/30 · Target: Page Y (20 pages/day)" against the family's Khatmah page.
+ *   d) 30-day Khatmah pace — "Day X/30 · Target: Page Y (20 pages/day)" against the family's Khatmah page. A family
+ *      more than a day behind (or starting mid-month) sees a calm "catch up" note instead of a large deficit, and
+ *      the Khatmah modal offers "Start the pace from page P": the rest of the month is spread from that page.
+ *
+ * Strings: i18n.js carries rm.* in all 15 languages; the Arabic + English table below is the offline fallback.
  *
  * Talks only to window.__ISLAMIC_APP__.v53 (app.js), AudioEngine and the optional LocalQuran.
  * Page code on Chromium 68 (LG webOS): ES2017 at most, no optional chaining / nullish coalescing.
@@ -56,7 +60,13 @@
       suhoor: 'السحور · الإمساك {time} · تقبّل الله صيامكم',
       suhoorQuiet: 'السحور · الإمساك {time} (لم تُقاطَع التلاوة الحالية)',
       testing: 'تجربة منبّه السحور · يرتفع الصوت تدريجياً خلال ٣٠ ثانية',
-      noAudio: 'لا توجد تلاوة متاحة للمنبّه'
+      noAudio: 'لا توجد تلاوة متاحة للمنبّه',
+      catchUp: 'باقٍ {n} صفحة للّحاق، بلا عجلة',
+      stCatchUp: 'خطة جديدة',
+      replan: 'ابدأ الوتيرة من صفحة {p}',
+      replanned: 'وتيرة جديدة: {k} صفحة يومياً بدءاً من صفحة {p}',
+      paceFrom: 'اليوم {d}/{t} — من صفحة {s}: الهدف صفحة {p} ({k} صفحة يومياً)',
+      paceFromShort: 'اليوم {d}/{t} — الهدف: صفحة {p}'
     },
     en: {
       tarawih: "Tonight's Tarawih · Juz {n}",
@@ -79,7 +89,13 @@
       suhoor: 'Suhoor time · Imsak at {time} · may Allah accept your fast',
       suhoorQuiet: 'Suhoor time · Imsak at {time} (the current recitation was not interrupted)',
       testing: 'Suhoor alarm test · the recitation rises gently over 30 seconds',
-      noAudio: 'No recitation is available for the alarm'
+      noAudio: 'No recitation is available for the alarm',
+      catchUp: '{n} pages to catch up · no rush',
+      stCatchUp: 'New plan',
+      replan: 'Start the pace from page {p}',
+      replanned: 'New pace: {k} pages a day from page {p}',
+      paceFrom: 'Day {d}/{t} · from page {s}: target page {p} ({k} pages/day)',
+      paceFromShort: 'Day {d}/{t} · Target: Page {p}'
     }
   };
   function lang() { return API.lang(); }
@@ -99,7 +115,9 @@
   var RM = {
     timer: null,
     iftarDismissed: recall('iftarDismissed') || '',
-    suhoorFired: recall('suhoorFired') || '',
+    suhoorFired: recall('suhoorFired') || '',   // persisted only once the alarm's recitation actually plays
+    suhoorTried: '',                            // this session's attempt (so one failure doesn't retry every tick)
+    paceBase: recall('rmPace'),                 // { y, d, p }: "start the pace from page p on day d" (or null)
     iftarShown: false
   };
 
@@ -120,23 +138,49 @@
     return { now: now, sched: sched, today: today, preview: preview, isRamadanToday: isRamadanToday, day: day, nightJuz: nightJuz };
   }
 
-  /** The 30-day pace: 20 pages a day, page 604 on day 30. */
-  function pace(day) {
+  /** The Hijri year this Ramadan's re-planned pace belongs to ('preview' outside Ramadan). */
+  function paceYear(c) { return c && c.today && c.today.month === 8 ? (c.today.year | 0) : 'preview'; }
+  /** The saved "start from page" baseline when it belongs to this Ramadan (and is not in the future), else null. */
+  function paceBase(c) {
+    var b = RM.paceBase;
+    if (!b || !c || b.y !== paceYear(c) || !(b.d >= 1 && b.d <= 30) || !(b.p >= 1 && b.p <= 604) || b.d > c.day) return null;
+    return b;
+  }
+  /**
+   * The 30-day pace: 20 pages a day, page 604 on day 30 — or, after "start the pace from page P" on day D, the
+   * remaining pages spread evenly over the days left. More than one day's portion behind reads as a calm
+   * 'catchup' (never an alarming −119 on day 6 of a family that just started).
+   */
+  function pace(day, c) {
     var kh = API.khatmah();
     var page = clamp(kh.lastPage | 0 || 1, 1, 604);
-    var target = day >= 30 ? 604 : clamp(day * PAGES_PER_DAY, 1, 604);
+    var base = paceBase(c);
+    var perDay = PAGES_PER_DAY, target;
+    if (base) {
+      perDay = Math.max(1, Math.ceil((604 - base.p) / Math.max(1, 30 - base.d + 1)));
+      target = day >= 30 ? 604 : clamp(base.p + (day - base.d + 1) * perDay, 1, 604);
+    } else {
+      target = day >= 30 ? 604 : clamp(day * PAGES_PER_DAY, 1, 604);
+    }
     var diff = page - target;
-    var status = diff >= PAGES_PER_DAY ? 'ahead' : (diff >= 0 ? 'on' : 'left');
-    return { day: day, page: page, target: target, diff: diff, status: status };
+    var status = diff >= perDay ? 'ahead' : (diff >= 0 ? 'on' : (-diff > perDay ? 'catchup' : 'left'));
+    return { day: day, page: page, target: target, diff: diff, status: status, perDay: perDay, from: base ? base.p : 0 };
+  }
+  function paceText(p, short) {
+    var v = { d: n(p.day), t: n(30), p: n(p.target), k: n(p.perDay), s: n(p.from) };
+    if (p.from) return s(short ? 'paceFromShort' : 'paceFrom', v);
+    return s(short ? 'paceShort' : 'pace', v);
   }
   function paceStatusText(p) {
     if (p.status === 'ahead') return s('ahead', { n: n(p.diff) });
     if (p.status === 'on') return s('onPace');
+    if (p.status === 'catchup') return s('catchUp', { n: n(-p.diff) });
     return s('left', { n: n(-p.diff) });
   }
   function paceChip(p) {
     if (p.status === 'ahead') return s('stAhead', { n: n(p.diff) });
     if (p.status === 'on') return s('stOn');
+    if (p.status === 'catchup') return s('stCatchUp');
     return s('stLeft', { n: n(-p.diff) });
   }
 
@@ -157,13 +201,13 @@
     var strip = $('ramadan-strip');
     var paceEl = $('rs-pace');
     var stripOn = !!(strip && !strip.hidden);
-    var p = c && c.isRamadanToday && c.day > 0 ? pace(c.day) : null;
+    var p = c && c.isRamadanToday && c.day > 0 ? pace(c.day, c) : null;
     var showPace = !!(p && stripOn);
     if (paceEl) {
       if (showPace) {
         // portrait phones: the Mihrab is narrow, so the line drops "(20 pages/day)" (the modal keeps the full text)
         var narrow = document.documentElement.classList.contains('is-mobile-portrait');
-        setText($('rs-pace-txt'), s(narrow ? 'paceShort' : 'pace', { d: n(p.day), t: n(30), p: n(p.target), k: n(PAGES_PER_DAY) }));
+        setText($('rs-pace-txt'), paceText(p, narrow));
         var st = $('rs-pace-st');
         setText(st, paceChip(p));
         if (st) {
@@ -181,7 +225,7 @@
     if (box) {
       var showBox = !!p;
       if (showBox) {
-        setText($('khr-text'), s('pace', { d: n(p.day), t: n(30), p: n(p.target), k: n(PAGES_PER_DAY) }));
+        setText($('khr-text'), paceText(p, false));
         var stEl = $('khr-status');
         setText(stEl, s('yourPage', { p: n(p.page), t: n(604) }) + s('join') + paceStatusText(p));
         if (stEl) stEl.className = 'khr-status is-' + p.status;
@@ -190,6 +234,13 @@
         if (tgt) tgt.style.setProperty('--t', (p.target / 604).toFixed(4));
       }
       if (box.hidden !== !showBox) { box.hidden = !showBox; focusChanged = true; }
+      // "Start the pace from page P": offered while the family is more than a day's portion behind
+      var rp = $('khr-replan');
+      if (rp) {
+        var showRp = !!(p && p.status === 'catchup');
+        if (showRp) setText($('khr-replan-txt'), s('replan', { p: n(p.page) }));
+        if (rp.hidden !== !showRp) { rp.hidden = !showRp; focusChanged = true; }
+      }
     }
     var khBtn = $('khr-juz-btn');
     if (khBtn) {
@@ -257,40 +308,83 @@
       var at = imsak - mins * MIN;
       if (c.now < at || c.now >= at + ALARM_WINDOW_MS) continue;
       var key = String(fajr);
-      if (RM.suhoorFired === key) continue;
+      if (RM.suhoorFired === key || RM.suhoorTried === key) continue;
       // the fasting day this Fajr opens must be in Ramadan (or Ramadan Mode is previewed)
       var h = API.hijri(fajr, 0);
       if (!(c.preview || (h && h.month === 8))) continue;
-      RM.suhoorFired = key;
-      store('suhoorFired', key);
-      ringAlarm(false, imsak);
+      RM.suhoorTried = key;
+      ringAlarm(false, imsak, key);
       return;
     }
   }
-  function ringAlarm(force, imsakMs) {
+  /** Marks this Suhoor as done for good (survives a reload inside the alarm window). */
+  function markSuhoorFired(key) {
+    if (!key) return;
+    RM.suhoorFired = key;
+    store('suhoorFired', key);
+  }
+  function playOnlineGentle(rc) {
+    if (!rc || !rc.mp3quranBase || !AE || typeof AE.playSurah !== 'function') return false;
+    if (typeof AE.setNextFadeIn === 'function') AE.setNextFadeIn(FADE_MS);
+    AE.playSurah(rc, GENTLE_SURAH);
+    return true;
+  }
+  /**
+   * Watches the alarm's recitation: the fired marker is persisted only once it actually plays; a local track that
+   * fails (missing file, unplugged USB) falls back once to the online Al-Muzzammil of the selected reciter.
+   */
+  function watchAlarm(key, usedLocal, rc) {
+    if (!AE || typeof AE.subscribe !== 'function') { markSuhoorFired(key); return; }
+    var done = false, triedOnline = !usedLocal, unsub = null, switching = false;
+    var timer = setTimeout(finish, 90000);
+    function finish() {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      if (typeof unsub === 'function') { try { unsub(); } catch (_) {} }
+    }
+    unsub = AE.subscribe(function (st) {
+      if (done || switching || !st) return;
+      if (st.playing) { markSuhoorFired(key); finish(); return; }
+      if (st.error && !st.loading) {
+        if (!triedOnline) {
+          triedOnline = true;
+          switching = true;
+          setTimeout(function () {
+            switching = false;
+            if (!playOnlineGentle(rc)) { API.toast(s('noAudio')); finish(); }
+          }, 0);
+          return;
+        }
+        finish();
+      }
+    });
+    if (done && typeof unsub === 'function') { try { unsub(); } catch (_) {} }
+  }
+  function ringAlarm(force, imsakMs, firedKey) {
     var timeTxt = imsakMs ? API.fmtTime(imsakMs) : '';
     var st = API.audioState();
     var busy = !!(st && st.active && (st.playing || st.loading));
     if (busy && !force) {
       // Respect what the household chose to hear (night recitation, sleep-timer surah, Mushaf, radio).
       API.toast(s('suhoorQuiet', { time: timeTxt }), 9000);
+      markSuhoorFired(firedKey);
       return;
     }
     if (!AE || typeof AE.playSurah !== 'function') { API.toast(s('noAudio')); return; }
     if (typeof AE.setNextFadeIn === 'function') AE.setNextFadeIn(FADE_MS);
-    var ok = false;
+    var ok = false, usedLocal = false;
+    var rc = API.defaultReciter();
     var g = window.LocalQuran && typeof window.LocalQuran.pickGentle === 'function' ? window.LocalQuran.pickGentle() : null;
-    if (g && typeof AE.playLocal === 'function') ok = !!AE.playLocal(g.provider, g.key);
-    if (!ok) {
-      var rc = API.defaultReciter();
-      if (rc && rc.mp3quranBase) { AE.playSurah(rc, GENTLE_SURAH); ok = true; }
-    }
+    if (g && typeof AE.playLocal === 'function') { ok = !!AE.playLocal(g.provider, g.key); usedLocal = ok; }
+    if (!ok) ok = playOnlineGentle(rc);
     if (!ok) {
       if (typeof AE.setNextFadeIn === 'function') AE.setNextFadeIn(0);
       API.toast(s('noAudio'));
       return;
     }
     API.toast(force ? s('testing') : s('suhoor', { time: timeTxt }), 9000);
+    watchAlarm(force ? '' : firedKey, usedLocal, rc);
   }
   function testAlarm() {
     var c = context(Date.now());
@@ -319,7 +413,17 @@
       API.toast(s('opening', { n: n(j) }));
       API.openJuz(j);
     },
-    iftarDuaDismiss: function () { dismissIftar(); }
+    iftarDuaDismiss: function () { dismissIftar(); },
+    rmRepace: function () {
+      var c = context(Date.now());
+      if (!c || !c.isRamadanToday || !c.day) return;
+      var page = clamp(API.khatmah().lastPage | 0 || 1, 1, 604);
+      RM.paceBase = { y: paceYear(c), d: c.day, p: page };
+      store('rmPace', RM.paceBase);
+      var p = pace(c.day, c);
+      API.toast(s('replanned', { k: n(p.perDay), p: n(page) }), 4000);
+      render(c);
+    }
   });
 
   window.addEventListener('itv:room', function () { render(); });
@@ -340,7 +444,7 @@
     status: function () {
       var c = context(Date.now());
       if (!c) return null;
-      return { ramadan: c.isRamadanToday, preview: c.preview, day: c.day, nightJuz: c.nightJuz, pace: c.day ? pace(c.day) : null, iftarCard: RM.iftarShown };
+      return { ramadan: c.isRamadanToday, preview: c.preview, day: c.day, nightJuz: c.nightJuz, pace: c.day ? pace(c.day, c) : null, iftarCard: RM.iftarShown };
     }
   };
 })();

@@ -196,6 +196,9 @@ def main():
     signed = BUILD_DIR / OUT_APK.name
     sign_apk(apksigner, aligned_apk, signed, signing)
     run([apksigner, "verify", "--verbose", signed])
+    run([zipalign, "-c", "4", signed])
+    if signed.stat().st_size > 10 * 1024 * 1024:
+        raise RuntimeError("Remote APK exceeds the OTA download limit")
     badging = run([aapt2, "dump", "badging", signed]).stdout.splitlines()[0]
     for field in ("name='com.islamic.tv.remote'", f"versionCode='{VERSION_CODE}'", f"versionName='{VERSION}'"):
         if field not in badging:

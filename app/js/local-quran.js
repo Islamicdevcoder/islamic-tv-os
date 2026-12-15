@@ -4,8 +4,11 @@
  * Sources, all optional and all offline:
  *   1. A folder   — <input type="file" webkitdirectory multiple accept="audio/*"> (Desktop, Extension, PWA, Chrome)
  *   2. Files      — a plain multi-file picker, for browsers / WebViews without webkitdirectory (Android TV APK)
- *   3. USB stick  — rooted LG webOS only, through the optional companion endpoint GET /api/usb-quran
- *                   (silently skipped when the companion is absent or answers 404 / anything unexpected)
+ *   3. USB stick  — through the optional companion endpoint GET /api/usb-quran
+ *                   → { files: [{ id, name, size, surah, url: '/api/usb-quran/stream?f=<id>' }] }
+ *                   (silently skipped when the companion is absent or answers 404 / anything unexpected).
+ *                   MP3 tracks play natively through POST /api/audio/play { usbTrackId }; M4A / OGG / WAV … always
+ *                   play in the page's <audio> element (the native player is MP3-only and answers 415 otherwise).
  *
  * File names map to Surah 1…114 ("001.mp3", "1.mp3", "001_Al-Fatiha.mp3", "018-Kahf.m4a", "114.ogg",
  * "سورة الكهف.mp3", "Surah Yaseen.mp3"); anything else that is audio stays playable as a custom local track.
@@ -24,7 +27,7 @@
   var AUDIO_EXT = /\.(mp3|m4a|aac|ogg|oga|opus|wav|flac|webm|mp4)$/i;
   var NON_SURAH_HINT = /(juz|juzz|jozz|para|parah|part|hizb|hezb|page|صفحة|جزء|حزب|ربع)/i;
 
-  /* ── strings (Arabic + English; other UI languages use English until i18n.js carries lq.* keys) ── */
+  /* ── strings: i18n.js carries lq.* in all 15 languages; this Arabic + English table is the offline fallback ── */
   var STR = {
     ar: {
       title: 'تلاواتي المحلية · بدون إنترنت',
@@ -50,7 +53,9 @@
       playing: '{title} · تلاوة محلية',
       noFolder: 'هذا المتصفح لا يدعم اختيار مجلد · اختر الملفات مباشرة',
       usbNone: 'لم تُعثر على تلاوات في ذاكرة USB',
-      customTag: 'ملف'
+      customTag: 'ملف',
+      rescan: 'إعادة فحص USB',
+      scanning: 'جارٍ البحث عن ذاكرة USB…'
     },
     en: {
       title: 'My local recitations · offline',
@@ -74,7 +79,9 @@
       playing: '{title} · local recitation',
       noFolder: 'This browser cannot pick a folder · choose the files instead',
       usbNone: 'No recitations found on the USB stick',
-      customTag: 'File'
+      customTag: 'File',
+      rescan: 'Rescan USB',
+      scanning: 'Looking for a USB stick…'
     }
   };
   function lang() { return API ? API.lang() : 'ar'; }
@@ -212,9 +219,12 @@
     urls: [],            // every object URL created (revoked on clear)
     usbTracks: null,     // last USB listing (array) or null when none / not probed
     usbProbed: false,
+    usbEndpoint: false,  // the companion answered GET /api/usb-quran at least once (so a rescan makes sense)
+    probing: false,
+    lastProbeAt: 0,
     built: false
   };
-  // track: { key, num, name, file?, url?, remote? }
+  // track: { key, num, name, file?, url?, remote?, id? (companion USB track id) }
 
   function trackOf(key) {
     var k = String(key || '');
@@ -251,7 +261,9 @@
         title: titleOf(tr),
         subtitle: LQ.source === 'usb' ? s('usbSub') : s('localSub'),
         surahNum: tr.num || 0,
-        pageOnly: !tr.remote
+        // the companion's native player is MP3-only: M4A / OGG / WAV … (and every blob:) stay in the page's <audio>
+        pageOnly: !tr.remote || !/\.mp3$/i.test(tr.name),
+        usbTrackId: tr.remote && tr.id ? tr.id : ''
       };
     },
     step: function (key, delta, wrap) {
@@ -319,7 +331,7 @@
     unload(true);
     list.forEach(function (it) {
       var n = it.surah >= 1 && it.surah <= 114 ? (it.surah | 0) : surahFromName(it.name);
-      var tr = { num: 0, name: it.name, file: null, url: it.url, remote: true };
+      var tr = { num: 0, name: it.name, file: null, url: it.url, remote: true, id: String(it.id || '') };
       if (n && !LQ.surahs[n]) { tr.num = n; tr.key = 's' + n; LQ.surahs[n] = tr; }
       else { tr.key = 'c' + LQ.custom.length; LQ.custom.push(tr); }
     });
@@ -352,18 +364,28 @@
     var b = window.TvBridge && window.TvBridge.companionBaseUrl;
     return typeof b === 'string' && /^https?:\/\//i.test(b) ? b.replace(/\/+$/, '') : '';
   }
+  /** Whether the companion answered (tv-bridge's /api/health probe, or our own USB endpoint earlier). */
+  function companionReachable() {
+    if (LQ.usbEndpoint) return true;
+    var tb = window.TvBridge;
+    try { return !!(tb && typeof tb.isCompanionReachable === 'function' && tb.isCompanionReachable()); } catch (_) { return false; }
+  }
   /**
-   * GET /api/usb-quran → { files|tracks: [{ name, url|path, surah? }] } or a bare array. 404, network errors,
-   * a missing companion or an unexpected body all resolve to null without a word in the UI.
+   * GET /api/usb-quran → { files|tracks: [{ id, name, size, surah, url|path }] } or a bare array. 404, network
+   * errors, a missing companion or an unexpected body all resolve to null without a word in the UI.
    */
   function probeUsb() {
     var base = companionBase();
     if (!base || typeof fetch !== 'function') return Promise.resolve(null);
+    var tb = window.TvBridge;
+    // away from the TV, tv-bridge knows after one /api/health miss that no companion runs: no repeated failing fetches
+    try { if (tb && typeof tb.isCompanionDown === 'function' && tb.isCompanionDown()) return Promise.resolve(null); } catch (_) {}
     var ctrl = typeof AbortController === 'function' ? new AbortController() : null;
     var timer = ctrl ? setTimeout(function () { try { ctrl.abort(); } catch (_) {} }, 6000) : null;
     return fetch(base + '/api/usb-quran', ctrl ? { signal: ctrl.signal, cache: 'no-store' } : { cache: 'no-store' })
       .then(function (r) {
         if (!r || !r.ok) return null;
+        LQ.usbEndpoint = true;
         return r.json().catch(function () { return null; });
       })
       .then(function (body) {
@@ -373,25 +395,39 @@
         arr.forEach(function (it) {
           if (!it) return;
           var name = String(it.name || it.file || it.path || '').replace(/^.*[\\/]/, '');
+          var id = it.id != null ? String(it.id) : '';
           var u = String(it.url || it.href || '');
+          if (!u && id) u = '/api/usb-quran/stream?f=' + encodeURIComponent(id);
           if (!u && it.path) u = '/api/usb-quran/file?path=' + encodeURIComponent(String(it.path));
           if (!u || !name || !AUDIO_EXT.test(name)) return;
           // only the companion's own origin or relative paths: never an arbitrary remote URL
           if (/^https?:\/\//i.test(u)) { if (u.indexOf(base + '/') !== 0) return; }
           else u = base + (u.charAt(0) === '/' ? '' : '/') + u;
-          out.push({ name: name, url: u, surah: Number(it.surah) || 0 });
+          out.push({ id: id, name: name, url: u, surah: Number(it.surah) || 0 });
         });
         return out.length ? out : null;
       })
       .catch(function () { return null; })
       .then(function (res) { if (timer) clearTimeout(timer); return res; });
   }
-  function refreshUsb(autoLoad) {
+  /**
+   * Probes the USB endpoint again (entering the Audio room, or "Rescan USB"): a stick plugged in after startup,
+   * or an earlier probe that timed out / came back empty, is picked up. manual: the user asked, so say the result.
+   */
+  function refreshUsb(autoLoad, manual) {
+    if (LQ.probing) return;
+    LQ.probing = true;
+    LQ.lastProbeAt = Date.now();
+    if (manual && API) API.toast(s('scanning'), 2000);
     probeUsb().then(function (list) {
+      LQ.probing = false;
       LQ.usbProbed = true;
       LQ.usbTracks = list;
-      if (list && autoLoad && !LQ.order.length) loadUsb(list);
-      else render();
+      if (list && (manual || (autoLoad && !LQ.order.length))) loadUsb(list);
+      else {
+        render();
+        if (manual && !list && API) API.toast(s('usbNone'));
+      }
     });
   }
 
@@ -423,6 +459,7 @@
   /* ── UI ── */
   function setText(id, text) { var el = $(id); if (el && el.textContent !== text) el.textContent = text; }
   var lastGridSig = '';
+  var marked = { key: '', playing: false, el: null };
   function render() {
     if (!$('local-quran')) return;
     setText('lq-title-txt', s('title'));
@@ -436,6 +473,10 @@
     setText('lq-usb-txt', hasUsb ? s('usbN', { n: num(LQ.usbTracks.length) }) : s('usb'));
     var changed = false;
     if (usbBtn && usbBtn.hidden !== !hasUsb) { usbBtn.hidden = !hasUsb; changed = true; }
+    var rescanBtn = $('lq-rescan');
+    var canRescan = companionReachable();
+    setText('lq-rescan-txt', s('rescan'));
+    if (rescanBtn && rescanBtn.hidden !== !canRescan) { rescanBtn.hidden = !canRescan; changed = true; }
     var folderBtn = $('lq-pick-folder');
     if (folderBtn && folderBtn.hidden !== !supportsDir) { folderBtn.hidden = !supportsDir; changed = true; }
     var clearBtn = $('lq-clear');
@@ -456,23 +497,33 @@
             : '<span class="lq-num lq-num-file">' + esc(s('customTag')) + '</span><b dir="auto">' + esc(titleOf(tr)) + '</b>';
           return '<button class="chip lq-track" data-focusable data-zone="lqgrid" data-action="lqPlay" data-arg="' + esc(key) + '">' + label + '</button>';
         }).join('');
+        marked = { key: '', playing: false, el: null };
         changed = true;
       }
     }
     markPlaying(AE && AE.getState ? AE.getState() : null);
     if (changed && API) { API.hydrateIcons(panel); API.invalidateFocus(); API.focusIfLost(); }
   }
+  /** Highlights the playing track: touches only the previously marked button and the current one (O(1) per event). */
   function markPlaying(st) {
     var grid = $('lq-grid');
     if (!grid) return;
     var ours = !!(st && st.active && st.mode === 'surah' && AE && AE.getLocalProvider && AE.getLocalProvider() === PROVIDER);
     var cur = ours ? String(st.localKey || '') : '';
-    var btns = grid.children;
-    for (var i = 0; i < btns.length; i++) {
-      var on = !!cur && btns[i].getAttribute('data-arg') === cur;
-      if (btns[i].classList.contains('is-on') !== on) btns[i].classList.toggle('is-on', on);
-      btns[i].classList.toggle('is-playing', on && !!st.playing);
+    var playing = !!(cur && st.playing);
+    if (marked.el && !marked.el.isConnected) marked = { key: '', playing: false, el: null };
+    if (cur === marked.key && playing === marked.playing && (!cur || marked.el)) return;
+    if (marked.el && marked.key !== cur) {
+      marked.el.classList.remove('is-on');
+      marked.el.classList.remove('is-playing');
     }
+    var el = null;
+    if (cur) el = (marked.el && marked.key === cur) ? marked.el : grid.querySelector('[data-arg="' + cur.replace(/[^a-z0-9]/gi, '') + '"]');
+    if (el) {
+      if (!el.classList.contains('is-on')) el.classList.add('is-on');
+      el.classList.toggle('is-playing', playing);
+    }
+    marked = { key: cur, playing: playing, el: el };
   }
 
   function play(key) {
@@ -493,7 +544,8 @@
   function onEnterAudio() {
     bindInputs();
     render();
-    if (!LQ.usbProbed) refreshUsb(true);
+    // every visit re-probes (a few seconds apart), so a stick plugged in later or a timed-out probe recovers
+    if (!LQ.probing && (!LQ.usbProbed || Date.now() - LQ.lastProbeAt > 4000)) refreshUsb(true);
   }
 
   /* ── wiring ── */
@@ -506,8 +558,9 @@
       lqPickFiles: function () { openInput('lq-input-files'); },
       lqUsb: function () {
         if (LQ.usbTracks && LQ.usbTracks.length) loadUsb(LQ.usbTracks);
-        else refreshUsb(true);
+        else refreshUsb(true, true);
       },
+      lqRescan: function () { refreshUsb(true, true); },
       lqClear: function () { unload(false); },
       lqPlay: function (key) { play(key); }
     });
@@ -533,6 +586,7 @@
     hasTracks: function () { return LQ.order.length > 0; },
     count: function () { return { surahs: surahCount(), custom: LQ.custom.length, source: LQ.source }; },
     provider: PROVIDER,
-    refresh: render
+    refresh: render,
+    rescanUsb: function () { refreshUsb(true, true); }
   };
 })();

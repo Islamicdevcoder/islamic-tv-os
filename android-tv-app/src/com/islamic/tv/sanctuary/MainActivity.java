@@ -2,6 +2,7 @@ package com.islamic.tv.sanctuary;
 
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
+import android.content.ClipData;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
@@ -11,6 +12,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.webkit.JsPromptResult;
+import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -34,6 +36,8 @@ public final class MainActivity extends Activity {
     private WebView web;
     private long lastBack = -1;
     private Toast exitHint;
+    private static final int PICK_AUDIO = 101;
+    private ValueCallback<Uri[]> pendingAudio;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -59,6 +63,27 @@ public final class MainActivity extends Activity {
         settings.setJavaScriptCanOpenWindowsAutomatically(true);
         ota = new OtaUpdater(this);
         web.setWebChromeClient(new WebChromeClient() {
+            @Override public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback,
+                    FileChooserParams params) {
+                if (pendingAudio != null || view.getUrl() == null || !local(Uri.parse(view.getUrl()))) {
+                    callback.onReceiveValue(null);
+                    return true;
+                }
+                pendingAudio = callback;
+                Intent picker = new Intent(Intent.ACTION_OPEN_DOCUMENT)
+                        .addCategory(Intent.CATEGORY_OPENABLE)
+                        .setType("audio/*")
+                        .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                try {
+                    startActivityForResult(picker, PICK_AUDIO);
+                } catch (RuntimeException unavailable) {
+                    finishAudioPicker(null);
+                    Toast.makeText(MainActivity.this, "Audio picker unavailable", Toast.LENGTH_SHORT).show();
+                }
+                return true;
+            }
+
             @Override public boolean onJsPrompt(WebView view, String url, String message,
                     String defaultValue, JsPromptResult result) {
                 if (!checkToken.equals(message)) return false;
@@ -72,6 +97,41 @@ public final class MainActivity extends Activity {
         setContentView(web);
         web.requestFocus();
         web.loadUrl(START_URL);
+    }
+
+    private void finishAudioPicker(Uri[] files) {
+        ValueCallback<Uri[]> callback = pendingAudio;
+        pendingAudio = null;
+        if (callback != null) callback.onReceiveValue(files);
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        if (requestCode != PICK_AUDIO) {
+            super.onActivityResult(requestCode, resultCode, data);
+            return;
+        }
+        Uri[] result = null;
+        try {
+            if (resultCode != RESULT_OK || data == null || pendingAudio == null) return;
+            ClipData clip = data.getClipData();
+            int count = clip == null ? 1 : clip.getItemCount();
+            if (count == 0) return;
+            Uri[] files = new Uri[count];
+            for (int i = 0; i < count; i++) {
+                Uri uri = clip == null ? data.getData() : clip.getItemAt(i).getUri();
+                if (uri == null || !"content".equals(uri.getScheme())
+                        || ApkFileProvider.URI.getAuthority().equals(uri.getAuthority())) return;
+                String type = getContentResolver().getType(uri);
+                if (type == null || !type.startsWith("audio/")) return;
+                files[i] = uri;
+            }
+            result = files;
+        } catch (RuntimeException invalidResult) {
+            // A provider may disappear when the user unplugs a drive.
+        } finally {
+            finishAudioPicker(result);
+        }
     }
 
     private void hideSystemBars() {
@@ -269,6 +329,7 @@ public final class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        finishAudioPicker(null);
         ota.destroy();
         ((ViewGroup) web.getParent()).removeView(web);
         web.destroy();

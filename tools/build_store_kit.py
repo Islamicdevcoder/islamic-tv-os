@@ -18,7 +18,7 @@ import urllib.request
 from contextlib import contextmanager
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageOps
+from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont, ImageOps
 from qa_contrast import CDP, QuietHandler, find_chrome
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -40,7 +40,7 @@ SHOTS = [
 def publish(image, name, size):
     path = OUTPUT / (name + ".png")
     path.parent.mkdir(parents=True, exist_ok=True)
-    image.convert("RGB").save(path, optimize=True)
+    image.save(path, optimize=True)
     with Image.open(path) as proof:
         proof.load()
         if proof.format != "PNG" or proof.size != size or not path.stat().st_size:
@@ -48,6 +48,16 @@ def publish(image, name, size):
         proof.thumbnail((800, 500), Image.Resampling.LANCZOS)
         proof.save(PROOFS / (path.stem + ".webp"), quality=84, method=6)
     print(f"OK {name}.png  {size[0]}x{size[1]}  {path.stat().st_size:,} bytes", flush=True)
+
+
+def store_icon(icon):
+    tile = icon.convert("RGBA").resize((96, 96), Image.Resampling.LANCZOS)
+    mask = Image.new("L", (384, 384))
+    ImageDraw.Draw(mask).rounded_rectangle((0, 0, 383, 383), radius=80, fill=255)
+    canvas = Image.new("RGBA", (128, 128))
+    tile.putalpha(ImageChops.multiply(tile.getchannel("A"), mask.resize(tile.size, Image.Resampling.LANCZOS)))
+    canvas.paste(tile, (16, 16))
+    return canvas
 
 
 def promo(icon, size):
@@ -191,9 +201,10 @@ def capture(client, base, name, lang, theme, section):
 
 def main():
     PROOFS.mkdir(parents=True, exist_ok=True)
-    icon = Image.open(ROOT / "server/mobile-assets/app-icon-512.png").convert("RGB")
-    for name, px in (("chrome-edge/icon-128", 128), ("edge/logo-300x300", 300)):
-        publish(icon.resize((px, px), Image.Resampling.LANCZOS), name, (px, px))
+    with Image.open(ROOT / "server/mobile-assets/app-icon-512.png") as source:
+        publish(store_icon(source), "chrome-edge/icon-128", (128, 128))
+        icon = source.convert("RGB")
+    publish(icon.resize((300, 300), Image.Resampling.LANCZOS), "edge/logo-300x300", (300, 300))
     for name, size in (("small", (440, 280)), ("marquee", (1400, 560))):
         publish(promo(icon, size), f"chrome-edge/promo-{name}-{size[0]}x{size[1]}", size)
     with browser() as (client, base):

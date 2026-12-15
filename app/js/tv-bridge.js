@@ -4,6 +4,70 @@
   const rawHost = window.location.hostname || '127.0.0.1';
   const hostname = (rawHost === 'localhost' || rawHost === '[::1]' || rawHost === '::1') ? '127.0.0.1' : rawHost;
   const base = 'http://' + hostname + ':8085';
+  /*
+   * Companion reachability. On the LG TV the companion ships with the install, so calls are never gated. On every
+   * other surface one /api/health miss marks it down and every companion call fails fast (no request, no console
+   * noise) until a backoff window passes (1 → 2 → 4 … 15 min, re-probed lazily by the next call). Surfaces where a
+   * companion cannot exist — the ?demo=1 preview, the wallpaper, the extension New Tab, https / Tauri origins —
+   * never probe at all.
+   */
+  const IS_TV_ENV = !!(kit || window.PalmServiceBridge);
+  const COMP = { state: IS_TV_ENV ? 'up' : 'unknown', probe: null, retryAt: 0, backoff: 60000 };
+  (function () {
+    if (IS_TV_ENV) return;
+    let q = null;
+    try { q = new URLSearchParams(window.location.search || ''); } catch (_) { q = null; }
+    const mode = (document.documentElement && document.documentElement.dataset && document.documentElement.dataset.mode) || '';
+    const proto = window.location.protocol || '';
+    const preview = !!(q && (q.get('demo') === '1' || q.get('wallpaper') === '1' || q.get('newtab') === '1')) || mode === 'wallpaper' || mode === 'newtab';
+    if (preview || (proto !== 'http:' && proto !== 'file:')) { COMP.state = 'never'; }
+  })();
+  function markCompanionDown() {
+    if (IS_TV_ENV || COMP.state === 'never') return;
+    COMP.state = 'down';
+    COMP.retryAt = Date.now() + COMP.backoff;
+    COMP.backoff = Math.min(COMP.backoff * 2, 15 * 60000);
+  }
+  function probeCompanion() {
+    if (COMP.state === 'never') return Promise.resolve(false);
+    if (COMP.probe) return COMP.probe;
+    const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => { try { ctrl.abort(); } catch (_) {} }, IS_TV_ENV ? 8000 : 2500) : null;
+    const p = fetch(base + '/api/health', ctrl ? { signal: ctrl.signal, cache: 'no-store' } : { cache: 'no-store' })
+      .then(r => (r && r.ok ? r.json().catch(() => ({})) : null))
+      .catch(() => null)
+      .then(h => {
+        if (timer) clearTimeout(timer);
+        COMP.probe = null;
+        if (h) {
+          COMP.state = 'up';
+          COMP.backoff = 60000;
+          COMP.retryAt = 0;
+          if (typeof h.tv === 'boolean') onHealth(h);
+        } else {
+          markCompanionDown();
+        }
+        return COMP.state === 'up';
+      });
+    COMP.probe = p;
+    return p;
+  }
+  function companionGate() {
+    if (COMP.state === 'up') return Promise.resolve(true);
+    if (COMP.state === 'never') return Promise.resolve(false);
+    if (COMP.state === 'down' && Date.now() < COMP.retryAt) return Promise.resolve(false);
+    return probeCompanion();
+  }
+  /** fetch() for companion routes: rejects at once (without a request) while the companion is known to be absent. */
+  async function companionFetch(url, opts) {
+    if (!(await companionGate())) { var off = new Error('companion offline'); off.companionOffline = true; throw off; }
+    try {
+      return await fetch(url, opts);
+    } catch (err) {
+      if (!(err && err.name === 'AbortError')) { markCompanionDown(); try { err.companionOffline = true; } catch (e) {} }
+      throw err;
+    }
+  }
   const data = window.IslamicData;
   // Snapshot of the TV's catalogue in Glasshouse Home order, for desktop preview.
   const appRows = [
@@ -73,7 +137,7 @@
         opts.headers = {'Content-Type':'application/json'};
         opts.body = JSON.stringify(body);
       }
-      const response = await fetch(base + route, opts);
+      const response = await companionFetch(base + route, opts);
       const value = await response.json();
       if (!response.ok || !value.ok) throw new Error(value.error || 'HTTP ' + response.status);
       return value;
@@ -389,7 +453,7 @@
     return api('/api/custom', 'POST', custom || {});
   }
   function syncTvChannels(channels) {
-    return fetch(base + '/api/custom/tv-channels', {
+    return companionFetch(base + '/api/custom/tv-channels', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ channels: Array.isArray(channels) ? channels : [] })
@@ -414,7 +478,7 @@
     return api('/api/offline/tafsir/cancel', 'POST', {});
   }
   function reportRemote(payload) {
-    return fetch(base + '/api/remote/report', {
+    return companionFetch(base + '/api/remote/report', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload || {})
@@ -433,7 +497,7 @@
     return api('/api/settings');
   }
   function saveSettingsBackup(settings) {
-    return fetch(base + '/api/settings', {
+    return companionFetch(base + '/api/settings', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(settings || {})
@@ -444,7 +508,7 @@
     const now = Date.now();
     if (now - _lastActivityReportMs < 15000) return;
     _lastActivityReportMs = now;
-    fetch(base + '/api/power/activity', {
+    companionFetch(base + '/api/power/activity', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: '{}'
@@ -490,7 +554,7 @@
   }
   function reconcileAudioStatus() {
     if (!hasNativeAudio() || !_audioListeners.size) return;
-    fetch(base + '/api/audio/status')
+    companionFetch(base + '/api/audio/status')
       .then(r => r.ok ? r.json() : null)
       .then(res => {
         const st = res && res.state;
@@ -552,7 +616,8 @@
     _audioQueue = run.catch(() => {});
     return run;
   }
-  function audioPlay(urls, token, live, nextUrl) {
+  /** extra: { usbTrackId } — a companion USB track (GET /api/usb-quran id), played natively by the companion. */
+  function audioPlay(urls, token, live, nextUrl, extra) {
     const list = Array.isArray(urls) ? urls : (urls ? [urls] : []);
     if (Number.isFinite(token) && token !== _lastAudioToken) {
       _lastAudioToken = token;
@@ -561,6 +626,7 @@
     if (_audioListeners.size) connectAudioEvents();
     const payload = { urls: list, token, live: !!live };
     if (typeof nextUrl === 'string' && nextUrl.trim()) payload.nextUrl = nextUrl.trim();
+    if (extra && typeof extra.usbTrackId === 'string' && extra.usbTrackId) payload.usbTrackId = extra.usbTrackId;
     return enqueueAudio(() => api('/api/audio/play', 'POST', payload));
   }
   function audioPause() {
@@ -572,15 +638,11 @@
   function audioStop() {
     return enqueueAudio(() => api('/api/audio/stop', 'POST', {}));
   }
-  fetch(base + '/api/health')
-    .then(r => r.ok ? r.json() : null)
-    .then(h => {
-      if (h && typeof h.tv === 'boolean') {
-        _nativeAudio = h.tv;
-        if (_nativeAudio && _audioListeners.size) connectAudioEvents();
-      }
-    })
-    .catch(() => {});
+  function onHealth(h) {
+    _nativeAudio = h.tv;
+    if (_nativeAudio && _audioListeners.size) connectAudioEvents();
+  }
+  probeCompanion();
 
   function stopBeforeLeave() {
     if (window.AudioEngine && typeof window.AudioEngine.stop === 'function') {
@@ -592,6 +654,9 @@
 
   window.TvBridge = {
     companionBaseUrl:base,isTvEnvironment:() => !!(kit || window.PalmServiceBridge),
+    /** true once /api/health answered; isCompanionDown: known absent right now (no request would be made). */
+    isCompanionReachable:() => COMP.state === 'up',
+    isCompanionDown:() => COMP.state === 'never' || (COMP.state === 'down' && Date.now() < COMP.retryAt),
     isStandaloneMode:() => !kit && !hasNativeAudio(),
     hasNativeAudio,nextAudioToken,audioPlay,audioPause,audioResume,audioStop,onNativeAudioEvent,
     getCatalogue,getChannels,findSatelliteChannel,invalidateCache,

@@ -3,11 +3,22 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Get Islamic TV OS for your browser, desktop, TV or phone. Try local prayer times, daily reminders and the Quran in the live demo.">
+  <meta name="description" content="Get Islamic TV OS for your browser, desktop, TV or phone. Local prayer times, 604-page Mushaf, daily readings and zero tracking.">
+  <meta name="theme-color" content="#0A1424">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="x-dns-prefetch-control" content="off">
-  <link rel="icon" href="data:,">
+  <link rel="canonical" href="https://islamicdevcoder.github.io/islamic-tv-os/get.html">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Choose your device · Islamic TV OS">
+  <meta property="og:description" content="Get Islamic TV OS for your browser, desktop, TV or phone. Local prayer times, 604-page Mushaf, daily readings and zero tracking.">
+  <meta property="og:url" content="https://islamicdevcoder.github.io/islamic-tv-os/get.html">
+  <meta property="og:image" content="https://islamicdevcoder.github.io/islamic-tv-os/assets/img/social-preview.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Choose your device · Islamic TV OS">
+  <meta name="twitter:description" content="Get Islamic TV OS for your browser, desktop, TV or phone. Local prayer times, 604-page Mushaf, daily readings and zero tracking.">
+  <meta name="twitter:image" content="https://islamicdevcoder.github.io/islamic-tv-os/assets/img/social-preview.png">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='8' fill='%230c393c'/%3E%3Cpath d='m20 3 5.1 5.1h7.1v7.1L37 20l-4.8 4.8v7.1h-7.1L20 37l-5.1-5.1H7.8v-7.1L3 20l4.8-4.8V8.1h7.1Z' fill='none' stroke='%23f4d698' stroke-width='1.8' stroke-linejoin='round'/%3E%3Cpath d='M21.8 11.5a8.5 8.5 0 1 0 6.6 11.4 7.5 7.5 0 0 1-6.6-11.4Z' fill='%23f4d698'/%3E%3Cpath d='M25.8 12.5v5.5m-2.75-2.75h5.5' stroke='%23f4d698' stroke-width='1.7' stroke-linecap='round'/%3E%3C/svg%3E">
   <title>Choose your device · Islamic TV OS</title>
   <style>
     :root {
@@ -23,6 +34,7 @@
       --edge:#77847b; --focus:#014b43;
     }
     * { box-sizing:border-box }
+    [hidden] { display:none !important }
     body { margin:0 auto; max-width:82rem; padding:0 clamp(1rem,4vw,3rem);
       font:1rem/1.55 system-ui,"Segoe UI",Tahoma,Arial,sans-serif; background:var(--page); color:var(--text) }
     :root:lang(ar) body { font-family:"Segoe UI",Tahoma,"Geeza Pro",Arial,sans-serif; line-height:1.75 }
@@ -37,8 +49,8 @@
     svg { flex:none; width:1.25rem; height:1.25rem; fill:none; stroke:currentColor;
       stroke-width:1.7; stroke-linejoin:round; stroke-linecap:round }
     .defs { position:absolute; width:0; height:0 }
-    header,footer,.brand,.controls,.actions,.eyebrow,.section-title,.links,.package { display:flex; align-items:center }
-    header,footer { justify-content:space-between; gap:.5rem; padding-block:1.35rem }
+    header,footer,.brand,.controls,.actions,.eyebrow,.section-title,.links,.package,.trust,.footer-links { display:flex; align-items:center }
+    header,footer { justify-content:space-between; gap:.75rem; padding-block:1.35rem }
     .brand { gap:.7rem; font-size:1.25rem; font-weight:700; letter-spacing:-.03em }
     .brand svg { width:2.4rem; height:2.4rem; color:var(--gold) }
     .controls { gap:.7rem }
@@ -64,15 +76,22 @@
     .actions a:hover { background:#ffe6ae; text-decoration:none }
     .actions .demo { background:#0a3033; color:#fffdf5; border:1px solid #91b5ad }
     .actions .demo:hover { background:#215151 }
-    .section-title { margin:2.35rem 0 1.25rem; gap:1.2rem }
+    .alt-link { margin-top:.45rem; min-height:38px; color:#d6e8e2; font-size:.92rem; font-weight:600 }
+    .alt-link:hover { color:#fffdf5; text-decoration:underline; text-underline-offset:4px }
+    .trust { justify-content:center; flex-wrap:wrap; gap:.6rem; margin-top:1rem; padding:.72rem 1.1rem;
+      background:var(--panel); border:1px solid var(--line); border-radius:.95rem;
+      color:var(--muted); font-size:.9rem; font-weight:600; text-align:center }
+    .trust svg { width:1.1rem; height:1.1rem; color:var(--gold) }
+    .section-title { margin:2.1rem 0 1.25rem; gap:1.2rem }
     h2 { font-size:clamp(1.6rem,3vw,2.05rem) }
     .section-title::after { content:""; flex:1; border-top:1px solid var(--line) }
     .grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:1rem }
     article { display:flex; flex-direction:column; align-items:flex-start; padding:1.4rem;
-      background:var(--panel); border:1px solid var(--line); border-radius:1.15rem }
+      background:var(--panel); border:1px solid var(--line); border-radius:1.15rem; scroll-margin-top:1.5rem }
     article>svg { width:2.15rem; height:2.15rem; color:var(--gold); stroke-width:1.45; margin-bottom:1.1rem }
     h3 { font-size:1.25rem }
     article p { color:var(--muted); margin:.55rem 0 1rem; font-size:.95rem; text-wrap:pretty }
+    article p.note { margin:.75rem 0 0; font-size:.82rem; line-height:1.45; color:var(--muted) }
     article a,article button { font-size:.93rem }
     .links { margin-top:auto; flex-wrap:wrap; gap:.5rem; width:100% }
     .links a,.copy { border:1px solid var(--edge); border-radius:.65rem; padding:.45rem .8rem }
@@ -83,7 +102,11 @@
     .copy svg { width:1rem }
     .command { width:100%; font-size:.86rem; margin-top:.7rem }
     code { display:block; overflow-wrap:anywhere; user-select:all; padding:.5rem; background:var(--page) }
-    footer { flex-wrap:wrap; margin-block:1rem; color:var(--muted); font-size:.92rem }
+    footer { flex-wrap:wrap; margin-block:1.25rem 1.5rem; padding-top:1.25rem;
+      border-top:1px solid var(--line); color:var(--muted); font-size:.9rem }
+    .footer-links { flex-wrap:wrap; gap:.25rem 1.05rem }
+    .footer-links a { font-size:.88rem; min-height:40px; color:var(--muted); font-weight:600 }
+    .footer-links a:hover { color:var(--action) }
     @media(max-width:74rem) {
       .grid { grid-template-columns:repeat(2,minmax(0,1fr)) }
       .intro { width:62% }
@@ -112,7 +135,8 @@
       .intro p { font-size:1rem }
       .eyebrow { font-size:.84rem }
       h1 { font-size:1.95rem }
-      .section-title { margin-block:1.7rem 1rem }
+      .trust { font-size:.84rem; padding:.65rem .85rem }
+      .section-title { margin-block:1.6rem 1rem }
       article { padding:1.2rem }
       article>svg { margin-bottom:.8rem }
     }
@@ -123,6 +147,7 @@
     <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></symbol>
     <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 5V3H3v13h2"/></symbol>
     <symbol id="external" viewBox="0 0 24 24"><path d="M14 4h6v6m0-6L10 14m0-9H4v15h15v-6"/></symbol>
+    <symbol id="shield" viewBox="0 0 24 24"><path d="M12 3 5 6v6c0 4.5 3 7.8 7 9 4-1.2 7-4.5 7-9V6l-7-3Z"/><path d="m9 12 2 2 4-4"/></symbol>
   </svg>
   <header>
     <div class="brand">
@@ -159,6 +184,7 @@
             <span data-ar="جرّب الآن دون تثبيت">Try Live Demo (No Install)</span>
           </a>
         </div>
+        <a id="desktop-alt" class="alt-link" href="#card-windows" hidden data-ar="أو حمّل تطبيق الكمبيوتر ↓">or download the Desktop App ↓</a>
       </div>
       <svg class="scene" viewBox="0 0 720 390" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">
         <defs>
@@ -233,68 +259,75 @@
         </g>
       </svg>
     </section>
+    <div class="trust" role="region" aria-label="Security and privacy summary">
+      <svg aria-hidden="true"><use href="#shield"/></svg>
+      <span data-ar="مفتوح المصدر MIT · صفر صلاحيات · صفر تتبّع · موثّق بـ SHA-256">MIT Open Source · Zero Permissions · Zero Tracking · SHA-256 Verified</span>
+    </div>
     <div class="section-title"><h2 data-ar="اختر جهازك">Choose your device</h2></div>
     <div class="grid">
-      <article>
+      <article id="card-extension">
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3" width="20" height="18" rx="3"/><path d="M2 8h20M6 5.5h.2m3 0h.2M12 11v7m-3.5-3.5h7"/></svg>
         <h3 data-ar="إضافة المتصفح">New Tab extension</h3>
         <p data-ar="مواقيت الصلاة وتذكرة يومية في كل علامة تبويب جديدة. لمتصفح Brave اختر متجر Chrome.">See prayer times and a daily reminder in every new tab. For Brave, use the Chrome store.</p>
         <div class="links">
           <a id="chrome" href="https://chromewebstore.google.com/detail/fckijnloohonggkipfeedfcclibfapma">Chrome</a>
           <a id="edge" href="https://microsoftedge.microsoft.com/addons/detail/meellfgjfakonbkdioggenanbgbdkonc">Edge</a>
-          <a id="firefox" href="https://addons.mozilla.org/en-US/firefox/addon/islamic-tv-os/">Firefox</a>
+          <a id="firefox" href="https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/islamic-tv-extension-firefox.zip" data-ar="فايرفوكس (قيد المراجعة · تحميل ZIP)">Firefox (Review pending · ZIP)</a>
         </div>
+        <p class="note" data-ar="حساب مطوّر جديد: قد يعرض Chrome تنبيه الحماية المحسّنة مؤقتًا — اضغط «متابعة» للتثبيت. صفر صلاحيات ومفتوح المصدر MIT.">New developer account: Chrome Enhanced Safe Browsing may show a caution prompt — click Continue to install. 0 permissions, open-source MIT.</p>
       </article>
-      <article>
+      <article id="card-windows">
         <svg viewBox="0 0 24 24" aria-hidden="true" style="fill:currentColor;stroke:none"><path d="m2 5 8-1v7H2Zm10-1.3L22 2v9H12ZM2 13h8v7l-8-1Zm10 0h10v9l-10-1.7Z"/></svg>
         <h3>Windows</h3>
-        <p data-ar="اختر ملف ‎.exe‏ لأجهزة x64 من أحدث إصدار. طلب الإضافة إلى WinGet قيد المراجعة.">Choose the x64 .exe in the latest release. The WinGet listing is under review.</p>
-        <div class="links"><a id="windows" href="https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest" data-ar="عرض إصدار Windows ‏(.exe)">Find Windows .exe</a></div>
+        <p data-ar="تطبيق خفيف لأجهزة x64 مع أيقونة في شريط المهام وتنبيهات الأذان. نزّل المثبّت المباشر ‎.exe‏ أو اختر ‎.msi‏ من الإصدار.">Lightweight x64 desktop app with system tray and Adhan alerts. Download the direct .exe installer or pick .msi from releases.</p>
+        <div class="links"><a id="windows" href="https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest" data-release-asset="Islamic.TV.OS_{version}_x64-setup.exe" data-ar="تنزيل مثبّت Windows ‏(.exe)">Download Windows .exe</a></div>
         <div class="package">
-          <a href="https://github.com/microsoft/winget-pkgs/pull/506263" data-ar="حالة WinGet">WinGet status</a>
-          <button class="copy" type="button" data-command="winget install Islamicdevcoder.IslamicTVOS"><svg aria-hidden="true"><use href="#copy"/></svg><span data-ar="نسخ أمر WinGet">Copy WinGet</span></button>
+          <a href="https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest" data-ar="جميع حزم Windows ‏(.exe / .msi)">All Windows builds (.exe / .msi)</a>
         </div>
       </article>
-      <article>
+      <article id="card-mac">
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="13" rx="2"/><path d="M4 17 1.5 20h21L20 17M9 8v1m6-1v1m-6 3q3 3 6 0"/></svg>
         <h3>macOS</h3>
-        <p data-ar="لأجهزة Mac بمعالجات Apple Silicon. اختر ملف ‎aarch64.dmg‏ أو استخدم Homebrew.">For Apple Silicon Macs. Choose the aarch64.dmg file or install with Homebrew.</p>
-        <div class="links"><a id="mac" href="https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest" data-ar="عرض إصدار Mac ‏(.dmg)">Find Mac .dmg</a></div>
+        <p data-ar="لأجهزة Mac بمعالجات Apple Silicon. نزّل ملف ‎aarch64.dmg‏ مباشرة أو ثبّته عبر Homebrew.">For Apple Silicon Macs. Download the aarch64.dmg directly or install with Homebrew.</p>
+        <div class="links"><a id="mac" href="https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest" data-release-asset="Islamic.TV.OS_{version}_aarch64.dmg" data-ar="تنزيل حزمة Mac ‏(.dmg)">Download Mac .dmg</a></div>
         <div class="package">
           <a href="https://github.com/Islamicdevcoder/homebrew-tap" data-ar="مستودع Homebrew">Homebrew tap</a>
           <button class="copy" type="button" data-command="brew install --cask islamicdevcoder/tap/islamic-tv-os"><svg aria-hidden="true"><use href="#copy"/></svg><span data-ar="نسخ أمر brew">Copy brew</span></button>
         </div>
       </article>
-      <article>
+      <article id="card-linux">
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m6 9 3 3-3 3m6 0h5"/></svg>
         <h3>Linux</h3>
         <p data-ar="اختر ‎.AppImage‏ للتشغيل المباشر أو ‎.deb‏ لتوزيعات Debian وUbuntu على أجهزة amd64.">Choose the portable .AppImage or the .deb package for Debian and Ubuntu on amd64.</p>
-        <div class="links"><a id="linux" href="https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest" data-ar="عرض حزم Linux">Find Linux packages</a></div>
+        <div class="links">
+          <a id="linux" href="https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest" data-release-asset="Islamic.TV.OS_{version}_amd64.AppImage" data-ar="تنزيل ‎.AppImage">Download .AppImage</a>
+          <a id="linux-deb" href="https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest" data-release-asset="Islamic.TV.OS_{version}_amd64.deb" data-ar="تنزيل ‎.deb">Download .deb</a>
+        </div>
       </article>
-      <article>
+      <article id="card-androidtv">
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M7 21h10m-7-13 5 3-5 3Z"/></svg>
         <h3>Android TV</h3>
         <p data-ar="يعمل أيضًا على Google TV وFire TV دون روت. يتحقق التطبيق من تحديثات OTA باستخدام SHA-256.">Also for Google TV and Fire TV. No root needed. The built-in OTA updater verifies SHA-256.</p>
         <div class="links"><a id="androidtv" href="https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk" data-ar="تنزيل تطبيق التلفاز APK">Download TV APK</a></div>
       </article>
-      <article>
+      <article id="card-webos">
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="m7 18-2 3m12-3 2 3M6 8h12m-12 3h4m-4 3h7"/></svg>
         <h3>LG webOS</h3>
         <p data-ar="ثبّت ملف ‎.ipk‏ عبر وضع المطوّر دون روت. الواجهة الرئيسية الكاملة تتطلب تلفازًا بصلاحيات الروت.">Install the .ipk in Developer Mode without root. The full home launcher requires a rooted TV.</p>
         <div class="links">
-          <a id="webos" href="https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest" data-ar="عرض ملف ‎.ipk">Find .ipk</a>
+          <a id="webos" href="https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest" data-release-asset="com.islamic.tv.sanctuary_{version}_all.ipk" data-ar="تنزيل ملف ‎.ipk">Download .ipk</a>
           <a href="https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/islamic-tv.zip" data-ar="الواجهة الكاملة ZIP">Launcher ZIP</a>
         </div>
-        <div class="package"><a href="https://github.com/webosbrew/apps-repo/pull/412" data-ar="طلب الانضمام إلى قناة Homebrew">Homebrew Channel review</a></div>
+        <div class="package"><a href="https://github.com/Islamicdevcoder/islamic-tv-os/blob/main/AI_SETUP_PROMPT.md" data-ar="دليل إعداد LG بالروت (تعليمات AI)">Rooted LG setup guide (AI prompt)</a></div>
       </article>
-      <article>
+      <article id="card-pwa">
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M10 5h4m-3 14h2"/></svg>
         <h3 data-ar="الهاتف والجهاز اللوحي">Phone &amp; tablet</h3>
         <p data-ar="افتح تطبيق الويب في Safari على iOS أو Chrome على Android، ثم اختر «إضافة إلى الشاشة الرئيسية» لاستخدامه دون اتصال.">Open the web app in iOS Safari or Android Chrome. Choose Add to Home Screen for offline access.</p>
         <div class="links"><a id="pwa" href="https://islamicdevcoder.github.io/islamic-tv-os/?demo=1" data-ar="فتح تطبيق الويب">Open offline PWA</a></div>
         <div class="package"><a href="https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk" data-ar="ريموت Android للتلفاز المقترن APK">Android Remote APK for paired TVs</a></div>
       </article>
-      <article>
+      <article id="card-wallpaper">
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><circle cx="8" cy="9" r="2"/><path d="m2 18 6-5 3 3 6-7 5 6"/></svg>
         <h3 data-ar="خلفية سطح المكتب الحية">Live desktop wallpaper</h3>
         <p data-ar="استورد ملف ZIP في Lively Wallpaper على Windows لعرض مواقيت الصلاة على سطح المكتب.">Import the ZIP into Lively Wallpaper on Windows to see prayer times on your desktop.</p>
@@ -304,7 +337,15 @@
   </main>
   <footer>
     <span data-ar="مفتوح المصدر · لا حاجة إلى حساب">Open source · No account required</span>
-    <a id="releases" href="https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest"><span data-ar="أحدث إصدار على GitHub">Latest GitHub release</span><svg aria-hidden="true"><use href="#external"/></svg></a>
+    <nav class="footer-links" aria-label="Project links">
+      <a href="https://github.com/Islamicdevcoder/islamic-tv-os" data-ar="مستودع GitHub">GitHub Repo</a>
+      <a href="https://github.com/Islamicdevcoder/islamic-tv-os/blob/main/LICENSE" data-ar="ترخيص MIT">MIT License</a>
+      <a href="https://github.com/Islamicdevcoder/islamic-tv-os/blob/main/docs/stores/PRIVACY_POLICY.md" data-ar="سياسة الخصوصية">Privacy Policy</a>
+      <a href="https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/SHA256SUMS.txt">SHA256SUMS.txt</a>
+      <a href="https://github.com/Islamicdevcoder/islamic-tv-os/blob/main/CHANGELOG.md" data-ar="سجل التغييرات">Changelog</a>
+      <a href="https://github.com/Islamicdevcoder/islamic-tv-os/blob/main/AI_SETUP_PROMPT.md" data-ar="دليل الإعداد بالذكاء الاصطناعي">AI Setup Prompt</a>
+      <a id="releases" href="https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest"><span data-ar="أحدث إصدار">Latest release</span><svg aria-hidden="true"><use href="#external"/></svg></a>
+    </nav>
   </footer>
   <script>
     'use strict';
@@ -358,10 +399,13 @@
       let summary = card && card.querySelector('p').textContent;
       if (browser) {
         title = local('New Tab for ' + browser, 'علامة تبويب جديدة في ' + browser);
-        action = device === 'firefox' ? local('View on Firefox', 'عرض الإضافة في Firefox') :
+        action = device === 'firefox' ? local('Download Firefox ZIP', 'تنزيل إضافة فايرفوكس ZIP') :
           local('Add to ' + browser, 'إضافة إلى ' + browser);
-        summary = local('See local prayer times, read the Quran and find a daily reminder whenever you open a new tab.',
-          'تابع مواقيت الصلاة في مدينتك، واقرأ القرآن وتذكرة اليوم مع كل علامة تبويب جديدة.');
+        summary = device === 'firefox'
+          ? local('Firefox AMO review is pending — download the official signed-ready ZIP from GitHub Releases, or use the Desktop App.',
+              'المراجعة على متجر فايرفوكس جارية — نزّل الحزمة الرسمية ZIP من إصدارات GitHub، أو استخدم تطبيق الكمبيوتر.')
+          : local('See local prayer times, read the Quran and find a daily reminder whenever you open a new tab.',
+              'تابع مواقيت الصلاة في مدينتك، واقرأ القرآن وتذكرة اليوم مع كل علامة تبويب جديدة.');
       } else if (mobile) {
         const ios = device === 'ios';
         summary = ios ? local('Open in Safari, tap Share, then Add to Home Screen to use the app offline.',
@@ -379,7 +423,16 @@
       const install = byId('install');
       install.href = target.href;
       install.querySelector('span').textContent = action;
-      install.querySelector('use').setAttribute('href', device === 'androidtv' ? '#download' : '#external');
+      const isDirectDownload = ['androidtv', 'firefox', 'windows', 'mac', 'linux', 'webos'].includes(device);
+      install.querySelector('use').setAttribute('href', isDirectDownload ? '#download' : '#external');
+
+      const alt = byId('desktop-alt');
+      if (browser && ['windows', 'mac', 'linux'].includes(platform)) {
+        alt.href = '#card-' + platform;
+        alt.hidden = false;
+      } else {
+        alt.hidden = true;
+      }
     }
 
     function labelTheme() {

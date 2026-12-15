@@ -598,11 +598,11 @@
     ['ستّ من شوال', 'Six days of Shawwal'],
     ['الإثنين والخميس', 'Mondays & Thursdays']
   ];
-  /** A switch's toggle label: Arabic for 'ar' (and the other RTL Arabic-script UIs fall back to it), else English. */
+  /** A switch's toggle label: Arabic for 'ar' and the other RTL Arabic-script UIs (ur, fa), else English. */
   function fastSwitchLabel(bit, lang) {
     var row = FAST_LABELS[bit === THURSDAY ? MONDAY : bit];
     if (!row) return '';
-    return lang === 'ar' ? row[0] : row[1];
+    return (lang === 'ar' || lang === 'ur' || lang === 'fa') ? row[0] : row[1];
   }
   /** All on, Monday and Thursday too (the user's choice, 2026-11-25; Afnon leaves those two off). */
   var FAST_DEFAULT = 127;
@@ -751,7 +751,7 @@
     if (!isFinite(deg)) return null;
     deg = ((deg % 360) + 360) % 360;
     var idx = Math.round(deg / 45) % 8;
-    return { deg: deg, rounded: Math.round(deg) % 360, en: COMPASS_EN[idx], ar: COMPASS_AR[idx] };
+    return { deg: deg, rounded: Math.round(deg) % 360, idx: idx, en: COMPASS_EN[idx], ar: COMPASS_AR[idx] };
   }
 
   /** Whether the moment falls on a Friday in the clock's zone. */

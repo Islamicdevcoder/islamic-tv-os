@@ -50,154 +50,51 @@
   document.addEventListener('visibilitychange', syncVisibilityPause);
 
   /* ══════════════════════════════════════════════════ 1. NEW TAB MODE */
-  var SEARCH_ENGINES = [
-    { id: 'google', label: 'Google', url: 'https://www.google.com/search?q=' },
-    { id: 'ddg', label: 'DuckDuckGo', url: 'https://duckduckgo.com/?q=' },
-    { id: 'bing', label: 'Bing', url: 'https://www.bing.com/search?q=' },
-    { id: 'startpage', label: 'Startpage', url: 'https://www.startpage.com/do/search?q=' }
-  ];
+  // Chrome Web Store & Firefox AMO policy: the New Tab stays single-purpose with permissions: [] and no custom
+  // search box; the browser's own Omnibox is the search. body.mode-newtab only adapts the layout (desktop-modes.css).
 
-  var SEARCH_PLACEHOLDERS = {
-    ar: 'ابحث في الويب أو اكتب رابطاً…',
-    en: 'Search the web or enter a URL…',
-    fr: 'Rechercher sur le web…',
-    tr: 'Web’de arayın…',
-    ur: 'ویب پر تلاش کریں…',
-    id: 'Cari di web…',
-    bn: 'ওয়েবে খুঁজুন…',
-    ms: 'Cari di web…',
-    ru: 'Поиск в интернете…',
-    de: 'Im Web suchen…',
-    zh: '搜索网页…',
-    es: 'Buscar en la web…',
-    fa: 'جستجو در وب…',
-    hi: 'वेब पर खोजें…',
-    sw: 'Tafuta mtandaoni…'
-  };
-
-  function getSearchPlaceholder() {
-    var lang = (document.documentElement.lang || 'en').slice(0, 2).toLowerCase();
-    return SEARCH_PLACEHOLDERS[lang] || SEARCH_PLACEHOLDERS.en;
+  /* ═════════════════════════════════ 1b. ALL-PLATFORMS PILL (standalone web demo only) */
+  /**
+   * On the standalone web demo (?demo=1 in a normal browser tab — not the TV, the extension New Tab, the wallpaper
+   * or the desktop app) a quiet, localized "All platforms" pill links to ./get.html so visitors find every installer.
+   */
+  function initPlatformsPill() {
+    if (!qp || qp.get('demo') !== '1' || isNewTab || isWallpaper || isDesktop) return;
+    if (/^(chrome|moz|edge|safari-web)-extension:$/i.test(location.protocol || '')) return;
+    if (window.TvBridge && typeof window.TvBridge.isTvEnvironment === 'function' && window.TvBridge.isTvEnvironment()) return;
+    var pills = document.querySelector('#room-home .tb-pills');
+    if (!pills || document.getElementById('platforms-pill')) return;
+    var a = document.createElement('a');
+    a.id = 'platforms-pill';
+    a.className = 'kahf-pill platforms-pill';
+    a.href = './get.html';
+    a.setAttribute('data-focusable', '');
+    a.setAttribute('data-zone', 'header');
+    a.setAttribute('data-action', 'openPlatforms');
+    a.setAttribute('data-i18n-aria', 'allPlatformsAria');
+    a.setAttribute('aria-label', i18nText('allPlatformsAria', 'All platforms'));
+    var ic = document.createElement('i');
+    ic.setAttribute('data-icon', 'globe');
+    var label = document.createElement('span');
+    label.setAttribute('data-i18n', 'allPlatforms');
+    label.textContent = i18nText('allPlatforms', 'All platforms');
+    a.appendChild(ic);
+    a.appendChild(label);
+    pills.insertBefore(a, pills.firstChild);
+    var app = window.__ISLAMIC_APP__;
+    var v53 = app && app.v53;
+    if (v53 && typeof v53.registerActions === 'function') {
+      v53.registerActions({ openPlatforms: function () { location.href = './get.html'; } });
+    }
+    if (v53 && typeof v53.hydrateIcons === 'function') v53.hydrateIcons(a);
+    if (v53 && typeof v53.invalidateFocus === 'function') v53.invalidateFocus();
   }
 
-  function initNewTab() {
-    // Chrome Web Store & Firefox AMO policy: keep New Tab single-purpose with permissions: []
-    // and rely on the browser's native Omnibox instead of custom search engine forms.
-    return;
-    var showcase = document.querySelector('#room-home .showcase');
-    var parchment = document.getElementById('showcase-card');
-    if (!showcase || !parchment || document.getElementById('nt-search-bar')) return;
-
-    var engineIdx = 0;
-    try {
-      var saved = localStorage.getItem('itv.newtab.engine');
-      var found = SEARCH_ENGINES.findIndex(function (e) { return e.id === saved; });
-      if (found >= 0) engineIdx = found;
-    } catch (_) {}
-
-    var form = document.createElement('form');
-    form.id = 'nt-search-bar';
-    form.className = 'nt-search-wrap';
-    form.setAttribute('role', 'search');
-    form.autocomplete = 'off';
-
-    var engBtn = document.createElement('button');
-    engBtn.type = 'button';
-    engBtn.className = 'nt-engine-btn';
-    engBtn.setAttribute('aria-label', 'Switch search engine');
-    engBtn.textContent = SEARCH_ENGINES[engineIdx].label;
-
-    var input = document.createElement('input');
-    input.type = 'search';
-    input.className = 'nt-search-input';
-    input.id = 'nt-search-input';
-    input.placeholder = getSearchPlaceholder();
-    input.setAttribute('aria-label', input.placeholder);
-
-    var kbd = document.createElement('span');
-    kbd.className = 'nt-kbd';
-    kbd.setAttribute('aria-hidden', 'true');
-    kbd.textContent = '/';
-
-    var submitBtn = document.createElement('button');
-    submitBtn.type = 'submit';
-    submitBtn.className = 'nt-submit-btn';
-    submitBtn.setAttribute('aria-label', 'Search');
-    submitBtn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><line x1="20" y1="20" x2="16.2" y2="16.2"></line></svg>';
-
-    form.appendChild(engBtn);
-    form.appendChild(input);
-    form.appendChild(kbd);
-    form.appendChild(submitBtn);
-    showcase.insertBefore(form, parchment);
-
-    engBtn.addEventListener('click', function () {
-      engineIdx = (engineIdx + 1) % SEARCH_ENGINES.length;
-      engBtn.textContent = SEARCH_ENGINES[engineIdx].label;
-      try { localStorage.setItem('itv.newtab.engine', SEARCH_ENGINES[engineIdx].id); } catch (_) {}
-      input.focus();
-    });
-
-    form.addEventListener('submit', function (ev) {
-      ev.preventDefault();
-      var q = (input.value || '').trim();
-      if (!q) return;
-      var targetUrl = null;
-      if (q.indexOf(' ') < 0) {
-        if (/^https?:\/\//i.test(q)) {
-          try {
-            var u = new URL(q);
-            if (u.protocol === 'http:' || u.protocol === 'https:') targetUrl = u.href;
-          } catch (_) {}
-        } else if (/^([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}(:\d{1,5})?(\/.*)?$/i.test(q)) {
-          try {
-            var u2 = new URL('https://' + q);
-            targetUrl = u2.href;
-          } catch (_) {}
-        }
-      }
-      if (targetUrl) {
-        location.href = targetUrl;
-      } else {
-        location.href = SEARCH_ENGINES[engineIdx].url + encodeURIComponent(q);
-      }
-    });
-
-    // Keep TV keyboard navigation from hijacking typing inside the search bar
-    input.addEventListener('keydown', function (ev) {
-      if (ev.key === 'Escape') {
-        input.blur();
-        return;
-      }
-      ev.stopPropagation();
-    }, false);
-
-    // Quick `/` shortcut anywhere on Home focuses the search bar
-    document.addEventListener('keydown', function (ev) {
-      if (ev.key === '/' && document.activeElement !== input && !ev.ctrlKey && !ev.metaKey && !ev.altKey) {
-        var tag = (document.activeElement && document.activeElement.tagName) || '';
-        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
-        var stage = document.getElementById('stage');
-        if (stage && stage.dataset.room === 'home') {
-          ev.preventDefault();
-          ev.stopPropagation();
-          input.focus();
-        }
-      }
-    }, true);
-
-    // Update search placeholder if user switches language in Settings
-    var obs = new MutationObserver(function () {
-      var ph = getSearchPlaceholder();
-      input.placeholder = ph;
-      input.setAttribute('aria-label', ph);
-    });
-    obs.observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
-
-    // Refit parchment card typography now that the search pill occupies 86px above it
-    setTimeout(function () {
-      window.dispatchEvent(new Event('resize'));
-    }, 120);
+  /** A UI string from i18n.js in the current language, or the fallback. */
+  function i18nText(key, fallback) {
+    var I = window.IslamicI18n;
+    var v = I && typeof I.t === 'function' ? I.t(key) : '';
+    return v && v !== key ? v : fallback;
   }
 
   /* ════════════════════════════════════════════════ 2. WALLPAPER MODE */
@@ -426,28 +323,31 @@
     return 'https://www.youtube.com/@' + v.replace(/^\/+/, '');
   }
 
+  /**
+   * Away from the TV the Live TV tile and the Channels room are about online streams: their labels switch to the
+   * pc* keys of i18n.js (all 15 languages). data-i18n stays on every node, so a language change re-translates them.
+   */
+  function setI18nKey(el, key) {
+    if (!el) return;
+    if (el.getAttribute('data-i18n') !== key) el.setAttribute('data-i18n', key);
+    var v = i18nText(key, '');
+    if (v && el.textContent !== v) el.textContent = v;
+  }
   function syncPcLabels() {
     if (window.TvBridge && typeof window.TvBridge.isTvEnvironment === 'function' && window.TvBridge.isTvEnvironment()) return;
-    var ar = (document.documentElement.lang || 'ar').slice(0, 2) === 'ar';
     var ql = document.getElementById('ql-livetv');
     if (ql) {
-      var b = ql.querySelector('.ql-text b');
-      var sm = document.getElementById('ql-livetv-sub');
-      if (b) { b.removeAttribute('data-i18n'); b.textContent = ar ? 'البث المباشر والربط' : 'Live Streams & Hub'; }
-      if (sm) { sm.removeAttribute('data-i18n'); sm.textContent = ar ? 'بث الحرمين · تخصيص المحتوى وربط التلفاز' : 'Haramain live · LG TV setup'; }
+      setI18nKey(ql.querySelector('.ql-text b'), 'pcLiveTitle');
+      setI18nKey(document.getElementById('ql-livetv-sub'), 'pcLiveSub');
     }
     var chRoom = document.getElementById('room-channels');
     if (chRoom) {
-      var h1 = chRoom.querySelector('.rh-title h1');
-      var p = chRoom.querySelector('.rh-title p');
-      if (h1) h1.textContent = ar ? 'البث المباشر ومركز التحكم' : 'Live Streams & PC Hub';
-      if (p) p.textContent = ar ? 'البث المباشر عبر الإنترنت · تخصيص الشيوخ والإذاعات محلياً · ربط تلفاز LG' : 'Online Islamic streams · local content studio · optional LG webOS TV remote';
+      setI18nKey(chRoom.querySelector('.rh-title h1'), 'pcChTitle');
+      setI18nKey(chRoom.querySelector('.rh-title p'), 'pcChSub');
       var secs = chRoom.querySelectorAll('.sec-title');
       if (secs[0]) {
-        var s0 = secs[0].querySelector('span');
-        var sm0 = secs[0].querySelector('small');
-        if (s0) s0.textContent = ar ? 'القنوات الإسلامية (بث مباشر)' : 'Islamic Live Streams';
-        if (sm0) sm0.textContent = ar ? 'تُفتح مباشرة في المتصفح' : 'Opens live in your browser';
+        setI18nKey(secs[0].querySelector('span'), 'pcStreams');
+        setI18nKey(secs[0].querySelector('small'), 'pcStreamsSub');
       }
     }
   }
@@ -891,7 +791,7 @@
   }
 
   function bootDesktopModes() {
-    if (isNewTab) initNewTab();
+    initPlatformsPill();
     if (isWallpaper) initWallpaper();
     if (isDesktop) initDesktop();
     initPcHub();

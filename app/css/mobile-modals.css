@@ -4,7 +4,7 @@ html.is-mobile-portrait[data-mobile-ux] :is(#pc-body, #rm-canvas, #room-mushaf .
 #stage.is-mobile-portrait .tb-pills #mobile-tv-toggle {
   flex: none;
   min-width: 44px;
-  min-height: 36px;
+  min-height: 44px;
   width: auto;
   padding: 0 8px;
   border: 1px solid var(--gold-line-strong);
@@ -80,7 +80,7 @@ html.is-mobile-portrait[data-mobile-ux] #settings-body #set-theme .theme-btn,
 html.is-mobile-portrait[data-mobile-ux] #settings-body #set-sleep .set-btn {
   justify-content: center;
   min-width: 0;
-  min-height: 40px;
+  min-height: 44px;
   height: auto;
   padding: 7px 12px;
   gap: 6px;
@@ -163,8 +163,8 @@ html.is-mobile-portrait[data-mobile-ux] .kh-actions { gap: 7px; }
 html.is-mobile-portrait[data-mobile-ux] #khatmah-body .kh-actions .set-btn { flex: 1; padding-inline: 5px; font-size: 12px; }
 html.is-mobile-portrait[data-mobile-ux] .kh-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 7px; padding: 3px; overflow: visible; }
 html.is-mobile-portrait[data-mobile-ux] .kh-grid .kh-juz { min-height: 44px; height: auto; aspect-ratio: 1; padding: 1px; border-radius: 12px; gap: 3px; }
-html.is-mobile-portrait[data-mobile-ux] .kh-juz b { font-size: 12px; line-height: 1.25; }
-html.is-mobile-portrait[data-mobile-ux] #kh-grid .kh-juz small { font-size: 10px; padding: 0 2px; }
+html.is-mobile-portrait[data-mobile-ux] .kh-juz b { font-size: 13px; line-height: 1.2; }
+html.is-mobile-portrait[data-mobile-ux] #kh-grid .kh-juz small { font-size: 12px; line-height: 1.2; padding: 0 1px; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* Reading. Keep the transport visible even after the TV's idle timer runs. */
 html.is-mobile-portrait[data-mobile-ux] #reading-modal {
@@ -335,13 +335,13 @@ html.is-mobile-portrait[data-mobile-ux] #wiz-body .wiz-clock-time small { font-s
 html.is-mobile-portrait[data-mobile-ux] #wiz-body .wiz-hijri-date { font-size: 28px; white-space: normal; }
 html.is-mobile-portrait[data-mobile-ux] #wiz-body .wiz-cap { font-size: 13px; margin: 0; }
 html.is-mobile-portrait[data-mobile-ux] #wiz-body .wiz-pills { gap: 6px; flex-wrap: wrap; }
-html.is-mobile-portrait[data-mobile-ux] #wiz-body .wiz-pill { min-width: 42px; height: 42px; padding: 0 10px; font-size: 14px; }
+html.is-mobile-portrait[data-mobile-ux] #wiz-body .wiz-pill { min-width: 44px; height: 44px; padding: 0 10px; font-size: 14px; }
 html.is-mobile-portrait[data-mobile-ux] .wiz-foot { padding: 10px 12px 14px; gap: 6px; }
 html.is-mobile-portrait[data-mobile-ux] .wiz-foot-meta { font-size: 12px; flex: none; }
 html.is-mobile-portrait[data-mobile-ux] .wiz-foot button {
   flex: 1;
   min-width: 0;
-  min-height: 42px;
+  min-height: 44px;
   height: auto;
   padding: 5px;
   gap: 3px;
@@ -485,3 +485,13 @@ html.is-mobile-portrait[data-mobile-ux] #prayer-banner #pb-sub { font-size: 12px
 html.is-mobile-portrait[data-mobile-ux] #post-adhan-dua .pad-kicker { font-size: 14px; margin-bottom: 4px; }
 html.is-mobile-portrait[data-mobile-ux] #post-adhan-dua .pad-text { font-size: 18px; margin-bottom: 4px; }
 html.is-mobile-portrait[data-mobile-ux] #post-adhan-dua .pad-src { font-size: 12px; }
+
+/* ── Phone touch targets: nothing tappable below 44×44 CSS px (WCAG 2.5.5 / platform HIG).
+   min-* beats any fixed height/width set by the TV-first rules, so this floor needs no per-control overrides. ── */
+html.is-mobile-portrait button,
+html.is-mobile-portrait [role="button"],
+html.is-mobile-portrait [data-focusable]:not(.pr-row):not(.ql-card),
+html.is-mobile-portrait select {
+  min-height: 44px;
+  min-width: 44px;
+}

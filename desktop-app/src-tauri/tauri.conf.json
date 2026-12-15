@@ -8,6 +8,21 @@
   },
   "app": {
     "withGlobalTauri": true,
+    "security": {
+      "csp": {
+        "default-src": "'self'",
+        "base-uri": "'none'",
+        "object-src": "'none'",
+        "frame-src": "'none'",
+        "form-action": "'none'",
+        "script-src": "'self'",
+        "style-src": "'self' 'unsafe-inline'",
+        "font-src": "'self' data:",
+        "img-src": "'self' asset: http://asset.localhost data: blob: https://newapi.hefzmoyaser.net https://i.ytimg.com",
+        "media-src": "'self' asset: http://asset.localhost data: blob: https:",
+        "connect-src": "'self' ipc: http://ipc.localhost https://ipc.localhost blob: https://api.github.com https://github.com https://release-assets.githubusercontent.com https://api.open-meteo.com https://newapi.hefzmoyaser.net https://api.quran.com https://everyayah.com https://*.mp3quran.net https://qurango.net https://backup.qurango.net https://stream.radiojar.com https://www.islamcan.com"
+      }
+    },
     "windows": [
       {
         "label": "main",

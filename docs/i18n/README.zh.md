@@ -42,7 +42,7 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 | **Android TV / Google TV / Fire TV** | [APK v5.3.0](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk) · 无需 root 权限 | D-Pad · Leanback · OTA (SHA-256) |
 | **在线演示 / 离线桌面 PWA** | 配有现代浏览器的智能电视或电脑，品牌不限 | 可离线阅读麦地那版《古兰经》，隐藏经文辅助背诵，查阅经注、译文和礼拜时间。另有阅读卡片、清真寺看板、记主词和古兰经电台。 |
 | **原生桌面应用** | Windows / macOS / Linux ([Tauri v2](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)) | 轻量应用常驻系统托盘，可在后台播放宣礼，并通过系统通知提醒礼拜。支持开机自启，按 `F11` 即可进入全屏氛围模式。最小化后几乎不占用 GPU。 |
-| **新标签页扩展** | Chrome / Edge / Firefox (`islamic-tv-extension-*.zip`, Manifest V3, 无需敏感权限) | 每次打开新标签页，都能在简洁的页面上查看礼拜时间和阅读内容。小巧的搜索栏支持切换搜索引擎 (`/` · Google / DuckDuckGo / Bing / Startpage)。 |
+| **新标签页扩展** | Chrome / Edge / Firefox (`islamic-tv-extension-*.zip`, Manifest V3, 零权限) | 每次打开新标签页，都能在简洁的页面上查看礼拜时间和阅读内容，网页搜索保留在浏览器原生地址栏中（无需任何权限）。 |
 | **动态桌面壁纸** | [Lively Wallpaper](https://www.rocksdanister.com/lively/) (免费开源) 或 Wallpaper Engine (`islamic-tv-wallpaper.zip`) | 常驻显示礼拜时间，轮流展示经文和圣训。切换主题、语言和城市后立即生效。 |
 | **LG webOS (无需 Root `.ipk`)** | Developer Mode 或 [webOS Homebrew Channel](https://github.com/webosbrew/webos-homebrew-channel) | 在独立应用中离线阅读、查看礼拜时间，保留 LG 原有主屏幕。 |
 | LG webOS 完整版 | 兼容的 LG 电视，已获取 Root 权限并配置 Homebrew Channel、SSH 和 Glasshouse | 替换主屏幕、调节背光，观看 HDMI 信号源时也能听到宣礼。 |

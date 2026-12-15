@@ -48,14 +48,17 @@ def build():
         else:
             shutil.copy2(item, dst)
 
-    # Mark index.html with data-mode="wallpaper"
+    # Both hosts require an actual file path. data-mode is the app's file-safe
+    # equivalent of ?wallpaper=1, available even before the first script runs.
     idx_path = OUT_DIR / "index.html"
     html = idx_path.read_text(encoding="utf-8")
     html = re.sub(r'\s*<link rel="manifest"[^>]*>\s*', "\n", html)
-    if "<html " in html:
-        html = html.replace("<html ", '<html data-mode="wallpaper" ', 1)
-    else:
-        html = html.replace("<html>", '<html data-mode="wallpaper">', 1)
+    html, count = re.subn(r'<html\b', '<html data-mode="wallpaper" data-offline="1"', html, count=1)
+    if not count:
+        raise ValueError("Missing wallpaper root element")
+    # Keep optional weather, companion, artwork and stream requests local.
+    html = html.replace("<head>", """<head>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob:; script-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'">""", 1)
     idx_path.write_text(html, encoding="utf-8")
 
     # Crisp 960x540 preview thumbnail for Lively Wallpaper & Wallpaper Engine

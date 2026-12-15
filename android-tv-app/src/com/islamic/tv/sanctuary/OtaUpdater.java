@@ -7,6 +7,7 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
+import android.content.pm.Signature;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Handler;
@@ -184,12 +185,23 @@ final class OtaUpdater {
     @SuppressWarnings("deprecation")
     private boolean matchesApp(File apk, String version) throws PackageManager.NameNotFoundException {
         PackageManager pm = activity.getPackageManager();
-        PackageInfo current = pm.getPackageInfo(activity.getPackageName(), PackageManager.GET_SIGNATURES);
-        PackageInfo next = pm.getPackageArchiveInfo(apk.getPath(), PackageManager.GET_SIGNATURES);
-        return next != null && current.packageName.equals(next.packageName)
-                && version.equals(next.versionName) && next.versionCode >= current.versionCode
-                && current.signatures != null && current.signatures.length > 0
-                && Arrays.equals(current.signatures, next.signatures);
+        boolean modern = Build.VERSION.SDK_INT >= 28;
+        int flags = modern ? PackageManager.GET_SIGNING_CERTIFICATES : PackageManager.GET_SIGNATURES;
+        PackageInfo current = pm.getPackageInfo(activity.getPackageName(), flags);
+        PackageInfo next = pm.getPackageArchiveInfo(apk.getPath(), flags);
+        if (next == null || !current.packageName.equals(next.packageName)
+                || !version.equals(next.versionName)) return false;
+        if (modern) {
+            return next.getLongVersionCode() > current.getLongVersionCode()
+                    && current.signingInfo != null && next.signingInfo != null
+                    && sameSigners(current.signingInfo.getApkContentsSigners(),
+                                   next.signingInfo.getApkContentsSigners());
+        }
+        return next.versionCode > current.versionCode && sameSigners(current.signatures, next.signatures);
+    }
+
+    private static boolean sameSigners(Signature[] current, Signature[] next) {
+        return current != null && current.length > 0 && Arrays.equals(current, next);
     }
 
     private boolean launch(Intent intent) {

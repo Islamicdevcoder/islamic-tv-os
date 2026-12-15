@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Package the existing dist/standalone tree as an offline Android TV APK."""
 
+import json
 import os
 from pathlib import Path
 import re
@@ -91,6 +92,9 @@ def stage_assets():
     src = DIST / "standalone"
     if not (src / "assets/library/bukhari.json").is_file():
         raise RuntimeError("Build dist/standalone with tools/build_standalone.py first.")
+    metadata = json.loads((src / "appinfo.json").read_text(encoding="utf-8"))
+    if metadata.get("id") != PACKAGE or metadata.get("version") != VERSION:
+        raise RuntimeError("Standalone package or version does not match the Android TV build")
     www = BUILD / "assets/www"
     shutil.copytree(src, www, ignore=shutil.ignore_patterns(*EXCLUDE))
     # Only adapt the staged copy. Skip the PWA worker, PC hub and portrait gestures.

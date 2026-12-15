@@ -1,0 +1,96 @@
+name: Verify source and packages
+
+"on":
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Check JavaScript and Python syntax
+        run: |
+          for file in app/js/*.js server/*.js; do node --check "$file"; done
+          python -m py_compile tools/*.py
+      - name: Check tracked files for private data and prohibited audio references
+        run: |
+          python - <<'PY'
+          import pathlib, re, subprocess
+          # Read the companion's Unicode-escaped policy without executing project code.
+          source = pathlib.Path('server/companion.js').read_text(encoding='utf-8')
+          blocked = re.search(r'const BLOCKED_AUDIO_RE = /(.+)/i;', source)
+          if not blocked:
+              raise SystemExit('Missing audio filter')
+          policy = re.compile(blocked[1], re.I)
+          # Match words in translated prose so ordinary words containing a filtered
+          # substring in another language do not trip the audio policy.
+          translated = re.compile(r'(?<![^\W\d_])(?:' + blocked[1] + r')(?![^\W\d_])', re.I)
+          sensitive = re.compile(
+              r'-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----|'
+              r'\b(?:gh[pousr]_[a-zA-Z0-9]{36,}|github_pat_\w{40,}|AKIA[A-Z0-9]{16})\b|'
+              r'(?:[A-Z]:[\\/]Users[\\/]|(?<!\w)/(?:Users|home)/)[\w.-]+[\\/]|'
+              r'\b(?!00:00:00:00:00:00)(?:[\da-f]{2}:){5}[\da-f]{2}\b', re.I)
+          private_ip = re.compile(r'\b(?:192\.168|10\.\d{1,3}|172\.(?:1[6-9]|2\d|3[01]))\.\d{1,3}\.\d{1,3}\b')
+          paths = subprocess.check_output(['git', 'ls-files', '-z']).decode().split('\0')
+          errors = 0
+          for name in filter(None, paths):
+              p = pathlib.Path(name)
+              if (p.name in {'.deploy.local.json', '.keystore.env', '.env'} or p.name.startswith('.env.')
+                      or p.suffix.lower() in {'.keystore', '.jks', '.pem', '.key', '.p12'} or policy.search(name)):
+                  errors += 1
+                  print('Restricted tracked filename')
+                  continue
+              audio = translated if name == 'app/js/i18n.js' else policy
+              data = p.read_bytes()
+              if b'\0' in data:
+                  continue
+              for number, line in enumerate(data.decode('utf-8', 'replace').splitlines(), 1):
+                  # The app ships sample LAN addresses in input hints, documentation and setup defaults.
+                  example = any(hint in line for hint in ('placeholder=', 'for example', 'مثل ', 'sock.connect(', 'GLASSHOUSE ='))
+                  if sensitive.search(line) or audio.search(line) or (not example and private_ip.search(line)):
+                      print(f'Privacy or audio policy violation in {p} at line {number}')
+                      errors += 1
+          if errors:
+              raise SystemExit(f'{errors} policy violations. Matched contents withheld.')
+          PY
+      - name: Build standalone, browser extensions and wallpaper
+        run: |
+          python -m pip install pillow
+          python tools/build_standalone.py
+          python tools/build_extension.py
+          python tools/build_wallpaper.py
+          node --check dist/standalone/sw.js
+      - name: Verify packaged browser extensions
+        run: |
+          python - <<'PY'
+          import json, pathlib, zipfile
+          for browser in ('chrome', 'firefox'):
+              with zipfile.ZipFile(f'dist/islamic-tv-extension-{browser}.zip') as archive:
+                  names = archive.namelist()
+                  assert not archive.testzip()
+                  assert [n for n in names if pathlib.PurePosixPath(n).name == 'manifest.json'] == ['manifest.json']
+                  assert not any(pathlib.PurePosixPath(n).name == 'get.html' for n in names)
+                  assert 'assets/library/catalog.json' in names
+                  manifest = json.loads(archive.read('manifest.json'))
+                  assert manifest['manifest_version'] == 3 and manifest['permissions'] == []
+                  assert not manifest.get('host_permissions') and not manifest.get('optional_permissions')
+                  assert manifest['default_locale'] == 'en'
+                  assert manifest['homepage_url'] == 'https://islamicdevcoder.github.io/islamic-tv-os/get.html'
+                  assert manifest['name'] == '__MSG_extName__' and manifest['description'] == '__MSG_extDesc__'
+                  for locale in ('en', 'ar'):
+                      messages = json.loads(archive.read(f'_locales/{locale}/messages.json'))
+                      assert messages['extName']['message'] and 0 < len(messages['extDesc']['message']) <= 132
+          PY

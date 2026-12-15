@@ -65,13 +65,13 @@
         <span class="safe-badge" id="safe-badge" hidden><span data-i18n="safeModeActive">حماية الأطفال</span></span>
       </div>
 
-      <div class="tb-center"><span class="tb-greg" id="greg-date" dir="ltr">&nbsp;</span></div>
+      <div class="tb-center"><span class="tb-greg" id="greg-date" dir="auto">&nbsp;</span></div>
 
       <div class="tb-side tb-left">
         <div class="tb-loc"><i data-icon="pin"></i><span id="loc-label">مصر · القاهرة</span></div>
         <div class="tb-weather" id="weather" hidden>
           <i data-icon="sun" id="weather-icon"></i>
-          <span class="tb-temp" id="weather-temp">--°</span>
+          <span class="tb-temp" id="weather-temp" dir="ltr">--°</span>
           <span class="tb-cond" id="weather-cond"></span>
         </div>
         <div class="tb-pills">
@@ -161,7 +161,7 @@
       <div class="showcase">
         <article class="parchment" id="showcase-card">
           <div class="pc-badge" id="pc-badge"><span id="pc-badge-text">آية ومعنى</span></div>
-          <div class="pc-pinned" id="pc-pinned" hidden><i data-icon="pin"></i>مثبّت في الرئيسية</div>
+          <div class="pc-pinned" id="pc-pinned" hidden><i data-icon="pin"></i><span data-i18n="pinnedHome">مثبّت في الرئيسية</span></div>
           <div class="pc-body" id="pc-body">
             <div class="pc-intro" id="pc-intro"></div>
             <blockquote class="pc-text" id="pc-text"></blockquote>
@@ -170,11 +170,11 @@
             <div class="pc-ref" id="pc-ref"></div>
           </div>
           <div class="pc-controls">
-            <button type="button" class="pc-gear" id="pc-gear" data-adv data-focusable data-zone="card" data-action="openBooks" aria-label="مصادر الكتب"><i data-icon="book"></i><span data-i18n="bookSources">مصادر الكتب</span></button>
-            <button type="button" class="pc-arrow" data-focusable data-zone="card" data-action="cardPrev" aria-label="السابق"><i data-icon="chev-r" class="flip-ltr"></i></button>
+            <button type="button" class="pc-gear" id="pc-gear" data-adv data-focusable data-zone="card" data-action="openBooks" aria-label="مصادر الكتب" data-i18n-aria="bookSources"><i data-icon="book"></i><span data-i18n="bookSources">مصادر الكتب</span></button>
+            <button type="button" class="pc-arrow" data-focusable data-zone="card" data-action="cardPrev" aria-label="السابق" data-i18n-aria="prev"><i data-icon="chev-r" class="flip-ltr"></i></button>
             <div class="pc-counter"><span id="pc-count">١ / ١</span><span class="pc-timer"><span id="pc-timer"></span></span></div>
-            <button type="button" class="pc-arrow" data-focusable data-zone="card" data-action="cardNext" aria-label="التالي"><i data-icon="chev-l" class="flip-ltr"></i></button>
-            <button type="button" class="pc-gear pc-read-btn" id="pc-read" data-focusable data-zone="card" data-action="openReading" aria-label="وضع القراءة المتأمّلة"><i data-icon="expand"></i><span id="pc-read-hint" data-i18n="readingTitle">وضع القراءة المتأمّلة</span></button>
+            <button type="button" class="pc-arrow" data-focusable data-zone="card" data-action="cardNext" aria-label="التالي" data-i18n-aria="next"><i data-icon="chev-l" class="flip-ltr"></i></button>
+            <button type="button" class="pc-gear pc-read-btn" id="pc-read" data-focusable data-zone="card" data-action="openReading" aria-label="وضع القراءة المتأمّلة" data-i18n-aria="readingTitle"><i data-icon="expand"></i><span id="pc-read-hint" data-i18n="readingTitle">وضع القراءة المتأمّلة</span></button>
           </div>
         </article>
 
@@ -211,7 +211,7 @@
             </div>
             <span id="np-sleep" class="np-sleep" hidden></span>
             <div class="np-actions">
-              <button class="np-btn np-main" data-focusable data-zone="strip" data-action="npToggle" id="np-toggle" aria-label="تشغيل أو إيقاف مؤقت"><i data-icon="pause" id="np-toggle-ic"></i></button>
+              <button class="np-btn np-main" data-focusable data-zone="strip" data-action="npToggle" id="np-toggle" aria-label="تشغيل أو إيقاف مؤقت" data-i18n-aria="playPause"><i data-icon="pause" id="np-toggle-ic"></i></button>
               <button class="np-btn" data-focusable data-zone="strip" data-action="npStop"><i data-icon="stop"></i><span data-i18n="stopLabel">إيقاف</span></button>
               <button class="np-btn" data-focusable data-zone="strip" data-action="npOpen"><i data-icon="mushaf" id="np-open-ic"></i><span id="np-open-label" data-i18n="openLabel">فتح</span></button>
               <button class="np-btn" data-focusable data-zone="strip" data-action="nightDim"><i data-icon="moon"></i><span data-i18n="nightDim">تعتيم ليلي</span></button>
@@ -233,15 +233,15 @@
         <i class="m-sep" aria-hidden="true"></i>
         <div class="m-meta"><span id="m-juz">الجزء الأول</span><i class="dot"></i><span id="m-pages">صفحة ١ - ٢</span></div>
       </div>
-      <button id="m-return-recite" class="m-chip m-return-chip" data-focusable data-focus data-zone="mtop" data-action="m-return-recite" data-act="m-return-recite" hidden>العودة للتلاوة</button>
+      <button id="m-return-recite" class="m-chip m-return-chip" data-focusable data-focus data-zone="mtop" data-action="m-return-recite" data-act="m-return-recite" hidden data-i18n="returnRecite">العودة للتلاوة</button>
     </header>
 
     <div class="m-workspace">
-      <aside class="m-rail m-bar" id="m-rail" dir="rtl">
+      <aside class="m-rail m-bar" id="m-rail">
         <div class="mr-transport">
-          <button class="mb-play" data-focusable data-zone="mrail" data-action="mPlay" id="mb-play" aria-label="تشغيل"><i data-icon="play" id="mb-play-ic"></i></button>
-          <button class="mr-skip" data-adv data-focusable data-zone="mrail" data-action="mPrevAyah" id="mPrevAyah" aria-label="الآية السابقة"><i data-icon="skip-r"></i></button>
-          <button class="mr-skip" data-adv data-focusable data-zone="mrail" data-action="mNextAyah" id="mNextAyah" aria-label="الآية التالية"><i data-icon="skip-l"></i></button>
+          <button class="mb-play" data-focusable data-zone="mrail" data-action="mPlay" id="mb-play" aria-label="تشغيل" data-i18n-aria="play"><i data-icon="play" id="mb-play-ic"></i></button>
+          <button class="mr-skip" data-adv data-focusable data-zone="mrail" data-action="mPrevAyah" id="mPrevAyah" aria-label="الآية السابقة" data-i18n-aria="prevAyah"><i data-icon="skip-r" class="flip-ltr"></i></button>
+          <button class="mr-skip" data-adv data-focusable data-zone="mrail" data-action="mNextAyah" id="mNextAyah" aria-label="الآية التالية" data-i18n-aria="nextAyah"><i data-icon="skip-l" class="flip-ltr"></i></button>
         </div>
 
         <div class="mr-now">
@@ -277,25 +277,25 @@
       </aside>
 
       <div class="m-stage" id="m-stage" dir="ltr">
-        <aside class="tafsir is-closed" id="tafsir-panel" dir="rtl">
+        <aside class="tafsir is-closed" id="tafsir-panel">
           <header class="tf-head">
             <div>
               <h3 id="tf-title">التفسير الميسر</h3>
               <span class="tf-ref" id="tf-ref">—</span>
             </div>
-            <button class="m-icon-btn tf-close" data-focusable data-zone="tafsir" data-action="mTafsir" aria-label="إغلاق"><i data-icon="close"></i></button>
+            <button class="m-icon-btn tf-close" data-focusable data-zone="tafsir" data-action="mTafsir" aria-label="إغلاق" data-i18n-aria="close"><i data-icon="close"></i></button>
           </header>
           <div class="tf-tabs" id="tf-tabs">
             <button class="tf-tab is-on" id="tf-tab-ar" data-focusable data-zone="tafsir" data-action="tfTab" data-arg="ar" data-i18n="tafsirTabAr">التفسير الميسّر</button>
             <button class="tf-tab" id="tf-tab-tr" data-focusable data-zone="tafsir" data-action="tfTab" data-arg="tr" data-i18n="tafsirTabTr">الترجمة</button>
           </div>
-          <div class="tf-ayah" id="tf-ayah"></div>
+          <div class="tf-ayah" id="tf-ayah" lang="ar" dir="rtl"></div>
           <div class="tf-text" id="tf-text" data-focusable data-scrollbox data-zone="tafsir"></div>
-          <footer class="tf-foot">المصدر: <span id="tf-source">التفسير الميسر · مجمع الملك فهد</span></footer>
+          <footer class="tf-foot"><span data-i18n="sourceLabel">المصدر:</span> <span id="tf-source" dir="auto">التفسير الميسر · مجمع الملك فهد</span></footer>
         </aside>
 
         <div class="m-spread">
-          <button class="m-turn" data-focusable data-zone="turn" data-action="mNext" aria-label="الصفحتان التاليتان"><i data-icon="chev-l"></i><small>التالي</small></button>
+          <button class="m-turn" data-focusable data-zone="turn" data-action="mNext" aria-label="الصفحتان التاليتان" data-i18n-aria="nextSpread"><i data-icon="chev-l"></i><small data-i18n="next">التالي</small></button>
           <div class="book" id="book" data-focusable data-zone="book" data-action="bookOk">
             <div class="page page-left" id="page-left">
               <div class="page-inner"><img alt="" decoding="async" draggable="false"><svg class="ayah-layer" viewBox="0 0 1447 2297" preserveAspectRatio="none"></svg></div>
@@ -306,9 +306,9 @@
               <span class="page-no"></span>
             </div>
           </div>
-          <button class="m-turn" data-focusable data-zone="turn" data-action="mPrev" aria-label="الصفحتان السابقتان"><i data-icon="chev-r"></i><small>السابق</small></button>
+          <button class="m-turn" data-focusable data-zone="turn" data-action="mPrev" aria-label="الصفحتان السابقتان" data-i18n-aria="prevSpread"><i data-icon="chev-r"></i><small data-i18n="prev">السابق</small></button>
         </div>
-        <div class="book-hint" id="book-hint" dir="rtl" aria-label="OK: تشغيل / إيقاف · ◀ ▶: تقليب الصفحات · ▲: أدوات التلاوة · ▼: شريط الأقسام"><div><b>OK</b><span>تشغيل / إيقاف</span></div><div><b>◀ ▶</b><span>تقليب الصفحات</span></div><div><b>▲</b><span>أدوات التلاوة</span></div><div><b>▼</b><span>شريط الأقسام</span></div></div>
+        <div class="book-hint" id="book-hint" aria-label="OK: تشغيل / إيقاف، ◀ ▶: تقليب الصفحات، ▲: أدوات التلاوة، ▼: شريط الأقسام" data-i18n-aria="bookHintAria"><div><b dir="ltr">OK</b><span data-i18n="hintPlayPause">تشغيل / إيقاف</span></div><div><b dir="ltr">◀ ▶</b><span data-i18n="hintTurnPages">تقليب الصفحات</span></div><div><b>▲</b><span data-i18n="hintTools">أدوات التلاوة</span></div><div><b>▼</b><span data-i18n="hintDock">شريط الأقسام</span></div></div>
       </div>
     </div>
   </section>
@@ -319,7 +319,7 @@
     <header class="room-head">
       <div class="rh-title">
         <span class="rh-emblem"><i data-icon="youtube"></i></span>
-        <div><h1>المشايخ ويوتيوب</h1><p>أحدث دروس علماء أهل السنة · تُفتح مباشرة في يوتيوب بدون إعلانات</p></div>
+        <div><h1 data-i18n="roomYoutube">المشايخ ويوتيوب</h1><p data-i18n="roomYoutubeSub">أحدث دروس علماء أهل السنة · تُفتح مباشرة في يوتيوب بدون إعلانات</p></div>
       </div>
       <div class="rh-status"><span class="rh-next" data-bind="next"></span><span class="rh-time" data-bind="time"></span></div>
     </header>
@@ -335,40 +335,40 @@
     <header class="room-head">
       <div class="rh-title">
         <span class="rh-emblem"><i data-icon="headphones"></i></span>
-        <div><h1>التلاوات والأذكار</h1><p>إذاعات القرآن المباشرة، التلاوات الكاملة، وأذكار اليوم والليلة</p></div>
+        <div><h1 data-i18n="roomAudio">التلاوات والأذكار</h1><p data-i18n="roomAudioSub">إذاعات القرآن المباشرة، التلاوات الكاملة، وأذكار اليوم والليلة</p></div>
       </div>
       <div class="seg" id="audio-tabs">
-        <button class="seg-btn is-on" data-focusable data-zone="atabs" data-action="audioTab" data-arg="listen"><i data-icon="radio"></i>إذاعات وتلاوات القرآن</button>
-        <button class="seg-btn" data-focusable data-zone="atabs" data-action="audioTab" data-arg="adhkar"><i data-icon="beads"></i>الأذكار والأحاديث</button>
+        <button class="seg-btn is-on" data-focusable data-zone="atabs" data-action="audioTab" data-arg="listen"><i data-icon="radio"></i><span data-i18n="tabListen">إذاعات وتلاوات القرآن</span></button>
+        <button class="seg-btn" data-focusable data-zone="atabs" data-action="audioTab" data-arg="adhkar"><i data-icon="beads"></i><span data-i18n="tabAdhkar">الأذكار والأحاديث</span></button>
       </div>
       <div class="rh-status"><span class="rh-next" data-bind="next"></span><span class="rh-time" data-bind="time"></span></div>
     </header>
 
     <div class="room-scroll" id="audio-listen" data-scroll>
-      <h2 class="sec-title"><span>إذاعات القرآن الكريم</span><small>بث مباشر على مدار الساعة</small></h2>
+      <h2 class="sec-title"><span data-i18n="secRadios">إذاعات القرآن الكريم</span><small data-i18n="secRadiosSub">بث مباشر على مدار الساعة</small></h2>
       <div class="radio-grid" id="radio-grid"></div>
 
-      <h2 class="sec-title"><span>مشغّل السور الكاملة</span><small>اختر القارئ والسورة · يستمر التشغيل أثناء التصفح</small></h2>
+      <h2 class="sec-title"><span data-i18n="fullSurahPlayer">مشغّل السور الكاملة</span><small data-i18n="secPlayerSub">اختر القارئ والسورة · يستمر التشغيل أثناء التصفح</small></h2>
       <div class="listen-row">
         <div class="player-card" id="surah-player">
           <div class="pl-picks">
-            <button class="pl-pick" data-focusable data-zone="player" data-action="audioPickReciter"><small>القارئ</small><b id="pl-reciter">—</b><i data-icon="chev-d"></i></button>
-            <button class="pl-pick" data-focusable data-zone="player" data-action="audioPickSurah"><small>السورة</small><b id="pl-surah">—</b><i data-icon="chev-d"></i></button>
-            <button class="pl-go" data-focusable data-zone="player" data-action="audioPlaySurah"><i data-icon="play"></i><span>تشغيل</span></button>
+            <button class="pl-pick" data-focusable data-zone="player" data-action="audioPickReciter"><small data-i18n="reciterLabel">القارئ</small><b id="pl-reciter">—</b><i data-icon="chev-d"></i></button>
+            <button class="pl-pick" data-focusable data-zone="player" data-action="audioPickSurah"><small data-i18n="surahLabel">السورة</small><b id="pl-surah">—</b><i data-icon="chev-d"></i></button>
+            <button class="pl-go" data-focusable data-zone="player" data-action="audioPlaySurah"><i data-icon="play"></i><span data-i18n="playLabel">تشغيل</span></button>
           </div>
           <div class="pl-quick" id="pl-quick"></div>
         </div>
         <button class="action-card ac-night" data-focusable data-zone="player" data-action="nightDim">
           <span class="ac-ic"><i data-icon="moon"></i></span>
-          <b>وضع التعتيم الليلي</b>
-          <small>ساعة هادئة وإضاءة خافتة مع استمرار التلاوة</small>
-          <kbd class="key key-red">أحمر</kbd>
+          <b data-i18n="ndCardTitle">وضع التعتيم الليلي</b>
+          <small data-i18n="ndCardSub">ساعة هادئة وإضاءة خافتة مع استمرار التلاوة</small>
+          <kbd class="key key-red" data-i18n="keyRed">أحمر</kbd>
         </button>
         <button class="action-card ac-off" data-focusable data-zone="player" data-action="screenOff">
           <span class="ac-ic"><i data-icon="power"></i></span>
-          <b>إطفاء الشاشة · صوت فقط</b>
-          <small>تُطفأ الشاشة ويستمر الصوت · أي زر يعيدها</small>
-          <kbd class="key key-green">أخضر</kbd>
+          <b data-i18n="offCardTitle">إطفاء الشاشة · صوت فقط</b>
+          <small data-i18n="offCardSub">تُطفأ الشاشة ويستمر الصوت · أي زر يعيدها</small>
+          <kbd class="key key-green" data-i18n="keyGreen">أخضر</kbd>
         </button>
       </div>
 
@@ -381,6 +381,7 @@
             <button class="chip lq-btn" id="lq-pick-folder" data-focusable data-zone="lq" data-action="lqPickFolder"><i data-icon="layers"></i><span id="lq-pick-folder-txt">اختيار مجلد</span></button>
             <button class="chip lq-btn" id="lq-pick-files" data-focusable data-zone="lq" data-action="lqPickFiles"><i data-icon="list"></i><span id="lq-pick-files-txt">اختيار ملفات</span></button>
             <button class="chip lq-btn" id="lq-usb" data-focusable data-zone="lq" data-action="lqUsb" hidden><i data-icon="hdmi"></i><span id="lq-usb-txt">ذاكرة USB</span></button>
+            <button class="chip lq-btn" id="lq-rescan" data-focusable data-zone="lq" data-action="lqRescan" hidden><i data-icon="refresh"></i><span id="lq-rescan-txt">إعادة فحص USB</span></button>
             <button class="chip lq-btn lq-clear" id="lq-clear" data-focusable data-zone="lq" data-action="lqClear" hidden><i data-icon="close"></i><span id="lq-clear-txt">إزالة الملفات</span></button>
           </div>
         </div>
@@ -394,8 +395,8 @@
       <div class="adhkar-bar">
         <div class="chip-row chip-row-inline" id="adhkar-switch"></div>
         <div class="adhkar-actions">
-          <button id="dk-focus-open" class="m-chip dk-focus-btn" data-focusable data-focus data-zone="adk" data-action="dk-focus-open" data-act="dk-focus-open"><i data-icon="sparkles"></i><span>وضع التركيز</span></button>
-          <button class="chip chip-ghost" data-focusable data-zone="adk" data-action="adhkarReset"><i data-icon="refresh"></i>إعادة العدّ</button>
+          <button id="dk-focus-open" class="m-chip dk-focus-btn" data-focusable data-focus data-zone="adk" data-action="dk-focus-open" data-act="dk-focus-open"><i data-icon="sparkles"></i><span data-i18n="focusMode">وضع التركيز</span></button>
+          <button class="chip chip-ghost" data-focusable data-zone="adk" data-action="adhkarReset"><i data-icon="refresh"></i><span data-i18n="resetCount">إعادة العدّ</span></button>
         </div>
       </div>
       <p class="adhkar-sub" id="adhkar-sub"></p>
@@ -409,24 +410,24 @@
     <header class="room-head">
       <div class="rh-title">
         <span class="rh-emblem"><i data-icon="tv"></i></span>
-        <div><h1>القنوات والتطبيقات</h1><p>القنوات الإسلامية من الدش مباشرة بدون إنترنت · التطبيقات ومداخل HDMI</p></div>
+        <div><h1 data-i18n="roomChannels">القنوات والتطبيقات</h1><p data-i18n="roomChannelsSub">القنوات الإسلامية من الدش مباشرة بدون إنترنت · التطبيقات ومداخل HDMI</p></div>
       </div>
       <div class="rh-status"><span class="rh-next" data-bind="next"></span><span class="rh-time" data-bind="time"></span></div>
     </header>
     <div class="room-scroll" id="ch-scroll" data-scroll>
-      <h2 class="sec-title"><span>القنوات الإسلامية المفضلة</span><small>الأولوية للدش · صفر استهلاك للإنترنت</small></h2>
+      <h2 class="sec-title"><span data-i18n="secFavChannels">القنوات الإسلامية المفضلة</span><small data-i18n="secFavChannelsSub">الأولوية للدش · صفر استهلاك للإنترنت</small></h2>
       <div class="ch-grid" id="ch-fav"></div>
 
-      <h2 class="sec-title"><span>التطبيقات والمداخل</span><small>تطبيقات التلفاز ومداخل HDMI</small></h2>
+      <h2 class="sec-title"><span data-i18n="secApps">التطبيقات والمداخل</span><small data-i18n="secAppsSub">تطبيقات التلفاز ومداخل HDMI</small></h2>
       <div class="apps-row" id="apps-row"></div>
 
-      <h2 class="sec-title"><span>دليل قنوات الدش</span><small id="sat-count">جارٍ قراءة القنوات من التلفاز…</small></h2>
+      <h2 class="sec-title"><span data-i18n="secSatGuide">دليل قنوات الدش</span><small id="sat-count">جارٍ قراءة القنوات من التلفاز…</small></h2>
       <div class="sat-tools">
         <div class="chip-row chip-row-inline" id="sat-filter"></div>
         <div class="pager">
-          <button class="chip" data-focusable data-zone="satpager" data-action="satPage" data-arg="-1"><i data-icon="chev-r"></i>السابق</button>
+          <button class="chip" data-focusable data-zone="satpager" data-action="satPage" data-arg="-1"><i data-icon="chev-r" class="flip-ltr"></i><span data-i18n="prev">السابق</span></button>
           <span class="pager-label" id="sat-page">—</span>
-          <button class="chip" data-focusable data-zone="satpager" data-action="satPage" data-arg="1">التالي<i data-icon="chev-l"></i></button>
+          <button class="chip" data-focusable data-zone="satpager" data-action="satPage" data-arg="1"><span data-i18n="next">التالي</span><i data-icon="chev-l" class="flip-ltr"></i></button>
         </div>
       </div>
       <div class="sat-grid" id="sat-grid"></div>
@@ -460,28 +461,28 @@
           <div id="nd-np-title" class="nd-np-title"></div>
           <div id="nd-np-sub" class="nd-np-sub"></div>
           <div class="nd-transport">
-            <button id="nd-prev" class="nd-tbtn" data-focusable data-zone="nd-tr" data-action="ndPrev" aria-label="السابق"><i data-icon="skip-r"></i><span id="nd-prev-lbl">السابق</span></button>
-            <button id="nd-toggle" class="nd-play-btn" data-focusable data-zone="nd-tr" data-action="ndToggle" aria-label="تشغيل أو إيقاف مؤقت"><i data-icon="pause" id="nd-play-ic"></i></button>
-            <button id="nd-next-btn" class="nd-tbtn" data-focusable data-zone="nd-tr" data-action="ndNext" aria-label="التالي"><i data-icon="skip-l"></i><span id="nd-next-lbl">التالي</span></button>
-            <button id="nd-stop" class="nd-tbtn nd-stop-btn" data-focusable data-zone="nd-tr" data-action="ndStop" aria-label="إيقاف"><i data-icon="stop"></i><span>إيقاف</span></button>
+            <button id="nd-prev" class="nd-tbtn" data-focusable data-zone="nd-tr" data-action="ndPrev" aria-label="السابق" data-i18n-aria="prev"><i data-icon="skip-r"></i><span id="nd-prev-lbl">السابق</span></button>
+            <button id="nd-toggle" class="nd-play-btn" data-focusable data-zone="nd-tr" data-action="ndToggle" aria-label="تشغيل أو إيقاف مؤقت" data-i18n-aria="playPause"><i data-icon="pause" id="nd-play-ic"></i></button>
+            <button id="nd-next-btn" class="nd-tbtn" data-focusable data-zone="nd-tr" data-action="ndNext" aria-label="التالي" data-i18n-aria="next"><i data-icon="skip-l"></i><span id="nd-next-lbl">التالي</span></button>
+            <button id="nd-stop" class="nd-tbtn nd-stop-btn" data-focusable data-zone="nd-tr" data-action="ndStop" aria-label="إيقاف" data-i18n-aria="stop"><i data-icon="stop"></i><span data-i18n="stop">إيقاف</span></button>
           </div>
         </div>
         <div id="nd-idle" class="nd-idle">
-          <div class="nd-idle-kicker">ابدأ تلاوة هادئة دون مغادرة الوضع الليلي</div>
+          <div class="nd-idle-kicker" data-i18n="ndIdleKicker">ابدأ تلاوة هادئة دون مغادرة الوضع الليلي</div>
           <div class="nd-qs-row">
-            <button id="nd-qs-mushaf" class="nd-qs" data-focusable data-zone="nd-tr" data-action="ndQuick" data-arg="mushaf"><i data-icon="book"></i><span><b id="nd-qs-mushaf-title">متابعة المصحف</b><small id="nd-qs-mushaf-sub">تلاوة هادئة</small></span></button>
-            <button id="nd-qs-cairo" class="nd-qs" data-focusable data-zone="nd-tr" data-action="ndQuick" data-arg="cairo"><i data-icon="radio"></i><span><b>إذاعة القاهرة</b><small>بث مباشر</small></span></button>
-            <button id="nd-qs-makkah" class="nd-qs" data-focusable data-zone="nd-tr" data-action="ndQuick" data-arg="makkah"><i data-icon="radio"></i><span><b>إذاعة مكة المكرمة</b><small>الحرم المكي</small></span></button>
-            <button id="nd-qs-sleep" class="nd-qs" data-focusable data-zone="nd-tr" data-action="ndQuick" data-arg="sleep-adhkar"><i data-icon="moon"></i><span><b>أذكار النوم</b><small>قراءة ليلية هادئة</small></span></button>
+            <button id="nd-qs-mushaf" class="nd-qs" data-focusable data-zone="nd-tr" data-action="ndQuick" data-arg="mushaf"><i data-icon="book"></i><span><b id="nd-qs-mushaf-title" data-i18n="ndContinueMushaf">متابعة المصحف</b><small id="nd-qs-mushaf-sub">تلاوة هادئة</small></span></button>
+            <button id="nd-qs-cairo" class="nd-qs" data-focusable data-zone="nd-tr" data-action="ndQuick" data-arg="cairo"><i data-icon="radio"></i><span><b data-i18n="ndCairoRadio">إذاعة القاهرة</b><small data-i18n="radioLive">بث مباشر</small></span></button>
+            <button id="nd-qs-makkah" class="nd-qs" data-focusable data-zone="nd-tr" data-action="ndQuick" data-arg="makkah"><i data-icon="radio"></i><span><b data-i18n="ndMakkahRadio">إذاعة مكة المكرمة</b><small data-i18n="ndMakkahSub">الحرم المكي</small></span></button>
+            <button id="nd-qs-sleep" class="nd-qs" data-focusable data-zone="nd-tr" data-action="ndQuick" data-arg="sleep-adhkar"><i data-icon="moon"></i><span><b data-i18n="ndSleepAdhkar">أذكار النوم</b><small data-i18n="ndSleepSub">قراءة ليلية هادئة</small></span></button>
           </div>
         </div>
         <div class="nd-actions">
-          <button id="nd-sleep" class="nd-sleep-btn" data-focusable data-zone="nd-act" data-action="nd-sleep" data-act="nd-sleep" aria-label="مؤقت النوم"><i data-icon="moon"></i><span id="nd-sleep-lbl">مؤقت النوم</span></button>
-          <button id="nd-off" class="nd-act-btn" data-focusable data-zone="nd-act" data-action="screenOff" aria-label="سوداء وصوت فقط"><i data-icon="power"></i><span>سوداء وصوت فقط</span></button>
-          <button id="nd-back" class="nd-act-btn" data-focusable data-zone="nd-act" data-action="nightDim" aria-label="رجوع"><i data-icon="back"></i><span>رجوع</span></button>
+          <button id="nd-sleep" class="nd-sleep-btn" data-focusable data-zone="nd-act" data-action="nd-sleep" data-act="nd-sleep" aria-label="مؤقت النوم" data-i18n-aria="sleepTimer"><i data-icon="moon"></i><span id="nd-sleep-lbl">مؤقت النوم</span></button>
+          <button id="nd-off" class="nd-act-btn" data-focusable data-zone="nd-act" data-action="screenOff" aria-label="سوداء وصوت فقط" data-i18n-aria="blackAudioOnly"><i data-icon="power"></i><span data-i18n="blackAudioOnly">سوداء وصوت فقط</span></button>
+          <button id="nd-back" class="nd-act-btn" data-focusable data-zone="nd-act" data-action="nightDim" aria-label="رجوع" data-i18n-aria="back"><i data-icon="back"></i><span data-i18n="back">رجوع</span></button>
         </div>
       </div>
-      <div id="nd-cycle-hint" class="nd-cycle-hint"><span class="nd-dots"><span>○ عادي</span><b class="is-cur">● ليلي هادئ</b><span>○ سوداء وصوت فقط</span></span><small>اضغط زر Apps مرة ثانية لإطفاء الشاشة مع استمرار الصوت</small></div>
+      <div id="nd-cycle-hint" class="nd-cycle-hint"><span class="nd-dots"><span>○ <span data-i18n="ndNormal">عادي</span></span><b class="is-cur">● <span data-i18n="ndCalm">ليلي هادئ</span></b><span>○ <span data-i18n="blackAudioOnly">سوداء وصوت فقط</span></span></span><small data-i18n="ndAppsHint">اضغط زر Apps مرة ثانية لإطفاء الشاشة مع استمرار الصوت</small></div>
     </div>
   </div>
 
@@ -491,7 +492,7 @@
     <div class="modal-card settings-card">
       <header class="modal-head">
         <div><h2 data-i18n="settingsTitle">الإعدادات</h2><p data-i18n="settingsSub">تُحفظ تلقائياً على التلفاز</p></div>
-        <button class="m-icon-btn" data-focusable data-zone="mhead" data-action="closeModal" aria-label="إغلاق"><i data-icon="close"></i></button>
+        <button class="m-icon-btn" data-focusable data-zone="mhead" data-action="closeModal" aria-label="إغلاق" data-i18n-aria="close"><i data-icon="close"></i></button>
       </header>
       <!-- app.js renderSettings() fills this, including the Bedtime rows (#set-sleep controls, #set-autocont) -->
       <div class="modal-body" id="settings-body" data-scroll></div>
@@ -504,7 +505,7 @@
     <div class="modal-card picker-card">
       <header class="modal-head">
         <div><h2 id="picker-title"></h2><p id="picker-sub"></p></div>
-        <button class="m-icon-btn" data-focusable data-zone="mhead" data-action="closeModal" aria-label="إغلاق"><i data-icon="close"></i></button>
+        <button class="m-icon-btn" data-focusable data-zone="mhead" data-action="closeModal" aria-label="إغلاق" data-i18n-aria="close"><i data-icon="close"></i></button>
       </header>
       <div class="modal-body" id="picker-scroll" data-scroll><div class="picker-grid" id="picker-grid"></div></div>
     </div>
@@ -515,8 +516,8 @@
     <div class="modal-scrim"></div>
     <div class="modal-card books-card">
       <header class="modal-head">
-        <div><h2 data-i18n="booksLabel">مصادر كتب الواجهة الرئيسية</h2><p>اختر الكتب الشرعية الموثّقة التي تُعرض في البطاقة الرئيسية</p></div>
-        <button class="m-icon-btn" data-focusable data-zone="mhead" data-action="closeModal" aria-label="إغلاق"><i data-icon="close"></i></button>
+        <div><h2 data-i18n="booksLabel">مصادر كتب الواجهة الرئيسية</h2><p data-i18n="booksSub">اختر الكتب الشرعية الموثّقة التي تُعرض في البطاقة الرئيسية</p></div>
+        <button class="m-icon-btn" data-focusable data-zone="mhead" data-action="closeModal" aria-label="إغلاق" data-i18n-aria="close"><i data-icon="close"></i></button>
       </header>
       <div class="modal-body" id="books-scroll" data-scroll><div class="book-pick-grid" id="books-grid"></div></div>
     </div>
@@ -579,7 +580,7 @@
           <h2 data-i18n="khatmahTitle">متابع الختمة العائلي</h2>
           <p data-i18n="khatmahSub">تقدّم هادئ في قراءة القرآن الكريم</p>
         </div>
-        <button class="m-icon-btn" data-focusable data-zone="mhead" data-action="closeModal" aria-label="إغلاق"><i data-icon="close"></i></button>
+        <button class="m-icon-btn" data-focusable data-zone="mhead" data-action="closeModal" aria-label="إغلاق" data-i18n-aria="close"><i data-icon="close"></i></button>
       </header>
       <div class="modal-body" id="khatmah-body">
         <div class="kh-summary">
@@ -589,6 +590,7 @@
             <p class="khr-text" id="khr-text"></p>
             <div class="khr-bar" aria-hidden="true"><span class="khr-fill" id="khr-fill"></span><i class="khr-target" id="khr-target"></i></div>
             <p class="khr-status" id="khr-status"></p>
+            <button class="set-btn khr-replan" id="khr-replan" data-focusable data-zone="khatmah" data-action="rmRepace" hidden><i data-icon="refresh"></i><span id="khr-replan-txt"></span></button>
           </div>
           <div class="kh-actions">
             <button class="set-btn is-on" data-focusable data-zone="khatmah" data-action="khContinue"><i data-icon="mushaf"></i><span data-i18n="khatmahOpenMushaf">متابعة القراءة</span></button>
@@ -633,7 +635,7 @@
           <span class="df-group" id="df-group"></span>
           <span class="df-pos" id="df-pos"></span>
         </div>
-        <button id="df-close" class="m-icon-btn df-close" data-focusable data-focus data-zone="df" data-action="df-close" data-act="df-close" aria-label="إغلاق"><i data-icon="close"></i></button>
+        <button id="df-close" class="m-icon-btn df-close" data-focusable data-focus data-zone="df" data-action="df-close" data-act="df-close" aria-label="إغلاق" data-i18n-aria="close"><i data-icon="close"></i></button>
       </header>
       <div class="df-body">
         <p class="df-text" id="df-text"></p>
@@ -641,15 +643,15 @@
         <div class="df-ref" id="df-ref"></div>
       </div>
       <footer class="df-foot">
-        <button id="df-prev" class="df-nav df-prev" data-focusable data-focus data-zone="df" data-action="df-prev" data-act="df-prev"><i data-icon="chev-r"></i><span>الذكر السابق</span></button>
-        <button id="df-count-btn" class="df-count" data-focusable data-focus data-zone="df" data-action="df-tap" data-act="df-tap" aria-label="عدّ الذكر">
+        <button id="df-prev" class="df-nav df-prev" data-focusable data-focus data-zone="df" data-action="df-prev" data-act="df-prev"><i data-icon="chev-r" class="flip-ltr"></i><span data-i18n="dhikrPrev">الذكر السابق</span></button>
+        <button id="df-count-btn" class="df-count" data-focusable data-focus data-zone="df" data-action="df-tap" data-act="df-tap" aria-label="عدّ الذكر" data-i18n-aria="dhikrCount">
           <svg class="df-ring" viewBox="0 0 120 120" aria-hidden="true">
             <circle class="df-ring-bg" cx="60" cy="60" r="54" />
             <circle id="df-ring-fill" class="df-ring-fill" cx="60" cy="60" r="54" transform="rotate(-90 60 60)" stroke-dasharray="339.29" stroke-dashoffset="339.29" />
           </svg>
-          <span class="df-count-num"><b id="df-count-cur">٠</b><small>من <span id="df-count-max">١</span></small></span>
+          <span class="df-count-num"><b id="df-count-cur">٠</b><small><span data-i18n="ofWord">من</span> <span id="df-count-max">١</span></small></span>
         </button>
-        <button id="df-next" class="df-nav df-next" data-focusable data-focus data-zone="df" data-action="df-next" data-act="df-next"><span>الذكر التالي</span><i data-icon="chev-l"></i></button>
+        <button id="df-next" class="df-nav df-next" data-focusable data-focus data-zone="df" data-action="df-next" data-act="df-next"><span data-i18n="dhikrNext">الذكر التالي</span><i data-icon="chev-l" class="flip-ltr"></i></button>
       </footer>
     </div>
   </div>

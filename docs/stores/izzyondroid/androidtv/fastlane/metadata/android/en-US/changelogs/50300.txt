@@ -1,0 +1,5 @@
+v5.3.0:
+- Local Quran Audio: play offline MP3, M4A, and OGG surah files (001-114) from a local folder with sleep timer and Hifz repeat.
+- Full Ramadan Mode: gradual Suhoor alarm, automatic Maghrib Iftar dua card, one-tap Tarawih juz, and 30-day Khatmah pace.
+- Qibla bearing & compass on the Masjid Board, plus reduced motion and larger text in Simple Mode.
+- Verified SHA-256 OTA updates and offline library reliability improvements.

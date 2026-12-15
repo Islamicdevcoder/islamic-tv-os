@@ -11,7 +11,6 @@ Usage:
     python tools/build_extension.py
 """
 import json
-import os
 import re
 import shutil
 import zipfile
@@ -39,6 +38,26 @@ def verify_mv3_csp(html: str, path: Path):
     inline_handlers = re.findall(r"\bon[a-z]+\s*=", html, flags=re.IGNORECASE)
     if inline_handlers:
         raise ValueError(f"MV3 CSP violation: inline event handlers in {path}: {inline_handlers[:5]}")
+
+
+def write_locales(out_dir: Path):
+    translations = {
+        "en": (
+            "Islamic TV OS — Prayer Times & Quran New Tab",
+            "Open a new tab to see local prayer times, read a daily reminder or turn the pages of the Quran. No account needed.",
+        ),
+        "ar": (
+            "الواجهة الإسلامية — مواقيت الصلاة والمصحف",
+            "افتح تبويباً جديداً لمواقيت الصلاة والمصحف الكامل وأذكار اليوم — محلي ١٠٠٪ بدون حساب ولا إعلانات.",
+        ),
+    }
+    for locale, (name, description) in translations.items():
+        if len(description) > 132:
+            raise ValueError(f"Extension description too long for {locale}")
+        path = out_dir / "_locales" / locale / "messages.json"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        messages = {"extName": {"message": name}, "extDesc": {"message": description}}
+        path.write_text(json.dumps(messages, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
 def generate_icons(dest_icons_dir: Path):
@@ -82,16 +101,18 @@ def build_target(target_name: str, out_dir: Path, zip_path: Path, firefox: bool 
     if lib_manifest.exists():
         lib_manifest.replace(out_dir / "assets" / "library" / "catalog.json")
 
-    # Icons
+    write_locales(out_dir)
     generate_icons(out_dir / "icons")
 
     # Manifest V3 (zero scary permissions, 100% local & privacy-first)
     manifest = {
         "manifest_version": 3,
-        "name": "Islamic TV OS",
+        "default_locale": "en",
+        "name": "__MSG_extName__",
+        "homepage_url": "https://islamicdevcoder.github.io/islamic-tv-os/get.html",
         "short_name": "Islamic TV",
         "version": VERSION,
-        "description": "Open a new tab to see local prayer times, read a daily reminder or turn the pages of the Quran. No account needed.",
+        "description": "__MSG_extDesc__",
         "icons": {
             "16": "icons/icon-16.png",
             "32": "icons/icon-32.png",

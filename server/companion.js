@@ -1147,7 +1147,22 @@ const hasPcmAudio = hasLuna &&
 
 const TvMedia = (() => {
   const PREFETCH_MAX_BYTES = 2 * 1024 * 1024;
+  const MAX_SSE_CLIENTS = 24;
   const sseClients = new Set();
+  function disconnect(client) {
+    sseClients.delete(client);
+    client.destroy();
+  }
+
+  function writeEvent(client, line) {
+    try {
+      if (!client.destroyed && client.write(line)) return true;
+    } catch (_) {}
+    // EventSource reconnects and receives a fresh snapshot. Never queue a stalled writer.
+    disconnect(client);
+    return false;
+  }
+
   const queuedCommands = [];
   function launcherCount() {
     let n = 0;
@@ -1198,14 +1213,7 @@ const TvMedia = (() => {
   const FG_WHITELIST = new Set(['com.webos.app.home', 'com.webos.app.screensaver', 'com.webos.app.notificationcenter', '']);
 
   const pingTimer = setInterval(() => {
-    if (!sseClients.size) return;
-    for (const client of Array.from(sseClients)) {
-      try {
-        client.write(': ping\n\n');
-      } catch (_) {
-        sseClients.delete(client);
-      }
-    }
+    for (const client of sseClients) writeEvent(client, ': ping\n\n');
   }, 25000);
   if (pingTimer.unref) pingTimer.unref();
 
@@ -1220,12 +1228,8 @@ const TvMedia = (() => {
     if (!sseClients.size) return;
     const line = 'data: ' + JSON.stringify(eventObj) + '\n\n';
     for (const client of Array.from(sseClients)) {
-      try {
-        if ((eventObj.type === 'remote-cmd' || eventObj.type === 'next-room') && !client.isLauncher) continue;
-        client.write(line);
-      } catch (_) {
-        sseClients.delete(client);
-      }
+      if ((eventObj.type === 'remote-cmd' || eventObj.type === 'next-room') && !client.isLauncher) continue;
+      writeEvent(client, line);
     }
   }
 
@@ -1358,7 +1362,7 @@ const TvMedia = (() => {
     return null;
   }
 
-  function loadCurrent(runId, token) {
+  function loadCurrent(runId, token, usbFd) {
     if (cur.runId !== runId) return;
     const url = cur.urls[cur.idx];
     if (!url) return;
@@ -1411,7 +1415,7 @@ const TvMedia = (() => {
     }, stallMs);
 
     let curlProc = null;
-    if (!prefetchedBuf) {
+    if (!prefetchedBuf && usbFd == null) {
       const curlArgs = [
         '-fsSL',
         '--connect-timeout', '8',
@@ -1423,7 +1427,8 @@ const TvMedia = (() => {
       curlProc = spawn('/usr/bin/curl', curlArgs, { stdio: ['ignore', 'pipe', 'pipe'] });
     }
     const mpgProc = spawn('/usr/bin/mpg123', ['-q', '-s', '--stereo', '-r', '44100', '-e', 's16', '-'], {
-      stdio: ['pipe', 'pipe', 'pipe']
+      // spawn duplicates the verified descriptor. No path lookup, shell or HTTP round trip.
+      stdio: [usbFd == null ? 'pipe' : usbFd, 'pipe', 'pipe']
     });
     const paProc = spawn('/usr/bin/paplay', [
       '--raw', '--rate=44100', '--channels=2', '--format=s16le',
@@ -1442,13 +1447,13 @@ const TvMedia = (() => {
     mpgProc.stderr.on('data', d => { if (mpgErr.length < 240) mpgErr += d.toString('utf8'); });
     paProc.stderr.on('data', d => { if (paErr.length < 240) paErr += d.toString('utf8'); });
 
-    mpgProc.stdin.on('error', () => {});
+    if (mpgProc.stdin) mpgProc.stdin.on('error', () => {});
     paProc.stdin.on('error', err => {
       if (cur.paProc === paProc && cur.pcmStartup) failAttempt(err.message);
     });
     if (prefetchedBuf) {
       mpgProc.stdin.end(prefetchedBuf);
-    } else {
+    } else if (curlProc) {
       curlProc.stdout.pipe(mpgProc.stdin);
     }
 
@@ -1562,7 +1567,7 @@ const TvMedia = (() => {
     });
   }
 
-  function playNative(urls, token, isLive, nextUrl) {
+  function playNative(urls, token, isLive, nextUrl, usbFd) {
     const runId = ++cur.runId;
     teardownMedia(false);
     cur.fgMissCount = 0;
@@ -1578,20 +1583,35 @@ const TvMedia = (() => {
     cur.loading = true;
     cur.ended = false;
     cur.error = null;
-    loadCurrent(runId, token);
+    loadCurrent(runId, token, usbFd);
   }
 
   function isBlockedText(v) {
     return BLOCKED_AUDIO_RE.test(String(v || ''));
   }
 
-  function handlePlay(body) {
+  async function handlePlay(body) {
+    const rawTok = body && body.token;
+    const token = Number.isFinite(Number(rawTok)) ? Number(rawTok) : (cur.token + 1);
+    if (body && Object.prototype.hasOwnProperty.call(body, 'usbTrackId')) {
+      const item = usbTrack(body.usbTrackId);
+      if (item.mime !== 'audio/mpeg') fail(415, 'Use browser audio for this USB format');
+      if (!hasPcmAudio) return { ok: false, useBrowserAudio: true };
+      const previousRun = cur.runId;
+      const handle = await openUsbTrack(item);
+      try {
+        if (cur.runId !== previousRun) fail(409, 'Playback superseded');
+        // Status and events are public. Do not expose the bearer URL or filename.
+        playNative(['usb://track'], token, false, null, handle.fd);
+        return { ok: true, token };
+      } finally {
+        await handle.close();
+      }
+    }
     if (!hasPcmAudio) return { ok: false, useBrowserAudio: true };
     const urls = validUrls(body || {});
     if (!urls.length) fail(400, 'Invalid audio URL');
     if (urls.some(isBlockedText)) fail(403, 'Blocked audio source');
-    const rawTok = body && body.token;
-    const token = Number.isFinite(Number(rawTok)) ? Number(rawTok) : (cur.token + 1);
     const rawNext = validUrl(body && body.nextUrl);
     const nextUrl = rawNext && !isBlockedText(rawNext) ? rawNext : null;
     playNative(urls, token, !!(body && body.live), nextUrl);
@@ -1677,40 +1697,42 @@ const TvMedia = (() => {
 
   function handleEvents(req, res, role) {
     res.isLauncher = role === 'launcher' && CustomCtrl.isLoopbackReq(req);
+    if (sseClients.size >= MAX_SSE_CLIENTS) {
+      const peer = res.isLauncher && Array.from(sseClients).find(client => !client.isLauncher);
+      if (!peer) fail(429, 'Too many event subscribers');
+      disconnect(peer);
+    }
+    const cleanup = () => { sseClients.delete(res); };
+    res.on('close', cleanup);
+    res.on('error', cleanup);
     res.writeHead(200, {
       'Content-Type': 'text/event-stream; charset=utf-8',
       'Cache-Control': 'no-cache, no-transform',
       'Connection': 'keep-alive',
       'Access-Control-Allow-Origin': '*'
     });
-    res.write(': connected\n\n');
+    const send = event => writeEvent(res, 'data: ' + JSON.stringify(event) + '\n\n');
+    if (!writeEvent(res, ': connected\n\n')) return;
     const snap = currentStateEvent();
-    if (snap) {
-      try { res.write('data: ' + JSON.stringify(snap) + '\n\n'); } catch (_) {}
-    }
+    if (snap && !send(snap)) return;
     try {
       const dm = DisplayCtrl.getStatus();
-      res.write('data: ' + JSON.stringify({ type: 'display-mode', step: dm.step, surface: dm.surface }) + '\n\n');
+      if (!send({ type: 'display-mode', step: dm.step, surface: dm.surface })) return;
     } catch (_) {}
     try {
       const sl = SleepCtrl.status();
-      if (sl && (sl.remainingSec > 0 || sl.endOfSurah)) {
-        res.write('data: ' + JSON.stringify(Object.assign({ type: 'sleep-update' }, sl)) + '\n\n');
-      }
+      if (sl && (sl.remainingSec > 0 || sl.endOfSurah) &&
+          !send(Object.assign({ type: 'sleep-update' }, sl))) return;
     } catch (_) {}
     const settingsEvent = RemoteCtrl.pendingEvent();
-    if (settingsEvent) res.write('data: ' + JSON.stringify(settingsEvent) + '\n\n');
+    if (settingsEvent && !send(settingsEvent)) return;
     if (res.isLauncher) {
       while (queuedCommands.length) {
-        res.write('data: ' + JSON.stringify(queuedCommands[0]) + '\n\n');
+        if (!send(queuedCommands[0])) return;
         queuedCommands.shift();
       }
     }
     sseClients.add(res);
-    const cleanup = () => { sseClients.delete(res); };
-    req.on('close', cleanup);
-    res.on('close', cleanup);
-    res.on('error', cleanup);
   }
 
   function shutdown() {
@@ -4536,7 +4558,7 @@ async function mobileVersion() {
   } catch (_) { return info; }
 }
 
-const usbTypes = { '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.ogg': 'audio/ogg' };
+const usbTypes = { '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.ogg': 'audio/ogg', '.wav': 'audio/wav' };
 const usbSecret = crypto.randomBytes(32);
 let usbIndex = new Map(), usbScan, usbScannedAt = 0;
 
@@ -4585,7 +4607,7 @@ async function scanUsb() {
           if (!stat.isFile() || stat.size <= 0) continue;
           const id = crypto.createHmac('sha256', usbSecret)
             .update(JSON.stringify([names, stat.dev, stat.ino, stat.size, stat.mtimeMs])).digest('hex');
-          const file = { name, size: stat.size, surah, url: '/api/usb-quran/stream?f=' + id };
+          const file = { id, name, size: stat.size, surah, url: '/api/usb-quran/stream?f=' + id };
           found.set(id, { names, file, mime, stat });
         }
       } catch (_) { /* An unreadable or unplugged entry does not invalidate other drives. */ }
@@ -4611,9 +4633,13 @@ async function usbFiles() {
     .sort((a, b) => a.surah - b.surah || a.name.localeCompare(b.name)) };
 }
 
-async function streamUsb(req, res, id) {
-  const item = usbIndex.get(id);
+function usbTrack(id) {
+  const item = typeof id === 'string' && /^[a-f0-9]{64}$/.test(id) && usbIndex.get(id);
   if (!item) fail(404, 'Unknown USB track');
+  return item;
+}
+
+async function openUsbTrack(item) {
   let handle;
   try {
     handle = await usbOpen(null, 'media', true);
@@ -4625,10 +4651,16 @@ async function streamUsb(req, res, id) {
     const stat = await handle.stat();
     if (!stat.isFile() || ['dev', 'ino', 'size', 'mtimeMs'].some(k => stat[k] !== item.stat[k]))
       throw new Error('USB track changed');
+    return handle;
   } catch (_) {
     if (handle) await handle.close().catch(() => {});
     fail(404, 'USB track unavailable');
   }
+}
+
+async function streamUsb(req, res, id) {
+  const item = usbTrack(id);
+  const handle = await openUsbTrack(item);
   const size = item.file.size;
   let start = 0, end = size - 1;
   const range = req.headers.range;
@@ -4703,7 +4735,7 @@ const server = http.createServer(async (req,res) => {
         } catch (_) {}
         if (!okOrigin) fail(403, 'Forbidden origin');
       }
-      if (/^\/api\/(?:power|sleep|display|screen|audio)\//.test(route) || route === '/api/adhan/play') {
+      if (/^\/api\/(?:power|sleep|display|screen|audio|adhan|offline|mushaf|youtube)\//.test(route)) {
         CustomCtrl.requirePin(req);
       }
     }
@@ -4861,13 +4893,14 @@ const server = http.createServer(async (req,res) => {
     else if (req.method === 'POST' && route === '/api/audio/play') {
       PowerSaverCtrl.markActivity();
       const body = await readBody(req);
+      if (body && typeof body.url === 'string' && CustomCtrl.isPrivateUrl(body.url)) body.url = '';
       if (body && Array.isArray(body.urls)) {
         body.urls = body.urls.filter(u => typeof u === 'string' && !CustomCtrl.isPrivateUrl(u));
       }
       if (body && typeof body.nextUrl === 'string' && CustomCtrl.isPrivateUrl(body.nextUrl)) {
         body.nextUrl = '';
       }
-      result = TvMedia.handlePlay(body);
+      result = await TvMedia.handlePlay(body);
     }
     else if (req.method === 'POST' && route === '/api/audio/pause') result = await TvMedia.handlePause();
     else if (req.method === 'POST' && route === '/api/audio/resume') result = await TvMedia.handleResume();
@@ -4992,7 +5025,9 @@ const server = http.createServer(async (req,res) => {
     }
     else if (route === '/api/custom') {
       res.setHeader('Cache-Control', 'no-store');
-      result = await CustomCtrl.getPayload(req, target.searchParams.get('refreshChannels') === '1');
+      const refresh = target.searchParams.get('refreshChannels') === '1';
+      if (refresh) CustomCtrl.requirePin(req);
+      result = await CustomCtrl.getPayload(req, refresh);
     }
     else if (route === '/api/settings') {
       if (!CustomCtrl.isLoopbackReq(req)) fail(403, 'Loopback only');
@@ -5015,7 +5050,9 @@ const server = http.createServer(async (req,res) => {
     else if (route === '/api/system/ota/check') {
       res.setHeader('Cache-Control', 'no-store');
       if (!OtaCtrl) fail(503, 'OTA module unavailable');
-      result = await OtaCtrl.checkForUpdate(COMPANION_VERSION, { force: target.searchParams.get('force') === '1' });
+      const force = target.searchParams.get('force') === '1';
+      if (force) CustomCtrl.requirePin(req);
+      result = await OtaCtrl.checkForUpdate(COMPANION_VERSION, { force });
     }
     else if (route === '/api/audio/status') result = TvMedia.status();
     else if (route === '/api/display/status') result = DisplayCtrl.getStatus();

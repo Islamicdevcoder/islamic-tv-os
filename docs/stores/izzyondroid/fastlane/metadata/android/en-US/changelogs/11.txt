@@ -1,0 +1,4 @@
+v1.4.6 (build 11):
+- Added Qibla bearing display and Ramadan mode controls synced with Islamic TV OS v5.3.0.
+- Hardened LAN pairing, DHCP-proof deviceId PIN storage, and one-tap Wake-on-LAN reconnect.
+- Improved signed APK LAN OTA verification and connection resilience on home Wi-Fi.

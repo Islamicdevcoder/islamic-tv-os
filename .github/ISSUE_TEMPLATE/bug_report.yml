@@ -1,34 +1,33 @@
 name: Bug report
-description: Report a problem with the TV, standalone edition, or Android companion.
+description: Report a problem on Android TV, desktop, browser extension, wallpaper, LG webOS, PWA, or Android Remote.
 title: "[Bug] "
 body:
   - type: dropdown
-    id: edition
+    id: platform
     attributes:
       label: Where did you see the problem?
       multiple: true
       options:
-        - Rooted LG webOS TV
-        - Standalone edition on a TV
-        - Standalone browser or live demo
-        - Android companion app
+        - Android TV / Google TV / Fire TV
+        - Desktop App (Windows / macOS / Linux)
+        - Browser New Tab Extension (Chrome / Edge / Firefox)
+        - Live Desktop Wallpaper
+        - LG webOS TV (No-Root .ipk)
+        - LG webOS TV (Rooted Glasshouse)
+        - Mobile PWA / Web Demo
+        - Android Remote Companion
     validations:
       required: true
   - type: input
-    id: tv-model
+    id: version
     attributes:
-      label: TV model
-      description: For browser issues, include the browser and device instead.
+      label: App or release version
+      description: Example — v5.3.0, Android Remote v1.4.6, or commit hash.
   - type: input
-    id: webos
+    id: environment
     attributes:
-      label: webOS version
-      description: Include the version shown in TV settings, if applicable.
-  - type: input
-    id: android-version
-    attributes:
-      label: Android app version
-      description: Fill this in if you used the companion app.
+      label: Device, OS, and browser
+      description: Include TV model and webOS/Android version, or OS and browser version for desktop/extension/PWA issues.
   - type: textarea
     id: steps
     attributes:
@@ -50,6 +49,6 @@ body:
     id: actual
     attributes:
       label: What happened instead?
-      description: Include any error message or screenshot. Remove PINs and private details first.
+      description: Include any error message or screenshot. Remove PINs, local IPs, and private details first.
     validations:
       required: true

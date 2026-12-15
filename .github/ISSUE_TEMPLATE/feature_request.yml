@@ -1,5 +1,5 @@
 name: Feature request
-description: Suggest an improvement for the TV, mobile app, or standalone edition.
+description: Suggest an improvement for any Islamic TV OS platform.
 title: "[Feature] "
 body:
   - type: textarea
@@ -15,9 +15,14 @@ body:
       label: Where would you use this feature?
       multiple: true
       options:
-        - TV (rooted webOS)
-        - Mobile (Android companion)
-        - Standalone (TV or browser)
+        - Android TV / Google TV / Fire TV
+        - Desktop App (Windows / macOS / Linux)
+        - Browser New Tab Extension (Chrome / Edge / Firefox)
+        - Live Desktop Wallpaper
+        - LG webOS TV (No-Root .ipk)
+        - LG webOS TV (Rooted Glasshouse)
+        - Mobile PWA / Web Demo
+        - Android Remote Companion
     validations:
       required: true
   - type: textarea

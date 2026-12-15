@@ -435,3 +435,36 @@ body.simple-mode #stage.is-mobile-portrait .iftar-dua, #stage[data-ui="simple"].
 .rs-count:empty { display: none; }
 /* RTL: a dash, not " · ", next to Arabic-Indic digits (the dot reads as the digit zero ٠) */
 html[dir="rtl"] .rs-count::before { content: ' — '; }
+
+/* ── 9 · Localized "Next / Soon" badge on the prayer list (text comes from i18n via data attributes) ── */
+html[dir] .pr-row.is-next .pr-name[data-badge-next]::after { content: attr(data-badge-next); }
+html[dir] .pr-row.is-soon .pr-name[data-badge-soon]::after { content: attr(data-badge-soon); }
+
+/* ── 10 · Top bar fit (app.js fitTopbar adds .tb-fit-1…4 only when the left column would overflow) ── */
+.topbar .tb-pills > * { flex: none; }
+.topbar.tb-fit-1 .tb-side.tb-left { gap: 12px; }
+.topbar.tb-fit-1 .tb-pills { gap: 8px; padding-inline-start: 14px; }
+.topbar.tb-fit-1 .tb-pills .kahf-pill,
+.topbar.tb-fit-1 .tb-pills .eid-pill,
+.topbar.tb-fit-1 .tb-pills .khatmah-pill { height: 44px; padding: 0 14px; gap: 8px; font-size: 18px; }
+.topbar.tb-fit-1 .tb-pills .pill-btn { width: 48px; height: 48px; font-size: 22px; }
+.topbar.tb-fit-1 .tb-cond { display: none; }
+.topbar.tb-fit-1 .tb-weather { padding-inline-start: 14px; }
+.topbar.tb-fit-2 .tb-loc { display: none; }
+.topbar.tb-fit-2 .platforms-pill span { display: none; }
+.topbar.tb-fit-2 .tb-pills .platforms-pill { padding: 0 12px; }
+.topbar.tb-fit-3 .tb-weather { display: none; }
+.topbar.tb-fit-3 .tb-pills { border-inline-start: 0; padding-inline-start: 0; }
+.topbar.tb-fit-4 .tb-pills .khatmah-pill span { display: none; }
+.topbar.tb-fit-4 .tb-pills .khatmah-pill { padding: 0 12px; }
+
+/* "All platforms" pill — a real link on the ?demo=1 page; keep it looking like its sibling pills */
+.platforms-pill,
+.platforms-pill:visited { text-decoration: none; }
+
+/* ── 11 · Ramadan pace — "catch-up" is calm guidance, never an alarm ── */
+.rs-pace-st.is-catchup { color: var(--gold-pale); background: rgba(0, 0, 0, .45); box-shadow: inset 0 0 0 1px var(--gold-line-strong); }
+.khr-status.is-catchup { color: var(--alabaster); }
+.khr-replan { justify-self: start; }
+.khr-replan[hidden],
+#lq-rescan[hidden] { display: none; }

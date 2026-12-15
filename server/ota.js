@@ -26,7 +26,7 @@ const status = {
   checking: false, inProgress: false, stage: 'idle', progressPct: 0,
   lastCheck: null, lastResult: null, lastError: null
 };
-let cached, checking, restartPending = false;
+let cached, checking, retryAfter = 0, restartPending = false;
 
 function getStatus() {
   return JSON.parse(JSON.stringify(status));
@@ -159,10 +159,18 @@ async function latestRelease() {
 
 async function checkForUpdate(currentVersion, options = {}) {
   if (!checking && (options.force === true || !cached || Date.now() - cached.at >= 900000)) {
+    // Bound unpaired polling during an outage. Authenticated/manual checks can retry immediately.
+    if (options.force !== true && Date.now() < retryAfter) {
+      throw Object.assign(new Error('Update service temporarily unavailable'), { status: 503 });
+    }
     status.checking = true;
     checking = latestRelease().then(release => {
       cached = { release, at: Date.now() };
+      retryAfter = 0;
       status.lastCheck = new Date(cached.at).toISOString();
+    }).catch(err => {
+      retryAfter = Date.now() + 60000;
+      throw err;
     }).finally(() => {
       checking = null;
       status.checking = false;

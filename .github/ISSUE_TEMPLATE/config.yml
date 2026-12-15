@@ -1,8 +1,17 @@
 blank_issues_enabled: true
 contact_links:
+  - name: Choose Your Device (Downloads)
+    url: https://islamicdevcoder.github.io/islamic-tv-os/get.html
+    about: Pick the right installer, browser extension, TV package, or PWA for your device.
+  - name: Live Demo
+    url: https://islamicdevcoder.github.io/islamic-tv-os/?demo=1
+    about: Try the standalone edition in your browser without installing anything.
+  - name: AI Setup Prompt
+    url: https://github.com/Islamicdevcoder/islamic-tv-os/blob/main/AI_SETUP_PROMPT.md
+    about: Step-by-step English and Arabic prompts to set up LG webOS (no-root or rooted Glasshouse).
   - name: GitHub Discussions
     url: https://github.com/Islamicdevcoder/islamic-tv-os/discussions
     about: Ask setup questions or share ideas with the community.
-  - name: Live Demo
-    url: https://islamicdevcoder.github.io/islamic-tv-os/?demo=1
-    about: Try the standalone edition in your browser.
+  - name: Report a Security Vulnerability
+    url: https://github.com/Islamicdevcoder/islamic-tv-os/security/advisories/new
+    about: Privately disclose a security issue instead of opening a public bug report.

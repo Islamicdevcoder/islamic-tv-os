@@ -608,7 +608,7 @@ html[data-theme="makkah-kiswah"] #stage.is-mobile-portrait .dk-card:not(.is-done
   border-radius: 12px;
 }
 #stage.is-mobile-portrait .pc-item-meta b { font-size: 13px; white-space: normal; overflow-wrap: anywhere; }
-#stage.is-mobile-portrait .pc-btn-ghost { min-height: 40px; height: auto; padding: 0 10px; font-size: 12px; }
+#stage.is-mobile-portrait .pc-btn-ghost { min-height: 44px; height: auto; padding: 0 10px; font-size: 12px; }
 #stage.is-mobile-portrait .pc-item:has(.pc-item-actions > :nth-child(2)) { flex-direction: column; align-items: stretch; }
 #stage.is-mobile-portrait .pc-item-actions:has(> :nth-child(2)) > button { flex: 1; }
 html[data-theme="andalus-sand"] #stage.is-mobile-portrait :is(.radio-card, .ch-card) .card-art-bg { opacity: .08; }
