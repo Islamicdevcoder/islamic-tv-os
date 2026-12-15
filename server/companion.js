@@ -19,7 +19,7 @@ let createSmartHome = null;
 try { createSmartHome = require('./smarthome.js'); } catch (_) {}
 let OtaCtrl = null;
 try { OtaCtrl = require('./ota.js'); } catch (_) {}
-const COMPANION_VERSION = '5.3.0';
+const COMPANION_VERSION = '5.4.0';
 let SmartHomeCtrl = null;
 
 function gzipAsync(buf, level) {
@@ -954,9 +954,9 @@ function delay(ms) {
   return new Promise(resolve => setTimeout(resolve, ms));
 }
 
-function lunaCall(uri, payload) {
+function lunaCall(uri, payload, maxBuffer = 1024 * 1024) {
   return new Promise((resolve, reject) => {
-    execFile(luna, ['-n', '1', uri, JSON.stringify(payload || {})], { timeout: 4000 }, (err, out) => {
+    execFile(luna, ['-n', '1', uri, JSON.stringify(payload || {})], { timeout: 4000, maxBuffer }, (err, out) => {
       if (err) return reject(err);
       try {
         resolve(JSON.parse(String(out || '').trim() || '{}'));
@@ -2643,6 +2643,249 @@ const SleepCtrl = (() => {
   return { set, status, finishTrack, shutdown };
 })();
 
+// Augment the shipped mobile template before computing the cache ETag and gzip.
+function studioDashboard(html) {
+  const style = `<style>
+    .dock [data-tab="satellite"] { display:none }
+    .sat-link { margin-top:14px }
+    #p-satellite .btn { white-space:normal; height:auto; min-height:46px; padding:10px 14px }
+    #p-satellite .card { display:grid; gap:14px; min-width:0 }
+    #p-satellite .card[hidden] { display:none }
+    #p-satellite .card-h { margin:0 }
+    #p-satellite .sat-pair { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px }
+    #p-satellite .sat-stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(108px,1fr)); gap:8px }
+    #p-satellite .stat b { color:var(--gold2); font-size:24px }
+    #p-satellite .stat small { font-size:12px }
+    #p-satellite select { color:var(--text); background:var(--card); width:100%; min-width:0 }
+    #sat-status { font-size:14px; color:var(--muted); overflow-wrap:anywhere }
+    #sat-backups { color:var(--gold2); background:var(--goldT); border-radius:14px; padding:8px 12px; font-size:13px }
+    #sat-result { scroll-margin-top:86px }
+    #sat-rows { max-height:44vh; overflow:auto; font-size:14px }
+    #sat-rows div { display:flex; justify-content:space-between; gap:12px; padding:10px 4px; border-bottom:1px solid var(--hair) }
+    #sat-rows bdi { overflow-wrap:anywhere }
+    #sat-rows span { flex:none; color:var(--gold2) }
+    @media (min-width: 900px) {
+      .app { --rail:clamp(176px,18vw,236px); max-width:1480px; padding:12px calc(var(--rail) + 36px) 54px 20px }
+      .app .dock { transform:none; left:auto; right:max(20px,calc(50% - 720px)); top:28px; bottom:auto;
+        width:var(--rail); height:auto; max-height:calc(100vh - 56px); overflow:auto;
+        grid-template-columns:1fr; gap:8px; padding:12px }
+      .app .dock button { display:flex; flex-direction:row; justify-content:flex-start; gap:12px;
+        font-size:15px; padding:14px; border-radius:16px }
+      .sat-link { display:none }
+      .app .top { padding-inline:18px }
+      .app main { padding:10px 16px }
+      #p-remote { max-width:480px; margin:auto }
+      #p-home.on, #p-sync.on, #p-satellite.on, #rooms, .c-pane .list:not(:empty) {
+        display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px; align-items:start }
+      #p-home > *, #p-sync > *, #p-satellite > * { min-width:0; grid-column:1/-1 }
+      #p-home > .hero, #p-home > .pray, #p-home > .tiles, #p-home > .card, #p-sync > .card,
+      #p-satellite > .sat-half { grid-column:auto; margin-top:0 !important }
+      #p-home .tiles { align-self:stretch }
+      #p-home .sec-h { margin:8px 0 0 }
+      #p-home .qrow { margin:0; padding:4px 0; gap:14px }
+      #p-home .qbtn { flex:1 1 auto }
+      #rooms .roomc { margin:0 }
+      #settings-list { columns:2; column-gap:20px; padding-top:18px }
+      #settings-list .group { break-inside:avoid; margin-bottom:20px }
+      #settings-list .group-t { margin-top:0; break-after:avoid }
+      .c-pane .list:not(:empty) { gap:0 14px }
+      .c-pane .list > * { min-width:0 }
+      #p-satellite .card { margin:0; padding:22px }
+      #p-satellite .sat-stats { grid-template-columns:repeat(5,minmax(0,1fr)); gap:12px }
+    }
+  </style>`;
+  const tab = '<button type="button" data-tab="satellite"><svg class="ic"><use href="#i-sat"/></svg>قنوات الدش</button>';
+  const panel = `<section class="panel" id="p-satellite" aria-label="قنوات الدش / Satellite">
+    <div class="sec-h"><h3>قنوات الدش / Satellite</h3><button class="btn btn-line sm" id="sat-refresh">تحديث</button></div>
+    <p id="sat-status" role="status"></p>
+    <div class="sat-stats">
+      <div class="stat"><small>كل القنوات</small><b id="sat-total">—</b></div>
+      <div class="stat"><small>إسلامية</small><b id="sat-islamic">—</b></div>
+      <div class="stat"><small>وثائقي وأخبار</small><b id="sat-docs">—</b></div>
+      <div class="stat"><small>أطفال</small><b id="sat-kids">—</b></div>
+      <div class="stat"><small>معطّلة أو مشفّرة</small><b id="sat-junk">—</b></div>
+    </div>
+    <article class="card sat-half">
+      <div class="card-h"><span class="ic-tile"><svg class="ic"><use href="#i-sat"/></svg></span>
+        <div><b>الترتيب الإسلامي العائلي</b><small>نايل سات · القرآن والسنة أولًا، والأطفال في النهاية</small></div></div>
+      <label for="sat-junk-mode">القنوات المعطلة والمشفّرة والمكررة</label>
+      <select class="field" id="sat-junk-mode"><option value="none">الاحتفاظ بها</option>
+        <option value="skip">تخطّيها دون حذف</option><option value="delete">حذف نهائي</option></select>
+      <button class="btn btn-gold" id="sat-preview">معاينة الترتيب الإسلامي العائلي</button>
+    </article>
+    <article class="card sat-half">
+      <div class="card-h"><span class="ic-tile"><svg class="ic"><use href="#i-download"/></svg></span>
+        <div><b>النسخ الاحتياطي</b><small>يحتفظ التلفاز بآخر خمس نسخ</small></div></div>
+      <span id="sat-backups">—</span>
+      <button class="btn btn-line" id="sat-backup">إنشاء نسخة احتياطية الآن</button>
+    </article>
+    <article class="card" id="sat-result" hidden>
+      <h3 id="sat-summary"></h3><div id="sat-rows" tabindex="0"></div>
+      <button class="btn btn-gold" id="sat-apply">تطبيق مع نسخة احتياطية</button>
+    </article>
+    <article class="card sat-half"><b>ملف ترتيب القنوات · JSON</b>
+      <div class="sat-pair"><button class="btn btn-line" id="sat-export">تصدير الترتيب</button>
+        <button class="btn btn-line" id="sat-import">استيراد ومعاينة</button></div>
+      <input type="file" id="sat-file" hidden accept=".json,application/json">
+    </article>
+    <article class="card sat-half"><label for="sat-peer">مزامنة الترتيب مع تلفاز مقترن</label>
+      <select class="field" id="sat-peer"></select>
+      <button class="btn btn-line" id="sat-sync">معاينة المزامنة على التلفاز الآخر</button>
+    </article>
+  </section>`;
+  // Only insert static source. All channel, device and filename data stays out of HTML.
+  return html.replace('</head>', () => style + '</head>')
+    .replace('</main>', () => panel + '</main>')
+    .replace('</nav>', () => tab + '</nav>')
+    .replace('<div id="content-body">', '<button class="sat-link btn btn-line wide" data-tab="satellite">قنوات الدش / Satellite</button><div id="content-body">')
+    .replace('const TAB_TITLES = {', "const TAB_TITLES = { satellite: 'قنوات الدش',")
+    .replace('curTab = name;', "curTab = name; if (name === 'satellite') satellite.refresh();")
+    .replace('fleet.activeId = id; saveFleet();', "fleet.activeId = id; saveFleet(); if (curTab === 'satellite') satellite.refresh();")
+    .replace('  boot();', () => '  const satellite = (' + satellitePanel.toString() +
+      ')({ $, api, tvSession, isCurrent, sameHost, hasPin, findTv, getFleet: () => fleet.tvs });\n  boot();');
+}
+
+// Runs inside the Studio IIFE, using the existing paired-session API.
+function satellitePanel({ $, api, tvSession, isCurrent, sameHost, hasPin, findTv, getFleet }) {
+  const base = '/api/tv/channels/';
+  const preset = 'islamic-family-nilesat';
+  const panel = $('p-satellite'), peer = $('sat-peer'), mode = $('sat-junk-mode');
+  const status = msg => { $('sat-status').textContent = msg; };
+  const stats = ['total', 'islamic', 'docs', 'kids', 'junk'];
+  let pending = null, generation = 0;
+  function clearPreview() {
+    pending = null;
+    $('sat-result').hidden = true;
+    $('sat-rows').textContent = '';
+  }
+  function paired(tv) {
+    if (!tv || !hasPin(tv)) return false;
+    const octets = tv.ip.split('.');
+    if (octets.length !== 4 || !octets.every(s => /^(0|[1-9]\d{0,2})$/.test(s) && Number(s) <= 255)) return false;
+    const [a, b] = octets.map(Number);
+    return a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168);
+  }
+  async function run(task) {
+    const session = tvSession(), rev = ++generation;
+    const valid = () => rev === generation && isCurrent(session);
+    const controls = panel.querySelectorAll('button, select, input');
+    controls.forEach(el => { el.disabled = true; });
+    status('جارٍ تنفيذ الطلب…');
+    try { await task(session, valid); }
+    catch (err) { if (valid()) status(err.message || 'تعذّر تنفيذ الطلب'); }
+    finally {
+      if (valid()) {
+        controls.forEach(el => { el.disabled = false; });
+        $('sat-sync').disabled = !peer.value;
+      }
+    }
+  }
+  async function readSummary(session, valid) {
+    const list = await api(base + 'backups', 'GET', undefined, session.tv);
+    if (!valid()) return;
+    const backups = list.backups;
+    $('sat-backups').textContent = backups.length
+      ? backups.length + ' / 5 · آخر نسخة ' + new Date(backups[0].createdAt).toLocaleString('ar')
+      : 'لا توجد نسخ محفوظة';
+    const { counts } = await api(base + 'audit', 'GET', undefined, session.tv);
+    if (!valid()) return;
+    for (const id of stats) $('sat-' + id).textContent = (counts[id] + (id === 'docs' ? counts.news : 0)).toLocaleString('ar');
+  }
+  function refresh() {
+    clearPreview();
+    mode.value = 'none';
+    for (const id of stats) $('sat-' + id).textContent = '—';
+    $('sat-backups').textContent = '—';
+    peer.textContent = '';
+    const active = tvSession().tv;
+    for (const tv of getFleet()) {
+      if (paired(tv) && !sameHost(tv, active)) peer.add(new Option(tv.name, tv.id));
+    }
+    if (!peer.options.length) peer.add(new Option('أضف تلفازًا مقترنًا من المزامنة', ''));
+    run(async (session, valid) => {
+      await readSummary(session, valid);
+      if (valid()) status('المعاينة لا تغيّر أي قناة على التلفاز.');
+    });
+  }
+  async function preview(session, valid, body, target = session.tv, action = 'apply-preset') {
+    clearPreview();
+    const data = await api(base + action, 'POST', { ...body, dryRun: true }, target);
+    if (!valid()) return;
+    if (!data.dryRun || !data.revision) throw new Error('تعذّرت المعاينة');
+    const fragment = document.createDocumentFragment();
+    for (const row of data.order) {
+      const line = document.createElement('div'), name = document.createElement('bdi'), change = document.createElement('span');
+      name.textContent = (row.name || 'بدون اسم') + (row.frequency ? ' · ' + row.frequency : '') + (row.reason ? ' · ' + row.reason : '');
+      change.dir = 'ltr';
+      change.textContent = row.from + ' → ' + (row.action === 'delete' ? 'حذف' : row.to + (row.action === 'skip' ? ' · تخطّي' : ''));
+      line.append(name, change);
+      fragment.appendChild(line);
+    }
+    $('sat-rows').appendChild(fragment);
+    $('sat-summary').textContent = 'معاينة · ' + target.name + ' · ' + data.changes.length + ' تغيير · حذف ' +
+      data.deleteCount + ' · تخطّي ' + data.skipCount + (data.excluded.length ? ' · خارج الترتيب ' + data.excluded.length : '');
+    $('sat-apply').hidden = !data.changes.length;
+    $('sat-result').hidden = false;
+    $('sat-result').scrollIntoView({ block: 'nearest' });
+    pending = { session, target: { ...target }, action, body: { ...body, revision: data.revision }, deletes: data.deleteCount };
+    status('راجع الأرقام قبل التأكيد. لم يتغيّر شيء بعد.');
+  }
+  $('sat-refresh').onclick = refresh;
+  mode.onchange = peer.onchange = clearPreview;
+  $('sat-preview').onclick = () => run((session, valid) =>
+    preview(session, valid, { preset, removeJunk: mode.value }));
+  $('sat-backup').onclick = () => run(async (session, valid) => {
+    await api(base + 'backup', 'POST', {}, session.tv);
+    await readSummary(session, valid);
+    if (valid()) status('تم حفظ النسخة الاحتياطية.');
+  });
+  $('sat-apply').onclick = () => {
+    const p = pending;
+    if (!p || !isCurrent(p.session) || !sameHost(p.target, findTv(p.target.id))) return refresh();
+    if (p.deletes && !confirm('حذف ' + p.deletes + ' قناة نهائيًا من ' + p.target.name + '؟')) return;
+    clearPreview();
+    run(async (session, valid) => {
+      const result = await api(base + p.action, 'POST', { ...p.body, dryRun: false }, p.target);
+      if (!valid()) return;
+      if (sameHost(session.tv, p.target)) await readSummary(session, valid);
+      if (valid()) status('تم التطبيق على ' + p.target.name + ' · النسخة ' + result.backupId);
+    });
+  };
+  const exportMap = session => api(base + 'sync-peer', 'POST', {}, session.tv);
+  $('sat-export').onclick = () => run(async (session, valid) => {
+    const map = await exportMap(session);
+    if (!valid()) return;
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([JSON.stringify(map, null, 2)], { type: 'application/json' }));
+    link.download = 'satellite-order.json';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+    status('تم تصدير الترتيب الحالي.');
+  });
+  $('sat-import').onclick = () => $('sat-file').click();
+  $('sat-file').onchange = event => {
+    const file = event.target.files[0];
+    event.target.value = '';
+    if (!file) return;
+    clearPreview();
+    run(async (session, valid) => {
+      if (file.size > 2 * 1024 * 1024) throw new Error('الملف كبير جدًا');
+      const map = JSON.parse(await file.text());
+      if (!valid()) return;
+      if (!map || map.preset !== preset || !Array.isArray(map.customOrder)) throw new Error('ملف ترتيب غير صالح');
+      await preview(session, valid, { preset, customOrder: map.customOrder, removeJunk: 'none' });
+    });
+  };
+  $('sat-sync').onclick = () => run(async (session, valid) => {
+    const tv = findTv(peer.value);
+    if (!paired(tv) || sameHost(tv, session.tv)) throw new Error('اختر تلفازًا مقترنًا آخر');
+    const target = { ...tv };
+    const { customOrder } = await exportMap(session);
+    if (valid() && sameHost(target, findTv(target.id))) await preview(session, valid, { customOrder }, target, 'sync-peer');
+  });
+  return { refresh };
+}
+
 // User Customization Store & Phone/PC Web Studio (/customize).
 const CustomCtrl = (() => {
   const customPath = path.join(storageDir, 'user-custom.json');
@@ -3207,7 +3450,7 @@ const CustomCtrl = (() => {
         if (studioCache && !force && studioCache.ino === st.ino && studioCache.mtimeMs === st.mtimeMs && studioCache.size === st.size) {
           return studioCache;
         }
-        const raw = await fsp.readFile(studioHtmlPath);
+        const raw = Buffer.from(studioDashboard(await fsp.readFile(studioHtmlPath, 'utf8')));
         const gz = await gzipAsync(raw, 6);
         const etag = sha1Etag(raw);
         studioCache = { raw, gz, etag, ino: st.ino, mtimeMs: st.mtimeMs, size: st.size };
@@ -3299,6 +3542,347 @@ const CustomCtrl = (() => {
     isPrivateUrl,
     shutdown
   };
+})();
+
+// The SSE stream is public. Only announce a revision, never a viewing history.
+const HewenyProgress = (() => {
+  const file = 'heweny-progress.json';
+  const validId = id => typeof id === 'string' && /^[A-Za-z0-9_-]{6,20}$/.test(id);
+  const validTime = ts => Number.isSafeInteger(ts) && ts > 0 && ts <= Date.now() + 300000;
+  let pending = Promise.resolve();
+
+  function read() {
+    return Object.assign({ ok: true, watched: {}, last: null, updatedAt: 0 }, readStored(file, {}));
+  }
+
+  async function merge(body) {
+    const state = read();
+    const watched = Object.assign(Object.create(null), state.watched);
+    let changed = false, lastChanged = false;
+    if (body.watched !== undefined) {
+      for (const [id, ts] of Object.entries(objectBody(body.watched))) {
+        if (!validId(id) || !validTime(ts)) fail(400, 'Invalid video ID or timestamp');
+        if (!watched[id] || ts < watched[id]) {
+          watched[id] = ts;
+          changed = true;
+        }
+      }
+    }
+    if (body.last != null) {
+      const { listId, videoId, title, ts } = objectBody(body.last);
+      if (!validId(videoId) || !validTime(ts) || typeof listId !== 'string' ||
+          !listId.trim() || listId.length > 128 || typeof title !== 'string' || title.length > 512) {
+        fail(400, 'Invalid last video');
+      }
+      if (!state.last || ts > state.last.ts) {
+        state.last = { listId, videoId, title, ts };
+        lastChanged = changed = true;
+      }
+    }
+    if (!changed) return state;
+    const entries = Object.entries(watched);
+    if (entries.length > 5000) entries.sort((a, b) => b[1] - a[1]);
+    const next = Object.fromEntries(entries.slice(0, 5000));
+    // A full history can receive the same out-of-window IDs on every sync.
+    if (!lastChanged && entries.length > 5000 && JSON.stringify(next) === JSON.stringify(state.watched)) return state;
+    state.watched = next;
+    state.updatedAt = Math.max(Date.now(), state.updatedAt + 1);
+    await persist(file, JSON.stringify(state));
+    TvMedia.emitEvent({ type: 'heweny-progress', updatedAt: state.updatedAt });
+    return state;
+  }
+
+  return { read, update(body) {
+    // Serialize the entire read/merge/write, including concurrent phone and TV requests.
+    const job = pending.then(() => merge(body));
+    pending = job.catch(() => {});
+    return job;
+  } };
+})();
+
+const Satellite = (() => {
+  const preset = 'islamic-family-nilesat';
+  const backupRoot = path.join(storageDir, 'channel-backups');
+  const categories = ['islamic', 'docs', 'news', 'educational', 'general', 'junk', 'kids'];
+  const key = name => name.toLowerCase().replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه')
+    .replace(/\b(?:full hd|uhd|hd|sd|4k)\b/g, '').replace(/[^\p{L}\p{N}]/gu, '');
+  const priority = [
+    ['Misr Quran Kareem', 'مصر قرآن كريم', 'مصر للقرآن الكريم'],
+    ['SAUDI Quran', 'Saudi Quran Kareem', 'السعودية قرآن كريم', 'القرآن الكريم السعودية'],
+    ['SAUDI Sunnah', 'Saudi Sunna', 'السعودية السنة النبوية', 'السنة النبوية'],
+    ['Al-Majd3', 'Al Magd 3', 'المجد للقرآن الكريم'], ['Sharjah Quran', 'الشارقة للقرآن الكريم'],
+    ['Al Nas', 'Al Nass', 'الناس'], ['Al Rahma', 'الرحمة'], ['Al Nada', 'الندى'],
+    ['Bin Othaimeen', 'Ibn Othaimeen', 'ابن عثيمين'], ['Zad TV', 'زاد'],
+    ['Al Resala', 'Al Risala', 'الرسالة'], ['Al Basira', 'البصيرة'], ['Iqraa', 'اقرأ'],
+    ['Sunnah TV', 'السنة'], ['Makkah TV', 'مكة'], ['Huda TV', 'هدى']
+  ];
+  const rank = new Map();
+  priority.forEach((names, index) => names.forEach(name => rank.set(key(name), index)));
+  const kids = new Set(['Baraem', 'براعم', 'Majid Kids', 'ماجد', 'طيور الجنة', 'Toyor Al Janah',
+    'كراميش', 'Karameesh', 'Space Toon', 'سبيستون', 'Jeem TV', 'جيم', '5 KIDS'].map(key));
+  const flag = value => value === true || value === 1 || value === '1' || value === 'true';
+  const text = value => value == null ? '' : String(value).trim();
+  const pick = (...values) => text(values.find(v => v != null && v !== ''));
+  function normalize(ch) {
+    const name = pick(ch.channelName, ch.name);
+    const frequency = pick(ch.frequency, ch.freq, ch.transponderFrequency, ch.satelliteFrequency);
+    const n = Number(frequency);
+    return {
+      id: pick(ch.channelId, ch.id), name,
+      number: Number(pick(ch.channelNumber, ch.majorNumber, ch.number)),
+      frequency: n >= 1e9 ? String(Math.round(n / 1e6)) : n >= 1e6 ? String(Math.round(n / 1000)) : frequency,
+      sid: pick(ch.serviceId, ch.serviceID, ch.sid),
+      skipped: [ch.skipped, ch.skip, ch.isSkipped].some(flag),
+      scrambled: [ch.scrambled, ch.isScrambled, ch.encrypted, ch.isEncrypted, ch.isScramble].some(flag),
+      hd: flag(ch.isHD) || flag(ch.hd) || /\b(?:hd|uhd|4k)\b/i.test(name + ' ' + text(ch.resolution)),
+      sd: flag(ch.isSD) || ch.isHD === false || /\bsd\b/i.test(name + ' ' + text(ch.resolution))
+    };
+  }
+
+  function junkReason(ch) {
+    if (ch.scrambled) return 'scrambled';
+    if (!ch.name) return 'blank';
+    if (/\b(?:test\d*|ota|spare\d*|eutelsat|shopping)\b|تجريبية|تسوق/i.test(ch.name)) return 'test/shop';
+    return '';
+  }
+
+  function classify(ch, hdNames) {
+    const k = key(ch.name);
+    // Leave lookalikes in their existing slots. They do not participate in the preset.
+    if (/^(alfath|الفـ?تح|almagdtv|qurantv|aleman|hodhod|taha|sat7|koogi|هدهد|طه|كوجي)/.test(k)) {
+      ch.excluded = true;
+      return 'general';
+    }
+    ch.reason = junkReason(ch);
+    if (!ch.reason && ch.sd && !ch.hd && hdNames.has(k)) ch.reason = 'SD duplicate';
+    if (ch.reason) return 'junk';
+    if (rank.has(k)) return 'islamic';
+    if (kids.has(k)) return 'kids';
+    if (/document|nat(?:ional)?\s*geo|discovery|وثائق|ناشيونال/i.test(ch.name)) return 'docs';
+    if (/\b(?:news|al ?jazeera|al ?arabiya|bbc|cnn|al ?hadath)\b|اخبار|أخبار|الجزيرة|العربية|الحدث/i.test(ch.name)) return 'news';
+    if (/educat|madras|school|learn|تعليم|مدرستنا|المعرفة/i.test(ch.name)) return 'educational';
+    return 'general';
+  }
+
+  async function snapshot() {
+    for (const uri of ['luna://com.webos.service.tv.channel/getChannelList',
+      'luna://com.webos.service.apiadapter/tv/getChannelList']) {
+      const reply = await lunaCall(uri, {}, 16 * 1024 * 1024).catch(() => null);
+      const raw = reply && (reply.channelList || reply.channels);
+      if (!Array.isArray(raw) || reply.returnValue === false) continue;
+      if (reply.hasMore || Number(reply.totalCount) > raw.length) continue;
+      const channels = raw.filter(ch => ch && !flag(ch.radio) && !flag(ch.isRadio) &&
+        ch.isSatellite !== false && !/radio|cable|terrestrial|antenna|dvb[-_ ]?[ct]|analog|iptv|atsc|isdb[-_ ]?t/i.test(
+          [ch.channelType, ch.channelTypeName, ch.signalType, ch.sourceType, ch.source, ch.inputSource].join(' ')))
+        .map(normalize).sort((a, b) => a.number - b.number);
+      const hdNames = new Set(channels.filter(ch => ch.hd && !junkReason(ch)).map(ch => key(ch.name)));
+      const lists = Object.fromEntries(categories.map(k => [k, []]));
+      for (const ch of channels) {
+        ch.category = classify(ch, hdNames);
+        lists[ch.category].push(ch);
+      }
+      const counts = { total: channels.length };
+      for (const k of categories) counts[k] = lists[k].length;
+      const revision = crypto.createHash('sha256').update(JSON.stringify(channels)).digest('hex');
+      return { raw, channels, audit: { ok: true, revision, counts, lists } };
+    }
+    fail(503, 'Complete webOS channel list unavailable');
+  }
+
+  const sources = ['/mnt/lg/cmn_data/iepg/db/channel.sql', '/mnt/lg/cmn_data/iepg/db/channel.sql-wal',
+    '/mnt/lg/cmn_data/simplified_chlist.json'];
+  async function backups() {
+    const items = [];
+    const dirs = await fsp.readdir(backupRoot, { withFileTypes: true }).catch(err => {
+      if (err.code === 'ENOENT') return [];
+      throw err;
+    });
+    for (const dir of dirs) {
+      if (!dir.isDirectory() || !/^\d{13}-[a-f0-9]{8}$/.test(dir.name)) continue;
+      const meta = JSON.parse(await fsp.readFile(path.join(backupRoot, dir.name, 'meta.json'), 'utf8'));
+      items.push({ backupId: dir.name, createdAt: meta.createdAt, count: meta.count });
+    }
+    return items.sort((a, b) => b.createdAt - a.createdAt);
+  }
+  async function removeBackup(dir) {
+    for (const name of ['meta.json', 'channels.json', ...sources.map(p => path.basename(p))]) {
+      await fsp.unlink(path.join(dir, name)).catch(err => { if (err.code !== 'ENOENT') throw err; });
+    }
+    await fsp.rmdir(dir);
+  }
+  async function backup(snap) {
+    if (!snap.channels.length) fail(409, 'No satellite channels to back up');
+    const createdAt = Date.now();
+    const backupId = createdAt + '-' + crypto.randomBytes(4).toString('hex');
+    const meta = { ok: true, backupId, createdAt, count: snap.channels.length };
+    const staging = path.join(backupRoot, '.' + backupId);
+    await fsp.mkdir(backupRoot, { recursive: true, mode: 0o700 });
+    await fsp.mkdir(staging, { mode: 0o700 });
+    try {
+      for (const src of sources) {
+        try { await fsp.copyFile(src, path.join(staging, path.basename(src)), fs.constants.COPYFILE_EXCL); }
+        catch (err) { if (err.code !== 'ENOENT') throw err; }
+      }
+      await fsp.writeFile(path.join(staging, 'channels.json'), JSON.stringify(snap.raw), { mode: 0o600 });
+      await fsp.writeFile(path.join(staging, 'meta.json'), JSON.stringify(meta), { mode: 0o600 });
+      await fsp.rename(staging, path.join(backupRoot, backupId));
+    } catch (err) {
+      await removeBackup(staging).catch(() => {});
+      fail(503, 'Channel backup failed. No changes made.');
+    }
+    for (const old of (await backups()).slice(5)) await removeBackup(path.join(backupRoot, old.backupId));
+    return meta;
+  }
+
+  // A peer has its own LG channel IDs. Match only unique tuner identities.
+  function identity({ name, frequency, sid }) {
+    return JSON.stringify([text(name).toLowerCase(), text(frequency), text(sid)]);
+  }
+  function orderByMap(channels, custom) {
+    if (!Array.isArray(custom) || !custom.length || custom.length > 10000) fail(400, 'Invalid custom order');
+    const byName = new Map(), byIdentity = new Map();
+    for (const ch of channels) {
+      for (const [map, id] of [[byIdentity, identity(ch)], [byName, ch.name.toLowerCase()]]) {
+        map.set(id, map.has(id) ? null : ch);
+      }
+    }
+    const selected = new Set();
+    for (const item of custom) {
+      const entry = typeof item === 'string' ? { name: item } : objectBody(item);
+      if (typeof entry.name !== 'string' || entry.name.length > 256 ||
+          [entry.frequency, entry.sid].some(v => v != null && typeof v !== 'string' && !Number.isSafeInteger(v))) {
+        fail(400, 'Invalid channel identity');
+      }
+      const ch = text(entry.frequency) || text(entry.sid)
+        ? byIdentity.get(identity(entry)) : byName.get(entry.name.trim().toLowerCase());
+      if (ch) selected.add(ch);
+    }
+    if (!selected.size) fail(409, 'No unique matching channels');
+    return [...selected, ...channels.filter(ch => !selected.has(ch))];
+  }
+
+  function plan(snap, body) {
+    const { channels, audit } = snap;
+    const { removeJunk = 'none', dryRun = true, customOrder } = body;
+    if (body.preset !== preset || !['none', 'skip', 'delete'].includes(removeJunk) || typeof dryRun !== 'boolean') {
+      fail(400, 'Invalid satellite preset options');
+    }
+    if (body.revision !== undefined && body.revision !== audit.revision) fail(409, 'Channels changed. Preview again.');
+    const { islamic, docs, news, educational, general, kids, junk } = audit.lists;
+    const islamicRank = ch => rank.get(key(ch.name));
+    const kidsRank = ch => Number(key(ch.name) === '5kids');
+    const slots = customOrder === undefined ? channels.filter(ch => !ch.excluded) : channels;
+    const sorted = customOrder === undefined ? [
+      ...islamic.slice().sort((a, b) => islamicRank(a) - islamicRank(b)),
+      ...docs, ...news, ...educational, ...general.filter(ch => !ch.excluded),
+      ...(removeJunk === 'none' ? junk : []),
+      ...kids.slice().sort((a, b) => kidsRank(a) - kidsRank(b))
+    ] : orderByMap(channels, customOrder);
+    const ordered = removeJunk === 'none' ? sorted : [...sorted.filter(ch => ch.category !== 'junk'), ...junk];
+    const rows = ordered.map((ch, i) => {
+      const action = ch.category === 'junk' ? removeJunk : 'none';
+      return { id: ch.id, name: ch.name, frequency: ch.frequency, sid: ch.sid, category: ch.category,
+        from: ch.number, to: action === 'delete' ? null : slots[i].number,
+        action: action === 'skip' && ch.skipped ? 'none' : action, reason: ch.reason };
+    });
+    const changes = rows.filter(row => row.from !== row.to || row.action !== 'none');
+    return { ok: true, preset, revision: audit.revision, dryRun, removeJunk, counts: audit.counts,
+      excluded: customOrder === undefined ? general.filter(ch => ch.excluded) : [],
+      order: rows, changes, deleteCount: rows.filter(r => r.action === 'delete').length,
+      skipCount: rows.filter(r => r.action === 'skip').length };
+  }
+
+  async function mutate(method, args) {
+    const response = await lunaCall('luna://com.webos.service.iepg/' + method, args);
+    if (response.returnValue === true) return;
+    if (method === 'changeChannelNumber' && /unknown method|method not found|no such method/i.test(response.errorText || '')) {
+      return mutate('moveChannel', { channelId: args.channelId, channelNumber: args.channelNumber });
+    }
+    fail(502, 'LG rejected ' + method);
+  }
+
+  async function verify(plan, afterDelete) {
+    const fresh = await snapshot();
+    const index = new Map(fresh.channels.map(ch => [ch.id, ch]));
+    if (index.size !== plan.counts.total - (afterDelete ? plan.deleteCount : 0)) fail(409, 'Channel count changed');
+    for (const prev of plan.excluded) {
+      const ch = index.get(prev.id);
+      if (!ch || ch.number !== prev.number || identity(ch) !== identity(prev)) fail(409, 'Excluded channel changed');
+    }
+    for (const row of plan.order) {
+      const ch = index.get(row.id);
+      if (afterDelete && row.action === 'delete' && !ch) continue;
+      if (!ch || identity(ch) !== identity(row) || (row.to !== null && ch.number !== row.to) ||
+          (row.action === 'skip' && !ch.skipped) || (row.action === 'delete' && ch.category !== 'junk')) {
+        fail(409, 'Channel verification failed');
+      }
+    }
+  }
+  async function apply(snap, body) {
+    const preview = plan(snap, body);
+    if (preview.dryRun || !preview.changes.length) return preview;
+    const rows = preview.order;
+    const all = snap.channels;
+    if (all.some(ch => !ch.id || !Number.isSafeInteger(ch.number) || ch.number <= 0) ||
+        new Set(all.map(ch => ch.id)).size !== all.length || new Set(all.map(ch => ch.number)).size !== all.length) {
+      fail(409, 'Missing or ambiguous channel IDs or numbers');
+    }
+    const saved = await backup(snap);
+    if ((await snapshot()).audit.revision !== preview.revision) fail(409, 'Channels changed. Preview again.');
+    // LG exposes individual operations, not a cross-method transaction. Verify the
+    // reversible phase before any delete. Never retry an ambiguous write.
+    let completed = 0;
+    try {
+      for (const row of preview.changes) {
+        if (row.to !== null && row.to !== row.from) {
+          await mutate('changeChannelNumber', { channelId: row.id, channelNumber: row.to });
+          completed++;
+        }
+        if (row.action === 'skip') {
+          await mutate('setChannelSkip', { channelId: row.id, skip: true });
+          completed++;
+        }
+      }
+      await verify(preview, false);
+      if (preview.deleteCount) {
+        for (const row of rows) if (row.action === 'delete') {
+          await mutate('deleteChannel', { channelId: row.id });
+          completed++;
+        }
+        await verify(preview, true);
+      }
+      return Object.assign(preview, { backupId: saved.backupId, completed });
+    } catch (_) {
+      fail(502, 'Stopped after ' + completed + ' acknowledged operations. Check TV before retrying. Backup: ' + saved.backupId);
+    } finally {
+      CustomCtrl.fetchLiveTvChannels(true).catch(() => {});
+    }
+  }
+
+  let busy = false;
+  async function handle(req, action) {
+    if (req.method === 'GET' && action === 'backups') return { ok: true, backups: await backups() };
+    if (busy) fail(409, 'Channel operation in progress');
+    if (req.method === 'GET' && action === 'audit') return (await snapshot()).audit;
+    if (req.method !== 'POST' || !['backup', 'apply-preset', 'sync-peer'].includes(action)) fail(404, 'Unknown channel operation');
+    const body = objectBody(await readBody(req, 2 * 1024 * 1024));
+    if (busy) fail(409, 'Channel operation in progress');
+    busy = true;
+    try {
+      const snap = await snapshot();
+      if (action === 'backup') return await backup(snap);
+      if (action === 'sync-peer') {
+        // Studio relays the map to the paired destination using its own PIN.
+        // This avoids giving the source TV another TV's credentials or a proxy API.
+        if (body.customOrder === undefined) {
+          return { ok: true, preset, customOrder: snap.channels.map(({ name, frequency, sid }) => ({ name, frequency, sid })) };
+        }
+        return await apply(snap, Object.assign({}, body, { preset, removeJunk: 'none' }));
+      }
+      return await apply(snap, body);
+    } finally { busy = false; }
+  }
+  return { handle };
 })();
 
 // Full Offline 604-Page Mushaf Downloader (low-priority, disk-safe, persistent in /var/lib/islamic-tv/cache).
@@ -4740,7 +5324,14 @@ const server = http.createServer(async (req,res) => {
       }
     }
     if (req.method === 'GET' && route === '/api/audio/events') return TvMedia.handleEvents(req, res, target.searchParams.get('role') || target.searchParams.get('client'));
-    if (route === '/api/remote/report' && req.method === 'POST') {
+    if (route === '/api/heweny/progress' || route.startsWith('/api/tv/channels/')) {
+      CustomCtrl.requirePin(req);
+      res.setHeader('Cache-Control', 'no-store');
+      if (route !== '/api/heweny/progress') result = await Satellite.handle(req, route.slice('/api/tv/channels/'.length));
+      else if (req.method === 'GET') result = HewenyProgress.read();
+      else if (req.method === 'POST') result = await HewenyProgress.update(objectBody(await readBody(req, 262144)));
+      else fail(405, 'Method not allowed');
+    } else if (route === '/api/remote/report' && req.method === 'POST') {
       if (!CustomCtrl.isLoopbackReq(req)) fail(403, 'Loopback only');
       result = await RemoteCtrl.report(objectBody(await readBody(req, 262144)));
     } else if (route === '/api/remote/pair-prompt' && req.method === 'POST') {

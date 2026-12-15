@@ -60,6 +60,7 @@ jobs:
             "css/mobile-modals.css",
             "css/mobile-pwa.css",
             "css/v53-features.css",
+            "css/heweny-library.css",
             "js/adhan.js",
             "js/prayer.js",
             "js/card-layout.js",
@@ -70,7 +71,9 @@ jobs:
             "js/ota-check.js",
             "js/local-quran.js",
             "js/ramadan-mode.js",
+            "js/heweny-library.js",
             "assets/library/bukhari.json",
+            "assets/library/heweny-library.json",
             "assets/img/cards/art-library.webp",
             "assets/fonts/Amiri-700-arabic.woff2",
           ]

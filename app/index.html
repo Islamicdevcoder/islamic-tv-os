@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ar" dir="rtl" data-app-version="5.3.0">
+<html lang="ar" dir="rtl" data-app-version="5.4.0">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -25,6 +25,7 @@
   <link rel="stylesheet" href="css/mobile-modals.css">
   <link rel="stylesheet" href="css/mobile-pwa.css">
   <link rel="stylesheet" href="css/v53-features.css">
+  <link rel="stylesheet" href="css/heweny-library.css">
   <script defer src="js/adhan.js"></script>
   <script defer src="js/prayer.js"></script>
   <script defer src="js/i18n.js"></script>
@@ -39,6 +40,7 @@
   <script defer src="js/app.js"></script>
   <script defer src="js/local-quran.js"></script>
   <script defer src="js/ramadan-mode.js"></script>
+  <script defer src="js/heweny-library.js"></script>
   <script defer src="js/desktop-modes.js"></script>
   <script defer src="js/mobile-ux.js"></script>
   <script defer src="js/pwa-install.js"></script>
@@ -321,12 +323,21 @@
         <span class="rh-emblem"><i data-icon="youtube"></i></span>
         <div><h1 data-i18n="roomYoutube">المشايخ ويوتيوب</h1><p data-i18n="roomYoutubeSub">أحدث دروس علماء أهل السنة · تُفتح مباشرة في يوتيوب بدون إعلانات</p></div>
       </div>
+      <button class="hlib-head-btn" id="hlib-head-btn" type="button" data-focusable data-zone="ythead" data-action="hlibOpen"><i data-icon="book"></i><span data-i18n="heweny.headBtn">مكتبة الشيخ الحويني</span></button>
       <div class="rh-status"><span class="rh-next" data-bind="next"></span><span class="rh-time" data-bind="time"></span></div>
     </header>
     <div class="chip-row" id="yt-filters" data-scroll></div>
+    <div class="hlib-entry" id="hlib-entry" hidden>
+      <button class="hlib-entry-btn" id="hlib-entry-btn" type="button" data-focusable data-zone="hlibentry" data-action="hlibOpen">
+        <span class="hlib-entry-ic"><i data-icon="book"></i></span>
+        <span class="hlib-entry-text"><b data-i18n="heweny.open">مكتبة الشيخ الكاملة</b><small data-i18n="heweny.openSub">كل السلاسل والدروس مرتبة حسب الموضوع، مع متابعة ما شاهدته</small></span>
+        <span class="hlib-entry-go"><i data-icon="chev-l"></i></span>
+      </button>
+    </div>
     <div class="room-scroll" id="yt-scroll" data-scroll>
       <div class="yt-grid" id="yt-grid"></div>
     </div>
+    <div class="hlib" id="hlib" hidden aria-live="polite"></div>
   </section>
 
   <!-- ═══════════════════════════════ 4. QURAN AUDIO & ADHKAR ═══════════════════════════════ -->

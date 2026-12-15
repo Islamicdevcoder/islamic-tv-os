@@ -20,7 +20,7 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parent.parent
 STANDALONE_DIR = ROOT / "dist" / "standalone"
 ICON_SRC = ROOT / "server" / "mobile-assets" / "app-icon-512.png"
-VERSION = "5.3.0"
+VERSION = "5.4.0"
 
 SKIP_FILES = {"get.html", "appinfo.json", "manifest.webmanifest", "sw.js", ".nojekyll", "README-STANDALONE.md"}
 
@@ -100,6 +100,12 @@ def build_target(target_name: str, out_dir: Path, zip_path: Path, firefox: bool 
     lib_manifest = out_dir / "assets" / "library" / "manifest.json"
     if lib_manifest.exists():
         lib_manifest.replace(out_dir / "assets" / "library" / "catalog.json")
+
+    if any(out_dir.rglob("manifest.json")):
+        raise ValueError("Nested extension manifest detected")
+    library = Path("assets/library/heweny-library.json")
+    if (STANDALONE_DIR / library).is_file() and (out_dir / library).read_bytes() != (STANDALONE_DIR / library).read_bytes():
+        raise ValueError("Incomplete Heweny library")
 
     write_locales(out_dir)
     generate_icons(out_dir / "icons")

@@ -371,3 +371,46 @@ html[data-theme="andalus-sand"] .pc-btn-danger {
   color: #A12B2B;
   border-color: rgba(161, 43, 43, 0.35);
 }
+
+/* ── v5.4 TV Remote & Studio picker (desktop app + browser extension) ── */
+.tvp-card { width: 880px; max-width: calc(100% - 64px); }
+.tvp-scan { display: flex; align-items: center; flex-wrap: wrap; margin-bottom: 18px; }
+html[dir="rtl"] .tvp-scan .set-btn { margin-left: 18px; }
+html[dir="ltr"] .tvp-scan .set-btn { margin-right: 18px; }
+.tvp-status { font-size: 18px; color: var(--alabaster-70, rgba(244, 241, 232, .72)); }
+.tvp-list { display: grid; grid-row-gap: 12px; margin-bottom: 20px; }
+.tvp-tv {
+  display: grid;
+  grid-row-gap: 2px;
+  width: 100%;
+  padding: 14px 22px;
+  border-radius: var(--r-l, 18px);
+  background: var(--glass-soft, rgba(12, 23, 40, .66));
+  border: 1px solid var(--gold-line, rgba(212, 175, 55, .28));
+  text-align: start;
+}
+.tvp-tv b { font-size: 22px; font-weight: 700; color: var(--alabaster, #F4F1E8); }
+.tvp-tv small { font-size: 17px; color: var(--alabaster-70, rgba(244, 241, 232, .72)); text-align: start; }
+.tvp-tv.is-focused { border-color: var(--gold-hi, #E5C56B); box-shadow: var(--halo); }
+.tvp-manual {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-column-gap: 14px;
+  grid-row-gap: 10px;
+  align-items: center;
+}
+.tvp-label { grid-column: 1 / -1; font-size: 19px; font-weight: 600; color: var(--gold-hi, #E5C56B); }
+.tvp-input { height: 56px; font-size: 21px; }
+.tvp-input.is-focused { border-color: var(--gold-hi, #E5C56B); box-shadow: var(--halo); }
+.tvp-err { display: block; min-height: 26px; margin-top: 8px; font-size: 17px; font-weight: 600; color: #F2A7A0; }
+html[data-theme="andalus-sand"] .tvp-err { color: #9A2A22; }
+html[data-theme="andalus-sand"] .tvp-input { background: rgba(255, 252, 245, .92); }
+
+#stage.is-mobile-portrait .tvp-card { width: auto; max-width: none; }
+#stage.is-mobile-portrait .tvp-tv { padding: 10px 14px; }
+#stage.is-mobile-portrait .tvp-tv b { font-size: 15px; }
+#stage.is-mobile-portrait .tvp-tv small,
+#stage.is-mobile-portrait .tvp-status,
+#stage.is-mobile-portrait .tvp-err { font-size: 12.5px; }
+#stage.is-mobile-portrait .tvp-label { font-size: 13.5px; }
+#stage.is-mobile-portrait .tvp-input { height: 46px; font-size: 16px; }

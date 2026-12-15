@@ -7,9 +7,9 @@
 اقرأ القرآن وتابع مواقيت الصلاة واستمع إلى التلاوة من تلفازك. وعلى تلفاز LG متوافق يعمل بنظام webOS، يمكنك جعل الواجهة الإسلامية شاشتك الرئيسية والتحكم فيها من هاتف أندرويد عبر خدمة محلية تعمل على التلفاز نفسه.
 
 [![تجربة مباشرة ▶](https://img.shields.io/badge/%D8%AA%D8%AC%D8%B1%D8%A8%D8%A9%20%D9%85%D8%A8%D8%A7%D8%B4%D8%B1%D8%A9-%E2%96%B6-13795B?style=for-the-badge)](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=ar)
-[![الإصدار v5.3.0](https://img.shields.io/badge/%D8%A7%D9%84%D8%A5%D8%B5%D8%AF%D8%A7%D8%B1-v5.3.0-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
-[![ريموت أندرويد v1.4.6](https://img.shields.io/badge/%D8%B1%D9%8A%D9%85%D9%88%D8%AA%20%D8%A3%D9%86%D8%AF%D8%B1%D9%88%D9%8A%D8%AF-v1.4.6-297342?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk)
-[![Android TV APK v5.3.0](https://img.shields.io/badge/Android%20TV%20APK-v5.3.0-08665B?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk)
+[![الإصدار v5.4.0](https://img.shields.io/badge/%D8%A7%D9%84%D8%A5%D8%B5%D8%AF%D8%A7%D8%B1-v5.4.0-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
+[![ريموت أندرويد v1.4.7](https://img.shields.io/badge/%D8%B1%D9%8A%D9%85%D9%88%D8%AA%20%D8%A3%D9%86%D8%AF%D8%B1%D9%88%D9%8A%D8%AF-v1.4.7-297342?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk)
+[![Android TV APK v5.4.0](https://img.shields.io/badge/Android%20TV%20APK-v5.4.0-08665B?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk)
 ![اللغات 15](https://img.shields.io/badge/%D8%A7%D9%84%D9%84%D8%BA%D8%A7%D8%AA-15-465880?style=for-the-badge)
 ![تحكم محلي 100%](https://img.shields.io/badge/%D8%AA%D8%AD%D9%83%D9%85%20%D9%85%D8%AD%D9%84%D9%8A-100%25-08665B?style=for-the-badge)
 [![الترخيص MIT](https://img.shields.io/badge/%D8%A7%D9%84%D8%AA%D8%B1%D8%AE%D9%8A%D8%B5-MIT-775511?style=for-the-badge)](LICENSE)

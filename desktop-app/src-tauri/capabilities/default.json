@@ -1,7 +1,8 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Desktop controls for the main local window",
+  "description": "Main local window only. App commands discover_tvs, discover_lan_tvs and open_tv_studio are enabled by Tauri by default and check the caller label in Rust.",
+  "local": true,
   "windows": ["main"],
   "permissions": [
     "core:event:allow-listen",

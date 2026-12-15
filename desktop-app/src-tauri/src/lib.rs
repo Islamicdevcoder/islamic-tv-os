@@ -2,7 +2,7 @@ use std::io::{Read, Write};
 use std::net::{IpAddr, Ipv4Addr, SocketAddr, TcpStream, UdpSocket};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde::Serialize;
 use tauri::{
@@ -19,6 +19,7 @@ use tauri_plugin_notification::NotificationExt;
 const TRAY_ID: &str = "main-tray";
 const TRAY_HIDDEN: &str = "desktop:tray-hidden";
 static QUITTING: AtomicBool = AtomicBool::new(false);
+static DISCOVERY: Mutex<()> = Mutex::new(());
 
 struct TrayState {
     next_prayer: MenuItem<Wry>,
@@ -85,39 +86,50 @@ struct DiscoveredTv {
     ip: String,
     name: String,
     version: String,
+    model: String,
 }
 
 fn detect_local_ipv4() -> Option<Ipv4Addr> {
-    let sock = UdpSocket::bind("0.0.0.0:0").ok()?;
-    if sock.connect("8.8.8.8:80").is_err() && sock.connect("192.168.1.1:80").is_err() {
-        return None;
+    // UDP connect selects a route locally. No packets are sent.
+    for target in [
+        Ipv4Addr::new(10, 0, 0, 1),
+        Ipv4Addr::new(172, 16, 0, 1),
+        Ipv4Addr::new(192, 168, 0, 1),
+    ] {
+        let sock = UdpSocket::bind((Ipv4Addr::UNSPECIFIED, 0)).ok()?;
+        if sock.connect((target, 8085)).is_ok() {
+            if let IpAddr::V4(local) = sock.local_addr().ok()?.ip() {
+                if local.is_private() {
+                    return Some(local);
+                }
+            }
+        }
     }
-    match sock.local_addr().ok()?.ip() {
-        IpAddr::V4(v4) if !v4.is_loopback() => Some(v4),
-        _ => None,
-    }
+    None
 }
 
 fn probe_tv(ip: Ipv4Addr) -> Option<DiscoveredTv> {
     let addr = SocketAddr::new(IpAddr::V4(ip), 8085);
-    let mut stream = TcpStream::connect_timeout(&addr, Duration::from_millis(220)).ok()?;
-    let _ = stream.set_read_timeout(Some(Duration::from_millis(450)));
-    let _ = stream.set_write_timeout(Some(Duration::from_millis(300)));
-    let req = format!(
-        "GET /api/health HTTP/1.1\r\nHost: {ip}:8085\r\nConnection: close\r\n\r\n"
-    );
+    let deadline = Instant::now() + Duration::from_millis(800);
+    let left = || deadline.checked_duration_since(Instant::now());
+    let mut stream = TcpStream::connect_timeout(&addr, left()?).ok()?;
+    stream.set_write_timeout(Some(left()?)).ok()?;
+    let req = format!("GET /api/health HTTP/1.0\r\nHost: {ip}:8085\r\nConnection: close\r\n\r\n");
     stream.write_all(req.as_bytes()).ok()?;
     let mut buf = [0u8; 8192];
     let mut total = 0;
     while total < buf.len() {
-        match stream.read(&mut buf[total..]) {
-            Ok(0) => break,
-            Ok(n) => total += n,
-            Err(_) => break,
+        stream.set_read_timeout(Some(left()?)).ok()?;
+        match stream.read(&mut buf[total..]).ok()? {
+            0 => break,
+            n => total += n,
         }
     }
     let resp = std::str::from_utf8(&buf[..total]).ok()?;
-    let (_, body) = resp.split_once("\r\n\r\n")?;
+    let (headers, body) = resp.split_once("\r\n\r\n")?;
+    if headers.lines().next()?.split_whitespace().nth(1)? != "200" {
+        return None;
+    }
     let val: serde_json::Value = serde_json::from_str(body.trim()).ok()?;
     if val.get("ok").and_then(|v| v.as_bool()) != Some(true) {
         return None;
@@ -145,19 +157,36 @@ fn probe_tv(ip: Ipv4Addr) -> Option<DiscoveredTv> {
         ip: ip.to_string(),
         name,
         version,
+        model: val
+            .get("model")
+            .or_else(|| val.get("modelName"))
+            .and_then(|v| v.as_str())
+            .unwrap_or_default()
+            .to_string(),
     })
 }
 
 #[tauri::command]
-async fn discover_lan_tvs() -> Result<Vec<DiscoveredTv>, String> {
+async fn discover_tvs(window: WebviewWindow) -> Result<Vec<DiscoveredTv>, String> {
+    if window.label() != "main" {
+        return Err("Discovery requires the main window".into());
+    }
     tauri::async_runtime::spawn_blocking(|| {
-        let local = detect_local_ipv4().unwrap_or(Ipv4Addr::new(192, 168, 1, 100));
+        // An overlapping refresh must not create another pool of probing threads.
+        let Ok(_guard) = DISCOVERY.try_lock() else {
+            return Vec::new();
+        };
+        let Some(local) = detect_local_ipv4() else {
+            return Vec::new();
+        };
         let [a, b, c, _] = local.octets();
         let found: Mutex<Vec<DiscoveredTv>> = Mutex::new(Vec::new());
         let hosts: Vec<Ipv4Addr> = (1u8..=254u8)
             .map(|d| Ipv4Addr::new(a, b, c, d))
+            .filter(|ip| *ip != local)
             .collect();
         std::thread::scope(|scope| {
+            // At most 32 workers for the 253 other hosts on this /24.
             for chunk in hosts.chunks(8) {
                 let found_ref = &found;
                 scope.spawn(move || {
@@ -180,40 +209,46 @@ async fn discover_lan_tvs() -> Result<Vec<DiscoveredTv>, String> {
 }
 
 #[tauri::command]
-async fn open_tv_studio(app: AppHandle, ip: String, title: String) -> Result<bool, String> {
-    let host = ip
+async fn discover_lan_tvs(window: WebviewWindow) -> Result<Vec<DiscoveredTv>, String> {
+    discover_tvs(window).await
+}
+
+#[tauri::command]
+async fn open_tv_studio(
+    app: AppHandle,
+    window: WebviewWindow,
+    ip: String,
+    title: Option<String>,
+) -> Result<bool, String> {
+    if window.label() != "main" {
+        return Err("Studio requires the main window".into());
+    }
+    let parsed_ip: Ipv4Addr = ip
         .trim()
-        .trim_start_matches("http://")
-        .trim_start_matches("https://")
-        .split('/')
-        .next()
-        .unwrap_or("")
-        .split(':')
-        .next()
-        .unwrap_or("");
-    let parsed_ip: Ipv4Addr = host
         .parse()
         .map_err(|_| "Enter a valid local IPv4 address".to_string())?;
-    if !(parsed_ip.is_private() || parsed_ip.is_loopback()) {
-        return Err("Only local LAN IPv4 addresses are allowed".to_string());
+    if !parsed_ip.is_private() {
+        return Err("Only private LAN IPv4 addresses are allowed".into());
     }
-    let url_str = format!("http://{parsed_ip}:8085/customize");
-    let url = Url::parse(&url_str).map_err(|e| e.to_string())?;
+    let win_title = title
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_owned)
+        .unwrap_or_else(|| format!("LG TV Studio — {parsed_ip}"));
+    let url = Url::parse(&format!("http://{parsed_ip}:8085/customize"))
+        .map_err(|e| e.to_string())?;
     if let Some(existing) = app.get_webview_window("tv-studio") {
-        let _ = existing.navigate(url);
-        let _ = existing.show();
-        let _ = existing.unminimize();
-        let _ = existing.set_focus();
+        existing.navigate(url).map_err(|e| e.to_string())?;
+        existing.set_title(&win_title).map_err(|e| e.to_string())?;
+        existing.show().map_err(|e| e.to_string())?;
+        existing.unminimize().map_err(|e| e.to_string())?;
+        existing.set_focus().map_err(|e| e.to_string())?;
         return Ok(true);
     }
-    let win_title = if title.trim().is_empty() {
-        format!("LG TV Remote — {parsed_ip}")
-    } else {
-        title.trim().to_string()
-    };
     WebviewWindowBuilder::new(&app, "tv-studio", WebviewUrl::External(url))
         .title(win_title)
-        .inner_size(460.0, 840.0)
+        .inner_size(1120.0, 760.0)
         .min_inner_size(360.0, 620.0)
         .center()
         .build()
@@ -382,6 +417,7 @@ pub fn run() {
             set_autostart,
             toggle_fullscreen,
             hide_to_tray,
+            discover_tvs,
             discover_lan_tvs,
             open_tv_studio
         ])

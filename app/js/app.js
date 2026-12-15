@@ -100,11 +100,28 @@
   const I18N = window.IslamicI18n || null;
   const T = (k, vars) => (I18N && typeof I18N.t === 'function' ? I18N.t(k, vars) : k);
   const list = (a, fb) => (Array.isArray(a) && a.length ? a : (fb || []));
+  /**
+   * v5.4: the official live radio of Sheikh Abu Ishaq Al-Heweny joins the built-in stations. It is appended to the
+   * shared IslamicData list itself, so the Audio room, remote catalogue, prev/next stepping and AudioEngine all treat
+   * it exactly like the other radios. The stream answers 200 audio/mpeg without CORS headers: never set crossOrigin.
+   */
+  const HEWENY_RADIO_URL = 'https://www.alhuwayni.com/radio/stream.php?channel=alhuwayni';
+  // The official URL 302-redirects players to this mount; kept as the fallback if the redirect is ever refused.
+  const HEWENY_RADIO_MOUNT = 'https://radio.alhuwayni.com/listen/alhuwayni/radio.mp3';
+  const HEWENY_RADIO = {
+    id: 'alhuwayni-radio', name: 'إذاعة الشيخ أبي إسحاق الحويني', ar: 'إذاعة الشيخ أبي إسحاق الحويني', en: 'Sheikh Al-Heweny Live Radio',
+    subtitle: 'البث المباشر من الموقع الرسمي', url: HEWENY_RADIO_URL, urls: [HEWENY_RADIO_URL, HEWENY_RADIO_MOUNT], category: 'المشايخ',
+    art: 'assets/img/sheikhs/huwayni.webp'
+  };
+  if (Array.isArray(RAW.QURAN_RADIOS) && !RAW.QURAN_RADIOS.some((r) => r && r.id === HEWENY_RADIO.id)) {
+    try { RAW.QURAN_RADIOS.push(HEWENY_RADIO); } catch (_) { /* frozen list: added to BASE_DATA below */ }
+  }
   const BASE_DATA = {
     sheikhs: list(RAW.SHEIKHS).slice(),
     radios: list(RAW.QURAN_RADIOS).slice(),
     channels: list(RAW.ISLAMIC_CHANNELS).slice()
   };
+  if (!BASE_DATA.radios.some((r) => r && r.id === HEWENY_RADIO.id)) BASE_DATA.radios.push(HEWENY_RADIO);
   const DATA = {
     sheikhs: BASE_DATA.sheikhs.slice(),
     ayahs: list(RAW.AYAH_CARDS, FB.AYAH_CARDS),
@@ -178,6 +195,7 @@
   const hasBridge = (name) => !!(window.TvBridge && typeof window.TvBridge[name] === 'function');
   /** LG webOS TV (Glasshouse / Luna bridge) — the only surface where "TV"-specific copy and LG actions belong. */
   const IS_TV = (() => { try { return hasBridge('isTvEnvironment') && !!window.TvBridge.isTvEnvironment(); } catch (e) { return false; } })();
+  const HAS_TAURI = !!(window.__TAURI__ && window.__TAURI__.core && typeof window.__TAURI__.core.invoke === 'function');
 
   function storeGet(key, def) {
     if (hasBridge('storageGet')) return bridge('storageGet', key, def).then((v) => (v == null ? def : v));
@@ -2364,7 +2382,7 @@
     let el = null;
     if (activeRoom === 'home') el = firstUsable('#quick-launch .ql-card') || firstUsable('#np-toggle');
     else if (activeRoom === 'mushaf') el = bookEl();
-    else if (activeRoom === 'youtube') el = firstUsable('#yt-grid .yt-card') || firstUsable('#yt-filters .chip.is-on');
+    else if (activeRoom === 'youtube') el = extFocus('youtube') || firstUsable('#yt-grid .yt-card') || firstUsable('#yt-filters .chip.is-on');
     else if (activeRoom === 'audio') el = firstUsable('#audio-tabs .seg-btn.is-on');
     else if (activeRoom === 'channels') el = firstUsable('#ch-fav [data-focusable]') || firstUsable('[data-focusable]', room);
     return el || firstUsable('[data-focusable]', room) || $('#dock .dock-tab.is-active');
@@ -2490,8 +2508,30 @@
     if (ND.open) { closeNightDim(); return; }
     if (activeRoom === 'mushaf' && M.cursor >= 0) { exitCursor(); return; }
     if (activeRoom === 'mushaf' && M.tafsirOpen) { toggleTafsir(false); return; }
+    if (extBack()) return;
     if (activeRoom !== 'home') { showRoom('home'); return; }
     setFocus(defaultFocus());
+  }
+
+  /*
+   * v5.4 room sub-views (heweny-library.js): a module can claim Back inside the active room (series detail ->
+   * library grid -> room) and provide the room's default focus while its sub-view is open.
+   */
+  const EXT = { back: [], focus: [] };
+  function extBack() {
+    for (let i = EXT.back.length - 1; i >= 0; i--) {
+      try { if (EXT.back[i](activeRoom) === true) return true; } catch (e) { console.warn('[back handler]', e); }
+    }
+    return false;
+  }
+  function extFocus(room) {
+    for (let i = EXT.focus.length - 1; i >= 0; i--) {
+      try {
+        const el = EXT.focus[i](room);
+        if (el && isUsable(el)) return el;
+      } catch (e) { console.warn('[focus provider]', e); }
+    }
+    return null;
   }
 
   /*
@@ -3266,11 +3306,17 @@
     const c = YT.cache[YT.filter];
     if (!c || Date.now() - c.at > 20 * 60000) loadYt(YT.filter);
   }
+  /** Companion thumbnail proxy only once the companion has answered; otherwise i.ytimg.com (no refused requests). */
+  function thumbBase() {
+    const b = window.TvBridge;
+    if (!b || !b.companionBaseUrl) return '';
+    try { return typeof b.isCompanionReachable === 'function' && !b.isCompanionReachable() ? '' : b.companionBaseUrl; } catch (e) { return ''; }
+  }
   function normVideo(v) {
     const id = v.id || v.videoId || '';
     const chId = v.channelId || v.channel || '';
     const sh = DATA.sheikhs.find((s) => (chId && s.channelId === chId) || (v.sheikhId && s.id === v.sheikhId)) || null;
-    const compBase = window.TvBridge && window.TvBridge.companionBaseUrl;
+    const compBase = thumbBase();
     return {
       id: id, title: v.title || '', published: v.published || v.publishedAt || v.date || v.updated || '',
       thumb: id ? (compBase ? compBase + '/api/youtube/thumb/' + id : 'https://i.ytimg.com/vi/' + id + '/mqdefault.jpg') : '',
@@ -3279,7 +3325,7 @@
     };
   }
   function featuredFor(sh) {
-    const compBase = window.TvBridge && window.TvBridge.companionBaseUrl;
+    const compBase = thumbBase();
     return (sh ? [sh] : DATA.sheikhs).reduce((acc, s) => acc.concat((s.featuredVideos || []).map((fv) => {
       const id = fv.id || '';
       return {
@@ -3315,6 +3361,7 @@
     const sameFilter = YT.filter === filter;
     YT.filter = filter;
     $$('#yt-filters .chip').forEach((c) => c.classList.toggle('is-on', c.dataset.arg === filter));
+    emitV53('ytFilter', { filter: filter });
     const grid = $('#yt-grid');
     const req = ++YT.req;
     const cached = YT.cache[filter];
@@ -4923,6 +4970,8 @@
         setRow(T('cardPaletteLabel') || 'لون بطاقة القراءة', TT('readingTitle', 'وضع القراءة المتأمّلة'), paletteBtns, true, 'set-card-palette') +
         setRow(T('readingIntervalLabel') || 'مدة العرض', TT('readingPlay', 'تشغيل تلقائي'), intervalBtns, true, 'set-reading-interval') +
         (isStandalone ? '' : setRow(T('studioLabel') || 'تخصيص الشيوخ والقنوات والإذاعات من الهاتف', T('studioSub') || 'أضف مشايخك وقنواتك وإذاعاتك من هاتفك', studioHtml, true, 'set-studio')) +
+        (IS_TV || !ACTIONS.openTvStudio ? '' : setRow(esc(T('openTvStudio')), esc(T('tvStudioHint')),
+          setBtn('openTvStudio', '', HAS_TAURI ? T('tvRemoteBtn') : T('openTvStudio'), 'tv'), true, 'set-tvstudio')) +
         setRow(T('adhanLabel') || 'صوت الأذان وتكبيرات العيد', T('adhanHint') || 'تشغيل الأذان عند دخول وقت الصلاة', adhanControls, true, 'set-adhan') +
         setRow(T('safeModeLabel') || 'حماية الأطفال (Safe Mode)', T('safeModeHint') || 'يطلب رمز PIN قبل فتح التطبيقات الخارجية أو الإعدادات', safeControls, true, 'set-safe') +
         (isStandalone ? '' : setRow(T('offlineMushafLabel') || 'المصحف دون إنترنت', T('offlineMushafHint') || 'نزّل صفحات المصحف لاستخدامها دون إنترنت', offlineHtml, true, 'set-offline')) +
@@ -6311,6 +6360,35 @@
         setTimeout(() => me('goToJuz', j), 80);
       },
       refreshSpecialPills: () => refreshSpecialPills()
+    },
+    /**
+     * v5.4 module API for heweny-library.js and desktop-modes.js: D-pad focus, Back/sub-view hooks, the shared
+     * modal stack, the YouTube launch path (TvBridge on TV, a new tab elsewhere) and AudioEngine radio playback.
+     */
+    v54: {
+      version: APP_VERSION,
+      isTv: () => IS_TV,
+      activeRoom: () => activeRoom,
+      showRoom: (name) => showRoom(name),
+      setFocus: (el, opts) => { if (el && isUsable(el)) setFocus(el, opts || {}); },
+      focused: () => Focus.cur || null,
+      isUsable: (el) => isUsable(el),
+      focusDefault: () => setFocus(defaultFocus(), { noScroll: true }),
+      registerBack: (fn) => { if (typeof fn === 'function') EXT.back.push(fn); },
+      registerFocus: (fn) => { if (typeof fn === 'function') EXT.focus.push(fn); },
+      openModal: (el) => { if (el) openModal(el); },
+      closeModal: (el) => { if (!el || topModal() === el) closeModal(); },
+      topModal: () => topModal(),
+      openVideo: (id) => openVideo(id),
+      ytFilter: () => YT.filter,
+      sheikh: (id) => sheikhById(id),
+      playRadio: (r) => {
+        if (!r) return;
+        const known = DATA.radios.find((x) => x.id === r.id) || r;
+        ae('playRadio', known);
+        toast(T('tstRadio', { name: known.name }));
+      },
+      audioState: () => audioState()
     }
   };
 
