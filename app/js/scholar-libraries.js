@@ -1660,7 +1660,7 @@
     setTop(l.t, scName(H.byId[sid]) + ' · ' + catLabel(sid, l.c) + ' · ' + T('heweny.episodes', { n: N(l.e.length) }, '{n} حلقة'));
     var rows = info.eps.map(function (ep) {
       var w = isWatched(sid, ep.id), idx = epIndex(l, ep.id) + 1, isLast = !!(last && last.vid === ep.id);
-      var th = thumbUrl(ep.id);
+      var th = thumb(ep.id);
       return '<li class="hlib-ep' + (w ? ' is-watched' : '') + (isLast ? ' is-last' : '') + '" data-vid="' + esc(ep.id) + '">' +
         '<button type="button" class="hlib-ep-thumb" data-action="slPlay" data-arg="' + esc(ep.id) + '" data-sid="' + esc(sid) + '" data-list="' + esc(l.id) + '" tabindex="-1" aria-label="' + esc(ep.t) + '">' +
           '<img src="' + esc(th) + '" alt="" loading="lazy" decoding="async" width="160" height="90">' +
@@ -1693,7 +1693,7 @@
       (rows ? '<ol class="hlib-eps">' + rows + '</ol>' : '<p class="hlib-empty">' + esc(T('heweny.noResults', null, 'لا توجد نتائج مطابقة')) + '</p>');
     var sc = document.getElementById('sl-lib-scroll');
     if (sc && !focusKey) sc.scrollTop = 0;
-    bindThumbFallbacks(body);
+    bindImages(body);
     applySub();
     invalidate();
     if (focusKey !== null && activeHere()) restoreFocus(focusKey);

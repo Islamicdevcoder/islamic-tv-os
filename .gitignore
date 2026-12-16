@@ -38,3 +38,6 @@ Thumbs.db
 .vscode/
 .idea/
 *.log
+
+# QA council working area (screenshots, findings, reports)
+.qa/
