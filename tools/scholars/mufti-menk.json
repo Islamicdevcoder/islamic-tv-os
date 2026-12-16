@@ -104,5 +104,23 @@
     }
   ],
   "portrait": "assets/img/scholars/mufti-menk.webp",
-  "portraitStyle": "photo"
+  "portraitStyle": "photo",
+  "exclude": [
+    {
+      "id": "PLs-QYOYqew74wax5krL9BG5Yuh810p17r",
+      "why": "Vlogs: travel and behind-the-scenes clips, not lessons"
+    },
+    {
+      "id": "PLs-QYOYqew75DytAeBaCk_2oRyLpxnmUq",
+      "why": "Unplugged Reflections: informal travel podcast and promotions"
+    },
+    {
+      "id": "PLs-QYOYqew77ugvzjli9KVHXcVrBumnsO",
+      "why": "#BridgingTheGap: skydiving, cooking and other entertainment clips"
+    },
+    {
+      "id": "PLs-QYOYqew76my2AenObguX36AipzJ6q0",
+      "why": "Social Media Live Streams: unedited social media streams"
+    }
+  ]
 }

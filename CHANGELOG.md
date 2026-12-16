@@ -4,6 +4,21 @@ All notable changes to **Islamic TV OS** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [6.1.0] - 2026-12-16
+
+### Fixed
+- **Every screen speaks your language:** The Mushaf room (key hints, Repeat and Hifz menu, page, juz and surah headers, surah and juz pickers, appearance names), Night Dim countdowns, book toggles, Play/Stop toasts, the Scholars hub and the desktop Content Studio and TV Control panel are now translated into all 15 languages. Built-in radio stations, live channels and adhkar groups show translated names, surahs show their transliterated names in left-to-right languages, and Persian, Urdu, Turkish, Chinese, Spanish and Malay use their own AM/PM marks.
+- **Arabic text reads right in other languages:** Arabic explanations, sources and benefits under the Home card and in the Adhkar room now run right-to-left in every UI language, so punctuation and references stay in place.
+- **Evening dhikr corrected:** The evening wording of “Allahumma bika amsayna…” now ends with “wa ilayka al-masir” as in Ibn Majah 3868 and al-Adab al-Mufrad 1199. Morning and evening citations were checked again against the hadith collections, and the remaining adhkar and du’as match their sources.
+- **Surah names spelled correctly:** إبراهيم, الإنسان, الانفطار and الانشقاق.
+- **Honorific for late scholars:** Sheikh Abu Ishaq Al-Huwayni, Sheikh Ibn Uthaymeen and Sheikh al-Albani are shown with “رحمه الله” or its translation, in every language.
+- **Cleaner scholar libraries:** Vlogs, informal “unplugged” clips, social-media live streams, light-hearted clips and an unrelated TV programme were removed from the Mufti Menk and Othman Al-Khamis libraries. Religious debates and refutations stay. Several series moved to the right topic, such as tajweed under Qur’an, lessons on Tawhid under Creed and Bulugh al-Maram fiqh lessons under Fiqh. The weekly refresh keeps these rules.
+- **Clearer category chips:** “Fiqh & Family” is now “Fiqh & Worship”, and the Books, Youth and Family chips are translated.
+- **Consistent room names:** Home tiles now use the same names as the dock.
+- **Honest offline wording:** The download page and README now say what works without internet: prayer times, Adhan and the 10 reading books. The Mushaf, tafsir, audio and scholar videos stream online, or work fully offline on a rooted LG TV with the companion.
+- **Playback and navigation:** The audio player is reachable with the remote, Stop on a radio card uses your language, local tracks stop from the same chip, empty Studio lists explain how to bring items back, and Back and reload return to the room you were in.
+- **Privacy and remote:** The Android remote no longer stores pairing secrets in web storage, and remote keys type into the focused text field.
+
 ## [6.0.1] - 2026-12-15
 
 ### Added

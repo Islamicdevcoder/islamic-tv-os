@@ -45,6 +45,7 @@ CHROME_CANDIDATES = [
     r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
     "/usr/bin/google-chrome",
     "/usr/bin/chromium",
+    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
 ]
 
 AUDIT_JS = r"""
@@ -287,7 +288,7 @@ AUDIT_JS = r"""
 
 
 def find_chrome():
-    for p in CHROME_CANDIDATES:
+    for p in [os.getenv("CHROME", ""), *CHROME_CANDIDATES]:
         if os.path.exists(p):
             return p
     return shutil.which("chrome") or shutil.which("google-chrome") or shutil.which("msedge")
@@ -303,10 +304,16 @@ class QuietHandler(http.server.SimpleHTTPRequestHandler):
     def log_message(self, fmt, *args):
         pass
 
+    def handle(self):
+        try:
+            super().handle()
+        except ConnectionError:
+            pass  # Chrome cancels in-flight subresources on navigation.
+
 
 class CDP:
     def __init__(self, ws_url):
-        self.ws = websocket.create_connection(ws_url, timeout=15)
+        self.ws = websocket.create_connection(ws_url, timeout=15, suppress_origin=True)
         self.seq = 0
 
     def send(self, method, params=None):
@@ -367,11 +374,13 @@ def main():
             chrome,
             "--headless=new",
             "--disable-gpu",
+            "--disable-background-networking",
+            "--proxy-server=http://127.0.0.1:9",
             "--no-sandbox",
             "--window-size=1920,1080",
             f"--remote-debugging-port={cdp_port}",
             f"--user-data-dir={prof}",
-            f"http://127.0.0.1:{http_port}/index.html",
+            f"http://127.0.0.1:{http_port}/index.html?demo=1",
         ],
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
@@ -404,7 +413,7 @@ def main():
         cdp.send("Emulation.setDeviceMetricsOverride", {
             "width": 1920, "height": 1080, "deviceScaleFactor": 1, "mobile": False
         })
-        url = f"http://127.0.0.1:{http_port}/index.html"
+        url = f"http://127.0.0.1:{http_port}/index.html?demo=1"
         cdp.send("Page.navigate", {"url": url})
         for _ in range(40):
             time.sleep(0.15)
@@ -528,11 +537,17 @@ def main():
                 })()""", "#khatmah-modal"),
                 ("home-large-print", close_all_modals + """; (() => {
                   document.documentElement.dataset.fs = 'large';
+                  document.getElementById('stage').dataset.cardPalette = 'night';
                   const b = document.querySelector('#dock [data-action="room"][data-arg="home"]');
                   if (b) b.click();
                 })()""", "#room-home"),
             ]
 
+            # The default reading palette differs between demo mode and installed
+            # apps. Check the large-print controls against both surfaces.
+            views.append(("home-large-print-parchment",
+                          "document.getElementById('stage').dataset.cardPalette='parchment'", "#room-home"))
+            palette = cdp.eval("document.getElementById('stage').dataset.cardPalette || ''")
             theme_issues = []
             for vname, setup_js, sel in views:
                 cdp.eval(setup_js)
@@ -573,6 +588,7 @@ def main():
                     elif theme == "royal-navy" and vname == "home-large-print":
                         cdp.screenshot(os.path.join(args.screenshots, "home_large_print.png"))
 
+            cdp.eval(f"document.getElementById('stage').dataset.cardPalette={json.dumps(palette)}")
             print(f"[{theme:16s}] contrast warnings: {len(theme_issues)}")
             for iss in theme_issues[:12]:
                 print(

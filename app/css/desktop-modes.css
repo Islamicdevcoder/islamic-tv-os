@@ -140,7 +140,7 @@ body.mode-desktop .pill-btn {
 
 .dt-pill.is-active {
   background: var(--gold-grad, linear-gradient(135deg, #F0D68A, #C99A2E));
-  color: #0A1424;
+  color: var(--on-gold, #0A1424);
   border-color: var(--gold-hi, #F0D68A);
 }
 
@@ -276,7 +276,7 @@ body.is-pc-mode #room-channels .pc-tv-only {
 .pc-tab.is-on,
 .pc-studio-tabs .pc-tab.is-on {
   background: var(--gold-grad, linear-gradient(135deg, #F0D68A, #C99A2E));
-  color: #0A1424;
+  color: var(--on-gold, #0A1424);
   border-color: transparent;
   box-shadow: 0 8px 20px -12px rgba(212, 175, 55, 0.8);
 }
@@ -359,7 +359,7 @@ body.is-pc-mode #room-channels .pc-tv-only {
   padding: 0 22px;
   border-radius: 14px;
   background: var(--gold-grad, linear-gradient(135deg, #F0D68A, #C99A2E));
-  color: #0A1424;
+  color: var(--on-gold, #0A1424);
   font-size: 18px;
   font-weight: 700;
   white-space: nowrap;
@@ -405,7 +405,7 @@ body.is-pc-mode #room-channels .pc-tv-only {
   transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease;
 }
 .pc-icon-btn:hover { color: var(--gold-hi, #E5C56B); border-color: var(--gold-line-strong, rgba(212, 175, 55, 0.55)); }
-.pc-pin.is-on { color: #0A1424; background: var(--gold-grad, linear-gradient(135deg, #F0D68A, #C99A2E)); border-color: transparent; }
+.pc-pin.is-on { color: var(--on-gold, #0A1424); background: var(--gold-grad, linear-gradient(135deg, #F0D68A, #C99A2E)); border-color: transparent; }
 .pc-pin.is-on .pc-ic { fill: currentColor; }
 .pc-del:hover { color: #FFB4B4; border-color: rgba(235, 105, 105, 0.5); }
 
@@ -501,7 +501,7 @@ body.is-pc-mode #room-channels .pc-tv-only {
   font-weight: 700;
   color: var(--gold-hi, #E5C56B);
 }
-.pc-thumb.is-tv { width: 40px; height: 40px; background: rgba(5, 12, 22, 0.55); }
+.pc-thumb.is-tv { width: 40px; height: 40px; background: var(--v3-well, rgba(5, 12, 22, 0.55)); }
 
 .pc-item-meta { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .pc-item-title { display: flex; align-items: center; gap: 8px; min-width: 0; }
@@ -533,7 +533,7 @@ body.is-pc-mode #room-channels .pc-tv-only {
 .pcs-badge[hidden] { display: none; }
 .pcs-badge-hidden { color: #F4F1E8; background: #4A5261; }
 .pcs-badge.is-radio { color: #F3E3B5; background: #6E232B; }
-.pcs-badge.is-custom { color: #0A1424; background: #E5C56B; }
+.pcs-badge.is-custom { color: #1A1408; background: #E5C56B; }
 .pcs-badge.is-found { color: #F4F1E8; background: #1F6B4F; }
 .pc-item-actions { flex: none; display: flex; align-items: center; gap: 8px; }
 

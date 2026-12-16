@@ -155,5 +155,8 @@
     }
   ],
   "portrait": "assets/img/scholars/ahmed-elsayed.webp",
-  "portraitStyle": "photo"
+  "portraitStyle": "photo",
+  "categoryOverrides": {
+    "PLZmiPrHYOIsTgVcoCy1eu1H-GAKs_sEew": "quran"
+  }
 }

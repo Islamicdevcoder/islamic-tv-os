@@ -17,8 +17,8 @@ APP_DIR = ROOT / "android-app"
 BUILD_DIR = APP_DIR / "build"
 DIST_DIR = ROOT / "dist"
 OUT_APK = DIST_DIR / "Islamic-TV-Remote.apk"
-VERSION = "6.0.1"
-VERSION_CODE = 60001
+VERSION = "6.1.0"
+VERSION_CODE = 60100
 KEYSTORE = Path(os.environ.get("ANDROID_KEYSTORE_PATH") or APP_DIR / "release.keystore")
 KEYSTORE_ENV = ROOT / ".keystore.env"
 
@@ -137,7 +137,7 @@ def stage_assets():
     if len(pages) != 605 or pages[0] != 0 or pages[-1] != 6236 or sorted(set(pages)) != pages:
         raise RuntimeError("Invalid Mushaf page boundaries")
     shutil.copytree(offline, www / "offline")
-    for name in ("phone.js", "phone.css", "jsQR.js", "jsQR-LICENSE.txt", "pair.js"):
+    for name in ("phone.js", "phone.css", "jsQR.js", "jsQR-LICENSE.txt", "pair.js", "studio-storage.js"):
         shutil.copyfile(APP_DIR / name, www / name)
 
     index = www / "index.html"
@@ -173,7 +173,7 @@ def verify_assets(apk, www):
         if z.testzip():
             raise RuntimeError("Damaged APK")
         files = {name.removeprefix("assets/www/") for name in z.namelist() if name.startswith("assets/www/")}
-        required = {"index.html", "js/scholar-libraries.js", "assets/library/scholars/index.json",
+        required = {"index.html", "studio-storage.js", "js/scholar-libraries.js", "assets/library/scholars/index.json",
                     "assets/library/scholars/huwayni.json", "offline/uthmani.txt", "js/mobile-ux.js"}
         catalog_dir = "assets/library/scholars/"
         advertised = json.loads(z.read("assets/www/" + catalog_dir + "index.json"))["scholars"]

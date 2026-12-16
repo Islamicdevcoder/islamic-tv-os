@@ -22,7 +22,14 @@ env:
   RELEASE_TAG: ${{ inputs.release_tag || (github.event_name == 'push' && github.ref_name) || '' }}
 
 jobs:
+  verify:
+    uses: ./.github/workflows/ci-verify.yml
+    with:
+      full: true
+      release_tag: ${{ inputs.release_tag || (github.event_name == 'push' && github.ref_name) || '' }}
+
   package-web-targets:
+    needs: verify
     if: ${{ !inputs.macos_only }}
     runs-on: ubuntu-latest
     outputs:
@@ -99,6 +106,7 @@ jobs:
           compression-level: 0
 
   build-android:
+    needs: verify
     if: ${{ !inputs.macos_only }}
     runs-on: ubuntu-latest
     outputs:
@@ -209,6 +217,7 @@ jobs:
           compression-level: 0
 
   build-desktop:
+    needs: verify
     if: ${{ !inputs.macos_only }}
     strategy:
       fail-fast: false
@@ -281,6 +290,7 @@ jobs:
           compression-level: 0
 
   build-macos:
+    needs: verify
     runs-on: macos-latest
     continue-on-error: true
     outputs:

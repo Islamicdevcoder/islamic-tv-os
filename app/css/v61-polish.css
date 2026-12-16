@@ -1,0 +1,1065 @@
+/* ════════════════════════════════════════════════════════════════════════
+   Islamic TV · v61-polish.css  (v6.1 visual sprint, loaded LAST)
+
+   1. Tokens shared by every theme (scrims, on-gold ink, solid surfaces)
+   2. Global now-playing bar (TV strip + phone bar) with reserved space
+   3. Theme parity fixes (navy leaks, Sand islands, Adhkar, focus rings)
+   4. Theme preview tiles (Settings + wizard) and the wizard layout
+   5. Mushaf: themed desk, page loader, error state, Tafsir layout
+   6. Qibla screen
+   7. Small layout fixes from the QA matrix
+   8. Atmosphere: geometric patterns and room backdrops
+
+   LG webOS rules kept here: no backdrop-filter on the TV layout, no :has()
+   or color-mix() outside the phone rules, opacity/transform-only motion,
+   and every animation is switched off under prefers-reduced-motion.
+   ════════════════════════════════════════════════════════════════════════ */
+
+/* ══════════════════════════════════════════════════════════════════════
+   1 · TOKENS
+   --on-gold      ink for text that sits on a gold-filled control
+   --scrim-rgb    dark veil laid over photos (badges, durations, play discs)
+   --on-scrim     text colour on that veil
+   --surface-*    fully opaque card surfaces (bars that float over content)
+   ══════════════════════════════════════════════════════════════════════ */
+:root {
+  --t-gold-rgb: 212, 175, 55;
+  --t-deep-rgb: 5, 11, 21;
+  --t-mid-rgb: 15, 28, 49;
+  --t-hi-rgb: 27, 46, 74;
+  --scrim-rgb: 5, 11, 21;
+  --on-scrim: #F4F1E8;
+  --on-gold: var(--navy-900);
+  --surface-solid: #0F1C31;
+  --surface-solid-hi: #182B48;
+  --surface-line: rgba(var(--t-gold-rgb), .5);
+  --stop-grad: linear-gradient(180deg, #B83A3A 0%, #8A2424 100%);
+  --stop-ink: #FFFDF8;
+  --stop-line: rgba(255, 196, 196, .45);
+  --pattern-ink: rgba(var(--t-gold-rgb), .09);
+  --gnp-h: 116px;
+}
+html[data-theme="madinah-emerald"] {
+  --scrim-rgb: 2, 14, 10;
+  --surface-solid: #07221A;
+  --surface-solid-hi: #0F3A2D;
+}
+html[data-theme="makkah-kiswah"] {
+  --scrim-rgb: 4, 4, 6;
+  --surface-solid: #0E0E14;
+  --surface-solid-hi: #1E1D27;
+}
+html[data-theme="andalus-sand"] {
+  --t-gold-rgb: 135, 91, 22;
+  --t-deep-rgb: 243, 236, 224;
+  --t-mid-rgb: 250, 245, 236;
+  --t-hi-rgb: 255, 255, 255;
+  --scrim-rgb: 44, 30, 14;
+  --on-scrim: #FFF9EE;
+  --surface-solid: #FFFBF3;
+  --surface-solid-hi: #FFFFFF;
+  --surface-line: rgba(125, 82, 20, .5);
+  --stop-grad: linear-gradient(180deg, #B4352B 0%, #8E2219 100%);
+  --pattern-ink: rgba(125, 82, 20, .10);
+}
+html[data-theme="damascus-teal"] {
+  --t-gold-rgb: 213, 186, 126;
+  --t-deep-rgb: 4, 15, 22;
+  --t-mid-rgb: 10, 32, 45;
+  --t-hi-rgb: 21, 59, 78;
+  --scrim-rgb: 3, 12, 18;
+  --surface-solid: #0A202D;
+  --surface-solid-hi: #123546;
+}
+/* Dark islands inside the light theme keep dark-theme scrims and ink */
+html[data-theme="andalus-sand"] .nd,
+html[data-theme="andalus-sand"] #night-dim-overlay,
+html[data-theme="andalus-sand"] .df-overlay.is-dim,
+html[data-theme="andalus-sand"] #room-mushaf.m-night,
+html[data-theme="andalus-sand"] #room-mushaf.m-lamp,
+html[data-theme="andalus-sand"] .prayer-banner {
+  --t-gold-rgb: 212, 175, 55;
+  --on-gold: #0C1728;
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+   2 · GLOBAL NOW-PLAYING BAR
+   Ids and classes are unchanged (#global-np, .gnp-info, .gnp-btn, …).
+   TV: a solid strip stacked on the dock; rooms give it its own space.
+   ══════════════════════════════════════════════════════════════════════ */
+.global-np {
+  bottom: 108px;
+  width: 1120px;
+  max-width: 1120px;
+  height: var(--gnp-h);
+  gap: 22px;
+  padding: 10px 18px 10px 22px;
+  border-radius: 28px;
+  background:
+    linear-gradient(180deg, rgba(var(--t-gold-rgb), .10), rgba(var(--t-gold-rgb), 0) 46%),
+    var(--surface-solid);
+  border: 1.5px solid var(--surface-line);
+  box-shadow: 0 22px 44px -20px rgba(0, 0, 0, .8), inset 0 1px 0 rgba(var(--t-gold-rgb), .22);
+  color: var(--alabaster);
+}
+.global-np::before {
+  content: '';
+  position: absolute;
+  inset: 6px;
+  border-radius: 22px;
+  border: 1px solid rgba(var(--t-gold-rgb), .16);
+  pointer-events: none;
+}
+.gnp-art {
+  position: relative;
+  flex: none;
+  width: 66px;
+  height: 66px;
+  display: grid;
+  place-items: center;
+  border-radius: 20px;
+  color: var(--gold-hi);
+  font-size: 30px;
+  background: rgba(var(--t-gold-rgb), .12);
+  border: 1.5px solid var(--surface-line);
+}
+.gnp-art::after {
+  content: '';
+  position: absolute;
+  inset: 5px;
+  border-radius: 15px;
+  border: 1px solid rgba(var(--t-gold-rgb), .28);
+}
+.gnp-eq { gap: 5px; height: 30px; }
+.gnp-eq i { width: 5px; height: 30px; border-radius: 3px; transform-origin: 50% 100%; transform: scaleY(.28); }
+.global-np.is-playing .gnp-eq i { animation: gnpEqV61 1s ease-in-out infinite alternate; }
+@keyframes gnpEqV61 { from { transform: scaleY(.22); } to { transform: scaleY(1); } }
+.gnp-info { flex: 1; max-width: none; gap: 2px; }
+.gnp-kicker {
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: .02em;
+  color: var(--gold-hi);
+  white-space: nowrap;
+}
+.gnp-info b { font-size: 28px; line-height: 1.3; }
+.gnp-info small { font-size: 20px; line-height: 1.35; color: var(--alabaster-70); }
+.gnp-info small:empty { display: none; }
+.gnp-btns { gap: 14px; }
+.gnp-btn {
+  min-width: 64px;
+  height: 64px;
+  gap: 10px;
+  padding: 0 26px;
+  border-radius: 32px;
+  border: 1.5px solid var(--surface-line);
+  background: rgba(var(--t-gold-rgb), .10);
+  color: var(--alabaster);
+  font-size: 22px;
+}
+.gnp-btn i[data-icon] { font-size: 26px; }
+#gnp-toggle { width: 64px; padding: 0; color: var(--gold-hi); }
+.gnp-btn.is-stop { background: var(--stop-grad); border-color: var(--stop-line); color: var(--stop-ink); }
+.gnp-btn.is-focused,
+.gnp-btn.is-stop.is-focused {
+  background: var(--gold-grad);
+  color: var(--on-gold);
+  border-color: transparent;
+  box-shadow: var(--halo);
+  transform: scale(1.06);
+}
+#gnp-toggle.is-focused { color: var(--on-gold); }
+
+/* Reserved space: the strip never sits on top of room content */
+#stage.has-gnp:not(.is-mobile-portrait) .room-generic { padding-bottom: 240px; }
+#stage.has-gnp:not(.is-mobile-portrait) #room-mushaf.is-active { padding-bottom: 230px; }
+#stage.has-gnp:not(.is-mobile-portrait) .toast,
+#stage.has-gnp:not(.is-mobile-portrait)[data-room="mushaf"] .toast { bottom: 238px; }
+
+/* Phone: opaque bar above the dock, the page scrolls clear of both */
+#stage.is-mobile-portrait .global-np {
+  bottom: calc(70px + var(--mob-dock-bottom, 8px));
+  left: 10px;
+  right: 10px;
+  width: auto;
+  max-width: 540px;
+  height: auto;
+  min-height: 60px;
+  margin-inline: auto;
+  gap: 10px;
+  padding: 7px 8px 7px 10px;
+  border-radius: 20px;
+  background: var(--surface-solid);
+  box-shadow: 0 8px 22px -10px rgba(0, 0, 0, .55);
+  z-index: 59;
+}
+#stage.is-mobile-portrait .global-np::before { display: none; }
+#stage.is-mobile-portrait .gnp-art { width: 44px; height: 44px; border-radius: 13px; }
+#stage.is-mobile-portrait .gnp-art::after { display: none; }
+#stage.is-mobile-portrait .gnp-eq { gap: 3px; height: 18px; }
+#stage.is-mobile-portrait .gnp-eq i { width: 3px; height: 18px; }
+#stage.is-mobile-portrait .gnp-kicker { display: none; }
+#stage.is-mobile-portrait .gnp-info { min-width: 0; }
+#stage.is-mobile-portrait .gnp-info b { font-size: 14px; line-height: 1.5; }
+#stage.is-mobile-portrait .gnp-info small {
+  display: block;
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+#stage.is-mobile-portrait .gnp-info small:empty { display: none; }
+#stage.is-mobile-portrait .gnp-btns { gap: 6px; }
+#stage.is-mobile-portrait .gnp-btn {
+  min-width: 44px;
+  height: 44px;
+  padding: 0 14px;
+  gap: 6px;
+  border-radius: 22px;
+  font-size: 13px;
+}
+#stage.is-mobile-portrait .gnp-btn i[data-icon] { font-size: 18px; }
+#stage.is-mobile-portrait #gnp-toggle { width: 44px; padding: 0; }
+#stage.is-mobile-portrait.has-gnp :is(.room-generic, #room-mushaf).is-active {
+  padding-bottom: calc(146px + env(safe-area-inset-bottom));
+}
+html.is-mobile-portrait #stage.has-gnp #toast,
+html.is-mobile-portrait[data-mobile-ux] #stage.has-gnp #toast { bottom: calc(144px + env(safe-area-inset-bottom)); }
+/* The dock is a solid surface too, so cards never read through it */
+#stage.is-mobile-portrait #dock { background: var(--surface-solid); }
+
+@media (prefers-reduced-motion: reduce) {
+  .global-np.is-playing .gnp-eq i { animation: none; transform: scaleY(.7); }
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+   3 · THEME PARITY
+   ══════════════════════════════════════════════════════════════════════ */
+:root {
+  --on-scrim-gold: var(--gold-hi);
+  --dial-ink: #13223A;
+  --dial-ink-soft: rgba(19, 34, 58, .55);
+  --dial-track: rgba(12, 23, 40, .8);
+  --night-page: #11161D;
+  --night-edge-a: #262E3A;
+  --night-edge-b: #1A202A;
+  --night-panel-a: #0E1622;
+  --night-panel-b: #0A101A;
+  --nd-btn-rgb: 14, 22, 36;
+  --ifd-ink: #0C1728;
+}
+html[data-theme="madinah-emerald"] {
+  --night-page: #0D1512;
+  --night-edge-a: #22302A;
+  --night-edge-b: #16211C;
+  --night-panel-a: #0B1A15;
+  --night-panel-b: #07120E;
+  --nd-btn-rgb: 8, 26, 20;
+  --ifd-ink: #062019;
+}
+html[data-theme="makkah-kiswah"] {
+  --night-page: #101014;
+  --night-edge-a: #2A2830;
+  --night-edge-b: #1B1A20;
+  --night-panel-a: #121118;
+  --night-panel-b: #0A0A0E;
+  --nd-btn-rgb: 18, 17, 24;
+  --ifd-ink: #09090D;
+}
+html[data-theme="andalus-sand"] {
+  --on-scrim-gold: #F3D58A;
+  --dial-ink: #33230F;
+  --dial-ink-soft: rgba(51, 35, 15, .5);
+  --dial-track: rgba(74, 50, 18, .55);
+  --night-page: #16120C;
+  --night-edge-a: #332A1C;
+  --night-edge-b: #211B12;
+  --night-panel-a: #19140D;
+  --night-panel-b: #100C07;
+  --nd-btn-rgb: 30, 23, 14;
+  --ifd-ink: #2B2017;
+}
+html[data-theme="damascus-teal"] {
+  --dial-ink: #0D2938;
+  --dial-ink-soft: rgba(13, 41, 56, .55);
+  --dial-track: rgba(7, 25, 35, .8);
+  --night-page: #0C161B;
+  --night-edge-a: #1F3039;
+  --night-edge-b: #142128;
+  --night-panel-a: #0B1A22;
+  --night-panel-b: #071219;
+  --nd-btn-rgb: 8, 26, 34;
+  --ifd-ink: #071923;
+}
+
+/* Night Dim controls take the theme's own dark tint (Sand and Teal had the navy one) */
+html:is([data-theme="andalus-sand"], [data-theme="damascus-teal"]) .nd-tbtn:not(.is-focused),
+html:is([data-theme="andalus-sand"], [data-theme="damascus-teal"]) .nd-qs:not(.is-focused),
+html:is([data-theme="andalus-sand"], [data-theme="damascus-teal"]) .nd-act-btn:not(.is-focused) {
+  background: rgba(var(--nd-btn-rgb), .84);
+}
+html[data-theme="damascus-teal"] .nd-sleep-chip { color: rgba(214, 244, 245, .88); background: rgba(21, 80, 90, .42); border-color: rgba(92, 225, 230, .3); }
+html[data-theme="damascus-teal"] .nd-sleep-btn:not(.is-focused) { color: rgba(214, 244, 245, .82); background: linear-gradient(180deg, rgba(18, 66, 78, .68), rgba(6, 26, 34, .78)); border-color: rgba(92, 225, 230, .26); }
+html[data-theme="damascus-teal"] .nd-sleep-btn.is-on:not(.is-focused) { background: linear-gradient(180deg, rgba(26, 96, 108, .76), rgba(10, 44, 54, .84)); }
+html[data-theme="damascus-teal"] .np-sleep { background: linear-gradient(180deg, #17505F 0%, #0C3140 100%); }
+html[data-theme="andalus-sand"] .nd-sleep-chip { color: rgba(246, 226, 180, .9); background: rgba(92, 66, 24, .42); border-color: rgba(229, 197, 107, .32); }
+html[data-theme="andalus-sand"] .nd-sleep-btn:not(.is-focused) { color: rgba(246, 232, 200, .84); background: linear-gradient(180deg, rgba(66, 48, 22, .7), rgba(28, 20, 10, .8)); border-color: rgba(229, 197, 107, .28); }
+html[data-theme="andalus-sand"] .nd-sleep-btn.is-on:not(.is-focused) { background: linear-gradient(180deg, rgba(104, 76, 30, .78), rgba(52, 38, 16, .86)); }
+html[data-theme="damascus-teal"] .tf-tab.is-focused { background: #071923; box-shadow: 0 0 0 3px #EFE0B4, 0 0 0 6px rgba(7, 25, 35, .28); }
+
+/* After-Adhan dua card: themed surface and ink in every theme */
+.post-adhan-dua { color: var(--alabaster); border-color: var(--gold-hi); }
+.post-adhan-dua .pad-kicker { color: var(--gold-hi); }
+.post-adhan-dua .pad-text { color: var(--alabaster); }
+.post-adhan-dua .pad-src { color: var(--alabaster-70); }
+
+/* fable-003 · astra-017 — the playing radio's Stop badge is a solid red pill on phones too */
+#stage.is-mobile-portrait .radio-card.is-current .rc-live {
+  color: var(--stop-ink);
+  background: var(--stop-grad);
+  border: 1px solid var(--stop-line);
+  padding: 3px 9px;
+}
+#stage.is-mobile-portrait .radio-card.is-current .rc-live::before { background: var(--stop-ink); }
+html[data-theme="andalus-sand"] .radio-card.is-current .rc-live { color: var(--stop-ink); }
+html[data-theme="andalus-sand"] .radio-card.is-current .rc-live::before { background: var(--stop-ink); }
+
+/* fable-009 — Sand: Night Dim / Screen-off cards in walnut and olive, not navy and bottle green */
+html[data-theme="andalus-sand"] .ac-night {
+  background:
+    radial-gradient(circle at 20% 15%, rgba(240, 214, 138, .20), transparent 46%),
+    linear-gradient(160deg, #523C22, #2A1D0E);
+  border-color: rgba(229, 197, 107, .5);
+}
+html[data-theme="andalus-sand"] .ac-off {
+  background:
+    radial-gradient(circle at 20% 15%, rgba(190, 200, 120, .18), transparent 46%),
+    linear-gradient(160deg, #474B26, #20230F);
+  border-color: rgba(229, 197, 107, .5);
+}
+html[data-theme="andalus-sand"] .action-card { --scrim-rgb: 28, 19, 8; }
+html[data-theme="andalus-sand"] .action-card small { color: rgba(250, 243, 226, .78); }
+
+/* fable-018 — Sand: the dhikr counter keeps a dark bronze focus ring on cream */
+html[data-theme="andalus-sand"] .df-overlay:not(.is-dim) .df-count.is-focused,
+html[data-theme="andalus-sand"] .df-overlay:not(.is-dim) .df-count:not(.is-done).is-focused {
+  box-shadow: 0 0 0 4px #FAF5EC, 0 0 0 9px #7A5214, 0 0 0 13px rgba(122, 82, 20, .26), 0 18px 36px -14px rgba(74, 50, 18, .5);
+}
+
+/* fable-011 — one dhikr-card treatment: theme surface + gold hairline.
+   Navy, Emerald and Teal move from a bright paper slab to their own dark surface
+   (Kiswah already had it; Sand keeps light paper because its surface is light). */
+html:is(:not([data-theme]), [data-theme="royal-navy"], [data-theme="madinah-emerald"], [data-theme="damascus-teal"]) #adhkar-grid .dk-card {
+  --ink: #FBF7EA;
+  --ink-soft: rgba(246, 243, 232, .84);
+  --bronze: var(--gold-hi);
+  background:
+    radial-gradient(ellipse 80% 42% at 50% 0%, rgba(var(--t-gold-rgb), .12), transparent 70%),
+    linear-gradient(180deg, var(--surface-solid-hi), var(--surface-solid));
+  border-color: rgba(var(--t-gold-rgb), .6);
+  box-shadow: 0 0 0 4px rgba(var(--t-deep-rgb), .7), 0 0 0 5px rgba(var(--t-gold-rgb), .26), var(--lift);
+}
+html:is(:not([data-theme]), [data-theme="royal-navy"], [data-theme="madinah-emerald"], [data-theme="damascus-teal"]) #adhkar-grid .dk-benefit { border-top-color: rgba(var(--t-gold-rgb), .26); }
+html:is(:not([data-theme]), [data-theme="royal-navy"], [data-theme="madinah-emerald"], [data-theme="damascus-teal"]) #adhkar-grid .dk-count { border-color: rgba(var(--t-gold-rgb), .62); }
+html:is(:not([data-theme]), [data-theme="royal-navy"], [data-theme="madinah-emerald"], [data-theme="damascus-teal"]) #adhkar-grid .dk-card.is-done {
+  background:
+    linear-gradient(180deg, rgba(47, 165, 122, .22), rgba(47, 165, 122, .08)),
+    var(--surface-solid);
+  border-color: rgba(92, 224, 168, .62);
+}
+html:is(:not([data-theme]), [data-theme="royal-navy"], [data-theme="madinah-emerald"], [data-theme="damascus-teal"]) #adhkar-grid .dk-card.is-done .dk-text { color: rgba(246, 243, 232, .76); }
+html:is(:not([data-theme]), [data-theme="royal-navy"], [data-theme="madinah-emerald"], [data-theme="damascus-teal"]) #adhkar-grid .dk-card.is-focused {
+  background:
+    radial-gradient(ellipse 85% 46% at 50% 0%, rgba(var(--t-gold-rgb), .24), transparent 72%),
+    linear-gradient(180deg, var(--surface-solid-hi), var(--surface-solid-hi));
+  border-color: var(--gold-hi);
+  box-shadow: var(--halo), 0 18px 34px -12px rgba(0, 0, 0, .75);
+}
+html:is(:not([data-theme]), [data-theme="royal-navy"], [data-theme="madinah-emerald"], [data-theme="damascus-teal"]) #stage.is-mobile-portrait #adhkar-grid .dk-card:not(.is-done, .is-pinned) .dk-count {
+  background: rgba(var(--t-gold-rgb), .16);
+  color: var(--gold-pale);
+  border-color: rgba(var(--t-gold-rgb), .6);
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+   4 · THEME PREVIEW TILES + WIZARD LAYOUT
+   Markup is unchanged: [data-action="setTheme"][data-arg] > .th-swatch.
+   The swatch becomes a miniature of the theme's Home (page, mihrab arch,
+   reading card, dock line). The literal colours below are each theme's
+   own palette: a preview must show its theme whatever theme is active.
+   ══════════════════════════════════════════════════════════════════════ */
+[data-action="setTheme"] .th-swatch {
+  --p-a: #13223A; --p-b: #050B15; --p-card: #0F1C31; --p-arch: #0C1728; --p-gold: #D4AF37; --p-ink: rgba(244, 241, 232, .5);
+  position: relative;
+  display: block;
+  flex: none;
+  width: 100%;
+  height: 104px;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1.5px solid var(--p-gold);
+  box-shadow: none;
+  background:
+    linear-gradient(var(--p-gold), var(--p-gold)) 50% calc(100% - 9px) / 42% 4px no-repeat,
+    radial-gradient(ellipse 120% 90% at 50% 0%, var(--p-a), var(--p-b));
+}
+[data-action="setTheme"] .th-swatch::before,
+[data-action="setTheme"] .th-swatch::after {
+  content: '';
+  position: absolute;
+  top: 12%;
+  height: 58%;
+}
+/* mihrab arch with a clock dot and prayer rows */
+[data-action="setTheme"] .th-swatch::before {
+  inset-inline-start: 8%;
+  width: 26%;
+  border: 1.5px solid var(--p-gold);
+  border-radius: 999px 999px 5px 5px;
+  background:
+    radial-gradient(circle at 50% 26%, var(--p-gold) 0, var(--p-gold) 4px, transparent 5px),
+    linear-gradient(var(--p-gold), var(--p-gold)) 50% 56% / 62% 3px no-repeat,
+    linear-gradient(var(--p-ink), var(--p-ink)) 50% 72% / 62% 2px no-repeat,
+    linear-gradient(var(--p-ink), var(--p-ink)) 50% 86% / 62% 2px no-repeat,
+    var(--p-arch);
+}
+/* reading card with text lines */
+[data-action="setTheme"] .th-swatch::after {
+  inset-inline-end: 8%;
+  width: 52%;
+  border-radius: 6px;
+  border: 1px solid var(--p-gold);
+  background:
+    linear-gradient(var(--p-gold), var(--p-gold)) 50% 20% / 44% 3px no-repeat,
+    linear-gradient(var(--p-ink), var(--p-ink)) 50% 42% / 76% 2px no-repeat,
+    linear-gradient(var(--p-ink), var(--p-ink)) 50% 58% / 76% 2px no-repeat,
+    linear-gradient(var(--p-ink), var(--p-ink)) 50% 74% / 52% 2px no-repeat,
+    var(--p-card);
+}
+[data-action="setTheme"][data-arg="madinah-emerald"] .th-swatch { --p-a: #14503E; --p-b: #020A07; --p-card: #0A2920; --p-arch: #0D4635; --p-gold: #DFB958; }
+[data-action="setTheme"][data-arg="makkah-kiswah"] .th-swatch { --p-a: #26232F; --p-b: #020203; --p-card: #121218; --p-arch: #0E0E14; --p-gold: #F7D46B; }
+[data-action="setTheme"][data-arg="andalus-sand"] .th-swatch { --p-a: #FFFBF3; --p-b: #E6D8BE; --p-card: #3A2B1B; --p-arch: #3A2B1B; --p-gold: #8C6822; --p-ink: rgba(250, 240, 220, .55); }
+[data-action="setTheme"][data-arg="damascus-teal"] .th-swatch { --p-a: #1A4A60; --p-b: #040F16; --p-card: #0D2938; --p-arch: #0A202D; --p-gold: #D5BA7E; }
+
+/* Settings → Appearance: five preview tiles in one row */
+#set-theme { gap: 14px; flex-wrap: nowrap; align-items: stretch; }
+#set-theme .set-btn.theme-btn {
+  flex: 1 1 0;
+  min-width: 0;
+  height: auto;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  padding: 10px 10px 12px;
+  border-radius: 20px;
+  font-size: 21px;
+  text-align: center;
+}
+#set-theme .set-btn.theme-btn > span:last-child { white-space: normal; line-height: 1.35; }
+
+/* Wizard step 3: five preview tiles, then the calculation method on its own row */
+#wiz-body .wiz-grid { --cols: 5 !important; }
+#wiz-body .wiz-opt[data-action="setTheme"] {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+  min-height: 0;
+  padding: 12px 12px 14px;
+  text-align: center;
+}
+#wiz-body .wiz-opt[data-action="setTheme"] .th-swatch { height: 168px; }
+#wiz-body .wiz-opt[data-action="setTheme"] .wiz-opt-text b { font-size: 24px; white-space: normal; }
+#wiz-body .wiz-opt[data-action="setTheme"]::after { top: 22px; inset-inline-end: 22px; width: 38px; height: 38px; margin-top: 0; z-index: 1; opacity: 0; }
+#wiz-body .wiz-opt[data-action="setTheme"]::before { top: 34px; inset-inline-end: 32px; margin-top: 0; z-index: 2; }
+#wiz-body .wiz-opt[data-action="setTheme"].is-on::after { opacity: 1; }
+#wiz-body .wiz-opt[data-action="setMethod"] {
+  grid-column: 1 / -1;
+  min-height: 104px;
+  margin-top: 6px;
+}
+#wiz-body .wiz-opt[data-action="setMethod"] .wiz-opt-text b,
+#wiz-body .wiz-opt[data-action="setMethod"] .wiz-opt-text small { white-space: normal; overflow: visible; display: block; -webkit-line-clamp: unset; }
+#wiz-body .wiz-opt[data-action="setMethod"] .wiz-opt-text b { font-size: 21px; font-weight: 600; color: var(--alabaster-70); }
+#wiz-body .wiz-opt[data-action="setMethod"] .wiz-opt-text small { font-size: 27px; font-weight: 700; color: var(--alabaster); }
+/* a picker row, not a selectable option: chevron instead of the check ring */
+#wiz-body .wiz-opt[data-action="setMethod"]::after {
+  width: 16px;
+  height: 16px;
+  margin-top: -10px;
+  inset-inline-end: 34px;
+  border: 0;
+  border-inline-end: 3px solid var(--gold-hi);
+  border-bottom: 3px solid var(--gold-hi);
+  border-radius: 0;
+  background: none;
+  transform: rotate(45deg);
+}
+
+/* Wizard step 1 on TV: language grid + Simple/Advanced cards fit without scrolling.
+   (!important only where renderWizard() sets the same property inline.) */
+#stage:not(.is-mobile-portrait) .wizard-card .modal-head { padding: 24px 48px 12px; }
+#stage:not(.is-mobile-portrait) .wiz-steps { padding-top: 16px; }
+#stage:not(.is-mobile-portrait) #wiz-body { gap: 14px; padding: 16px 56px 14px; }
+#stage:not(.is-mobile-portrait) #wiz-body > div:first-child { margin-bottom: 0 !important; }
+#stage:not(.is-mobile-portrait) #wiz-body .wiz-grid { gap: 12px; padding: 4px; }
+#stage:not(.is-mobile-portrait) #wiz-body .wiz-opt[data-action="wizLang"] {
+  min-height: 60px !important;
+  padding-block: 6px !important;
+  padding-inline: 18px 58px !important;
+}
+#stage:not(.is-mobile-portrait) #wiz-body .wiz-opt[data-action="wizLang"]::after { width: 34px; height: 34px; margin-top: -17px; inset-inline-end: 14px; }
+#stage:not(.is-mobile-portrait) #wiz-body .wiz-opt[data-action="wizLang"]::before { width: 14px; height: 8px; margin-top: -6px; inset-inline-end: 24px; border-width: 0 0 3px 3px; }
+#wiz-body .wiz-opt[data-action="wizLang"] .wiz-opt-text { gap: 0; }
+#wiz-body .wiz-opt[data-action="wizLang"] .wiz-opt-text b { white-space: normal; overflow: visible; line-height: 1.25; overflow-wrap: anywhere; }
+#stage:not(.is-mobile-portrait) #wiz-body .wiz-opt[data-action="wizLang"] .wiz-opt-text small { font-size: 15px; line-height: 1.3; }
+#stage:not(.is-mobile-portrait) #wiz-body .wiz-mode-row { margin-top: 2px; gap: 14px; }
+#stage:not(.is-mobile-portrait) #wiz-body .wiz-mode-card { padding: 14px 22px; min-height: 104px; }
+.wiz-mode-card > i[data-icon] {
+  flex: none;
+  width: 56px;
+  height: 56px;
+  padding: 13px;
+  border-radius: 16px;
+  color: var(--gold-hi);
+  background: var(--gold-wash);
+  border: 1px solid var(--gold-line-strong);
+}
+.wiz-mode-card { position: relative; }
+.wiz-mode-card.is-on { box-shadow: inset 0 0 0 1.5px var(--gold); }
+.wizard-card .wiz-mode-card.is-focused {
+  background: var(--glass-hi);
+  border-color: var(--gold-hi);
+  box-shadow: var(--v3-ring), var(--v3-shadow);
+}
+
+/* Wizard steps 2 and 4: the big panel fills the step and carries a quiet star ornament */
+#wiz-body .wiz-clock-big,
+#wiz-body .wiz-hijri-big {
+  position: relative;
+  flex: 1 1 auto;
+  justify-content: center;
+  overflow: hidden;
+}
+#wiz-body .wiz-clock-big::before,
+#wiz-body .wiz-hijri-big::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 520px;
+  height: 520px;
+  margin: -260px 0 0 -260px;
+  background: rgba(var(--t-gold-rgb), .15);
+  -webkit-mask: url('../assets/img/patterns/rosette.svg') center / contain no-repeat;
+  mask: url('../assets/img/patterns/rosette.svg') center / contain no-repeat;
+  pointer-events: none;
+}
+#wiz-body .wiz-clock-big > *,
+#wiz-body .wiz-hijri-big > * { position: relative; }
+
+/* Phone wizard */
+html.is-mobile-portrait[data-mobile-ux] #wiz-body .wiz-mode-row { order: 1; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+html.is-mobile-portrait[data-mobile-ux] #wiz-body .wiz-grid { order: 2; }
+html.is-mobile-portrait[data-mobile-ux] #wiz-body .wiz-mode-card { flex-direction: column; align-items: flex-start; gap: 6px; }
+html.is-mobile-portrait[data-mobile-ux] #wiz-body .wiz-mode-card > i[data-icon] { width: 32px; height: 32px; padding: 7px; border-radius: 10px; }
+html.is-mobile-portrait[data-mobile-ux] #wiz-body .wiz-opt[data-action="setTheme"] { padding: 8px !important; gap: 8px; }
+html.is-mobile-portrait[data-mobile-ux] #wiz-body .wiz-opt[data-action="setTheme"] .th-swatch { height: 78px; }
+html.is-mobile-portrait[data-mobile-ux] #wiz-body .wiz-opt[data-action="setTheme"] .wiz-opt-text b { font-size: 13px !important; }
+html.is-mobile-portrait[data-mobile-ux] #wiz-body .wiz-opt[data-action="setTheme"]::after { top: 16px; inset-inline-end: 16px; width: 22px; height: 22px; margin-top: 0; }
+html.is-mobile-portrait[data-mobile-ux] #wiz-body .wiz-opt[data-action="setTheme"]::before { top: 23px; inset-inline-end: 23px; width: 8px; height: 4px; margin-top: 0; border-width: 0 0 2px 2px; }
+html.is-mobile-portrait[data-mobile-ux] #wiz-body .wiz-opt[data-action="setMethod"] { min-height: 60px !important; padding-inline-end: 34px !important; margin-top: 0; }
+html.is-mobile-portrait[data-mobile-ux] #wiz-body .wiz-opt[data-action="setMethod"] .wiz-opt-text b { font-size: 12px !important; }
+html.is-mobile-portrait[data-mobile-ux] #wiz-body .wiz-opt[data-action="setMethod"] .wiz-opt-text small { font-size: 14px; }
+html.is-mobile-portrait[data-mobile-ux] #wiz-body .wiz-opt[data-action="setMethod"]::after { width: 9px; height: 9px; margin-top: -6px; inset-inline-end: 16px; border-width: 0; border-inline-end: 2px solid var(--gold-hi); border-bottom: 2px solid var(--gold-hi); }
+html.is-mobile-portrait[data-mobile-ux] #wiz-body :is(.wiz-clock-big, .wiz-hijri-big)::before { width: 300px; height: 300px; margin: -150px 0 0 -150px; }
+/* Phone settings: preview tiles in two columns */
+html.is-mobile-portrait[data-mobile-ux] #settings-body #set-theme .theme-btn { flex-direction: column; align-items: stretch; padding: 8px; gap: 7px; text-align: center; justify-content: flex-start; }
+html.is-mobile-portrait[data-mobile-ux] .modal [data-action="setTheme"] .th-swatch { width: 100%; height: 72px; }
+
+/* ══════════════════════════════════════════════════════════════════════
+   5 · MUSHAF
+   ══════════════════════════════════════════════════════════════════════ */
+/* fable-015 — one desk per theme: the same walnut frame, the mat in the theme's colour */
+html[data-theme="madinah-emerald"] .mushaf-bg { background: url('../assets/img/mushaf-desk-emerald.webp') center / cover no-repeat, #06140F; }
+html[data-theme="makkah-kiswah"] .mushaf-bg { background: url('../assets/img/mushaf-desk-kiswah.webp') center / cover no-repeat, #08080B; }
+html[data-theme="damascus-teal"] .mushaf-bg { background: url('../assets/img/mushaf-desk-teal.webp') center / cover no-repeat, #061219; }
+html[data-theme="andalus-sand"] .mushaf-bg { background: url('../assets/img/mushaf-desk-sand.webp') center / cover no-repeat, #B49E7C; }
+html:is([data-theme="madinah-emerald"], [data-theme="makkah-kiswah"], [data-theme="damascus-teal"]) .mushaf-bg::after {
+  background: radial-gradient(ellipse 46% 52% at 50% 50%, rgba(var(--t-gold-rgb), .10), transparent 70%);
+}
+html[data-theme="andalus-sand"] .mushaf-bg::after { background: radial-gradient(ellipse 50% 56% at 50% 50%, rgba(255, 250, 236, .22), transparent 72%); }
+#room-mushaf.m-night .mushaf-bg::after,
+html[data-theme] #room-mushaf.m-night .mushaf-bg::after { background: rgba(var(--scrim-rgb), .58); }
+html[data-theme="andalus-sand"] #room-mushaf.m-night .mushaf-bg::after { background: rgba(14, 10, 5, .72); }
+/* the lamp-lit desk has its own artwork in every theme */
+html[data-theme] #room-mushaf.m-lamp .mushaf-bg {
+  background:
+    url('../assets/img/mushaf-lamp.webp') center / cover no-repeat,
+    #120D0A;
+}
+
+/* neon-003 — Tafsir open: the whole spread, both turn buttons included, stays clear of the 470px panel */
+#stage:not(.is-mobile-portrait) .m-stage.tafsir-open .m-spread { transform: translateX(124px) scale(.8); }
+
+/* While the global player strip is on screen the key legend steps aside (the rail needs the room) */
+#stage.has-gnp:not(.is-mobile-portrait) #room-mushaf .book-hint { display: none; }
+
+/* fable-002 — page skeleton while loading */
+.page.is-loading .page-inner::before,
+.book.is-waiting .page-inner::before,
+.book.is-failed .page-inner::before {
+  content: '';
+  position: absolute;
+  inset: 5%;
+  z-index: 1;
+  opacity: 1;
+  border-radius: 6px;
+  border: 2px solid rgba(158, 123, 46, .42);
+  background:
+    linear-gradient(rgba(158, 123, 46, .34), rgba(158, 123, 46, .34)) 50% 7% / 46% 5.2% no-repeat,
+    repeating-linear-gradient(180deg, transparent 0, transparent 5.2%, rgba(120, 92, 40, .16) 5.2%, rgba(120, 92, 40, .16) 5.9%) 50% 60% / 78% 70% no-repeat;
+  animation: none;
+}
+.book.is-waiting .page-inner::before,
+.page.is-loading .page-inner::before { animation: mlsPulse 1.5s ease-in-out infinite; }
+.book.is-failed .page-inner::before { opacity: .45; }
+@keyframes mlsPulse { 0%, 100% { opacity: .45; } 50% { opacity: 1; } }
+#room-mushaf.m-night .book .page-inner::before { border-color: rgba(229, 197, 107, .3); filter: brightness(1.6); }
+
+/* Loader / error card, centred on the book */
+.m-loadstate {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 7;
+  width: 560px;
+  max-width: 90%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 30px 36px 32px;
+  border-radius: var(--r-xl);
+  text-align: center;
+  direction: rtl;
+  color: var(--alabaster);
+  background:
+    linear-gradient(180deg, rgba(var(--t-gold-rgb), .10), rgba(var(--t-gold-rgb), 0) 50%),
+    var(--surface-solid);
+  border: 1.5px solid var(--surface-line);
+  box-shadow: 0 30px 60px -24px rgba(0, 0, 0, .85), inset 0 1px 0 rgba(var(--t-gold-rgb), .2);
+  animation: mlsIn 260ms var(--ease) 420ms both;      /* fast loads never flash the card */
+}
+html[dir="ltr"] .m-loadstate { direction: ltr; }
+.m-loadstate.is-soft[data-state="loading"] { animation-delay: 2400ms; }
+.m-loadstate[data-state="error"] { animation-delay: 0ms; }
+@keyframes mlsIn { from { opacity: 0; } to { opacity: 1; } }
+.m-stage.tafsir-open .m-loadstate { left: calc(50% + 235px); }
+.mls-orn {
+  width: 76px;
+  height: 76px;
+  background: var(--gold-hi);
+  -webkit-mask: url('../assets/img/patterns/rosette.svg') center / contain no-repeat;
+  mask: url('../assets/img/patterns/rosette.svg') center / contain no-repeat;
+}
+.m-loadstate[data-state="loading"] .mls-orn { animation: mlsSpin 9s linear infinite; }
+@keyframes mlsSpin { to { transform: rotate(360deg); } }
+.mls-title { font-family: var(--f-classic); font-size: 34px; line-height: 1.4; color: var(--gold-hi); }
+.mls-sub { font-size: 21px; line-height: 1.6; color: var(--alabaster-70); }
+.mls-retry { margin-top: 10px; height: 64px; padding: 0 34px; font-size: 24px; }
+.mls-retry[hidden] { display: none; }
+.mls-retry:not(.is-focused) { background: rgba(var(--t-gold-rgb), .12); color: var(--gold-hi); }
+.mls-retry.is-focused { color: var(--on-gold); box-shadow: var(--halo); }
+.mls-retry.is-focused i[data-icon] { color: var(--on-gold); }
+
+/* Phone Mushaf */
+#stage.is-mobile-portrait .m-loadstate {
+  position: fixed;
+  top: auto;
+  bottom: calc(92px + env(safe-area-inset-bottom));
+  left: 12px;
+  right: 12px;
+  width: auto;
+  max-width: none;
+  transform: none;
+  gap: 6px;
+  padding: 16px 16px 18px;
+  border-radius: 20px;
+  z-index: 58;
+}
+#stage.is-mobile-portrait .mls-orn { width: 40px; height: 40px; }
+#stage.is-mobile-portrait .mls-title { font: 700 16px/1.5 var(--f-ui); }
+#stage.is-mobile-portrait .mls-sub { font-size: 13px; }
+#stage.is-mobile-portrait .mls-retry { height: 46px; margin-top: 6px; padding: 0 22px; font-size: 14px; }
+/* controls collapse to one row; "More" (mobile-ux.js) reveals the rest */
+#stage.is-mobile-portrait #m-rail:not(.mr-open) .mr-btn:not([data-action="pickSurah"]):not([data-action="pickReciter"]):not([data-action="mTafsir"]):not(.mr-more) { display: none; }
+.mr-more { display: none; }
+#stage.is-mobile-portrait .mr-btn.mr-more { display: inline-flex; align-items: center; justify-content: center; }
+#stage.is-mobile-portrait #m-rail.mr-open .mr-more { color: var(--gold-hi); border-color: var(--gold-line-strong); }
+#stage.is-mobile-portrait #m-rail .mr-more i[data-icon] { transition: transform 160ms var(--ease); }
+#stage.is-mobile-portrait #m-rail.mr-open .mr-more i[data-icon] { transform: rotate(180deg); }
+/* opus-019 — LTR phones: ‹ Previous on the left, Next › on the right */
+html[dir="ltr"] #stage.is-mobile-portrait #room-mushaf .m-turn i[data-icon] { transform: scaleX(-1); }
+html[dir="ltr"] #stage.is-mobile-portrait #room-mushaf .m-turn[data-action="mPrev"] { flex-direction: row; }
+html[dir="ltr"] #stage.is-mobile-portrait #room-mushaf .m-turn[data-action="mNext"] { flex-direction: row-reverse; }
+
+@media (prefers-reduced-motion: reduce) {
+  .book.is-waiting .page-inner::before,
+  .page.is-loading .page-inner::before,
+  .m-loadstate[data-state="loading"] .mls-orn { animation: none; }
+  .m-loadstate { animation-duration: 1ms; }
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+   6 · QIBLA SCREEN  (#qibla-modal, js/qibla-screen.js)
+   ══════════════════════════════════════════════════════════════════════ */
+.qibla-card { width: 1680px; height: 940px; max-height: 940px; overflow: hidden; }
+.qibla-card::after {
+  /* quiet rosette behind the dial */
+  content: '';
+  position: absolute;
+  top: 50%;
+  inset-inline-start: -150px;
+  width: 1100px;
+  height: 1100px;
+  margin-top: -500px;
+  background: rgba(var(--t-gold-rgb), .07);
+  -webkit-mask: url('../assets/img/patterns/rosette.svg') center / contain no-repeat;
+  mask: url('../assets/img/patterns/rosette.svg') center / contain no-repeat;
+  pointer-events: none;
+}
+.qibla-card > * { position: relative; z-index: 1; }
+.qibla-body {
+  display: flex;
+  align-items: center;
+  gap: 56px;
+  padding: 18px 64px 30px;
+  overflow: hidden;
+}
+.qb-dial-wrap { flex: none; width: 700px; height: 700px; display: grid; place-items: center; }
+.qb-dial { width: 100%; height: 100%; }
+.qb-svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.qb-bezel { fill: none; stroke: var(--gold); stroke-width: 7; }
+.qb-face { fill: var(--surface-solid); stroke: rgba(var(--t-gold-rgb), .5); stroke-width: 1.5; }
+.qb-geo { fill: none; stroke: rgba(var(--t-gold-rgb), .2); stroke-width: 1.4; }
+.qb-tick { stroke: rgba(var(--t-gold-rgb), .6); stroke-width: 1.6; stroke-linecap: round; }
+.qb-tick.is-major { stroke: var(--gold-hi); stroke-width: 3.2; }
+.qb-num,
+.qb-card,
+.qb-hub-deg,
+.qb-hub-dir { text-anchor: middle; dominant-baseline: central; font-family: var(--f-ui); }
+.qb-num { font-size: 19px; font-weight: 600; fill: var(--alabaster-70); font-variant-numeric: tabular-nums; }
+.qb-card { font-size: 25px; font-weight: 700; fill: var(--alabaster); paint-order: stroke; stroke: var(--surface-solid); stroke-width: 7px; stroke-linejoin: round; }
+.qb-card.is-north { fill: var(--gold-hi); }
+.qb-north { fill: var(--gold-hi); }
+.qb-rose,
+.qb-needle { transform-box: view-box; transform-origin: 320px 320px; }
+.qb-rose { transition: transform 220ms linear; }
+.qb-needle { transition: transform 1200ms cubic-bezier(.2, .8, .2, 1); }
+.qb-wedge { fill: rgba(var(--t-gold-rgb), .16); }
+.qb-arrow { fill: var(--gold-hi); stroke: var(--gold-deep); stroke-width: 1.2; stroke-linejoin: round; }
+.qb-shaft,
+.qb-tail { fill: none; stroke: rgba(var(--t-gold-rgb), .7); stroke-width: 3; stroke-linecap: round; stroke-dasharray: 2 9; }
+.qb-kaaba-disc { fill: var(--gold-hi); stroke: var(--surface-solid); stroke-width: 4; }
+.qb-kaaba-cube { fill: var(--on-gold); }
+.qb-kaaba-band { fill: none; stroke: var(--gold-hi); stroke-width: 3; }
+.qb-kaaba-door { fill: none; stroke: var(--gold-hi); stroke-width: 1.6; }
+.qb-hub { fill: var(--surface-solid-hi); stroke: var(--gold); stroke-width: 3; }
+.qb-hub-deg { font-size: 44px; font-weight: 800; fill: var(--gold-hi); font-variant-numeric: tabular-nums; }
+.qb-hub-dir { font-size: 17px; font-weight: 700; fill: var(--alabaster-70); }
+
+.qb-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 22px; }
+.qb-hero { display: flex; flex-direction: column; gap: 4px; }
+.qb-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--gold-hi);
+}
+.qb-kicker i[data-icon] { font-size: 30px; }
+.qb-deg { display: flex; align-items: baseline; gap: 22px; flex-wrap: wrap; }
+.qb-deg b { font-size: 132px; font-weight: 800; line-height: 1.05; color: var(--alabaster); font-variant-numeric: tabular-nums; direction: ltr; }
+.qb-deg span { font-family: var(--f-classic); font-size: 60px; font-weight: 700; line-height: 1.2; color: var(--gold-hi); }
+.qb-hint { font-size: 23px; line-height: 1.5; color: var(--alabaster-70); }
+.qb-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+.qb-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 18px 24px;
+  border-radius: var(--r-l);
+  background: var(--v3-tile);
+  border: 1px solid var(--v3-tile-line);
+}
+.qb-stat small { font-size: 19px; color: var(--alabaster-70); }
+.qb-stat b { font-size: 30px; line-height: 1.35; color: var(--alabaster); overflow-wrap: anywhere; }
+.qb-how {
+  padding: 20px 24px 22px;
+  border-radius: var(--r-l);
+  background: var(--v3-well);
+  border: 1px solid var(--v3-well-line);
+}
+.qb-how h3 { font-family: var(--f-classic); font-size: 30px; line-height: 1.4; color: var(--gold-hi); margin-bottom: 10px; }
+.qb-steps { display: flex; flex-direction: column; gap: 12px; }
+.qb-steps li { display: flex; align-items: center; gap: 16px; font-size: 24px; line-height: 1.5; color: var(--alabaster); }
+.qb-steps li i {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  font-style: normal;
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--on-gold);
+  background: var(--gold-grad);
+}
+.qb-live {
+  padding: 12px 18px;
+  border-radius: var(--r-m);
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--alabaster);
+  background: rgba(var(--t-gold-rgb), .12);
+  border: 1px solid var(--surface-line);
+}
+.qb-note { font-size: 19px; color: var(--alabaster-70); }
+
+/* phone */
+html.is-mobile-portrait[data-mobile-ux] .qibla-card { width: auto; height: auto; max-height: none; }
+html.is-mobile-portrait[data-mobile-ux] .qibla-card::after { display: none; }
+html.is-mobile-portrait[data-mobile-ux] .qibla-body { flex-direction: column; align-items: stretch; gap: 14px; overflow-y: auto; }
+html.is-mobile-portrait[data-mobile-ux] .qb-dial-wrap { width: min(100%, 330px); height: auto; aspect-ratio: 1; margin: 0 auto; }
+html.is-mobile-portrait[data-mobile-ux] .qb-info { gap: 12px; }
+html.is-mobile-portrait[data-mobile-ux] .qb-hero { align-items: center; text-align: center; }
+html.is-mobile-portrait[data-mobile-ux] .qb-kicker { font-size: 14px; gap: 6px; }
+html.is-mobile-portrait[data-mobile-ux] .qb-kicker i[data-icon] { font-size: 18px; }
+html.is-mobile-portrait[data-mobile-ux] .qb-deg { justify-content: center; gap: 10px; }
+html.is-mobile-portrait[data-mobile-ux] .qb-deg b { font-size: 52px; }
+html.is-mobile-portrait[data-mobile-ux] .qb-deg span { font: 700 22px/1.4 var(--f-ui); }
+html.is-mobile-portrait[data-mobile-ux] .qb-hint { font-size: 13px; }
+html.is-mobile-portrait[data-mobile-ux] .qb-stats { gap: 8px; }
+html.is-mobile-portrait[data-mobile-ux] .qb-stat { padding: 10px 12px; border-radius: 14px; }
+html.is-mobile-portrait[data-mobile-ux] .qb-stat small { font-size: 12px; }
+html.is-mobile-portrait[data-mobile-ux] .qb-stat b { font-size: 15px; }
+html.is-mobile-portrait[data-mobile-ux] .qb-how { padding: 12px 14px; border-radius: 14px; }
+html.is-mobile-portrait[data-mobile-ux] .qb-how h3 { font: 700 15px/1.5 var(--f-ui); margin-bottom: 6px; }
+html.is-mobile-portrait[data-mobile-ux] .qb-steps { gap: 8px; }
+html.is-mobile-portrait[data-mobile-ux] .qb-steps li { font-size: 13.5px; gap: 10px; align-items: flex-start; }
+html.is-mobile-portrait[data-mobile-ux] .qb-steps li i { width: 26px; height: 26px; font-size: 13px; }
+html.is-mobile-portrait[data-mobile-ux] .qb-live { font-size: 13px; padding: 9px 12px; }
+html.is-mobile-portrait[data-mobile-ux] .qb-note { font-size: 12px; text-align: center; }
+@media (prefers-reduced-motion: reduce) {
+  .qb-needle, .qb-rose { transition: none; }
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+   7 · LAYOUT FIXES FROM THE QA MATRIX
+   ══════════════════════════════════════════════════════════════════════ */
+/* neon-005 — phone top bar: text pills (Khatmah, Tarawih) get their own row, icon actions sit
+   on the next one, so a seasonal pill or a long translation can never spill into its neighbour */
+#stage.is-mobile-portrait .tb-pills { flex-wrap: wrap; row-gap: 8px; justify-content: space-between; }
+#stage.is-mobile-portrait .tb-pills::after { content: ''; flex: 0 0 100%; height: 0; order: 0; }
+#stage.is-mobile-portrait .tb-pills > button { order: 1; }
+#stage.is-mobile-portrait .tb-pills > #khatmah-btn { order: -2; flex: 1 1 0; margin-inline-end: 0; justify-content: center; height: 44px; border-radius: 22px; }
+#stage.is-mobile-portrait .tb-pills > .tarawih-pill { order: -1; flex: 0 1 auto; min-width: 44px; width: auto; height: 44px; padding: 0 12px; border-radius: 22px; }
+#stage.is-mobile-portrait .tb-pills > .tarawih-pill span,
+#stage.is-mobile-portrait .tb-pills > #khatmah-btn span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#stage.is-mobile-portrait .tb-pills:has(.kahf-pill:not([hidden])):has(.eid-pill:not([hidden])) #khatmah-btn i { display: inline-flex; }
+#stage.is-mobile-portrait .tb-pills:has(.kahf-pill:not([hidden])):has(.eid-pill:not([hidden])) #khatmah-btn { padding: 0 12px; font-size: 12.5px; }
+
+/* opus-011 — parchment Home card: the counter gets the same paper pill as its neighbours,
+   so "111 / 851" no longer reads as struck through by the ornamental band behind it */
+#stage:not([data-card-palette="night"]) #room-home .pc-counter {
+  justify-content: center;
+  gap: 4px;
+  height: 48px;
+  padding: 0 18px;
+  border-radius: 24px;
+  background: rgba(255, 250, 235, .9);
+  border: 1px solid rgba(106, 78, 30, .5);
+  box-shadow: 0 6px 14px -8px rgba(60, 40, 10, .45), inset 0 1px 0 rgba(255, 255, 255, .7);
+}
+#stage.is-mobile-portrait:not([data-card-palette="night"]) #room-home .pc-counter { height: 40px; padding: 0 12px; }
+/* Kiswah's automatic card is black silk, not paper */
+html[data-theme="makkah-kiswah"] #stage[data-card-palette="auto"] #room-home .pc-counter {
+  background: rgba(227, 181, 66, .10);
+  border-color: var(--gold-line-strong);
+  box-shadow: none;
+}
+
+/* neon-004 — Large Print: the control strip follows the card palette. Paper strip only on the
+   parchment card; on the night card it is a dark strip, so the gold controls keep their contrast */
+html[data-fs="large"] #stage[data-card-palette="night"] #room-home .pc-controls,
+html[data-fs="large"][data-theme] #stage[data-card-palette="night"] #room-home .pc-controls {
+  background: rgba(var(--scrim-rgb), .62);
+  border-color: var(--night-gold-line, rgba(228, 198, 141, .4));
+  box-shadow: 0 10px 22px -12px rgba(0, 0, 0, .7), inset 0 1px 0 rgba(243, 236, 221, .08);
+}
+html[data-fs="large"][data-theme="andalus-sand"] #stage[data-card-palette="night"] #room-home .pc-controls { background: rgba(20, 14, 6, .5); }
+html[data-fs="large"] #stage:not([data-card-palette="night"]) #room-home .pc-counter,
+html[data-fs="large"][data-theme="makkah-kiswah"] #stage[data-card-palette="auto"] #room-home .pc-counter { background: none; border: 0; box-shadow: none; padding: 0 6px; }
+
+/* neon-006 — phone Ramadan pace line spans the card and may wrap, so the target page stays visible */
+#stage.is-mobile-portrait .rs-pace {
+  grid-column: 1 / -1;
+  height: auto;
+  min-height: 30px;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  padding: 5px 10px;
+  margin: 0;
+}
+#stage.is-mobile-portrait .rs-pace-txt { white-space: normal; text-align: center; line-height: 1.5; overflow: visible; }
+
+/* neon-002 — phone Khatmah: the Ramadan pace block has its own grid row above the actions */
+html.is-mobile-portrait[data-mobile-ux] .kh-summary { grid-template-areas: "meta" "bar" "ramadan" "actions"; }
+html.is-mobile-portrait[data-mobile-ux] .kh-ramadan { grid-area: ramadan; grid-row: auto; grid-column: auto; padding: 12px; gap: 8px; }
+html.is-mobile-portrait[data-mobile-ux] .kh-ramadan .khr-text { font-size: 14px; line-height: 1.6; }
+html.is-mobile-portrait[data-mobile-ux] .kh-ramadan .khr-status { font-size: 13px; line-height: 1.6; }
+html.is-mobile-portrait[data-mobile-ux] #khatmah-body .khr-replan {
+  justify-self: stretch;
+  height: auto;
+  min-height: 44px;
+  padding: 8px 12px;
+  font-size: 13px;
+  line-height: 1.45;
+}
+html.is-mobile-portrait[data-mobile-ux] #khatmah-body .khr-replan span { white-space: normal; overflow: visible; text-align: center; }
+
+/* neon-011 — eight scholars in one TV row: the name may take a third line so the surname survives */
+.sl-grid.is-n7 .sl-card-name,
+.sl-grid.is-n8 .sl-card-name { -webkit-line-clamp: 3; overflow-wrap: anywhere; }
+.sl-grid.is-n7 .sl-card-spec,
+.sl-grid.is-n8 .sl-card-spec { -webkit-line-clamp: 3; }
+
+/* neon-012 — picker labels wrap to two lines (Juz ordinals, long calculation-method names) */
+#stage:not(.is-mobile-portrait) .pk-text b {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+  line-height: 1.32;
+  overflow-wrap: anywhere;
+}
+#stage:not(.is-mobile-portrait) .pk-item { min-height: 92px; }
+
+/* neon-014 — phone Studio: 44px touch targets; the visible switch track keeps its 30px height */
+#stage.is-mobile-portrait .pc-switch {
+  height: 44px;
+  border-width: 7px 0;
+  border-style: solid;
+  border-color: transparent;
+  background-clip: padding-box;
+  box-shadow: inset 0 0 0 1px rgba(var(--t-gold-rgb), .42);
+}
+#stage.is-mobile-portrait .pc-search { height: 48px; }
+#stage.is-mobile-portrait .pc-pill-link { height: 44px; min-height: 44px; }
+
+/* fable-017 — Local Content Studio at full-HD: larger type and avatars */
+#stage:not(.is-mobile-portrait) .pc-studio .pc-item { padding: 12px 16px; gap: 16px; }
+#stage:not(.is-mobile-portrait) .pc-studio .pc-item:not(.pc-tv-item) .pc-thumb.is-round { width: 60px; height: 60px; }
+#stage:not(.is-mobile-portrait) .pc-studio .pc-item-meta b { font-size: 21px; }
+#stage:not(.is-mobile-portrait) .pc-studio .pc-item-meta small { font-size: 16.5px; }
+#stage:not(.is-mobile-portrait) .pc-hub-card .pc-note { font-size: 17.5px; line-height: 1.6; }
+#stage:not(.is-mobile-portrait) .pc-studio-tabs .pc-tab { height: 54px; font-size: 19px; }
+/* Kiswah with the parchment card forced: paper strip too (its bronze controls need a light ground) */
+html[data-fs="large"][data-theme="makkah-kiswah"] #stage[data-card-palette="parchment"] #room-home .pc-controls {
+  background: rgba(255, 250, 235, .9);
+  border-color: rgba(138, 106, 46, .42);
+  box-shadow: 0 10px 22px -12px rgba(40, 28, 10, .55), inset 0 1px 0 rgba(255, 255, 255, .7);
+}
+
+/* fable-017 — phone wizard steps 2 and 4: the panel fills the step instead of leaving it empty */
+html.is-mobile-portrait[data-mobile-ux] #wiz-body :is(.wiz-clock-big, .wiz-hijri-big) { flex: 1 1 auto; justify-content: center; }
+
+/* ══════════════════════════════════════════════════════════════════════
+   8 · ATMOSPHERE — geometric ornaments (static SVG, no blur, no motion)
+   patterns/*-gold.svg for the dark themes, *-bronze.svg for Andalus Sand
+   ══════════════════════════════════════════════════════════════════════ */
+/* Dialog heads carry a rosette in the corner where the close button sits */
+.modal-head {
+  background-image: url('../assets/img/patterns/rosette-gold.svg');
+  background-repeat: no-repeat;
+  background-size: 280px 280px;
+}
+html[dir="rtl"] .modal-head { background-position: left -68px center; }
+html[dir="ltr"] .modal-head { background-position: right -68px center; }
+html[data-theme="andalus-sand"] .modal-head { background-image: url('../assets/img/patterns/rosette-bronze.svg'); }
+html.is-mobile-portrait[data-mobile-ux] .modal .modal-head { background-size: 190px 190px; }
+html.is-mobile-portrait[data-mobile-ux][dir="rtl"] .modal .modal-head { background-position: left -64px center; }
+html.is-mobile-portrait[data-mobile-ux][dir="ltr"] .modal .modal-head { background-position: right -64px center; }
+
+/* Rooms: a star-and-cross band fades in behind the room header */
+.room-generic > .room-bg::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 340px;
+  background: url('../assets/img/patterns/girih-tile-gold.svg') 50% 0 / 120px 120px;
+  -webkit-mask-image: linear-gradient(180deg, rgba(0, 0, 0, .85), transparent);
+  mask-image: linear-gradient(180deg, rgba(0, 0, 0, .85), transparent);
+  pointer-events: none;
+}
+html[data-theme="andalus-sand"] .room-generic > .room-bg::after { background-image: url('../assets/img/patterns/girih-tile-bronze.svg'); }
+#stage.is-mobile-portrait .room-generic > .room-bg::after { height: 220px; background-size: 84px 84px; }
+
+/* Masjid board: a large rosette behind the clock gives the empty middle a centre */
+.mj-hero { position: relative; }
+.mj-hero::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 760px;
+  height: 760px;
+  margin: -380px 0 0 -380px;
+  background: url('../assets/img/patterns/rosette-gold.svg') center / contain no-repeat;
+  opacity: .55;
+  pointer-events: none;
+}
+html[data-theme="andalus-sand"] .mj-hero::before { background-image: url('../assets/img/patterns/rosette-bronze.svg'); }
+.mj-hero > * { position: relative; }
+html.is-mobile-portrait[data-mobile-ux] .mj-hero::before { width: 320px; height: 320px; margin: -160px 0 0 -160px; }
+
+/* PIN pad: the shield sits on a small rosette */
+.pin-head { position: relative; }
+.pin-head::before {
+  content: '';
+  position: absolute;
+  top: -34px;
+  left: 50%;
+  width: 190px;
+  height: 190px;
+  margin-left: -95px;
+  background: url('../assets/img/patterns/rosette-gold.svg') center / contain no-repeat;
+  pointer-events: none;
+}
+html[data-theme="andalus-sand"] .pin-head::before { background-image: url('../assets/img/patterns/rosette-bronze.svg'); }
+.pin-head > * { position: relative; }
+
+/* Local recitations (empty state) and the Khatmah summary: a quiet tiled ground instead of a flat panel */
+.lq-panel,
+.kh-summary {
+  background-image: url('../assets/img/patterns/girih-tile-gold.svg');
+  background-size: 96px 96px;
+  background-position: 50% 50%;
+}
+html[data-theme="andalus-sand"] .lq-panel,
+html[data-theme="andalus-sand"] .kh-summary { background-image: url('../assets/img/patterns/girih-tile-bronze.svg'); }
+
+/* Settings → Qibla: the badge and its "open compass" button sit apart */
+#set-qibla { gap: 18px; }
+
+/* Mushaf rail: the long utility label ("Hide text to test") wraps instead of being cut */
+#stage:not(.is-mobile-portrait) .mr-util .mr-btn { height: auto; min-height: 66px; padding-block: 6px; }
+#stage:not(.is-mobile-portrait) .mr-util .mr-btn b { white-space: normal; overflow: visible; text-overflow: clip; text-align: center; line-height: 1.25; font-size: 16px; }
+
+/* Masjid board: the solid base under the themed artwork is the theme's own deepest tone */
+.masjid-overlay { background-color: var(--navy-990); }
+html[data-theme="andalus-sand"] .masjid-overlay { background-color: #1E150B; }

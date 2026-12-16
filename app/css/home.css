@@ -242,20 +242,20 @@
   border-radius: 50%;
   box-shadow: 0 0 0 2px rgba(0, 0, 0, .42);
 }
-.analog .tick { stroke: rgba(19, 34, 58, .55); stroke-width: 1; stroke-linecap: round; }
+.analog .tick { stroke: var(--dial-ink-soft, rgba(19, 34, 58, .55)); stroke-width: 1; stroke-linecap: round; }
 .analog .tick.major { stroke: #8E6C27; stroke-width: 2.6; }
 .analog-num text {
   font-family: var(--f-ui);
   font-weight: 700;
   font-size: 17px;
-  fill: #13223A;
+  fill: var(--dial-ink, #13223A);
   text-anchor: middle;
   dominant-baseline: central;
 }
 .hand { transform-box: view-box; transform-origin: 100px 100px; }
 .hand path { stroke-linecap: round; fill: none; }
-.hand-h path { stroke: #13223A; stroke-width: 7; }
-.hand-m path { stroke: #13223A; stroke-width: 4.4; }
+.hand-h path { stroke: var(--dial-ink, #13223A); stroke-width: 7; }
+.hand-m path { stroke: var(--dial-ink, #13223A); stroke-width: 4.4; }
 .hand-s { will-change: transform; }
 .hand-s path { stroke: #B8902F; stroke-width: 1.8; }
 .hand-s circle { fill: #B8902F; }
@@ -802,7 +802,7 @@
   stroke-width: 6;
   pointer-events: none;
 }
-.clock-arc-bg { stroke: rgba(12, 23, 40, .8); }
+.clock-arc-bg { stroke: var(--dial-track, rgba(12, 23, 40, .8)); }
 .clock-arc {
   stroke: #FBE7A1;
   stroke-linecap: round;

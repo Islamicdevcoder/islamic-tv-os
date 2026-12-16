@@ -38,6 +38,7 @@ import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
+import android.webkit.WebStorage;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
@@ -73,8 +74,8 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 public class MainActivity extends Activity {
-    private static final int APP_VERSION_CODE = 60000;
-    private static final String APP_VERSION_NAME = "6.0.0";
+    private static final int APP_VERSION_CODE = 60100;
+    private static final String APP_VERSION_NAME = "6.1.0";
     private int resolvedVersionCode = APP_VERSION_CODE;
     private String resolvedVersionName = APP_VERSION_NAME;
     private boolean versionResolved = false;
@@ -109,6 +110,7 @@ public class MainActivity extends Activity {
     private boolean studioStarted;
     private volatile String pairingHtml;
     private PinVault vault;
+    private WebView storageCleanup;
     private static final int TEAL = 0xff0a1a20;
     private static final int GOLD = 0xffdfb25f;
     private ValueCallback<Uri[]> filePathCallback;
@@ -239,6 +241,7 @@ public class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
         prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
         vault = new PinVault(prefs);
+        pool.execute(vault::migrate);
 
         String savedBg = prefs.getString(KEY_THEME_BG, "#060D11");
         int initialBg;
@@ -260,12 +263,15 @@ public class MainActivity extends Activity {
             w.setAttributes(lp);
         }
 
+        final String guard = PhoneAssets.studioGuard(getAssets());
         sanctuary = createSanctuary();
         webView = new WebView(this);
         webView.setBackgroundColor(initialBg);
         WebSettings ws = webView.getSettings();
         ws.setJavaScriptEnabled(true);
         ws.setDomStorageEnabled(true);
+        ws.setSaveFormData(false);
+        webView.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
         ws.setAllowFileAccess(false);
         ws.setAllowContentAccess(false);
         ws.setDatabaseEnabled(true);
@@ -331,7 +337,7 @@ public class MainActivity extends Activity {
                     if (!"GET".equals(request.getMethod()) || !matchesExpectedTvUrl(uri.toString())) {
                         return PhoneAssets.missing();
                     }
-                    return PhoneAssets.studio("http://" + uri.getEncodedAuthority());
+                    return PhoneAssets.studio("http://" + uri.getEncodedAuthority(), guard);
                 }
                 if ("offline.invalid".equals(uri.getHost())) {
                     if (offlineScreenVisible && (uri.toString().equals(LOCAL_PAGE + "jsQR.js")
@@ -423,9 +429,52 @@ public class MainActivity extends Activity {
             root.setFitsSystemWindows(true);
         }
         setContentView(root);
+        cleanLegacyStudioStorage(guard);
         handleStartIntent(getIntent());
         // Preload once, even for upgrading users who open directly in Studio.
         sanctuary.loadUrl(PhoneAssets.START);
+    }
+
+    // Scrub saved TV origins even when offline. Never clear Sanctuary's unrelated
+    // reading progress or settings. Every subsequent Studio load also runs the guard.
+    private void cleanLegacyStudioStorage(String guard) {
+        final String done = "studio_storage_clean_v1";
+        if (prefs.getBoolean(done, false)) return;
+        List<String> bases = savedTvBases();
+        WebStorage.getInstance().getOrigins(origins -> {
+            if (isFinishing() || isDestroyed()) return;
+            // Also include previously visited TVs no longer in the saved list.
+            if (origins != null) for (Object key : origins.keySet()) {
+                Uri uri = Uri.parse(String.valueOf(key));
+                if (!isLanTv(uri)) continue;
+                String base = "http://" + uri.getEncodedAuthority();
+                if (!bases.contains(base)) bases.add(base);
+            }
+            if (!bases.isEmpty()) scrubStudioOrigins(bases, guard, done);
+        });
+    }
+
+    private void scrubStudioOrigins(List<String> bases, String guard, String done) {
+        storageCleanup = new WebView(this);
+        WebSettings settings = storageCleanup.getSettings();
+        settings.setBlockNetworkLoads(true);
+        settings.setAllowFileAccess(false);
+        settings.setAllowContentAccess(false);
+        settings.setDomStorageEnabled(true);
+        settings.setJavaScriptEnabled(true);
+        storageCleanup.setWebViewClient(new WebViewClient() {
+            @Override public void onPageFinished(WebView view, String url) {
+                if (view != storageCleanup) return;
+                if (!bases.isEmpty()) {
+                    view.loadDataWithBaseURL(bases.remove(0), guard, "text/html", "UTF-8", null);
+                    return;
+                }
+                prefs.edit().putBoolean(done, true).apply();
+                storageCleanup = null;
+                view.destroy();
+            }
+        });
+        storageCleanup.loadDataWithBaseURL(bases.remove(0), guard, "text/html", "UTF-8", null);
     }
 
     @Override
@@ -1487,6 +1536,7 @@ public class MainActivity extends Activity {
         cancelLoadWatchdog();
         mainHandler.removeCallbacksAndMessages(null);
         pool.shutdownNow();
+        if (storageCleanup != null) storageCleanup.destroy();
         for (WebView page : new WebView[]{webView, sanctuary}) {
             ((FrameLayout) page.getParent()).removeView(page);
             page.stopLoading();

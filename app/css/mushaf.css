@@ -485,24 +485,24 @@
 @keyframes turnPrev { from { opacity: .35; transform: translateX(18px); } to { opacity: 1; transform: none; } }
 
 /* night reading */
-#room-mushaf.m-night .page-inner { background: #11161D; }
+#room-mushaf.m-night .page-inner { background: var(--night-page, #11161D); }
 #room-mushaf.m-night .page img { mix-blend-mode: normal; filter: invert(.9) hue-rotate(180deg) sepia(.28) brightness(.92); }
 #room-mushaf.m-night .ayah-poly.is-active { fill: rgba(229, 197, 107, .26); stroke: rgba(229, 197, 107, .8); }
 #room-mushaf.m-night .ayah-poly.is-cursor { fill: rgba(76, 217, 155, .28); stroke: #5CE0A8; }
 #room-mushaf.m-night .page-inner::after { opacity: .5; }
 #room-mushaf.m-night .page-left {
   box-shadow:
-    -2px 0 0 #262E3A, -5px 1px 0 #1A202A, -8px 2px 0 rgba(122, 92, 30, .48),
+    -2px 0 0 var(--night-edge-a, #262E3A), -5px 1px 0 var(--night-edge-b, #1A202A), -8px 2px 0 rgba(122, 92, 30, .48),
     -12px 14px 20px -6px rgba(0, 0, 0, .82);
 }
 #room-mushaf.m-night .page-right {
   box-shadow:
-    2px 0 0 #262E3A, 5px 1px 0 #1A202A, 8px 2px 0 rgba(122, 92, 30, .48),
+    2px 0 0 var(--night-edge-a, #262E3A), 5px 1px 0 var(--night-edge-b, #1A202A), 8px 2px 0 rgba(122, 92, 30, .48),
     12px 14px 20px -6px rgba(0, 0, 0, .82);
 }
 #room-mushaf.m-night .tafsir {
   color: var(--alabaster);
-  background: linear-gradient(180deg, #0E1622, #0A101A);
+  background: linear-gradient(180deg, var(--night-panel-a, #0E1622), var(--night-panel-b, #0A101A));
   border: 1px solid rgba(212, 175, 55, .32);
   box-shadow: 0 0 0 1px rgba(212, 175, 55, .36), 0 0 0 6px rgba(4, 8, 14, .65), 0 40px 80px -30px rgba(0, 0, 0, .92);
 }

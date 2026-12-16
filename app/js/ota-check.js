@@ -21,7 +21,7 @@
   }
 
   function newer(tag) {
-    const latest = version.exec(tag), current = version.exec(root.dataset.appVersion || '5.4.0');
+    const latest = version.exec(tag), current = version.exec(root.dataset.appVersion || '6.1.0');
     if (!latest || !current) return false;
     for (let i = 1; i <= 3; i++) {
       const diff = Number(latest[i]) - Number(current[i]);

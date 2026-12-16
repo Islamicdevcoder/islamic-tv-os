@@ -2169,7 +2169,7 @@ html[data-theme="andalus-sand"] .studio-room { color: #FFFDF8; background: #7A4E
   font-size: 30px;
   line-height: 1.7;
   color: var(--gold-hi);
-  background: radial-gradient(circle at 50% 45%, rgba(22, 38, 62, .96), rgba(9, 17, 30, .98));
+  background: radial-gradient(circle at 50% 45%, rgba(var(--t-hi-rgb, 22, 38, 62), .96), rgba(var(--t-deep-rgb, 9, 17, 30), .98));
   border: 2px dashed var(--gold-line-strong);
   direction: rtl;
 }
@@ -2185,7 +2185,7 @@ html[data-theme="andalus-sand"] .studio-room { color: #FFFDF8; background: #7A4E
   border-radius: 24px;
   text-align: center;
   color: #FFFDF6;
-  background: linear-gradient(180deg, rgba(16, 42, 64, .98), rgba(7, 18, 34, .98));
+  background: linear-gradient(180deg, var(--surface-solid-hi, #102A40), var(--surface-solid, #071222));
   border: 2px solid #F0D68A;
   box-shadow: 0 32px 80px -20px rgba(0, 0, 0, .9);
   direction: rtl;

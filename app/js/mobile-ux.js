@@ -166,5 +166,33 @@
     else syncLayout();
   });
   new MutationObserver(syncLayout).observe(root, { attributes: true, attributeFilter: ['class', 'lang'] });
+
+  // v6.1 · Phone Mushaf: the tool rail collapses to one row (Surah, Reciter, Tafsir); "More" reveals the rest.
+  // The button only shows in the portrait layout (css/v61-polish.css), so the TV rail is unchanged.
+  const rail = document.getElementById('m-rail');
+  if (rail) {
+    const more = document.createElement('button');
+    more.type = 'button';
+    more.id = 'm-more-btn';
+    more.className = 'mr-btn mr-more';
+    more.setAttribute('aria-expanded', 'false');
+    more.setAttribute('aria-controls', 'm-rail');
+    more.innerHTML = '<i data-icon="chev-d"></i><b></b>';
+    const paintMore = () => {
+      const i18n = window.IslamicI18n;
+      const v = i18n && typeof i18n.t === 'function' ? i18n.t('mushaf.more') : '';
+      const text = v && v !== 'mushaf.more' ? v : (root.lang === 'ar' ? 'المزيد' : 'More');
+      const b = more.querySelector('b');
+      if (b.textContent !== text) b.textContent = text;
+    };
+    more.addEventListener('click', () => {
+      more.setAttribute('aria-expanded', String(rail.classList.toggle('mr-open')));
+    });
+    rail.appendChild(more);
+    const app = window.__ISLAMIC_APP__;
+    if (app && app.v53 && typeof app.v53.hydrateIcons === 'function') app.v53.hydrateIcons(more);
+    new MutationObserver(paintMore).observe(root, { attributes: true, attributeFilter: ['lang'] });
+    paintMore();
+  }
   syncLayout();
 })();

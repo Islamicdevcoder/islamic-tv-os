@@ -7,6 +7,7 @@ import android.webkit.WebResourceResponse;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.SequenceInputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
@@ -64,9 +65,17 @@ final class PhoneAssets {
         }
     }
 
+    static String studioGuard(AssetManager assets) {
+        try (java.util.Scanner scan = new java.util.Scanner(assets.open("www/studio-storage.js"), "UTF-8")) {
+            return "<!doctype html><script>" + scan.useDelimiter("\\A").next() + "</script>";
+        } catch (IOException | java.util.NoSuchElementException missing) {
+            throw new IllegalStateException("Missing Studio storage guard", missing);
+        }
+    }
+
     // addJavascriptInterface is exposed to every frame. Enforce a frame-free
     // Studio document before any page script runs, and never follow redirects.
-    static WebResourceResponse studio(String base) {
+    static WebResourceResponse studio(String base, String guard) {
         HttpURLConnection connection = null;
         try {
             connection = (HttpURLConnection) new URL(base + "/customize").openConnection();
@@ -77,7 +86,8 @@ final class PhoneAssets {
                 return new WebResourceResponse("text/html", "UTF-8", 200, "OK",
                         Collections.singletonMap("Content-Security-Policy",
                             "frame-src 'none'; object-src 'none'; script-src 'self' 'unsafe-inline'; base-uri 'none'"),
-                        connection.getInputStream());
+                        new SequenceInputStream(new ByteArrayInputStream(guard.getBytes(StandardCharsets.UTF_8)),
+                                connection.getInputStream()));
             }
         } catch (IOException | SecurityException e) {
             // A non-2xx response triggers the normal offline/reconnect flow.

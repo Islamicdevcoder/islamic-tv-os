@@ -2,6 +2,8 @@
 (function () {
   'use strict';
 
+  // Standard transliterations, shown instead of the Arabic name in non-Arabic-script UIs.
+  const SURAH_LATIN = ("Al-Fatihah|Al-Baqarah|Ali 'Imran|An-Nisa|Al-Ma'idah|Al-An'am|Al-A'raf|Al-Anfal|At-Tawbah|Yunus|Hud|Yusuf|Ar-Ra'd|Ibrahim|Al-Hijr|An-Nahl|Al-Isra|Al-Kahf|Maryam|Taha|Al-Anbiya|Al-Hajj|Al-Mu'minun|An-Nur|Al-Furqan|Ash-Shu'ara|An-Naml|Al-Qasas|Al-'Ankabut|Ar-Rum|Luqman|As-Sajdah|Al-Ahzab|Saba|Fatir|Ya-Sin|As-Saffat|Sad|Az-Zumar|Ghafir|Fussilat|Ash-Shura|Az-Zukhruf|Ad-Dukhan|Al-Jathiyah|Al-Ahqaf|Muhammad|Al-Fath|Al-Hujurat|Qaf|Adh-Dhariyat|At-Tur|An-Najm|Al-Qamar|Ar-Rahman|Al-Waqi'ah|Al-Hadid|Al-Mujadilah|Al-Hashr|Al-Mumtahanah|As-Saff|Al-Jumu'ah|Al-Munafiqun|At-Taghabun|At-Talaq|At-Tahrim|Al-Mulk|Al-Qalam|Al-Haqqah|Al-Ma'arij|Nuh|Al-Jinn|Al-Muzzammil|Al-Muddaththir|Al-Qiyamah|Al-Insan|Al-Mursalat|An-Naba|An-Nazi'at|'Abasa|At-Takwir|Al-Infitar|Al-Mutaffifin|Al-Inshiqaq|Al-Buruj|At-Tariq|Al-A'la|Al-Ghashiyah|Al-Fajr|Al-Balad|Ash-Shams|Al-Layl|Ad-Duha|Ash-Sharh|At-Tin|Al-'Alaq|Al-Qadr|Al-Bayyinah|Az-Zalzalah|Al-'Adiyat|Al-Qari'ah|At-Takathur|Al-'Asr|Al-Humazah|Al-Fil|Quraysh|Al-Ma'un|Al-Kawthar|Al-Kafirun|An-Nasr|Al-Masad|Al-Ikhlas|Al-Falaq|An-Nas").split('|');
   // Quran Foundation chapter metadata, Hafs 604-page Madinah edition.
   const SURAHS = [
     ["الفاتحة",7,1,false],
@@ -17,7 +19,7 @@
     ["هود",123,221,false],
     ["يوسف",111,235,false],
     ["الرعد",43,249,true],
-    ["ابراهيم",52,255,false],
+    ["إبراهيم",52,255,false],
     ["الحجر",99,262,false],
     ["النحل",128,267,false],
     ["الإسراء",111,282,false],
@@ -79,15 +81,15 @@
     ["المزمل",20,574,false],
     ["المدثر",56,575,false],
     ["القيامة",40,577,false],
-    ["الانسان",31,578,true],
+    ["الإنسان",31,578,true],
     ["المرسلات",50,580,false],
     ["النبإ",40,582,false],
     ["النازعات",46,583,false],
     ["عبس",42,585,false],
     ["التكوير",29,586,false],
-    ["الإنفطار",19,587,false],
+    ["الانفطار",19,587,false],
     ["المطففين",36,587,false],
-    ["الإنشقاق",25,589,false],
+    ["الانشقاق",25,589,false],
     ["البروج",22,590,false],
     ["الطارق",17,591,false],
     ["الأعلى",19,591,false],
@@ -119,7 +121,7 @@
     ["الفلق",5,604,false],
     ["الناس",6,604,false]
   ].map(([name, ayahs, startPage, madani], index) => ({
-    num: index + 1, name, ayahs, startPage, type: madani ? 'مدنية' : 'مكية'
+    num: index + 1, name, ayahs, startPage, type: madani ? 'مدنية' : 'مكية', en: SURAH_LATIN[index]
   }));
   const JUZ_PAGES = [1,22,42,62,82,102,121,142,162,182,201,222,242,262,282,302,322,342,362,382,402,422,442,462,482,502,522,542,562,582];
   const JUZ_START_VERSE_IDS = [1,149,260,386,517,641,751,900,1042,1201,1328,1479,1649,1803,2030,2215,2484,2674,2876,3215,3386,3564,3733,4090,4265,4511,4706,5105,5242,5673];
@@ -144,7 +146,7 @@
   const SHEIKHS = [
     {
       "id": "huwayni",
-      "name": "الشيخ أبو إسحاق الحويني",
+      "name": "الشيخ أبو إسحاق الحويني رحمه الله",
       "title": "من أهل الحديث في مصر، عُني بتخريج الأحاديث وشرح كتب السنة.",
       "specialty": "علوم الحديث",
       "accentColor": "#956a43",
@@ -271,7 +273,7 @@
     },
     {
       "id": "albani",
-      "name": "الإمام الألباني",
+      "name": "الإمام الألباني رحمه الله",
       "title": "محمد ناصر الدين الألباني، محدّث اعتنى بتخريج السنة وتمييز صحيحها من ضعيفها.",
       "specialty": "الحديث وتخريجه",
       "accentColor": "#5d677c",
@@ -524,7 +526,8 @@
     return [
       ...seekRefuge.map(t => dhikr(t, 3, 'أبو داود ٥٠٨٢', 'الإخلاص والمعوذتان ثلاث مرات تكفيك من كل شيء.')),
       dhikr(kingdom + ' الملك لله والحمد لله، ' + tawhid + '، رب أسألك خير ما في ' + time + ' وخير ما ' + after + '، وأعوذ بك من شر ما في ' + time + ' وشر ما ' + after + '، رب أعوذ بك من الكسل وسوء الكِبَر، رب أعوذ بك من عذاب في النار وعذاب في القبر', 1, 'مسلم ٢٧٢٣', 'سؤال خير الوقت والاستعاذة من شره.'),
-      dhikr(morning ? 'اللهم بك أصبحنا وبك أمسينا وبك نحيا وبك نموت وإليك النشور' : 'اللهم بك أمسينا وبك نحيا وبك نموت وإليك النشور', 1, 'أبو داود ٥٠٦٨', 'إقرار بأن الحياة والموت بيد الله.'),
+      // Morning: Abu Dawud 5068 / Tirmidhi 3391. Evening (with «وبك أصبحنا … وإليك المصير»): Ibn Majah 3868, al-Adab al-Mufrad 1199, as in Hisn al-Muslim.
+      dhikr(morning ? 'اللهم بك أصبحنا، وبك أمسينا، وبك نحيا، وبك نموت، وإليك النشور' : 'اللهم بك أمسينا، وبك أصبحنا، وبك نحيا، وبك نموت، وإليك المصير', 1, morning ? 'أبو داود ٥٠٦٨ · الترمذي ٣٣٩١' : 'ابن ماجه ٣٨٦٨ · الأدب المفرد ١١٩٩', 'إقرار بأن الحياة والموت بيد الله.'),
       dhikr('اللهم أنت ربي لا إله إلا أنت، خلقتني وأنا عبدك، وأنا على عهدك ووعدك ما استطعت، أعوذ بك من شر ما صنعت، أبوء لك بنعمتك علي وأبوء لك بذنبي، فاغفر لي فإنه لا يغفر الذنوب إلا أنت', 1, 'البخاري ٦٣٠٦', 'من قال سيد الاستغفار موقنًا به ثم مات في يومه أو ليلته كان من أهل الجنة.'),
       dhikr('بسم الله الذي لا يضر مع اسمه شيء في الأرض ولا في السماء وهو السميع العليم', 3, 'الترمذي ٣٣٨٨', 'استعاذة باسم الله من الضر.'),
       dhikr('اللهم إني أسألك العافية في الدنيا والآخرة، اللهم إني أسألك العفو والعافية في ديني ودنياي وأهلي ومالي، اللهم استر عوراتي وآمن روعاتي، اللهم احفظني من بين يدي ومن خلفي وعن يميني وعن شمالي ومن فوقي، وأعوذ بعظمتك أن أغتال من تحتي', 1, 'أبو داود ٥٠٧٤', 'دعاء جامع بالعافية والحفظ من كل جهة.'),

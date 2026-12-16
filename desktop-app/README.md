@@ -1,12 +1,12 @@
-# Islamic TV OS v5.2.0 for desktop
+# Islamic TV OS v6.1.0 for desktop
 
-Choose the installer for your system from the [v5.2.0 release](https://github.com/Islamicdevcoder/islamic-tv-os/releases/tag/v5.2.0). Compare the file’s SHA-256 digest with the matching line in `SHA256SUMS.txt` before installation.
+Choose the installer for your system from the [v6.1.0 release](https://github.com/Islamicdevcoder/islamic-tv-os/releases/tag/v6.1.0). Compare the file’s SHA-256 digest with the matching line in `SHA256SUMS.txt` before installation.
 
 | Platform | Installer |
 | --- | --- |
-| Windows x64 | `Islamic.TV.OS_5.2.0_x64-setup.exe` or `Islamic.TV.OS_5.2.0_x64_en-US.msi` |
-| macOS on Apple silicon | `Islamic.TV.OS_5.2.0_aarch64.dmg` |
-| Linux x64 | `Islamic.TV.OS_5.2.0_amd64.AppImage` or `Islamic.TV.OS_5.2.0_amd64.deb` |
+| Windows x64 | `Islamic.TV.OS_6.1.0_x64-setup.exe` or `Islamic.TV.OS_6.1.0_x64_en-US.msi` |
+| macOS on Apple silicon | `Islamic.TV.OS_6.1.0_aarch64.dmg` |
+| Linux x64 | `Islamic.TV.OS_6.1.0_amd64.AppImage` or `Islamic.TV.OS_6.1.0_amd64.deb` |
 
 For distribution through package managers, see the [WinGet manifest guide](../docs/stores/winget/README.md) and [Homebrew cask guide](../docs/stores/homebrew/README.md). Check the published package version before installing.
 

@@ -421,7 +421,9 @@
     wrap.appendChild(tvCard);
 
     function isAr() { return (document.documentElement.lang || 'ar').slice(0, 2) === 'ar'; }
-    function L(ar, en) { return isAr() ? ar : en; }
+    // Every other language looks up i18n key 'pcs.' + the English text (all 15 languages, see i18n.js ADD61);
+    // a missing translation falls back to English.
+    function L(ar, en) { return isAr() ? ar : i18nText('pcs.' + en, en); }
     function el(tag, cls, text) {
       var n = document.createElement(tag);
       if (cls) n.className = cls;
@@ -870,7 +872,12 @@
     function renderTv() {
       var tvs = loadSavedTvs();
       var android = !hasTauri ? androidRemote() : null;
-      tvCard.innerHTML = '';
+      // Keep the live form attached during discovery, including its caret and IME state.
+      var draft = tvCard.querySelector('.pc-tvform');
+      if (draft && draft.lang !== document.documentElement.lang) draft = null;
+      Array.from(tvCard.children).forEach(function (child) {
+        if (child !== draft) child.remove();
+      });
       var head = el('div', 'pc-hub-head');
       head.appendChild(el('h3', '', L('ربط تلفاز LG والتحكم عن بُعد', 'Connect to LG TV · Remote & Studio')));
       head.appendChild(el('p', '', hasTauri
@@ -878,7 +885,7 @@
         : android
           ? L('تطبيق الهاتف يتصل بالتلفاز مباشرة: افتح الريموت أو امسح رمز QR الظاهر على الشاشة.', 'The phone app connects straight to your TV: open the Remote or scan the QR code shown on screen.')
           : L('اختياري: افتح ريموت تلفاز LG واستوديو المحتوى من هذا الجهاز.', 'Optional: open your LG TV Remote & Content Studio from this device.')));
-      tvCard.appendChild(head);
+      tvCard.insertBefore(head, draft);
 
       if (hasTauri) {
         var scanBox = el('div', 'pc-tv-primary');
@@ -888,7 +895,7 @@
         scan.addEventListener('click', function () { runAutoDiscover(false); });
         scanBox.appendChild(scan);
         if (ST.scanMsg) scanBox.appendChild(el('small', 'pc-tv-status', ST.scanMsg));
-        tvCard.appendChild(scanBox);
+        tvCard.insertBefore(scanBox, draft);
       } else if (android) {
         var row2 = el('div', 'pc-tv-primary is-pair');
         var openR = actionBtn('pc-btn pc-btn-lg', 'remote', L('فتح الريموت والاستوديو', 'Open TV Remote'));
@@ -905,20 +912,20 @@
         });
         row2.appendChild(openR);
         row2.appendChild(qrB);
-        tvCard.appendChild(row2);
+        tvCard.insertBefore(row2, draft);
       } else {
         var note = el('p', 'pc-note');
         note.innerHTML = svg('info') + '<span></span>';
         note.querySelector('span').textContent = L('المتصفحات تمنع البحث التلقائي في الشبكة المحلية من صفحات HTTPS؛ أدخل عنوان التلفاز يدوياً، أو استخدم تطبيق سطح المكتب أو أندرويد للاكتشاف التلقائي والريموت المدمج.',
           'Browsers block automatic local-network scanning from HTTPS pages: enter your TV address below, or use the Desktop or Android app for auto-discovery and a built-in remote.');
-        tvCard.appendChild(note);
+        tvCard.insertBefore(note, draft);
         var get = el('a', 'pc-pill-link');
         get.href = './get.html';
         get.target = '_blank';
         get.rel = 'noopener';
         get.innerHTML = svg('download') + '<span></span>';
         get.querySelector('span').textContent = L('تطبيق سطح المكتب أو أندرويد', 'Get the Desktop or Android app');
-        tvCard.appendChild(get);
+        tvCard.insertBefore(get, draft);
       }
 
       // Saved & discovered TVs
@@ -967,12 +974,17 @@
           row.appendChild(act);
           list.appendChild(row);
         });
-        tvCard.appendChild(list);
+        tvCard.insertBefore(list, draft);
       }
 
       // Manual address (name + IP, and MAC for Wake-on-LAN in the desktop app)
       var form = el('form', 'pc-form pc-tvform' + (hasTauri ? ' has-mac' : ''));
       var lab = el('span', 'pc-form-label', tvs.length ? L('إضافة تلفاز آخر يدوياً', 'Add another TV manually') : L('أدخل عنوان التلفاز يدوياً', 'Enter your TV address'));
+      if (draft) {
+        draft.querySelector('.pc-form-label').textContent = lab.textContent;
+        return;
+      }
+      form.lang = document.documentElement.lang;
       form.appendChild(lab);
       var nmIn = el('input', 'pc-input');
       nmIn.placeholder = L('اسم التلفاز (مثلاً: الصالة)', 'TV name (e.g. Living Room)');
@@ -1007,6 +1019,7 @@
         err.textContent = '';
         var nm = (nmIn.value || '').trim() || ('LG TV (' + ip + ')');
         launchTvStudio(ip, nm, macIn ? macIn.value : '');
+        form.reset();
         toastMsg(L('حُفظ التلفاز: ', 'TV saved: ') + nm);
         renderTv();
       });
@@ -1167,8 +1180,8 @@
       '<div class="modal-scrim"></div>' +
       '<div class="modal-card tvp-card" role="dialog" aria-modal="true" aria-labelledby="tvp-title">' +
         '<header class="modal-head"><div><h2 id="tvp-title"></h2><p id="tvp-sub"></p></div>' +
-          '<button type="button" class="m-icon-btn" data-focusable data-zone="mhead" data-action="closeModal" id="tvp-close">' +
-          '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button></header>' +
+          '<button type="button" class="m-icon-btn" data-focusable data-zone="mhead" data-action="closeModal" id="tvp-close" aria-label="إغلاق" data-i18n-aria="close">' +
+          '<i data-icon="close"></i></button></header>' +
         '<div class="modal-body" data-scroll><div id="tvp-body"></div></div>' +
       '</div>';
     parent.appendChild(m);
@@ -1239,19 +1252,17 @@
         list.appendChild(row);
       });
       body.appendChild(list);
-    } else if (!hasTauri) {
-      var none = document.createElement('p');
-      none.className = 'tvp-status';
-      none.textContent = i18nText('tvManualLabel', 'Enter the address manually');
-      body.appendChild(none);
     }
+    // (v6.1) an empty list shows one input label below, not the same instruction twice
 
     var form = document.createElement('form');
     form.className = 'tvp-manual' + (hasTauri ? ' has-mac' : '');
     var lab = document.createElement('label');
     lab.className = 'tvp-label';
     lab.setAttribute('for', 'tvp-ip');
-    lab.textContent = i18nText('tvManualLabel', 'Or enter the address manually');
+    lab.textContent = (rows.length || hasTauri)
+      ? i18nText('tvManualLabel', 'Or enter the address manually')
+      : i18nText('tvManualOnly', document.documentElement.lang === 'ar' ? 'أدخل عنوان التلفاز يدوياً' : 'Enter the TV address manually');
     var input = document.createElement('input');
     input.id = 'tvp-ip';
     input.className = 'pc-input tvp-input';

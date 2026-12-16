@@ -550,7 +550,7 @@ i[data-icon] svg .f { fill: currentColor; stroke: none; }
 .pk-item.is-focused { background: var(--gold-grad); border-color: transparent; }
 .pk-item.is-focused .pk-text b,
 .pk-item.is-focused .pk-text small,
-.pk-item.is-focused .pk-num { color: var(--navy-900); border-color: rgba(12, 23, 40, .4); }
+.pk-item.is-focused .pk-num { color: var(--navy-900); border-color: currentColor; }
 
 /* ── Toast ─────────────────────────────────────────────────────────── */
 .toast {

@@ -19,7 +19,7 @@ let createSmartHome = null;
 try { createSmartHome = require('./smarthome.js'); } catch (_) {}
 let OtaCtrl = null;
 try { OtaCtrl = require('./ota.js'); } catch (_) {}
-const COMPANION_VERSION = '6.0.1';
+const COMPANION_VERSION = '6.1.0';
 let SmartHomeCtrl = null;
 
 function gzipAsync(buf, level) {
@@ -3818,7 +3818,9 @@ const ScholarProgress = (() => {
   return async function handle(req, legacy, query) {
     const scope = !legacy && query !== null ? scholarId(query) : null;
     if (req.method !== 'POST' && req.method !== 'GET') fail(405, 'Method not allowed');
-    const body = req.method === 'POST' ? objectBody(await readBody(req, 256 * 1024)) : null;
+    // Older multi-scholar clients can send three large watched maps together (~318 KiB).
+    // New clients also batch their updates for the previous 256 KiB limit.
+    const body = req.method === 'POST' ? objectBody(await readBody(req, (legacy ? 256 : 512) * 1024)) : null;
     const job = pending.then(async () => {
       if (!current) current = await load();
       if (body) await update(body, legacy, scope);

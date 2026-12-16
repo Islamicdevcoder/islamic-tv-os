@@ -113,5 +113,19 @@
     }
   ],
   "portrait": "assets/img/scholars/othman-alkhamis.webp",
-  "portraitStyle": "photo"
+  "portraitStyle": "photo",
+  "exclude": [
+    {
+      "id": "PLx3Fh1kiMbrdlqFElifKFxo2_HJfLUSID",
+      "why": "طرف مع الشيخ: humorous anecdotes, entertainment rather than teaching"
+    },
+    {
+      "id": "PLx3Fh1kiMbrebuyNDa6b8vz5wcjHcqoSK",
+      "why": "برنامج نبض الثورة: political TV programme"
+    },
+    {
+      "id": "PLx3Fh1kiMbrd796lSsRGpQn3OuEU7C9ky",
+      "why": "عن الشيخ: personal TV interviews about the sheikh, not lessons"
+    }
+  ]
 }

@@ -3,9 +3,10 @@
   "order": 4,
   "lang": "ar",
   "name": {
-    "ar": "محمد بن صالح العثيمين رحمه الله",
+    "ar": "محمد بن صالح العثيمين",
     "en": "Muhammad ibn Salih Al-Uthaymeen"
   },
+  "deceased": true,
   "title": {
     "ar": "مكتبة الشيخ محمد بن صالح العثيمين رحمه الله",
     "en": "Sheikh Muhammad ibn Salih Al-Uthaymeen Library"

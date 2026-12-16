@@ -57,26 +57,29 @@ final class PinVault {
                 Base64.encodeToString(ciphertext, Base64.NO_WRAP);
     }
 
-    // Stage all entries in one edit. A temporarily unavailable Keystore must never
-    // erase legacy data or cause a new PIN to be written in the clear.
-    private void migrate() {
+    // One atomic edit. If the Keystore is locked, retain valid candidates in RAM only.
+    synchronized void migrate() {
         String raw = prefs.getString(LEGACY, null);
         if (raw == null) return;
+        SharedPreferences.Editor edit = prefs.edit().remove(LEGACY);
         try {
             JSONObject old = new JSONObject(raw);
-            SharedPreferences.Editor edit = prefs.edit();
             for (Iterator<String> it = old.keys(); it.hasNext();) {
                 String name = it.next();
                 String id = name.toLowerCase(Locale.ROOT);
                 String pin = old.optString(name);
                 if (validId(id) && pin.matches("[0-9]{4}") && !prefs.contains(PREFIX + id)) {
-                    edit.putString(PREFIX + id, encrypt(id, pin));
+                    try {
+                        edit.putString(PREFIX + id, encrypt(id, pin));
+                    } catch (Exception unavailable) {
+                        session.put(id, pin);
+                    }
                 }
             }
-            edit.remove(LEGACY).apply();
-        } catch (Exception unavailable) {
-            // Retry on the next read or write.
+        } catch (org.json.JSONException malformed) {
+            // Drop corrupt plaintext too. The user can pair again.
         }
+        edit.commit();
     }
 
     synchronized String get(String deviceId) {
@@ -86,10 +89,7 @@ final class PinVault {
         if (session.containsKey(id)) return session.get(id);
         try {
             String value = prefs.getString(PREFIX + id, null);
-            if (value == null) {
-                String old = new JSONObject(prefs.getString(LEGACY, "{}")).optString(id);
-                return old.matches("[0-9]{4}") ? old : "";
-            }
+            if (value == null) return "";
             String[] fields = value.split(":", -1);
             if (fields.length != 2) return "";
             byte[] iv = Base64.decode(fields[0], Base64.NO_WRAP);

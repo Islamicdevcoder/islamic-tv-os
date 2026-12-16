@@ -429,7 +429,7 @@ html[dir="ltr"] .hlib-cover .hlib-badge { left: 12px; }
   font-size: 16px;
   font-weight: 700;
   color: #F4F1E8;
-  background: rgba(5, 11, 21, .86);
+  background: rgba(var(--scrim-rgb, 5, 11, 21), .86);
 }
 html[dir="rtl"] .hlib-count-pill { left: 12px; }
 html[dir="ltr"] .hlib-count-pill { right: 12px; }
@@ -512,7 +512,7 @@ html[dir="ltr"] .hlib-dfilter > * { margin-right: 16px; }
   font-size: 13px;
   font-weight: 700;
   color: #F4F1E8;
-  background: rgba(5, 11, 21, .84);
+  background: rgba(var(--scrim-rgb, 5, 11, 21), .84);
   font-variant-numeric: tabular-nums;
 }
 html[dir="rtl"] .hlib-ep-no-badge { right: 5px; }
@@ -527,9 +527,9 @@ html[dir="ltr"] .hlib-ep-no-badge { left: 5px; }
   border-radius: 50%;
   display: grid;
   place-items: center;
-  background: rgba(5, 11, 21, .72);
-  border: 1.5px solid var(--gold-hi);
-  color: var(--gold-hi);
+  background: rgba(var(--scrim-rgb, 5, 11, 21), .72);
+  border: 1.5px solid var(--on-scrim-gold, var(--gold-hi));
+  color: var(--on-scrim-gold, var(--gold-hi));
   opacity: .85;
   transition: opacity .2s var(--ease), transform .2s var(--ease);
 }

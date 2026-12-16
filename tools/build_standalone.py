@@ -22,7 +22,7 @@ import shutil
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 APP_DIR = os.path.join(ROOT, "app")
 OUT_DIR = os.path.join(ROOT, "dist", "standalone")
-VERSION = "6.0.1"
+VERSION = "6.1.0"
 TITLE = f"Islamic TV OS v{VERSION}"
 DESCRIPTION = (
     "15 Global Languages · 263 Global Cities · 10-Book 851-Entry Library · "
@@ -95,6 +95,7 @@ def add_metadata(page):
     if download:
         body = re.sub(r"""<[a-zA-Z][\w:-]*(?:[^>"']|"[^"]*"|'[^']*')*>""", resolve_download, body)
     else:
+        head = re.sub(r'data-app-version="[^"]+"', f'data-app-version="{VERSION}"', head)
         tags.update({
             'rel="manifest"': '<link rel="manifest" href="manifest.webmanifest">',
             'rel="icon"': '<link rel="icon" href="assets/img/app-icon-192.png">',

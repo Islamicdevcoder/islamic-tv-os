@@ -39,15 +39,37 @@ PLAYLIST = re.compile(r"PL[A-Za-z0-9_-]{11,36}")
 CHANNEL_URL = re.compile(r"https://www\.youtube\.com/channel/(UC[A-Za-z0-9_-]{22})/playlists")
 MAX_BYTES = 2_000_000
 PROMO = re.compile(r"\b(?:shorts|promos?|trailers?)\b|برومو|تشويقة فقط")
+# A family app: never auto-import vlogs, livestream dumps, travel/entertainment clips or
+# political TV shows. Applies to discovered playlist titles and to their episode titles
+# (pinned recipe series are curated by hand and are not filtered).
+OFFTOPIC = re.compile(
+    r"\bvlogs?\b|#?unplugged|skydiv|\bbbq\b|real goat|\bbaking\b|roti rolling|hot air balloon|camera ?man"
+    r"|pogba|adorable cat|lockdown ideas|crackdown during lockdown|knitting|very funny"
+    r"|ice cream for breakfast|night drive|fast and furious|private plane|jump in the pool|pool .?incident"
+    r"|smoking\.\.\.|mini mufti|طرف[هة]? مع الشيخ", re.I)
+# Extra markers that disqualify a whole discovered playlist (its episodes may be fine one by one).
+OFFTOPIC_LIST = re.compile(
+    r"live ?streams?\b|bridgingthegap|behind the scenes|bloopers?|^طرف مع|نبض الثورة|اسرار لم تعرف", re.I)
 CONTACT = re.compile(r"\b\d{9,}\b|[\w.-]+@[\w.-]+\.\w+|wa\.me/", re.I)
 UNAVAILABLE = re.compile(
     r"\[?(?:(?:private|deleted|unavailable) video|video (?:unavailable|removed)"
     r"|فيديو (?:خاص|محذوف|غير متاح)|تم حذف الفيديو)\]?", re.I
 )
+# Explicit subject words win over everything else, so that "قواعد في التوحيد - ورثة الأنبياء"
+# is belief (not seerah), "Lessons in Fiqh - Bulugh al Maram" and "دورة فقه الحج … حديث جابر"
+# are fiqh, and "تاريخ الفكر … الحديث" (modern thought) is not hadith.
+STRONG = (
+    ("lectures", r"العصر الحديث|تاريخ الفكر|السنن الالهية"),
+    ("quran", r"تجويد|تحفة الاطفال|tajweed|\btafs[ie]e?r\b|تفسير"),
+    ("belief", r"توحيد|عقيد|عقدي|aq[ei]+dah?\b|aqidah|tawh[ie]+d|نونية|سلم الوصول|كشف الشبهات"
+               r"|نواقض الاسلام|القواعد الاربع"),
+    ("fiqh", r"فقه|\bfiqh\b|اصول الفقه|علم الاصول|الورقات|صفة وضوء|صفة الوضوء|qurbani|udhiy"),
+)
 # Specific subjects take priority over generic terms such as "book".
 TOPICS = {
     "hadith": (
         r"حديث|احاديث|البخاري|صحيح مسلم|الصحيحين|السنن|النووي|الاربعين|البيقونية|بلوغ المرام|رياض الصالحين"
+        r"|نخبة الفكر|نزهة النظر|مصطلح|الفية العراقي"
         r"|hadeeth|hadith|bukhari|nawawi|bul(?:oo|u)gh|sahih|sunnah"),
     "quran": (
         r"قران|تفسير|تدبر|سورة|ايات|تلاوة|تجويد|المصحف|رحاب اية|جزء عم"
@@ -56,21 +78,26 @@ TOPICS = {
         r"سير العلماء|سير الاعلام|سير اعلام|السلف|التابعين|scholars|early generations|salaf"),
     "seerah": (
         r"السيرة|سيرة |الصحابة|الصحابيات|الانبياء|الرسل|الرسول|النبي|الخلفاء الراشد"
-        r"|seerah|sirah|prophet|companions?|sahab|messenger|life of muhammad"),
+        r"|ام المؤمنين|امهات المؤمنين|ال البيت|سقيفة"
+        r"|seerah|sirah|prophet|companions?|sahab|messenger|life of muhammad|mercy to mankind|umar bin"),
     "belief": (
         r"عقيد|عقدي|ايمان|توحيد|الشرك|الصفات|اسماء الله|الحسني|الواسطية|الطحاوية|ثلاثة الاصول"
-        r"|الاصول الثلاثة|القيامة|الاخرة|aq[ei]+d|belief|faith|tawh|shirk|names of allah|hereafter"),
+        r"|الاصول الثلاثة|القيامة|الاخرة|aq[ei]+d|belie[fv]|faith|tawh|shirk|names of allah|beautiful names"
+        r"|hereafter"),
     "family": (
         r"اسرة|اسري|زواج|زوج|تربية|الوالدين|الطلاق|family|marriage|married|parent|relationship|divorce"),
     "youth": r"اطفال|الشباب|الصغار|ناشئة|الجيل|الفتية|kids|children|youth|\bteens?\b",
     "fiqh": (
         r"فقه|احكام|فتاو|فتوي|عبادات|صلاة|الصلاه|الطهارة|الوضوء|الصوم|الصيام|الحج|العمرة|الزكاة"
         r"|المعاملات|الصائم|زاد المستقنع|دليل الطالب|مختصر المقنع|منهج السالكين"
-        r"|fiqh|worship|prayer|salah|zakah|fasting|hajj|umrah|fatwa|halal|haram"),
+        r"|الاضحية|الاضاحي"
+        r"|fiqh|worship|prayer|salah|zakah|zakat|fasting|hajj|umrah|fatwa|halal|haram|janazah|islamic economy"),
     "heart": (
-        r"تزكية|قلوب|القلب|الاخلاق|التوبة|الصبر|اداب|اذكار|الدعاء|السالكين"
-        r"|heart|manners|character|spiritual|repentance|tazki|patience|supplication"),
-    "books": r"كتاب|كتب|طالب العلم|طلب العلم|العلمية|منظومة|متن |العلوم|book|knowledge|student",
+        r"تزكية|قلوب|القلب|الاخلاق|التوبة|الصبر|اداب|اذكار|الدعاء|السالكين|تائية"
+        r"|heart|manners|character|spiritual|repentance|tazki|patience|supplication|fortress of the muslim"),
+    "books": (
+        r"كتاب|كتب|طالب العلم|طلب العلم|العلمية|منظومة|متن |العلوم|الاجرومية|الفية ابن مالك|النحو|بلاغة"
+        r"|book|knowledge|student|grammar"),
 }
 
 
@@ -82,12 +109,26 @@ def normalize(title):
 def noise(title, *, playlist=False):
     text = normalize(title)
     # إعلان also occurs in ordinary lesson titles (e.g. announcing a prayer).
-    return CONTACT.search(text) or PROMO.search(text) or (playlist and "اعلان" in text)
+    return (CONTACT.search(text) or PROMO.search(text) or OFFTOPIC.search(text)
+            or (playlist and ("اعلان" in text or OFFTOPIC_LIST.search(text))))
 
 
 def category(title):
     text = normalize(title)
+    for key, pattern in STRONG:
+        if re.search(pattern, text):
+            return key
     return next((key for key, pattern in TOPICS.items() if re.search(pattern, text)), "lectures")
+
+
+def excluded(recipe):
+    """Playlist IDs a human removed from this scholar (off-topic, entertainment, news)."""
+    return {item["id"] for item in recipe.get("exclude", [])}
+
+
+def categorize(recipe, pid, title):
+    """Per-playlist override from the recipe first, then the title rules."""
+    return recipe.get("categoryOverrides", {}).get(pid) or category(title)
 
 
 def require(condition, message):
@@ -112,6 +153,9 @@ def read_recipes():
         require(sid == path.stem and re.fullmatch("[a-z0-9-]+", sid), f"Invalid recipe {path.name}")
         require(r["lang"] in ("ar", "en") and r["bundled"] is (sid == "huwayni"), sid)
         require(re.fullmatch("#[0-9a-fA-F]{6}", r["accent"]), sid)
+        # Late scholars: the app adds a localized «رحمه الله» after the name, so never put it in "name".
+        require(r.get("deceased", False) in (True, False), f"{sid}: deceased must be true or false")
+        require(not any("رحمه الله" in r["name"][lang] for lang in ("ar", "en")), f"{sid}: honorific in name")
         for field in ("name", "title", "specialty"):
             require(all(valid_title(r[field][lang]) for lang in ("ar", "en")), f"{sid}: {field}")
         if sid == "huwayni":
@@ -128,6 +172,11 @@ def read_recipes():
                 require(item["c"] in CATEGORIES and valid_title(item["t"]), f"{sid}: {pid}")
                 seen.add(pid)
             require(seen, f"{sid}: empty recipe")
+            for item in r.get("exclude", []):
+                require(PLAYLIST.fullmatch(item["id"]) and item["id"] not in seen and valid_title(item["why"]),
+                        f"{sid}: bad exclude entry {item.get('id')}")
+            for pid, cat in r.get("categoryOverrides", {}).items():
+                require(PLAYLIST.fullmatch(pid) and cat in CATEGORIES, f"{sid}: bad category override {pid}")
         recipes.append(r)
     require(any(r["id"] == "huwayni" for r in recipes), "Missing bundled scholar")
     return sorted(recipes, key=lambda r: r["order"])
@@ -169,7 +218,7 @@ def discover(recipe):
     data = extract(recipe, url)
     require(data["id"] == owner and data.get("channel_id") == owner and data["entries"],
             f"{recipe['id']}: wrong or empty channel")
-    seen = {item["id"] for item in recipe["playlists"]}
+    seen = {item["id"] for item in recipe["playlists"]} | excluded(recipe)
     extra = []
     for entry in data["entries"]:
         if not entry or not valid_title(entry.get("title")):
@@ -179,7 +228,7 @@ def discover(recipe):
         if pid in seen or not PLAYLIST.fullmatch(pid) or noise(title, playlist=True):
             continue
         seen.add(pid)
-        extra.append({"id": pid, "source": source, "t": title, "c": category(title)})
+        extra.append({"id": pid, "source": source, "t": title, "c": categorize(recipe, pid, title)})
     print(f"{recipe['id']}: {len(data['entries'])} on channel, {len(extra)} candidates", flush=True)
     return extra
 
@@ -374,9 +423,11 @@ def inspect(recipe, raw):
         pinned = len(recipe["playlists"])
         require(len({e["id"] for row in lists for e in row["e"]}) == total,
                 f"{sid}: repeated video across playlists")
+        require(not excluded(recipe) & {row["id"] for row in lists}, f"{sid}: excluded playlist present")
         for row in lists[pinned:]:
             require(row["n"] >= 2 and not noise(row["t"], playlist=True) and
-                    row["c"] == category(row["t"]) and not any(noise(e["t"]) for e in row["e"]),
+                    row["c"] == categorize(recipe, row["id"], row["t"]) and
+                    not any(noise(e["t"]) for e in row["e"]),
                     f"{sid}: invalid discovery {row['id']}")
         for row, item in zip(lists, recipe["playlists"]):
             if "include" in item:
@@ -386,6 +437,8 @@ def inspect(recipe, raw):
                 f"{sid}: playlists differ from recipe")
     require(used == set(topics), f"{sid}: unused category")
     meta = {k: recipe[k] for k in ("id", "lang", "name", "title", "specialty", "accent", "bundled")}
+    if recipe.get("deceased"):
+        meta["deceased"] = True
     portrait = recipe["portrait"]
     require(re.fullmatch(r"assets/img/scholars/[a-z0-9-]{2,40}\.(webp|png|jpe?g)", portrait),
             f"{sid}: invalid portrait path")
@@ -415,12 +468,45 @@ def inspect(recipe, raw):
     return meta
 
 
+def refilter(recipe, raw):
+    """Apply the current recipe and filtering rules to a saved catalog without going online:
+    drop excluded/off-topic discovered playlists and episodes, re-categorize, keep order."""
+    doc = json.loads(raw)
+    items = recipe["playlists"]
+    pinned, extra = doc["lists"][:len(items)], doc["lists"][len(items):]
+    for row, item in zip(pinned, items):
+        row["c"] = item["c"]
+    kept = []
+    drop = excluded(recipe)
+    for row in extra:
+        if row["id"] in drop or noise(row["t"], playlist=True):
+            print(f"{recipe['id']}: removed playlist {row['id']} {row['t']}", flush=True)
+            continue
+        episodes = [e for e in row["e"] if not noise(e["t"])]
+        for e in row["e"]:
+            if e not in episodes:
+                print(f"{recipe['id']}: removed episode {e['id']} {e['t']}", flush=True)
+        if len(episodes) < 2:
+            print(f"{recipe['id']}: removed playlist {row['id']} (fewer than 2 episodes left)", flush=True)
+            continue
+        cat = categorize(recipe, row["id"], row["t"])
+        if cat != row["c"]:
+            print(f"{recipe['id']}: {row['t']}: {row['c']} -> {cat}", flush=True)
+        row.update(c=cat, e=episodes, n=len(episodes))
+        kept.append(row)
+    doc["lists"] = pinned + kept
+    doc["cats"] = categories(recipe, doc["lists"])
+    return pack(doc)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--all", action="store_true", help="Refresh all recipes")
     mode.add_argument("--scholar", metavar="ID", help="Refresh one recipe and its index entry")
     mode.add_argument("--reindex", action="store_true", help="Rebuild index.json from local catalogs only")
+    mode.add_argument("--refilter", action="store_true",
+                      help="Offline: apply exclusions, off-topic filters and category rules to the saved catalogs")
     mode.add_argument("--check", action="store_true", help="Check local files only")
     args = parser.parse_args()
     recipes = read_recipes()
@@ -433,6 +519,9 @@ def main():
         path = OUT / (r["id"] + ".json")
         if args.all or r["id"] == args.scholar:
             updates[path] = pack(build(r))
+            data = updates[path]
+        elif args.refilter and r["id"] != "huwayni":
+            updates[path] = refilter(r, path.read_bytes())
             data = updates[path]
         else:
             data = path.read_bytes()

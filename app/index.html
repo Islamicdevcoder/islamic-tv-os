@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ar" dir="rtl" data-app-version="5.4.0">
+<html lang="ar" dir="rtl" data-app-version="6.1.0">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -27,6 +27,7 @@
   <link rel="stylesheet" href="css/v53-features.css">
   <link rel="stylesheet" href="css/heweny-library.css">
   <link rel="stylesheet" href="css/scholar-libraries.css">
+  <link rel="stylesheet" href="css/v61-polish.css">
   <script defer src="js/adhan.js"></script>
   <script defer src="js/prayer.js"></script>
   <script defer src="js/i18n.js"></script>
@@ -41,6 +42,7 @@
   <script defer src="js/app.js"></script>
   <script defer src="js/local-quran.js"></script>
   <script defer src="js/ramadan-mode.js"></script>
+  <script defer src="js/qibla-screen.js"></script>
   <script defer src="js/scholar-libraries.js"></script>
   <script defer src="js/desktop-modes.js"></script>
   <script defer src="js/mobile-ux.js"></script>
@@ -82,6 +84,7 @@
           <button class="eid-pill" id="eid-btn" data-focusable data-zone="header" data-action="playEidTakbeerat" hidden><i data-icon="sparkles"></i><span data-i18n="eidTakbeerat">تكبيرات العيد</span></button>
           <button class="kahf-pill tarawih-pill" id="tarawih-btn" data-focusable data-zone="header" data-action="openTarawihJuz" hidden><i data-icon="mushaf"></i><span id="tarawih-txt">تراويح الليلة</span></button>
           <button class="khatmah-pill" id="khatmah-btn" data-focusable data-zone="header" data-action="openKhatmah"><i data-icon="book"></i><span id="khatmah-pill-txt">الختمة · ٠/٣٠</span></button>
+          <button class="pill-btn" id="qibla-btn" data-focusable data-zone="header" data-action="openQibla" aria-label="اتجاه القبلة" data-i18n-aria="qiblaLabel"><i data-icon="compass" data-drawn="compass"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M15.6 8.4l-2.1 5.1-5.1 2.1 2.1-5.1 5.1-2.1Z"/></svg></i><span class="tip" data-i18n="qiblaLabel">اتجاه القبلة</span></button>
           <button class="pill-btn" data-focusable data-zone="header" data-action="openMasjid"><i data-icon="mosque"></i><span class="tip" data-i18n="masjidMode">شاشة المسجد</span></button>
           <button class="pill-btn" data-focusable data-zone="header" data-action="nightDim"><i data-icon="moon"></i><span class="tip" data-i18n="nightDim">تعتيم ليلي</span></button>
           <button class="pill-btn" data-adv data-focusable data-zone="header" data-action="screenOff"><i data-icon="power"></i><span class="tip" data-i18n="screenOff">إطفاء الشاشة</span></button>
@@ -169,8 +172,8 @@
             <div class="pc-intro" id="pc-intro"></div>
             <blockquote class="pc-text" id="pc-text"></blockquote>
             <div class="pc-divider" aria-hidden="true"><i></i><svg viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" /><rect x="6.5" y="6.5" width="11" height="11" transform="rotate(45 12 12)" /></svg><i></i></div>
-            <p class="pc-meaning" id="pc-meaning"></p>
-            <div class="pc-ref" id="pc-ref"></div>
+            <p class="pc-meaning" id="pc-meaning" dir="auto"></p>
+            <div class="pc-ref" id="pc-ref" dir="auto"></div>
           </div>
           <div class="pc-controls">
             <button type="button" class="pc-gear" id="pc-gear" data-adv data-focusable data-zone="card" data-action="openBooks" aria-label="مصادر الكتب" data-i18n-aria="bookSources"><i data-icon="book"></i><span data-i18n="bookSources">مصادر الكتب</span></button>
@@ -299,7 +302,7 @@
 
         <div class="m-spread">
           <button class="m-turn" data-focusable data-zone="turn" data-action="mNext" aria-label="الصفحتان التاليتان" data-i18n-aria="nextSpread"><i data-icon="chev-l"></i><small data-i18n="next">التالي</small></button>
-          <div class="book" id="book" data-focusable data-zone="book" data-action="bookOk">
+          <div class="book" id="book" role="button" aria-label="مصحف الحفظ" data-i18n-aria="mushafTitle" data-focusable data-zone="book" data-action="bookOk">
             <div class="page page-left" id="page-left">
               <div class="page-inner"><img alt="" decoding="async" draggable="false"><svg class="ayah-layer" viewBox="0 0 1447 2297" preserveAspectRatio="none"></svg></div>
               <span class="page-no"></span>
@@ -312,6 +315,12 @@
           <button class="m-turn" data-focusable data-zone="turn" data-action="mPrev" aria-label="الصفحتان السابقتان" data-i18n-aria="prevSpread"><i data-icon="chev-r"></i><small data-i18n="prev">السابق</small></button>
         </div>
         <div class="book-hint" id="book-hint" aria-label="OK: تشغيل / إيقاف، ◀ ▶: تقليب الصفحات، ▲: أدوات التلاوة، ▼: شريط الأقسام" data-i18n-aria="bookHintAria"><div><b dir="ltr">OK</b><span data-i18n="hintPlayPause">تشغيل / إيقاف</span></div><div><b dir="ltr">◀ ▶</b><span data-i18n="hintTurnPages">تقليب الصفحات</span></div><div><b>▲</b><span data-i18n="hintTools">أدوات التلاوة</span></div><div><b>▼</b><span data-i18n="hintDock">شريط الأقسام</span></div></div>
+        <div class="m-loadstate" id="m-loadstate" role="status" aria-live="polite" hidden>
+          <span class="mls-orn" aria-hidden="true"></span>
+          <b class="mls-title" id="mls-title"></b>
+          <small class="mls-sub" id="mls-sub"></small>
+          <button class="m-chip mls-retry" id="mls-retry" data-focusable data-zone="book" data-action="mushafRetry" hidden><i data-icon="refresh"></i><span id="mls-retry-txt"></span></button>
+        </div>
       </div>
     </div>
   </section>
@@ -445,8 +454,9 @@
 
   <!-- ═══════════════════════════════ GLOBAL MINI NOW-PLAYING BAR ═══════════════════════════════ -->
   <div class="global-np" id="global-np" role="region" aria-label="المشغّل الصوتي" hidden>
-    <span class="gnp-eq" aria-hidden="true"><i></i><i></i><i></i></span>
+    <span class="gnp-art" aria-hidden="true"><span class="gnp-eq"><i></i><i></i><i></i><i></i></span></span>
     <span class="gnp-info">
+      <span class="gnp-kicker" data-i18n="nowPlaying">يُتلى الآن</span>
       <b id="gnp-title">—</b>
       <small id="gnp-sub"></small>
     </span>
@@ -621,6 +631,21 @@
           </div>
         </div>
         <div class="kh-grid" id="kh-grid"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════ 7F. QIBLA COMPASS (qibla-screen.js fills the dial and the facts) ═══════════════════════════════ -->
+  <div class="modal" id="qibla-modal" aria-hidden="true">
+    <div class="modal-scrim"></div>
+    <div class="modal-card qibla-card">
+      <header class="modal-head">
+        <div><h2 data-i18n="qiblaLabel">اتجاه القبلة</h2><p id="qb-city">—</p></div>
+        <button class="m-icon-btn" data-focusable data-zone="mhead" data-action="closeModal" aria-label="إغلاق" data-i18n-aria="close"><i data-icon="close"></i></button>
+      </header>
+      <div class="modal-body qibla-body" id="qibla-body">
+        <div class="qb-dial-wrap"><div class="qb-dial" id="qb-dial"></div></div>
+        <div class="qb-info" id="qb-info"></div>
       </div>
     </div>
   </div>

@@ -18,7 +18,11 @@
     // Chromium ignores keyCode in the KeyboardEvent constructor.
     Object.defineProperty(event, 'keyCode', { value: code });
     Object.defineProperty(event, 'which', { value: code });
-    document.dispatchEvent(event);
+    // Let search inputs consume Enter, arrows and Back before the room handler.
+    var active = document.activeElement;
+    var editing = active && (active.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName));
+    (editing ? active : document).dispatchEvent(event);
+    if (editing) return false;
     return !!home;
   };
 })();

@@ -163,7 +163,7 @@
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(0deg, rgba(5, 11, 21, .55), transparent 45%);
+  background: linear-gradient(0deg, rgba(var(--scrim-rgb, 5, 11, 21), .55), transparent 45%);
 }
 .yt-play {
   position: absolute;
@@ -193,7 +193,7 @@
   font-size: 18px;
   font-weight: 700;
   direction: ltr;
-  background: rgba(5, 11, 21, .82);
+  background: rgba(var(--scrim-rgb, 5, 11, 21), .82);
 }
 .yt-body { display: flex; flex-direction: column; gap: 12px; padding: 16px 20px 18px; }
 .yt-title {
@@ -286,9 +286,9 @@
   object-fit: cover;
   display: block;
 }
-.rc-medal .eq { display: none; position: absolute; inset: 0; background: rgba(12, 23, 40, .68); align-items: center; justify-content: center; }
+.rc-medal .eq { display: none; position: absolute; inset: 0; background: rgba(var(--scrim-rgb, 12, 23, 40), .68); align-items: center; justify-content: center; }
 .radio-card.is-current .rc-medal .eq { display: flex; }
-.radio-card.is-current .rc-medal .eq i { background: var(--gold-hi); }
+.radio-card.is-current .rc-medal .eq i { background: var(--on-scrim-gold, var(--gold-hi)); }
 .rc-text { display: flex; flex-direction: column; min-width: 0; padding-top: 16px; }
 .rc-text b { font-family: var(--f-classic); font-size: 25px; line-height: 1.45; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rc-text small { font-size: 17px; color: var(--alabaster-50); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -388,7 +388,7 @@
   font-size: 30px;
   color: var(--gold-hi);
   border: 1.5px solid var(--gold-line-strong);
-  background: rgba(10, 20, 36, .4);
+  background: rgba(var(--scrim-rgb, 10, 20, 36), .4);
 }
 .action-card b { font-family: var(--f-classic); font-size: 32px; line-height: 1.3; }
 .action-card small { font-size: 18px; line-height: 1.5; color: var(--alabaster-50); }
@@ -1165,7 +1165,7 @@ html[data-theme="andalus-sand"] .studio-pin {
   object-fit: cover;
   background: var(--navy-700);
   border: 1.5px solid rgba(229, 197, 107, .7);
-  box-shadow: 0 0 0 2px rgba(5, 11, 21, .5);
+  box-shadow: 0 0 0 2px rgba(var(--scrim-rgb, 5, 11, 21), .5);
 }
 .yt-sheikh:has(.yt-avatar)::before { display: none; }
 .yt-sheikh-name {
@@ -1471,27 +1471,27 @@ html[data-theme="damascus-teal"] :is(#room-audio, #dhikr-focus) {
   --adhkar-base: #041219;
 }
 html[data-theme="andalus-sand"] :is(#room-audio, #dhikr-focus) {
-  --adhkar-scrim: linear-gradient(180deg, rgba(250, 245, 236, .84) 0%, rgba(243, 236, 224, .92) 100%);
+  --adhkar-scrim: linear-gradient(180deg, rgba(250, 245, 236, .93) 0%, rgba(245, 239, 228, .97) 100%);
   --adhkar-base: #F3ECE0;
 }
 
-#room-audio[data-adhkar="sabah"] .room-bg,
+#room-audio[data-adhkar="sabah"]:not([data-tab="listen"]) .room-bg,
 #dhikr-focus[data-adhkar="sabah"]:not(.is-dim) .df-bg {
   background: var(--adhkar-scrim), url('../assets/img/adhkar-sabah.webp') center / cover no-repeat, var(--adhkar-base);
 }
-#room-audio[data-adhkar="masa"] .room-bg,
+#room-audio[data-adhkar="masa"]:not([data-tab="listen"]) .room-bg,
 #dhikr-focus[data-adhkar="masa"]:not(.is-dim) .df-bg {
   background: var(--adhkar-scrim), url('../assets/img/adhkar-masa.webp') center / cover no-repeat, var(--adhkar-base);
 }
-#room-audio[data-adhkar="prayer"] .room-bg,
+#room-audio[data-adhkar="prayer"]:not([data-tab="listen"]) .room-bg,
 #dhikr-focus[data-adhkar="prayer"]:not(.is-dim) .df-bg {
   background: var(--adhkar-scrim), url('../assets/img/adhkar-prayer.webp') center / cover no-repeat, var(--adhkar-base);
 }
-#room-audio[data-adhkar="sleep"] .room-bg,
+#room-audio[data-adhkar="sleep"]:not([data-tab="listen"]) .room-bg,
 #dhikr-focus[data-adhkar="sleep"]:not(.is-dim) .df-bg {
   background: var(--adhkar-scrim), url('../assets/img/adhkar-sleep.webp') center / cover no-repeat, var(--adhkar-base);
 }
-#room-audio[data-adhkar="hadith"] .room-bg,
+#room-audio[data-adhkar="hadith"]:not([data-tab="listen"]) .room-bg,
 #dhikr-focus[data-adhkar="hadith"]:not(.is-dim) .df-bg {
   background: var(--adhkar-scrim), url('../assets/img/adhkar-hadith.webp') center / cover no-repeat, var(--adhkar-base);
 }

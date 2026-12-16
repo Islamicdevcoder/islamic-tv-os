@@ -1,0 +1,413 @@
+# Reviewed baseline for the 6.1 theme migration. Each token permits ONE occurrence.
+# File | CSS selector or JS inline | literal(s), separated by semicolons
+# Includes existing overlays, shadows, theme swatches, artwork and token fallbacks.
+# Remove entries as those surfaces adopt theme variables. Do not add file wildcards.
+
+# app/css/desktop-modes.css
+app/css/desktop-modes.css | .dt-pill.is-active | #0a1424
+app/css/desktop-modes.css | .pc-btn | #0a1424
+app/css/desktop-modes.css | .pc-hub-card | rgba(0, 0, 0, 0.8)
+app/css/desktop-modes.css | .pc-pin.is-on | #0a1424
+app/css/desktop-modes.css | .pc-switch-knob | rgba(0, 0, 0, 0.45)
+app/css/desktop-modes.css | .pc-switch.is-on | #1f6b4f
+app/css/desktop-modes.css | .pc-tab.is-on, .pc-studio-tabs .pc-tab.is-on | #0a1424
+app/css/desktop-modes.css | .pc-thumb | #13223a
+app/css/desktop-modes.css | .pc-thumb.is-tv | rgba(5, 12, 22, 0.55)
+app/css/desktop-modes.css | .pcs-badge-hidden | #4a5261
+app/css/desktop-modes.css | .pcs-badge.is-custom | #1a1408
+app/css/desktop-modes.css | .pcs-badge.is-found | #1f6b4f
+app/css/desktop-modes.css | .pcs-badge.is-radio | #6e232b
+app/css/desktop-modes.css | .tvp-tv | rgba(12, 23, 40, .66)
+app/css/desktop-modes.css | html, body | #0a1424
+app/css/desktop-modes.css | html[data-theme="andalus-sand"] .pc-btn-danger, html[data-theme="andalus-sand"] .pc-form-err | #a12b2b; rgba(161, 43, 43, 0.35)
+app/css/desktop-modes.css | html[data-theme="andalus-sand"] .pc-count | #1f1910
+app/css/desktop-modes.css | html[data-theme="andalus-sand"] .pc-count b, html[data-theme="andalus-sand"] .pc-note .pc-ic, html[data-theme="andalus-sand"] .pc-pill-link, html[data-theme="andalus-sand"] .pc-thumb.is-fallback, html[data-theme="andalus-sand"] .pc-thumb.is-tv, html[data-theme="andalus-sand"] .pc-form-label | #6b4d12
+app/css/desktop-modes.css | html[data-theme="andalus-sand"] .pc-hub-card | rgba(48, 34, 14, 0.22)
+app/css/desktop-modes.css | html[data-theme="andalus-sand"] .pc-hub-head h3 | #6b4d12
+app/css/desktop-modes.css | html[data-theme="andalus-sand"] .pc-hub-head p, html[data-theme="andalus-sand"] .pc-item-meta small, html[data-theme="andalus-sand"] .pc-note, html[data-theme="andalus-sand"] .pc-tv-status, html[data-theme="andalus-sand"] .pc-empty b | #4a3a24
+app/css/desktop-modes.css | html[data-theme="andalus-sand"] .pc-input, html[data-theme="andalus-sand"] .pc-search | #1f1910
+app/css/desktop-modes.css | html[data-theme="andalus-sand"] .pc-input::placeholder, html[data-theme="andalus-sand"] .pc-search-input::placeholder | rgba(45, 34, 20, 0.62)
+app/css/desktop-modes.css | html[data-theme="andalus-sand"] .pc-item-meta b | #1f1910
+app/css/desktop-modes.css | html[data-theme="andalus-sand"] .pc-search | #70490f
+app/css/desktop-modes.css | html[data-theme="andalus-sand"] .pc-search-input | #1f1910
+app/css/desktop-modes.css | html[data-theme="andalus-sand"] .pc-switch | rgba(45, 34, 20, 0.14); rgba(45, 34, 20, 0.25)
+app/css/desktop-modes.css | html[data-theme="andalus-sand"] .pc-switch.is-on | #17583f; rgba(123, 84, 18, 0.6)
+app/css/desktop-modes.css | html[data-theme="andalus-sand"] .pc-tab, html[data-theme="andalus-sand"] .pc-btn-ghost, html[data-theme="andalus-sand"] .pc-icon-btn | #3d2b0d
+app/css/desktop-modes.css | html[data-theme="andalus-sand"] .pc-tab.is-on, html[data-theme="andalus-sand"] .pc-studio-tabs .pc-tab.is-on, html[data-theme="andalus-sand"] .pc-btn, html[data-theme="andalus-sand"] .pc-pin.is-on | #7b5412; #5e3f0c
+app/css/desktop-modes.css | html[data-theme="andalus-sand"] .pcs-badge.is-custom | #7b5412
+app/css/desktop-modes.css | html[data-theme="andalus-sand"] .tvp-err | #9a2a22
+
+# app/css/heweny-library.css
+app/css/heweny-library.css | #room-youtube | rgba(19, 34, 58, .9); rgba(10, 20, 36, .94); rgba(12, 23, 40, .82)
+app/css/heweny-library.css | .hlib-radio-go.is-stop | #b83a3a; #8a2424
+app/css/heweny-library.css | html[data-theme="andalus-sand"] #room-youtube | #1a6e50
+app/css/heweny-library.css | html[data-theme="damascus-teal"] #room-youtube | rgba(13, 41, 56, .9); rgba(6, 22, 31, .95); rgba(6, 24, 33, .84)
+
+# app/css/home.css
+app/css/home.css | .analog | rgba(0, 0, 0, .42)
+app/css/home.css | .analog .tick | rgba(19, 34, 58, .55)
+app/css/home.css | .analog-num text | #13223a
+app/css/home.css | .clock-arc-bg | rgba(12, 23, 40, .8)
+app/css/home.css | .hand-h path | #13223a
+app/css/home.css | .hand-m path | #13223a
+app/css/home.css | .home-bg::after | rgba(5, 11, 21, .55); rgba(5, 11, 21, 0); rgba(5, 11, 21, .7); rgba(5, 11, 21, 0)
+app/css/home.css | .mihrab-glass | rgba(14, 27, 47, .86); rgba(10, 20, 36, .84); rgba(7, 14, 26, .9)
+app/css/home.css | .next-ribbon.is-iqama | rgba(31, 107, 79, 0); rgba(31, 107, 79, .5); rgba(31, 107, 79, .5); rgba(31, 107, 79, 0)
+app/css/home.css | .now-playing | rgba(30, 48, 74, .9); rgba(10, 20, 36, .9)
+app/css/home.css | .np-btn | rgba(10, 20, 36, .6)
+app/css/home.css | .np-sleep | #2b2f6e; #1b1e4a; rgba(0, 0, 0, .85)
+app/css/home.css | .parchment | rgba(10, 20, 36, .55); rgba(0, 0, 0, .78)
+app/css/home.css | .parchment::after | rgba(120, 88, 36, .18)
+app/css/home.css | .pc-arrow.is-focused | rgba(12, 23, 40, .28)
+app/css/home.css | .pc-badge | #842d37; #6e232b; #561a21
+app/css/home.css | .pc-badge::after | #3a0e14
+app/css/home.css | .pill-btn | rgba(10, 20, 36, .62)
+app/css/home.css | .pr-row.is-next .pr-name::after | rgba(12, 23, 40, .14)
+app/css/home.css | .pr-row.is-soon .pr-name, .pr-row.is-soon .pr-time, .pr-row.is-soon .pr-time small, .pr-row.is-soon .pr-name i[data-icon] | #2a1704
+app/css/home.css | .pr-row.is-soon .pr-name::after | rgba(42, 23, 4, .16); #3a2208
+app/css/home.css | .ql-card | rgba(19, 34, 58, .82); rgba(9, 18, 33, .92)
+app/css/home.css | .ql-card.is-focused | rgba(30, 50, 80, .9); rgba(14, 26, 46, .92)
+app/css/home.css | .ql-medal | rgba(0, 0, 0, .85)
+app/css/home.css | .sb-badge | #7c2a33; #5a1c23; rgba(0, 0, 0, .8)
+app/css/home.css | .tb-hijri | rgba(0, 0, 0, .5)
+
+# app/css/mobile-home.css
+app/css/mobile-home.css | #stage.is-mobile-portrait | rgba(0, 0, 0, .6)
+app/css/mobile-home.css | #stage.is-mobile-portrait #dock | rgba(0, 0, 0, .25)
+app/css/mobile-home.css | #stage.is-mobile-portrait #room-home #showcase-card::before | black; black
+app/css/mobile-home.css | #stage.is-mobile-portrait .analog | rgba(0, 0, 0, .3)
+app/css/mobile-home.css | html[data-theme="andalus-sand"] #stage.is-mobile-portrait | rgba(98, 64, 18, .36)
+
+# app/css/mobile-modals.css
+app/css/mobile-modals.css | html.is-mobile-portrait[data-mobile-ux] .mj-cell.is-next | #0003
+
+# app/css/mobile-pwa.css
+app/css/mobile-pwa.css | .pwa-install-bar, .pwa-ios-sheet | rgb(0 0 0 / 40%)
+app/css/mobile-pwa.css | .pwa-ios-sheet::backdrop | rgb(0 0 0 / 58%)
+
+# app/css/mobile-rooms.css
+app/css/mobile-rooms.css | #stage.is-mobile-portrait #adhkar-grid .dk-card | rgb(0 0 0 / .12)
+app/css/mobile-rooms.css | #stage.is-mobile-portrait #room-mushaf .page | rgba(0, 0, 0, .65)
+app/css/mobile-rooms.css | #stage.is-mobile-portrait #room-mushaf:not(.m-night):not(.m-lamp) .tf-close | #70242c
+app/css/mobile-rooms.css | #stage.is-mobile-portrait #tafsir-panel | rgb(0 0 0 / .35)
+app/css/mobile-rooms.css | html[data-theme="makkah-kiswah"] #stage.is-mobile-portrait .dk-card:not(.is-done, .is-pinned) .dk-count | #30291b
+
+# app/css/mushaf.css
+app/css/mushaf.css | #room-mushaf.m-lamp .ayah-poly.is-active | rgba(150, 96, 22, .7)
+app/css/mushaf.css | #room-mushaf.m-lamp .ayah-poly.is-cursor | #0f7a55
+app/css/mushaf.css | #room-mushaf.m-lamp .book-hint b | rgba(28, 19, 9, .75)
+app/css/mushaf.css | #room-mushaf.m-lamp .book::before | rgba(50, 30, 8, 0); rgba(36, 20, 4, .62); rgba(50, 30, 8, 0)
+app/css/mushaf.css | #room-mushaf.m-lamp .m-title, #room-mushaf.m-lamp .m-rail | rgba(38, 27, 14, .92); rgba(20, 14, 7, .94)
+app/css/mushaf.css | #room-mushaf.m-lamp .m-turn i[data-icon] | rgba(28, 19, 9, .75)
+app/css/mushaf.css | #room-mushaf.m-lamp .mb-badge | #211910
+app/css/mushaf.css | #room-mushaf.m-lamp .mushaf-bg | #1c140a; #100b05
+app/css/mushaf.css | #room-mushaf.m-lamp .mushaf-bg::after | rgba(8, 5, 2, .5)
+app/css/mushaf.css | #room-mushaf.m-lamp .page-left | #6b5b3f; rgba(122, 92, 30, .7); rgba(0, 0, 0, .8)
+app/css/mushaf.css | #room-mushaf.m-lamp .page-right | #6b5b3f; rgba(122, 92, 30, .7); rgba(0, 0, 0, .8)
+app/css/mushaf.css | #room-mushaf.m-lamp .tafsir | #261d12; #211910; #1a140c; rgba(12, 8, 3, .65); rgba(0, 0, 0, .92)
+app/css/mushaf.css | #room-mushaf.m-lamp .tf-ref | #211910
+app/css/mushaf.css | #room-mushaf.m-night .m-title, #room-mushaf.m-night .m-rail | rgba(10, 15, 24, .94); rgba(5, 8, 14, .96)
+app/css/mushaf.css | #room-mushaf.m-night .mushaf-bg::after | rgba(5, 8, 14, .54)
+app/css/mushaf.css | #room-mushaf.m-night .page-inner | #11161d
+app/css/mushaf.css | #room-mushaf.m-night .page-left | #262e3a; #1a202a; rgba(122, 92, 30, .48); rgba(0, 0, 0, .82)
+app/css/mushaf.css | #room-mushaf.m-night .page-right | #262e3a; #1a202a; rgba(122, 92, 30, .48); rgba(0, 0, 0, .82)
+app/css/mushaf.css | #room-mushaf.m-night .tafsir | #0e1622; #0a101a; rgba(4, 8, 14, .65); rgba(0, 0, 0, .92)
+app/css/mushaf.css | .ayah-poly.is-cursor | rgba(31, 107, 79, .14); #1f6b4f
+app/css/mushaf.css | .book-hint b | rgba(10, 16, 26, .7)
+app/css/mushaf.css | .book::after | rgba(0, 0, 0, .58)
+app/css/mushaf.css | .book::before | rgba(60, 38, 12, .0); rgba(40, 24, 6, .55); rgba(60, 38, 12, .0)
+app/css/mushaf.css | .m-btn.is-on | #06140e
+app/css/mushaf.css | .m-btn.is-on i[data-icon], .m-btn.is-on b | #06140e
+app/css/mushaf.css | .m-icon-btn.tf-close.is-focused, .tf-close.is-focused | rgba(12, 23, 40, .28)
+app/css/mushaf.css | .m-rail | rgba(16, 26, 42, .9); rgba(8, 14, 24, .94); rgba(0, 0, 0, .95)
+app/css/mushaf.css | .m-title | rgba(16, 26, 42, .88); rgba(8, 14, 24, .9); rgba(0, 0, 0, .9)
+app/css/mushaf.css | .m-turn i[data-icon] | rgba(10, 16, 26, .7)
+app/css/mushaf.css | .mushaf-bg | #120d0a
+app/css/mushaf.css | .page-left | rgba(0, 0, 0, .65)
+app/css/mushaf.css | .page-left .page-inner::after | rgba(70, 46, 14, .34); rgba(70, 46, 14, .1)
+app/css/mushaf.css | .page-right | rgba(0, 0, 0, .65)
+app/css/mushaf.css | .page-right .page-inner::after | rgba(70, 46, 14, .34); rgba(70, 46, 14, .1)
+app/css/mushaf.css | .tafsir | rgba(20, 12, 6, .5); rgba(0, 0, 0, .9)
+
+# app/css/reading.css
+app/css/reading.css | #reading-modal | #0c1728; #13223a; #14241d; #1f2a24; #6a4e1e; rgba(106, 78, 30, .55); rgba(106, 78, 30, .22); #4e3a16; rgba(106, 78, 30, .45); #0c1728; #842d37; #6e232b; #561a21
+app/css/reading.css | #reading-modal .rm-btn | rgba(0, 0, 0, .55)
+app/css/reading.css | #reading-modal .rm-frame | rgba(0, 0, 0, .32); rgba(0, 0, 0, .78); rgba(0, 0, 0, .10)
+app/css/reading.css | #stage[data-card-palette="night"] #room-home .parchment | #14110c; rgba(4, 6, 10, .55); rgba(0, 0, 0, .78)
+app/css/reading.css | #stage[data-card-palette="night"] #room-home .pc-arrow.is-focused, #stage[data-card-palette="night"] #room-home .pc-gear.is-focused | #14110c
+app/css/reading.css | #stage[data-card-palette="night"] #room-home .pc-arrow:not(.is-focused), #stage[data-card-palette="night"] #room-home .pc-gear:not(.is-focused) | rgba(0, 0, 0, .8)
+app/css/reading.css | #stage[data-card-palette="night"] #room-home .pc-badge | #14110c
+app/css/reading.css | #stage[data-card-palette="night"] #room-home .pc-badge::after | #6b5428
+app/css/reading.css | #stage[data-card-palette="night"] #room-home .pc-badge::before | rgba(20, 17, 12, .45); rgba(20, 17, 12, .45)
+app/css/reading.css | #stage[data-card-palette="night"] #room-home .pc-gear.is-focused i[data-icon] | #14110c
+app/css/reading.css | #stage[data-card-palette="night"] #room-home .pct-hint | #14110c
+app/css/reading.css | #stage[data-card-palette="night"] #room-home .pct-hint i[data-icon] | #14110c
+app/css/reading.css | #stage[data-card-palette="night"], #reading-modal[data-card-palette="night"] | #162335; #1c2c42; #111b2a
+app/css/reading.css | html #reading-modal[data-card-palette="night"] | #14110c; #14110c
+app/css/reading.css | html[data-theme="andalus-sand"] #reading-modal | #2b2017; #3a2d21; #2b2017
+app/css/reading.css | html[data-theme="andalus-sand"] #stage[data-card-palette="night"], html[data-theme="andalus-sand"] #reading-modal[data-card-palette="night"] | #2e261f; #372e26; #261f19
+app/css/reading.css | html[data-theme="damascus-teal"] #reading-modal | #071923; #0e2a33; #071923
+app/css/reading.css | html[data-theme="damascus-teal"] #stage[data-card-palette="night"], html[data-theme="damascus-teal"] #reading-modal[data-card-palette="night"] | #102d30; #15373a; #0c2427
+app/css/reading.css | html[data-theme="madinah-emerald"] #reading-modal | #051a14; #0b2b21; #07221b; #17694f; #0f4c39; #0a3528
+app/css/reading.css | html[data-theme="madinah-emerald"] #stage[data-card-palette="night"], html[data-theme="madinah-emerald"] #reading-modal[data-card-palette="night"] | #142d26; #1a362e; #10251f
+app/css/reading.css | html[data-theme="makkah-kiswah"] #reading-modal | #07070a; #121118; #15141b; #1c1b23; #0e0e13; #09090d; #09090d
+app/css/reading.css | html[data-theme="makkah-kiswah"] #reading-modal[data-card-palette="parchment"] | #09090d; #842d37; #6e232b; #561a21
+app/css/reading.css | html[data-theme="makkah-kiswah"] #stage[data-card-palette="night"], html[data-theme="makkah-kiswah"] #reading-modal[data-card-palette="night"] | #1e1d25; #26252e; #18171e
+app/css/reading.css | html[data-theme="makkah-kiswah"] #stage[data-card-palette="parchment"] #room-home .parchment | #14241d; #1f2a24; #6a4e1e; #0c1728; #14241d; rgba(4, 4, 6, .82); rgba(0, 0, 0, .82)
+app/css/reading.css | html[data-theme="makkah-kiswah"] #stage[data-card-palette="parchment"] #room-home .parchment::after | rgba(120, 88, 36, .18)
+app/css/reading.css | html[data-theme="makkah-kiswah"] #stage[data-card-palette="parchment"] #room-home .pc-arrow:not(.is-focused), html[data-theme="makkah-kiswah"] #stage[data-card-palette="parchment"] #room-home .pc-gear:not(.is-focused) | #6a4e1e; rgba(106, 78, 30, .5); rgba(60, 40, 10, .45)
+app/css/reading.css | html[data-theme="makkah-kiswah"] #stage[data-card-palette="parchment"] #room-home .pc-badge | #842d37; #6e232b; #561a21
+app/css/reading.css | html[data-theme="makkah-kiswah"] #stage[data-card-palette="parchment"] #room-home .pc-badge::after | #3a0e14
+app/css/reading.css | html[data-theme="makkah-kiswah"] #stage[data-card-palette="parchment"] #room-home .pc-counter | #6a4e1e
+app/css/reading.css | html[data-theme="makkah-kiswah"] #stage[data-card-palette="parchment"] #room-home .pc-divider i | rgba(106, 78, 30, .65)
+app/css/reading.css | html[data-theme="makkah-kiswah"] #stage[data-card-palette="parchment"] #room-home .pc-timer | rgba(106, 78, 30, .22)
+app/css/reading.css | html[data-theme="makkah-kiswah"] #stage[data-card-palette="parchment"] #room-home .pc-timer span | #6a4e1e
+app/css/reading.css | html[data-theme] #reading-modal[data-card-palette="parchment"] | #14241d; #1f2a24; #6a4e1e; rgba(106, 78, 30, .55); rgba(106, 78, 30, .22); #4e3a16; rgba(106, 78, 30, .45)
+
+# app/css/rooms.css
+app/css/rooms.css | #room-audio, #dhikr-focus | rgba(6, 12, 22, .80); rgba(6, 12, 22, .90); #050b15
+app/css/rooms.css | .ac-night | #14203a; #070c16
+app/css/rooms.css | .ac-off | #10221e; #060c0b
+app/css/rooms.css | .adj | rgba(10, 20, 36, .45)
+app/css/rooms.css | .app-tile | rgba(19, 34, 58, .78); rgba(10, 20, 36, .86)
+app/css/rooms.css | .ch-card | rgba(19, 34, 58, .82); rgba(10, 20, 36, .92)
+app/css/rooms.css | .ch-logo | #1e3557; #0b1626; rgba(0, 0, 0, .9)
+app/css/rooms.css | .ch-status.is-sat | rgba(31, 107, 79, .32)
+app/css/rooms.css | .df-bg | #0f1c31; #08111f; #050b15
+app/css/rooms.css | .df-bg::after | rgba(5, 11, 21, .35); rgba(5, 11, 21, .78)
+app/css/rooms.css | .df-card | rgba(16, 29, 50, .95); rgba(7, 14, 26, .97); rgba(5, 11, 21, .55); rgba(0, 0, 0, .86)
+app/css/rooms.css | .df-count | #1e3557; #0f1c31; #08111f; rgba(0, 0, 0, .9)
+app/css/rooms.css | .df-count.is-done | #227a5a; #135240; #0a3528
+app/css/rooms.css | .df-nav | rgba(10, 20, 36, .7)
+app/css/rooms.css | .df-overlay.is-dim .df-bg | #04080e
+app/css/rooms.css | .df-overlay.is-dim .df-bg::after | rgba(40, 30, 10, .16); rgba(2, 4, 8, .6)
+app/css/rooms.css | .df-overlay.is-dim .df-card | rgba(9, 13, 20, .96); rgba(5, 8, 13, .98); rgba(2, 4, 8, .6); rgba(0, 0, 0, .88)
+app/css/rooms.css | .df-overlay.is-dim .df-close:not(.is-focused) | rgba(10, 14, 20, .8)
+app/css/rooms.css | .df-overlay.is-dim .df-count | #141a24; #0a0f17; #05080d; rgba(0, 0, 0, .95)
+app/css/rooms.css | .df-overlay.is-dim .df-count.is-done | #163a2e; #0e2820; #081a14
+app/css/rooms.css | .df-overlay.is-dim .df-count.is-focused | #04080e
+app/css/rooms.css | .df-overlay.is-dim .df-nav | rgba(10, 14, 20, .82)
+app/css/rooms.css | .df-overlay.is-dim .df-nav.is-focused i[data-icon] | #0a0d12
+app/css/rooms.css | .df-overlay.is-dim .df-nav.is-focused, .df-overlay.is-dim .df-close.is-focused | #0a0d12; #04080e
+app/css/rooms.css | .dk-card | rgba(10, 20, 36, .4)
+app/css/rooms.css | .dk-card.is-done | rgba(31, 107, 79, .55); rgba(10, 20, 36, .35)
+app/css/rooms.css | .dk-card.is-done .dk-count | #1a5c44
+app/css/rooms.css | .dk-card.is-done .dk-text | rgba(23, 43, 36, .72)
+app/css/rooms.css | .dk-card.is-focused | rgba(0, 0, 0, .75)
+app/css/rooms.css | .nd | #02050a
+app/css/rooms.css | .nd-act-btn | rgba(10, 16, 26, .7)
+app/css/rooms.css | .nd-bg::after | rgba(2, 5, 10, .5); rgba(2, 5, 10, .78)
+app/css/rooms.css | .nd-panel::before | rgba(4, 8, 14, .68); rgba(0, 0, 0, .9)
+app/css/rooms.css | .nd-play-btn | rgba(0, 0, 0, .9)
+app/css/rooms.css | .nd-qs | rgba(14, 22, 36, .82)
+app/css/rooms.css | .nd-qs.is-focused | rgba(36, 30, 14, .92)
+app/css/rooms.css | .nd-sleep-btn | rgba(26, 28, 66, .66); rgba(10, 12, 32, .74)
+app/css/rooms.css | .nd-sleep-btn.is-on | rgba(43, 47, 110, .72); rgba(20, 22, 58, .8)
+app/css/rooms.css | .nd-sleep-chip | rgba(40, 44, 100, .42)
+app/css/rooms.css | .nd-tbtn | rgba(14, 22, 36, .82)
+app/css/rooms.css | .player-card | rgba(19, 34, 58, .8); rgba(10, 20, 36, .88)
+app/css/rooms.css | .radio-card | rgba(19, 34, 58, .82); rgba(10, 20, 36, .92)
+app/css/rooms.css | .radio-card.is-current | rgba(60, 48, 20, .55); rgba(16, 24, 38, .9)
+app/css/rooms.css | .rc-medal | rgba(0, 0, 0, .85)
+app/css/rooms.css | .rh-next | rgba(10, 20, 36, .55)
+app/css/rooms.css | .room-bg | rgba(6, 12, 22, .62); rgba(6, 12, 22, .78)
+app/css/rooms.css | .sat-item | rgba(12, 23, 40, .7)
+app/css/rooms.css | .seg | rgba(10, 20, 36, .7)
+app/css/rooms.css | .set-btn | rgba(10, 20, 36, .6)
+app/css/rooms.css | .studio-pin | rgba(31, 107, 79, .24)
+app/css/rooms.css | .th-swatch | #0b192c
+app/css/rooms.css | .yt-card | rgba(19, 34, 58, .78); rgba(10, 20, 36, .86)
+app/css/rooms.css | .yt-new | #1a6e50; rgba(0, 0, 0, .8)
+app/css/rooms.css | html[data-theme="andalus-sand"] .studio-pin | #235840
+app/css/rooms.css | html[data-theme="andalus-sand"] .studio-url | #5c4212
+app/css/rooms.css | html[data-theme="damascus-teal"] :is(#room-audio, #dhikr-focus) | rgba(4, 18, 25, .80); rgba(4, 18, 25, .90); #041219
+app/css/rooms.css | html[data-theme="madinah-emerald"] :is(#room-audio, #dhikr-focus) | rgba(3, 17, 13, .80); rgba(3, 17, 13, .90); #03110d
+app/css/rooms.css | html[data-theme="makkah-kiswah"] :is(#room-audio, #dhikr-focus) | rgba(4, 4, 6, .82); rgba(4, 4, 6, .92); #040406
+
+# app/css/scholar-libraries.css
+app/css/scholar-libraries.css | #stage.is-mobile-portrait .sl-amb-veil | rgba(0, 0, 0, .6); #000; rgba(0, 0, 0, .6); #000
+app/css/scholar-libraries.css | .sl-amb-veil | rgba(0, 0, 0, .22); rgba(0, 0, 0, .7); #000; rgba(0, 0, 0, .22); rgba(0, 0, 0, .7); #000
+app/css/scholar-libraries.css | .sl-amb.is-glow | rgba(0, 0, 0, 0)
+app/css/scholar-libraries.css | .sl-feat-play | #0a1424; rgba(0, 0, 0, .9)
+app/css/scholar-libraries.css | .sl-intro .sl-amb-veil | rgba(0, 0, 0, .55); #000; rgba(0, 0, 0, .55); #000
+app/css/scholar-libraries.css | .sl-live | #7c2a33; #5a1c23; rgba(0, 0, 0, .8)
+app/css/scholar-libraries.css | .sl-medal.has-img | rgba(0, 0, 0, .85)
+app/css/scholar-libraries.css | html[data-theme="andalus-sand"] .sl-offline | #1a6e50
+app/css/scholar-libraries.css | html[dir="rtl"] #stage.is-mobile-portrait .sl-amb-veil | rgba(0, 0, 0, .6); #000; rgba(0, 0, 0, .6); #000
+app/css/scholar-libraries.css | html[dir="rtl"] .sl-intro .sl-amb-veil | rgba(0, 0, 0, .55); #000; rgba(0, 0, 0, .55); #000
+
+# app/css/v3-features.css
+app/css/v3-features.css | #room-mushaf.m-lamp .tf-tab.is-focused | #211910; #211910
+app/css/v3-features.css | #room-mushaf.m-lamp .tf-tab.is-on:not(.is-focused) | #211910
+app/css/v3-features.css | #room-mushaf.m-night .tf-tab.is-focused | #0c1728; #0a101a
+app/css/v3-features.css | #room-mushaf.m-night .tf-tab.is-on:not(.is-focused) | #0c1728
+app/css/v3-features.css | .book-pick .bp-cover | rgba(0, 0, 0, .65)
+app/css/v3-features.css | .eid-pill | #1a6e50; rgba(0, 0, 0, .8)
+app/css/v3-features.css | .kahf-pill | #1b2e4a; #0c1728; rgba(0, 0, 0, .8)
+app/css/v3-features.css | .kh-juz.is-done | #1f7a58; #145a40
+app/css/v3-features.css | .masjid-overlay | rgba(22, 41, 74, .74); rgba(10, 20, 38, .86); rgba(5, 11, 21, .95); #13223a; #0c1728; #1f3556; #13223a; #0c1728; #0c1728; #050b15
+app/css/v3-features.css | .mj-cell | rgba(0, 0, 0, .9)
+app/css/v3-features.css | .mj-cell.is-next | rgba(0, 0, 0, .35); rgba(0, 0, 0, .95)
+app/css/v3-features.css | .mj-exit | rgba(0, 0, 0, .35)
+app/css/v3-features.css | .mj-next-box | rgba(0, 0, 0, .9)
+app/css/v3-features.css | .post-adhan-dua | #102a40; #071222; rgba(0, 0, 0, .9)
+app/css/v3-features.css | .rs-item.is-next | rgba(0, 0, 0, .7)
+app/css/v3-features.css | .rs-moon | rgba(0, 0, 0, .22)
+app/css/v3-features.css | .safe-badge | #1f7a58; #135a41; rgba(0, 0, 0, .8)
+app/css/v3-features.css | .studio-qr | rgba(0, 0, 0, .7)
+app/css/v3-features.css | .studio-qr svg, .studio-qr img | #000000
+app/css/v3-features.css | .studio-room | #0c1728
+app/css/v3-features.css | .tf-tab | #5f430f
+app/css/v3-features.css | .tf-tab.is-focused | #0c1728; rgba(12, 23, 40, .28)
+app/css/v3-features.css | .wiz-mode-card.is-on | rgba(31, 107, 79, .14)
+app/css/v3-features.css | .wiz-opt.is-on | rgba(31, 107, 79, .10)
+app/css/v3-features.css | :root | rgba(5, 11, 21, .55); #0c1728; #1a6e50; rgba(0, 0, 0, .8)
+app/css/v3-features.css | html[data-fs="large"] #room-home .pc-controls | rgba(40, 28, 10, .55)
+app/css/v3-features.css | html[data-fs="large"][data-theme="andalus-sand"] #room-home .pc-controls | rgba(125, 82, 20, .45)
+app/css/v3-features.css | html[data-fs="large"][data-theme="damascus-teal"] #room-home .pc-controls | rgba(15, 85, 88, .38)
+app/css/v3-features.css | html[data-fs="large"][data-theme="madinah-emerald"] #room-home .pc-controls | rgba(23, 105, 79, .4)
+app/css/v3-features.css | html[data-fs="large"][data-theme="makkah-kiswah"] #room-home .pc-controls | rgba(9, 9, 13, .84); rgba(0, 0, 0, .85)
+app/css/v3-features.css | html[data-theme="andalus-sand"] | rgba(125, 82, 20, .40); rgba(125, 82, 20, .45); rgba(138, 96, 34, .18); #8a5a12; #a3271d; #c0392b; #1a5c44; rgba(74, 50, 18, .5)
+app/css/v3-features.css | html[data-theme="andalus-sand"] #room-mushaf:not(.m-night):not(.m-lamp) .tf-tab.is-focused | #7a4e10; #8a5a12
+app/css/v3-features.css | html[data-theme="andalus-sand"] .eid-pill:not(.is-focused) | rgba(74, 50, 18, .6)
+app/css/v3-features.css | html[data-theme="andalus-sand"] .kahf-pill.is-focused | #7a4e10
+app/css/v3-features.css | html[data-theme="andalus-sand"] .kahf-pill:not(.is-focused) | #5e3c0c; rgba(125, 82, 20, .62); rgba(74, 50, 18, .55)
+app/css/v3-features.css | html[data-theme="andalus-sand"] .kahf-pill:not(.is-focused) i[data-icon] | #7a4e10
+app/css/v3-features.css | html[data-theme="andalus-sand"] .kh-juz.is-cur:not(.is-focused) | #7a4e10; #7a4e10; rgba(122, 78, 16, .16); rgba(122, 78, 16, .18)
+app/css/v3-features.css | html[data-theme="andalus-sand"] .kh-juz.is-cur:not(.is-focused) small | #7a4e10
+app/css/v3-features.css | html[data-theme="andalus-sand"] .kh-juz.is-done:not(.is-focused) | #1f6e50; #164f3a; rgba(125, 82, 20, .5)
+app/css/v3-features.css | html[data-theme="andalus-sand"] .kh-juz:not(.is-done):not(.is-focused) | #24190e
+app/css/v3-features.css | html[data-theme="andalus-sand"] .kh-juz:not(.is-done):not(.is-focused) b | #6b4913
+app/css/v3-features.css | html[data-theme="andalus-sand"] .kh-juz:not(.is-done):not(.is-focused) small | #54422d
+app/css/v3-features.css | html[data-theme="andalus-sand"] .khatmah-pill.is-focused, html[data-theme="andalus-sand"] .kh-juz.is-focused, html[data-theme="andalus-sand"] .kh-juz.is-done.is-focused | #7a4e10
+app/css/v3-features.css | html[data-theme="andalus-sand"] .khatmah-pill:not(.is-focused) | #3a2a14
+app/css/v3-features.css | html[data-theme="andalus-sand"] .khatmah-pill:not(.is-focused) i[data-icon] | #7a4e10
+app/css/v3-features.css | html[data-theme="andalus-sand"] .masjid-overlay | rgba(74, 56, 38, .74); rgba(43, 32, 23, .86); rgba(26, 19, 12, .95); #3a2c1f; #241a11; #54402b; #3a2c1f; #2b2017; #2b2017
+app/css/v3-features.css | html[data-theme="andalus-sand"] .offline-bar | rgba(74, 50, 18, .12)
+app/css/v3-features.css | html[data-theme="andalus-sand"] .pin-key:not(.is-focused):not(.is-ok) | rgba(74, 50, 18, .5)
+app/css/v3-features.css | html[data-theme="andalus-sand"] .safe-badge | rgba(74, 50, 18, .55)
+app/css/v3-features.css | html[data-theme="andalus-sand"] .studio-room | #7a4e10
+app/css/v3-features.css | html[data-theme="andalus-sand"] .wiz-mode-card | #24190e
+app/css/v3-features.css | html[data-theme="andalus-sand"] .wiz-mode-card b | #6b4913
+app/css/v3-features.css | html[data-theme="andalus-sand"] .wiz-mode-card small | #54422d
+app/css/v3-features.css | html[data-theme="andalus-sand"] .wiz-next | rgba(74, 50, 18, .6)
+app/css/v3-features.css | html[data-theme="andalus-sand"] .wiz-opt-text small, html[data-theme="andalus-sand"] .wiz-mode-card small | #4a3d2b
+app/css/v3-features.css | html[data-theme="andalus-sand"] .wizard-card .wiz-next.is-focused | rgba(74, 50, 18, .6)
+app/css/v3-features.css | html[data-theme="damascus-teal"] | rgba(5, 20, 28, .58); rgba(2, 10, 15, .62); #071923; #157377
+app/css/v3-features.css | html[data-theme="damascus-teal"] .eid-pill:not(.is-focused) | #157377
+app/css/v3-features.css | html[data-theme="damascus-teal"] .kahf-pill:not(.is-focused) | #156266; #0a3a3d
+app/css/v3-features.css | html[data-theme="damascus-teal"] .kh-juz.is-cur:not(.is-focused) small | #071923
+app/css/v3-features.css | html[data-theme="damascus-teal"] .kh-juz.is-done:not(.is-focused) | #17777b; #0f5558
+app/css/v3-features.css | html[data-theme="damascus-teal"] .khatmah-pill:not(.is-focused) | #0a3a3d
+app/css/v3-features.css | html[data-theme="damascus-teal"] .masjid-overlay | rgba(15, 76, 79, .74); rgba(8, 42, 49, .86); rgba(4, 18, 25, .95); #0b3539; #071923; #156266; #0a3a3d; #071923; #071923
+app/css/v3-features.css | html[data-theme="damascus-teal"] .safe-badge | #105a5d
+app/css/v3-features.css | html[data-theme="damascus-teal"] .studio-room | #071923
+app/css/v3-features.css | html[data-theme="madinah-emerald"] | rgba(3, 17, 13, .55); rgba(3, 17, 13, .74); #167452
+app/css/v3-features.css | html[data-theme="madinah-emerald"] .eid-pill:not(.is-focused) | #17694f; #0a3528
+app/css/v3-features.css | html[data-theme="madinah-emerald"] .kahf-pill:not(.is-focused) | #17694f; #0a3528
+app/css/v3-features.css | html[data-theme="madinah-emerald"] .kh-juz.is-cur:not(.is-focused) small | #051a14
+app/css/v3-features.css | html[data-theme="madinah-emerald"] .kh-juz.is-done:not(.is-focused) | #17694f; #0c4433
+app/css/v3-features.css | html[data-theme="madinah-emerald"] .khatmah-pill:not(.is-focused) | #0a3528
+app/css/v3-features.css | html[data-theme="madinah-emerald"] .masjid-overlay | rgba(15, 74, 55, .74); rgba(6, 42, 31, .86); rgba(3, 17, 13, .95); #0c3d2d; #051a14; #17694f; #0a3528; #051a14; #03110d; rgba(3, 17, 13, .78)
+app/css/v3-features.css | html[data-theme="madinah-emerald"] .safe-badge | #0c5239; #062a1f
+app/css/v3-features.css | html[data-theme="madinah-emerald"] .studio-room | #051a14
+app/css/v3-features.css | html[data-theme="madinah-emerald"] .tf-tab.is-focused | #051a14
+app/css/v3-features.css | html[data-theme="makkah-kiswah"] | rgba(4, 4, 6, .62); rgba(4, 4, 6, .82); #09090d; rgba(0, 0, 0, .9)
+app/css/v3-features.css | html[data-theme="makkah-kiswah"] .eid-pill:not(.is-focused) | #1e1d27; #09090d; rgba(4, 4, 6, .78); rgba(0, 0, 0, .9)
+app/css/v3-features.css | html[data-theme="makkah-kiswah"] .kahf-pill:not(.is-focused) | #1e1d27; #09090d; rgba(4, 4, 6, .78); rgba(0, 0, 0, .9)
+app/css/v3-features.css | html[data-theme="makkah-kiswah"] .kh-juz.is-cur:not(.is-focused) small | #09090d
+app/css/v3-features.css | html[data-theme="makkah-kiswah"] .kh-juz.is-done:not(.is-focused) | #09090d
+app/css/v3-features.css | html[data-theme="makkah-kiswah"] .kh-juz.is-done:not(.is-focused) b, html[data-theme="makkah-kiswah"] .kh-juz.is-done:not(.is-focused) small | #09090d
+app/css/v3-features.css | html[data-theme="makkah-kiswah"] .khatmah-pill:not(.is-focused) | #121118
+app/css/v3-features.css | html[data-theme="makkah-kiswah"] .masjid-overlay | rgba(30, 29, 39, .74); rgba(14, 14, 20, .86); rgba(4, 4, 6, .95); #17161f; #09090d; #2a2833; #121118; #09090d; #040406; rgba(4, 4, 6, .82)
+app/css/v3-features.css | html[data-theme="makkah-kiswah"] .pin-shield | rgba(4, 4, 6, .8)
+app/css/v3-features.css | html[data-theme="makkah-kiswah"] .safe-badge | #1e1d27; #09090d
+app/css/v3-features.css | html[data-theme="makkah-kiswah"] .studio-room | #09090d
+app/css/v3-features.css | html[data-theme="makkah-kiswah"] .tf-tab.is-focused | #09090d
+app/css/v3-features.css | html[data-theme="makkah-kiswah"] .tf-tab.is-on:not(.is-focused) | #09090d
+app/css/v3-features.css | html[data-theme="makkah-kiswah"] .wiz-opt.is-on:not(.is-focused) | rgba(14, 14, 20, .85)
+app/css/v3-features.css | html[data-theme] .kh-juz.is-cur:not(.is-focused) small, .kh-juz.is-cur:not(.is-focused) small | #0c1728
+app/css/v3-features.css | html[data-theme] .kh-juz.is-cur:not(.is-focused), .kh-juz.is-cur:not(.is-focused) | rgba(0, 0, 0, .35)
+
+# app/css/v53-features.css
+app/css/v53-features.css | .ifd-close | rgba(0, 0, 0, .35)
+app/css/v53-features.css | .ifd-close.is-focused | #0c1728; #0c1728
+app/css/v53-features.css | .ifd-close.is-focused i[data-icon] | #0c1728
+app/css/v53-features.css | .iftar-dua | rgba(0, 0, 0, .9)
+app/css/v53-features.css | .khr-bar | rgba(0, 0, 0, .3)
+app/css/v53-features.css | .mj-qibla .qc-hub | rgba(0, 0, 0, .6)
+app/css/v53-features.css | .mj-qibla .qc-needle | rgba(0, 0, 0, .55)
+app/css/v53-features.css | .qibla-compass .qc-ring | rgba(0, 0, 0, .18)
+app/css/v53-features.css | .rs-pace | rgba(0, 0, 0, .22)
+app/css/v53-features.css | .rs-pace-st.is-catchup | rgba(0, 0, 0, .45)
+app/css/v53-features.css | .rs-pace-st.is-left | rgba(0, 0, 0, .45)
+app/css/v53-features.css | html[data-theme="andalus-sand"] .iftar-dua | #4a3826; #2b2017
+app/css/v53-features.css | html[data-theme="andalus-sand"] .lq-num | #7a4e10
+app/css/v53-features.css | html[data-theme="andalus-sand"] .lq-track.is-on .lq-num | #7a4e10
+app/css/v53-features.css | html[data-theme="andalus-sand"] .modal .qb-latin | #6b4913
+app/css/v53-features.css | html[data-theme="andalus-sand"] .modal .qibla-compass .qc-hub | #7a4e10
+app/css/v53-features.css | html[data-theme="andalus-sand"] .modal .qibla-compass .qc-needle | #7a4e10
+app/css/v53-features.css | html[data-theme="andalus-sand"] .modal .qibla-compass .qc-ring | rgba(122, 78, 16, .06)
+app/css/v53-features.css | html[data-theme="damascus-teal"] .iftar-dua | #0f4c4f; #071923
+app/css/v53-features.css | html[data-theme="madinah-emerald"] .iftar-dua | #0f4c39; #062019
+app/css/v53-features.css | html[data-theme="makkah-kiswah"] .iftar-dua | #1c1a22; #09090d
+
+# app/css/v61-polish.css
+app/css/v61-polish.css | #stage.is-mobile-portrait .global-np | rgba(0, 0, 0, .55)
+app/css/v61-polish.css | .global-np | rgba(0, 0, 0, .8)
+app/css/v61-polish.css | :root | #0f1c31; #182b48; #b83a3a; #8a2424; #13223a; rgba(19, 34, 58, .55); rgba(12, 23, 40, .8); #11161d; #262e3a; #1a202a; #0e1622; #0a101a; #0c1728
+app/css/v61-polish.css | [data-action="setTheme"] .th-swatch | #13223a; #050b15; #0f1c31; #0c1728
+app/css/v61-polish.css | [data-action="setTheme"][data-arg="andalus-sand"] .th-swatch | #3a2b1b; #3a2b1b
+app/css/v61-polish.css | [data-action="setTheme"][data-arg="damascus-teal"] .th-swatch | #1a4a60; #040f16; #0d2938; #0a202d
+app/css/v61-polish.css | [data-action="setTheme"][data-arg="madinah-emerald"] .th-swatch | #14503e; #020a07; #0a2920; #0d4635
+app/css/v61-polish.css | [data-action="setTheme"][data-arg="makkah-kiswah"] .th-swatch | #26232f; #020203; #121218; #0e0e14
+app/css/v61-polish.css | html:is(:not([data-theme]), [data-theme="royal-navy"], [data-theme="madinah-emerald"], [data-theme="damascus-teal"]) #adhkar-grid .dk-card.is-focused | rgba(0, 0, 0, .75)
+app/css/v61-polish.css | html[data-theme="andalus-sand"] | rgba(125, 82, 20, .5); #b4352b; #8e2219; rgba(125, 82, 20, .10); #33230f; rgba(51, 35, 15, .5); rgba(74, 50, 18, .55); #16120c; #332a1c; #211b12; #19140d; #100c07; #2b2017
+app/css/v61-polish.css | html[data-theme="andalus-sand"] .ac-night | #523c22; #2a1d0e
+app/css/v61-polish.css | html[data-theme="andalus-sand"] .ac-off | #474b26; #20230f
+app/css/v61-polish.css | html[data-theme="andalus-sand"] .df-overlay:not(.is-dim) .df-count.is-focused, html[data-theme="andalus-sand"] .df-overlay:not(.is-dim) .df-count:not(.is-done).is-focused | #7a5214; rgba(122, 82, 20, .26); rgba(74, 50, 18, .5)
+app/css/v61-polish.css | html[data-theme="andalus-sand"] .nd, html[data-theme="andalus-sand"] #night-dim-overlay, html[data-theme="andalus-sand"] .df-overlay.is-dim, html[data-theme="andalus-sand"] #room-mushaf.m-night, html[data-theme="andalus-sand"] #room-mushaf.m-lamp, html[data-theme="andalus-sand"] .prayer-banner | #0c1728
+app/css/v61-polish.css | html[data-theme="andalus-sand"] .nd-sleep-btn.is-on:not(.is-focused) | rgba(104, 76, 30, .78); rgba(52, 38, 16, .86)
+app/css/v61-polish.css | html[data-theme="andalus-sand"] .nd-sleep-btn:not(.is-focused) | rgba(66, 48, 22, .7); rgba(28, 20, 10, .8)
+app/css/v61-polish.css | html[data-theme="andalus-sand"] .nd-sleep-chip | rgba(92, 66, 24, .42)
+app/css/v61-polish.css | html[data-theme="damascus-teal"] | #0a202d; #123546; #0d2938; rgba(13, 41, 56, .55); rgba(7, 25, 35, .8); #0c161b; #1f3039; #142128; #0b1a22; #071219; #071923
+app/css/v61-polish.css | html[data-theme="damascus-teal"] .nd-sleep-btn.is-on:not(.is-focused) | rgba(26, 96, 108, .76); rgba(10, 44, 54, .84)
+app/css/v61-polish.css | html[data-theme="damascus-teal"] .nd-sleep-btn:not(.is-focused) | rgba(18, 66, 78, .68); rgba(6, 26, 34, .78)
+app/css/v61-polish.css | html[data-theme="damascus-teal"] .nd-sleep-chip | rgba(21, 80, 90, .42)
+app/css/v61-polish.css | html[data-theme="damascus-teal"] .np-sleep | #17505f; #0c3140
+app/css/v61-polish.css | html[data-theme="damascus-teal"] .tf-tab.is-focused | #071923; rgba(7, 25, 35, .28)
+app/css/v61-polish.css | html[data-theme="madinah-emerald"] | #07221a; #0f3a2d; #0d1512; #22302a; #16211c; #0b1a15; #07120e; #062019
+app/css/v61-polish.css | html[data-theme="makkah-kiswah"] | #0e0e14; #1e1d27; #101014; #2a2830; #1b1a20; #121118; #0a0a0e; #09090d
+
+# Mushaf artwork fallbacks match the individual desk mats, lamp scene and Sand night scrim.
+app/css/v61-polish.css | html[data-theme="madinah-emerald"] .mushaf-bg | #06140f
+app/css/v61-polish.css | html[data-theme="makkah-kiswah"] .mushaf-bg | #08080b
+app/css/v61-polish.css | html[data-theme="damascus-teal"] .mushaf-bg | #061219
+app/css/v61-polish.css | html[data-theme="andalus-sand"] #room-mushaf.m-night .mushaf-bg::after | rgba(14, 10, 5, .72)
+app/css/v61-polish.css | html[data-theme] #room-mushaf.m-lamp .mushaf-bg | #120d0a
+# Simulated ink on the loading page and the loader's drop shadow.
+app/css/v61-polish.css | .page.is-loading .page-inner::before, .book.is-waiting .page-inner::before, .book.is-failed .page-inner::before | rgba(120, 92, 40, .16); rgba(120, 92, 40, .16)
+app/css/v61-polish.css | .m-loadstate | rgba(0, 0, 0, .85)
+
+# app/js/app.js
+app/js/app.js | inline | #081224; #1a345c; #062019; #17694f; #09090d; #262115; #081c24; #184a58; #000
+
+# app/js/data.js
+app/js/data.js | inline | #436f71; #846346; #526749; #625878; #795444; #5d677c; #4c6a58; #675a76; #75545b; #506c60
+
+# app/js/mobile-ux.js
+app/js/mobile-ux.js | inline | #13223a
+
+# app/js/ota-check.js
+app/js/ota-check.js | inline | #211d16; #0003; #211d16
+
+# app/js/qr-svg.js
+app/js/qr-svg.js | inline | #09090d
+
+# app/css/v61-polish.css (reviewed 6.1: parchment/night reading-card art, mask alpha, and theme-scoped overrides)
+app/css/v61-polish.css | #stage:not([data-card-palette="night"]) #room-home .pc-counter | rgba(106, 78, 30, .5); rgba(60, 40, 10, .45)
+app/css/v61-polish.css | html[data-fs="large"] #stage[data-card-palette="night"] #room-home .pc-controls, html[data-fs="large"][data-theme] #stage[data-card-palette="night"] #room-home .pc-controls | rgba(0, 0, 0, .7)
+app/css/v61-polish.css | html[data-fs="large"][data-theme="andalus-sand"] #stage[data-card-palette="night"] #room-home .pc-controls | rgba(20, 14, 6, .5)
+app/css/v61-polish.css | html[data-fs="large"][data-theme="makkah-kiswah"] #stage[data-card-palette="parchment"] #room-home .pc-controls | rgba(40, 28, 10, .55)
+app/css/v61-polish.css | .room-generic > .room-bg::after | rgba(0, 0, 0, .85); rgba(0, 0, 0, .85)
+app/css/v61-polish.css | html[data-theme="andalus-sand"] .masjid-overlay | #1e150b

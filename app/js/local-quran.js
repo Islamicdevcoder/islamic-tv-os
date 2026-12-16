@@ -504,34 +504,42 @@
     markPlaying(AE && AE.getState ? AE.getState() : null);
     if (changed && API) { API.hydrateIcons(panel); API.invalidateFocus(); API.focusIfLost(); }
   }
-  /** Highlights the playing track: touches only the previously marked button and the current one (O(1) per event). */
+  function localKey(st) {
+    return st && st.active && st.mode === 'surah' && AE && AE.getLocalProvider && AE.getLocalProvider() === PROVIDER
+      ? String(st.localKey || '') : '';
+  }
+  /** Only update the previous and current track buttons per event. */
   function markPlaying(st) {
     var grid = $('lq-grid');
     if (!grid) return;
-    var ours = !!(st && st.active && st.mode === 'surah' && AE && AE.getLocalProvider && AE.getLocalProvider() === PROVIDER);
-    var cur = ours ? String(st.localKey || '') : '';
+    var cur = localKey(st);
     var playing = !!(cur && st.playing);
     if (marked.el && !marked.el.isConnected) marked = { key: '', playing: false, el: null };
     if (cur === marked.key && playing === marked.playing && (!cur || marked.el)) return;
     if (marked.el && marked.key !== cur) {
       marked.el.classList.remove('is-on');
       marked.el.classList.remove('is-playing');
+      marked.el.querySelector('.lq-num').textContent = marked.label;
     }
     var el = null;
     if (cur) el = (marked.el && marked.key === cur) ? marked.el : grid.querySelector('[data-arg="' + cur.replace(/[^a-z0-9]/gi, '') + '"]');
+    var label = el && marked.el === el ? marked.label : '';
     if (el) {
+      var badge = el.querySelector('.lq-num');
+      if (marked.el !== el) label = badge.textContent;
+      badge.textContent = API.t('stop');
       if (!el.classList.contains('is-on')) el.classList.add('is-on');
       el.classList.toggle('is-playing', playing);
     }
-    marked = { key: cur, playing: playing, el: el };
+    marked = { key: cur, playing: playing, el: el, label: label };
   }
 
   function play(key) {
     if (!AE || typeof AE.playLocal !== 'function') return false;
     var st = typeof AE.getState === 'function' ? AE.getState() : null;
-    if (st && st.active && st.mode === 'local' && String(st.localKey || '') === String(key)) {
+    if (key && localKey(st) === String(key)) {
       if (typeof AE.stop === 'function') AE.stop();
-      if (API && typeof API.toast === 'function') API.toast(lang() === 'ar' ? 'تم إيقاف الصوت' : 'Audio stopped');
+      if (API && typeof API.toast === 'function') API.toast(API.t('tstAudioStopped', null, 'تم إيقاف الصوت'));
       return true;
     }
     var ok = AE.playLocal(PROVIDER, key);

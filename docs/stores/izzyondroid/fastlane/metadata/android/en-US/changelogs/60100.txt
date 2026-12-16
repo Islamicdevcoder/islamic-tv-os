@@ -1,0 +1,1 @@
+Version 6.1.0 translates the Mushaf, Night Dim, scholar libraries and playback messages into all 15 languages, corrects the evening dhikr and four surah names, and removes off-topic clips from the scholar libraries. The player is easier to reach with the remote.

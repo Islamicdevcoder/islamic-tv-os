@@ -25,6 +25,16 @@ Thank you for helping improve Islamic TV OS. Whether you are fixing a bug, refin
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for the module map across `app/`, `server/`, `android-app/`, `android-tv-app/`, `desktop-app/`, and `tools/`.
 
+## Release gate
+
+Every push and pull request runs the fast gate. **Do not tag or release unless
+`python tools/release_gate.py --full` passes** from the repository root. Use Python
+3.10+, Node.js, Chrome or Chromium (`CHROME` can point to the executable), and
+the Python package `websocket-client`. The fast command omits `--full`. The full
+run covers all five themes, Arabic and English, and TV and phone layouts.
+Inspect `.qa/release-gate/contact-sheet.html` for visual issues. External thumbnail
+URLs use offline fixtures, so live service availability requires a separate check.
+
 ## Core Guidelines
 
 ### Privacy & Zero Tracking

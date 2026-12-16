@@ -4,7 +4,7 @@
 
 **Submitted** · [Firefox AMO](https://addons.mozilla.org/en-US/firefox/addon/islamic-tv-os/)
 
-## Arabic localization for v5.3.0
+## Arabic localization
 
 - **Chrome Web Store** — Localize the package name and description with `__MSG_…__` keys, `default_locale: "en"` and matching `_locales/en/messages.json` and `_locales/ar/messages.json` files. Upload the localized ZIP, select Arabic in the listing editor and add the Arabic details and screenshots.
 - **Edge Add-ons** — Upload the localized Chromium ZIP. In Partner Center, complete the Arabic store listing under the listing languages, including description, keywords and screenshots.
@@ -25,7 +25,7 @@ Open a new tab to see local prayer times, read a daily reminder or turn the page
 
 Islamic TV OS replaces your New Tab page with a prayer clock and a daily reading. See how long you have until the next prayer, check the Hijri date and return to a passage you saved.
 
-Choose your city and calculation method. Prayer times and the built-in reading cards work offline. Open a card in full-screen Reading Mode, pause the rotation or mark a favorite. Switch between Damascus Teal and Andalus Sand, or use the Arabic right-to-left layout.
+Choose your city and calculation method. Prayer times and the built-in reading cards work offline. Open a card in full-screen Reading Mode, pause the rotation or mark a favorite. Choose one of five themes, use any of 15 languages or switch to the Arabic right-to-left layout.
 
 Open the two-page Mushaf to follow a recitation, repeat a verse or read an explanation. Online pages, audio and live streams need a connection. Lists of scholars, channels and radio stations are open and customizable.
 
@@ -59,7 +59,7 @@ The developer collects no user data and uses no analytics, telemetry, accounts o
 
 تحل الواجهة الإسلامية محل صفحة علامة التبويب الجديدة. تعرف على الوقت المتبقي للصلاة القادمة، وراجع التاريخ الهجري، واقرأ تذكرة اليوم أو ارجع إلى ما حفظته في المفضلة.
 
-اختر مدينتك وطريقة الحساب. تعمل مواقيت الصلاة وبطاقات القراءة المدمجة دون اتصال بالإنترنت. افتح البطاقة في وضع القراءة بملء الشاشة، وأوقف التقليب التلقائي متى شئت. اختر ألوان دمشق الداكنة أو رمال الأندلس الفاتحة، واستمتع بواجهة عربية من اليمين إلى اليسار.
+اختر مدينتك وطريقة الحساب. تعمل مواقيت الصلاة وبطاقات القراءة المدمجة دون اتصال بالإنترنت. افتح البطاقة في وضع القراءة بملء الشاشة، وأوقف التقليب التلقائي متى شئت. اختر واحدة من خمس سمات وواحدة من خمس عشرة لغة، واستمتع بواجهة عربية من اليمين إلى اليسار.
 
 تصفح المصحف في صفحتين متقابلتين، وتابع التلاوة أو كرر آية أو اقرأ تفسيرها. تحتاج صفحات المصحف عبر الإنترنت والتلاوات والبث المباشر إلى اتصال بالشبكة. قوائم المشايخ والقنوات والإذاعات مفتوحة وقابلة للتخصيص.
 

@@ -145,7 +145,7 @@
     }
     const entry = { promise: null, value: null };
     entry.promise = tv.fetchMushafPage(p).then(result => {
-      if (!result.ok || !result.verses.length) throw new Error('تعذر تحميل آيات الصفحة');
+      if (!result.ok || !result.verses.length) throw new Error(loadText('mushaf.errPage', 'تعذر تحميل آيات الصفحة', "Couldn't load the ayahs of this page"));
       entry.value = result;
       return result;
     }).catch(err => {
@@ -242,7 +242,7 @@
     const ref = state.playingAyah || activeTrackRef || state.activeAyah;
     player.setExternalState({
       active:true, mode:'mushaf', playing:state.playing, loading, error,
-      title:ref ? 'سورة ' + ref.surahName + ' · الآية ' + ref.ayah : 'مصحف الحفظ الميسر',
+      title:ref ? loadText('lq.surah', 'سورة {name}', 'Surah {name}', { name: ref.surahName }) + ' · ' + loadText('mushaf.ayahN', 'الآية {n}', 'Ayah {n}', { n: ref.ayah }) : loadText('mushafTitle', 'مصحف الحفظ الميسر', 'Easy Memorization Mushaf'),
       subtitle:reciter().name
     });
   }
@@ -511,7 +511,7 @@
     }
     hasLoadedTrack = false;
     state.playing = false;
-    state.error = err || 'تعذر تشغيل تلاوة الآية';
+    state.error = err || loadText('mushaf.errPlay', 'تعذر تشغيل تلاوة الآية', "Couldn't play this ayah's recitation");
     external(false, state.error);
     notify();
   }
@@ -877,11 +877,11 @@
       if (!ref) {
         const p = page || await locate(s, a, token);
         if (token !== session) return;
-        if (!p || !await spread(p, { silent: true })) throw new Error('تعذر تحميل صفحة الآية');
+        if (!p || !await spread(p, { silent: true })) throw new Error(loadText('mushaf.errAyahPage', 'تعذر تحميل صفحة الآية', "Couldn't load the page of this ayah"));
         if (token !== session) return;
         ref = verses().find(v => v.verseId === id);
       }
-      if (!ref) throw new Error('تعذر العثور على الآية في الصفحة');
+      if (!ref) throw new Error(loadText('mushaf.errFind', 'تعذر العثور على الآية في الصفحة', "Couldn't find the ayah on this page"));
       start(ref, token);
     } catch (err) {
       if (token === session) playError(err.message);
@@ -930,10 +930,10 @@
       }
       const ok = await spread(savedPage, { silent: true });
       if (token !== session) return;
-      if (!ok) throw new Error(state.error || 'تعذر تحميل صفحة المصحف');
+      if (!ok) throw new Error(state.error || loadText('mushaf.errMushaf', 'تعذر تحميل صفحة المصحف', "Couldn't load the Mushaf page"));
       const rows = verses();
       const first = rows.find(v => v.page === savedPage) || rows[0];
-      if (!first) throw new Error('تعذر تحميل آيات الصفحة');
+      if (!first) throw new Error(loadText('mushaf.errPage', 'تعذر تحميل آيات الصفحة', "Couldn't load the ayahs of this page"));
       start(first, token);
     } catch (err) {
       if (token === session) playError(err.message);
@@ -1057,6 +1057,7 @@
       if (state.tafsirOpen && state.activeAyah) warmTafsir(state.activeAyah);
     },
     goToPage,
+    retrySpread,
     nextSpread: () => stepSpread(2),
     prevSpread: () => stepSpread(-2),
     returnToRecitation,
@@ -1135,4 +1136,94 @@
       return () => listeners.delete(fn);
     }
   };
+  /* ── v6.1 · Page loader, timeout error state and Retry (visual state only) ──────────────────────────
+     The book used to stay as two blank cream pages while page data or images were slow or unreachable.
+     #m-loadstate (index.html) now says so, and after LOAD_TIMEOUT_MS offers a Retry button. */
+  const LOAD_TIMEOUT_MS = 10000;
+  let loadTimer = null, loadMode = '';
+  /** UI text in the current language; ar/en are fallbacks when i18n.js is not loaded. */
+  function loadText(key, ar, en, vars) {
+    const i18n = window.IslamicI18n;
+    const v = i18n && typeof i18n.t === 'function' ? i18n.t(key, vars) : '';
+    if (v && v !== key) return v;
+    const text = (document.documentElement.lang || 'ar') === 'ar' ? ar : en;
+    return vars ? text.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(vars[k]) : m)) : text;
+  }
+  function showLoadState(mode) {
+    const box = document.getElementById('m-loadstate');
+    const book = document.getElementById('book');
+    if (!box || !book) return;
+    if (mode !== 'loading' && loadTimer) { clearTimeout(loadTimer); loadTimer = null; }
+    if (mode === loadMode) return;
+    loadMode = mode;
+    box.hidden = !mode;
+    box.dataset.state = mode;
+    book.classList.toggle('is-waiting', mode === 'loading');
+    book.classList.toggle('is-failed', mode === 'error');
+    const retry = document.getElementById('mls-retry');
+    if (retry) retry.hidden = mode !== 'error';
+    const app = window.__ISLAMIC_APP__;
+    if (mode) {
+      const title = document.getElementById('mls-title'), sub = document.getElementById('mls-sub'), txt = document.getElementById('mls-retry-txt');
+      if (title) title.textContent = mode === 'error'
+        ? loadText('mushaf.loadError', 'تعذّر تحميل صفحات المصحف', 'The Mushaf pages could not be loaded')
+        : loadText('mushaf.loading', 'جارٍ تحميل صفحات المصحف…', 'Loading the Mushaf pages…');
+      if (sub) sub.textContent = mode === 'error'
+        ? loadText('mushaf.loadErrorSub', 'تحقّق من اتصال الإنترنت ثم أعد المحاولة', 'Check the internet connection, then try again')
+        : loadText('mushaf.loadingSub', 'قد يستغرق ذلك لحظات مع الاتصال البطيء', 'This can take a moment on a slow connection');
+      if (txt) txt.textContent = loadText('mushaf.retry', 'إعادة المحاولة', 'Try again');
+      if (app && app.v53 && retry && !retry._icons) { app.v53.hydrateIcons(box); retry._icons = true; }
+    }
+    if (app && app.v53) app.v53.invalidateFocus();
+    if (mode === 'error' && app && app.v54 && retry) {
+      const cur = app.v54.focused();
+      if (!cur || cur === book) app.v54.setFocus(retry, { noScroll: true });
+    } else if (!mode && app && app.v54 && retry && app.v54.focused() === retry) {
+      app.v54.setFocus(book, { noScroll: true });
+    }
+  }
+  function syncLoadState() {
+    const room = document.getElementById('room-mushaf');
+    if (!room || !room.classList.contains('is-active')) { showLoadState(''); return; }
+    let pending = false;
+    room.querySelectorAll('#book .page img').forEach(img => { if (!img.classList.contains('is-ready')) pending = true; });
+    if (!state.loading && state.error) { showLoadState('error'); return; }
+    if (!state.loading && !pending) { showLoadState(''); return; }
+    if (loadMode === 'error') return;                       // stays until Retry or until the pages arrive
+    // A page turn keeps the previous spread readable while the next one loads: hold the card back longer then (CSS).
+    const box = document.getElementById('m-loadstate');
+    if (box) box.classList.toggle('is-soft', !pending && !room.querySelector('#book .page.is-loading'));
+    showLoadState('loading');
+    if (!loadTimer) loadTimer = setTimeout(() => { loadTimer = null; if (loadMode === 'loading') showLoadState('error'); }, LOAD_TIMEOUT_MS);
+  }
+  function retrySpread() {
+    const right = state.pendingTarget || state.rightPage || state.savedPage || 1;
+    pages.delete(right);
+    pages.delete(right + 1);
+    document.querySelectorAll('#book .page img').forEach(img => {
+      const src = img.getAttribute('src');
+      if (src && !img.classList.contains('is-ready')) { img.dataset.fb = ''; img.src = src; }   // restart a failed image load
+    });
+    state.error = null;
+    loadMode = '';
+    syncLoadState();
+    return spread(right, { force: true }).then(ok => { syncLoadState(); return ok; });
+  }
+  function initLoadStateUi() {
+    const room = document.getElementById('room-mushaf'), book = document.getElementById('book');
+    if (!room || !book || typeof MutationObserver !== 'function') return;
+    listeners.add(syncLoadState);
+    const obs = new MutationObserver(syncLoadState);
+    obs.observe(book, { subtree: true, attributes: true, attributeFilter: ['class'] });
+    obs.observe(room, { attributes: true, attributeFilter: ['class'] });
+    let tries = 0;
+    (function register() {
+      const app = window.__ISLAMIC_APP__;
+      if (app && app.v53) app.v53.registerActions({ mushafRetry: () => { retrySpread(); } });
+      else if (++tries < 80) setTimeout(register, 250);
+    })();
+    syncLoadState();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initLoadStateUi);
+  else initLoadStateUi();
 })();

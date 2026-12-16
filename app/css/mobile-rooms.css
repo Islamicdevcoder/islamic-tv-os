@@ -319,7 +319,7 @@ html[dir="ltr"] #stage.is-mobile-portrait :is(.mr-now, .mr-transport) { directio
   opacity: 1;
   border: 1px solid rgb(255 255 255 / .7);
   color: white;
-  background: rgb(7 12 20 / .76);
+  background: rgba(var(--scrim-rgb, 7, 12, 20), .76);
 }
 html[dir="ltr"] #stage.is-mobile-portrait .yt-play { right: auto; left: 12px; }
 #stage.is-mobile-portrait .yt-dur { bottom: 10px; font-size: 12px; padding: 1px 7px; }

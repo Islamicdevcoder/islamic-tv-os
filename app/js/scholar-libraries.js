@@ -377,6 +377,48 @@
     }
     return body;
   }
+  // A clipped patch has at most 8,000 ASCII video IDs and timestamps plus one bounded title.
+  // Pack whole scholars within the old companion's 256 KiB limit. Send preference edits first.
+  function pushBatches(body) {
+    var batches = [], batch = { scholars: {} };
+    if (body.prefs) batches.push({ prefs: body.prefs });
+    if (body.lastGlobal) batch.lastGlobal = body.lastGlobal;
+    var size = new Blob([JSON.stringify(batch)]).size;
+    Object.keys(body.scholars).forEach(function (id) {
+      var patch = body.scholars[id];
+      if (!patch.last && !Object.keys(patch.watched).length && !Object.keys(patch.deleted).length) return;
+      var bytes = new Blob([JSON.stringify(id) + ':' + JSON.stringify(patch)]).size + 1;
+      if (size + bytes > 256 * 1024) {
+        batches.push(batch);
+        batch = { scholars: {} };
+        size = new Blob([JSON.stringify(batch)]).size;
+      }
+      batch.scholars[id] = patch;
+      size += bytes;
+    });
+    if (batch.lastGlobal || Object.keys(batch.scholars).length) batches.push(batch);
+    return batches;
+  }
+  function pushProgress() {
+    var batches = pushBatches(pushBody()), changed = false;
+    function next() {
+      if (!batches.length) return { changed: changed };
+      return companionReq('/api/scholars/progress', 'POST', batches.shift()).then(function (r) {
+        if (r.status === 404) { H.legacyCompanion = true; schedulePush(); }
+        else if (!r.json || r.json.ok === false) {
+          // Keep local state and dirty prefs. A later pull or edit also retries the outstanding changes.
+          console.warn('[scholars] progress sync pending', r.status);
+          clearTimeout(H.pushTimer);
+          H.pushTimer = setTimeout(schedulePush, 30000);
+        } else {
+          if (mergeRemote(r.json).changed) changed = true;
+          return next();
+        }
+        return { changed: changed };
+      });
+    }
+    return Promise.resolve(next());
+  }
   function schedulePush() {
     if (!companionBase()) return;
     clearTimeout(H.pushTimer);
@@ -384,10 +426,7 @@
       H.pushTimer = null;
       var p = H.legacyCompanion
         ? companionReq('/api/heweny/progress', 'POST', legacyBody()).then(function (r) { return r.json ? mergeLegacy(r.json) : null; })
-        : companionReq('/api/scholars/progress', 'POST', pushBody()).then(function (r) {
-            if (r.status === 404) { H.legacyCompanion = true; schedulePush(); return null; }
-            return r.json ? mergeRemote(r.json) : null;
-          });
+        : pushProgress();
       p.then(function (m) { if (m && m.changed) afterMerge(); });
     }, 1200);
   }
@@ -530,10 +569,11 @@
     return {
       id: id, order: i, lang: l, langs: langs,
       portrait: portrait, portraitStyle: s.portraitStyle === 'emblem' ? 'emblem' : 'photo', featured: featured,
-      name: s.name || id, title: s.title || '', specialty: s.specialty || '',
+      name: s.name || id, deceased: s.deceased === true, title: s.title || '', specialty: s.specialty || '',
       accent: VALID_ACCENT.test(String(s.accent || '')) ? s.accent : '',
       topics: Array.isArray(s.topics) ? s.topics.slice(0, 40) : [],
       counts: { lists: +counts.lists || 0, episodes: +counts.episodes || 0 },
+      revision: Number.isSafeInteger(s.revision) && s.revision > 0 ? s.revision : 0,
       bundled: s.bundled !== false, catalog: catalog, url: s._url === LEGACY_CATALOG ? LEGACY_CATALOG : '',
       sha256: typeof s.sha256 === 'string' && /^[0-9a-fA-F]{64}$/.test(s.sha256) ? s.sha256.toLowerCase() : '',
       radio: s.radio && typeof s.radio === 'object' && s.radio.url ? s.radio : null,
@@ -549,7 +589,7 @@
         title: { ar: 'محدّث الديار المصرية', en: 'Hadith scholar of Egypt' },
         specialty: { ar: 'الحديث وعلومه', en: 'Hadith sciences' },
         accent: '#D4AF37', topics: ['hadith'], counts: { lists: 0, episodes: 0 },
-        bundled: true, _url: LEGACY_CATALOG
+        bundled: true, deceased: true, _url: LEGACY_CATALOG
       }]
     };
   }
@@ -592,7 +632,7 @@
     }).then(function (ix) {
       // A newer index fetched earlier from GitHub Pages (weekly refresh) upgrades catalog hashes for this launch.
       return idbGet(REMOTE_INDEX_KEY).then(function (c) {
-        if (c && c.text) { try { mergeRemoteIndex(JSON.parse(c.text)); } catch (_) {} }
+        if (c && c.text) { try { mergeRemoteIndex(JSON.parse(c.text), c.packaged || {}); } catch (_) {} }
         return ix;
       }, function () { return ix; });
     }).then(function (ix) { H.indexLoading = null; return ix; });
@@ -600,11 +640,11 @@
   }
   function remoteRoot() { return H.remoteBase.replace(/assets\/library\/scholars\/$/, ''); }
   /**
-   * Adopts per-scholar catalog hashes / counts / featured series from a remote index when it is strictly larger
-   * (more episodes or series). Scholars whose catalog is already open this session keep it until next launch.
+   * Adopt newer revisions, including corrections. The original unversioned manifests can also
+   * update metadata at the same size. Already open catalogs stay stable until the next launch.
    * Returns the ids that changed.
    */
-  function mergeRemoteIndex(raw) {
+  function mergeRemoteIndex(raw, packaged) {
     var list = Array.isArray(obj(raw).scholars) ? raw.scholars : [];
     var changed = [];
     list.forEach(function (rs, i) {
@@ -622,13 +662,22 @@
         changed.push(n.id);
         return;
       }
-      if (cur.sha256 === n.sha256) return;
-      // Only a strictly larger catalog (new episodes / series) wins over the packaged one: never step back.
-      var ne = n.counts.episodes || 0, ce = cur.counts.episodes || 0;
-      if (!(ne > ce || (ne === ce && (n.counts.lists || 0) > (cur.counts.lists || 0)))) return;
+      if (cur.sha256 === n.sha256) {
+        cur.revision = Math.max(cur.revision, n.revision);
+        return;
+      }
+      if (n.revision || cur.revision) {
+        if (n.revision <= cur.revision) return;
+      } else {
+        var ne = n.counts.episodes, ce = cur.counts.episodes;
+        if (ne < ce || (ne === ce && n.counts.lists < cur.counts.lists)) return;
+        // Do not replay an old equal-size correction over a newer installed package.
+        if (packaged && ne === ce && n.counts.lists === cur.counts.lists && packaged[n.id] !== cur.sha256) return;
+      }
       var st = H.cat[cur.id];
       if (st && (st.data || st.loading)) return;
       cur.sha256 = n.sha256;
+      cur.revision = n.revision;
       cur.catalog = n.catalog;
       cur.url = '';
       cur.remoteFresh = true;
@@ -662,7 +711,9 @@
       var raw = JSON.parse(txt);
       if (!raw || !Array.isArray(raw.scholars) || !raw.scholars.length) return;
       try { localStorage.setItem(FRESH_KEY, String(now())); } catch (_) {}
-      idbSet(REMOTE_INDEX_KEY, { text: txt, at: now() });
+      var packaged = {};
+      H.index.scholars.forEach(function (s) { if (s && VALID_SID.test(s.id)) packaged[s.id] = s.sha256; });
+      idbSet(REMOTE_INDEX_KEY, { text: txt, packaged: packaged, at: now() });
       var changed = mergeRemoteIndex(raw);
       if (changed.length && H.view === 'hub' && H.rendered && !H.hubTokens.length && activeHere()) {
         var keep = hkOfFocus();
@@ -739,9 +790,9 @@
       return fetchText(srcs[i].url).then(function (txt) {
         JSON.parse(txt); // must be valid JSON before it is trusted or cached
         return verify(txt, sc.sha256).then(function (res) {
-          if (res !== 'bad') return { text: txt, verified: res === 'ok', stale: !!(srcs[i].local && sc.remoteFresh && res !== 'ok') };
+          if (res !== 'bad') return { text: txt, verified: res === 'ok' };
           // A packaged file with a stale index hash is still the app's own content; remote content must match.
-          if (srcs[i].local && !soft) soft = { text: txt, verified: false, stale: !!sc.remoteFresh };
+          if (srcs[i].local && !soft) soft = { text: txt, verified: false };
           return next(i + 1);
         });
       }).catch(function () { return next(i + 1); });
@@ -757,18 +808,17 @@
     st.failed = false;
     var key = 'cat:' + sid;
     st.loading = idbGet(key).then(function (cached) {
-      var fresh = cached && cached.text && sc.sha256 && cached.sha === sc.sha256;
+      // Older clients stamped failed checks with the expected hash. Only trust explicitly verified hits.
+      var valid = cached && cached.text && cached.verified === true;
+      var fresh = valid && sc.sha256 && cached.sha === sc.sha256;
       if (fresh) { parseCatalog(sid, cached.text); st.offline = true; return st; }
       return fetchCatalogNetwork(sc).then(function (res) {
+        if (!res.verified && valid) { parseCatalog(sid, cached.text); st.offline = true; return st; }
         parseCatalog(sid, res.text);
         if (res.text.length < 6 * 1024 * 1024) {
-          var save = function (sha) {
-            idbSet(key, { text: res.text, sha: sha || sc.sha256 || '', at: now() }).then(function (ok) {
-              if (ok) { st.offline = true; if (H.view !== 'hub' && H.sid === sid) refreshHero(); }
-            });
-          };
-          // A stale packaged copy is cached without the new hash, so the next open tries the network again.
-          if (res.stale) save('-'); else if (sc.sha256) save(sc.sha256); else sha256Hex(res.text).then(save);
+          idbSet(key, { text: res.text, sha: res.verified ? sc.sha256 : '', verified: res.verified, at: now() }).then(function (ok) {
+            if (ok) { st.offline = true; if (H.view !== 'hub' && H.sid === sid) refreshHero(); }
+          });
         }
         return st;
       }, function (err) {
@@ -809,7 +859,10 @@
     visibleScholars().forEach(function (s) { s.langs.forEach(function (l) { seen[l] = 1; }); });
     return seen;
   }
-  function scName(s) { return pick(s.name) || s.id; }
+  /** Late scholars get a localized «رحمه الله» after the name (opus-014). */
+  function scHonor(s) { return s && s.deceased ? T('sl.rahimahullah', null, 'رحمه الله') : ''; }
+  function scBareName(s) { return pick(s.name) || s.id; }
+  function scName(s) { var h = scHonor(s); return scBareName(s) + (h ? ' ' + h : ''); }
   function langLabel(l) {
     if (l === 'ar') return T('sl.langAr', null, 'العربية');
     if (l === 'en') return T('sl.langEn', null, 'English');
@@ -817,7 +870,7 @@
   }
   function initials(s) {
     // Drop a «— Centre» suffix and honorifics, then the definite article of each word: «عثمان الخميس» → «ع خ».
-    var n = scName(s).split(/\s+[—–-]\s+/)[0]
+    var n = scBareName(s).split(/\s+[—–-]\s+/)[0]
       .replace(/^((الشيخ|الإمام|العلامة|المفتي|د\.|الدكتور|Sheikh|Shaykh|Imam|Mufti|Dr\.?)\s+)+/i, '')
       .replace(/\s+(رحمه الله|حفظه الله)$/, '').trim();
     var parts = n.split(/\s+/).filter(function (w) { return w && !/^(ibn|bin|bint|al|el|abu|ابن|بن|بنت|أبو|ابو|أبي|[—–-])$/i.test(w); }).slice(0, 2);
@@ -1001,7 +1054,7 @@
     var picks = H.view === 'detail'
       ? ['[data-hk="d:next"]', '.hlib-ep-play', '[data-hk="d:markall"]', '.hlib-back']
       : H.view === 'grid'
-        ? ['[data-hk="resume:play"]', '.hlib-card:not([hidden])', '.hlib-chip.is-on', '.hlib-back', '[data-hk="customize"]']
+        ? ['.sl-hero [data-focusable]', '[data-hk="resume:play"]', '.hlib-chip.is-on', '.hlib-card:not([hidden])', '.hlib-back', '[data-hk="customize"]']
         : ['.sl-rail-card', '.sl-card', '.sl-row', '[data-hk="restore"]', '[data-hk="customize"]', '[data-hk="hubsearch"]'];
     for (var i = 0; i < picks.length; i++) {
       var el = $(picks[i], r);
@@ -1137,8 +1190,8 @@
       (pinned ? '<span class="sl-star" title="' + esc(T('sl.pinned', null, 'مثبّت')) + '">' + icon('star') + '</span>' : '') +
       liveBadge(s) +
       medalHtml(s) +
-      '<span class="sl-card-body"><b class="sl-card-name"><bdi>' + esc(scName(s)) + '</bdi></b>' +
-        (spec ? '<small class="sl-card-spec"><bdi>' + esc(spec) + '</bdi></small>' : '') +
+      '<span class="sl-card-body"><b class="sl-card-name"><bdi>' + esc(scBareName(s)) + '</bdi></b>' +
+        (spec || scHonor(s) ? '<small class="sl-card-spec"><bdi>' + esc([scHonor(s), spec].filter(Boolean).join(' · ')) + '</bdi></small>' : '') +
         (chips ? '<span class="sl-topics">' + chips + '</span>' : '') +
         '<span class="sl-card-meta"><span class="sl-lbadge">' + esc(langLabel(s.lang)) + '</span>' +
           (summary ? '<span class="sl-card-sum">' + esc(summary) + '</span>' : '') +
@@ -1473,8 +1526,13 @@
         : T('sl.back', null, lang() === 'ar' ? 'العودة إلى المشايخ' : 'Back to scholars');
     }
   }
+  function watchLabel(st) {
+    return st.watched ? T('heweny.watchedOf', { x: N(st.watched), y: N(st.total) }, 'شاهدت {x} من {y}')
+      : T('sl.notStarted', null, 'لم تبدأ بعد');
+  }
   function libStats(sid) {
     var st = catState(sid), sc = H.byId[sid] || { counts: {} };
+    if (!watchedCount(sid)) return scSummary(sc);
     return T('heweny.stats', { s: N(sc.counts.lists || st.lists.length), v: N(sc.counts.episodes || st.total || 0), w: N(watchedCount(sid)) }, '{s} سلسلة · {v} درس · شاهدت {w}');
   }
   function radioIsOn(sc) {
@@ -1486,8 +1544,8 @@
     var st = catState(sc.id);
     var chips = topicChips(sc, 4);
     var intro = '<div class="sl-intro"' + accentStyle(sc) + '>' + ambHtml(sc) + medalHtml(sc, 'is-hero') +
-      '<span class="sl-intro-text"><b><bdi>' + esc(scName(sc)) + '</bdi></b>' +
-        (spec || ttl ? '<small><bdi>' + esc(spec || ttl) + '</bdi></small>' : '') +
+      '<span class="sl-intro-text"><b><bdi>' + esc(scBareName(sc)) + '</bdi></b>' +
+        (spec || ttl || scHonor(sc) ? '<small><bdi>' + esc([scHonor(sc), spec || ttl].filter(Boolean).join(' · ')) + '</bdi></small>' : '') +
         (chips ? '<span class="sl-topics">' + chips + '</span>' : '') +
         '<span class="sl-intro-meta"><span class="sl-lbadge">' + esc(langLabel(sc.lang)) + '</span>' + liveBadge(sc) +
           (sc.counts.lists ? '<span class="sl-statpill">' + esc(scSummary(sc)) + '</span>' : '') +
@@ -1533,7 +1591,7 @@
       '<span class="hlib-resume-cover"><img alt="" decoding="async" width="240" height="135" src="' + esc(thumb(ep.id)) + '"></span>' +
       '<div class="hlib-resume-text"><span class="hlib-kicker">' + esc(T('sl.continue', null, 'متابعة المشاهدة')) + '</span>' +
         '<b><bdi>' + esc(ep.t || last.t) + '</bdi></b>' +
-        '<small><bdi>' + esc(l.t) + '</bdi> · ' + esc(T('heweny.watchedOf', { x: N(st.watched), y: N(st.total) }, 'شاهدت {x} من {y}')) + '</small>' +
+        '<small><bdi>' + esc(l.t) + '</bdi> · ' + esc(watchLabel(st)) + '</small>' +
         bar(pctOf(st)) +
       '</div>' +
       '<div class="hlib-resume-actions">' +
@@ -1585,6 +1643,7 @@
     applySub();
     invalidate();
     if (focusKey !== null && activeHere()) restoreFocus(focusKey || '');
+    if (!focusKey) document.getElementById('sl-lib-scroll').scrollTop = 0;
   }
   function cardInner(sid, l) {
     var st = seriesStats(sid, l);
@@ -1593,7 +1652,7 @@
         '<span class="hlib-badge">' + esc(catLabel(sid, l.c)) + '</span>' +
         '<span class="hlib-count-pill">' + esc(l.kind === 'video' ? T('heweny.single', null, 'درس مفرد') : T('heweny.episodes', { n: N(l.e.length) }, '{n} حلقة')) + '</span></span>' +
       '<span class="hlib-card-body"><span class="hlib-card-title"><bdi>' + esc(l.t) + '</bdi></span>' +
-        '<span class="hlib-card-meta"><span class="hlib-wof">' + esc(T('heweny.watchedOf', { x: N(st.watched), y: N(st.total) }, 'شاهدت {x} من {y}')) + '</span>' +
+        '<span class="hlib-card-meta"><span class="hlib-wof">' + esc(watchLabel(st)) + '</span>' +
         '<span class="hlib-match"></span></span>' + bar(pctOf(st)) + '</span>';
   }
   function buildGrid(sid) {
@@ -1611,7 +1670,7 @@
     if (!el) return;
     var st = seriesStats(sid, l);
     var w = el.querySelector('.hlib-wof');
-    if (w) w.textContent = T('heweny.watchedOf', { x: N(st.watched), y: N(st.total) }, 'شاهدت {x} من {y}');
+    if (w) w.textContent = watchLabel(st);
     var fill = el.querySelector('.hlib-bar > span');
     if (fill) fill.style.width = Math.round(pctOf(st) * 100) + '%';
     el.classList.toggle('is-done', st.total > 0 && st.watched === st.total);
@@ -1678,7 +1737,7 @@
     body.innerHTML =
       '<section class="hlib-dhead">' +
         '<div class="hlib-dinfo"><span class="hlib-badge">' + esc(catLabel(sid, l.c)) + '</span>' +
-          '<b class="hlib-dprog" id="sl-dprog">' + esc(T('heweny.watchedOf', { x: N(st.watched), y: N(st.total) }, 'شاهدت {x} من {y}')) + '</b>' +
+          '<b class="hlib-dprog" id="sl-dprog">' + esc(watchLabel(st)) + '</b>' +
           bar(pctOf(st), 'is-big') + '</div>' +
         '<div class="hlib-dactions">' +
           (allDone ? '' : btn('hlib-act is-primary', 'slNext', l.id, 'd:next', icon('play') + '<span>' + esc(T('heweny.playNext', null, 'تشغيل الحلقة التالية')) + '</span>')) +
@@ -1728,7 +1787,7 @@
       var hasNext = !!$('[data-hk="d:next"]', root());
       if (allDone === hasNext) { renderDetail(l.id, keep && keep !== 'd:next' && keep !== 'd:marknext' ? keep : 'd:markall'); return; }
       var dp = document.getElementById('sl-dprog');
-      if (dp) dp.textContent = T('heweny.watchedOf', { x: N(st.watched), y: N(st.total) }, 'شاهدت {x} من {y}');
+      if (dp) dp.textContent = watchLabel(st);
       var fill = $('.hlib-dhead .hlib-bar > span', root());
       if (fill) fill.style.width = Math.round(pctOf(st) * 100) + '%';
       updateCard(sid, l);

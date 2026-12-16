@@ -1601,6 +1601,8 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
   /* ══════════ fleet store ══════════ */
   const FLEET_KEY = 'itv.fleet.v1';
   const LEGACY_PIN_KEY = 'islamic-tv-studio-pin';
+  // The Android bridge owns persistence, including when the Keystore is unavailable.
+  const nativeRemote = !!AB();
   const ORIGIN = { ip: location.hostname || '', port: Number(location.port) || (location.protocol === 'https:' ? 443 : 80) };
   let fleet = { activeId: null, tvs: [] };
   const statusMap = {};
@@ -1613,7 +1615,11 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
   }
   let lastKnownTvsJson = '';
   function saveFleet() {
-    lsSet(FLEET_KEY, JSON.stringify(fleet));
+    const stored = nativeRemote ? {
+      activeId: fleet.activeId,
+      tvs: fleet.tvs.map(({ id, name, ip, port, mac }) => ({ id, name, ip, port, mac }))
+    } : fleet;
+    lsSet(FLEET_KEY, JSON.stringify(stored));
     try {
       const b = AB();
       if (b && b.saveKnownTvs) {
@@ -1680,12 +1686,19 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
     if (ORIGIN.ip && !originTv()) mergeTv({ id: 'origin-' + ORIGIN.ip + '-' + ORIGIN.port, name: 'هذا التلفاز', ip: ORIGIN.ip, port: ORIGIN.port });
     const o = originTv();
     const legacy = lsGet(LEGACY_PIN_KEY);
+    if (nativeRemote) {
+      // Keep legacy candidates only in memory until refreshRemote authenticates them.
+      // Remove first so even a failed rewrite cannot leave a plaintext fleet behind.
+      lsDel(LEGACY_PIN_KEY);
+      lsDel(FLEET_KEY);
+      try { sessionStorage.removeItem(LEGACY_PIN_KEY); sessionStorage.removeItem(FLEET_KEY); } catch (_) {}
+    }
     if (o && legacy && /^\d{4}$/.test(legacy) && !o.pin) o.pin = legacy;
     const hash = location.hash || '';
     const mp = /[#&]pin=(\d{4})/.exec(hash);
     if (mp && o) {
       o.pin = mp[1];
-      lsSet(LEGACY_PIN_KEY, mp[1]);
+      if (!nativeRemote) lsSet(LEGACY_PIN_KEY, mp[1]);
       setTimeout(() => toast('تم ربط التلفاز تلقائيًا عبر رمز QR'), 400);
     }
     const mf = /[#&]fleet=([^&]+)/.exec(hash);
@@ -2052,7 +2065,7 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
     if (pin !== previous || tv.deviceId !== deviceId) {
       tv.pin = pin;
       tv.deviceId = deviceId;
-      if (isOriginTv(tv)) lsSet(LEGACY_PIN_KEY, pin);
+      if (!nativeRemote && isOriginTv(tv)) lsSet(LEGACY_PIN_KEY, pin);
       saveFleet();
     }
     if (deviceId && (candidate || session.tv.deviceId !== deviceId)) {

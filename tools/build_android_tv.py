@@ -24,7 +24,7 @@ DIST = ROOT / "dist"
 APK = DIST / "Islamic-TV-AndroidTV.apk"
 EXCLUDE = {"sw.js", "manifest.webmanifest", "appinfo.json", ".nojekyll", "README-STANDALONE.md",
            "ota-check.js", "get.html"}
-VERSION = "6.0.1"
+VERSION = "6.1.0"
 PACKAGE = "com.islamic.tv.sanctuary"
 
 

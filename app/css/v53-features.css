@@ -332,12 +332,12 @@ html[data-theme="andalus-sand"]    .iftar-dua { --ifd-bg: linear-gradient(180deg
 }
 .ifd-close i[data-icon] { font-size: 20px; color: var(--ifd-gold); }
 .ifd-close.is-focused {
-  color: #0C1728;                     /* navy on pale gold ≥ 12:1 */
+  color: var(--ifd-ink, #0C1728);                     /* navy on pale gold ≥ 12:1 */
   background: var(--ifd-gold);
   border-color: transparent;
-  box-shadow: 0 0 0 3px #0C1728, 0 0 0 7px var(--ifd-gold);
+  box-shadow: 0 0 0 3px var(--ifd-ink, #0C1728), 0 0 0 7px var(--ifd-gold);
 }
-.ifd-close.is-focused i[data-icon] { color: #0C1728; }
+.ifd-close.is-focused i[data-icon] { color: var(--ifd-ink, #0C1728); }
 
 /* ── 4 · PORTRAIT MOBILE (PWA / phone browser) ────────────────────────── */
 #stage.is-mobile-portrait .lq-title { margin-top: 22px; }

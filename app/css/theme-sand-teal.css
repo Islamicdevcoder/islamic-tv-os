@@ -121,7 +121,7 @@
   color: var(--pc-focus-fg);
   background: var(--pc-focus-bg);
   border-color: var(--pc-focus-fg);
-  box-shadow: 0 0 0 3px var(--pc-focus-fg), 0 0 0 7px rgba(12, 23, 40, .3);
+  box-shadow: 0 0 0 3px var(--pc-focus-fg), 0 0 0 7px rgba(var(--scrim-rgb, 12, 23, 40), .3);
   transform: scale(1.1);
 }
 #room-home .pc-counter { color: var(--pc-bronze); min-width: 78px; }
@@ -153,7 +153,7 @@
   color: #FFF6DC;
   background: var(--pc-focus-bg);
   border-color: var(--pc-focus-fg);
-  box-shadow: 0 0 0 3px var(--pc-focus-fg), 0 0 0 7px rgba(12, 23, 40, .3);
+  box-shadow: 0 0 0 3px var(--pc-focus-fg), 0 0 0 7px rgba(var(--scrim-rgb, 12, 23, 40), .3);
   transform: scale(1.05);
 }
 #room-home .pc-gear.is-focused i[data-icon] { color: var(--pc-focus-fg); }

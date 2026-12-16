@@ -724,8 +724,8 @@
     start('radio', radio.name, program ? program.title : radio.subtitle, urls);
   }
 
-  function stepRadio(delta) {
-    const list = (window.IslamicData && window.IslamicData.QURAN_RADIOS) || [];
+  function stepRadio(delta, stations) {
+    const list = stations || (window.IslamicData && window.IslamicData.QURAN_RADIOS) || [];
     if (!list.length) return;
     const d = Number(delta) >= 0 ? 1 : -1;
     const curIdx = currentRadioId ? list.findIndex(r => r.id === currentRadioId) : -1;
@@ -856,6 +856,7 @@
     claim,
     releaseElement,
     playRadio,
+    playAdhanPreview(title, urls) { start('adhanPreview', title, '', urls, { forceElement: true }); },
     playSurah,
     playLocal,
     stepSurah,
