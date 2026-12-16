@@ -192,10 +192,14 @@ jobs:
               for scheme in (2, 3):
                   if not re.search(rf'^Verified using v{scheme} scheme .*: true$', report, re.M):
                       raise SystemExit(f'{target} lacks a valid v{scheme} signature')
-              fingerprints = re.findall(r'^Signer #\d+ certificate SHA-256 digest: ([a-fA-F0-9]{64})$', report, re.M)
+              # apksigner wording differs between build-tools releases, so collect every signer certificate
+              # digest line and require exactly one unique certificate. Print the report if that fails.
+              fingerprints = {d.lower() for d in re.findall(
+                  r'^Signer\b[^\n]*?certificate SHA-256 digest: ([a-fA-F0-9]{64})\s*$', report, re.M)}
               if len(fingerprints) != 1:
-                  raise SystemExit(f'{target} must have exactly one signing certificate')
-              certificates.add(fingerprints[0].lower())
+                  print(report)
+                  raise SystemExit(f'{target} must have exactly one signing certificate (found {len(fingerprints)})')
+              certificates.add(fingerprints.pop())
               line = subprocess.check_output([tools / 'aapt2', 'dump', 'badging', apk], text=True).splitlines()[0]
               fields = dict(re.findall(r"(\w+)='([^']*)'", line))
               code = int(fields.get('versionCode', '0'))
