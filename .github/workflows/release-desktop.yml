@@ -195,7 +195,7 @@ jobs:
               # apksigner wording differs between build-tools releases, so collect every signer certificate
               # digest line and require exactly one unique certificate. Print the report if that fails.
               fingerprints = {d.lower() for d in re.findall(
-                  r'^Signer\b[^\n]*?certificate SHA-256 digest: ([a-fA-F0-9]{64})\s*$', report, re.M)}
+                  r'^(?:V[\d.]+ )?Signer\b[^\n]*?certificate SHA-256 digest: ([a-fA-F0-9]{64})\s*$', report, re.M)}
               if len(fingerprints) != 1:
                   print(report)
                   raise SystemExit(f'{target} must have exactly one signing certificate (found {len(fingerprints)})')
