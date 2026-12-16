@@ -44,6 +44,7 @@ def main():
     run("JavaScript syntax", *(["node", "--check", path] for path in scripts))
     run("Contrast", python("qa_contrast"))
     run("Theme literals", python("qa_theme_lint"))
+    run("Translations", python("qa_i18n_coverage"))
     run("Platform bridges", python("qa_platform_smoke"))
     if (TOOLS / "qa_e2e_smoke.py").is_file():
         run("End-to-end smoke", python("qa_e2e_smoke"))
