@@ -48,9 +48,18 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 - **Cleaner scholar libraries.** Vlogs, live streams and light-hearted clips are gone, and series sit under the right topic.
 - **Smoother playback.** The audio player is reachable with the remote, and Back returns you to the room you were in.
 
+### What works without internet
+
+| Where | Works offline | Needs internet |
+|---|---|---|
+| **Every edition** | Prayer times for 263 cities, the Masjid Board and the 851 readings from 10 books (in a browser after the first visit). Qur’an audio files you add yourself. | Radio and live streams, weather, and scholar videos, which open in YouTube. Scholar series lists are saved, so you can browse them offline. |
+| **Android phone app** | Also the full Mushaf text in the Madinah page layout and five built-in Adhan recordings: Makkah, Madinah, Egypt, Al-Aqsa and Fajr. | Tafsir, translations and online recitations. |
+| **Rooted LG TV with the companion** | Also the 604 Mushaf pages and *Al-Tafsir al-Muyassar* once downloaded, each Adhan recording after its first download, USB audio files and satellite or antenna channels. | Online recitations. |
+| **Browser, desktop app, Android TV and LG without root** | Prayer times and the 10 books, as above. | The Adhan recording, Mushaf pages, tafsir and online recitations. |
+
 ### Introduced in v6.0
 
-- **One Android app for everything.** `Islamic-TV-Remote.apk` is now the full Islamic TV OS app for your phone: offline prayer times and Adhan, daily readings from 10 books, and online the 604-page Mushaf and curated scholar libraries. The LG TV Remote is built in. Switch it on in one tap to find your TV on the home network, wake it with Wake-on-LAN and pair by QR code. It installs over the earlier Android Remote app.
+- **One Android app for everything.** `Islamic-TV-Remote.apk` is now the full Islamic TV OS app for your phone: offline prayer times, five built-in Adhan recordings, the Mushaf text and daily readings from 10 books, with tafsir, recitations and scholar videos online. The LG TV Remote is built in. Switch it on in one tap to find your TV on the home network, wake it with Wake-on-LAN and pair by QR code. It installs over the earlier Android Remote app.
 - **A scholars hub worthy of the library.** Scholar portraits or channel emblems, a featured curated-series showcase and scholar playlists that refresh automatically every week.
 - **A redesigned Local Content Studio.** Four clear tabs with avatars, search and tactile hide, show and pin switches.
 - **A calmer, richer download page.** The [device picker](https://islamicdevcoder.github.io/islamic-tv-os/get.html) now sits on an architectural backdrop with gentle motion, and still makes zero external requests.
@@ -86,14 +95,14 @@ The easiest way is the **[device picker](https://islamicdevcoder.github.io/islam
 | **Chrome · Brave · Opera** | [Chrome Web Store](https://chromewebstore.google.com/detail/fckijnloohonggkipfeedfcclibfapma) | A calm New Tab with zero permissions. Google may show its standard Enhanced Safe Browsing notice for new publishers. Choose **Continue to install**. |
 | **Microsoft Edge** | [Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/meellfgjfakonbkdioggenanbgbdkonc) | The same New Tab from Microsoft’s store. |
 | **Firefox** | [`islamic-tv-extension-firefox.zip`](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/islamic-tv-extension-firefox.zip) | Mozilla review is pending. Load it temporarily from `about:debugging`. |
-| **Any browser** | [Instant Browser Mode](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=en) | Click **Install App** in Chrome or Edge to pin it as an offline desktop app. Preview the [New Tab](https://islamicdevcoder.github.io/islamic-tv-os/?newtab=1&lang=en) and [Wallpaper](https://islamicdevcoder.github.io/islamic-tv-os/?wallpaper=1&lang=en) modes. |
+| **Any browser** | [Instant Browser Mode](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=en) | Click **Install App** in Chrome or Edge to pin it as a desktop app. Prayer times and the 10 books then work offline. Preview the [New Tab](https://islamicdevcoder.github.io/islamic-tv-os/?newtab=1&lang=en) and [Wallpaper](https://islamicdevcoder.github.io/islamic-tv-os/?wallpaper=1&lang=en) modes. |
 
 ### My Phone
 
 | Device | Download | Notes |
 |---|---|---|
-| **Android app — full app + built-in TV Remote** (v6.1.0) | [`Islamic-TV-Remote.apk`](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk) | Android 8.0+. One app with offline prayer times and Adhan and offline readings from 10 books, plus the 604-page Mushaf and curated scholar libraries online. The LG TV Remote is optional: switch it on in one tap for home-network discovery, Wake-on-LAN and QR pairing. Installs over the earlier Android Remote app. |
-| **iPhone & iPad** | [Open the app](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=en) | Web app. In Safari, tap **Share**, then **Add to Home Screen**. After the first visit, all 10 books and the prayer engine work offline. |
+| **Android app — full app + built-in TV Remote** (v6.1.0) | [`Islamic-TV-Remote.apk`](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk) | Android 8.0+. Prayer times, five built-in Adhan recordings, the Mushaf text and readings from 10 books work offline. Tafsir, recitations, radio and scholar videos need internet. The LG TV Remote is optional: switch it on in one tap for home-network discovery, Wake-on-LAN and QR pairing. Installs over the earlier Android Remote app. |
+| **iPhone & iPad** | [Open the app](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=en) | Web app. In Safari, tap **Share**, then **Add to Home Screen**. After the first visit, all 10 books and the prayer engine work offline. The Adhan recording, Mushaf, tafsir and audio need internet. |
 
 <details>
 <summary><strong>Verify your downloads (SHA-256)</strong></summary>
@@ -113,7 +122,7 @@ On macOS, use `shasum -a 256 --ignore-missing -c SHA256SUMS.txt`. On Windows, ru
 <details>
 <summary><strong>Show the rooted LG setup steps</strong></summary>
 
-A rooted LG TV can use Islamic TV OS as its full home screen. You get the Adhan over HDMI, Live TV and YouTube, real backlight dimming, Panel Off listening, satellite reception without internet, button remapping and offline caching.
+A rooted LG TV can use Islamic TV OS as its full home screen. You get the Adhan over HDMI, Live TV and YouTube, real backlight dimming, Panel Off listening, satellite reception without internet, button remapping, and downloads of the Mushaf pages, tafsir and Adhan recordings for offline use.
 
 1. **Check your TV.** Confirm your firmware with the [AI setup prompt](AI_SETUP_PROMPT.md). Paste it into Claude Code, Codex, Cursor or Antigravity in your project folder. On a rooted TV, enable root boot scripts and SSH in [webOS Homebrew Channel](https://github.com/webosbrew/webos-homebrew-channel) and install [Glasshouse](https://github.com/rorygallagher2024/glasshouse) on port `8080`. The project targets webOS 6–25 and has been tested on webOS 25. Compatibility varies by model and firmware.
 2. **Install from a computer.** Clone [the repository](https://github.com/Islamicdevcoder/islamic-tv-os) on Windows, macOS or Linux with Python 3.9+ and OpenSSH. Run [the guided installer](tools/setup.py), enter the TV’s LAN address or SSH alias, choose `preflight`, then run it again with `install` and enable Custom Home. For scripted installs, [deploy.py](tools/deploy.py) accepts `--glasshouse`, `--ssh-host` and `--activate`. In `http://<TV_IP>:8085/api/health`, look for `"ok":true` and `"audioBackend":"pulse-pcm"`.
@@ -146,7 +155,7 @@ On LG, the companion renews a **seven-day Adhan schedule** even while you watch 
 
 ### Read, memorize and resume
 
-The **604-page Madinah Mushaf** in the Hafs narration shows facing pages and highlights the current verse. Repeat a verse three times, loop it or repeat a page. **Hifz** hides the text while you listen. Switch between tafsir, translations and night view, then resume your Khatmah on a linked TV. *Al-Tafsir al-Muyassar* covers all **6,236 verses**. Mushaf pages, tafsir and recitations stream online; on a rooted LG with the companion they also work offline.
+The **604-page Madinah Mushaf** in the Hafs narration shows facing pages and highlights the current verse. Repeat a verse three times, loop it or repeat a page. **Hifz** hides the text while you listen. Switch between tafsir, translations and night view, then resume your Khatmah on a linked TV. *Al-Tafsir al-Muyassar* covers all **6,236 verses**. Mushaf pages and tafsir load online. A rooted LG with the companion can download all 604 pages and the tafsir for offline use, and the Android phone app has the Mushaf text built in. Recitations always stream, unless you play your own audio files.
 
 ### Ramadan, local audio and smart homes
 
@@ -166,7 +175,7 @@ The first-run wizard offers **5 themes × 15 languages**. Royal Navy, Madinah Em
 
 ### One Android app, with the remote built in
 
-Since **v6.0.0**, the Android app carries the full experience on your phone, with offline prayer times, Adhan and books, and the LG TV Remote is one tap away. Turn it on and the app finds your TV on the home network. Use the D-pad, touchpad, number and color keys, HDMI selector or your phone’s volume buttons. The pairing PIN pops up on the TV and is stored encrypted with the Android Keystore. The app remembers the TV even if its IP address changes. Wake it from standby with **Wake-on-LAN**, sync themes, content and Khatmah progress, and get signed APK updates over the LAN.
+Since **v6.0.0**, the Android app carries the full experience on your phone, with offline prayer times, Adhan recordings, Mushaf text and books, and the LG TV Remote is one tap away. Turn it on and the app finds your TV on the home network. Use the D-pad, touchpad, number and color keys, HDMI selector or your phone’s volume buttons. The pairing PIN pops up on the TV and is stored encrypted with the Android Keystore. The app remembers the TV even if its IP address changes. Wake it from standby with **Wake-on-LAN**, sync themes, content and Khatmah progress, and get signed APK updates over the LAN.
 
 ### For publishers and packagers
 

@@ -4,9 +4,9 @@
 
 **Soma Qurani, angalia nyakati za swala na usikilize adhana kwenye skrini ya mwanzo ya televisheni janja ya LG yenye webOS. Unaweza kufuatilia aya zinaposomwa au kuzima skrini na kuendelea kusikiliza huku ukitumia simu ya Android kama rimoti.**
 
-[![Islamic TV OS v5.4.0](https://img.shields.io/badge/Islamic%20TV%20OS-v5.4.0-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
-[![Rimoti ya Android v1.4.7](https://img.shields.io/badge/Rimoti%20ya%20Android-v1.4.7-297342?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk)
-[![Android TV APK v5.4.0](https://img.shields.io/badge/Android%20TV%20APK-v5.4.0-08665B?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk)
+[![Islamic TV OS v6.1.0](https://img.shields.io/badge/Islamic%20TV%20OS-v6.1.0-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
+[![Rimoti ya Android v6.1.0](https://img.shields.io/badge/Rimoti%20ya%20Android-v6.1.0-297342?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk)
+[![Android TV APK v6.1.0](https://img.shields.io/badge/Android%20TV%20APK-v6.1.0-08665B?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk)
 [![Lugha 15](https://img.shields.io/badge/Lugha-15-264653?style=for-the-badge)](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=sw)
 [![Leseni MIT](https://img.shields.io/badge/Leseni-MIT-8C641F?style=for-the-badge)](../../LICENSE)
 
@@ -19,7 +19,7 @@
 
 macOS (Apple Silicon) · `brew install --cask islamicdevcoder/tap/islamic-tv-os`
 
-[Pakua kifurushi cha TV na Android Remote v1.4.7](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest) · [Maelekezo ya kuanza na msaidizi wa AI](../../AI_SETUP_PROMPT.md) · [Muundo wa mfumo](../../ARCHITECTURE.md) · [Leseni na vyanzo](../../LICENSES.md) · [Leseni ya MIT](../../LICENSE)
+[Pakua kifurushi cha TV na Android Remote v6.1.0](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest) · [Maelekezo ya kuanza na msaidizi wa AI](../../AI_SETUP_PROMPT.md) · [Muundo wa mfumo](../../ARCHITECTURE.md) · [Leseni na vyanzo](../../LICENSES.md) · [Leseni ya MIT](../../LICENSE)
 
 ## Tazama jinsi inavyofanya kazi kwa dakika 2 na sekunde 52, bila muziki
 
@@ -39,7 +39,7 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 
 | Njia | Unachohitaji | Unachoweza kufanya |
 | --- | --- | --- |
-| **Android TV / Google TV / Fire TV** | [APK v5.4.0](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk) · Huhitaji root | D-Pad · Leanback · OTA (SHA-256) |
+| **Android TV / Google TV / Fire TV** | [APK v6.1.0](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk) · Huhitaji root | D-Pad · Leanback · OTA (SHA-256) |
 | **Onyesho la moja kwa moja / PWA ya kompyuta bila intaneti** | Televisheni janja ya aina yoyote au kompyuta yenye kivinjari cha kisasa | Soma Msahafu wa Madina bila intaneti na ufiche maandishi unapohifadhi Qurani. Pia kuna tafsiri, maelezo ya aya, nyakati za swala, kadi za kusoma, ubao wa msikiti, adhkari na redio ya Qurani. |
 | **Programu asilia ya kompyuta** | Windows / macOS / Linux ([Tauri v2](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)) | Programu hii nyepesi hukaa kwenye eneo la arifa, hucheza adhana chinichini na hutuma arifa za mfumo wakati wa swala. Inaweza kuanza yenyewe unapowasha kompyuta. Bonyeza `F11` ili kuona mandhari tulivu kwenye skrini nzima. Ukipunguza dirisha, matumizi ya GPU hukaribia sifuri. |
 | **Kiendelezi cha kichupo kipya** | Chrome / Edge / Firefox (`islamic-tv-extension-*.zip`, Manifest V3, bila ruhusa zozote) | Kila kichupo kipya huonyesha nyakati za swala na masomo kwenye ukurasa tulivu, huku utafutaji ukibaki kwenye upau wa anwani wa asili wa kivinjari (hakuna ruhusa zinazohitajika). |
@@ -47,6 +47,15 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 | **LG webOS (Bila root `.ipk`)** | Developer Mode au [webOS Homebrew Channel](https://github.com/webosbrew/webos-homebrew-channel) | Soma na uangalie nyakati za swala bila intaneti katika programu inayojitegemea. Skrini kuu ya LG inabaki kama ilivyo. |
 | Toleo kamili la LG webOS | Televisheni inayooana na mfumo huu, yenye ruhusa za root, Homebrew Channel, SSH na Glasshouse | Badili skrini ya mwanzo, punguza mwanga wa skrini na usikie adhana hata unapotazama kupitia HDMI. |
 | Rimoti ya Android | Android 8.0 au toleo jipya zaidi na televisheni inayoendesha huduma ya Companion kwenye mtandao huo huo wa nyumbani | Rekebisha sauti, chagua ingizo la HDMI na ulandanishe mipangilio ya televisheni kadhaa. |
+
+## Mapya katika v6.1.0 · kinachofanya kazi bila intaneti
+
+- **Programu moja ya Android.** `Islamic-TV-Remote.apk` sasa ni programu kamili ya simu yako, na rimoti ya televisheni imo ndani yake.
+- **Lugha yako kila mahali.** Vidhibiti vya Msahafu, urambazaji wa maktaba za wanazuoni, majina ya vitabu na wasomaji, na jumbe za uchezaji zinapatikana kwa lugha 15. Qur'ani, hadithi na maandishi ya kusoma yanabaki kwa Kiarabu.
+- **Bila intaneti katika matoleo yote:** nyakati za swala na vitabu 10 (kwenye kivinjari baada ya ziara ya kwanza), pamoja na faili za sauti za Qur'ani unazoongeza mwenyewe.
+- **Programu ya Android ya simu, pia bila intaneti:** maandishi kamili ya Msahafu na rekodi tano za adhana zilizojengwa ndani (Makka, Madina, Misri, Al-Aqsa na Alfajiri). Tafsiri na visomo vya mtandaoni vinahitaji intaneti.
+- **LG yenye root na huduma saidizi, pia bila intaneti:** kurasa 604 za Msahafu na tafsiri baada ya kupakuliwa, kila rekodi ya adhana baada ya kupakuliwa mara ya kwanza, sauti kutoka USB na chaneli za setilaiti.
+- **Daima mtandaoni:** redio, matangazo mubashara na video za wanazuoni zinazofunguka katika YouTube; orodha za mfululizo zinaweza kuvinjariwa bila intaneti. Kwenye kivinjari, programu ya kompyuta na Android TV, rekodi ya adhana, Msahafu, tafsiri na visomo pia hupakiwa mtandaoni.
 
 ## Vipengele vya v5.4.0
 

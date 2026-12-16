@@ -13,7 +13,20 @@
   },
   "specialty": {
     "ar": "التفسير والحديث والتوحيد وفقه العبادات",
-    "en": "Tafsir, Hadith, Tawhid & Fiqh of worship"
+    "en": "Tafsir, Hadith, Tawhid & Fiqh of worship",
+    "fr": "Tafsir, hadith, tawhid et fiqh des adorations",
+    "tr": "Tefsir, hadis, tevhid ve ibadet fıkhı",
+    "ur": "تفسیر، حدیث، توحید اور فقہِ عبادات",
+    "id": "Tafsir, hadis, tauhid, dan fikih ibadah",
+    "bn": "তাফসির, হাদিস, তাওহিদ ও ইবাদতের ফিকহ",
+    "ms": "Tafsir, hadis, tauhid dan fiqh ibadah",
+    "ru": "Тафсир, хадисы, таухид и фикх поклонения",
+    "de": "Tafsir, Hadith, Tauhid und Fiqh der Gottesdienste",
+    "zh": "古兰经注释、圣训、认主独一与功修教法",
+    "es": "Tafsir, hadiz, tawhid y fiqh de la adoración",
+    "fa": "تفسیر، حدیث، توحید و فقه عبادات",
+    "hi": "तफ़सीर, हदीस, तौहीद और इबादत की फ़िक़्ह",
+    "sw": "Tafsiri, Hadithi, Tawhidi na fiqhi ya ibada"
   },
   "accent": "#9b7045",
   "bundled": false,

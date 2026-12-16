@@ -1063,3 +1063,316 @@ html[data-theme="andalus-sand"] .kh-summary { background-image: url('../assets/i
 /* Masjid board: the solid base under the themed artwork is the theme's own deepest tone */
 .masjid-overlay { background-color: var(--navy-990); }
 html[data-theme="andalus-sand"] .masjid-overlay { background-color: #1E150B; }
+
+/* ══════════════════════════════════════════════════════════════════════
+   9 · ROUND 2 — the weakest screens named by the visual sign-off
+   Sizes and layout only; every colour comes from the theme variables.
+   ══════════════════════════════════════════════════════════════════════ */
+
+/* ── 9.1 · fable-017 — Channels room at full-HD: the Studio spans the room with two columns of
+   10-foot rows; "Connect to LG TV" is a full-width band under it (text on one side, the address
+   form on the other), so no column is left half empty. Phone layout is untouched. ── */
+#stage:not(.is-mobile-portrait) .pc-hub-wrap { grid-template-columns: minmax(0, 1fr); gap: 26px; }
+#stage:not(.is-mobile-portrait) .pc-hub-card { padding: 30px 34px 34px; }
+#stage:not(.is-mobile-portrait) .pc-hub-head h3 { font-size: 34px; }
+#stage:not(.is-mobile-portrait) .pc-hub-head p { font-size: 20px; }
+#stage:not(.is-mobile-portrait) .pc-count { height: 44px; padding: 0 18px; border-radius: 22px; font-size: 19px; }
+#stage:not(.is-mobile-portrait) .pc-count i { width: 10px; height: 10px; }
+
+/* Studio: title row, then tabs and search share one row, then the list */
+#stage:not(.is-mobile-portrait) .pc-studio {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+  gap: 18px 20px;
+}
+#stage:not(.is-mobile-portrait) .pc-studio > * { grid-column: 1 / -1; }
+#stage:not(.is-mobile-portrait) .pc-studio > .pc-studio-tabs { grid-column: 1; }
+#stage:not(.is-mobile-portrait) .pc-studio > .pc-toolbar { grid-column: 2; }
+#stage:not(.is-mobile-portrait) .pc-studio-tabs { flex-wrap: nowrap; align-items: stretch; }
+#stage:not(.is-mobile-portrait) .pc-studio-tabs .pc-tab {
+  height: auto;
+  min-height: 64px;
+  padding: 6px 12px;
+  gap: 10px;
+  font-size: 21px;
+  line-height: 1.2;
+  white-space: normal;
+  text-align: center;
+}
+#stage:not(.is-mobile-portrait) .pc-studio-tabs .pc-tab span { overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+#stage:not(.is-mobile-portrait) .pc-studio-tabs .pc-ic { width: 24px; height: 24px; }
+#stage:not(.is-mobile-portrait) .pc-studio .pc-toolbar { align-items: stretch; }
+#stage:not(.is-mobile-portrait) .pc-studio .pc-search { height: auto; min-height: 76px; padding: 0 22px; border-radius: 18px; gap: 14px; }
+#stage:not(.is-mobile-portrait) .pc-studio .pc-search .pc-ic { width: 26px; height: 26px; }
+#stage:not(.is-mobile-portrait) .pc-studio .pc-search-input { font-size: 22px; }
+#stage:not(.is-mobile-portrait) .pc-studio .pc-add-toggle { height: auto; min-height: 76px; padding: 0 22px; border-radius: 18px; font-size: 20px; }
+#stage:not(.is-mobile-portrait) .pc-hub-card .pc-input { height: 60px; padding: 0 20px; border-radius: 16px; font-size: 21px; }
+#stage:not(.is-mobile-portrait) .pc-hub-card .pc-btn { height: 60px; padding: 0 28px; border-radius: 16px; font-size: 21px; }
+#stage:not(.is-mobile-portrait) .pc-hub-card .pc-btn .pc-ic { width: 24px; height: 24px; }
+#stage:not(.is-mobile-portrait) .pc-hub-card .pc-note { padding: 14px 20px; gap: 14px; font-size: 19px; line-height: 1.55; border-radius: 16px; }
+#stage:not(.is-mobile-portrait) .pc-hub-card .pc-note .pc-ic { width: 24px; height: 24px; margin-top: 2px; }
+
+#stage:not(.is-mobile-portrait) .pc-studio .pc-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 18px;
+  align-content: start;
+  min-height: 0;
+  max-height: 472px;
+  padding-inline-end: 10px;
+}
+#stage:not(.is-mobile-portrait) .pc-studio .pc-list > .pc-empty { grid-column: 1 / -1; min-height: 96px; }
+#stage:not(.is-mobile-portrait) .pc-studio .pc-item { padding: 16px 22px; gap: 20px; border-radius: 20px; }
+#stage:not(.is-mobile-portrait) .pc-studio .pc-item .pc-thumb,
+#stage:not(.is-mobile-portrait) .pc-studio .pc-item:not(.pc-tv-item) .pc-thumb.is-round { width: 80px; height: 80px; }
+#stage:not(.is-mobile-portrait) .pc-studio .pc-item .pc-thumb:not(.is-round) { border-radius: 18px; }
+#stage:not(.is-mobile-portrait) .pc-studio .pc-thumb.is-fallback { font-size: 26px; }
+#stage:not(.is-mobile-portrait) .pc-studio .pc-thumb.is-fallback .pc-ic { width: 34px; height: 34px; }
+#stage:not(.is-mobile-portrait) .pc-studio .pc-item-meta { gap: 4px; }
+#stage:not(.is-mobile-portrait) .pc-studio .pc-item-title { gap: 12px; flex-wrap: wrap; row-gap: 4px; }
+#stage:not(.is-mobile-portrait) .pc-studio .pc-item-meta b {
+  font-size: 25px;
+  line-height: 1.3;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+}
+#stage:not(.is-mobile-portrait) .pc-studio .pc-item-meta small {
+  font-size: 19px;
+  line-height: 1.45;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+}
+#stage:not(.is-mobile-portrait) .pc-studio .pcs-badge { padding: 0 12px; border-radius: 13px; font-size: 16px; }
+#stage:not(.is-mobile-portrait) .pc-studio .pc-item-actions { gap: 14px; }
+#stage:not(.is-mobile-portrait) .pc-studio .pc-icon-btn { width: 56px; height: 56px; border-radius: 16px; }
+#stage:not(.is-mobile-portrait) .pc-studio .pc-icon-btn .pc-ic { width: 28px; height: 28px; }
+#stage:not(.is-mobile-portrait) .pc-studio .pc-switch { width: 80px; height: 44px; border-radius: 22px; }
+#stage:not(.is-mobile-portrait) .pc-studio .pc-switch-knob { top: 4px; left: 4px; width: 34px; height: 34px; }
+html[dir="rtl"] #stage:not(.is-mobile-portrait) .pc-studio .pc-switch-knob { left: auto; right: 4px; }
+#stage:not(.is-mobile-portrait) .pc-studio .pc-switch.is-on .pc-switch-knob { transform: translateX(36px); }
+html[dir="rtl"] #stage:not(.is-mobile-portrait) .pc-studio .pc-switch.is-on .pc-switch-knob { transform: translateX(-36px); }
+
+/* Connect to LG TV: a band. Column 1 carries the title, the note or the scan button and the saved
+   TVs; column 2 is the address form in its own well, centred against whatever column 1 holds. */
+#stage:not(.is-mobile-portrait) .pc-tvcard {
+  display: grid;
+  grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+  gap: 0 44px;
+  align-items: start;
+}
+#stage:not(.is-mobile-portrait) .pc-tvcard > * { grid-column: 1; }
+#stage:not(.is-mobile-portrait) .pc-tvcard > :not(.pc-hub-head):not(.pc-tvform) { margin-top: 18px; }
+#stage:not(.is-mobile-portrait) .pc-tvcard > .pc-pill-link { justify-self: start; }
+#stage:not(.is-mobile-portrait) .pc-tvcard > .pc-tvform {
+  grid-column: 2;
+  grid-row: 1 / span 6;
+  align-self: center;
+  gap: 14px;
+  padding: 24px 26px 26px;
+  border-radius: 22px;
+  background: var(--v3-well);
+  border: 1px solid var(--v3-well-line, var(--gold-line));
+}
+#stage:not(.is-mobile-portrait) .pc-tvcard .pc-form-label { font-size: 22px; }
+#stage:not(.is-mobile-portrait) .pc-tvcard .pc-form-err { font-size: 18px; }
+#stage:not(.is-mobile-portrait) .pc-tvcard .pc-pill-link { height: 52px; padding: 0 24px; border-radius: 26px; gap: 12px; font-size: 20px; }
+#stage:not(.is-mobile-portrait) .pc-tvcard .pc-pill-link .pc-ic { width: 24px; height: 24px; }
+#stage:not(.is-mobile-portrait) .pc-tvcard .pc-btn-lg { height: 68px; font-size: 23px; }
+#stage:not(.is-mobile-portrait) .pc-tvcard .pc-tv-status { font-size: 19px; }
+#stage:not(.is-mobile-portrait) .pc-tvcard .pc-tv-list { max-height: 300px; }
+#stage:not(.is-mobile-portrait) .pc-tvcard .pc-tv-item { padding: 14px 18px; gap: 16px; }
+#stage:not(.is-mobile-portrait) .pc-tvcard .pc-tv-item .pc-thumb.is-tv { width: 56px; height: 56px; border-radius: 14px; }
+#stage:not(.is-mobile-portrait) .pc-tvcard .pc-tv-item .pc-thumb.is-tv .pc-ic { width: 30px; height: 30px; }
+#stage:not(.is-mobile-portrait) .pc-tvcard .pc-tv-item .pc-item-meta { flex: 1 1 260px; }
+#stage:not(.is-mobile-portrait) .pc-tvcard .pc-tv-item .pc-item-meta b { font-size: 23px; white-space: normal; overflow-wrap: anywhere; }
+#stage:not(.is-mobile-portrait) .pc-tvcard .pc-tv-item .pc-item-meta small { font-size: 18px; }
+/* a saved TV is one row when its actions fit beside the name; otherwise the actions wrap under it */
+#stage:not(.is-mobile-portrait) .pc-tvcard .pc-tv-item .pc-item-actions { flex: 0 1 auto; justify-content: flex-end; padding-inline-start: 0; gap: 10px; }
+#stage:not(.is-mobile-portrait) .pc-tvcard .pc-tv-item .pc-btn-sm { height: 52px; padding: 0 20px; border-radius: 14px; font-size: 19px; }
+#stage:not(.is-mobile-portrait) .pc-tvcard .pc-tv-item .pc-icon-btn { width: 52px; height: 52px; border-radius: 14px; }
+#stage:not(.is-mobile-portrait) .pc-tvcard .pcs-badge { font-size: 16px; padding: 0 12px; }
+
+/* Live-stream cards above the Studio: a long channel name ("Chaîne du Coran de Charjah") wraps */
+#stage:not(.is-mobile-portrait) .ch-card { height: auto; min-height: 162px; padding-top: 16px; padding-bottom: 16px; contain-intrinsic-size: auto 162px; }
+#stage:not(.is-mobile-portrait) .ch-text b { font-size: 28px; line-height: 1.3; white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+#stage:not(.is-mobile-portrait) .ch-text small { font-size: 19px; line-height: 1.4; color: var(--alabaster-70); white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+
+/* Phone Studio: a name wraps instead of ending in "…", and the summary line shows whole */
+#stage.is-mobile-portrait .pc-studio .pc-item-title { flex-wrap: wrap; row-gap: 2px; }
+#stage.is-mobile-portrait .pc-studio .pc-item-meta b { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; line-height: 1.45; }
+#stage.is-mobile-portrait .pc-studio .pc-item-meta small { display: block; -webkit-line-clamp: none; overflow: visible; }
+
+/* ── 9.2 · Recitations room at full-HD: the radio grid is a showcase. Taller cards, larger art,
+   and the name and description wrap, so nothing is cut in any language. The LIVE / Stop badge
+   sits above the name in the text column, so a long label ("ПРЯМОЙ ЭФИР") never meets the
+   artwork edge or a two-line name. ── */
+#stage:not(.is-mobile-portrait) .radio-grid { gap: 22px; }
+#stage:not(.is-mobile-portrait) .radio-card {
+  display: grid;
+  grid-template-columns: 116px minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  align-content: center;
+  align-items: center;
+  gap: 8px 24px;
+  height: auto;
+  min-height: 178px;
+  padding: 18px 24px;
+  text-align: start;
+  contain-intrinsic-size: auto 178px;
+}
+#stage:not(.is-mobile-portrait) .radio-card .rc-medal { grid-column: 1; grid-row: 1 / span 2; width: 116px; height: 116px; border-radius: 26px; font-size: 44px; }
+#stage:not(.is-mobile-portrait) .radio-card .rc-text { grid-column: 2; grid-row: 2; align-self: start; gap: 4px; padding-top: 0; }
+#stage:not(.is-mobile-portrait) .radio-card .rc-text b {
+  font-size: 28px;
+  line-height: 1.3;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+}
+#stage:not(.is-mobile-portrait) .radio-card .rc-text small {
+  font-size: 20px;
+  line-height: 1.4;
+  color: var(--alabaster-70);
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+}
+#stage:not(.is-mobile-portrait) .radio-card > .rc-live {
+  position: relative;
+  top: auto;
+  right: auto;
+  left: auto;
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: start;
+  align-self: end;
+  max-width: 100%;
+  min-height: 30px;
+  padding: 3px 13px;
+  border-radius: 15px;
+  font-size: 17px;
+  line-height: 1.3;
+  background: rgba(var(--scrim-rgb), .5);
+  border: 1px solid rgba(var(--t-gold-rgb), .34);
+}
+html[data-theme="andalus-sand"] #stage:not(.is-mobile-portrait) .radio-card:not(.is-current) > .rc-live { background: var(--surface-solid); }
+#stage:not(.is-mobile-portrait) .radio-card.is-current > .rc-live::before { display: none; }
+#stage:not(.is-mobile-portrait) .radio-card.is-current > .rc-live {
+  color: var(--stop-ink);
+  background: var(--stop-grad);
+  border-color: var(--stop-line);
+}
+
+/* Full Surah Player: a reciter or surah name in the interface language wraps instead of being cut */
+#stage:not(.is-mobile-portrait) .pl-picks { flex-wrap: wrap; }
+#stage:not(.is-mobile-portrait) .pl-pick { flex: 1 1 250px; height: auto; min-height: 92px; padding-top: 10px; padding-bottom: 10px; }
+#stage:not(.is-mobile-portrait) .pl-pick b { font-size: 28px; line-height: 1.3; white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+
+/* ── 9.3 · Phone Home header: two calm rows instead of three. Row 1 is the date and the place;
+   row 2 is Khatmah with Qibla, Settings and "More". The occasional actions (Night Dim, Masjid
+   screen, TV preview, TV control, all platforms) open under "More" as labelled chips.
+   One seasonal pill (Kahf, Eid or Tarawih) joins row 2; with two of them the row wraps as in
+   neon-005. js/mobile-ux.js adds #tb-more-btn; without it nothing is hidden. ── */
+#stage.is-mobile-portrait .tb-pills { justify-content: flex-end; }
+#stage.is-mobile-portrait .tb-pills:has(> #tb-more-btn):not(:has(> :is(.kahf-pill:not(.platforms-pill), .eid-pill):not([hidden]) ~ :is(.kahf-pill:not(.platforms-pill), .eid-pill):not([hidden])))::after { display: none; }
+#stage.is-mobile-portrait .tb-pills:has(> #tb-more-btn):not(.tb-open) > :is([data-action="openMasjid"], [data-action="nightDim"], #platforms-pill, #home-tv-pill, #mobile-tv-toggle) { display: none; }
+#stage.is-mobile-portrait .tb-pills > #tb-more-btn { order: 1; width: 44px; height: 44px; min-width: 44px; min-height: 44px; }
+#stage.is-mobile-portrait .tb-pills > #tb-more-btn i[data-icon] { transition: transform .18s ease; }
+#stage.is-mobile-portrait .tb-pills > #tb-more-btn[aria-expanded="true"] { border-color: var(--gold-line-strong); background: var(--gold-wash); }
+#stage.is-mobile-portrait .tb-pills > #tb-more-btn[aria-expanded="true"] i[data-icon] { transform: rotate(180deg); }
+#stage.is-mobile-portrait .tb-pills.tb-open::before { content: ''; flex: 0 0 100%; height: 0; order: 2; }
+#stage.is-mobile-portrait .tb-pills.tb-open > :is([data-action="openMasjid"], [data-action="nightDim"], #platforms-pill, #home-tv-pill, #mobile-tv-toggle) {
+  order: 3;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 1 auto;
+  gap: 7px;
+  width: auto;
+  min-width: 44px;
+  max-width: 100%;
+  height: auto;
+  min-height: 44px;
+  padding: 4px 14px;
+  border-radius: 22px;
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+#stage.is-mobile-portrait .tb-pills.tb-open > :is([data-action="openMasjid"], [data-action="nightDim"], #home-tv-pill) .tip,
+#stage.is-mobile-portrait .tb-pills.tb-open > #platforms-pill span {
+  position: static;
+  inset: auto;
+  width: auto;
+  height: auto;
+  padding: 0;
+  overflow: visible;
+  clip-path: none;
+  transform: none;
+  opacity: 1;
+  border-radius: 0;
+  font-size: inherit;
+  font-weight: inherit;
+  white-space: normal;
+  text-align: start;
+  color: inherit;
+  background: none;
+}
+#stage.is-mobile-portrait .tb-pills.tb-open > #home-tv-pill svg { flex: none; width: 18px; height: 18px; }
+@media (prefers-reduced-motion: reduce) {
+  #stage.is-mobile-portrait .tb-pills > #tb-more-btn i[data-icon] { transition: none; }
+}
+
+/* ── 9.4 · Mushaf at full-HD: the "Next" / "Previous" captions are a readable, themed tag on the
+   dark desk instead of small grey text. ── */
+#stage:not(.is-mobile-portrait) #room-mushaf:not(.m-zen) .m-turn { opacity: 1; }
+/* the turn button is as wide as its longest caption ("Sebelumnya"), so the label sits inside its
+   own button and still clears the book; the disc keeps its place 46px from the page edge */
+#stage:not(.is-mobile-portrait) #room-mushaf .m-spread { gap: 6px; }
+#stage:not(.is-mobile-portrait) #room-mushaf .m-turn { width: 146px; }
+#stage:not(.is-mobile-portrait) #room-mushaf .m-turn small {
+  padding: 5px 16px;
+  border-radius: 18px;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.3;
+  text-align: center;
+  white-space: nowrap;
+  color: var(--on-scrim-gold, var(--gold-hi));
+  background: rgba(var(--scrim-rgb), .72);
+  border: 1px solid rgba(var(--t-gold-rgb), .45);
+}
+#stage:not(.is-mobile-portrait) #room-mushaf .m-turn.is-focused small { color: var(--on-gold); background: var(--gold-grad); border-color: transparent; }
+/* the focused disc is gold in every theme and reading mode (Emerald, Kiswah and the lamp mode kept
+   their dark disc under the dark focus ink, which hid the chevron) */
+#stage:not(.is-mobile-portrait) #room-mushaf .m-turn.is-focused i[data-icon] { color: var(--on-gold); background: var(--gold-grad); }
+/* Tafsir drawer open: the wider spread keeps its distance from the drawer and from the screen edge */
+#stage:not(.is-mobile-portrait) .m-stage.tafsir-open .m-spread { transform: translateX(102px) scale(.8); }
+#stage:not(.is-mobile-portrait) #room-mushaf .m-stage.tafsir-open .m-turn small { padding: 4px 12px; font-size: 18px; }
+
+/* ── 9.5 · v-visual-new-002 — Qibla dial hub: the degree sign follows the digits in Arabic too
+   ("١١٩°", the same as the large bearing beside it). ── */
+.qb-hub-deg { direction: ltr; unicode-bidi: isolate; }
+
+/* ── 9.6 · v-content-new-007 — Mushaf rail at full-HD: two-column labels ("Select Ayah",
+   "Choisir un verset", "Vers auswählen") take a second line instead of being cut. ── */
+#stage:not(.is-mobile-portrait) .mr-row:not(.mr-util) .mr-btn { height: auto; min-height: 72px; padding-top: 6px; padding-bottom: 6px; }
+#stage:not(.is-mobile-portrait) .mr-row:not(.mr-util) .mr-btn b {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  text-align: center;
+  line-height: 1.22;
+  overflow-wrap: anywhere;
+}
+/* one long word ("Nachtabdunklung") breaks inside its button instead of spilling over the edge */
+#stage:not(.is-mobile-portrait) .mr-util .mr-btn b { overflow-wrap: anywhere; -webkit-hyphens: auto; hyphens: auto; }
+/* the reciter's name (now shown in the interface language) takes a second line when it needs one */
+#stage:not(.is-mobile-portrait) .mr-full { height: auto; min-height: 66px; padding-top: 7px; padding-bottom: 7px; }
+#stage:not(.is-mobile-portrait) .mr-full em { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; line-height: 1.25; }

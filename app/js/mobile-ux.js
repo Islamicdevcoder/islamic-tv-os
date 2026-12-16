@@ -37,6 +37,17 @@
   const toggle = document.createElement('button');
   toggle.type = 'button';
   toggle.id = 'mobile-tv-toggle';
+  // Round 2 · Phone Home header: one action row. Night Dim, Masjid screen, TV preview, TV control and
+  // "All platforms" open under "More" (css/v61-polish.css 9.3 hides them only while this button exists).
+  const moreTb = document.createElement('button');
+  moreTb.type = 'button';
+  moreTb.id = 'tb-more-btn';
+  moreTb.className = 'pill-btn tb-more';
+  moreTb.setAttribute('aria-expanded', 'false');
+  moreTb.innerHTML = '<i data-icon="chev-d"></i>';
+  moreTb.addEventListener('click', () => {
+    moreTb.setAttribute('aria-expanded', String(pills.classList.toggle('tb-open')));
+  });
 
   function updateLabels() {
     const short = labels[root.lang] || labels.en;
@@ -50,6 +61,10 @@
     const name = preview ? title : (arabic ? 'معاينة التلفاز 16:9' : 'Preview TV layout 16:9');
     if (toggle.textContent !== title) toggle.textContent = title;
     if (toggle.getAttribute('aria-label') !== name) toggle.setAttribute('aria-label', name);
+    const i18n = window.IslamicI18n;
+    const moreKey = i18n && typeof i18n.t === 'function' ? i18n.t('mushaf.more') : '';
+    const moreName = moreKey && moreKey !== 'mushaf.more' ? moreKey : (arabic ? 'المزيد' : 'More');
+    if (moreTb.getAttribute('aria-label') !== moreName) moreTb.setAttribute('aria-label', moreName);
   }
 
   // The full translation pass can run after the initial home-screen render.
@@ -131,9 +146,15 @@
         for (const id of ['rm-text', 'df-text']) {
           contentChanges.observe(document.getElementById(id), { childList: true });
         }
+        pills.appendChild(moreTb);
         pills.appendChild(toggle);
+        const app = window.__ISLAMIC_APP__;
+        if (app && app.v53 && typeof app.v53.hydrateIcons === 'function') app.v53.hydrateIcons(moreTb);
       } else {
         gesture = null;
+        moreTb.remove();
+        pills.classList.remove('tb-open');
+        moreTb.setAttribute('aria-expanded', 'false');
         translations.disconnect();
         roomChanges.disconnect();
         contentChanges.disconnect();

@@ -13,7 +13,20 @@
   },
   "specialty": {
     "ar": "الحديث والسيرة والخطب والرقائق",
-    "en": "Hadith, Seerah, Khutbahs & Raqa'iq"
+    "en": "Hadith, Seerah, Khutbahs & Raqa'iq",
+    "fr": "Hadith, Sîra, sermons et spiritualité",
+    "tr": "Hadis, siyer, hutbeler ve rekâik",
+    "ur": "حدیث، سیرت، خطبات اور رقائق",
+    "id": "Hadis, sirah, khotbah, dan pelembut hati",
+    "bn": "হাদিস, সিরাত, খুতবা ও আত্মশুদ্ধি",
+    "ms": "Hadis, sirah, khutbah dan pelembut hati",
+    "ru": "Хадисы, сира, хутбы и смягчение сердец",
+    "de": "Hadith, Sira, Predigten und Herzensbildung",
+    "zh": "圣训、先知传记、演讲与心灵修养",
+    "es": "Hadiz, sira, jutbas y purificación del corazón",
+    "fa": "حدیث، سیره، خطبه‌ها و رقائق",
+    "hi": "हदीस, सीरत, ख़ुतबे और दिल की नरमी",
+    "sw": "Hadithi, Sira, hotuba na kulainisha moyo"
   },
   "accent": "#dfb25f",
   "bundled": true,

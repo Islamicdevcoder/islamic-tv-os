@@ -12,7 +12,20 @@
   },
   "specialty": {
     "ar": "فقه الصلاة والعبادات والعقيدة",
-    "en": "Prayer, Fiqh of worship & Aqeedah"
+    "en": "Prayer, Fiqh of worship & Aqeedah",
+    "fr": "Prière, fiqh des adorations et croyance",
+    "tr": "Namaz, ibadet fıkhı ve akide",
+    "ur": "نماز، فقہِ عبادات اور عقیدہ",
+    "id": "Salat, fikih ibadah, dan akidah",
+    "bn": "সালাত, ইবাদতের ফিকহ ও আকিদা",
+    "ms": "Solat, fiqh ibadah dan akidah",
+    "ru": "Молитва, фикх поклонения и акида",
+    "de": "Gebet, Fiqh der Gottesdienste und Aqida",
+    "zh": "礼拜、功修教法与信仰",
+    "es": "Oración, fiqh de la adoración y aqida",
+    "fa": "نماز، فقه عبادات و عقیده",
+    "hi": "नमाज़, इबादत की फ़िक़्ह और अक़ीदा",
+    "sw": "Swala, fiqhi ya ibada na Akida"
   },
   "accent": "#83653d",
   "bundled": false,

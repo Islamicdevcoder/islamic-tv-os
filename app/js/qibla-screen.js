@@ -21,7 +21,6 @@
   var modal = document.getElementById('qibla-modal');
   if (!API || !NAV || !modal || typeof API.qibla !== 'function') return;
 
-  var KAABA = { lat: 21.422487, lng: 39.826206 };
   var FALLBACK = {
     'qibla.open': ['عرض بوصلة القبلة', 'Open the Qibla compass'],
     'qibla.distance': ['المسافة إلى الكعبة المشرفة', 'Distance to the Kaaba'],
@@ -51,13 +50,6 @@
   function esc(s) { return API.esc(String(s)); }
   function rad(d) { return d * Math.PI / 180; }
 
-  /** Great-circle distance in km (haversine, mean Earth radius). */
-  function distanceKm(lat, lng) {
-    var dLat = rad(KAABA.lat - lat), dLng = rad(KAABA.lng - lng);
-    var a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-      Math.cos(rad(lat)) * Math.cos(rad(KAABA.lat)) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
-    return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-  }
   function pt(r, deg) {
     var a = rad(deg);
     return (320 + r * Math.sin(a)).toFixed(1) + ' ' + (320 - r * Math.cos(a)).toFixed(1);
@@ -70,7 +62,22 @@
 
   var COMPASS_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M15.6 8.4l-2.1 5.1-5.1 2.1 2.1-5.1 5.1-2.1Z"/></svg>';
 
+  function kaabaIcon(transform) {
+    return '<g class="qb-kaaba" transform="' + transform + '">' +
+      '<circle class="qb-kaaba-disc" r="27"/>' +
+      '<path class="qb-kaaba-cube" d="M-13 -11H13V13H-13Z"/>' +
+      '<path class="qb-kaaba-band" d="M-13 -3H13"/>' +
+      '<path class="qb-kaaba-door" d="M3 13V4H9V13"/>' +
+      '</g>';
+  }
+
   function dialSvg(q, dirName) {
+    if (q.nearMakkah) {
+      return '<svg class="qb-svg" viewBox="0 0 640 640" role="img" aria-label="' + esc(tr('qibla.kaaba')) + '">' +
+        '<circle class="qb-bezel" cx="320" cy="320" r="264"/><circle class="qb-face" cx="320" cy="320" r="252"/>' +
+        '<g class="qb-geo">' + star(245, 0) + star(245, 45) + star(180, 22.5) + star(180, 67.5) + '</g>' +
+        kaabaIcon('translate(320 320) scale(4)') + '</svg>';
+    }
     var s = '', d, major, mid;
     for (d = 0; d < 360; d += 5) {
       major = d % 30 === 0;
@@ -100,12 +107,7 @@
           '<path class="qb-tail" d="M320 392V448"/>' +
           '<path class="qb-arrow" d="M320 74L338 262L320 248L302 262Z"/>' +
           '<path class="qb-shaft" d="M320 248V258"/>' +
-          '<g class="qb-kaaba" transform="translate(320 28)">' +
-            '<circle class="qb-kaaba-disc" r="27"/>' +
-            '<path class="qb-kaaba-cube" d="M-13 -11H13V13H-13Z"/>' +
-            '<path class="qb-kaaba-band" d="M-13 -3H13"/>' +
-            '<path class="qb-kaaba-door" d="M3 13V4H9V13"/>' +
-          '</g>' +
+          kaabaIcon('translate(320 28)') +
         '</g>' +
       '</g>' +
       '<circle class="qb-hub" cx="320" cy="320" r="62"/>' +
@@ -160,17 +162,16 @@
   }
 
   function render(q) {
-    var dirName = API.t('cmp' + q.idx);
+    var dirName = q.nearMakkah ? '' : API.t('cmp' + q.idx);
     if (!dirName || dirName === 'cmp' + q.idx) dirName = API.lang() === 'ar' ? q.ar : q.en;
-    var km = distanceKm(Number(q.lat), Number(q.lng));
-    var near = km < 20;
+    var km = q.distanceKm, near = q.nearMakkah;
     var cityEl = document.getElementById('qb-city');
     if (cityEl) cityEl.textContent = q.city || '';
     document.getElementById('qb-dial').innerHTML = dialSvg(q, dirName);
     document.getElementById('qb-info').innerHTML =
       '<div class="qb-hero">' +
         '<span class="qb-kicker"><i data-icon="compass" data-drawn="compass">' + COMPASS_ICON + '</i>' + esc(API.t('qiblaWord')) + '</span>' +
-        '<div class="qb-deg"><b>' + esc(n(q.rounded)) + '°</b><span>' + esc(dirName) + '</span></div>' +
+        (near ? '' : '<div class="qb-deg"><b>' + esc(n(q.rounded)) + '°</b><span>' + esc(dirName) + '</span></div>') +
         '<p class="qb-hint">' + esc(near ? tr('qibla.inMakkah') : API.t('qiblaHint')) + '</p>' +
       '</div>' +
       '<div class="qb-stats">' +
@@ -184,9 +185,10 @@
             '<li><i>' + esc(n(1)) + '</i><span>' + esc(tr('qibla.how1')) + '</span></li>' +
             '<li><i>' + esc(n(2)) + '</i><span>' + esc(tr('qibla.how2', { deg: n(q.rounded) })) + '</span></li>' +
           '</ol>' +
-        '</div>') +
-      '<p class="qb-live" id="qb-live" hidden>' + esc(tr('qibla.live')) + '</p>' +
+        '</div>' +
+        '<p class="qb-live" id="qb-live" hidden>' + esc(tr('qibla.live')) + '</p>') +
       '<p class="qb-note">' + esc(tr('qibla.note')) + '</p>';
+    if (near) return;
     var needle = document.getElementById('qb-needle');
     var still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (still) needle.style.transform = 'rotate(' + q.deg.toFixed(1) + 'deg)';
@@ -198,7 +200,7 @@
     if (!q) return;
     render(q);
     NAV.openModal(modal);
-    startSensor();
+    if (q.nearMakkah) stopSensor(); else startSensor();
   }
 
   API.registerActions({ openQibla: open });

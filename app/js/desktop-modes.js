@@ -374,6 +374,11 @@
   function initPcHub() {
     if (window.TvBridge && typeof window.TvBridge.isTvEnvironment === 'function' && window.TvBridge.isTvEnvironment()) return;
     document.body.classList.add('is-pc-mode');
+    // Standalone Live TV opens Channels. In Simple mode offer the Scholars hub in its place.
+    var live = document.getElementById('ql-livetv');
+    var scholars = document.querySelector('#quick-launch [data-arg="youtube"]');
+    if (live) live.setAttribute('data-adv', '');
+    if (scholars) scholars.removeAttribute('data-adv');
 
     // Apply saved local PC customizations on boot without overwriting newer edits
     setTimeout(function () {
@@ -1029,6 +1034,9 @@
     function renderPcHub() {
       renderStudio(true);
       renderTv();
+      // The delayed boot render can replace the last focused control in an empty Channels room.
+      var app = window.__ISLAMIC_APP__;
+      if (app && app.v54 && app.v54.activeRoom() === 'channels') app.v53.focusIfLost();
     }
     if (hasTauri && !window.__ISLAMIC_AUTO_SCANNED__) {
       window.__ISLAMIC_AUTO_SCANNED__ = true;

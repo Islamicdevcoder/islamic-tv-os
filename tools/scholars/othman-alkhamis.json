@@ -12,7 +12,20 @@
   },
   "specialty": {
     "ar": "العقيدة والفقه وسير الخلفاء الراشدين",
-    "en": "Aqeedah, Fiqh & the Rightly Guided Caliphs"
+    "en": "Aqeedah, Fiqh & the Rightly Guided Caliphs",
+    "fr": "Croyance, fiqh et califes bien guidés",
+    "tr": "Akide, fıkıh ve Hulefâ-i Râşidîn",
+    "ur": "عقیدہ، فقہ اور خلفائے راشدین",
+    "id": "Akidah, fikih, dan Khulafaur Rasyidin",
+    "bn": "আকিদা, ফিকহ ও খুলাফায়ে রাশেদিন",
+    "ms": "Akidah, fiqh dan Khulafa' ar-Rasyidin",
+    "ru": "Акида, фикх и праведные халифы",
+    "de": "Aqida, Fiqh und die rechtgeleiteten Kalifen",
+    "zh": "信仰、教法与正统哈里发",
+    "es": "Aqida, fiqh y los califas bien guiados",
+    "fa": "عقیده، فقه و خلفای راشدین",
+    "hi": "अक़ीदा, फ़िक़्ह और ख़ुलफ़ा-ए-राशिदीन",
+    "sw": "Akida, fiqhi na Makhalifa Waongofu"
   },
   "accent": "#625878",
   "bundled": false,

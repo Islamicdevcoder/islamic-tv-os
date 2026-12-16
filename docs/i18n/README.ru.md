@@ -4,9 +4,9 @@
 
 **Коран, время намаза и азан на главном экране умного телевизора LG с webOS. Читайте всей семьёй, слушайте Коран при выключенном экране и управляйте телевизором с телефона Android.**
 
-[![Islamic TV OS v5.4.0](https://img.shields.io/badge/Islamic%20TV%20OS-v5.4.0-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
-[![Пульт Android v1.4.7](https://img.shields.io/badge/%D0%9F%D1%83%D0%BB%D1%8C%D1%82%20Android-v1.4.7-297342?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk)
-[![Android TV APK v5.4.0](https://img.shields.io/badge/Android%20TV%20APK-v5.4.0-08665B?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk)
+[![Islamic TV OS v6.1.0](https://img.shields.io/badge/Islamic%20TV%20OS-v6.1.0-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
+[![Пульт Android v6.1.0](https://img.shields.io/badge/%D0%9F%D1%83%D0%BB%D1%8C%D1%82%20Android-v6.1.0-297342?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk)
+[![Android TV APK v6.1.0](https://img.shields.io/badge/Android%20TV%20APK-v6.1.0-08665B?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk)
 [![Языки 15](https://img.shields.io/badge/%D0%AF%D0%B7%D1%8B%D0%BA%D0%B8-15-264653?style=for-the-badge)](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=ru)
 [![Лицензия MIT](https://img.shields.io/badge/%D0%9B%D0%B8%D1%86%D0%B5%D0%BD%D0%B7%D0%B8%D1%8F-MIT-8C641F?style=for-the-badge)](../../LICENSE)
 
@@ -19,7 +19,7 @@
 
 macOS (Apple Silicon) · `brew install --cask islamicdevcoder/tap/islamic-tv-os`
 
-[Скачать пакет для ТВ и Android Remote v1.4.7](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest) · [Инструкция для ИИ-помощника](../../AI_SETUP_PROMPT.md) · [Архитектура](../../ARCHITECTURE.md) · [Лицензии и источники](../../LICENSES.md) · [Лицензия MIT](../../LICENSE)
+[Скачать пакет для ТВ и Android Remote v6.1.0](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest) · [Инструкция для ИИ-помощника](../../AI_SETUP_PROMPT.md) · [Архитектура](../../ARCHITECTURE.md) · [Лицензии и источники](../../LICENSES.md) · [Лицензия MIT](../../LICENSE)
 
 ## Видеообзор за 2 минуты 52 секунды · без музыки
 
@@ -39,7 +39,7 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 
 | Вариант | Что понадобится | Что можно делать |
 | --- | --- | --- |
-| **Android TV / Google TV / Fire TV** | [APK v5.4.0](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk) · Без root-прав | D-Pad · Leanback · OTA (SHA-256) |
+| **Android TV / Google TV / Fire TV** | [APK v6.1.0](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk) · Без root-прав | D-Pad · Leanback · OTA (SHA-256) |
 | **Онлайн-демо / PWA для компьютера с офлайн-доступом** | Любой Smart TV или компьютер с современным браузером | Читайте Мединский мусхаф и скрывайте текст для заучивания. Без интернета доступны тафсир, переводы, расписание намазов, карточки для чтения, табло мечети и азкары. Есть и кораническое радио. |
 | **Нативное приложение для компьютера** | Windows / macOS / Linux ([Tauri v2](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)) | Лёгкое приложение работает в системном трее, воспроизводит азан в фоне и отправляет системные уведомления о намазе. Можно включить автозапуск при входе в систему. `F11` открывает полноэкранный фоновый режим. В свёрнутом виде приложение почти не нагружает GPU. |
 | **Расширение для новой вкладки** | Chrome / Edge / Firefox (`islamic-tv-extension-*.zip`, Manifest V3, ноль разрешений) | На каждой новой вкладке открывается лаконичная панель с расписанием намазов и текстами для чтения, а поиск остаётся в стандартной адресной строке браузера (разрешения не требуются). |
@@ -47,6 +47,15 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 | **LG webOS (Без root-доступа `.ipk`)** | Developer Mode или [webOS Homebrew Channel](https://github.com/webosbrew/webos-homebrew-channel) | Читайте без интернета и проверяйте время намаза в отдельном приложении. Главный экран LG сохранится. |
 | Полная версия для LG webOS | Совместимый телевизор с root-доступом, Homebrew Channel, SSH и Glasshouse | Заменить главный экран, слышать азан даже при просмотре через HDMI и управлять подсветкой. |
 | Пульт для Android | Android 8.0 или новее и служба Companion на телевизоре в той же домашней сети | Менять громкость, выбирать вход HDMI и синхронизировать несколько телевизоров. |
+
+## Новое в v6.1.0 · что работает без интернета
+
+- **Одно приложение для Android.** `Islamic-TV-Remote.apk` теперь полноценное приложение для телефона со встроенным пультом для телевизора.
+- **Ваш язык повсюду.** Управление мусхафом, навигация по библиотекам шейхов, названия книг, имена чтецов и сообщения воспроизведения доступны на 15 языках. Коран, хадисы и тексты для чтения остаются на арабском.
+- **Без интернета во всех версиях:** время намаза и 10 книг (в браузере после первого посещения), а также ваши собственные аудиофайлы Корана.
+- **В приложении для Android-телефона также без интернета:** полный текст мусхафа и пять встроенных записей азана (Мекка, Медина, Египет, аль-Акса и фаджр). Тафсир и онлайн-чтения требуют интернета.
+- **На LG с root-доступом и сопутствующим сервисом также без интернета:** 604 страницы мусхафа и тафсир после загрузки, каждая запись азана после первой загрузки, аудио с USB и спутниковые каналы.
+- **Всегда онлайн:** радио, прямые трансляции и видео шейхов, которые открываются в YouTube; списки серий можно просматривать и без сети. В браузере, настольном приложении и на Android TV запись азана, мусхаф, тафсир и чтения тоже загружаются из интернета.
 
 ## Возможности v5.4.0
 

@@ -331,7 +331,7 @@
         const parts = String(v.verse_key || '1:1').split(':');
         const surah = Number(parts[0]) || 1, ayah = Number(parts[1]) || 1;
         const verseId = data.surahAyahToVerseId(surah, ayah) || 1;
-        return { verseId, surah, ayah, text: v.text_uthmani || '', polygons: [], points: '' };
+        return { verseId, surah, ayah, surahName: (data.getSurahByNumber(surah) || {}).name || String(surah), text: v.text_uthmani || '', polygons: [], points: '' };
       });
       return { ok: verses.length > 0, page: p, viewBox: { w: 1447, h: 2297 }, imageUrl: imgUrl, fallbackImageUrl: imgUrl, verses };
     }

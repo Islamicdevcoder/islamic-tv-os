@@ -7,20 +7,16 @@ fixtures for external media/images. No live streams, TV or sign-in required.
 Exits nonzero on a failed check, console.error or uncaught exception.
 """
 import base64
-import functools
-import http.server
 import io
 import json
 import os
 from pathlib import Path
-import subprocess
 import tempfile
-import threading
 import time
-import urllib.request
 import wave
 
-from qa_contrast import APP_DIR, CDP, QuietHandler, find_chrome
+from qa_contrast import CDP, find_chrome
+from qa_full_matrix import browser, serve
 
 
 def wav_fixture():
@@ -144,6 +140,46 @@ class Smoke(CDP):
         self.check(stopped + " && q('.room.is-active .is-focused')")
         print("PASS player D-pad and focus return")
 
+        self.click(".radio-card")
+        self.check("""state().playing && state().radioId === 'cairo' &&
+            q('.radio-card b').textContent === 'Holy Quran Radio, Cairo'""")
+        self.eval("""window.radioSrc = q('#tvAudio').currentSrc;
+            window.radioStarts = 0;
+            q('#tvAudio').addEventListener('loadstart', () => radioStarts++)""")
+        self.click('.dock-tab[data-arg="home"]')
+        self.click('[data-action="settings"]')
+        self.click('[data-action="setLang"][data-arg="fr"]')
+        self.click('#settings-modal [data-action="closeModal"]')
+        self.click('.dock-tab[data-arg="audio"]')
+        self.check("""q('.radio-card.is-current b')?.textContent === 'Radio du Saint Coran, Le Caire' &&
+            q('#gnp-title').textContent === q('.radio-card b').textContent &&
+            state().playing && state().radioId === 'cairo' && !silent() &&
+            q('#tvAudio').currentSrc === radioSrc && radioStarts === 0""")
+        print("PASS language switch updates the playing station without reloading")
+
+        self.click('.dock-tab[data-arg="home"]')
+        self.click('[data-action="settings"]')
+        self.eval("""window.realNow = Date.now;
+            window.fajr = __ISLAMIC_APP__.v53.schedule().T0[0];
+            Date.now = () => fajr - 900000;
+            window.adhanEvents = [];
+            addEventListener('islamic:adhan', e => adhanEvents.push(e.detail))""")
+        self.click('[data-action="toggleAdhan"]')
+        self.check("!q('#toast').textContent.includes('hors ligne')")
+        self.click('#settings-modal [data-action="closeModal"]')
+        self.eval("Date.now = () => fajr + 2000")
+        self.click('.dock-tab[data-arg="audio"]')
+        self.check("""!TvBridge.isCompanionReachable() && state().mode === 'adhan' &&
+            state().playing && !state().radioId && !q('.radio-card.is-current') &&
+            q('#tvAudio').currentSrc === 'https://www.islamcan.com/audio/adhan/azan20.mp3' &&
+            !q('#tvAudio').paused && [...players].filter(el => !el.paused).length === 1 &&
+            !q('#global-np').hidden && q('#gnp-title').textContent === "C'est l'heure de la prière de Fajr" &&
+            adhanEvents.length === 1 && adhanEvents[0].label === q('#gnp-title').textContent""")
+        self.click("#gnp-stop")
+        self.check(stopped)
+        self.eval("Date.now = realNow; __ISLAMIC_APP__.setLang('en')")
+        print("PASS scheduled standalone Adhan replaces radio and stops cleanly")
+
         self.eval("window.firstStation = q('.radio-card b').textContent; window.count = all('.radio-card').length")
         self.click('.dock-tab[data-arg="channels"]')
         self.click(".pc-studio-tabs button:nth-child(3)")
@@ -162,42 +198,27 @@ class Smoke(CDP):
         self.check(hidden + " && q('#room-audio.is-active') && q('#nd-qs-cairo').hidden")
         print("PASS Studio Enter, hidden station and reload")
 
+        # The LG TV link band under the Studio renders native buttons; the D-pad must reach them.
+        self.click('.dock-tab[data-arg="channels"]')
+        self.check("q('.pc-tvcard button') && q('.pc-studio .pc-switch')")
+        self.eval("__ISLAMIC_APP__.v54.setFocus(all('.pc-studio button').filter(e => e.offsetWidth).pop())")
+        for _ in range(40):
+            if self.eval("Boolean(q('.pc-tvcard .is-focused'))"):
+                break
+            self.key("ArrowDown", 40)
+            time.sleep(.05)
+        self.check("q('.pc-tvcard button.is-focused')")
+        print("PASS D-pad reaches the LG TV link band")
+
 
 def main():
     chrome = os.environ.get("CHROME") or find_chrome()
     if not chrome:
         raise RuntimeError("Set CHROME to a Chrome/Chromium executable")
-    handler = functools.partial(QuietHandler, directory=APP_DIR)
-    with http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, tempfile.TemporaryDirectory() as profile:
-        threading.Thread(target=server.serve_forever, daemon=True).start()
-        proc = subprocess.Popen([chrome, "--headless=new", "--mute-audio", "--disable-background-networking",
-                                 "--remote-debugging-port=0", "--remote-allow-origins=*",
-                                 "--autoplay-policy=no-user-gesture-required", "--user-data-dir=" + profile,
-                                 "about:blank"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        client = None
-        try:
-            for _ in range(100):
-                try:
-                    port = (Path(profile) / "DevToolsActivePort").read_text().splitlines()[0]
-                    with urllib.request.urlopen(f"http://127.0.0.1:{port}/json", timeout=2) as res:
-                        tab = next(t for t in json.load(res) if t["type"] == "page")
-                    client = Smoke(tab["webSocketDebuggerUrl"])
-                    break
-                except (OSError, IndexError, StopIteration):
-                    time.sleep(.1)
-            if not client:
-                raise RuntimeError("Chrome CDP failed to start")
-            client.exercise(f"http://127.0.0.1:{server.server_port}")
-        finally:
-            if client:
-                client.close()
-            proc.terminate()
-            try:
-                proc.wait(timeout=10)
-            except subprocess.TimeoutExpired:
-                proc.kill()
-                proc.wait()
-            server.shutdown()
+    flags = ("--remote-allow-origins=*", "--autoplay-policy=no-user-gesture-required")
+    with serve() as origin, tempfile.TemporaryDirectory() as profiles:
+        with browser(chrome, Path(profiles), client_class=Smoke, flags=flags) as client:
+            client.exercise(origin)
 
 
 if __name__ == "__main__":

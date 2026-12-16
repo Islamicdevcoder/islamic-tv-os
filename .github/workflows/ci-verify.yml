@@ -18,6 +18,7 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
@@ -32,7 +33,11 @@ jobs:
       - name: Install browser QA dependencies
         run: |
           python -m pip install pillow websocket-client
-          google-chrome --version
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends fonts-noto-core
+          chrome="$(command -v google-chrome || command -v google-chrome-stable || command -v chromium)"
+          "$chrome" --version
+          echo "CHROME=$chrome" >> "$GITHUB_ENV"
       - name: Run release gate
         env:
           FULL: ${{ inputs.full }}

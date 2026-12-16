@@ -5,9 +5,9 @@
 Televizyonunuzdan Kur’an okuyun, namaz vakitlerini takip edin ve tilavet dinleyin. Uyumlu LG webOS televizyonlarda Islamic TV OS ana ekranın yerini alabilir. Televizyonda çalışan yerel hizmet sayesinde Android telefonunuzu kumanda olarak kullanabilirsiniz.
 
 [![Canlı demo ▶](https://img.shields.io/badge/Canl%C4%B1%20demo-%E2%96%B6-13795B?style=for-the-badge)](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=tr)
-[![Sürüm v5.4.0](https://img.shields.io/badge/S%C3%BCr%C3%BCm-v5.4.0-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
-[![Android kumanda v1.4.7](https://img.shields.io/badge/Android%20kumanda-v1.4.7-297342?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk)
-[![Android TV APK v5.4.0](https://img.shields.io/badge/Android%20TV%20APK-v5.4.0-08665B?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk)
+[![Sürüm v6.1.0](https://img.shields.io/badge/S%C3%BCr%C3%BCm-v6.1.0-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
+[![Android kumanda v6.1.0](https://img.shields.io/badge/Android%20kumanda-v6.1.0-297342?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk)
+[![Android TV APK v6.1.0](https://img.shields.io/badge/Android%20TV%20APK-v6.1.0-08665B?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk)
 ![Dil 15](https://img.shields.io/badge/Dil-15-465880?style=for-the-badge)
 ![Yerel denetim 100%](https://img.shields.io/badge/Yerel%20denetim-100%25-08665B?style=for-the-badge)
 [![Lisans MIT](https://img.shields.io/badge/Lisans-MIT-775511?style=for-the-badge)](../../LICENSE)
@@ -45,14 +45,23 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 
 | Seçenek | Gerekenler | Yapabilecekleriniz |
 |---|---|---|
-| **Android TV / Google TV / Fire TV** | [APK v5.4.0](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk) · Root gerekmez | D-Pad · Leanback · OTA (SHA-256) |
+| **Android TV / Google TV / Fire TV** | [APK v6.1.0](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk) · Root gerekmez | D-Pad · Leanback · OTA (SHA-256) |
 | **Canlı demo / Çevrimdışı masaüstü PWA’sı** | Akıllı TV, bilgisayar ya da tablette güncel bir tarayıcı. Root gerekmez. | 604 sayfalık Mushaf, hafızlık için metin gizleme, tefsir ve meal, 15 dil, 263 şehir, 10 kitaptan 851 kart, cami panosu, zikirler ve Kur’an radyoları. |
 | **Yerel masaüstü uygulaması** | Windows / macOS / Linux ([Tauri v2](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)) | Sistem tepsisinde çalışan bu hafif uygulama arka planda ezan okur ve namaz vakitlerinde sistem bildirimi gönderir. Oturum açıldığında başlayabilir. `F11` ile tam ekran ambiyans moduna geçer. Simge durumuna küçültüldüğünde GPU kullanımı neredeyse sıfıra iner. |
 | **Yeni sekme eklentisi** | Chrome / Edge / Firefox (`islamic-tv-extension-*.zip`, Manifest V3, sıfır izin) | Her yeni sekmede namaz vakitleri ve okumalar için sade bir panel açılır; web araması tarayıcının kendi adres çubuğunda kalır (hiçbir izin gerekmez). |
 | **Hareketli masaüstü duvar kâğıdı** | [Lively Wallpaper](https://www.rocksdanister.com/lively/) (ücretsiz ve açık kaynaklı) veya Wallpaper Engine (`islamic-tv-wallpaper.zip`) | Namaz vakitlerinin yanında sırayla ayet ve hadisler gösterilir. Temayı, dili ve şehri anında değiştirebilirsiniz. |
 | **LG webOS (Root gerektirmez `.ipk`)** | Developer Mode veya [webOS Homebrew Channel](https://github.com/webosbrew/webos-homebrew-channel) | Bağımsız uygulamada çevrimdışı okuyun ve namaz vakitlerine bakın. LG ana ekranı olduğu gibi kalır. |
 | **Root erişimli LG webOS** | Uyumlu aygıt yazılımı, Homebrew Channel, SSH ve Glasshouse. | Bunlara ek olarak ana ekranı değiştirme, HDMI, canlı TV ve YouTube’da ezan, arka ışığı kısma, paneli kapatma, internetsiz uydu yayını, fiziksel tuşlara işlev atama ve çevrimdışı önbellek. |
-| **Android kumanda v1.4.7** | Android 8.0 veya üzeri ve aynı ev ağında yerel hizmeti çalıştıran TV. Kızılötesi gerekmez. | QR kodla eşleştirin, sesi ve oynatmayı yönetin, TV’yi beklemeden çıkarın, içeriği düzenleyin ve televizyonları eşitleyin. |
+| **Android kumanda v6.1.0** | Android 8.0 veya üzeri ve aynı ev ağında yerel hizmeti çalıştıran TV. Kızılötesi gerekmez. | QR kodla eşleştirin, sesi ve oynatmayı yönetin, TV’yi beklemeden çıkarın, içeriği düzenleyin ve televizyonları eşitleyin. |
+
+## v6.1.0’daki yenilikler · internetsiz neler çalışır
+
+- **Tek Android uygulaması.** `Islamic-TV-Remote.apk` artık telefonunuz için tam uygulamadır ve TV kumandası içinde yerleşiktir.
+- **Her yerde kendi dilinizde.** Mushaf kontrolleri, âlim kütüphanelerinde gezinme, kitap ve kâri adları ile oynatma mesajları 15 dilde. Kur’an, hadisler ve okuma metinleri Arapça kalır.
+- **Tüm sürümlerde internetsiz:** namaz vakitleri ve 10 kitap (tarayıcıda ilk ziyaretten sonra), ayrıca kendi eklediğiniz Kur’an ses dosyaları.
+- **Android telefon uygulamasında ayrıca internetsiz:** Mushaf’ın tam metni ve yerleşik beş ezan kaydı (Mekke, Medine, Mısır, Aksa ve sabah ezanı). Tefsir ve çevrimiçi tilavetler internet ister.
+- **Yardımcı hizmetli rootlu LG’de ayrıca internetsiz:** indirildikten sonra 604 Mushaf sayfası ve tefsir, ilk indirmeden sonra her ezan kaydı, USB ses dosyaları ve uydu kanalları.
+- **Her zaman çevrimiçi:** radyolar, canlı yayınlar ve YouTube’da açılan âlim videoları; seri listeleri ise çevrimdışı gezilebilir. Tarayıcıda, masaüstü uygulamasında ve Android TV’de ezan kaydı, Mushaf, tefsir ve tilavetler de internetten gelir.
 
 ## v5.4.0 sürümünün özellikleri
 
@@ -94,7 +103,7 @@ Hafs rivayetine göre düzenlenen **604 sayfalık Medine Mushafı** karşılıkl
 
 ### Android telefonunuzu kumandaya dönüştürün
 
-**v1.4.7** sürümünde Wi-Fi üzerinden yön tuşlarını, dokunmatik yüzeyi, rakamları, HDMI seçimini ve telefonun ses tuşlarını kullanın. Eşleştirme PIN’i TV ekranında otomatik olarak belirir. DHCP ile IP adresi değişse bile uygulama TV’yi tanır. **Wake-on-LAN** ile tek dokunuşta TV’yi bekleme modundan çıkarın. Tema, ayarlar, içerik ve hatim ilerlemesini eşitleyin. Arayüz TV’den yüklenir, imzalı APK güncellemeleri yerel ağ üzerinden kablosuz gelir.
+**v6.1.0** sürümünde Wi-Fi üzerinden yön tuşlarını, dokunmatik yüzeyi, rakamları, HDMI seçimini ve telefonun ses tuşlarını kullanın. Eşleştirme PIN’i TV ekranında otomatik olarak belirir. DHCP ile IP adresi değişse bile uygulama TV’yi tanır. **Wake-on-LAN** ile tek dokunuşta TV’yi bekleme modundan çıkarın. Tema, ayarlar, içerik ve hatim ilerlemesini eşitleyin. Arayüz TV’den yüklenir, imzalı APK güncellemeleri yerel ağ üzerinden kablosuz gelir.
 
 ## Hızlı başlangıç
 

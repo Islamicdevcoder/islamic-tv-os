@@ -12,7 +12,20 @@
   },
   "specialty": {
     "ar": "تدبر القرآن والسيرة وأعمال القلوب",
-    "en": "Quranic reflection, Seerah & spiritual growth"
+    "en": "Quranic reflection, Seerah & spiritual growth",
+    "fr": "Méditation du Coran, Sîra et vie du cœur",
+    "tr": "Kur'an tefekkürü, siyer ve kalp amelleri",
+    "ur": "تدبرِ قرآن، سیرت اور اعمالِ قلوب",
+    "id": "Tadabur Al-Qur'an, sirah, dan amalan hati",
+    "bn": "কুরআন অনুধাবন, সিরাত ও অন্তরের আমল",
+    "ms": "Tadabbur al-Quran, sirah dan amalan hati",
+    "ru": "Размышления над Кораном, сира и деяния сердца",
+    "de": "Nachsinnen über den Koran, Sira und Taten des Herzens",
+    "zh": "古兰经沉思、先知传记与心灵功修",
+    "es": "Reflexión coránica, sira y obras del corazón",
+    "fa": "تدبر در قرآن، سیره و اعمال قلب",
+    "hi": "क़ुरआन पर चिंतन, सीरत और दिल के अमल",
+    "sw": "Kutafakari Qur'an, Sira na matendo ya moyo"
   },
   "accent": "#4c6a58",
   "bundled": false,

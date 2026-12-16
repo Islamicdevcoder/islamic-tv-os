@@ -20,7 +20,12 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  verify:
+    uses: ./.github/workflows/ci-verify.yml
+    permissions:
+      contents: read
   deploy:
+    needs: verify
     runs-on: ubuntu-latest
     environment:
       name: github-pages

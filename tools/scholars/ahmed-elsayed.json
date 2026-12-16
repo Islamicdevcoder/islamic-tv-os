@@ -12,7 +12,20 @@
   },
   "specialty": {
     "ar": "السيرة وتدبر القرآن والبناء المعرفي",
-    "en": "Seerah, Quranic reflection & foundations of knowledge"
+    "en": "Seerah, Quranic reflection & foundations of knowledge",
+    "fr": "Sîra, méditation du Coran et bases du savoir",
+    "tr": "Siyer, Kur'an tefekkürü ve ilmî temeller",
+    "ur": "سیرت، تدبرِ قرآن اور علمی بنیادیں",
+    "id": "Sirah, tadabur Al-Qur'an, dan dasar-dasar ilmu",
+    "bn": "সিরাত, কুরআন অনুধাবন ও জ্ঞানের ভিত্তি",
+    "ms": "Sirah, tadabbur al-Quran dan asas ilmu",
+    "ru": "Сира, размышления над Кораном и основы знания",
+    "de": "Sira, Nachsinnen über den Koran und Grundlagen des Wissens",
+    "zh": "先知传记、古兰经沉思与知识根基",
+    "es": "Sira, reflexión coránica y bases del conocimiento",
+    "fa": "سیره، تدبر در قرآن و بنیان‌های دانش",
+    "hi": "सीरत, क़ुरआन पर चिंतन और ज्ञान की बुनियाद",
+    "sw": "Sira, kutafakari Qur'an na misingi ya elimu"
   },
   "accent": "#436f71",
   "bundled": false,

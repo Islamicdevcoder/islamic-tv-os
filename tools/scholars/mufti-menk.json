@@ -12,7 +12,20 @@
   },
   "specialty": {
     "ar": "قصص الأنبياء والسيرة والأسرة ومجالس رمضان",
-    "en": "Prophets, Seerah, family & Ramadan reflections"
+    "en": "Prophets, Seerah, family & Ramadan reflections",
+    "fr": "Prophètes, Sîra, famille et rappels du Ramadan",
+    "tr": "Peygamberler, siyer, aile ve Ramazan sohbetleri",
+    "ur": "انبیاء، سیرت، خاندان اور رمضان کی مجالس",
+    "id": "Para nabi, sirah, keluarga, dan renungan Ramadan",
+    "bn": "নবীদের কাহিনি, সিরাত, পরিবার ও রমজানের আলোচনা",
+    "ms": "Para nabi, sirah, keluarga dan renungan Ramadan",
+    "ru": "Пророки, сира, семья и рамаданские беседы",
+    "de": "Propheten, Sira, Familie und Ramadan-Betrachtungen",
+    "zh": "众先知、先知传记、家庭与斋月讲座",
+    "es": "Profetas, sira, familia y reflexiones de Ramadán",
+    "fa": "پیامبران، سیره، خانواده و مجالس رمضان",
+    "hi": "नबियों के क़िस्से, सीरत, परिवार और रमज़ान के बयान",
+    "sw": "Manabii, Sira, familia na mawaidha ya Ramadhani"
   },
   "accent": "#39765e",
   "bundled": false,

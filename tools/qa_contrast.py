@@ -426,7 +426,20 @@ def main():
           localStorage.setItem('itv.settings', JSON.stringify({wizardDone: true, theme: 'royal-navy', uiMode: 'advanced'}));
         """)
         cdp.send("Page.reload", {"ignoreCache": True})
-        time.sleep(1.5)
+        # Wait for the app itself, not a fixed delay: under CPU load (or on a slow CI runner) the stage can
+        # take longer than 1.5 s to exist, which used to fail this check at random.
+        deadline = time.monotonic() + 30
+        while True:
+            time.sleep(0.15)
+            try:
+                if cdp.eval("Boolean(document.readyState === 'complete' && document.getElementById('stage') && "
+                            "window.__ISLAMIC_APP__ && window.__ISLAMIC_APP__.v53 && window.__ISLAMIC_APP__.v53.ready())"):
+                    break
+            except RuntimeError:
+                pass  # mid-navigation: the old document can vanish between calls
+            if time.monotonic() > deadline:
+                raise RuntimeError("App did not become ready within 30 s")
+        time.sleep(0.4)
         cdp.eval(AUDIT_JS)
 
         close_all_modals = """(() => {

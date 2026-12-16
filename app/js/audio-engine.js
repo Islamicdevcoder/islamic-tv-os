@@ -9,6 +9,8 @@
   let currentReciter = null;
   let currentSurahNum = 0;
   let currentRadioId = '';
+  let labelFormatters = {};
+  let currentRadio = null;
   let autoContinue = true;
   // v5.3: local Quran tracks ({provider, key}); provider = { resolve(key), step(key, delta, wrap) } from local-quran.js
   let currentLocal = null;
@@ -342,8 +344,10 @@
     if (token !== attempt || owner !== 'audio') return;
     publish({loading:true,error:null});
     if (state.mode === 'radio') armStallWatchdog(token);
+    const sourceIndex = urlIndex;
     Promise.resolve(el.play()).catch(err => {
-      if (token !== attempt || owner !== 'audio') return;
+      // An error event may already have moved this attempt to its fallback URL.
+      if (token !== attempt || owner !== 'audio' || sourceIndex !== urlIndex) return;
       const mediaErr = el.error;
       console.warn('[AudioEngine] play() failed:', {
         name: err && err.name,
@@ -572,6 +576,7 @@
   }
 
   function stop() {
+    currentRadio = null;
     currentReciter = null;
     currentSurahNum = 0;
     currentRadioId = '';
@@ -677,7 +682,9 @@
       currentReciter = reciter;
       currentSurahNum = Number(surah.num) || Number(num) || 0;
       currentRadioId = '';
-      start('surah', 'سورة ' + surah.name, reciter.name, reciter.mp3quranBase + String(surah.num).padStart(3, '0') + '.mp3');
+      const labels = labelFormatters.surah ? labelFormatters.surah(currentSurahNum, reciter)
+        : { title: 'سورة ' + surah.name, subtitle: reciter.name };
+      start('surah', labels.title, labels.subtitle, reciter.mp3quranBase + String(surah.num).padStart(3, '0') + '.mp3');
     }
   }
 
@@ -721,7 +728,20 @@
     const urls = (program && (program.urls || program.url)) || radio.urls || radio.url;
     if (!urls || (Array.isArray(urls) && !urls.length)) return;
     currentRadioId = radio.id || '';
-    start('radio', radio.name, program ? program.title : radio.subtitle, urls);
+    currentRadio = { radio, program };
+    const labels = labelFormatters.radio ? labelFormatters.radio(radio, program)
+      : { title: radio.name, subtitle: program ? program.title : radio.subtitle };
+    start('radio', labels.title, labels.subtitle, urls);
+  }
+
+  // Refresh metadata without reloading the stream, changing the tuned programme, or resuming a paused track.
+  function refreshLabels() {
+    if (!state.active) return;
+    if (state.mode === 'radio' && currentRadio && labelFormatters.radio) {
+      publish(labelFormatters.radio(currentRadio.radio, currentRadio.program));
+    } else if (state.mode === 'surah' && !currentLocal && labelFormatters.surah) {
+      publish(labelFormatters.surah(currentSurahNum, currentReciter));
+    }
   }
 
   function stepRadio(delta, stations) {
@@ -765,6 +785,7 @@
       if (sleepEndOfSurah) sleepEndOfSurah = false;
     }
     if (mode !== 'radio') {
+      currentRadio = null;
       currentRadioId = '';
     }
     const fadeMs = pendingFadeMs;
@@ -856,7 +877,9 @@
     claim,
     releaseElement,
     playRadio,
-    playAdhanPreview(title, urls) { start('adhanPreview', title, '', urls, { forceElement: true }); },
+    setLabelFormatters(formatters) { labelFormatters = formatters; },
+    refreshLabels,
+    playAdhan(title, urls, mode) { start(mode, title, '', urls, { forceElement: true }); },
     playSurah,
     playLocal,
     stepSurah,

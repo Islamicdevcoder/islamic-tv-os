@@ -21,13 +21,17 @@ def main():
     env = dict(os.environ, PYTHONUTF8="1")
     rows = []
 
-    def run(name, *commands):
+    def run(name, *commands, retry_startup=False):
         started = time.monotonic()
         passed = True
         print(f"\n--- {name} ---", flush=True)
         for command in commands:
             try:
-                if subprocess.run(command, cwd=ROOT, env=env).returncode:
+                code = subprocess.run(command, cwd=ROOT, env=env).returncode
+                if retry_startup and code == 2:  # qa_contrast reserves 2 for browser startup errors.
+                    print("Retrying Chrome startup once", flush=True)
+                    code = subprocess.run(command, cwd=ROOT, env=env).returncode
+                if code:
                     passed = False
             except OSError as error:
                 print(error, file=sys.stderr)
@@ -42,12 +46,11 @@ def main():
     scripts = sorted((ROOT / "app/js").rglob("*.js"))
     scripts.extend(ROOT / p for p in ("android-app/studio-storage.js", "android-tv-app/tv-input.js"))
     run("JavaScript syntax", *(["node", "--check", path] for path in scripts))
-    run("Contrast", python("qa_contrast"))
+    run("Contrast", python("qa_contrast"), retry_startup=True)
     run("Theme literals", python("qa_theme_lint"))
     run("Translations", python("qa_i18n_coverage"))
     run("Platform bridges", python("qa_platform_smoke"))
-    if (TOOLS / "qa_e2e_smoke.py").is_file():
-        run("End-to-end smoke", python("qa_e2e_smoke"))
+    run("End-to-end smoke", python("qa_e2e_smoke"))
     run("Matrix " + preset, python("qa_full_matrix", "--preset", preset, "--offline",
         "--out", args.out.resolve(), "--fail-on", "console,exception,broken-image,missing-episode-thumbnail"))
 

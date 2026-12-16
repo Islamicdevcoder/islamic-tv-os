@@ -12,7 +12,20 @@
   },
   "specialty": {
     "ar": "العقيدة والتفسير والحديث والأسرة",
-    "en": "Aqeedah, Tafsir, Hadith & family life"
+    "en": "Aqeedah, Tafsir, Hadith & family life",
+    "fr": "Croyance, tafsir, hadith et vie de famille",
+    "tr": "Akide, tefsir, hadis ve aile hayatı",
+    "ur": "عقیدہ، تفسیر، حدیث اور خاندانی زندگی",
+    "id": "Akidah, tafsir, hadis, dan kehidupan keluarga",
+    "bn": "আকিদা, তাফসির, হাদিস ও পারিবারিক জীবন",
+    "ms": "Akidah, tafsir, hadis dan kehidupan keluarga",
+    "ru": "Акида, тафсир, хадисы и семейная жизнь",
+    "de": "Aqida, Tafsir, Hadith und Familienleben",
+    "zh": "信仰、古兰经注释、圣训与家庭生活",
+    "es": "Aqida, tafsir, hadiz y vida familiar",
+    "fa": "عقیده، تفسیر، حدیث و زندگی خانوادگی",
+    "hi": "अक़ीदा, तफ़सीर, हदीस और पारिवारिक जीवन",
+    "sw": "Akida, Tafsiri, Hadithi na maisha ya familia"
   },
   "accent": "#387889",
   "bundled": false,

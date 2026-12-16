@@ -4,9 +4,9 @@
 
 **El Corán, los horarios de oración y la llamada a la oración (adhan) en la pantalla de inicio de tu televisor LG con webOS. Puedes seguir la recitación en pantalla o apagarla y controlar el audio desde tu móvil Android.**
 
-[![Islamic TV OS v5.4.0](https://img.shields.io/badge/Islamic%20TV%20OS-v5.4.0-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
-[![Mando Android v1.4.7](https://img.shields.io/badge/Mando%20Android-v1.4.7-297342?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk)
-[![Android TV APK v5.4.0](https://img.shields.io/badge/Android%20TV%20APK-v5.4.0-08665B?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk)
+[![Islamic TV OS v6.1.0](https://img.shields.io/badge/Islamic%20TV%20OS-v6.1.0-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
+[![Mando Android v6.1.0](https://img.shields.io/badge/Mando%20Android-v6.1.0-297342?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk)
+[![Android TV APK v6.1.0](https://img.shields.io/badge/Android%20TV%20APK-v6.1.0-08665B?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk)
 [![Idiomas 15](https://img.shields.io/badge/Idiomas-15-264653?style=for-the-badge)](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=es)
 [![Licencia MIT](https://img.shields.io/badge/Licencia-MIT-8C641F?style=for-the-badge)](../../LICENSE)
 
@@ -19,7 +19,7 @@
 
 macOS (Apple Silicon) · `brew install --cask islamicdevcoder/tap/islamic-tv-os`
 
-[Paquete para TV y Android Remote v1.4.7](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest) · [Guía de configuración con IA](../../AI_SETUP_PROMPT.md) · [Arquitectura](../../ARCHITECTURE.md) · [Licencias y créditos](../../LICENSES.md) · [Licencia MIT](../../LICENSE)
+[Paquete para TV y Android Remote v6.1.0](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest) · [Guía de configuración con IA](../../AI_SETUP_PROMPT.md) · [Arquitectura](../../ARCHITECTURE.md) · [Licencias y créditos](../../LICENSES.md) · [Licencia MIT](../../LICENSE)
 
 ## Recorrido en vídeo de 2 min y 52 s · sin música
 
@@ -39,7 +39,7 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 
 | Modalidad | Qué necesitas | Qué puedes hacer |
 | --- | --- | --- |
-| **Android TV / Google TV / Fire TV** | [APK v5.4.0](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk) · Sin acceso root | D-Pad · Leanback · OTA (SHA-256) |
+| **Android TV / Google TV / Fire TV** | [APK v6.1.0](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk) · Sin acceso root | D-Pad · Leanback · OTA (SHA-256) |
 | **Demo en línea / PWA de escritorio sin conexión** | Cualquier Smart TV u ordenador con un navegador moderno | Consulta el mushaf de Medina sin conexión, oculta el texto para memorizarlo y accede al tafsir, las traducciones, los horarios de oración, las tarjetas de lectura, el panel de la mezquita, los adhkar y la radio coránica. |
 | **Aplicación nativa de escritorio** | Windows / macOS / Linux ([Tauri v2](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)) | Esta aplicación ligera se aloja en la bandeja del sistema, reproduce el adhan en segundo plano y envía notificaciones del sistema a la hora de rezar. Puede iniciarse al encender el equipo. `F11` activa el modo ambiente a pantalla completa. Minimizada, apenas usa la GPU. |
 | **Extensión para pestañas nuevas** | Chrome / Edge / Firefox (`islamic-tv-extension-*.zip`, Manifest V3, cero permisos) | Cada pestaña nueva muestra un panel despejado con horarios de oración y lecturas; la búsqueda permanece en la barra de direcciones nativa del navegador (no requiere permisos). |
@@ -47,6 +47,15 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 | **LG webOS (Sin root `.ipk`)** | Developer Mode o [webOS Homebrew Channel](https://github.com/webosbrew/webos-homebrew-channel) | Lee sin conexión y consulta los horarios de oración en una aplicación independiente. Conservas la pantalla de inicio de LG. |
 | Versión completa para LG webOS | Televisor compatible con acceso root, Homebrew Channel, SSH y Glasshouse | Sustituir la pantalla de inicio, escuchar el adhan incluso al usar HDMI y ajustar la retroiluminación. |
 | Mando para Android | Android 8.0 o posterior y el servicio Companion en un televisor de la misma red doméstica | Controlar el volumen, cambiar de entrada HDMI y sincronizar varios televisores. |
+
+## Novedades de v6.1.0 · qué funciona sin internet
+
+- **Una sola app para Android.** `Islamic-TV-Remote.apk` es ahora la app completa para tu móvil, con el mando del televisor integrado.
+- **Tu idioma en todas partes.** Los controles del Mushaf, la navegación por las bibliotecas de los sabios, los nombres de libros y recitadores y los mensajes de reproducción están en 15 idiomas. El Corán, los hadices y los textos de lectura siguen en árabe.
+- **Sin internet en todas las ediciones:** los horarios de oración y los 10 libros (en el navegador tras la primera visita), además de los archivos de audio del Corán que añadas tú.
+- **App de Android para móvil, también sin internet:** el texto completo del Mushaf y cinco grabaciones del adhan integradas (La Meca, Medina, Egipto, Al-Aqsa y Fayr). El tafsir y las recitaciones en línea necesitan internet.
+- **LG con root y el servicio complementario, también sin internet:** las 604 páginas del Mushaf y el tafsir una vez descargados, cada grabación del adhan tras su primera descarga, el audio por USB y los canales por satélite.
+- **Siempre en línea:** la radio, las emisiones en directo y los vídeos de los sabios, que se abren en YouTube; las listas de series se pueden consultar sin conexión. En el navegador, la app de escritorio y Android TV, la grabación del adhan, el Mushaf, el tafsir y las recitaciones también se cargan en línea.
 
 ## Funciones de v5.4.0
 

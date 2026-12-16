@@ -212,13 +212,33 @@ class CDP:
         return not nodes or not nodes[0].get('name', {}).get('value', '').strip()
 
 
+class ChromeStartupError(RuntimeError):
+    pass
+
+
 @contextlib.contextmanager
-def browser(path, out, offline=False):
+def browser(path, out, offline=False, *, client_class=CDP, flags=()):
+    # Each attempt gets its own profile and process. Never retry a failed test.
+    with contextlib.ExitStack() as stack:
+        for attempt in range(2):
+            try:
+                client = stack.enter_context(_launch(path, out, offline, client_class, flags))
+                break
+            except ChromeStartupError:
+                if attempt:
+                    raise
+                print('Chrome CDP unavailable, retrying with a fresh profile', flush=True)
+        yield client
+
+
+@contextlib.contextmanager
+def _launch(path, out, offline, client_class, flags):
     profile = Path(tempfile.mkdtemp(dir=out, prefix='.chrome-'))
     proc = client = None
     try:
         network = ['--proxy-server=http://127.0.0.1:9'] if offline else []
-        proc = subprocess.Popen([path, *network, '--headless=new', '--no-first-run', '--no-default-browser-check',
+        proc = subprocess.Popen([path, *network, *flags, '--headless=new', '--no-first-run', '--no-default-browser-check',
+                                 '--disable-dev-shm-usage', '--disable-gpu',
                                  '--disable-background-networking', '--mute-audio', '--remote-debugging-port=0',
                                  '--user-data-dir='+str(profile), 'about:blank'],
                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -229,12 +249,12 @@ def browser(path, out, offline=False):
                 with urllib.request.urlopen(f'http://127.0.0.1:{port}/json', timeout=2) as resp:
                     tabs = json.load(resp)
                 url = next(t['webSocketDebuggerUrl'] for t in tabs if t['type'] == 'page')
-                client = CDP(url)
+                client = client_class(url)
                 break
             except (OSError, ValueError, IndexError, StopIteration, websocket.WebSocketException):
                 time.sleep(.12)
         if not client:
-            raise RuntimeError('Chrome CDP unavailable')
+            raise ChromeStartupError('Chrome CDP unavailable after two attempts')
         if offline:
             client.offline()
         yield client
@@ -618,7 +638,8 @@ def main():
     chrome = next((path for path in [os.getenv('CHROME'), r'C:\Program Files\Google\Chrome\Application\chrome.exe',
                    r'C:\Program Files (x86)\Google\Chrome\Application\chrome.exe',
                    r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe',
-                   shutil.which('google-chrome'), shutil.which('chromium'), shutil.which('chrome'),
+                   shutil.which('google-chrome'), shutil.which('google-chrome-stable'),
+                   shutil.which('chromium'), shutil.which('chrome'),
                    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome']
                    if path and Path(path).is_file()), None)
     if not chrome:

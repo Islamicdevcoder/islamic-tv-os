@@ -7,6 +7,8 @@
  */
 (function () {
   'use strict';
+  // Studio rows and the LG TV link band render native buttons (desktop-modes.js) without data-focusable.
+  const NATIVE_FOCUS = '.pc-studio button, .pc-tvcard button';
 
   /* ══════════════════════════════════════════════════════════ helpers */
   const $ = (sel, root) => (root || document).querySelector(sel);
@@ -153,15 +155,21 @@
   const ALL_BOOK_IDS = V5_BOOK_IDS.concat((LIB && Array.isArray(LIB.BOOKS) ? LIB.BOOKS.map((b) => b.id) : []).filter((id) => V5_BOOK_IDS.indexOf(id) < 0));
   const CUSTOM_INFO = { customizeUrl: '', pin: '', lanIp: '', roomName: '' };
   const surahByNum = (n) => DATA.surahs.find((s) => +s.num === +n) || null;
-  /** Surah name for display: Arabic in Arabic-script UIs, the standard transliteration elsewhere (fable-008). */
   /** Built-in radio / channel / adhkar text in the UI language; entries customised in the Studio keep their own text. */
   const dataText = (prefix, item, field, builtin) => {
     const v = item ? item[field] : '';
     const base = item && Array.isArray(builtin) ? builtin.find((x) => x && x.id === item.id) : null;
     return base && v && base[field] === v ? T(prefix + '.' + item.id + '.' + field, null, v) : (v || '');
   };
+  const radioText = (r, field) => dataText('radio', r, field, BASE_DATA.radios);
+  const channelText = (ch, field) => dataText('chan', ch, field, BASE_DATA.channels);
+  /** Surah name for display: Arabic in Arabic-script UIs, the standard transliteration elsewhere (fable-008). */
   const surahName = (n) => { const s = surahByNum(n); return s ? (s.en && !isRtlLang() ? s.en : s.name) : ''; };
   const reciterById = (id) => DATA.reciters.find((r) => r.id === id) || null;
+  /** opus-012: a built-in reciter's name and style in the UI language; the Arabic stays the data. */
+  const RECITER_STYLE_KEYS = { 'مرتل · حفص عن عاصم': 'reciterStyleHafs', 'مرتل · السور الكاملة': 'reciterStyleFull' };
+  const reciterName = (r) => (r ? T('reciter.' + r.id + '.name', null, r.name) : '');
+  const reciterStyle = (r) => (r && r.style ? (RECITER_STYLE_KEYS[r.style] ? T(RECITER_STYLE_KEYS[r.style], null, r.style) : r.style) : '');
   const sheikhById = (id) => DATA.sheikhs.find((s) => s.id === id) || null;
 
   const HIJRI_MONTHS = ['محرم', 'صفر', 'ربيع الأول', 'ربيع الآخر', 'جمادى الأولى', 'جمادى الآخرة', 'رجب', 'شعبان', 'رمضان', 'شوال', 'ذو القعدة', 'ذو الحجة'];
@@ -351,6 +359,18 @@
   let fullI18nLang = '';
   function refreshDynamicI18nLabels() {
     if (typeof refreshQuickLaunch === 'function' && $('#ql-mushaf-sub')) refreshQuickLaunch();
+    if (AU.built) {
+      const focused = Focus.cur && Focus.cur.matches('.radio-card, #adhkar-switch .chip') ? Focus.cur.dataset : null;
+      renderRadios();
+      renderPlayer();
+      renderAdhkarSwitch();
+      if (AU.tab === 'adhkar') renderAdhkar();
+      markCurrentRadio(audioState());
+      if (focused) setFocus($('[data-action="' + focused.action + '"][data-arg="' + focused.arg + '"]'), { noScroll: true });
+    }
+    if (CH.at) renderFav();
+    if (AE && AE.refreshLabels) AE.refreshLabels();
+    if (toastLabel && $('#toast').classList.contains('is-on')) $('#toast').textContent = toastLabel();
     if ($('#home-np')) {
       const ast = audioState();
       if (ast && ast.active) {
@@ -684,13 +704,14 @@
   }
 
   /* ══════════════════════════════════════════════════════════ toast */
-  let toastTimer = null;
+  let toastTimer = null, toastLabel = null;
   function toast(msg, ms) {
     const t = $('#toast');
-    t.textContent = msg;
+    toastLabel = typeof msg === 'function' ? msg : null;
+    t.textContent = toastLabel ? toastLabel() : msg;
     t.classList.add('is-on');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => t.classList.remove('is-on'), ms || 2800);
+    toastTimer = setTimeout(() => { t.classList.remove('is-on'); toastLabel = null; }, ms || 2800);
   }
 
   /* ══════════════════════════════════════════════════════════ stage scale */
@@ -1102,74 +1123,35 @@
     if (ND.open && !paused) scheduleTick();
   }
   let lastAdhanFiredKey = '';
-  let PREVIEW_RAMADAN = false, PREVIEW_EID = false, eidPlaying = false;
+  let PREVIEW_RAMADAN = false, PREVIEW_EID = false;
   /** v5.3: Ramadan Mode outside Ramadan — the ?ramadan=1 preview link or the Settings "Preview / Enable" switch. */
   const isRamadanPreview = () => !!(PREVIEW_RAMADAN || (S.ramadan && S.ramadan.preview));
-  function stopSpecialAudio() {
-    eidPlaying = false;
-    const eb = $('#eid-btn');
-    if (eb) eb.classList.remove('is-playing');
-    if (hasBridge('audioStop') && window.TvBridge && window.TvBridge.hasNativeAudio && window.TvBridge.hasNativeAudio()) {
-      bridge('audioStop');
-    } else {
-      const el = $('#tvAudio');
-      if (el) { try { el.pause(); el.currentTime = 0; } catch (_) {} }
-    }
-  }
+  // The Android phone build replaces the five IslamCan URLs with bundled Ogg recordings.
+  const STANDALONE_ADHAN_URLS = {
+    makkah: 'https://www.islamcan.com/audio/adhan/azan1.mp3',
+    madinah: 'https://www.islamcan.com/audio/adhan/azan2.mp3',
+    egypt: 'https://www.islamcan.com/audio/adhan/azan3.mp3',
+    aqsa: 'https://www.islamcan.com/audio/adhan/azan15.mp3',
+    fajr: 'https://www.islamcan.com/audio/adhan/azan20.mp3',
+    eid: 'https://archive.org/download/EidTakbirBySheikhAliMullah/EidTakbirBySheikhAliMullah.mp3'
+  };
   function previewingAdhan(st) { return !!(st && st.active && st.mode === 'adhanPreview'); }
   function playAdhanAudio(id, label, preview) {
-    if (id === 'eid') {
-      if (eidPlaying) {
-        stopSpecialAudio();
-        toast(T('tstTakbeeratStopped'));
-        return;
-      }
-      eidPlaying = true;
-      const eb = $('#eid-btn');
-      if (eb) eb.classList.add('is-playing');
-    }
-    const STANDALONE_ADHAN_URLS = {
-      makkah: 'https://www.islamcan.com/audio/adhan/azan1.mp3',
-      madinah: 'https://www.islamcan.com/audio/adhan/azan2.mp3',
-      egypt: 'https://www.islamcan.com/audio/adhan/azan3.mp3',
-      aqsa: 'https://www.islamcan.com/audio/adhan/azan15.mp3',
-      fajr: 'https://www.islamcan.com/audio/adhan/azan20.mp3'
-    };
-    if (preview) {
-      if (previewingAdhan(audioState())) { ae('stop'); return; }
-      if (eidPlaying) stopSpecialAudio();
-      const base = reachableCompanionBase();
-      const urls = [STANDALONE_ADHAN_URLS[id] || STANDALONE_ADHAN_URLS.makkah];
-      if (base) urls.unshift(base + '/api/adhan/audio/' + encodeURIComponent(id));
-      ae('playAdhanPreview', label, urls);
+    const st = audioState();
+    if (preview && previewingAdhan(st)) { ae('stop'); return; }
+    if (id === 'eid' && st && st.active && st.mode === 'eid') {
+      ae('stop');
+      toast(T('tstTakbeeratStopped'));
       return;
     }
-    try {
-      window.dispatchEvent(new CustomEvent('islamic:adhan', { detail: { id: id, label: label || 'الأذان الآن' } }));
-    } catch (_) {}
-    if (hasBridge('playAdhan') && window.TvBridge && window.TvBridge.hasNativeAudio && window.TvBridge.hasNativeAudio()) {
-      bridge('playAdhan', id).then((r) => {
-        if (r && r.ok) toast(label || T('tstAdhanNow'));
-      });
-    } else if (window.TvBridge && window.TvBridge.companionBaseUrl) {
-      const el = $('#tvAudio');
-      if (el) {
-        try {
-          el.src = window.TvBridge.companionBaseUrl + '/api/adhan/audio/' + encodeURIComponent(id);
-          el.play().catch(() => {});
-          toast(label || T('tstAdhanNow'));
-        } catch (_) {}
-      }
-    } else if (STANDALONE_ADHAN_URLS[id]) {
-      const el = $('#tvAudio');
-      if (el) {
-        try {
-          el.src = STANDALONE_ADHAN_URLS[id];
-          el.play().catch(() => {});
-          toast(label || T('tstAdhanNow'));
-        } catch (_) {}
-      }
+    const base = reachableCompanionBase();
+    const urls = [STANDALONE_ADHAN_URLS[id] || STANDALONE_ADHAN_URLS.makkah];
+    if (base) urls.unshift(base + '/api/adhan/audio/' + encodeURIComponent(id));
+    if (!preview && id !== 'eid') {
+      window.dispatchEvent(new CustomEvent('islamic:adhan', { detail: { id, label } }));
+      toast(label);
     }
+    ae('playAdhan', label, urls, preview ? 'adhanPreview' : id === 'eid' ? 'eid' : 'adhan');
   }
   let lastRamadanSig = '';
   /** v5.3: re-evaluate the Ramadan strip right away (preview switch, Suhoor settings) and tell ramadan-mode.js. */
@@ -1235,7 +1217,7 @@
     // On rooted TVs, companion.js owns the universal Adhan scheduler (fires over Live TV/HDMI/YouTube too!)
     pauseReadingAuto();
     if (window.TvBridge && window.TvBridge.hasNativeAudio && window.TvBridge.hasNativeAudio()) return;
-    playAdhanAudio(adhanId, 'حان الآن موعد أذان ' + rowName(key, now));
+    playAdhanAudio(adhanId, T('timeForPrayer', { name: rowName(key, now) }));
     setTimeout(() => showPostAdhanDua(key), 15000);
   }
   let postAdhanTimer = null;
@@ -1559,18 +1541,25 @@
     const m = LOADER && typeof LOADER.getManifest === 'function' ? LOADER.getManifest() : null;
     if (m && Array.isArray(m.books) && m.books.length) {
       return m.books.map((b) => ({
-        id: b.id, title: b.title || b.id, author: b.subtitle || '', badge: b.badge || b.title || '',
+        id: b.id, title: TT('book.' + b.id + '.title', b.title || b.id), author: TT('book.' + b.id + '.sub', b.subtitle || ''), badge: b.badge || b.title || '',
         emblem: b.emblem || ('assets/img/books/emblem-' + b.id + '.webp'),
         count: typeof LOADER.getBookCount === 'function' ? LOADER.getBookCount(b.id)
           : (LOADER.isLoaded && LOADER.isLoaded(b.id) ? LOADER.getEntriesForBooks([b.id]).length : (b.count || 0))
       }));
     }
     return (LIB && Array.isArray(LIB.BOOKS) ? LIB.BOOKS : []).map((b) => ({
-      id: b.id, title: b.title || b.id, author: b.author || '', badge: b.badge || b.title || '',
+      id: b.id, title: TT('book.' + b.id + '.title', b.title || b.id), author: TT('book.' + b.id + '.sub', b.author || ''), badge: b.badge || b.title || '',
       emblem: 'assets/img/books/emblem-' + b.id + '.webp', count: b.count || 0
     }));
   }
   const bookMeta = (id) => bookMetaList().find((b) => b.id === id) || null;
+  /** opus-012: a built-in book badge in the UI language (the Arabic badge stays the data); custom badges keep their text. */
+  const BADGE_KEYS = { 'آية ومعنى': 'book.ayah.badge', 'حديث وفائدة': 'cardBadgeHadith' };
+  const badgeText = (c) => {
+    const m = c && c.bookId ? bookMeta(c.bookId) : null;
+    const key = m && c.badge === m.badge ? 'book.' + m.id + '.badge' : BADGE_KEYS[c && c.badge];
+    return key ? TT(key, c.badge) : ((c && c.badge) || '');
+  };
   function libraryTotal() {
     const m = LOADER && typeof LOADER.getManifest === 'function' ? LOADER.getManifest() : null;
     if (m && m.total) return m.total;
@@ -1709,7 +1698,7 @@
     // Read box dimensions BEFORE mutating text DOM so zero forced synchronous reflow occurs
     const boxW = !skipFit && body ? body.clientWidth : 0;
     const boxH = !skipFit && body ? body.clientHeight : 0;
-    $('#pc-badge-text').textContent = c.badge;
+    $('#pc-badge-text').textContent = badgeText(c);
     $('#pc-intro').textContent = introFor(c);
     const t = $('#pc-text');
     t.classList.toggle('is-hadith', c.kind !== 'ayah');
@@ -2019,7 +2008,7 @@
     const boxW = canvas ? canvas.clientWidth : 0;
     const boxH = canvas ? canvas.clientHeight : 0;
     el.setAttribute('data-kind', c.kind);
-    $('#rm-badge-text').textContent = c.badge;
+    $('#rm-badge-text').textContent = badgeText(c);
     $('#rm-progress').textContent = N(cardIdx + 1) + ' / ' + N(cards.length);
     $('#rm-intro').textContent = introFor(c);
     $('#rm-text').innerHTML = scriptureHtml(c);
@@ -2221,7 +2210,7 @@
     for (let i = 0; i < roots.length; i++) {
       const root = roots[i];
       if (!root || root.hidden || root.offsetParent === null) continue;
-      const nodes = root.querySelectorAll('[data-focusable], .pc-studio button');
+      const nodes = root.querySelectorAll('[data-focusable], ' + NATIVE_FOCUS);
       for (let j = 0; j < nodes.length; j++) {
         const el = nodes[j];
         if (el.disabled || el.offsetParent === null) continue;
@@ -2288,7 +2277,7 @@
   function setFocus(el, opts) {
     if (!el) return;
     // Strict read-before-write to guarantee zero forced synchronous reflow per keypress.
-    const studio = el.matches('.pc-studio button');
+    const studio = el.matches(NATIVE_FOCUS);
     const scrollOp = !studio && (!opts || !opts.noScroll) ? computeScrollDelta(el, opts && opts.rect, opts && opts.scInfo) : null;
     if (Focus.cur && Focus.cur !== el) Focus.cur.classList.remove('is-focused');
     Focus.cur = el;
@@ -2299,7 +2288,7 @@
         el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
         invalidateFocusCache();
       }
-    } else if (document.activeElement && document.activeElement.matches('.pc-studio button')) {
+    } else if (document.activeElement && document.activeElement.matches(NATIVE_FOCUS)) {
       document.activeElement.blur();
     }
     syncHistory();
@@ -2419,7 +2408,7 @@
     else if (activeRoom === 'mushaf') el = bookEl();
     else if (activeRoom === 'youtube') el = extFocus('youtube') || firstUsable('#yt-grid .yt-card') || firstUsable('#yt-filters .chip.is-on');
     else if (activeRoom === 'audio') el = firstUsable('#audio-tabs .seg-btn.is-on');
-    else if (activeRoom === 'channels') el = firstUsable('#ch-fav [data-focusable]') || firstUsable('[data-focusable]', room);
+    else if (activeRoom === 'channels') el = firstUsable('#ch-fav [data-focusable]') || firstUsable('.pc-studio .pc-tab.is-on', room) || firstUsable('[data-focusable]', room);
     return el || firstUsable('[data-focusable]', room) || $('#dock .dock-tab.is-active');
   }
 
@@ -2438,7 +2427,7 @@
     const act = el.dataset.action || el.dataset.act;
     const fn = ACTIONS[act];
     if (fn) fn(el.dataset.arg, el);
-    else if (el.matches('.pc-studio button')) el.click();
+    else if (el.matches(NATIVE_FOCUS)) el.click();
   }
 
   /* ══════════════════════════════════════════════════════════ rooms */
@@ -2487,7 +2476,7 @@
         themes: THEMES.map((t) => ({ id: t.id, label: themeLabel(t), bg: t.bg, acc: t.acc })),
         langs: (I18N && I18N.LANGS) ? I18N.LANGS.map((l) => ({ code: l.code, name: l.name })) : [{ code: 'ar', name: 'العربية' }],
         reciters: DATA.reciters.map((r) => ({ id: r.id, name: r.name })),
-        radios: DATA.radios.map((r) => ({ id: r.id, name: r.name })),
+        radios: DATA.radios.map((r) => ({ id: r.id, name: radioText(r, 'name') })),
         cities: P && Array.isArray(P.CITIES) ? P.CITIES.map((c) => ({ id: c.id, ar: c.ar, en: c.en, countryAr: c.countryAr, countryEn: c.countryEn })) : []
       };
     }
@@ -2497,6 +2486,7 @@
   const ROOM_ALIAS = { scholars: 'youtube', sheikhs: 'youtube' };
   function showRoom(name, opts) {
     if (ROOM_ALIAS[name]) name = ROOM_ALIAS[name];
+    if (name === 'channels' && S.uiMode === 'simple') name = 'home';
     const next = $('#room-' + name);
     if (!next) return;
     opts = opts || {};
@@ -2724,7 +2714,6 @@
       return;
     }
     if (cmd === 'stop') {
-      if (eidPlaying) { stopSpecialAudio(); return; }
       if (mode === 'mushaf' && ME) { me('stop'); return; }
       if (mode) { ae('stop'); return; }
       if (activeRoom === 'mushaf' && ME) me('stop');
@@ -2824,6 +2813,7 @@
     if (show) {
       const playing = !!st.playing && !st.loading;
       gnp.classList.toggle('is-playing', playing);
+      $('#gnp-toggle').setAttribute('aria-label', T('playPause'));
       const t = $('#gnp-title'), sub = $('#gnp-sub'), icEl = $('#gnp-toggle-ic');
       if (t) t.textContent = st.title || 'القرآن الكريم';
       if (sub) sub.textContent = st.loading ? T('loadingTxt') : (st.error || st.subtitle || '');
@@ -2837,14 +2827,18 @@
       }
     }
   }
+  function startRadio(r) {
+    ae('playRadio', r);
+    toast(() => T('tstRadio', { name: radioText(r, 'name') }));
+  }
   function isRadioActive(r, st) {
-    return !!(st && st.active && st.mode === 'radio' && r && (st.radioId === r.id || st.id === r.id || st.title === r.name));
+    return !!(st && st.active && st.mode === 'radio' && r && (st.radioId ? st.radioId === r.id : st.id === r.id || st.title === r.name));
   }
   function isSelectedSurahActive(st) {
     if (!st || !st.active || st.mode !== 'surah') return false;
     if (+st.surahNum !== +AU.surah) return false;
     const rc = reciterById(AU.reciterId);
-    return !rc || !st.subtitle || st.subtitle === rc.name;
+    return !rc || !st.subtitle || st.subtitle === reciterName(rc);
   }
   function syncSurahPlayBtn(st) {
     const b = $('#pl-go');
@@ -2900,7 +2894,15 @@
       setIcon($('i', test), preview ? 'stop' : 'play');
       $('span', test).textContent = T(preview ? 'stop' : 'testAdhan');
     }
-    if (preview && st.error) { toast(T('playFailed')); ae('stop'); return; }
+    const eid = !!(st && st.active && st.mode === 'eid');
+    const pill = $('#eid-btn');
+    if (pill) pill.classList.toggle('is-playing', eid && st.playing && !st.loading);
+    const takbeerat = $('#settings-body [data-action="playEidTakbeerat"]');
+    if (takbeerat) {
+      setIcon($('i', takbeerat), eid ? 'stop' : 'sparkles');
+      $('span', takbeerat).textContent = T(eid ? 'stop' : 'eidTakbeerat');
+    }
+    if (st && st.error && (preview || eid || st.mode === 'adhan')) { toast(T('playFailed')); ae('stop'); return; }
     try { window.dispatchEvent(new CustomEvent('itv:audio-state', { detail: st || {} })); } catch (_) {}
   }
   function npToggle() { transport('toggle'); }
@@ -3182,9 +3184,9 @@
     if (elPages) elPages.textContent = T('mushafPages', { a: N(st.rightPage || 1), b: N(st.leftPage || 2) }, 'صفحة ' + N(st.rightPage || 1) + ' - ' + N(st.leftPage || 2));
     const rc = reciterById(st.reciterId);
     const elRecTop = $('#m-reciter-val');
-    if (elRecTop) elRecTop.textContent = rc ? rc.name : '—';
+    if (elRecTop) elRecTop.textContent = rc ? reciterName(rc) : '—';
     const elRecBar = $('#mb-reciter');
-    if (elRecBar) elRecBar.textContent = rc ? rc.name : '—';
+    if (elRecBar) elRecBar.textContent = rc ? reciterName(rc) : '—';
     const elRepVal = $('#m-repeat-val');
     if (elRepVal) elRepVal.textContent = T('repeat.' + (REPEAT_LABELS[st.repeatMode] ? st.repeatMode : 'off'), null, REPEAT_LABELS[st.repeatMode] || 'إيقاف');
     const elRepBtn = $('#m-repeat-btn');
@@ -3674,7 +3676,7 @@
       '<span class="rc-live">مباشر</span><span class="rc-medal' + (r.art ? ' has-art' : '') + '">' +
       (r.art ? '<img class="rc-art" alt="" loading="lazy" decoding="async" width="82" height="82" src="' + esc(r.art) + '">' : ic('radio')) +
       '<span class="eq"><i></i><i></i><i></i><i></i></span></span>' +
-      '<span class="rc-text"><b>' + esc(dataText('radio', r, 'name', RAW.QURAN_RADIOS)) + '</b><small>' + esc(dataText('radio', r, 'subtitle', RAW.QURAN_RADIOS) || r.category || '') + '</small></span></button>').join('')
+      '<span class="rc-text"><b>' + esc(radioText(r, 'name')) + '</b><small>' + esc(radioText(r, 'subtitle') || r.category || '') + '</small></span></button>').join('')
       : '<p class="room-note">' + esc(T('studioNoRadios', null, 'كل الإذاعات مخفية. أظهر إذاعة من استوديو المحتوى.')) + '</p>';
     invalidateFocusCache();
   }
@@ -3693,7 +3695,7 @@
   let plQuickBuilt = false;
   function renderPlayer() {
     const rc = reciterById(AU.reciterId);
-    $('#pl-reciter').textContent = rc ? rc.name : T('chooseReciter', null, 'اختر القارئ');
+    $('#pl-reciter').textContent = rc ? reciterName(rc) : T('chooseReciter', null, 'اختر القارئ');
     $('#pl-surah').textContent = surahName(AU.surah) ? T('lq.surah', { name: surahName(AU.surah) }, 'سورة ' + surahName(AU.surah)) : '—';
     const pq = $('#pl-quick');
     if (!plQuickBuilt) {
@@ -3703,6 +3705,7 @@
     } else {
       const btns = pq.children;
       for (let i = 0; i < btns.length; i++) {
+        btns[i].textContent = surahName(+btns[i].dataset.arg);
         btns[i].classList.toggle('is-on', +btns[i].dataset.arg === AU.surah);
       }
     }
@@ -3716,8 +3719,9 @@
     }
     const rc = reciterById(AU.reciterId);
     if (!rc) { toast(T('tstPickReciter')); return; }
-    ae('playSurah', rc, AU.surah);
-    toast(T('lq.surah', { name: surahName(AU.surah) }) + ' · ' + rc.name);
+    const num = AU.surah;
+    ae('playSurah', rc, num);
+    toast(() => T('lq.surah', { name: surahName(num) }) + ' · ' + reciterName(rc));
   }
 
   function adhkarGroups() {
@@ -4086,10 +4090,10 @@
       '<span class="ch-logo' + (ch.art ? ' has-art' : '') + '">' +
       (ch.art ? '<img class="ch-art" alt="" loading="lazy" decoding="async" width="96" height="96" src="' + esc(ch.art) + '">' : esc(ch.logoText || String(ch.name || '').replace(/^قناة\s+/, '').split(/\s+/).slice(0, 2).join(' '))) +
       '</span>' +
-      '<span class="ch-text"><b>' + esc(dataText('chan', ch, 'name', RAW.ISLAMIC_CHANNELS)) + '</b><small>' + esc(dataText('chan', ch, 'subtitle', RAW.ISLAMIC_CHANNELS)) + '</small>' + satStatus(ch) + '</span></button>').join('')
-      : '<p class="room-note">قائمة القنوات الإسلامية غير متاحة بعد.</p>';
+      '<span class="ch-text"><b>' + esc(channelText(ch, 'name')) + '</b><small>' + esc(channelText(ch, 'subtitle')) + '</small>' + satStatus(ch) + '</span></button>').join('')
+      : '<p class="room-note">' + esc(T('studioNoChannels', null, 'كل القنوات مخفية. أظهر قناة من استوديو المحتوى.')) + '</p>';
     invalidateFocusCache();
-    if (focusArg != null && activeRoom === 'channels') setFocus($('#ch-fav [data-arg="' + focusArg + '"]'), { noScroll: true });
+    if (focusArg != null && activeRoom === 'channels') setFocus($('#ch-fav [data-arg="' + focusArg + '"]') || defaultFocus(), { noScroll: true });
   }
   function openFav(i) {
     const ch = DATA.channels[+i];
@@ -4097,13 +4101,13 @@
     const isTv = hasBridge('isTvEnvironment') && window.TvBridge.isTvEnvironment();
     const s = CH.sat[ch.id];
     if (isTv && s) {
-      toast(T('tstOpenSat', { name: ch.name, n: N(s.number) }));
+      toast(() => T('tstOpenSat', { name: channelText(ch, 'name'), n: N(s.number) }));
       bridge('openChannel', s.id).then((ok) => { if (!ok) toast(T('tstChannelFail')); });
     } else if (!isTv && (ch.webUrl || ch.fallbackStreamUrl)) {
-      toast(T('tstOpeningLive', { name: ch.name }));
+      toast(() => T('tstOpeningLive', { name: channelText(ch, 'name') }));
       try { window.open(ch.webUrl || ch.fallbackStreamUrl, '_blank', 'noopener'); } catch (_) {}
     } else if (ch.youtubeLiveId) {
-      toast(T('tstOpeningLiveYt', { name: ch.name }));
+      toast(() => T('tstOpeningLiveYt', { name: channelText(ch, 'name') }));
       bridge('openYouTube', ch.youtubeLiveId);
     } else if (ch.webUrl) {
       try { window.open(ch.webUrl, '_blank', 'noopener'); } catch (_) {}
@@ -4318,8 +4322,7 @@
           transport('stop');
           toast(T('tstRadioStopped', null, 'تم إيقاف الإذاعة'));
         } else {
-          ae('playRadio', r);
-          toast(T('tstRadio', { name: r.name }));
+          startRadio(r);
         }
       }
       return;
@@ -4618,7 +4621,7 @@
   }
   function reciterItems(selected, mushafOnly) {
     const list = mushafOnly ? DATA.reciters.filter((r) => !!r.everyayahFolder) : DATA.reciters;
-    return list.map((r) => ({ label: r.name, sub: r.style || '', selected: r.id === selected, value: r.id }));
+    return list.map((r) => ({ label: reciterName(r), sub: reciterStyle(r), selected: r.id === selected, value: r.id }));
   }
   function pickReciter() {
     const st = M.st || mushafState();
@@ -4733,9 +4736,9 @@
     if (S.lang === 'ar') return latin + '<span class="qb-sep"> · </span><bdi class="qb-ar">' + esc(word + ' ' + N(q.rounded) + '° ' + dirName) + '</bdi>';
     return '<bdi class="qb-word">' + esc(word) + '</bdi> <bdi class="qb-latin">' + esc(N(q.rounded) + '° ' + dirName) + '</bdi>';
   }
-  function qiblaBadgeHtml() {
-    const q = qiblaData();
+  function qiblaBadgeHtml(q = qiblaData()) {
     if (!q) return '';
+    if (q.nearMakkah) return '<span class="qibla-badge"><span class="qb-text">' + esc(T('qibla.inMakkah')) + '</span></span>';
     return '<span class="qibla-badge">' + qiblaCompassSvg(q.deg) + '<span class="qb-text">' + qiblaTextHtml(q) + '</span></span>';
   }
   const MJ_CACHE = {
@@ -5035,12 +5038,14 @@
       '<button class="step-btn" data-focusable data-zone="set" data-action="setIqama" data-arg="' + k + ':-5">−</button></div></div>'
     ).join('') + '</div>';
     const muezzins = [['makkah', T('muezMakkah')], ['madinah', T('muezMadinah')], ['egypt', T('muezEgypt')], ['aqsa', T('muezAqsa')]];
-    const testingAdhan = previewingAdhan(audioState());
+    const currentAudio = audioState();
+    const testingAdhan = previewingAdhan(currentAudio);
+    const eid = currentAudio && currentAudio.active && currentAudio.mode === 'eid';
     const adhanControls =
       setBtn('toggleAdhan', '', S.adhan.enabled ? T('onCheck') : T('offState'), 'headphones', S.adhan.enabled) +
       muezzins.map(([id, nm]) => setBtn('setAdhanMuezzin', id, nm, null, S.adhan.muezzin === id)).join('') +
       setBtn('testAdhan', '', T(testingAdhan ? 'stop' : 'testAdhan'), testingAdhan ? 'stop' : 'play') +
-      setBtn('playEidTakbeerat', '', T('eidTakbeerat'), 'sparkles');
+      setBtn('playEidTakbeerat', '', T(eid ? 'stop' : 'eidTakbeerat'), eid ? 'stop' : 'sparkles');
     const offPct = clamp((OFFLINE.cachedPages || 0) / (OFFLINE.totalPages || 604), 0, 1);
     const offlineHtml =
       '<div class="offline-box' + (OFFLINE.running ? ' is-busy' : (OFFLINE.cachedPages >= OFFLINE.totalPages ? ' is-done' : '')) + '" id="offline-box" style="--p:' + offPct.toFixed(4) + '">' +
@@ -5062,9 +5067,10 @@
       setBtn('openKhatmah', '', T('khatmahTitle') || 'متابع الختمة العائلي', 'book');
     const toolsRow = setRow(esc(T('toolsLabel')), esc(T('toolsHint')), toolsBtns, true, 'set-tools');
     // v5.3: Qibla bearing, Ramadan Mode (preview + Suhoor alarm) and the Sunnah-fast switches
-    const qHtml = qiblaBadgeHtml();
+    const q = qiblaData();
+    const qHtml = qiblaBadgeHtml(q);
     const qiblaRow = qHtml
-      ? setRow(esc(T('qiblaLabel')), esc(cityLabel(c)) + ' · ' + esc(T('qiblaHint')),
+      ? setRow(esc(T('qiblaLabel')), esc(cityLabel(c)) + (q.nearMakkah ? '' : ' · ' + esc(T('qiblaHint'))),
         '<div class="qibla-setting">' + qHtml + '</div>' + (ACTIONS.openQibla ? setBtn('openQibla', '', TT('qibla.open', S.lang === 'ar' ? 'عرض بوصلة القبلة' : 'Open the Qibla compass'), 'pin') : ''), true, 'set-qibla')
       : '';
     const rmc = S.ramadan || DEFAULTS.ramadan;
@@ -5137,7 +5143,7 @@
         )) +
         setRow(T('clockFormat') || 'صيغة الوقت', '', setBtn('setClock', '12', T('clock12'), null, !S.clock24) + setBtn('setClock', '24', T('clock24'), null, S.clock24)) +
         setRow(T('digitsLabel') || 'الأرقام', '', setBtn('setDigits', 'ar', T('digitsArabic'), null, S.digits !== 'latn') + setBtn('setDigits', 'latn', T('digitsLatin'), null, S.digits === 'latn')) +
-        setRow(T('mushafReciterLabel') || 'قارئ المصحف الافتراضي', '', setBtn('setMushafReciter', '', mr ? mr.name : T('byMushaf'), 'mic')) +
+        setRow(T('mushafReciterLabel') || 'قارئ المصحف الافتراضي', '', setBtn('setMushafReciter', '', mr ? reciterName(mr) : T('byMushaf'), 'mic')) +
         setRow(esc(surfaceName) + ' · v' + APP_VERSION, '', setBtn('openWizard', '', T('openWizardBtn') || 'معالج الإعداد السريع', 'sparkles') + (IS_TV && !isStandalone ? setBtn('lgHome', '', T('lgHome') || 'واجهة LG الرئيسية', 'tv') : '') + setBtn('refreshAll', '', T('refreshData') || 'تحديث البيانات', 'refresh')) +
         '</div>';
     }
@@ -5279,7 +5285,7 @@
     openPicker({
       title: T('methodPickTitle'), sub: '', cols: 3,
       items: [{ label: T('methodAutoCity'), sub: methodName(city.method), value: '', selected: !S.method }]
-        .concat(P.METHODS.map((m) => ({ label: methodName(m), sub: m.replace(/_/g, ' ').toLowerCase(), value: m, selected: S.method === m }))),
+        .concat(P.METHODS.map((m) => ({ label: methodName(m), value: m, selected: S.method === m }))),
       onPick: (it) => { S.method = it.value; applySettings({ prayerOnly: true }); }
     });
   }
@@ -5380,19 +5386,19 @@
     toggleAdhan: () => {
       S.adhan.enabled = !S.adhan.enabled;
       saveSettings();
-      if (S.adhan.enabled) bridge('prefetchAdhan', [S.adhan.muezzin, 'fajr', 'eid']);
+      if (S.adhan.enabled && reachableCompanionBase()) bridge('prefetchAdhan', [S.adhan.muezzin, 'fajr', 'eid']);
       if (topModal() === $('#settings-modal')) renderSettings();
-      toast(S.adhan.enabled ? T('tstAdhanOn') : T('tstAdhanOff'));
+      toast(S.adhan.enabled ? T('adhanLabel') + ' · ' + T('onCheck') : T('tstAdhanOff'));
     },
     setAdhanMuezzin: (id) => {
       S.adhan.muezzin = id;
       saveSettings();
-      bridge('prefetchAdhan', [id, 'fajr']);
+      if (reachableCompanionBase()) bridge('prefetchAdhan', [id, 'fajr']);
       if (topModal() === $('#settings-modal')) renderSettings();
-      toast(T('tstMuezzin'));
+      toast(T('adhanMuezzin') + ' · ' + T('muez' + id.charAt(0).toUpperCase() + id.slice(1)));
     },
     testAdhan: () => playAdhanAudio(S.adhan.muezzin || 'makkah', T('tstAdhanTest'), true),
-    playEidTakbeerat: () => playAdhanAudio('eid', T('tstTakbeerat')),
+    playEidTakbeerat: () => playAdhanAudio('eid', T('eidTakbeerat')),
     toggleSafeMode: () => {
       if (!settingsAuthoritative) { whenSettingsReady(() => ACTIONS.toggleSafeMode()); return; }
       if (S.safeMode) {
@@ -5499,8 +5505,7 @@
         toast(T('tstRadioStopped', null, 'تم إيقاف الإذاعة'));
         return;
       }
-      ae('playRadio', r);
-      toast(T('tstRadio', { name: r.name }));
+      startRadio(r);
     },
     audioPickReciter: () => openPicker({
       title: T('chooseReciter'), sub: T('pickReciterSub'), cols: 3, items: reciterItems(AU.reciterId),
@@ -5851,9 +5856,12 @@
       const el = e.target.closest && e.target.closest('[data-focusable]');
       if (el && el !== Focus.cur && inLayer(el) && isUsable(el)) setFocus(el, { noScroll: true });
     });
+    window.addEventListener('itv:scholars-prefs', () => {
+      if (activeRoom === 'youtube' && !topModal() && !isUsable(Focus.cur)) setFocus(defaultFocus());
+    });
     // Studio owns its native clicks. Mirror Tab focus and recover after a tab or pin rebuilds the list.
     stage.addEventListener('focusin', (e) => {
-      if (e.target !== Focus.cur && e.target.matches('.pc-studio button') && inLayer(e.target)) setFocus(e.target, { noScroll: true });
+      if (e.target !== Focus.cur && e.target.matches(NATIVE_FOCUS) && inLayer(e.target)) setFocus(e.target, { noScroll: true });
     });
     stage.addEventListener('click', (e) => {
       const btn = e.target.closest('.pc-studio button');
@@ -6051,7 +6059,7 @@
               playSurah();
             } else if (act === 'play-radio') {
               const r = DATA.radios.find((x) => x.id === pl.id);
-              if (r) { ae('playRadio', r); toast(T('tstRadio', { name: r.name })); }
+              if (r) startRadio(r);
             } else if (act === 'sleep-after-track') {
               if (AE && typeof AE.setSleepAfterTrack === 'function') AE.setSleepAfterTrack(true);
               updateSleepUi();
@@ -6108,6 +6116,13 @@
       } catch (e) { console.warn(e); }
     }
     document.addEventListener('visibilitychange', () => setCovered(document.hidden));
+    if (AE && AE.setLabelFormatters) AE.setLabelFormatters({
+      radio: (r, program) => ({
+        title: radioText(r, 'name'),
+        subtitle: program && (S.lang === 'ar' || BASE_DATA.radios.indexOf(r) < 0) ? program.title : radioText(r, 'subtitle')
+      }),
+      surah: (num, rc) => ({ title: T('lq.surah', { name: surahName(num) }), subtitle: reciterName(rc) })
+    });
     if (AE && typeof AE.subscribe === 'function') { try { AE.subscribe(renderNowPlaying); } catch (e) { console.warn(e); } }
     if (ME && typeof ME.subscribe === 'function') {
       try {
@@ -6505,8 +6520,8 @@
     getState: () => ({ theme: S.theme, lang: S.lang, cityId: S.cityId }),
     getBaseData: () => ({
       sheikhs: BASE_DATA.sheikhs.map((s) => ({ id: s.id, name: s.name, specialty: s.specialty || '', img: s.avatar || '', accent: s.accentColor || '' })),
-      radios: BASE_DATA.radios.map((r) => ({ id: r.id, name: r.name, subtitle: r.subtitle || '', img: r.art || '' })),
-      channels: BASE_DATA.channels.map((c) => ({ id: c.id, name: c.name, subtitle: c.subtitle || '', img: c.art || '' }))
+      radios: BASE_DATA.radios.map((r) => ({ id: r.id, name: radioText(r, 'name'), subtitle: radioText(r, 'subtitle'), img: r.art || '' })),
+      channels: BASE_DATA.channels.map((c) => ({ id: c.id, name: channelText(c, 'name'), subtitle: channelText(c, 'subtitle'), img: c.art || '' }))
     }),
     applyLocalCustom: (customObj) => {
       lastCustomSig = null;
@@ -6602,8 +6617,7 @@
           toast(T('tstRadioStopped', null, 'تم إيقاف الإذاعة'));
           return;
         }
-        ae('playRadio', known);
-        toast(T('tstRadio', { name: known.name }));
+        startRadio(known);
       },
       stopAudio: () => {
         transport('stop');

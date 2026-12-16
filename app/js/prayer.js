@@ -742,16 +742,22 @@
   var COMPASS_AR = ['شمال', 'شمال شرق', 'شرق', 'جنوب شرق', 'جنوب', 'جنوب غرب', 'غرب', 'شمال غرب'];
   /**
    * The Qibla bearing for display: degrees clockwise from true north (0–359, rounded) and its 8-point compass
-   * name in English and Arabic; null when the place has no usable coordinates.
+   * name in English and Arabic. Within 50 km return only distance and nearMakkah. Invalid coordinates return null.
    */
   function qiblaInfo(lat, lng) {
     var la = Number(lat), lo = Number(lng);
     if (!isFinite(la) || !isFinite(lo)) return null;
+    // City-level coordinates are too coarse for a reliable bearing near the Kaaba.
+    var rad = Math.PI / 180, kaabaLat = 21.422487, kaabaLng = 39.826206;
+    var dy = Math.sin((kaabaLat - la) * rad / 2), dx = Math.sin((kaabaLng - lo) * rad / 2);
+    var a = dy * dy + Math.cos(la * rad) * Math.cos(kaabaLat * rad) * dx * dx;
+    var km = 12742 * Math.asin(Math.min(1, Math.sqrt(a)));
+    if (km < 50) return { nearMakkah: true, distanceKm: km };
     var deg = Number(qibla(la, lo));
     if (!isFinite(deg)) return null;
     deg = ((deg % 360) + 360) % 360;
     var idx = Math.round(deg / 45) % 8;
-    return { deg: deg, rounded: Math.round(deg) % 360, idx: idx, en: COMPASS_EN[idx], ar: COMPASS_AR[idx] };
+    return { distanceKm: km, deg: deg, rounded: Math.round(deg) % 360, idx: idx, en: COMPASS_EN[idx], ar: COMPASS_AR[idx] };
   }
 
   /** Whether the moment falls on a Friday in the clock's zone. */

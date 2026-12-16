@@ -1,5 +1,5 @@
 v6.1.0:
-- The Mushaf room, Night Dim, scholar libraries and playback messages now speak all 15 languages; radio, channel and surah names are translated.
+- The Mushaf room, Night Dim, scholar libraries and playback messages now speak all 15 languages; radio, channel, surah, book and reciter names are translated.
 - Corrected evening dhikr and surah spellings; late scholars are shown with their honorific.
 - Off-topic clips removed from the scholar libraries, and series sorted under the right topic.
 - The audio player is reachable with the remote, and Back returns to the room you were in.

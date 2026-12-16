@@ -4,9 +4,9 @@
 
 **把 LG webOS 智能电视的主屏幕变成全家阅读《古兰经》、查看礼拜时间和聆听宣礼的地方。用安卓手机就能选择诵读章节，关掉屏幕也能继续听。**
 
-[![Islamic TV OS v5.4.0](https://img.shields.io/badge/Islamic%20TV%20OS-v5.4.0-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
-[![安卓遥控器 v1.4.7](https://img.shields.io/badge/%E5%AE%89%E5%8D%93%E9%81%A5%E6%8E%A7%E5%99%A8-v1.4.7-297342?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk)
-[![Android TV APK v5.4.0](https://img.shields.io/badge/Android%20TV%20APK-v5.4.0-08665B?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk)
+[![Islamic TV OS v6.1.0](https://img.shields.io/badge/Islamic%20TV%20OS-v6.1.0-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
+[![安卓遥控器 v6.1.0](https://img.shields.io/badge/%E5%AE%89%E5%8D%93%E9%81%A5%E6%8E%A7%E5%99%A8-v6.1.0-297342?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk)
+[![Android TV APK v6.1.0](https://img.shields.io/badge/Android%20TV%20APK-v6.1.0-08665B?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk)
 [![界面语言 15](https://img.shields.io/badge/%E7%95%8C%E9%9D%A2%E8%AF%AD%E8%A8%80-15-264653?style=for-the-badge)](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=zh)
 [![许可证 MIT](https://img.shields.io/badge/%E8%AE%B8%E5%8F%AF%E8%AF%81-MIT-8C641F?style=for-the-badge)](../../LICENSE)
 
@@ -19,7 +19,7 @@
 
 macOS (Apple Silicon) · `brew install --cask islamicdevcoder/tap/islamic-tv-os`
 
-[下载电视端安装包和 Android Remote v1.4.7](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest) · [AI 安装助手提示词](../../AI_SETUP_PROMPT.md) · [系统架构](../../ARCHITECTURE.md) · [许可与来源](../../LICENSES.md) · [MIT 许可证](../../LICENSE)
+[下载电视端安装包和 Android Remote v6.1.0](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest) · [AI 安装助手提示词](../../AI_SETUP_PROMPT.md) · [系统架构](../../ARCHITECTURE.md) · [许可与来源](../../LICENSES.md) · [MIT 许可证](../../LICENSE)
 
 ## 视频导览（2 分 52 秒，无背景音乐）
 
@@ -39,7 +39,7 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 
 | 方式 | 所需条件 | 主要用途 |
 | --- | --- | --- |
-| **Android TV / Google TV / Fire TV** | [APK v5.4.0](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk) · 无需 root 权限 | D-Pad · Leanback · OTA (SHA-256) |
+| **Android TV / Google TV / Fire TV** | [APK v6.1.0](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk) · 无需 root 权限 | D-Pad · Leanback · OTA (SHA-256) |
 | **在线演示 / 离线桌面 PWA** | 配有现代浏览器的智能电视或电脑，品牌不限 | 可离线阅读麦地那版《古兰经》，隐藏经文辅助背诵，查阅经注、译文和礼拜时间。另有阅读卡片、清真寺看板、记主词和古兰经电台。 |
 | **原生桌面应用** | Windows / macOS / Linux ([Tauri v2](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)) | 轻量应用常驻系统托盘，可在后台播放宣礼，并通过系统通知提醒礼拜。支持开机自启，按 `F11` 即可进入全屏氛围模式。最小化后几乎不占用 GPU。 |
 | **新标签页扩展** | Chrome / Edge / Firefox (`islamic-tv-extension-*.zip`, Manifest V3, 零权限) | 每次打开新标签页，都能在简洁的页面上查看礼拜时间和阅读内容，网页搜索保留在浏览器原生地址栏中（无需任何权限）。 |
@@ -47,6 +47,15 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 | **LG webOS (无需 Root `.ipk`)** | Developer Mode 或 [webOS Homebrew Channel](https://github.com/webosbrew/webos-homebrew-channel) | 在独立应用中离线阅读、查看礼拜时间，保留 LG 原有主屏幕。 |
 | LG webOS 完整版 | 兼容的 LG 电视，已获取 Root 权限并配置 Homebrew Channel、SSH 和 Glasshouse | 替换主屏幕、调节背光，观看 HDMI 信号源时也能听到宣礼。 |
 | 安卓手机遥控 | 安卓 8.0 或更高版本，手机与运行 Companion 服务的电视连接同一家庭网络 | 调节音量、切换 HDMI 输入源，在多台电视之间同步设置和阅读进度。 |
+
+## v6.1.0 新功能 · 离线可用的内容
+
+- **一个安卓应用。** `Islamic-TV-Remote.apk` 现在是手机上的完整应用，并内置电视遥控器。
+- **处处使用你的语言。** 古兰经页面控件、学者讲座库导航、书名和诵读者姓名以及播放提示均支持 15 种语言。《古兰经》、圣训和阅读正文仍保留阿拉伯语原文。
+- **所有版本均可离线使用：** 礼拜时间和 10 部典籍（浏览器版在首次访问后），以及你自己添加的古兰经音频文件。
+- **安卓手机应用另可离线使用：** 完整的古兰经文本和内置的五段宣礼录音（麦加、麦地那、埃及、阿克萨和晨礼）。经注和在线诵读需要联网。
+- **已 root 并运行配套服务的 LG 电视另可离线使用：** 下载后的 604 页古兰经和经注、首次下载后的每段宣礼录音、USB 音频以及卫星频道。
+- **始终需要联网：** 电台、直播以及在 YouTube 中打开的学者视频；系列列表可离线浏览。在浏览器、桌面应用和 Android TV 上，宣礼录音、古兰经页面、经注和诵读也需在线加载。
 
 ## v5.4.0 功能一览
 
