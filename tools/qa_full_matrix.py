@@ -281,7 +281,7 @@ def _launch(path, out, offline, client_class, flags):
 SETUP = r"""async ({target,steps})=>{
  const sleep=ms=>new Promise(ok=>setTimeout(ok,ms));
  async function get(sel){
-   for(let i=0;i<82;i++){
+   for(let i=0;i<160;i++){
      const e=document.querySelector(sel);
      if(e && e.getClientRects().length) return e;
      await sleep(50);
@@ -319,8 +319,11 @@ SETUP = r"""async ({target,steps})=>{
  const imgs=[...document.images].filter(visible);
  await Promise.race([Promise.allSettled(imgs.map(e=>e.decode())),sleep(2100)]);
  await new Promise(ok=>requestAnimationFrame(()=>requestAnimationFrame(ok)));
+ // Modals fade in: on slow CI runners the target exists before it is visible. Wait up to 4 s.
+ const shown=e=>e&&e.checkVisibility({opacityProperty:true,visibilityProperty:true});
+ for(let i=0;i<80 && !missing && !shown(document.querySelector(target));i++) await sleep(50);
  const el=document.querySelector(target);
- if(!missing && (!el || !el.checkVisibility({opacityProperty:true,visibilityProperty:true})))missing='Hidden '+target;
+ if(!missing && !shown(el))missing='Hidden '+target;
  return {active:document.querySelector('.room.is-active')?.id,
    theme:document.documentElement.dataset.theme,lang:document.documentElement.lang,
    viewport:[innerWidth,innerHeight],mobile:document.documentElement.classList.contains('is-mobile-portrait'),
@@ -665,6 +668,12 @@ def main():
                 if stop.is_set():
                     return
                 row = refine(capture(c, out, origin, job, colors))
+                if 'error' in row:
+                    # One retry for a capture error only (slow runner, late transition). Real faults fail twice;
+                    # layout issues found in a successful capture are never retried.
+                    retry = refine(capture(c, out, origin, job, colors))
+                    retry['retried'] = True
+                    row = retry
                 with lock:
                     results[job] = row
                     if 'error' in row:
