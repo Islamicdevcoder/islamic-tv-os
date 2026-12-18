@@ -76,7 +76,7 @@ The easiest way is the **[device picker](https://islamicdevcoder.github.io/islam
 
 | Device | Download | Notes |
 |---|---|---|
-| **Android TV · Google TV · Fire TV** (v6.1.0) | [`Islamic-TV-AndroidTV.apk`](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk) | For the TV itself. No root. D-pad and Leanback launcher. The app updates itself with SHA-256 verification. |
+| **Android TV · Google TV · Fire TV** (v6.2.0) | [`Islamic-TV-AndroidTV.apk`](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk) · [Obtainium](https://raw.githubusercontent.com/Islamicdevcoder/islamic-tv-os/main/docs/obtainium-tv.json) | For the TV itself. No root. D-pad and Leanback launcher. The app updates itself with SHA-256 verification, or import the Obtainium JSON for automatic GitHub release updates. |
 | **LG webOS Smart TV — No Root** | [`.ipk` from the latest release](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest) | Install with LG Developer Mode ([webOS Dev Manager](https://github.com/webosbrew/dev-manager-desktop)) or the [webOS Homebrew Channel](https://github.com/webosbrew/webos-homebrew-channel). LG Home stays in place. |
 | **Any Smart TV browser** | [Open the live app](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=en) | Nothing to install. |
 | **LG webOS — Rooted** | [`islamic-tv.zip`](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/islamic-tv.zip) | Full home launcher and companion. See [advanced setup](#advanced-rooted-lg-webos) below. |
@@ -85,7 +85,7 @@ The easiest way is the **[device picker](https://islamicdevcoder.github.io/islam
 
 | Device | Download | Notes |
 |---|---|---|
-| **Windows 10 & 11 (64-bit)** | [`.exe` or `.msi`](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest) | System tray with the next prayer, background Adhan, launch at startup and `F11` ambient mode. |
+| **Windows 10 & 11 (64-bit)** | [`.exe` or `.msi`](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest) · [WinGet](docs/stores/winget/README.md) | System tray with the next prayer, background Adhan, launch at startup and `F11` ambient mode. WinGet v6.2.0 manifests (`Islamicdevcoder.IslamicTVOS`) are ready in `dist/store-kit/winget/manifests/i/Islamicdevcoder/IslamicTVOS/6.2.0` (`winget install Islamicdevcoder.IslamicTVOS` once merged in `winget-pkgs`). |
 | **macOS (Apple Silicon)** | [`.dmg`](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest) or Homebrew | `brew install --cask islamicdevcoder/tap/islamic-tv-os` |
 | **Linux (64-bit)** | [`.AppImage` or `.deb`](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest) | Portable AppImage, or a deb package for Debian and Ubuntu. |
 | **Live Wallpaper** | [`islamic-tv-wallpaper.zip`](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/islamic-tv-wallpaper.zip) | For [Lively Wallpaper](https://www.rocksdanister.com/lively/) or Wallpaper Engine. Live theme, language and city controls. |
@@ -103,7 +103,7 @@ The easiest way is the **[device picker](https://islamicdevcoder.github.io/islam
 
 | Device | Download | Notes |
 |---|---|---|
-| **Android app — full app + built-in TV Remote** (v6.1.0) | [`Islamic-TV-Remote.apk`](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk) | Android 8.0+. Prayer times, five built-in Adhan recordings, the Mushaf text and readings from 10 books work offline. Tafsir, recitations, radio and scholar videos need internet. The LG TV Remote is optional: switch it on in one tap for home-network discovery, Wake-on-LAN and QR pairing. Installs over the earlier Android Remote app. |
+| **Android app — full app + built-in TV Remote** (v6.2.0) | [`Islamic-TV-Remote.apk`](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk) · [Obtainium](https://raw.githubusercontent.com/Islamicdevcoder/islamic-tv-os/main/docs/obtainium.json) | Android 8.0+. Prayer times, five built-in Adhan recordings, the Mushaf text and readings from 10 books work offline. Tafsir, recitations, radio and scholar videos need internet. Import [`docs/obtainium.json`](docs/obtainium.json) in [Obtainium](docs/stores/obtainium/README.md) for automatic updates. The LG TV Remote is optional: switch it on in one tap for home-network discovery, Wake-on-LAN and QR pairing. Installs over the earlier Android Remote app. |
 | **iPhone & iPad** | [Open the app](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=en) | Web app. In Safari, tap **Share**, then **Add to Home Screen**. After the first visit, all 10 books and the prayer engine work offline. The Adhan recording, Mushaf, tafsir and audio need internet. |
 
 <details>

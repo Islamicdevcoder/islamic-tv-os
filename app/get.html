@@ -549,6 +549,8 @@
             <div class="links">
               <a class="btn btn-primary" id="androidtv" href="https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk">
                 <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg><span data-ar="تنزيل تطبيق التلفاز">Download TV app</span><bdi class="ext">.apk</bdi></a>
+              <a class="btn btn-secondary" href="https://raw.githubusercontent.com/Islamicdevcoder/islamic-tv-os/main/docs/obtainium-tv.json">
+                <svg class="icon" aria-hidden="true"><use href="#i-external"/></svg><span data-ar="تحديث تلقائي عبر Obtainium">Obtainium config</span></a>
             </div>
           </article>
           <article class="card" id="card-webos">
@@ -605,6 +607,7 @@
               <a class="btn btn-secondary" id="windows-msi" href="https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest" data-release-asset="Islamic.TV.OS_{version}_x64_en-US.msi">
                 <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg><bdi class="ext">.msi</bdi></a>
             </div>
+            <p class="note" data-ar="حزمة WinGet ‏(Islamicdevcoder.IslamicTVOS الإصدار 6.2.0) جاهزة في dist/store-kit/winget/ — وبعد اعتمادها في winget-pkgs يمكنك التثبيت بالأمر: winget install Islamicdevcoder.IslamicTVOS.">WinGet v6.2.0 manifests (<strong>Islamicdevcoder.IslamicTVOS</strong>) are ready in <strong>dist/store-kit/winget/</strong> — once merged in winget-pkgs, install with <strong>winget install Islamicdevcoder.IslamicTVOS</strong>.</p>
           </article>
           <article class="card" id="card-mac">
             <span class="badge" hidden><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span class="badge-text">Recommended for you</span></span>
@@ -730,6 +733,8 @@
             <div class="links">
               <a class="btn btn-primary" id="android-app" href="https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk">
                 <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg><span data-ar="تنزيل تطبيق أندرويد">Download Android app</span><bdi class="ext">.apk</bdi></a>
+              <a class="btn btn-secondary" href="https://raw.githubusercontent.com/Islamicdevcoder/islamic-tv-os/main/docs/obtainium.json">
+                <svg class="icon" aria-hidden="true"><use href="#i-external"/></svg><span data-ar="تحديث تلقائي عبر Obtainium">Auto-update via Obtainium</span></a>
             </div>
             <p class="note" data-ar="لديك تطبيق «ريموت أندرويد» القديم؟ هذا التحديث يُثبَّت فوقه مباشرة — لا حاجة لحذفه.">Already have the old Android Remote app? This update installs right over it — no need to uninstall.</p>
           </article>
@@ -772,10 +777,22 @@
         <summary>
           <svg class="icon" aria-hidden="true"><use href="#i-terminal"/></svg>
           <span><span id="advanced-title" data-ar="للمستخدمين المتقدمين">For advanced users</span>
-            <span class="sub" data-ar="Homebrew، والتحقق من SHA-256، والدليل بالذكاء الاصطناعي، و Home Assistant، والملفات الخام">Homebrew, SHA-256 checks, AI setup guide, Home Assistant and raw files</span></span>
+            <span class="sub" data-ar="Obtainium و WinGet و Homebrew، والتحقق من SHA-256، والدليل بالذكاء الاصطناعي، و Home Assistant، والملفات الخام">Obtainium, WinGet, Homebrew, SHA-256 checks, AI setup guide, Home Assistant and raw files</span></span>
           <svg class="icon chev" aria-hidden="true"><use href="#i-down"/></svg>
         </summary>
         <div class="drawer-body">
+          <div class="tool">
+            <h3 data-ar="أندرويد عبر Obtainium">Android via Obtainium</h3>
+            <p data-ar="استورد ملف JSON هذا في Obtainium لتحديث تطبيق الهاتف تلقائيًا من إصدارات GitHub.">Import this JSON in Obtainium for automatic phone app updates from GitHub Releases.</p>
+            <div class="codebox"><code id="cmd-obtainium">https://raw.githubusercontent.com/Islamicdevcoder/islamic-tv-os/main/docs/obtainium.json</code>
+              <button class="copy" type="button" data-copy-from="cmd-obtainium" aria-label="Copy Obtainium config URL" data-ar-label="نسخ رابط ملف Obtainium"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg></button></div>
+          </div>
+          <div class="tool">
+            <h3 data-ar="ويندوز عبر WinGet">Windows via WinGet</h3>
+            <p data-ar="ملفات حزمة WinGet للإصدار 6.2.0 جاهزة في dist/store-kit/winget/manifests/i/Islamicdevcoder/IslamicTVOS/6.2.0 بانتظار اعتمادها في winget-pkgs.">v6.2.0 manifests are ready in dist/store-kit/winget/manifests/i/Islamicdevcoder/IslamicTVOS/6.2.0 (pending winget-pkgs merge).</p>
+            <div class="codebox"><code id="cmd-winget">winget install Islamicdevcoder.IslamicTVOS</code>
+              <button class="copy" type="button" data-copy-from="cmd-winget" aria-label="Copy WinGet command" data-ar-label="نسخ أمر WinGet"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg></button></div>
+          </div>
           <div class="tool">
             <h3 data-ar="macOS عبر Homebrew">macOS via Homebrew</h3>
             <div class="codebox"><code id="cmd-brew">brew install --cask islamicdevcoder/tap/islamic-tv-os</code>

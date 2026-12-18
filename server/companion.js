@@ -2105,8 +2105,13 @@ const DisplayCtrl = (() => {
     return setStep(0);
   }
 
+  function isStandbyState(s) {
+    return s === 'Active Standby' || s === 'Suspend' || s === 'Power Off' || s === 'Always Ready' || s === 'Standby';
+  }
+
   function handleSuspendOrOff(reason) {
     console.log('[power] reset due to ' + reason);
+    PowerSaverCtrl.noteStandby();
     PowerSaverCtrl.clearAutoWake();
     TvMedia.handleStop();
     ScreenSaverVeto.disable();
@@ -2132,7 +2137,14 @@ const DisplayCtrl = (() => {
       const gap = now - lastTick;
       lastTick = now;
       if (gap > 30000) {
-        handleSuspendOrOff('suspend-gap ' + gap + 'ms');
+        if (now - state.lastWakeMs >= 15000) {
+          handleSuspendOrOff('suspend-gap ' + gap + 'ms');
+          if (!isStandbyState(state.powerState)) {
+            state.lastWakeMs = now;
+            ScreenSaverVeto.enable();
+            PowerSaverCtrl.checkPrayerWakeOnBoot().catch(() => {});
+          }
+        }
       }
     }, 5000);
     if (gapTimer.unref) gapTimer.unref();
@@ -2160,11 +2172,16 @@ const DisplayCtrl = (() => {
         } else {
           enqueue(() => state.step !== 1 && restoreFromJournal()).catch(() => {});
         }
-      } else if ((prev === 'Suspend' || prev === 'Power Off' || prev === 'Always Ready') && next === 'Active') {
+      } else if (isStandbyState(prev) && next === 'Active') {
         state.lastWakeMs = Date.now();
         ScreenSaverVeto.enable();
-        PowerSaverCtrl.checkPrayerWakeOnBoot().catch(() => {});
-      } else if (next === 'Suspend' || next === 'Power Off' || next === 'Always Ready') {
+        PowerSaverCtrl.checkPrayerWakeOnBoot().then(matched => {
+          if (!matched) {
+            const t = setTimeout(() => PowerSaverCtrl.checkPrayerWakeOnBoot().catch(() => {}), 2500);
+            if (t.unref) t.unref();
+          }
+        }).catch(() => {});
+      } else if (isStandbyState(next)) {
         handleSuspendOrOff('powerState=' + next);
       }
     });
@@ -2221,7 +2238,7 @@ const PowerSaverCtrl = (() => {
     fajrNightDim: true
   };
   const VALID_IDLE_ACTIONS = new Set(['off', 'screen_off', 'standby']);
-  const VALID_AFTER_ADHAN_OFF = new Set(['5m', 'iqama', '30m']);
+  const VALID_AFTER_ADHAN_OFF = new Set(['immediate', '5m', 'iqama', '30m']);
   const configPath = path.join(storageDir, 'power-config.json');
   const prayersPath = path.join(storageDir, 'prayers-schedule.json');
 
@@ -2231,6 +2248,7 @@ const PowerSaverCtrl = (() => {
   const bootStartedAt = Date.now();
   let lastActivityMs = bootStartedAt;
   let lastManualInputAt = 0;
+  let lastStandbyAt = 0;
   let autoWakeSession = null;
   let armedWake = null, alarm = {}, suhoor = [], alarmTimer = null, alarmStop = null;
   let alarmToken = null;
@@ -2304,12 +2322,12 @@ const PowerSaverCtrl = (() => {
       else if (strict) fail(400, 'Invalid stayAfterMin');
     }
     if (Object.prototype.hasOwnProperty.call(raw, 'afterAdhanOff')) {
-      const v = raw.afterAdhanOff;
+      const v = raw.afterAdhanOff === '0m' ? 'immediate' : raw.afterAdhanOff;
       if (typeof v === 'string' && (VALID_AFTER_ADHAN_OFF.has(v) || (/^\d+m$/.test(v) && parseInt(v,10) >= 5 && parseInt(v,10) <= 180))) out.afterAdhanOff = v;
       else if (strict) fail(400, 'Invalid afterAdhanOff');
     }
     if (out.stayAfterMin && !out.afterAdhanOff) out.afterAdhanOff = out.stayAfterMin + 'm';
-    if (out.afterAdhanOff && out.afterAdhanOff !== 'iqama') out.stayAfterMin = parseInt(out.afterAdhanOff, 10);
+    if (out.afterAdhanOff && out.afterAdhanOff !== 'iqama' && out.afterAdhanOff !== 'immediate') out.stayAfterMin = parseInt(out.afterAdhanOff, 10);
     return out;
   }
 
@@ -2478,26 +2496,49 @@ const PowerSaverCtrl = (() => {
     }
   }
 
+  function noteStandby() {
+    lastStandbyAt = Date.now();
+  }
+
   function clearAutoWake() {
     autoWakeSession = null;
     clearTimeout(postAdhanStandbyTimer);
     postAdhanStandbyTimer = null;
   }
 
-  function scheduleShutdown(s) {
-    const iq = Number((RemoteCtrl.settings().iqama || {})[s.prayerKey]);
-    const mins = s.prayerKey === 'suhoor' ? 5 : s.afterAdhanOff === 'iqama'
-      ? (Number.isFinite(iq) && iq >= 0 && iq <= 60 ? iq : 15) + 2 : parseInt(s.afterAdhanOff, 10);
-    s.shutdownAt = s.prayerTimeMs + mins * 60000;
+  function armStandbyTimer(s) {
+    clearTimeout(postAdhanStandbyTimer);
     const expire = () => {
       if (autoWakeSession !== s) return;
       const left = s.shutdownAt - Date.now();
-      if (left > 0) { postAdhanStandbyTimer = setTimeout(expire, left); return; }
+      if (left > 0) { postAdhanStandbyTimer = setTimeout(expire, left); if (postAdhanStandbyTimer.unref) postAdhanStandbyTimer.unref(); return; }
       clearAutoWake();
       goStandby().catch(err => console.warn('[power] standby:', err.message));
     };
     postAdhanStandbyTimer = setTimeout(expire, Math.max(0, s.shutdownAt - Date.now()));
-    postAdhanStandbyTimer.unref();
+    if (postAdhanStandbyTimer.unref) postAdhanStandbyTimer.unref();
+  }
+
+  function scheduleShutdown(s) {
+    const iq = Number((RemoteCtrl.settings().iqama || {})[s.prayerKey]);
+    const mins = s.prayerKey === 'suhoor' ? 5
+      : s.afterAdhanOff === 'immediate' ? 6
+      : s.afterAdhanOff === 'iqama' ? (Number.isFinite(iq) && iq >= 0 && iq <= 60 ? iq : 15) + 2
+      : (parseInt(s.afterAdhanOff, 10) || 5);
+    s.shutdownAt = s.prayerTimeMs + mins * 60000;
+    armStandbyTimer(s);
+  }
+
+  function onAdhanEnded(occurrenceId) {
+    const s = autoWakeSession;
+    if (!s || s.prayerKey === 'suhoor') return;
+    if (occurrenceId && s.occurrenceId && occurrenceId !== s.occurrenceId) return;
+    if (s.afterAdhanOff !== 'immediate') return;
+    const graceMs = 20000;
+    s.shutdownAt = Math.min(s.shutdownAt || Infinity, Date.now() + graceMs);
+    console.log('[power] Adhan finished during auto-wake (' + s.prayerKey + ') — entering standby in ' + Math.round((s.shutdownAt - Date.now()) / 1000) + 's');
+    armStandbyTimer(s);
+    TvMedia.emitEvent({ type: 'auto-wake', session: s });
   }
 
   function markActivity() {
@@ -2510,10 +2551,11 @@ const PowerSaverCtrl = (() => {
 
   async function checkPrayerWakeOnBoot() {
     const s = armedWake, now = Date.now(), activity = lastActivityMs;
-    if (!hasLuna || !s || !s.armed || autoWakeSession || now - lastBootCheckMs < 10000 ||
-        lastManualInputAt >= (checkingBoot ? bootStartedAt : s.wakeAt) ||
-        s.armedAt >= s.wakeAt || now < s.wakeAt || now - s.wakeAt > 180000 ||
+    if (!hasLuna || !s || !s.armed || autoWakeSession || now - lastBootCheckMs < 1500 ||
+        s.armedAt >= s.wakeAt || now < s.wakeAt - 90000 || now - s.wakeAt > 300000 ||
         s.occurrenceId !== s.prayerKey + ':' + s.prayerTimeMs) return false;
+    const manualCutoff = checkingBoot ? bootStartedAt : Math.max(lastStandbyAt, s.wakeAt - 90000);
+    if (lastManualInputAt > manualCutoff) return false;
     const expected = Math.floor((s.prayerTimeMs - (s.prayerKey === 'suhoor' ? 0 : cfg.wakeBeforeMin * 60000)) / 60000) * 60000;
     if (s.wakeAt !== expected) return false;
     const candidates = s.prayerKey === 'suhoor' ? suhoor : cfg.prayerWake ? prayers : [];
@@ -2522,12 +2564,16 @@ const PowerSaverCtrl = (() => {
     const res = await lunaCall('luna://com.webos.service.tvpower/power/getPowerOnReason', {}).catch(() => null);
     const reason = String(res && (res.reason || res.powerOnReason || res.powerOnType) || '').replace(/[\s_-]/g, '');
     if (!/^(?:timer|ontimer|timeron|wakeuptimer|rtcalarm|rtc|rtctimer|powerontimer)$/i.test(reason) ||
-        activity !== lastActivityMs || s !== armedWake) return false;
+        activity !== lastActivityMs || s !== armedWake) {
+      console.log('[power] wake check skipped for ' + s.prayerKey + ' (reason=' + (reason || 'none') + ')');
+      return false;
+    }
     await persist('auto-wake.json', 'null');
     if (activity !== lastActivityMs || s !== armedWake) return false;
     armedWake = null;
     autoWakeSession = s;
     scheduleShutdown(s);
+    console.log('[power] auto-wake verified for ' + s.prayerKey + ' (reason=' + reason + ', afterAdhanOff=' + s.afterAdhanOff + ')');
     if (s.nightDim) await DisplayCtrl.setStep(1, { internal: true }).catch(() => {});
     if (autoWakeSession === s) {
       lunaCall('luna://com.webos.applicationManager/launch', { id: 'com.webos.app.home' }).catch(() => {});
@@ -2711,7 +2757,9 @@ const PowerSaverCtrl = (() => {
     disarmOnTimer,
     armNextPrayerWake,
     goStandby,
+    noteStandby,
     clearAutoWake,
+    onAdhanEnded,
     controlAlarm, bindAlarmAudio,
     markActivity,
     checkPrayerWakeOnBoot,
@@ -3350,6 +3398,10 @@ const CustomCtrl = (() => {
           : 'assets/img/cards/art-makkah.webp';
         const entry = { id, name, subtitle, satKeywords: satKeywords.length ? satKeywords : [name], art, badge: 'قمر صناعي', custom: true };
         if (channelNumber) entry.channelNumber = channelNumber;
+        const grp = cleanStr(c.group, 40);
+        if (grp && /^[a-z0-9-]+$/i.test(grp)) entry.group = grp;
+        const pid = cleanStr(c.presetId, 50);
+        if (pid && /^[a-z0-9-]+$/i.test(pid)) entry.presetId = pid;
         customChannels.push(entry);
       }
     }
@@ -3377,7 +3429,7 @@ const CustomCtrl = (() => {
       }
     }
 
-    return {
+    const out = {
       hiddenSheikhs: cleanIdList(raw.hiddenSheikhs),
       customSheikhs,
       hiddenChannels: cleanIdList(raw.hiddenChannels),
@@ -3385,6 +3437,46 @@ const CustomCtrl = (() => {
       hiddenRadios: cleanIdList(raw.hiddenRadios),
       customRadios
     };
+    if (Array.isArray(raw.channelGuideOrder)) {
+      const ord = [];
+      const seenOrd = new Set();
+      for (const item of raw.channelGuideOrder) {
+        if (!item || typeof item !== 'object') continue;
+        const id = cleanStr(item.id, 64);
+        const num = cleanStr(item.number, 16).replace(/[^\d.-]/g, '');
+        const key = id || num;
+        if (!key || seenOrd.has(key)) continue;
+        seenOrd.add(key);
+        ord.push({
+          id,
+          builtinId: cleanStr(item.builtinId, 40),
+          group: cleanStr(item.group, 40),
+          number: num,
+          name: cleanStr(item.name, 90)
+        });
+        if (ord.length >= 200) break;
+      }
+      if (ord.length) out.channelGuideOrder = ord;
+    }
+    if (Array.isArray(raw.skippedChannelNumbers)) {
+      out.skippedChannelNumbers = cleanIdList(
+        raw.skippedChannelNumbers.map(v => String(v || '').replace(/[^\d.-]/g, '')).filter(Boolean)
+      );
+    }
+    if (raw.activePreset && typeof raw.activePreset === 'object') {
+      const apId = cleanStr(raw.activePreset.id, 60);
+      if (apId && /^[a-z0-9-]+$/i.test(apId)) {
+        out.activePreset = {
+          id: apId,
+          nameAr: cleanStr(raw.activePreset.nameAr, 100),
+          nameEn: cleanStr(raw.activePreset.nameEn, 100),
+          appliedAt: Number(raw.activePreset.appliedAt) || 0,
+          backupId: cleanStr(raw.activePreset.backupId, 40),
+          matchedCount: Math.max(0, Math.min(500, Number(raw.activePreset.matchedCount) || 0))
+        };
+      }
+    }
+    return out;
   }
 
   function load() {
@@ -3833,6 +3925,7 @@ const CustomCtrl = (() => {
     getPayload,
     save,
     setTvChannels,
+    getTvChannels: () => tvChannels,
     fetchLiveTvChannels,
     matchTvChannel,
     resolveYouTube,
@@ -4555,6 +4648,479 @@ const Satellite = (() => {
   return { handle };
 })();
 
+// Shareable LG Nilesat Islamic & Family Channel Preset Pack (safe, non-destructive TV guide ordering + backups).
+const ChannelPresetCtrl = (() => {
+  const PRESET_PATHS = [
+    path.join(__dirname, '../app/assets/presets/nilesat-family.json'),
+    path.join(__dirname, 'presets/nilesat-family.json'),
+    '/var/lib/islamic-tv/presets/nilesat-family.json'
+  ];
+  const BACKUP_PREFIX = 'channel-preset-backup-';
+  const BACKUP_FILE_RE = /^channel-preset-backup-(\d{13}-[a-f0-9]{6,8})\.json$/;
+  const BACKUP_ID_RE = /^\d{13}-[a-f0-9]{6,8}$/;
+  const MAX_BACKUPS = 10;
+  let cachedPreset = null;
+  let cachedPresetMeta = { file: '', mtimeMs: 0 };
+
+  function normStr(s) {
+    return String(s || '').toLowerCase()
+      .replace(/[ً-ْـ]/g, '')
+      .replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي')
+      .replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  }
+  function stripQuality(s) {
+    return normStr(s).replace(/\b(?:full\s*hd|uhd|fhd|hd|sd|4k)\b/g, ' ').replace(/\s+/g, ' ').trim();
+  }
+  function isHdName(ch) {
+    if (!ch) return false;
+    if (ch.hd === true || ch.isHD === true) return true;
+    return /\b(?:hd|fhd|uhd|4k)\b/i.test(String(ch.name || '') + ' ' + String(ch.resolution || ''));
+  }
+  function isSdName(ch) {
+    if (!ch) return false;
+    if (ch.sd === true || ch.isSD === true || ch.isHD === false) return true;
+    return /\bsd\b/i.test(String(ch.name || '') + ' ' + String(ch.resolution || ''));
+  }
+
+  function validatePreset(raw) {
+    objectBody(raw);
+    const id = typeof raw.id === 'string' && /^[a-z0-9-]{2,50}$/i.test(raw.id.trim()) ? raw.id.trim() : 'custom-preset';
+    const nameAr = typeof raw.nameAr === 'string' ? raw.nameAr.trim().slice(0, 100) : 'قالب قنوات مخصص';
+    const nameEn = typeof raw.nameEn === 'string' ? raw.nameEn.trim().slice(0, 100) : 'Custom Channel Preset';
+    const descriptionAr = typeof raw.descriptionAr === 'string' ? raw.descriptionAr.trim().slice(0, 320) : '';
+    const descriptionEn = typeof raw.descriptionEn === 'string' ? raw.descriptionEn.trim().slice(0, 320) : '';
+    const satellite = typeof raw.satellite === 'string' ? raw.satellite.trim().slice(0, 60) : 'Nilesat 7.0°W';
+    if (!Array.isArray(raw.channels) || !raw.channels.length || raw.channels.length > 300) {
+      fail(400, 'Preset must contain between 1 and 300 channels');
+    }
+    const groups = [];
+    const groupMap = new Map();
+    if (Array.isArray(raw.groups)) {
+      for (const g of raw.groups) {
+        if (!g || typeof g !== 'object') continue;
+        const gid = typeof g.id === 'string' ? g.id.trim().slice(0, 40) : '';
+        if (!gid || !/^[a-z0-9-]+$/i.test(gid) || groupMap.has(gid)) continue;
+        const item = {
+          id: gid,
+          order: Number(g.order) || (groups.length + 1),
+          nameAr: typeof g.nameAr === 'string' ? g.nameAr.trim().slice(0, 80) : gid,
+          nameEn: typeof g.nameEn === 'string' ? g.nameEn.trim().slice(0, 80) : gid,
+          art: /^assets\/img\/cards\/[\w.-]+\.webp$/.test(String(g.art || '')) ? g.art : 'assets/img/cards/art-makkah.webp'
+        };
+        groups.push(item);
+        groupMap.set(gid, item);
+      }
+    }
+    const channels = [];
+    const seenIds = new Set();
+    for (let i = 0; i < raw.channels.length; i++) {
+      const c = raw.channels[i];
+      if (!c || typeof c !== 'object') continue;
+      const cid = typeof c.id === 'string' && /^[a-z0-9-]{2,60}$/i.test(c.id.trim()) ? c.id.trim() : ('preset-ch-' + i);
+      if (seenIds.has(cid)) continue;
+      const nameArC = typeof c.nameAr === 'string' ? c.nameAr.trim().slice(0, 90) : '';
+      const nameEnC = typeof c.nameEn === 'string' ? c.nameEn.trim().slice(0, 90) : '';
+      const aliases = Array.isArray(c.aliases)
+        ? c.aliases.map(a => String(a || '').trim().slice(0, 80)).filter(Boolean).slice(0, 14)
+        : [];
+      if ((!nameArC && !nameEnC) || !aliases.length) continue;
+      if (BLOCKED_AUDIO_RE.test([cid, nameArC, nameEnC, ...aliases].join(' '))) continue;
+      seenIds.add(cid);
+      const grp = typeof c.group === 'string' && /^[a-z0-9-]+$/i.test(c.group.trim()) ? c.group.trim() : 'quran-sunnah';
+      const gInfo = groupMap.get(grp);
+      const art = /^assets\/img\/cards\/[\w.-]+\.webp$/.test(String(c.art || ''))
+        ? c.art : ((gInfo && gInfo.art) || 'assets/img/cards/art-makkah.webp');
+      const builtinId = typeof c.builtinId === 'string' && /^[a-z0-9-]{2,40}$/i.test(c.builtinId.trim()) ? c.builtinId.trim() : '';
+      channels.push({
+        id: cid,
+        builtinId,
+        group: grp,
+        nameAr: nameArC || nameEnC,
+        nameEn: nameEnC || nameArC,
+        aliases,
+        preferHD: c.preferHD !== false,
+        art
+      });
+    }
+    if (!channels.length) fail(400, 'Preset has no valid channels');
+
+    const skipRules = {};
+    if (raw.skipRules && typeof raw.skipRules === 'object') {
+      for (const rk of ['encrypted', 'test', 'music']) {
+        const rule = raw.skipRules[rk];
+        if (!rule || typeof rule !== 'object') continue;
+        const patterns = Array.isArray(rule.patterns)
+          ? rule.patterns.map(p => String(p || '').trim().slice(0, 120)).filter(Boolean).slice(0, 25)
+          : [];
+        skipRules[rk] = {
+          labelAr: typeof rule.labelAr === 'string' ? rule.labelAr.trim().slice(0, 90) : rk,
+          labelEn: typeof rule.labelEn === 'string' ? rule.labelEn.trim().slice(0, 90) : rk,
+          defaultEnabled: false,
+          patterns
+        };
+      }
+    }
+    return {
+      schemaVersion: 1,
+      id,
+      version: typeof raw.version === 'string' ? raw.version.trim().slice(0, 20) : '1.0.0',
+      satellite,
+      nameAr,
+      nameEn,
+      descriptionAr,
+      descriptionEn,
+      groups,
+      channels,
+      skipRules
+    };
+  }
+
+  function loadBundledPreset() {
+    for (const file of PRESET_PATHS) {
+      try {
+        const st = fs.statSync(file);
+        if (!st.isFile()) continue;
+        if (cachedPreset && cachedPresetMeta.file === file && cachedPresetMeta.mtimeMs === st.mtimeMs) {
+          return cachedPreset;
+        }
+        const parsed = validatePreset(JSON.parse(fs.readFileSync(file, 'utf8')));
+        cachedPreset = parsed;
+        cachedPresetMeta = { file, mtimeMs: st.mtimeMs };
+        return parsed;
+      } catch (err) {
+        if (err && err.code !== 'ENOENT' && err.code !== 'ENOTDIR') {
+          console.warn('[presets] failed reading ' + file + ':', err.message);
+        }
+      }
+    }
+    fail(404, 'Nilesat family preset file not found');
+  }
+
+  function resolvePreset(body) {
+    if (body && body.customPreset && typeof body.customPreset === 'object') {
+      return validatePreset(body.customPreset);
+    }
+    const bundled = loadBundledPreset();
+    if (body && body.presetId && body.presetId !== bundled.id) {
+      fail(404, 'Unknown preset: ' + String(body.presetId).slice(0, 40));
+    }
+    return bundled;
+  }
+
+  function compileRuleRegexes(patterns) {
+    const out = [];
+    for (const pat of (patterns || [])) {
+      try { out.push(new RegExp(pat, 'i')); } catch (_) {}
+    }
+    return out;
+  }
+
+  function matchPreset(preset, scannedList, options) {
+    const opts = options && typeof options === 'object' ? options : {};
+    const preferHDGlobal = opts.preferHD !== false;
+    const hideEncrypted = opts.hideEncrypted === true;
+    const hideTest = opts.hideTest === true;
+    const hideMusic = opts.hideMusic === true;
+
+    const scanned = Array.isArray(scannedList) ? scannedList.map((ch, idx) => ({
+      idx,
+      number: ch && ch.number != null ? String(ch.number).trim() : '',
+      name: ch && typeof ch.name === 'string' ? ch.name.trim() : '',
+      id: ch && typeof ch.id === 'string' ? ch.id.trim() : '',
+      scrambled: !!(ch && (ch.scrambled || ch.isScrambled || ch.encrypted || ch.isEncrypted)),
+      hd: isHdName(ch),
+      sd: isSdName(ch),
+      norm: normStr(ch && ch.name),
+      base: stripQuality(ch && ch.name)
+    })).filter(c => c.name || c.number) : [];
+
+    const usedIdx = new Set();
+    const matched = [];
+    const unmatched = [];
+    const groupCounts = {};
+    const groupMeta = new Map((preset.groups || []).map(g => [g.id, g]));
+
+    for (const entry of preset.channels) {
+      const aliasNorms = entry.aliases.map(a => ({ full: normStr(a), base: stripQuality(a) })).filter(a => a.full);
+      const wantHD = preferHDGlobal && entry.preferHD !== false;
+      let best = null;
+      let bestScore = -1;
+
+      for (const ch of scanned) {
+        if (usedIdx.has(ch.idx) || !ch.norm) continue;
+        let score = -1;
+        for (const al of aliasNorms) {
+          if (ch.norm === al.full) {
+            score = Math.max(score, 100);
+          } else if (al.base && ch.base === al.base) {
+            score = Math.max(score, 90);
+          } else if (al.base && al.base.length >= 4 && ch.base.indexOf(al.base) >= 0) {
+            const boundary = (' ' + ch.base + ' ').indexOf(' ' + al.base + ' ') >= 0;
+            score = Math.max(score, boundary ? 72 : 55);
+          } else if (al.full.length >= 4 && ch.norm.indexOf(al.full) >= 0) {
+            score = Math.max(score, 50);
+          }
+        }
+        if (score < 0) continue;
+        if (ch.scrambled) score -= 40;
+        if (wantHD) {
+          if (ch.hd) score += 18;
+          else if (ch.sd) score -= 8;
+        }
+        if (score > bestScore) {
+          bestScore = score;
+          best = ch;
+        }
+      }
+
+      if (best) {
+        usedIdx.add(best.idx);
+        const g = groupMeta.get(entry.group);
+        groupCounts[entry.group] = (groupCounts[entry.group] || 0) + 1;
+        matched.push({
+          presetChannelId: entry.id,
+          builtinId: entry.builtinId || '',
+          group: entry.group,
+          groupNameAr: g ? g.nameAr : entry.group,
+          groupNameEn: g ? g.nameEn : entry.group,
+          nameAr: entry.nameAr,
+          nameEn: entry.nameEn,
+          art: entry.art,
+          matchedNumber: best.number,
+          matchedName: best.name,
+          matchedId: best.id,
+          isHD: best.hd,
+          score: bestScore
+        });
+      } else {
+        unmatched.push({
+          presetChannelId: entry.id,
+          group: entry.group,
+          nameAr: entry.nameAr,
+          nameEn: entry.nameEn
+        });
+      }
+    }
+
+    const rules = preset.skipRules || {};
+    const ruleRegex = {
+      encrypted: compileRuleRegexes(rules.encrypted && rules.encrypted.patterns),
+      test: compileRuleRegexes(rules.test && rules.test.patterns),
+      music: compileRuleRegexes(rules.music && rules.music.patterns)
+    };
+    const ruleEnabled = { encrypted: hideEncrypted, test: hideTest, music: hideMusic };
+    const ruleCounts = { encrypted: 0, test: 0, music: 0 };
+    const skipSuggested = [];
+
+    for (const ch of scanned) {
+      if (usedIdx.has(ch.idx)) continue;
+      let hitRule = '';
+      if (ch.scrambled || ruleRegex.encrypted.some(re => re.test(ch.name))) {
+        hitRule = 'encrypted';
+      } else if (!ch.name || ruleRegex.test.some(re => re.test(ch.name))) {
+        hitRule = 'test';
+      } else if (ruleRegex.music.some(re => re.test(ch.name))) {
+        hitRule = 'music';
+      }
+      if (!hitRule) continue;
+      ruleCounts[hitRule]++;
+      if (ruleEnabled[hitRule]) {
+        const meta = rules[hitRule] || {};
+        skipSuggested.push({
+          number: ch.number,
+          name: ch.name,
+          id: ch.id,
+          rule: hitRule,
+          reasonAr: meta.labelAr || hitRule,
+          reasonEn: meta.labelEn || hitRule
+        });
+      }
+    }
+
+    return {
+      ok: true,
+      presetId: preset.id,
+      presetTitle: preset.nameAr,
+      presetTitleEn: preset.nameEn,
+      version: preset.version,
+      satellite: preset.satellite,
+      groups: preset.groups,
+      matched,
+      unmatched,
+      skipSuggested,
+      ruleCounts,
+      groupCounts,
+      totalScanned: scanned.length,
+      options: { preferHD: preferHDGlobal, hideEncrypted, hideTest, hideMusic }
+    };
+  }
+
+  async function listBackups() {
+    const items = [];
+    const entries = await fsp.readdir(storageDir).catch(() => []);
+    for (const name of entries) {
+      const m = BACKUP_FILE_RE.exec(name);
+      if (!m) continue;
+      try {
+        const parsed = JSON.parse(await fsp.readFile(path.join(storageDir, name), 'utf8'));
+        items.push({
+          backupId: m[1],
+          createdAt: Number(parsed.createdAt) || 0,
+          presetId: parsed.presetId || '',
+          customChannelCount: Array.isArray(parsed.snapshot && parsed.snapshot.customChannels) ? parsed.snapshot.customChannels.length : 0,
+          hiddenCount: Array.isArray(parsed.snapshot && parsed.snapshot.hiddenChannels) ? parsed.snapshot.hiddenChannels.length : 0
+        });
+      } catch (_) {}
+    }
+    return items.sort((a, b) => b.createdAt - a.createdAt);
+  }
+
+  async function pruneBackups() {
+    const all = await listBackups();
+    for (const old of all.slice(MAX_BACKUPS)) {
+      await fsp.unlink(path.join(storageDir, BACKUP_PREFIX + old.backupId + '.json')).catch(() => {});
+    }
+  }
+
+  async function listPresets() {
+    const preset = loadBundledPreset();
+    const cur = CustomCtrl.get();
+    return {
+      ok: true,
+      presets: [preset],
+      activePreset: cur.activePreset || null,
+      backups: await listBackups()
+    };
+  }
+
+  async function preview(body) {
+    const preset = resolvePreset(body);
+    const scanned = await CustomCtrl.fetchLiveTvChannels(false);
+    return matchPreset(preset, scanned, body && body.options);
+  }
+
+  async function apply(body) {
+    const preset = resolvePreset(body);
+    const scanned = await CustomCtrl.fetchLiveTvChannels(false);
+    const res = matchPreset(preset, scanned, body && body.options);
+    const cur = CustomCtrl.get();
+
+    // 1. Automatic timestamped backup before ANY modification
+    const createdAt = Date.now();
+    const backupId = createdAt + '-' + crypto.randomBytes(4).toString('hex');
+    const backupPayload = {
+      version: 1,
+      backupId,
+      createdAt,
+      presetId: preset.id,
+      snapshot: {
+        hiddenChannels: Array.isArray(cur.hiddenChannels) ? cur.hiddenChannels.slice() : [],
+        customChannels: Array.isArray(cur.customChannels) ? cur.customChannels.slice() : [],
+        channelGuideOrder: Array.isArray(cur.channelGuideOrder) ? cur.channelGuideOrder.slice() : [],
+        skippedChannelNumbers: Array.isArray(cur.skippedChannelNumbers) ? cur.skippedChannelNumbers.slice() : [],
+        activePreset: cur.activePreset || null
+      }
+    };
+    await persist(BACKUP_PREFIX + backupId + '.json', JSON.stringify(backupPayload, null, 2));
+    await pruneBackups();
+
+    // 2. Build clean curated TV guide order in user-custom.json (non-destructive to webOS SQLite)
+    const matchedBuiltinIds = new Set(res.matched.map(m => m.builtinId).filter(Boolean));
+    const nextHiddenChannels = (cur.hiddenChannels || []).filter(id => !matchedBuiltinIds.has(id));
+
+    const presetCustomChannels = [];
+    const seenPresetIds = new Set();
+    const guideOrder = [];
+    for (const m of res.matched) {
+      guideOrder.push({
+        id: m.builtinId || ('preset-' + m.presetChannelId),
+        builtinId: m.builtinId || '',
+        group: m.group,
+        number: m.matchedNumber,
+        name: m.nameAr
+      });
+      if (m.builtinId) continue; // Built-in ISLAMIC_CHANNELS entry already exists and is now visible
+      const cid = 'preset-' + m.presetChannelId;
+      if (seenPresetIds.has(cid)) continue;
+      seenPresetIds.add(cid);
+      const entry = {
+        id: cid,
+        name: m.nameAr,
+        subtitle: m.groupNameAr,
+        satKeywords: [m.matchedName, m.nameEn, m.nameAr].filter(Boolean),
+        art: m.art,
+        badge: 'قمر صناعي',
+        group: m.group,
+        presetId: preset.id,
+        custom: true
+      };
+      if (m.matchedNumber) entry.channelNumber = m.matchedNumber;
+      presetCustomChannels.push(entry);
+    }
+
+    // Preserve user's own manually added custom channels that weren't created by a previous preset run
+    const manualCustomChannels = (cur.customChannels || []).filter(c => c && !c.presetId && !String(c.id || '').startsWith('preset-'));
+    const skippedChannelNumbers = res.skipSuggested.map(s => s.number).filter(Boolean);
+    const activePreset = {
+      id: preset.id,
+      nameAr: preset.nameAr,
+      nameEn: preset.nameEn,
+      appliedAt: createdAt,
+      backupId,
+      matchedCount: res.matched.length
+    };
+
+    const nextCustom = Object.assign({}, cur, {
+      hiddenChannels: nextHiddenChannels,
+      customChannels: presetCustomChannels.concat(manualCustomChannels),
+      channelGuideOrder: guideOrder,
+      skippedChannelNumbers,
+      activePreset
+    });
+    const saved = await CustomCtrl.save(nextCustom);
+    return {
+      ok: true,
+      backupId,
+      appliedCount: res.matched.length,
+      addedCustomCount: presetCustomChannels.length,
+      skippedCount: skippedChannelNumbers.length,
+      activePreset,
+      backups: await listBackups(),
+      custom: saved
+    };
+  }
+
+  async function restore(body) {
+    const all = await listBackups();
+    if (!all.length) fail(404, 'No channel preset backups available');
+    let backupId = body && typeof body.backupId === 'string' ? body.backupId.trim() : '';
+    if (!backupId) backupId = all[0].backupId;
+    if (!BACKUP_ID_RE.test(backupId)) fail(400, 'Invalid backupId');
+    const file = path.join(storageDir, BACKUP_PREFIX + backupId + '.json');
+    let dataObj;
+    try {
+      dataObj = JSON.parse(await fsp.readFile(file, 'utf8'));
+    } catch (err) {
+      if (err && err.code === 'ENOENT') fail(404, 'Backup not found');
+      throw err;
+    }
+    const snap = dataObj && dataObj.snapshot;
+    if (!snap || typeof snap !== 'object') fail(500, 'Corrupt backup file');
+    const cur = CustomCtrl.get();
+    const restored = Object.assign({}, cur, {
+      hiddenChannels: Array.isArray(snap.hiddenChannels) ? snap.hiddenChannels : [],
+      customChannels: Array.isArray(snap.customChannels) ? snap.customChannels : [],
+      channelGuideOrder: Array.isArray(snap.channelGuideOrder) ? snap.channelGuideOrder : [],
+      skippedChannelNumbers: Array.isArray(snap.skippedChannelNumbers) ? snap.skippedChannelNumbers : [],
+      activePreset: snap.activePreset || null
+    });
+    const saved = await CustomCtrl.save(restored);
+    return { ok: true, restoredFrom: backupId, custom: saved, backups: all };
+  }
+
+  return { loadBundledPreset, validatePreset, matchPreset, listPresets, listBackups, preview, apply, restore };
+})();
+
 // Full Offline 604-Page Mushaf Downloader (low-priority, disk-safe, persistent in /var/lib/islamic-tv/cache).
 const OfflineMushafCtrl = (() => {
   const TOTAL = 604;
@@ -4829,6 +5395,7 @@ const AdhanCtrl = (() => {
       lastEnded = { type: 'adhan-ended', prayer: s.prayerKey, occurrenceId: s.occurrenceId,
         completed: true, endedAt: Date.now() };
       TvMedia.emitEvent(lastEnded);
+      PowerSaverCtrl.onAdhanEnded(s.occurrenceId);
     }
     restoreVolume().catch(() => {});
   }
@@ -6389,7 +6956,7 @@ const server = http.createServer(async (req,res) => {
       if (/^\/api\/(?:power|sleep|display|screen|audio|adhan|offline|mushaf|youtube)\//.test(route)) {
         CustomCtrl.requirePin(req);
       }
-      if (/^\/api\/(?:custom(?:$|\/resolve-youtube)|remote\/settings|fleet\/(?:sync|peers)|tv\/channels\/|power\/(?:config|prayers)|youtube\/open|smarthome|system\/ota)/.test(route)) {
+      if (/^\/api\/(?:custom(?:$|\/resolve-youtube)|remote\/settings|fleet\/(?:sync|peers)|tv\/channels\/|channels\/presets\/|power\/(?:config|prayers)|youtube\/open|smarthome|system\/ota)/.test(route)) {
         CustomCtrl.requirePin(req);
         if (!(CustomCtrl.isLoopbackReq(req) && route === '/api/power/prayers')) requireParent(req);
       }
@@ -6405,6 +6972,22 @@ const server = http.createServer(async (req,res) => {
       CustomCtrl.requirePin(req);
       res.setHeader('Cache-Control', 'no-store');
       result = await Satellite.handle(req, route.slice('/api/tv/channels/'.length));
+    } else if (route === '/api/channels/presets' && req.method === 'GET') {
+      CustomCtrl.requirePin(req);
+      res.setHeader('Cache-Control', 'no-store');
+      result = await ChannelPresetCtrl.listPresets();
+    } else if (route === '/api/channels/presets/preview' && req.method === 'POST') {
+      CustomCtrl.requirePin(req);
+      res.setHeader('Cache-Control', 'no-store');
+      result = await ChannelPresetCtrl.preview(objectBody(await readBody(req, 512 * 1024)));
+    } else if (route === '/api/channels/presets/apply' && req.method === 'POST') {
+      CustomCtrl.requirePin(req);
+      res.setHeader('Cache-Control', 'no-store');
+      result = await ChannelPresetCtrl.apply(objectBody(await readBody(req, 512 * 1024)));
+    } else if (route === '/api/channels/presets/restore' && req.method === 'POST') {
+      CustomCtrl.requirePin(req);
+      res.setHeader('Cache-Control', 'no-store');
+      result = await ChannelPresetCtrl.restore(objectBody(await readBody(req, 65536)));
     } else if (route === '/api/remote/report' && req.method === 'POST') {
       if (!CustomCtrl.isLoopbackReq(req)) fail(403, 'Loopback only');
       result = await RemoteCtrl.report(objectBody(await readBody(req, 262144)));

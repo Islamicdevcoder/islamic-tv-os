@@ -11,6 +11,7 @@ import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.Signature;
+import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
@@ -116,7 +117,7 @@ public class MainActivity extends Activity {
 
     private FrameLayout rootLayout;
     private WebView webView; // Live Studio and its built-in pairing page only.
-    private WebView sanctuary;
+    private SanctuaryWebView sanctuary;
     private LinearLayout modes;
     private TextView homeTab, tvTab;
     private boolean tvMode;
@@ -143,6 +144,22 @@ public class MainActivity extends Activity {
                 } catch (JSONException invalid) { return; }
             } else if (QuranMediaService.EVENT.equals(event.getAction())) {
                 json = event.getStringExtra("json");
+                if (json != null && sanctuary != null) {
+                    try {
+                        JSONObject ev = new JSONObject(json);
+                        if ("proxy".equals(ev.optString("source"))) {
+                            String evType = ev.optString("type");
+                            String reason = ev.optString("reason");
+                            if ("remote-stop".equals(evType)) {
+                                setSanctuaryBackgroundAudio(false);
+                            } else if ("remote-pause".equals(evType) && !"focus-transient".equals(reason)) {
+                                setSanctuaryBackgroundAudio(false);
+                            } else if ("remote-play".equals(evType)) {
+                                setSanctuaryBackgroundAudio(true);
+                            }
+                        }
+                    } catch (JSONException ignored) {}
+                }
             } else return;
             if (json != null) sanctuary.evaluateJavascript(
                     "if(typeof window.__onNativeMediaEvent==='function')window.__onNativeMediaEvent(JSON.parse("
@@ -600,8 +617,45 @@ public class MainActivity extends Activity {
         return (clean.isEmpty() || clean.length() > 40) ? null : clean;
     }
 
-    private WebView createSanctuary() {
-        WebView view = new WebView(this);
+    private static final class SanctuaryWebView extends WebView {
+        private boolean backgroundAudioActive = false;
+        private int lastWindowVisibility = View.VISIBLE;
+
+        SanctuaryWebView(Context context) {
+            super(context);
+        }
+
+        void setBackgroundAudioActive(boolean active) {
+            if (backgroundAudioActive == active) return;
+            backgroundAudioActive = active;
+            if (!active && lastWindowVisibility == View.GONE) {
+                super.onWindowVisibilityChanged(View.GONE);
+            }
+        }
+
+        boolean isBackgroundAudioActive() {
+            return backgroundAudioActive;
+        }
+
+        @Override
+        protected void onWindowVisibilityChanged(int visibility) {
+            lastWindowVisibility = visibility;
+            if (visibility != View.GONE || !backgroundAudioActive) {
+                super.onWindowVisibilityChanged(visibility);
+            }
+        }
+    }
+
+    private void setSanctuaryBackgroundAudio(boolean active) {
+        if (sanctuary == null) return;
+        sanctuary.setBackgroundAudioActive(active);
+        if (tvMode) {
+            sanctuary.setVisibility(active ? View.INVISIBLE : View.GONE);
+        }
+    }
+
+    private SanctuaryWebView createSanctuary() {
+        SanctuaryWebView view = new SanctuaryWebView(this);
         view.setBackgroundColor(TEAL);
         WebSettings settings = view.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -615,6 +669,10 @@ public class MainActivity extends Activity {
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         view.addJavascriptInterface(new SanctuaryBridge(), "IslamicAndroid");
         view.setWebChromeClient(new WebChromeClient() {
+            @Override public Bitmap getDefaultVideoPoster() {
+                return Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888);
+            }
+
             @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> callback,
                     FileChooserParams params) {
                 if (tvMode || !onSanctuaryPage() || filePathCallback != null) return false;
@@ -647,6 +705,17 @@ public class MainActivity extends Activity {
 
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest request) {
                 Uri uri = request.getUrl();
+                if (!request.isForMainFrame()) {
+                    String host = uri.getHost();
+                    String path = uri.getPath();
+                    if ("https".equals(uri.getScheme()) && host != null
+                            && ("www.youtube.com".equals(host) || "www.youtube-nocookie.com".equals(host)
+                                || "youtube.com".equals(host))
+                            && path != null && path.startsWith("/embed/")) {
+                        return false;
+                    }
+                    return true;
+                }
                 if (request.isForMainFrame() && request.hasGesture() && !PhoneAssets.local(uri)
                         && "https".equals(uri.getScheme()) && !lanIp(uri.getHost())) {
                     try { startActivity(new Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE)); }
@@ -708,6 +777,7 @@ public class MainActivity extends Activity {
                                                                 boolean canSkip, long startMs, String sessionId) {
             mainHandler.post(() -> {
                 if (!isDestroyed() && !isFinishing() && onSanctuaryPage()) {
+                    setSanctuaryBackgroundAudio(false);
                     QuranMediaService.play(getApplicationContext(), urlsJson, title, subtitle, canSkip, startMs, sessionId);
                 }
             });
@@ -718,9 +788,46 @@ public class MainActivity extends Activity {
         }
         @JavascriptInterface public void nativeMediaPause() { mediaCommand("pause", 0); }
         @JavascriptInterface public void nativeMediaResume() { mediaCommand("play", 0); }
-        @JavascriptInterface public void nativeMediaStop() { mediaCommand("stop", 0); }
+        @JavascriptInterface public void nativeMediaStop() {
+            mainHandler.post(() -> {
+                setSanctuaryBackgroundAudio(false);
+                QuranMediaService.command(getApplicationContext(), "stop", 0);
+            });
+        }
         @JavascriptInterface public void nativeMediaSeek(long ms) { mediaCommand("seek", ms); }
         @JavascriptInterface public String nativeMediaGetState() { return QuranMediaService.getState(); }
+
+        @JavascriptInterface public void setBackgroundAudioActive(boolean active) {
+            mainHandler.post(() -> {
+                if (!isDestroyed() && !isFinishing() && onSanctuaryPage()) {
+                    setSanctuaryBackgroundAudio(active);
+                }
+            });
+        }
+
+        @JavascriptInterface public void nativeMediaUpdateExternal(String stateJson) {
+            if (stateJson == null || stateJson.length() > 4096) return;
+            mainHandler.post(() -> {
+                if (isDestroyed() || isFinishing() || !onSanctuaryPage()) return;
+                boolean keepAlive = false;
+                try {
+                    JSONObject obj = new JSONObject(stateJson);
+                    keepAlive = obj.optBoolean("active", false)
+                            && (obj.optBoolean("playing", false) || obj.optBoolean("buffering", false));
+                } catch (JSONException invalid) {
+                    return;
+                }
+                setSanctuaryBackgroundAudio(keepAlive);
+                QuranMediaService.updateProxy(getApplicationContext(), stateJson);
+            });
+        }
+
+        @JavascriptInterface public void nativeMediaStopExternal(String sessionId) {
+            mainHandler.post(() -> {
+                setSanctuaryBackgroundAudio(false);
+                QuranMediaService.stopProxy(getApplicationContext(), sessionId == null ? "" : sessionId);
+            });
+        }
 
         @JavascriptInterface public boolean hasPairedTv() { return !savedTvBases().isEmpty(); }
         @JavascriptInterface public void openTvMode() {
@@ -787,7 +894,7 @@ public class MainActivity extends Activity {
         updateModeBar();
         cancelGps();
         webView.setVisibility(tv ? View.VISIBLE : View.GONE);
-        sanctuary.setVisibility(tv ? View.GONE : View.VISIBLE);
+        sanctuary.setVisibility(tv ? (sanctuary.isBackgroundAudioActive() ? View.INVISIBLE : View.GONE) : View.VISIBLE);
         if (!tv) {
             if (offlineScreenVisible) webView.evaluateJavascript("if(window.stopCamera)window.stopCamera()", null);
             if (!sanctuaryLoaded) {
@@ -1936,6 +2043,8 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        setSanctuaryBackgroundAudio(false);
+        QuranMediaService.stopProxy(getApplicationContext(), "");
         unregisterReceiver(mediaEvents);
         offlineScreenVisible = false;
         cancelOfflineWatch();

@@ -26,6 +26,7 @@ abstract class PlaybackService extends Service {
     MediaPlayer player;
     private AudioFocusRequest focus;
     private AudioAttributes attributes;
+    private int focusToken;
     private final Runnable timeout = this::failed;
 
     @Override public IBinder onBind(Intent intent) { return null; }
@@ -94,10 +95,15 @@ abstract class PlaybackService extends Service {
     boolean requestFocus(int gain) {
         if (focus != null) return true;
         AudioManager audio = getSystemService(AudioManager.class);
-        MediaPlayer current = player;
+        if (audio == null) return false;
+        if (attributes == null) {
+            attributes = new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build();
+        }
+        final int token = ++focusToken;
         AudioFocusRequest request = new AudioFocusRequest.Builder(gain).setAudioAttributes(attributes)
                 .setWillPauseWhenDucked(true).setOnAudioFocusChangeListener(change -> {
-                    if (player == current && focus != null) focusChanged(change);
+                    if (token == focusToken && focus != null) focusChanged(change);
                 }, handler).build();
         if (audio.requestAudioFocus(request) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) return false;
         focus = request;
@@ -105,8 +111,10 @@ abstract class PlaybackService extends Service {
     }
 
     void abandonFocus() {
+        focusToken++;
         if (focus != null) {
-            getSystemService(AudioManager.class).abandonAudioFocusRequest(focus);
+            AudioManager audio = getSystemService(AudioManager.class);
+            if (audio != null) audio.abandonAudioFocusRequest(focus);
             focus = null;
         }
     }

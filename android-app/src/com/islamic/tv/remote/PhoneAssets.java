@@ -59,9 +59,13 @@ final class PhoneAssets {
         try {
             InputStream input = assets.open("www" + path);
             String charset = mime.startsWith("text/") || mime.startsWith("application/") ? "UTF-8" : null;
+            String csp = "/index.html".equals(path)
+                    ? "script-src 'self' 'unsafe-inline' https://www.youtube.com https://s.ytimg.com; "
+                      + "frame-src https://www.youtube.com https://www.youtube-nocookie.com; "
+                      + "object-src 'none'; base-uri 'none'"
+                    : "script-src 'self' 'unsafe-inline'; frame-src 'none'; object-src 'none'; base-uri 'none'";
             return new WebResourceResponse(mime, charset, 200, "OK",
-                    Collections.singletonMap("Content-Security-Policy",
-                        "script-src 'self' 'unsafe-inline'; frame-src 'none'; object-src 'none'; base-uri 'none'"),
+                    Collections.singletonMap("Content-Security-Policy", csp),
                     input);
         } catch (IOException missing) {
             return missing();

@@ -1102,6 +1102,17 @@ html[dir="ltr"] .dock button { font-size:clamp(10px,2.7vw,13px); overflow-wrap:a
 #sb-adhan .sheet-foot { display:flex; flex-wrap:wrap; gap:6px }
 #sb-adhan select { padding:5px; font-size:13px }
 #sb-power .seg { flex-wrap:wrap }
+/* v6.3 Nilesat Preset Pack & Offline QR Family Sync */
+.np-opts { display: grid; gap: 6px; margin: 10px 0 12px; }
+.np-opt { display: flex; align-items: center; gap: 9px; font-size: 13px; color: var(--muted); cursor: pointer; }
+.np-opt input { accent-color: var(--gold); width: 17px; height: 17px; margin: 0; flex: none; }
+.np-preview { max-height: 220px; overflow-y: auto; border: 1px solid var(--line); border-radius: 14px; padding: 8px 10px; background: var(--inset); margin: 10px 0 12px; }
+.np-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 2px; border-bottom: 1px solid var(--hair); font-size: 13px; }
+.np-row:last-child { border-bottom: 0; }
+.np-badge { font-size: 11px; color: var(--gold2); background: var(--goldT); padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+.np-status { font-size: 12.5px; color: var(--muted); margin: 10px 2px 0; line-height: 1.5; }
+.fs-qr-card { width: 212px; height: 212px; margin: 4px auto 12px; padding: 10px; border-radius: 18px; background: #FFFFFF; box-shadow: 0 12px 28px -12px var(--drop); }
+.fs-code-ta { width: 100%; min-height: 70px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; direction: ltr; text-align: left; resize: none; }
 </style>
 <script>
 /* restore the mirrored TV theme before first paint (no dark→light flash) */
@@ -1459,6 +1470,12 @@ html[dir="ltr"] .dock button { font-size:clamp(10px,2.7vw,13px); overflow-wrap:a
         <button class="btn btn-line wide" type="button" id="btn-sync-undo">تراجع عن آخر مزامنة</button>
         <button class="btn btn-gold wide" type="button" id="btn-sync" style="margin-top:16px"><svg class="ic s"><use href="#i-sync"/></svg><span>معاينة المزامنة</span></button>
       </div>
+
+      <div class="card">
+        <div class="card-h"><span class="ic-tile"><svg class="ic"><use href="#i-qr"/></svg></span><div><b>مزامنة الأجهزة بدون روت (QR / كود)</b><small>انقل إعدادات العائلة والشيوخ المخفيين إلى Android TV أو LG بدون روت أو متصفح</small></div></div>
+        <div class="note" style="margin-top:0"><svg class="ic"><use href="#i-sparkle"/></svg><span>يعمل بالكامل دون إنترنت أو سيرفر عبر رمز QR أو كود مختصر يبدأ بـ <bdi dir="ltr">ITV1:</bdi>.</span></div>
+        <button class="btn btn-gold wide" type="button" data-sheet="familysync" style="margin-top:12px"><svg class="ic s"><use href="#i-qr"/></svg><span>إنشاء رمز QR وكود المزامنة</span></button>
+      </div>
     </section>
 
     <!-- ═════════ SETTINGS ═════════ -->
@@ -1695,7 +1712,12 @@ html[dir="ltr"] .dock button { font-size:clamp(10px,2.7vw,13px); overflow-wrap:a
     'الرئيسية وملء الشاشة|Home and full screen','المؤذن والصلوات والإقامة|Voice, prayers and Iqama','الإضاءة الليلية والاستيقاظ للصلاة|Night light and prayer wake',
     'الذاكرة والتخزين والمصحف والتفسير|Memory, storage, Quran and Tafsir','رمز من ٤ أرقام يظهر في إعدادات التلفاز|Four digits in TV settings',
     'اربط هاتفًا آخر بكل أجهزتك برابط واحد|Pair another phone with all TVs','تحديث ذاتي موثّق بـ SHA-256 بدون كمبيوتر|Verified software update',
-    'ربط MQTT التلقائي والـ Webhooks مع الإضاءة|MQTT and lighting webhooks','التلفاز|TV','هذا التلفاز|This TV'
+    'ربط MQTT التلقائي والـ Webhooks مع الإضاءة|MQTT and lighting webhooks','التلفاز|TV','هذا التلفاز|This TV',
+    'قالب ترتيب نايل سات الإسلامي والعائلي|Nilesat Islamic & Family Preset','معاينة التطابق مع قنوات تلفازك|Preview matches with your TV channels',
+    'تطبيق الترتيب مع نسخة احتياطية|Apply order with backup','استعادة النسخة السابقة|Restore previous backup',
+    'تصدير قالب JSON|Export JSON preset','استيراد قالب JSON|Import JSON preset',
+    'مزامنة الأجهزة بدون روت (QR / كود)|Non-rooted & Android TV Sync (QR / Code)',
+    'إنشاء رمز QR وكود المزامنة|Generate QR & Sync Code','نسخ الكود|Copy code'
   ];
   labels.forEach(pair => { const parts = pair.split('|'); english[parts[0]] = parts[1]; });
   const sourceText = new WeakMap();
@@ -3041,6 +3063,7 @@ html[dir="ltr"] .dock button { font-size:clamp(10px,2.7vw,13px); overflow-wrap:a
         srow('smarthome', 'sparkle', 'المنزل الذكي (Home Assistant)', 'ربط MQTT التلقائي والـ Webhooks مع الإضاءة', '') +
         srow('health', 'pulse', 'صحة التلفاز والمحتوى المحفوظ', 'الذاكرة والتخزين والمصحف والتفسير', h.mushafPages != null ? toAr(h.mushafPages) + '/٦٠٤' : '') +
         srow('pin', 'lock', 'رمز الاقتران', 'رمز من ٤ أرقام يظهر في إعدادات التلفاز', pinOf(activeTv()) ? 'محفوظ' : 'غير محفوظ') +
+        srow('familysync', 'qr', 'مزامنة الأجهزة بدون روت (QR / كود)', 'نقل الإعدادات إلى Android TV أو LG بدون روت', '') +
         srow('share', 'share', 'مشاركة الأجهزة', 'اربط هاتفًا آخر بكل أجهزتك برابط واحد', '') +
       '</div>');
     const versions = [];
@@ -3299,6 +3322,7 @@ html[dir="ltr"] .dock button { font-size:clamp(10px,2.7vw,13px); overflow-wrap:a
     power:   { t: 'توفير الطاقة', p: 'إضاءة ليلية ذكية واستيقاظ للصلاة', update: renderPowerSheet },
     health:  { t: 'صحة التلفاز', p: 'الأداء والمحتوى المحفوظ والنسخ الاحتياطي', build: buildHealth, update: renderHealth },
     pin:     { t: 'رمز الاقتران', p: 'أدخل الأرقام الأربعة الظاهرة على شاشة التلفاز', build: buildPin, update: renderPin },
+    familysync: { t: 'مزامنة الأجهزة بدون روت (QR / كود)', p: 'امسح رمز QR أو انسخ الكود لتطبيق الإعدادات على Android TV أو LG بدون روت', build: buildFamilySync, update: renderFamilySync },
     share:   { t: 'مشاركة الأجهزة', p: 'رابط واحد يربط هاتفًا آخر بكل أجهزتك', build: buildShare, update: renderShare },
     tvota:   { t: 'تحديث نظام التلفاز (OTA)', p: 'تحقق وتحديث ذاتي موثّق بـ SHA-256 مباشرة على التلفاز', build: buildTvOta, update: renderTvOta },
     smarthome: { t: 'المنزل الذكي (Home Assistant)', p: 'MQTT Auto-Discovery وWebhooks للأذان والوضع الليلي', build: buildSmartHome, update: renderSmartHome },
@@ -3826,7 +3850,7 @@ html[dir="ltr"] .dock button { font-size:clamp(10px,2.7vw,13px); overflow-wrap:a
       '<span class="lbl">قبل الأذان بـ</span>' +
       choices('wakeb', ['5', '10', '15', '20'], String(cfg.wakeBeforeMin || 5), ' د') +
       '<span class="lbl">الإغلاق من وقت الصلاة</span><div class="seg">' +
-      [['5m','٥ د'],['iqama','بعد الإقامة'],['20m','٢٠ د'],['30m','٣٠ د'],['45m','٤٥ د']].map(v => '<button type="button" data-wakeoff="' + v[0] + '" class="' + ((cfg.afterAdhanOff || '5m') === v[0] ? 'on' : '') + '">' + v[1] + '</button>').join('') +
+      [['immediate','فوراً بعد الأذان'],['5m','٥ د'],['iqama','بعد الإقامة'],['20m','٢٠ د'],['30m','٣٠ د'],['45m','٤٥ د']].map(v => '<button type="button" data-wakeoff="' + v[0] + '" class="' + ((cfg.afterAdhanOff || '5m') === v[0] ? 'on' : '') + '">' + v[1] + '</button>').join('') +
       '</div><p class="power-note">إذا استيقظ التلفاز تلقائيًا للصلاة ولم يستخدمه أحد، يُغلق تلقائيًا بعد المدة المختارة ويعيد ضبط المؤقّت للصلاة التالية.</p>');
   }
 
@@ -3856,6 +3880,25 @@ html[dir="ltr"] .dock button { font-size:clamp(10px,2.7vw,13px); overflow-wrap:a
             '<div class="fgrid" style="margin-top:2px"><input class="field" id="ch-kw" placeholder="اسم البث على التلفاز" aria-label="اسم البث على التلفاز"><input class="field" id="ch-sub" placeholder="وصف قصير" aria-label="وصف قصير"></div>' +
             '<span class="lbl">خلفية البطاقة</span><div class="art-grid" id="ch-art"></div></div></details>' +
           '<button type="button" class="btn btn-gold wide" id="btn-add-ch" style="margin-top:14px">' + ic('plus', 's') + 'إضافة القناة</button>') +
+        addCard('nilesat-preset-card', 'قالب ترتيب نايل سات الإسلامي والعائلي', 'القرآن والسنة · إسلامية · أطفال · وثائقية · مع نسخة احتياطية واستعادة',
+          '<div class="np-opts">' +
+            '<label class="np-opt"><input type="checkbox" id="np-hd" checked><span>تفضيل قنوات HD عند التطابق</span></label>' +
+            '<label class="np-opt"><input type="checkbox" id="np-enc"><span>إخفاء القنوات المشفّرة في دليل التطبيق (اختياري)</span></label>' +
+            '<label class="np-opt"><input type="checkbox" id="np-test"><span>إخفاء القنوات التجريبية والتسوّق (اختياري)</span></label>' +
+            '<label class="np-opt"><input type="checkbox" id="np-music"><span>إخفاء قنوات الموسيقى والأغاني (اختياري)</span></label>' +
+          '</div>' +
+          '<button type="button" class="btn btn-gold wide" id="btn-np-preview">' + ic('search', 's') + '<span>معاينة التطابق مع قنوات تلفازك</span></button>' +
+          '<div id="np-res" hidden>' +
+            '<div class="np-status" id="np-summary"></div>' +
+            '<div class="np-preview" id="np-list"></div>' +
+            '<button type="button" class="btn btn-gold wide" id="btn-np-apply">' + ic('check', 's') + '<span>تطبيق الترتيب مع نسخة احتياطية</span></button>' +
+          '</div>' +
+          '<div class="inline-actions" style="margin-top:10px">' +
+            '<button type="button" class="btn btn-line" id="btn-np-restore">' + ic('refresh', 's') + 'استعادة النسخة السابقة</button>' +
+            '<button type="button" class="btn btn-line" id="btn-np-export">' + ic('download', 's') + 'تصدير قالب JSON</button>' +
+          '</div>' +
+          '<label class="btn btn-line wide file-btn" style="margin-top:8px">' + ic('upload', 's') + 'استيراد قالب JSON<input type="file" id="np-import-file" accept=".json,application/json"></label>' +
+          '<div class="np-status" id="np-status">المعاينة لا تعدّل أي قناة حتى تضغط «تطبيق الترتيب مع نسخة احتياطية».</div>') +
         '<span class="lbl">المضافة <span id="cnt-ch"></span></span><div class="list" id="ls-custom-ch"></div>' +
         '<span class="lbl lbl-split">القنوات المدمجة<small class="lbl-cap">الظهور على التلفاز</small></span><div class="list" id="ls-builtin-ch"></div></div>' +
       '<div class="c-pane" id="st-radios" hidden>' +
@@ -4177,6 +4220,288 @@ html[dir="ltr"] .dock button { font-size:clamp(10px,2.7vw,13px); overflow-wrap:a
       '<div class="note"><svg class="ic"><use href="#i-lock"/></svg><span>الرابط يحتوي رموز الاقتران؛ شاركه مع أفراد البيت فقط.</span></div>';
   }
   function renderShare() { $('share-link').value = shareLink(); }
+
+  /* ── v6.3 offline QR SVG & Non-Rooted / Android TV Family Sync (ITV1:) ── */
+  const studioQrSvg = (() => {
+    const EXP = new Uint8Array(512), LOG = new Uint8Array(256);
+    for (let x = 1, i = 0; i < 255; i++) { EXP[i] = x; LOG[x] = i; x <<= 1; if (x & 0x100) x ^= 0x11D; }
+    for (let i = 255; i < 512; i++) EXP[i] = EXP[i - 255];
+    const gfMul = (a, b) => (a && b) ? EXP[LOG[a] + LOG[b]] : 0;
+    const rsGen = deg => {
+      let p = [1];
+      for (let i = 0; i < deg; i++) {
+        const nxt = new Array(p.length + 1).fill(0);
+        for (let j = 0; j < p.length; j++) { nxt[j] ^= p[j]; nxt[j + 1] ^= gfMul(p[j], EXP[i]); }
+        p = nxt;
+      }
+      return p;
+    };
+    const rsRem = (data, ecLen) => {
+      const gen = rsGen(ecLen), rem = new Uint8Array(ecLen);
+      for (let i = 0; i < data.length; i++) {
+        const f = data[i] ^ rem[0]; rem.copyWithin(0, 1); rem[ecLen - 1] = 0;
+        if (f) for (let j = 0; j < ecLen; j++) rem[j] ^= gfMul(gen[j + 1], f);
+      }
+      return rem;
+    };
+    const VER = [null,[19,7,1,[]],[34,10,1,[6,18]],[55,15,1,[6,22]],[80,20,1,[6,26]],[108,26,1,[6,30]],
+      [136,18,2,[6,34]],[156,20,2,[6,22,38]],[194,24,2,[6,24,42]],[232,30,2,[6,26,46]],[274,18,4,[6,28,50]],
+      [324,20,4,[6,30,54]],[370,24,4,[6,32,58]],[428,26,4,[6,34,62]],[461,30,4,[6,26,46,66]],[523,22,6,[6,26,48,70]],
+      [589,24,6,[6,26,50,74]],[647,28,6,[6,30,54,78]],[721,30,6,[6,30,56,82]],[795,28,7,[6,30,58,86]],[861,28,8,[6,34,62,90]]];
+    return function toSvg(text) {
+      const bytes = new TextEncoder().encode(String(text || ''));
+      const utf8 = bytes.length !== String(text || '').length;
+      let v = 1;
+      while (v < VER.length && 4 + (v < 10 ? 8 : 16) + (utf8 ? 12 : 0) + bytes.length * 8 > VER[v][0] * 8) v++;
+      if (v >= VER.length) return '';
+      const [dataCap, ecLen, blocks, align] = VER[v], size = 17 + 4 * v, bits = [];
+      const pushBits = (val, len) => { for (let i = len - 1; i >= 0; i--) bits.push((val >> i) & 1); };
+      if (utf8) { pushBits(7, 4); pushBits(26, 8); }
+      pushBits(4, 4); pushBits(bytes.length, v < 10 ? 8 : 16);
+      for (let i = 0; i < bytes.length; i++) pushBits(bytes[i], 8);
+      pushBits(0, Math.min(4, dataCap * 8 - bits.length));
+      while (bits.length % 8) bits.push(0);
+      const data = new Uint8Array(dataCap);
+      for (let i = 0; i < bits.length / 8; i++) { let b = 0; for (let j = 0; j < 8; j++) b = (b << 1) | bits[i * 8 + j]; data[i] = b; }
+      for (let i = bits.length / 8, k = 0; i < dataCap; i++, k ^= 1) data[i] = k ? 0x11 : 0xEC;
+      const blkSize = Math.floor(dataCap / blocks), shortCount = blocks - dataCap % blocks, dBlks = [], eBlks = [];
+      for (let b = 0, offset = 0; b < blocks; b++) {
+        const end = offset + blkSize + (b >= shortCount ? 1 : 0), slice = data.subarray(offset, end);
+        offset = end; dBlks.push(slice); eBlks.push(rsRem(slice, ecLen));
+      }
+      const code = [];
+      for (let i = 0; i <= blkSize; i++) for (const block of dBlks) if (i < block.length) code.push(block[i]);
+      for (let i = 0; i < ecLen; i++) for (let b = 0; b < blocks; b++) code.push(eBlks[b][i]);
+      const mod = Array.from({ length: size }, () => new Int8Array(size).fill(-1));
+      const isFn = Array.from({ length: size }, () => new Uint8Array(size));
+      const setFn = (r, c, val) => { if (r >= 0 && r < size && c >= 0 && c < size) { mod[r][c] = val ? 1 : 0; isFn[r][c] = 1; } };
+      const drawFinder = (tr, tc) => {
+        for (let dr = -1; dr <= 7; dr++) for (let dc = -1; dc <= 7; dc++) {
+          const d = Math.max(Math.abs(dr - 3), Math.abs(dc - 3));
+          setFn(tr + dr, tc + dc, (dr >= 0 && dr <= 6 && dc >= 0 && dc <= 6) && (d !== 2));
+        }
+      };
+      drawFinder(0, 0); drawFinder(0, size - 7); drawFinder(size - 7, 0);
+      for (let i = 8; i < size - 8; i++) { setFn(6, i, (i & 1) === 0); setFn(i, 6, (i & 1) === 0); }
+      for (let i = 0; i < align.length; i++) for (let j = 0; j < align.length; j++) {
+        const ar = align[i], ac = align[j];
+        if ((ar === 6 && (ac === 6 || ac === size - 7)) || (ac === 6 && ar === size - 7)) continue;
+        for (let dr = -2; dr <= 2; dr++) for (let dc = -2; dc <= 2; dc++) setFn(ar + dr, ac + dc, Math.max(Math.abs(dr), Math.abs(dc)) !== 1);
+      }
+      if (v >= 7) {
+        let rem = v << 12; for (let i = 17; i >= 12; i--) if ((rem >> i) & 1) rem ^= 0x1F25 << (i - 12);
+        const ver = (v << 12) | rem;
+        for (let i = 0; i < 18; i++) { const a = size - 11 + i % 3, b = Math.floor(i / 3), bit = (ver >> i) & 1; setFn(a, b, bit); setFn(b, a, bit); }
+      }
+      for (let i = 0; i < 9; i++) { if (!isFn[8][i]) setFn(8, i, 0); if (!isFn[i][8]) setFn(i, 8, 0); }
+      for (let i = size - 8; i < size; i++) { setFn(8, i, 0); setFn(i, 8, 0); }
+      for (let right = size - 1, bitIdx = 0; right >= 1; right -= 2) {
+        if (right === 6) right = 5;
+        const up = (((size - 1 - right) >> 1) & 1) === 0;
+        for (let step = 0; step < size; step++) {
+          const r = up ? (size - 1 - step) : step;
+          for (let k = 0; k < 2; k++) {
+            const c = right - k; if (isFn[r][c]) continue;
+            let bit = bitIdx < code.length * 8 ? ((code[bitIdx >> 3] >> (7 - (bitIdx & 7))) & 1) : 0;
+            bitIdx++; if (((r + c) & 1) === 0) bit ^= 1; mod[r][c] = bit;
+          }
+        }
+      }
+      const fmt = 0x77C4, fbit = i => (fmt >> i) & 1;
+      for (let i = 0; i <= 5; i++) mod[8][i] = fbit(14 - i);
+      mod[8][7] = fbit(8); mod[8][8] = fbit(7); mod[7][8] = fbit(6);
+      for (let i = 0; i <= 5; i++) mod[5 - i][8] = fbit(5 - i);
+      for (let i = 0; i < 8; i++) mod[8][size - 1 - i] = fbit(i);
+      for (let i = 0; i < 7; i++) mod[size - 1 - i][8] = fbit(14 - i);
+      mod[size - 8][8] = 1;
+      const q = 4, tot = size + q * 2; let d = '';
+      for (let r = 0; r < size; r++) for (let c = 0; c < size; c++) if (mod[r][c]) d += 'M' + (c + q) + ',' + (r + q) + 'h1v1h-1z';
+      return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + tot + ' ' + tot + '" shape-rendering="crispEdges" width="100%" height="100%"><rect width="' + tot + '" height="' + tot + '" fill="#FFFFFF"/><path fill="#09090D" d="' + d + '"/></svg>';
+    };
+  })();
+
+  let fsScholarHidden = [];
+  function buildFamilySyncPayload() {
+    const s = remote.settings || {};
+    const hiddenSet = new Set([...((studio && studio.custom && studio.custom.hiddenSheikhs) || []), ...fsScholarHidden]);
+    const payload = {
+      v: 1,
+      mode: s.uiMode === 'simple' ? 'simple' : 'advanced',
+      safe: s.safeMode ? 1 : 0,
+      lang: s.lang || 'ar',
+      theme: s.theme || mobileTheme || 'royal-navy',
+      cityId: s.cityId || 'cairo',
+      adhanEnabled: (s.adhan && s.adhan.enabled) ? 1 : 0
+    };
+    const hiddenScholars = Array.from(hiddenSet).filter(x => /^[a-z0-9_-]{2,60}$/i.test(x)).slice(0, 80);
+    if (hiddenScholars.length) payload.hiddenScholars = hiddenScholars;
+    const iq = s.iqama || {};
+    const defIq = { fajr: 20, dhuhr: 15, asr: 15, maghrib: 10, isha: 15 };
+    if (Object.keys(defIq).some(k => iq[k] != null && Number(iq[k]) !== defIq[k])) {
+      payload.iqama = Object.fromEntries(Object.keys(defIq).map(k => [k, Math.max(0, Math.min(60, Number(iq[k] != null ? iq[k] : defIq[k]) || 0))]));
+    }
+    return payload;
+  }
+  function familySyncCode() { return 'ITV1:' + b64encode(JSON.stringify(buildFamilySyncPayload())); }
+  function familySyncUrl(code) { return 'https://islamicdevcoder.github.io/islamic-tv-os/?family=' + encodeURIComponent(code || familySyncCode()); }
+  function buildFamilySync() {
+    return '<div class="fs-qr-card" id="fs-qr-box"></div>' +
+      '<div class="np-status" id="fs-summary" style="text-align:center;margin-bottom:10px"></div>' +
+      '<label class="lbl" for="fs-code-in">كود النقل المختصر (Transfer Code)</label>' +
+      '<textarea class="field fs-code-ta" id="fs-code-in" readonly></textarea>' +
+      '<div class="inline-actions" style="margin-top:10px">' +
+        '<button type="button" class="btn btn-gold" id="btn-fs-copy-code">' + ic('link', 's') + 'نسخ الكود</button>' +
+        '<button type="button" class="btn btn-soft" id="btn-fs-copy-url">' + ic('share', 's') + 'نسخ الرابط</button>' +
+      '</div>' +
+      '<div class="inline-actions" style="margin-top:8px">' +
+        '<button type="button" class="btn btn-line" id="btn-fs-share">' + ic('share', 's') + 'مشاركة</button>' +
+        '<button type="button" class="btn btn-line" id="btn-fs-refresh">' + ic('refresh', 's') + 'تحديث</button>' +
+      '</div>' +
+      '<div class="note"><svg class="ic"><use href="#i-sparkle"/></svg><span>امسح الرمز بهاتفك أو أدخل الكود في نافذة «تخصيص العائلة والمزامنة المحلية» على أي تلفاز Android TV أو LG بدون روت.</span></div>';
+  }
+  function paintFamilySync() {
+    const p = buildFamilySyncPayload();
+    const code = 'ITV1:' + b64encode(JSON.stringify(p));
+    const link = familySyncUrl(code);
+    const box = $('fs-qr-box');
+    if (box) setHTML(box, studioQrSvg(link));
+    const ta = $('fs-code-in');
+    if (ta) ta.value = code;
+    const sum = $('fs-summary');
+    if (sum) {
+      sum.textContent = (p.mode === 'simple' ? 'مبسّط' : 'متقدّم') + ' · ' +
+        (p.safe ? 'وضع آمن' : 'وضع عادي') + ' · ' + p.lang.toUpperCase() + ' · ' + p.theme +
+        ' · شيوخ مخفيون: ' + toAr((p.hiddenScholars || []).length);
+    }
+  }
+  async function renderFamilySync() {
+    paintFamilySync();
+    const tv = activeTv();
+    if (!tv || !hasPin(tv)) return;
+    try {
+      if (!studio) await loadStudio();
+      const prog = await api('/api/scholars/progress', 'GET', undefined, tv, 6000).catch(() => null);
+      if (prog && prog.prefs && Array.isArray(prog.prefs.hidden)) fsScholarHidden = prog.prefs.hidden;
+    } catch (_) {}
+    paintFamilySync();
+  }
+
+  /* ── v6.3 Nilesat Islamic & Family Channel Preset Pack controller ── */
+  let npCustomPreset = null;
+  let npLastPreview = null;
+  function npOptions() {
+    return {
+      preferHD: !!($('np-hd') && $('np-hd').checked),
+      hideEncrypted: !!($('np-enc') && $('np-enc').checked),
+      hideTest: !!($('np-test') && $('np-test').checked),
+      hideMusic: !!($('np-music') && $('np-music').checked)
+    };
+  }
+  async function npPreview() {
+    const tv = activeTv(), session = tvSession();
+    if (!tv) return toast('لم يتم الاتصال بالتلفاز بعد', true);
+    const st = $('np-status');
+    if (st) st.textContent = 'جارٍ مطابقة القالب مع قنوات التلفاز…';
+    try {
+      const body = { options: npOptions() };
+      if (npCustomPreset) body.customPreset = npCustomPreset; else body.presetId = 'nilesat-family';
+      const data = await api('/api/channels/presets/preview', 'POST', body, tv, 12000);
+      if (!isCurrent(session)) return;
+      npLastPreview = data;
+      const listEl = $('np-list'), sumEl = $('np-summary'), resEl = $('np-res');
+      if (sumEl) {
+        sumEl.textContent = 'تمت مطابقة ' + toAr(data.matched.length) + ' قناة من أصل ' + toAr(data.totalScanned) +
+          ' قناة ممسوحة · غير موجودة: ' + toAr(data.unmatched.length) +
+          (data.skipSuggested.length ? (' · إخفاء اختياري: ' + toAr(data.skipSuggested.length)) : '');
+      }
+      if (listEl) {
+        const rowsHtml = data.matched.map(m =>
+          '<div class="np-row"><span><b>' + esc(m.nameAr) + '</b> <small style="color:var(--muted)">(' + esc(m.matchedName) + ')</small></span>' +
+          '<span class="np-badge">' + esc(m.groupNameAr) + (m.matchedNumber ? ' · #' + esc(toAr(m.matchedNumber)) : '') + (m.isHD ? ' · HD' : '') + '</span></div>'
+        ).join('');
+        setHTML(listEl, rowsHtml || '<div class="empty">لم تُطابق أي قناة — تأكد من مسح قنوات نايل سات على التلفاز أولاً.</div>');
+      }
+      if (resEl) resEl.hidden = false;
+      if (st) st.textContent = 'المعاينة جاهزة (لم يُغيّر أي إعداد بعد). اضغط «تطبيق الترتيب مع نسخة احتياطية» للحفظ.';
+    } catch (err) {
+      if (isCurrent(session)) {
+        if (st) st.textContent = 'تعذّرت المعاينة: ' + (err.message || '');
+        toast('تعذّرت المعاينة: ' + (err.message || ''), true);
+      }
+    }
+  }
+  async function npApply() {
+    const tv = activeTv(), session = tvSession();
+    if (!tv) return toast('لم يتم الاتصال بالتلفاز بعد', true);
+    const ok = await askConfirm('تطبيق قالب نايل سات', 'سيُحفظ تلقائياً نسخة احتياطية من قائمة قنواتك الحالية قبل تطبيق الترتيب الإسلامي والعائلي. متابعة؟', 'تطبيق', false);
+    if (!ok || !isCurrent(session)) return;
+    const st = $('np-status');
+    if (st) st.textContent = 'جارٍ إنشاء نسخة احتياطية وتطبيق القالب…';
+    try {
+      const body = { options: npOptions() };
+      if (npCustomPreset) body.customPreset = npCustomPreset; else body.presetId = 'nilesat-family';
+      const r = await api('/api/channels/presets/apply', 'POST', body, tv, 15000);
+      if (!isCurrent(session)) return;
+      if (st) st.textContent = 'تم التطبيق (' + toAr(r.appliedCount) + ' قناة) · النسخة الاحتياطية: ' + r.backupId;
+      toast('تم تطبيق قالب نايل سات وحفظ نسخة احتياطية ✓');
+      loadStudio().catch(() => {});
+    } catch (err) {
+      if (isCurrent(session)) {
+        if (st) st.textContent = 'تعذّر التطبيق: ' + (err.message || '');
+        toast('تعذّر التطبيق: ' + (err.message || ''), true);
+      }
+    }
+  }
+  async function npRestore() {
+    const tv = activeTv(), session = tvSession();
+    if (!tv) return toast('لم يتم الاتصال بالتلفاز بعد', true);
+    const ok = await askConfirm('استعادة النسخة السابقة', 'استعادة قائمة القنوات وإعدادات الإخفاء إلى ما قبل تطبيق القالب؟', 'استعادة', true);
+    if (!ok || !isCurrent(session)) return;
+    try {
+      const r = await api('/api/channels/presets/restore', 'POST', {}, tv, 12000);
+      if (!isCurrent(session)) return;
+      const st = $('np-status');
+      if (st) st.textContent = 'تمت استعادة النسخة الاحتياطية: ' + r.restoredFrom;
+      toast('تمت استعادة النسخة السابقة بنجاح ✓');
+      loadStudio().catch(() => {});
+    } catch (err) {
+      if (isCurrent(session)) toast('تعذّرت الاستعادة: ' + (err.message || ''), true);
+    }
+  }
+  async function npExport() {
+    const tv = activeTv();
+    try {
+      let presetObj = npCustomPreset;
+      if (!presetObj && tv) {
+        const res = await api('/api/channels/presets', 'GET', undefined, tv, 8000);
+        presetObj = res && res.presets && res.presets[0];
+      }
+      if (!presetObj) return toast('تعذّر جلب القالب للتصدير', true);
+      const blob = new Blob([JSON.stringify(presetObj, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = (presetObj.id || 'nilesat-family') + '.json';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+      toast('تم تصدير قالب JSON بنجاح ✓');
+    } catch (err) { toast('تعذّر التصدير: ' + (err.message || ''), true); }
+  }
+  async function npImportFile(input) {
+    const file = input && input.files && input.files[0];
+    if (!file) return;
+    try {
+      if (file.size > 512 * 1024) throw new Error('حجم الملف كبير جداً');
+      const parsed = JSON.parse(await file.text());
+      if (!parsed || !Array.isArray(parsed.channels) || !parsed.channels.length) throw new Error('ملف قالب JSON غير صالح');
+      npCustomPreset = parsed;
+      toast('تم استيراد «' + (parsed.nameAr || parsed.id || 'قالب مخصص') + '» — جارٍ المعاينة…');
+      await npPreview();
+    } catch (err) {
+      toast('تعذّر استيراد القالب: ' + (err.message || ''), true);
+    } finally {
+      input.value = '';
+    }
+  }
 
   /* ── tv self-ota ── */
   let tvOtaData = null;
@@ -4754,6 +5079,14 @@ html[dir="ltr"] .dock button { font-size:clamp(10px,2.7vw,13px); overflow-wrap:a
     if (t.closest('#btn-forget')) return forgetTv();
     if (t.closest('#btn-share')) return shareFleet();
     if (t.closest('#btn-copy')) { copyText(shareLink()).then(() => toast('نُسخ الرابط'), () => { $('share-link').select(); toast('انسخ الرابط يدويًا', true); }); return; }
+    if (t.closest('#btn-np-preview')) return npPreview();
+    if (t.closest('#btn-np-apply')) return npApply();
+    if (t.closest('#btn-np-restore')) return npRestore();
+    if (t.closest('#btn-np-export')) return npExport();
+    if (t.closest('#btn-fs-copy-code')) { const c = familySyncCode(); copyText(c).then(() => toast('نُسخ كود المزامنة ✓'), () => { if ($('fs-code-in')) $('fs-code-in').select(); toast('انسخ الكود يدويًا', true); }); return; }
+    if (t.closest('#btn-fs-copy-url')) { const u = familySyncUrl(); copyText(u).then(() => toast('نُسخ رابط المزامنة ✓'), () => toast('تعذّر النسخ', true)); return; }
+    if (t.closest('#btn-fs-share')) { const u = familySyncUrl(); if (navigator.share) navigator.share({ title: 'مزامنة الواجهة الإسلامية', url: u }).catch(() => {}); else copyText(u).then(() => toast('نُسخ الرابط'), () => {}); return; }
+    if (t.closest('#btn-fs-refresh')) return renderFamilySync();
   });
   document.addEventListener('change', e => {
     const t = e.target;
@@ -4777,6 +5110,7 @@ html[dir="ltr"] .dock button { font-size:clamp(10px,2.7vw,13px); overflow-wrap:a
     if (studio && t.matches('[data-tog-ch]')) return toggleHidden('hiddenChannels', t.dataset.togCh, t.checked);
     if (studio && t.matches('[data-tog-rad]')) return toggleHidden('hiddenRadios', t.dataset.togRad, t.checked);
     if (t.id === 'file-import') return importCustom(t);
+    if (t.id === 'np-import-file') return npImportFile(t);
     if (t.id === 'adk-focus') { adkFocus = !!t.checked; lsSet('itv.adkFocus', adkFocus ? '1' : '0'); return; }
   });
   document.addEventListener('input', e => {

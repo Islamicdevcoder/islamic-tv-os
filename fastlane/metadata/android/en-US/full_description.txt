@@ -1,0 +1,20 @@
+Islamic TV OS turns your phone into a calm, private Islamic sanctuary — free, open source, with zero ads, zero accounts, and zero tracking.
+
+What works offline:
+- Prayer times, Hijri and Gregorian dates, Qibla bearing, Iqamah countdown, and Masjid Board.
+- Built-in Adhan recordings with reliable locked-screen scheduling.
+- Full Madinah Mushaf text in page order with Khatmah progress tracking and Hifz mode.
+- Authentic daily readings and Adhkar with a tasbih counter.
+
+Online features (optional):
+- Tafsir, verse translations, and Qur'an recitations with lock-screen and Bluetooth media controls.
+- Qur'an radio streams and curated scholar libraries.
+
+Built-in optional LG TV Remote:
+- Connect to a rooted LG webOS TV running the Islamic TV OS companion on your local network for navigation, volume, Wake-on-LAN, QR pairing, and settings sync.
+- Works completely standalone without a TV.
+
+Designed for every home:
+- Five visual themes and 15 languages with full right-to-left and left-to-right support.
+- Simple Mode for elders and a Child Safe PIN for families.
+- Optional camera permission for QR pairing and optional location permission for prayer-time coordinates (manual city selection is always available).

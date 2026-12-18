@@ -179,7 +179,7 @@ def verify_assets(apk, www):
         files = {name.removeprefix("assets/www/") for name in z.namelist() if name.startswith("assets/www/")}
         required = {
             "index.html", "phone.js", "phone.css", "studio-storage.js",
-            "js/desktop-modes.js", "css/desktop-modes.css",
+            "js/desktop-modes.js", "js/family-sync.js", "css/desktop-modes.css",
             "offline/pages.json", "offline/uthmani.txt",
             "js/local-quran.js", "js/qibla-screen.js", "js/scholar-libraries.js",
             "js/mobile-ux.js", "js/ota-check.js",

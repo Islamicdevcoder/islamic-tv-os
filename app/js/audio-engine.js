@@ -59,6 +59,7 @@
   let recentStop = null, listeningOwner = false;
   let pendingStop = null;
   let resumeOffset = 0, lastWrite = 0, singleTimer = null, androidSession = 0;
+  let externalProxyId = '', lastProxySig = '', lastMediaMetaSig = '', lastPosPush = 0;
   const listeningKey = 'itv.lastListening';
   const ownershipKey = 'islamic-tv-audio';
   let channel, lastClaim = 0;
@@ -162,6 +163,10 @@
   }
 
   function interruptionSnapshot() {
+    if (state.mode === 'scholar' && window.ScholarLibraries && typeof window.ScholarLibraries.getPlaybackSnapshot === 'function') {
+      const sp = window.ScholarLibraries.getPlaybackSnapshot();
+      if (sp) return { mode: 'scholar', wasPlaying: !!state.playing, scholar: sp, sleepEndsAt };
+    }
     const ref = state.mode === 'mushaf' && window.MushafEngine && window.MushafEngine.getState().playingAyah;
     if ((!ref && !session) || (session && session.options.singleTrack)) return null;
     return { mode: state.mode, reciter: currentReciter, surah: currentSurahNum,
@@ -179,6 +184,9 @@
     const saved = suspended;
     suspended = null;
     if (!saved || !saved.wasPlaying || (saved.sleepEndsAt && saved.sleepEndsAt <= Date.now())) return false;
+    if (saved.mode === 'scholar' && saved.scholar && window.ScholarLibraries && typeof window.ScholarLibraries.resumeFromSnapshot === 'function') {
+      return !!window.ScholarLibraries.resumeFromSnapshot(saved.scholar);
+    }
     const s = saved.session;
     if (saved.ref) window.MushafEngine.playFromAyah(saved.ref.surah, saved.ref.ayah, saved.ref.page);
     else {
@@ -202,10 +210,16 @@
     if (!opts.keepMushaf && window.MushafEngine && (owner === 'mushaf' || state.mode === 'mushaf')) {
       window.MushafEngine.stop({ keepElement: true });
     }
+    if (!opts.keepScholar && window.ScholarLibraries && typeof window.ScholarLibraries.stopPlayer === 'function') {
+      if (owner === 'scholar' || state.mode === 'scholar' || (typeof window.ScholarLibraries.isPlaying === 'function' && window.ScholarLibraries.isPlaying())) {
+        try { window.ScholarLibraries.stopPlayer({ keepAudioState: true }); } catch (_) {}
+      }
+    }
     if (androidSession) {
       androidSession = 0;
       try { androidBridge().nativeMediaStop(); } catch (_) {}
     }
+    stopAndroidExternalProxy();
     session = sleepSession = null;
     sleepEndOfSurah = false;
     resumeOffset = 0;
@@ -225,6 +239,202 @@
   function canDelegateNativeMedia() {
     const bridge = androidBridge();
     return !!bridge && (typeof bridge.nativeMediaPlaySession === 'function' || typeof bridge.nativeMediaPlay === 'function');
+  }
+  function canSkipCurrent() {
+    if (!state.active) return false;
+    if (state.mode === 'mushaf') return true;
+    if (state.mode === 'radio') {
+      const list = (session && (session.options.queue || session.queue)) || [];
+      return list.length > 1;
+    }
+    if (state.mode === 'surah') {
+      if (session && session.options && session.options.singleTrack) return false;
+      return true;
+    }
+    return false;
+  }
+  function resolveMediaArt(relPath) {
+    try {
+      const proto = window.location && window.location.protocol;
+      if (proto === 'http:' || proto === 'https:') {
+        return new URL(relPath, window.location.href).href;
+      }
+    } catch (_) {}
+    return '';
+  }
+  function setMediaHandler(ms, action, fn) {
+    try { ms.setActionHandler(action, fn); } catch (_) {}
+  }
+  function syncBrowserMediaSession() {
+    if (state.mode === 'scholar') return;
+    const ms = typeof navigator !== 'undefined' && navigator.mediaSession ? navigator.mediaSession : null;
+    if (!ms) return;
+    const eligible = !!(state.active && (state.mode === 'surah' || state.mode === 'radio' || state.mode === 'mushaf'));
+    if (!eligible) {
+      if (lastMediaMetaSig) {
+        lastMediaMetaSig = '';
+        try { ms.playbackState = 'none'; } catch (_) {}
+        setMediaHandler(ms, 'play', null);
+        setMediaHandler(ms, 'pause', null);
+        setMediaHandler(ms, 'previoustrack', null);
+        setMediaHandler(ms, 'nexttrack', null);
+        setMediaHandler(ms, 'stop', null);
+        setMediaHandler(ms, 'seekto', null);
+      }
+      return;
+    }
+    const title = state.title || 'القرآن الكريم';
+    const artist = state.subtitle || 'Islamic TV OS';
+    const album = state.mode === 'mushaf' ? 'مصحف الحفظ · Islamic TV OS'
+      : state.mode === 'radio' ? 'إذاعات القرآن · Islamic TV OS'
+      : 'القرآن الكريم · Islamic TV OS';
+    const artRel = state.mode === 'mushaf' ? 'assets/img/cards/art-mushaf.webp' : 'assets/img/cards/art-reciter-majed.webp';
+    const artSrc = resolveMediaArt(artRel);
+    const metaSig = [state.mode, title, artist, album, artSrc].join('|');
+    if (metaSig !== lastMediaMetaSig && typeof window.MediaMetadata === 'function') {
+      lastMediaMetaSig = metaSig;
+      try {
+        const meta = { title: title, artist: artist, album: album };
+        if (artSrc) meta.artwork = [{ src: artSrc, sizes: '512x512', type: 'image/webp' }];
+        ms.metadata = new window.MediaMetadata(meta);
+      } catch (_) {}
+    }
+    try { ms.playbackState = state.playing ? 'playing' : 'paused'; } catch (_) {}
+    const skippable = canSkipCurrent();
+    setMediaHandler(ms, 'play', () => {
+      if (!state.active) return;
+      if (!state.playing && !state.loading) togglePlay();
+    });
+    setMediaHandler(ms, 'pause', () => {
+      if (!state.active) return;
+      if (state.playing || state.loading) togglePlay();
+    });
+    setMediaHandler(ms, 'stop', () => { stop(); });
+    setMediaHandler(ms, 'previoustrack', skippable ? () => {
+      if (state.mode === 'mushaf' && window.MushafEngine && typeof window.MushafEngine.prevAyah === 'function') {
+        window.MushafEngine.prevAyah();
+      } else if (state.mode === 'radio') {
+        stepRadio(-1);
+      } else if (state.mode === 'surah') {
+        stepSurah(-1);
+      }
+    } : null);
+    setMediaHandler(ms, 'nexttrack', skippable ? () => {
+      if (state.mode === 'mushaf' && window.MushafEngine && typeof window.MushafEngine.nextAyah === 'function') {
+        window.MushafEngine.nextAyah();
+      } else if (state.mode === 'radio') {
+        stepRadio(1);
+      } else if (state.mode === 'surah') {
+        stepSurah(1);
+      }
+    } : null);
+    setMediaHandler(ms, 'seekto', state.mode === 'surah' && !androidSession && !sessionNative() ? (details) => {
+      if (!details || !Number.isFinite(details.seekTime)) return;
+      const el = getElement();
+      if (el && Number.isFinite(el.duration) && el.duration > 0) {
+        try { el.currentTime = Math.max(0, Math.min(el.duration, details.seekTime)); } catch (_) {}
+        pushBrowserPositionState(el, true);
+      }
+    } : null);
+  }
+  function pushBrowserPositionState(el, force) {
+    if (state.mode !== 'surah' || !el) return;
+    const ms = typeof navigator !== 'undefined' && navigator.mediaSession ? navigator.mediaSession : null;
+    if (!ms || typeof ms.setPositionState !== 'function') return;
+    const now = Date.now();
+    if (!force && now - lastPosPush < 2000) return;
+    const dur = Number(el.duration);
+    const pos = Number(el.currentTime) || 0;
+    if (!Number.isFinite(dur) || dur <= 0) return;
+    lastPosPush = now;
+    try {
+      ms.setPositionState({
+        duration: dur,
+        playbackRate: el.playbackRate > 0 ? el.playbackRate : 1,
+        position: Math.max(0, Math.min(dur, pos))
+      });
+    } catch (_) {}
+  }
+  function stopAndroidExternalProxy() {
+    if (!externalProxyId) return;
+    const id = externalProxyId;
+    externalProxyId = '';
+    lastProxySig = '';
+    const phone = window.IslamicAndroid;
+    if (phone && typeof phone.nativeMediaStopExternal === 'function') {
+      try { phone.nativeMediaStopExternal(id); } catch (_) {}
+    }
+  }
+  function syncAndroidExternalProxy() {
+    if (state.mode === 'scholar') return;
+    const phone = window.IslamicAndroid;
+    if (!phone || typeof phone.nativeMediaUpdateExternal !== 'function') return;
+    // Online surah & radio use QuranMediaService's native MediaPlayer directly (androidSession).
+    // Local files and Mushaf ayah recitations play in WebView <audio>, so mirror them via proxy mode.
+    const needsProxy = !!(state.active && !androidSession && (state.mode === 'mushaf' || (state.mode === 'surah' && currentLocal)));
+    if (!needsProxy) {
+      stopAndroidExternalProxy();
+      return;
+    }
+    if (!externalProxyId) externalProxyId = 'ae:' + tabId + ':' + (++sessionSeq);
+    const el = sharedEl || document.getElementById('tvAudio');
+    const posMs = el && Number.isFinite(el.currentTime) ? Math.round(Math.max(0, el.currentTime) * 1000) : 0;
+    const durMs = el && Number.isFinite(el.duration) && el.duration > 0 ? Math.round(el.duration * 1000) : 0;
+    const payload = {
+      active: true,
+      kind: state.mode === 'mushaf' ? 'mushaf' : 'local',
+      sessionId: externalProxyId,
+      title: state.title || 'القرآن الكريم',
+      subtitle: state.subtitle || 'Islamic TV OS',
+      playing: !!state.playing,
+      buffering: !!state.loading,
+      canSkip: canSkipCurrent(),
+      positionMs: posMs,
+      durationMs: durMs
+    };
+    const sig = [payload.sessionId, payload.kind, payload.title, payload.subtitle, payload.playing, payload.buffering, payload.canSkip, Math.floor(durMs / 1000)].join('|');
+    if (sig === lastProxySig) return;
+    lastProxySig = sig;
+    try { phone.nativeMediaUpdateExternal(JSON.stringify(payload)); } catch (_) {}
+  }
+  function syncExternalMediaEvent(ev) {
+    if (!ev || ev.source !== 'proxy') return false;
+    if (!externalProxyId || (ev.sessionId && String(ev.sessionId) !== String(externalProxyId))) return false;
+    if (!state.active || state.mode === 'scholar') return false;
+    if (ev.type === 'remote-play') {
+      if (!state.playing && !state.loading) togglePlay();
+      return true;
+    }
+    if (ev.type === 'remote-pause') {
+      if (state.playing || state.loading) togglePlay();
+      return true;
+    }
+    if (ev.type === 'remote-stop') {
+      externalProxyId = '';
+      lastProxySig = '';
+      stop();
+      return true;
+    }
+    if (ev.type === 'next' || ev.type === 'prev' || ev.type === 'previous') {
+      const delta = ev.type === 'next' ? 1 : -1;
+      if (state.mode === 'mushaf' && window.MushafEngine) {
+        if (delta > 0 && typeof window.MushafEngine.nextAyah === 'function') window.MushafEngine.nextAyah();
+        else if (delta < 0 && typeof window.MushafEngine.prevAyah === 'function') window.MushafEngine.prevAyah();
+      } else if (state.mode === 'radio') {
+        stepRadio(delta);
+      } else if (state.mode === 'surah') {
+        stepSurah(delta);
+      }
+      return true;
+    }
+    if (ev.type === 'remote-seek' && Number.isFinite(ev.positionMs) && state.mode === 'surah') {
+      const el = getElement();
+      if (el && Number.isFinite(el.duration) && el.duration > 0) {
+        try { el.currentTime = Math.max(0, Math.min(el.duration, ev.positionMs / 1000)); } catch (_) {}
+      }
+      return true;
+    }
+    return false;
   }
   function startAndroidMedia() {
     if (!session || currentLocal || !session.options.nativeMedia || !canDelegateNativeMedia()) return false;
@@ -332,6 +542,8 @@
       remember(true);
     }
     state = Object.assign({}, state, change);
+    syncBrowserMediaSession();
+    syncAndroidExternalProxy();
     listeners.forEach(fn => fn(Object.assign({}, state)));
   }
 
@@ -566,7 +778,10 @@
       stop();
     };
     el.ontimeupdate = () => {
-      if (token === attempt && owner === 'audio') remember(false);
+      if (token === attempt && owner === 'audio') {
+        remember(false);
+        pushBrowserPositionState(el, false);
+      }
       if (token !== attempt || owner !== 'audio' || state.mode !== 'surah' || !sleepEndOfSurah) return;
       watchSurahEnd(el, token);
     };
@@ -1206,7 +1421,7 @@
 
   window.AudioEngine = {
     stopAllPlayback, suspendForAdhan, resumeAfterAdhan, getLastListening, resumeLastListening,
-    retryNow, claimPlayback, canDelegateNativeMedia, syncNativeMediaState,
+    retryNow, claimPlayback, canDelegateNativeMedia, syncNativeMediaState, syncExternalMediaEvent,
     getElement,
     claim,
     releaseElement,
@@ -1265,8 +1480,9 @@
       }
       if (change && !change.active && !change.mode) owner = null;
       else if (change && change.mode) owner = change.mode;
+      const fallbackOrigin = change && change.originRoom ? change.originRoom : (change && change.mode === 'mushaf' ? 'mushaf' : (change && change.mode === 'scholar' ? 'scholars' : ''));
       publish(Object.assign({ radioId: currentRadioId, surahNum: currentSurahNum, sleepEndOfSurah,
-        originRoom: change.mode === 'mushaf' ? 'mushaf' : '', nextItem:null, retryCount:0, retryAt:0 }, change));
+        originRoom: fallbackOrigin, nextItem:null, retryCount:0, retryAt:0 }, change));
     },
     subscribe(fn) {
       listeners.add(fn);

@@ -2946,9 +2946,9 @@
   }
 
   /* ══════════════════════════════════════════════════════════ now playing & transport */
-  const NP_KICKER_KEYS = { radio: 'liveNow', surah: 'nowPlaying', mushaf: 'mushafRecitation' };
-  const ND_MODE_KEYS = { mushaf: 'modeMushaf', surah: 'modeSurah', radio: 'modeRadio' };
-  const ND_SKIP_KEYS = { mushaf: ['prevAyah', 'nextAyah'], surah: ['prevSurah', 'nextSurah'], radio: ['prevStation', 'nextStation'] };
+  const NP_KICKER_KEYS = { radio: 'liveNow', surah: 'nowPlaying', mushaf: 'mushafRecitation', scholar: 'sheikhsTitle' };
+  const ND_MODE_KEYS = { mushaf: 'modeMushaf', surah: 'modeSurah', radio: 'modeRadio', scholar: 'sheikhsTitle' };
+  const ND_SKIP_KEYS = { mushaf: ['prevAyah', 'nextAyah'], surah: ['prevSurah', 'nextSurah'], radio: ['prevStation', 'nextStation'], scholar: ['prev', 'next'] };
   let lastSkipAt = 0;
   function transport(cmd) {
     if (cmd === 'prev' || cmd === 'next') {
@@ -2959,6 +2959,7 @@
     const st = audioState();
     const mode = st && st.active ? st.mode : null;
     if (cmd === 'toggle') {
+      if (mode === 'scholar' && window.ScholarLibraries && typeof window.ScholarLibraries.togglePlay === 'function') { window.ScholarLibraries.togglePlay(); return; }
       if (mode === 'mushaf' && ME) { me('togglePlay'); return; }
       if (mode) { ae('togglePlay'); return; }
       if (activeRoom === 'mushaf' && !ND.open && ME) { mPlay(); return; }
@@ -2969,6 +2970,7 @@
         window.IslamicAndroid.stopNativeAdhan();
         cancelPendingPostAdhan();
       }
+      if (mode === 'scholar' && window.ScholarLibraries && typeof window.ScholarLibraries.stopPlayer === 'function') { window.ScholarLibraries.stopPlayer(); return; }
       if (!mode) ae('stop');
       if (mode === 'mushaf' && ME) { me('stop'); return; }
       if (mode) { ae('stop'); return; }
@@ -2976,7 +2978,9 @@
       return;
     }
     const delta = cmd === 'next' ? 1 : -1;
-    if (mode === 'mushaf' && ME) {
+    if (mode === 'scholar' && window.ScholarLibraries && typeof window.ScholarLibraries.stepEpisode === 'function') {
+      window.ScholarLibraries.stepEpisode(delta);
+    } else if (mode === 'mushaf' && ME) {
       me(delta > 0 ? 'nextAyah' : 'prevAyah');
     } else if (mode === 'surah' && AE) {
       ae('stepSurah', delta);
@@ -5782,6 +5786,7 @@
         ramadanRow +
         setRow(T('adhanLabel') || 'صوت الأذان وتكبيرات العيد', '', adhanControls, true, 'set-adhan') + adhanPolicyRows() +
         setRow(T('safeModeLabel') || 'حماية الأطفال (Safe Mode)', '', safeControls, true, 'set-safe') +
+        (window.FamilySync ? setRow(T('familySyncLabel') || (S.lang === 'ar' ? 'تخصيص العائلة والمزامنة (QR / كود)' : 'Family Customization & QR Sync'), '', setBtn('openFamilySync', '', T('familySyncBtn') || (S.lang === 'ar' ? 'تخصيص العائلة' : 'Family Sync'), 'sliders'), true, 'set-family-sync') : '') +
         setRow(T('cardPaletteLabel') || 'لون بطاقة القراءة', TT('readingTitle', 'وضع القراءة المتأمّلة'), paletteBtns, true, 'set-card-palette') +
         setRow((T('openWizardBtn') || 'معالج الإعداد السريع') + ' · v' + APP_VERSION, '', setBtn('openWizard', '', T('openWizardBtn') || 'معالج الإعداد السريع', 'sparkles') + otaUpdateBtn, true) +
         '</div>';
@@ -5800,6 +5805,7 @@
           setBtn('openTvStudio', '', HAS_TAURI ? T('tvRemoteBtn') : T('openTvStudio'), 'tv'), true, 'set-tvstudio')) +
         setRow(T('adhanLabel') || 'صوت الأذان وتكبيرات العيد', T('adhanHint') || 'تشغيل الأذان عند دخول وقت الصلاة', adhanControls, true, 'set-adhan') + adhanPolicyRows() +
         setRow(T('safeModeLabel') || 'حماية الأطفال (Safe Mode)', T('safeModeHint') || 'يطلب رمز PIN قبل فتح التطبيقات الخارجية أو الإعدادات', safeControls, true, 'set-safe') +
+        (window.FamilySync ? setRow(T('familySyncLabel') || (S.lang === 'ar' ? 'تخصيص العائلة والمزامنة المحلية (QR / كود)' : 'Family Customization & Local Sync (QR / Code)'), T('familySyncHint') || (S.lang === 'ar' ? 'إخفاء الشيوخ والوضع الآمن ونقل الإعدادات بدون روت' : 'Hide scholars, set Safe Mode, and sync via QR/code without root'), setBtn('openFamilySync', '', T('familySyncBtn') || (S.lang === 'ar' ? 'فتح تخصيص العائلة' : 'Open Family Sync'), 'sliders'), true, 'set-family-sync') : '') +
         (isStandalone ? '' : setRow(T('offlineMushafLabel') || 'المصحف دون إنترنت', T('offlineMushafHint') || 'نزّل صفحات المصحف لاستخدامها دون إنترنت', offlineHtml, true, 'set-offline')) +
         setRow(T('iqamaLabel') || 'دقائق الإقامة بعد الأذان', T('iqamaHint') || 'الدقائق بين الأذان والإقامة', iqamaHtml, true, 'set-iqama') +
         setRow(T('cityLabel') || 'المدينة', esc(T('cityHint')), cityBtn) +
@@ -6132,6 +6138,7 @@
       openPinModal('set', T('pinNewPrompt'));
       PIN.previous = pin;
     }, T('changePin')),
+    openFamilySync: () => { if (window.FamilySync) { closeSettingsIfOpen(); window.FamilySync.openModal(); } },
     pinKey: (arg) => handlePinKey(arg),
     offlineDownload: () => {
       toast(T('tstDlStart'));
@@ -6181,6 +6188,10 @@
     npStop: () => npStop(),
     npOpen: () => {
       const st = audioState() || {};
+      if (st.mode === 'scholar' && window.ScholarLibraries && typeof window.ScholarLibraries.openPlayer === 'function') {
+        window.ScholarLibraries.openPlayer();
+        return;
+      }
       const room = st.mode === 'mushaf' ? 'mushaf' : st.originRoom;
       if (room === 'scholars' || room === 'youtube' || room === 'mushaf') { showRoom(room); return; }
       showRoom('audio');
@@ -6861,6 +6872,13 @@
           if (!ev.preview && (!pendingPostAdhan || pendingPostAdhan.source === 'phone')) {
             showPostAdhanDua(ev.occurrenceId || (pendingPostAdhan && pendingPostAdhan.id));
           }
+          return;
+        }
+        if (ev && ev.source === 'proxy') {
+          if (window.ScholarLibraries && typeof window.ScholarLibraries.handleNativeMediaEvent === 'function' && window.ScholarLibraries.handleNativeMediaEvent(ev)) {
+            return;
+          }
+          if (AE && typeof AE.syncExternalMediaEvent === 'function') AE.syncExternalMediaEvent(ev);
           return;
         }
         if (AE && AE.syncNativeMediaState) AE.syncNativeMediaState(ev);

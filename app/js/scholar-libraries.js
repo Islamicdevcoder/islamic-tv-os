@@ -1932,6 +1932,657 @@
     renderHub('sc:' + from);
   }
 
+  /* ─────────────────────────────────────────────── in-app scholar audio/video player (non-TV) */
+  var YT_API_STATE = { loaded: false, loading: false, queue: [] };
+  var SP = {
+    active: false, minimized: false, audioOnly: false,
+    sid: '', vid: '', listId: '', idx: -1,
+    title: '', scholarName: '', listTitle: '', portrait: '',
+    playing: false, loading: false, error: '',
+    positionSec: 0, durationSec: 0,
+    sessionId: '', playToken: 0, endedToken: -1,
+    yt: null, ytReady: false, pendingVid: '', pendingStart: 0,
+    el: null, tickTimer: null, apiTimer: null,
+    lastProxySig: '', lastMetaSig: '', lastPosAt: 0
+  };
+  var SP_SEQ = 0;
+
+  function canUseInAppPlayer() {
+    if (isTv() || isOfflineOrWallpaper()) return false;
+    var b = window.TvBridge;
+    if (b && typeof b.getPlatformCapabilities === 'function') {
+      try {
+        var caps = b.getPlatformCapabilities();
+        if (caps && (caps.isRootedLg || caps.isNonRootedLg || caps.isAndroidTv || caps.isWallpaper)) return false;
+      } catch (_) {}
+    }
+    return true;
+  }
+  function isAutoContinueOn() {
+    if (window.AudioEngine && typeof window.AudioEngine.getAutoContinue === 'function') {
+      return !!window.AudioEngine.getAutoContinue();
+    }
+    return true;
+  }
+  function spList() {
+    return SP.sid ? findList(SP.sid, SP.listId, SP.vid) : null;
+  }
+  function spCanSkip() {
+    var l = spList();
+    return !!(l && l.e && l.e.length > 1);
+  }
+  function spResolveUrl(rel) {
+    if (!rel) return '';
+    if (/^https?:\/\//i.test(rel)) return rel;
+    try {
+      var proto = window.location && window.location.protocol;
+      if (proto === 'http:' || proto === 'https:') return new URL(rel, window.location.href).href;
+    } catch (_) {}
+    return '';
+  }
+  function spSetMsHandler(ms, action, fn) {
+    try { ms.setActionHandler(action, fn); } catch (_) {}
+  }
+  function spClearMediaSession() {
+    SP.lastMetaSig = '';
+    var ms = typeof navigator !== 'undefined' && navigator.mediaSession ? navigator.mediaSession : null;
+    if (!ms) return;
+    try { ms.playbackState = 'none'; } catch (_) {}
+    spSetMsHandler(ms, 'play', null);
+    spSetMsHandler(ms, 'pause', null);
+    spSetMsHandler(ms, 'previoustrack', null);
+    spSetMsHandler(ms, 'nexttrack', null);
+    spSetMsHandler(ms, 'stop', null);
+    spSetMsHandler(ms, 'seekto', null);
+  }
+  function spSyncMediaSession() {
+    var ms = typeof navigator !== 'undefined' && navigator.mediaSession ? navigator.mediaSession : null;
+    if (!ms) return;
+    if (!SP.active) { spClearMediaSession(); return; }
+    var thumbUrl = SYNC_VID.test(SP.vid) ? ('https://i.ytimg.com/vi/' + SP.vid + '/hqdefault.jpg') : '';
+    var portraitUrl = spResolveUrl(SP.portrait);
+    var album = SP.listTitle || 'Islamic TV OS';
+    var metaSig = [SP.vid, SP.title, SP.scholarName, album, thumbUrl, portraitUrl].join('|');
+    if (metaSig !== SP.lastMetaSig && typeof window.MediaMetadata === 'function') {
+      SP.lastMetaSig = metaSig;
+      try {
+        var art = [];
+        if (thumbUrl) art.push({ src: thumbUrl, sizes: '480x360', type: 'image/jpeg' });
+        if (portraitUrl) art.push({ src: portraitUrl, sizes: '160x160', type: 'image/webp' });
+        var meta = { title: SP.title || SP.scholarName || 'Islamic TV OS', artist: SP.scholarName || 'Islamic TV OS', album: album };
+        if (art.length) meta.artwork = art;
+        ms.metadata = new window.MediaMetadata(meta);
+      } catch (_) {}
+    }
+    try { ms.playbackState = SP.playing ? 'playing' : 'paused'; } catch (_) {}
+    var skippable = spCanSkip();
+    spSetMsHandler(ms, 'play', function () {
+      if (SP.active && !SP.playing) spResume();
+    });
+    spSetMsHandler(ms, 'pause', function () {
+      if (SP.active && (SP.playing || SP.loading)) spPause();
+    });
+    spSetMsHandler(ms, 'stop', function () { stopScholarPlayer(); });
+    spSetMsHandler(ms, 'previoustrack', skippable ? function () { stepScholarEpisode(-1); } : null);
+    spSetMsHandler(ms, 'nexttrack', skippable ? function () { stepScholarEpisode(1); } : null);
+    spSetMsHandler(ms, 'seekto', function (details) {
+      if (!SP.active || !SP.yt || !details || !isFinite(details.seekTime)) return;
+      try {
+        SP.yt.seekTo(Math.max(0, details.seekTime), true);
+        SP.positionSec = Math.max(0, details.seekTime);
+        spPushPositionState(true);
+      } catch (_) {}
+    });
+  }
+  function spPushPositionState(force) {
+    if (!SP.active || SP.durationSec <= 0) return;
+    var ms = typeof navigator !== 'undefined' && navigator.mediaSession ? navigator.mediaSession : null;
+    if (!ms || typeof ms.setPositionState !== 'function') return;
+    var t = now();
+    if (!force && t - SP.lastPosAt < 2000) return;
+    SP.lastPosAt = t;
+    try {
+      ms.setPositionState({
+        duration: SP.durationSec,
+        playbackRate: 1,
+        position: Math.max(0, Math.min(SP.durationSec, SP.positionSec))
+      });
+    } catch (_) {}
+  }
+  function spSyncAndroidProxy(force) {
+    var phone = window.IslamicAndroid;
+    if (!phone || typeof phone.nativeMediaUpdateExternal !== 'function') return;
+    if (!SP.active) {
+      if (SP.sessionId && typeof phone.nativeMediaStopExternal === 'function') {
+        try { phone.nativeMediaStopExternal(SP.sessionId); } catch (_) {}
+      } else if (typeof phone.setBackgroundAudioActive === 'function') {
+        try { phone.setBackgroundAudioActive(false); } catch (_) {}
+      }
+      SP.lastProxySig = '';
+      return;
+    }
+    var payload = {
+      active: true,
+      kind: 'scholar',
+      sessionId: SP.sessionId,
+      title: SP.title || SP.scholarName || 'Islamic TV OS',
+      subtitle: SP.scholarName || 'Islamic TV OS',
+      playing: !!SP.playing,
+      buffering: !!SP.loading,
+      canSkip: spCanSkip(),
+      positionMs: Math.round(Math.max(0, SP.positionSec) * 1000),
+      durationMs: Math.round(Math.max(0, SP.durationSec) * 1000)
+    };
+    var sig = [payload.sessionId, payload.title, payload.subtitle, payload.playing, payload.buffering, payload.canSkip, Math.floor(SP.durationSec)].join('|');
+    if (!force && sig === SP.lastProxySig) return;
+    SP.lastProxySig = sig;
+    try { phone.nativeMediaUpdateExternal(JSON.stringify(payload)); } catch (_) {}
+  }
+  function spSyncExternalState(skipAudioEngine) {
+    if (!skipAudioEngine && window.AudioEngine && typeof window.AudioEngine.setExternalState === 'function') {
+      if (SP.active) {
+        window.AudioEngine.setExternalState({
+          active: true,
+          mode: 'scholar',
+          originRoom: 'scholars',
+          playing: !!SP.playing,
+          loading: !!SP.loading,
+          title: SP.title || SP.scholarName || '',
+          subtitle: SP.scholarName || '',
+          error: SP.error || null
+        });
+      } else if (window.AudioEngine.getState && window.AudioEngine.getState().mode === 'scholar') {
+        window.AudioEngine.setExternalState({
+          active: false,
+          mode: null,
+          originRoom: '',
+          playing: false,
+          loading: false,
+          title: '',
+          subtitle: '',
+          error: null
+        });
+      }
+    }
+    spSyncMediaSession();
+    spSyncAndroidProxy(false);
+    spRenderUi();
+  }
+  function spStartTick() {
+    if (SP.tickTimer) return;
+    SP.tickTimer = setInterval(function () {
+      if (!SP.active || !SP.yt || !SP.ytReady) return;
+      try {
+        var cur = Number(SP.yt.getCurrentTime && SP.yt.getCurrentTime());
+        var dur = Number(SP.yt.getDuration && SP.yt.getDuration());
+        var durChanged = false;
+        if (isFinite(cur) && cur >= 0) SP.positionSec = cur;
+        if (isFinite(dur) && dur > 0) {
+          if (Math.abs(dur - SP.durationSec) >= 2) durChanged = true;
+          SP.durationSec = dur;
+        }
+        if (SP.playing) spPushPositionState(false);
+        if (durChanged) spSyncAndroidProxy(true);
+      } catch (_) {}
+    }, 2000);
+  }
+  function spStopTick() {
+    if (SP.tickTimer) { clearInterval(SP.tickTimer); SP.tickTimer = null; }
+  }
+  function ensureYtApi(cb) {
+    if (window.YT && typeof window.YT.Player === 'function') {
+      YT_API_STATE.loaded = true;
+      cb(true);
+      return;
+    }
+    YT_API_STATE.queue.push(cb);
+    if (YT_API_STATE.loading) return;
+    YT_API_STATE.loading = true;
+    var prevReady = window.onYouTubeIframeAPIReady;
+    var finish = function (ok) {
+      if (SP.apiTimer) { clearTimeout(SP.apiTimer); SP.apiTimer = null; }
+      YT_API_STATE.loading = false;
+      YT_API_STATE.loaded = !!ok;
+      var list = YT_API_STATE.queue.slice();
+      YT_API_STATE.queue = [];
+      for (var i = 0; i < list.length; i++) {
+        try { list[i](ok); } catch (_) {}
+      }
+    };
+    window.onYouTubeIframeAPIReady = function () {
+      if (typeof prevReady === 'function') { try { prevReady(); } catch (_) {} }
+      finish(true);
+    };
+    SP.apiTimer = setTimeout(function () {
+      if (!YT_API_STATE.loaded) finish(false);
+    }, 12000);
+    try {
+      var s = document.createElement('script');
+      s.src = 'https://www.youtube.com/iframe_api';
+      s.async = true;
+      s.onerror = function () { finish(false); };
+      (document.head || document.documentElement).appendChild(s);
+    } catch (_) {
+      finish(false);
+    }
+  }
+  function ensurePlayerDom() {
+    if (SP.el && document.body.contains(SP.el)) return SP.el;
+    var el = document.createElement('div');
+    el.id = 'sl-player';
+    el.className = 'sl-player';
+    el.setAttribute('role', 'region');
+    el.setAttribute('aria-label', T('sheikhsTitle', null, 'دروس المشايخ'));
+    el.hidden = true;
+    el.innerHTML =
+      '<div class="slp-sheet">' +
+        '<div class="slp-head">' +
+          '<div class="slp-meta">' +
+            '<span class="slp-kicker" id="slp-kicker"></span>' +
+            '<b class="slp-title" id="slp-title"></b>' +
+            '<small class="slp-sub" id="slp-sub"></small>' +
+          '</div>' +
+          '<div class="slp-head-acts">' +
+            '<button type="button" class="slp-ibtn" id="slp-mode" aria-pressed="false"></button>' +
+            '<button type="button" class="slp-ibtn" id="slp-min" aria-label="Minimize"></button>' +
+            '<button type="button" class="slp-ibtn is-close" id="slp-close" aria-label="Stop"></button>' +
+          '</div>' +
+        '</div>' +
+        '<div class="slp-stage" id="slp-stage">' +
+          '<div class="slp-audio-cover" id="slp-audio-cover">' +
+            '<span class="slp-eq" id="slp-eq"><i></i><i></i><i></i><i></i></span>' +
+            '<span class="slp-cover-note" id="slp-cover-note"></span>' +
+          '</div>' +
+          '<div class="slp-frame-wrap" id="slp-frame-wrap"><div id="slp-yt-host"></div></div>' +
+        '</div>' +
+        '<p class="slp-err" id="slp-err" hidden></p>' +
+        '<div class="slp-controls">' +
+          '<button type="button" class="slp-cbtn" id="slp-prev"></button>' +
+          '<button type="button" class="slp-cbtn is-main" id="slp-play"></button>' +
+          '<button type="button" class="slp-cbtn" id="slp-next"></button>' +
+          '<button type="button" class="slp-pill" id="slp-auto" aria-pressed="true"></button>' +
+          '<button type="button" class="slp-pill" id="slp-ext"></button>' +
+        '</div>' +
+      '</div>';
+    document.body.appendChild(el);
+    SP.el = el;
+    document.getElementById('slp-play').addEventListener('click', function () { toggleScholarPlay(); });
+    document.getElementById('slp-prev').addEventListener('click', function () { stepScholarEpisode(-1); });
+    document.getElementById('slp-next').addEventListener('click', function () { stepScholarEpisode(1); });
+    document.getElementById('slp-min').addEventListener('click', function () { minimizeScholarPlayer(true); });
+    document.getElementById('slp-close').addEventListener('click', function () { stopScholarPlayer(); });
+    document.getElementById('slp-mode').addEventListener('click', function () {
+      SP.audioOnly = !SP.audioOnly;
+      spRenderUi();
+    });
+    document.getElementById('slp-auto').addEventListener('click', function () {
+      var next = !isAutoContinueOn();
+      if (window.AudioEngine && typeof window.AudioEngine.setAutoContinue === 'function') {
+        window.AudioEngine.setAutoContinue(next);
+      }
+      spRenderUi();
+    });
+    document.getElementById('slp-ext').addEventListener('click', function () {
+      var vid = SP.vid;
+      var a = v54();
+      stopScholarPlayer();
+      if (vid && a && typeof a.openVideo === 'function') a.openVideo(vid);
+    });
+    return el;
+  }
+  function spRenderUi() {
+    if (!SP.el) return;
+    SP.el.hidden = !SP.active;
+    if (!SP.active) return;
+    SP.el.classList.toggle('is-mini', !!SP.minimized);
+    SP.el.classList.toggle('is-audio-only', !!SP.audioOnly);
+    SP.el.classList.toggle('is-playing', !!SP.playing && !SP.loading);
+    var ar = lang() === 'ar';
+    var l = spList();
+    var posLabel = l && l.e && l.e.length > 1 && SP.idx >= 0
+      ? (ar ? ('الحلقة ' + N(SP.idx + 1) + ' من ' + N(l.e.length)) : ('Episode ' + N(SP.idx + 1) + ' of ' + N(l.e.length)))
+      : (ar ? 'درس علمي' : 'Scholar lesson');
+    var kicker = document.getElementById('slp-kicker');
+    if (kicker) kicker.textContent = SP.loading ? (ar ? 'جارٍ التشغيل…' : 'Loading…') : posLabel;
+    var titleEl = document.getElementById('slp-title');
+    if (titleEl) titleEl.textContent = SP.title || SP.scholarName || '';
+    var subEl = document.getElementById('slp-sub');
+    if (subEl) subEl.textContent = [SP.scholarName, SP.listTitle].filter(Boolean).join(' · ');
+    var noteEl = document.getElementById('slp-cover-note');
+    if (noteEl) noteEl.textContent = ar ? 'الاستماع في الخلفية مفعّل — يستمر الصوت عند قفل الشاشة' : 'Background listening active — audio continues when locked';
+    var modeBtn = document.getElementById('slp-mode');
+    if (modeBtn) {
+      modeBtn.setAttribute('aria-pressed', SP.audioOnly ? 'true' : 'false');
+      modeBtn.textContent = SP.audioOnly ? (ar ? 'فيديو' : 'Video') : (ar ? 'صوت فقط' : 'Audio');
+    }
+    var minBtn = document.getElementById('slp-min');
+    if (minBtn) minBtn.textContent = ar ? 'تصغير' : 'Hide';
+    var closeBtn = document.getElementById('slp-close');
+    if (closeBtn) closeBtn.textContent = '✕';
+    var prevBtn = document.getElementById('slp-prev');
+    var nextBtn = document.getElementById('slp-next');
+    var playBtn = document.getElementById('slp-play');
+    var canSkip = spCanSkip();
+    if (prevBtn) { prevBtn.disabled = !canSkip; prevBtn.textContent = ar ? 'السابق' : 'Prev'; }
+    if (nextBtn) { nextBtn.disabled = !canSkip; nextBtn.textContent = ar ? 'التالي' : 'Next'; }
+    if (playBtn) playBtn.textContent = SP.playing ? (ar ? 'إيقاف مؤقت' : 'Pause') : (ar ? 'تشغيل' : 'Play');
+    var autoBtn = document.getElementById('slp-auto');
+    if (autoBtn) {
+      var ac = isAutoContinueOn();
+      autoBtn.classList.toggle('is-on', ac);
+      autoBtn.setAttribute('aria-pressed', ac ? 'true' : 'false');
+      autoBtn.textContent = ar ? (ac ? 'تلقائي: مفعّل' : 'تلقائي: متوقف') : (ac ? 'Auto-next: On' : 'Auto-next: Off');
+    }
+    var extBtn = document.getElementById('slp-ext');
+    if (extBtn) extBtn.textContent = 'YouTube ↗';
+    var errEl = document.getElementById('slp-err');
+    if (errEl) {
+      errEl.hidden = !SP.error;
+      errEl.textContent = SP.error || '';
+    }
+  }
+  function spConfigureIframe() {
+    try {
+      var iframe = SP.yt && typeof SP.yt.getIframe === 'function' ? SP.yt.getIframe() : null;
+      if (iframe) {
+        iframe.setAttribute('allow', 'autoplay; encrypted-media; picture-in-picture');
+        iframe.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
+      }
+    } catch (_) {}
+  }
+  function handleScholarEnded(token) {
+    if (!SP.active || token !== SP.playToken || token === SP.endedToken) return;
+    SP.endedToken = token;
+    var sid = SP.sid, vid = SP.vid;
+    var l = spList();
+    if (sid && VALID_VID.test(vid)) {
+      setWatched(sid, vid, true);
+      saveProgress();
+      refreshAll();
+    }
+    if (isAutoContinueOn() && l && l.e && SP.idx >= 0 && SP.idx + 1 < l.e.length) {
+      var nextEp = l.e[SP.idx + 1];
+      if (nextEp && SYNC_VID.test(nextEp.id)) {
+        loadEpisodeInPlayer(sid, nextEp.id, l.id, 0);
+        return;
+      }
+    }
+    SP.playing = false;
+    SP.loading = false;
+    spStopTick();
+    if (l && l.e && SP.idx >= 0 && SP.idx + 1 >= l.e.length) {
+      toast(T('heweny.tstAllDone', null, 'أكملت هذه السلسلة، بارك الله فيك'));
+    }
+    spSyncExternalState(false);
+  }
+  function mountYtPlayer(vid, startSec, token) {
+    ensurePlayerDom();
+    if (SP.yt && SP.ytReady && typeof SP.yt.loadVideoById === 'function') {
+      try {
+        if (startSec > 0) SP.yt.loadVideoById({ videoId: vid, startSeconds: Math.floor(startSec) });
+        else SP.yt.loadVideoById(vid);
+        spConfigureIframe();
+        return;
+      } catch (_) {}
+    }
+    SP.pendingVid = vid;
+    SP.pendingStart = startSec || 0;
+    ensureYtApi(function (ok) {
+      if (!SP.active || token !== SP.playToken) return;
+      if (!ok || !window.YT || typeof window.YT.Player !== 'function') {
+        SP.loading = false;
+        SP.playing = false;
+        SP.error = lang() === 'ar'
+          ? 'تعذر تحميل مشغّل يوتيوب. تأكد من الاتصال بالإنترنت أو افتح الدرس في يوتيوب.'
+          : 'Could not load YouTube player. Check internet connection or open in YouTube.';
+        spSyncExternalState(false);
+        return;
+      }
+      if (SP.yt) {
+        try { SP.yt.destroy(); } catch (_) {}
+        SP.yt = null;
+        SP.ytReady = false;
+      }
+      var wrap = document.getElementById('slp-frame-wrap');
+      if (wrap) wrap.innerHTML = '<div id="slp-yt-host"></div>';
+      var vars = { autoplay: 1, playsinline: 1, rel: 0, modestbranding: 1, enablejsapi: 1, iv_load_policy: 3 };
+      if (SP.pendingStart > 0) vars.start = Math.floor(SP.pendingStart);
+      try {
+        if (window.location && /^https?:$/i.test(window.location.protocol) && window.location.origin) {
+          vars.origin = window.location.origin;
+        }
+      } catch (_) {}
+      try {
+        SP.yt = new window.YT.Player('slp-yt-host', {
+          width: '100%',
+          height: '100%',
+          videoId: SP.pendingVid,
+          playerVars: vars,
+          events: {
+            onReady: function (ev) {
+              if (!SP.active) return;
+              SP.ytReady = true;
+              spConfigureIframe();
+              try { ev.target.playVideo(); } catch (_) {}
+            },
+            onStateChange: function (ev) {
+              if (!SP.active || !ev) return;
+              var st = ev.data;
+              if (st === 1) {
+                SP.playing = true;
+                SP.loading = false;
+                SP.error = '';
+                try {
+                  var d = Number(SP.yt.getDuration && SP.yt.getDuration());
+                  if (isFinite(d) && d > 0) SP.durationSec = d;
+                  var c = Number(SP.yt.getCurrentTime && SP.yt.getCurrentTime());
+                  if (isFinite(c) && c >= 0) SP.positionSec = c;
+                } catch (_) {}
+                spStartTick();
+                spSyncExternalState(false);
+                spPushPositionState(true);
+              } else if (st === 2) {
+                SP.playing = false;
+                SP.loading = false;
+                spSyncExternalState(false);
+              } else if (st === 3 || st === -1) {
+                SP.playing = false;
+                SP.loading = true;
+                spSyncExternalState(false);
+              } else if (st === 0) {
+                handleScholarEnded(SP.playToken);
+              }
+            },
+            onError: function (ev) {
+              if (!SP.active) return;
+              var code = ev && ev.data;
+              SP.playing = false;
+              SP.loading = false;
+              spStopTick();
+              SP.error = (code === 101 || code === 150 || code === 153)
+                ? (lang() === 'ar' ? 'صاحب القناة منع التشغيل المضمّن — اضغط YouTube ↗ للفتح' : 'Embedding disabled for this video — tap YouTube ↗ to watch')
+                : (lang() === 'ar' ? 'تعذر تشغيل الدرس — تحقق من الإنترنت أو اضغط YouTube ↗' : 'Could not play lesson — check connection or tap YouTube ↗');
+              spSyncExternalState(false);
+            }
+          }
+        });
+      } catch (_) {
+        SP.loading = false;
+        SP.error = lang() === 'ar' ? 'تعذر تشغيل المشغّل المضمّن' : 'Could not start embedded player';
+        spSyncExternalState(false);
+      }
+    });
+  }
+  function loadEpisodeInPlayer(sid, vid, listId, startSec) {
+    var sc = H.byId[sid];
+    var l = findList(sid, listId, vid);
+    var idx = l ? epIndex(l, vid) : -1;
+    var ep = l && idx >= 0 ? l.e[idx] : null;
+    if (window.AudioEngine && typeof window.AudioEngine.stopAllPlayback === 'function') {
+      try { window.AudioEngine.stopAllPlayback({ replacing: true, keepScholar: true }); } catch (_) {}
+    }
+    if (window.AudioEngine && typeof window.AudioEngine.claimPlayback === 'function') {
+      try { window.AudioEngine.claimPlayback(); } catch (_) {}
+    }
+    SP.active = true;
+    SP.sid = sid;
+    SP.vid = vid;
+    SP.listId = l ? l.id : (listId || '');
+    SP.idx = idx;
+    SP.title = ep ? String(ep.t || '') : (l ? l.t : (sc ? scName(sc) : ''));
+    SP.scholarName = sc ? scName(sc) : '';
+    SP.listTitle = l ? l.t : '';
+    SP.portrait = sc && sc.portrait ? sc.portrait : '';
+    SP.playing = false;
+    SP.loading = true;
+    SP.error = '';
+    SP.positionSec = Math.max(0, Number(startSec) || 0);
+    SP.durationSec = 0;
+    SP.playToken += 1;
+    SP.endedToken = -1;
+    if (!SP.sessionId) SP.sessionId = 'sp:' + now() + ':' + (++SP_SEQ);
+    SP.lastProxySig = '';
+    if (SP.listId) confirmEpisodeStarted(sid, SP.listId, vid);
+    else recordLast(sid, vid, '');
+    spSyncExternalState(false);
+    mountYtPlayer(vid, SP.positionSec, SP.playToken);
+  }
+  function startScholarPlayer(sid, vid, listId, startSec) {
+    SP.minimized = false;
+    var go = function () { loadEpisodeInPlayer(sid, vid, listId, startSec || 0); };
+    var st = catState(sid);
+    if (st && st.data) go();
+    else ensureCatalog(sid).then(go, go);
+  }
+  function spPause() {
+    if (!SP.active) return;
+    SP.playing = false;
+    SP.loading = false;
+    try { if (SP.yt && SP.ytReady && typeof SP.yt.pauseVideo === 'function') SP.yt.pauseVideo(); } catch (_) {}
+    spSyncExternalState(false);
+  }
+  function spResume() {
+    if (!SP.active) return;
+    SP.loading = true;
+    SP.error = '';
+    try {
+      if (SP.yt && SP.ytReady && typeof SP.yt.playVideo === 'function') SP.yt.playVideo();
+      else mountYtPlayer(SP.vid, SP.positionSec, SP.playToken);
+    } catch (_) {}
+    spSyncExternalState(false);
+  }
+  function toggleScholarPlay() {
+    if (!SP.active) return false;
+    if (SP.playing || SP.loading) spPause();
+    else spResume();
+    return true;
+  }
+  function stepScholarEpisode(delta) {
+    if (!SP.active) return false;
+    var l = spList();
+    if (!l || !l.e || !l.e.length) return false;
+    var cur = SP.idx >= 0 ? SP.idx : epIndex(l, SP.vid);
+    var nextIdx = cur + (Number(delta) >= 0 ? 1 : -1);
+    if (nextIdx < 0) {
+      try {
+        if (SP.yt && SP.ytReady && typeof SP.yt.seekTo === 'function') {
+          SP.yt.seekTo(0, true);
+          SP.positionSec = 0;
+          spPushPositionState(true);
+        }
+      } catch (_) {}
+      return true;
+    }
+    if (nextIdx >= l.e.length) {
+      toast(T('heweny.tstAllDone', null, lang() === 'ar' ? 'نهاية السلسلة' : 'End of series'));
+      return false;
+    }
+    var target = l.e[nextIdx];
+    if (!target || !SYNC_VID.test(target.id)) return false;
+    loadEpisodeInPlayer(SP.sid, target.id, l.id, 0);
+    return true;
+  }
+  function minimizeScholarPlayer(mini) {
+    if (!SP.active) return;
+    SP.minimized = !!mini;
+    spRenderUi();
+  }
+  function openScholarPlayer() {
+    if (!SP.active) return false;
+    SP.minimized = false;
+    spRenderUi();
+    return true;
+  }
+  function stopScholarPlayer(opts) {
+    opts = opts || {};
+    var wasActive = SP.active;
+    var prevSession = SP.sessionId;
+    spStopTick();
+    if (SP.apiTimer) { clearTimeout(SP.apiTimer); SP.apiTimer = null; }
+    SP.active = false;
+    SP.minimized = false;
+    SP.playing = false;
+    SP.loading = false;
+    SP.error = '';
+    SP.playToken += 1;
+    SP.sessionId = '';
+    SP.lastProxySig = '';
+    if (SP.yt) {
+      try { if (typeof SP.yt.stopVideo === 'function') SP.yt.stopVideo(); } catch (_) {}
+      try { if (typeof SP.yt.destroy === 'function') SP.yt.destroy(); } catch (_) {}
+      SP.yt = null;
+      SP.ytReady = false;
+    }
+    var wrap = document.getElementById('slp-frame-wrap');
+    if (wrap) wrap.innerHTML = '<div id="slp-yt-host"></div>';
+    if (SP.el) SP.el.hidden = true;
+    if (wasActive || prevSession) {
+      var phone = window.IslamicAndroid;
+      if (phone && typeof phone.nativeMediaStopExternal === 'function') {
+        try { phone.nativeMediaStopExternal(prevSession || ''); } catch (_) {}
+      } else if (phone && typeof phone.setBackgroundAudioActive === 'function') {
+        try { phone.setBackgroundAudioActive(false); } catch (_) {}
+      }
+    }
+    spClearMediaSession();
+    if (wasActive && !opts.keepAudioState) {
+      spSyncExternalState(false);
+    }
+    return wasActive;
+  }
+  function handleScholarNativeMediaEvent(ev) {
+    if (!ev || ev.source !== 'proxy' || !SP.active) return false;
+    if (ev.sessionId && SP.sessionId && String(ev.sessionId) !== String(SP.sessionId)) return false;
+    if (ev.type === 'remote-play') { spResume(); return true; }
+    if (ev.type === 'remote-pause') { spPause(); return true; }
+    if (ev.type === 'remote-stop') { stopScholarPlayer(); return true; }
+    if (ev.type === 'next') { stepScholarEpisode(1); return true; }
+    if (ev.type === 'prev' || ev.type === 'previous') { stepScholarEpisode(-1); return true; }
+    if (ev.type === 'remote-seek' && isFinite(ev.positionMs)) {
+      try {
+        if (SP.yt && SP.ytReady && typeof SP.yt.seekTo === 'function') {
+          var sec = Math.max(0, Number(ev.positionMs) / 1000);
+          SP.yt.seekTo(sec, true);
+          SP.positionSec = sec;
+          spPushPositionState(true);
+        }
+      } catch (_) {}
+      return true;
+    }
+    return false;
+  }
+  function getScholarPlaybackSnapshot() {
+    if (!SP.active || !SP.sid || !SP.vid) return null;
+    return { sid: SP.sid, vid: SP.vid, listId: SP.listId, positionSec: SP.positionSec, audioOnly: SP.audioOnly, minimized: SP.minimized };
+  }
+  function resumeScholarFromSnapshot(snap) {
+    if (!snap || !snap.sid || !SYNC_VID.test(snap.vid || '')) return false;
+    SP.audioOnly = !!snap.audioOnly;
+    SP.minimized = !!snap.minimized;
+    loadEpisodeInPlayer(snap.sid, snap.vid, snap.listId || '', snap.positionSec || 0);
+    return true;
+  }
+
   /* ─────────────────────────────────────────────── actions */
   function recordLast(sid, vid, listId) {
     var l = findList(sid, listId, vid);
@@ -1953,6 +2604,15 @@
   function play(sid, vid, listId) {
     if (!H.byId[sid] || !VALID_VID.test(vid || '')) return;
     var a = v54();
+    if (canUseInAppPlayer() && SYNC_VID.test(vid)) {
+      var launch = function () { startScholarPlayer(sid, vid, listId || '', 0); };
+      if (a && typeof a.guardSafeMode === 'function') {
+        a.guardSafeMode(launch, T('tstOpeningLesson', null, 'فتح الدرس'));
+      } else {
+        launch();
+      }
+      return;
+    }
     if (!a || typeof a.openVideo !== 'function') return;
     Promise.resolve(a.openVideo(vid)).then(function (result) {
       if (result === true || (result && result.ok === true)) confirmEpisodeStarted(sid, listId, vid);
@@ -2152,6 +2812,10 @@
     var b = v54();
     if (b) {
       b.registerBack(function (activeRoom) {
+        if (SP.active && !SP.minimized) {
+          minimizeScholarPlayer(true);
+          return true;
+        }
         if (activeRoom !== 'youtube') return false;
         var sub = effectiveSub();
         if (sub === 'libraries') {
@@ -2193,6 +2857,7 @@
       if (wasDetail) renderDetail(H.listId, keep); else renderGrid(keep);
     }
     if (CM.el && CM.el.classList.contains('is-open')) renderModal(hkOfModal());
+    if (SP.active) spRenderUi();
   }
   function hkOfModal() {
     var f = focusedEl();
@@ -2279,6 +2944,14 @@
       return true;
     },
     getRadioStations: getRadioStations,
+    isPlaying: function () { return !!SP.active; },
+    togglePlay: toggleScholarPlay,
+    stepEpisode: stepScholarEpisode,
+    openPlayer: openScholarPlayer,
+    stopPlayer: stopScholarPlayer,
+    handleNativeMediaEvent: handleScholarNativeMediaEvent,
+    getPlaybackSnapshot: getScholarPlaybackSnapshot,
+    resumeFromSnapshot: resumeScholarFromSnapshot,
     normalizeSearch: fold, searchAll: searchAllCatalogs, confirmEpisodeStarted: confirmEpisodeStarted,
     getNextEpisode: getNextEpisode,
     exportProgress: function () { return JSON.parse(JSON.stringify(H.progress)); },

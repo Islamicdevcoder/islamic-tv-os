@@ -234,3 +234,24 @@ html[dir="ltr"] #book.is-hifz-hidden .phone-page::before {
   align-items: center;
   justify-content: center;
 }
+
+#sl-player:not(.is-mini) {
+  padding: 10px 10px calc(74px + env(safe-area-inset-bottom, 0px));
+}
+#sl-player .slp-frame-wrap {
+  height: min(48vw, 210px);
+}
+html[data-theme="andalus-sand"] #sl-player:not(.is-mini) .slp-sheet {
+  background: rgba(246, 240, 230, 0.97);
+  color: #1e1711;
+  border-color: rgba(135, 91, 22, 0.42);
+}
+html[data-theme="andalus-sand"] #sl-player .slp-kicker,
+html[data-theme="andalus-sand"] #sl-player .slp-ibtn.is-close,
+html[data-theme="andalus-sand"] #sl-player .slp-pill.is-on {
+  color: #875b16;
+}
+html[data-theme="andalus-sand"] #sl-player .slp-cbtn.is-main {
+  background: #875b16;
+  color: #fff9ee;
+}

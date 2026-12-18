@@ -82,7 +82,7 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 
 | الجهاز | التنزيل | ملاحظات |
 |---|---|---|
-| **Android TV · Google TV · Fire TV** ‏(v6.1.0) | [`Islamic-TV-AndroidTV.apk`](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk) | لجهاز التلفاز نفسه. بلا روت. يعمل بأزرار الاتجاهات ويظهر في واجهة Leanback، ويحدّث نفسه مع التحقق من بصمة SHA-256. |
+| **Android TV · Google TV · Fire TV** ‏(v6.2.0) | [`Islamic-TV-AndroidTV.apk`](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk) · [Obtainium](https://raw.githubusercontent.com/Islamicdevcoder/islamic-tv-os/main/docs/obtainium-tv.json) | لجهاز التلفاز نفسه. بلا روت. يعمل بأزرار الاتجاهات ويظهر في واجهة Leanback، ويحدّث نفسه مع التحقق من بصمة SHA-256، أو استورد ملف Obtainium للتحديث التلقائي من إصدارات GitHub. |
 | **تلفاز LG الذكي — بلا روت** | [حزمة `.ipk` من أحدث إصدار](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest) | ثبّتها عبر وضع المطوّر ([webOS Dev Manager](https://github.com/webosbrew/dev-manager-desktop)) أو [webOS Homebrew Channel](https://github.com/webosbrew/webos-homebrew-channel). تبقى شاشة LG الرئيسية كما هي. |
 | **متصفح أي تلفاز ذكي** | [افتح التطبيق مباشرة](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=ar) | بلا تثبيت. |
 | **تلفاز LG — مع روت** | [`islamic-tv.zip`](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/islamic-tv.zip) | واجهة رئيسية كاملة مع الخدمة المرافقة. راجع [الإعداد المتقدم](#إعداد-متقدم-تلفاز-lg-مع-روت) بالأسفل. |
@@ -91,7 +91,7 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 
 | الجهاز | التنزيل | ملاحظات |
 |---|---|---|
-| **Windows 10 و 11 (64 بت)** | [`.exe` أو `.msi`](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest) | أيقونة في شريط المهام تعرض الصلاة القادمة، وأذان في الخلفية، وتشغيل مع النظام، ووضع ملء الشاشة الهادئ (`F11`). |
+| **Windows 10 و 11 (64 بت)** | [`.exe` أو `.msi`](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest) · [WinGet](docs/stores/winget/README.md) | أيقونة في شريط المهام تعرض الصلاة القادمة، وأذان في الخلفية، وتشغيل مع النظام، ووضع ملء الشاشة الهادئ (`F11`). ملفات حزمة WinGet للإصدار 6.2.0 (`Islamicdevcoder.IslamicTVOS`) جاهزة في `dist/store-kit/winget/manifests/i/Islamicdevcoder/IslamicTVOS/6.2.0` (`winget install Islamicdevcoder.IslamicTVOS` بعد اعتمادها في `winget-pkgs`). |
 | **macOS ‏(Apple Silicon)** | [`.dmg`](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest) أو Homebrew | `brew install --cask islamicdevcoder/tap/islamic-tv-os` |
 | **Linux ‏(64 بت)** | [`.AppImage` أو `.deb`](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest) | نسخة AppImage محمولة، أو حزمة deb لتوزيعتَي Debian و Ubuntu. |
 | **خلفية حيّة لسطح المكتب** | [`islamic-tv-wallpaper.zip`](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/islamic-tv-wallpaper.zip) | لبرنامج [Lively Wallpaper](https://www.rocksdanister.com/lively/) أو Wallpaper Engine، مع تبديل فوري للسمة واللغة والمدينة. |
@@ -109,7 +109,7 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 
 | الجهاز | التنزيل | ملاحظات |
 |---|---|---|
-| **تطبيق أندرويد الكامل + ريموت التلفاز** ‏(v6.1.0) | [`Islamic-TV-Remote.apk`](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk) | أندرويد 8.0 أو أحدث. تعمل فيه دون إنترنت مواقيت الصلاة وخمسة تسجيلات للأذان ونص المصحف وقراءات من 10 كتب، ويحتاج التفسير والتلاوات والإذاعات ومقاطع المشايخ إلى الإنترنت. ريموت تلفاز LG اختياري تفعّله بلمسة: اكتشاف تلقائي في الشبكة المنزلية، وإيقاظ عبر Wake-on-LAN، واقتران برمز QR. يُثبَّت فوق تطبيق «ريموت أندرويد» السابق. |
+| **تطبيق أندرويد الكامل + ريموت التلفاز** ‏(v6.2.0) | [`Islamic-TV-Remote.apk`](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk) · [Obtainium](https://raw.githubusercontent.com/Islamicdevcoder/islamic-tv-os/main/docs/obtainium.json) | أندرويد 8.0 أو أحدث. تعمل فيه دون إنترنت مواقيت الصلاة وخمسة تسجيلات للأذان ونص المصحف وقراءات من 10 كتب، ويحتاج التفسير والتلاوات والإذاعات ومقاطع المشايخ إلى الإنترنت. استورد [`docs/obtainium.json`](docs/obtainium.json) في [Obtainium](docs/stores/obtainium/README.md) للتحديث التلقائي. ريموت تلفاز LG اختياري تفعّله بلمسة: اكتشاف تلقائي في الشبكة المنزلية، وإيقاظ عبر Wake-on-LAN، واقتران برمز QR. يُثبَّت فوق تطبيق «ريموت أندرويد» السابق. |
 | **iPhone و iPad** | [افتح التطبيق](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=ar) | تطبيق ويب. في Safari اضغط **مشاركة** ثم **إضافة إلى الشاشة الرئيسية**. بعد الزيارة الأولى تعمل الكتب العشرة وحساب المواقيت دون إنترنت، أما تسجيل الأذان والمصحف والتفسير والصوت فتحتاج إلى الإنترنت. |
 
 <details>

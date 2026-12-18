@@ -95,6 +95,7 @@ for name in companion.js smarthome.js ota.js data.js adhan.js prayer.js customiz
 done
 if [ -d "$base/mobile-assets" ]; then cp -Rp "$base/mobile-assets" "$stage/old-mobile-assets"; fi
 if [ -d "$base/scholars" ]; then cp -Rp "$base/scholars" "$stage/old-scholars"; fi
+if [ -d "$base/presets" ]; then cp -Rp "$base/presets" "$stage/old-presets"; fi
 if [ -f "$hook" ]; then cp -p "$hook" "$stage/old-hook"; fi
 apk_new=0
 if [ -s "$stage/Islamic-TV-Remote.apk" ]; then apk_new=1; fi
@@ -108,6 +109,7 @@ install_files() {
     mv "$stage/companion.js" "$base/companion.js" &&
     rm -rf "$base/mobile-assets" && mv "$stage/mobile-assets" "$base/mobile-assets" &&
     rm -rf "$base/scholars" && mv "$stage/scholars" "$base/scholars" &&
+    ( [ ! -d "$stage/presets" ] || ( rm -rf "$base/presets" && mv "$stage/presets" "$base/presets" ) ) &&
     ( [ "$apk_new" -eq 0 ] || mv "$stage/Islamic-TV-Remote.apk" "$base/Islamic-TV-Remote.apk" ) &&
     chmod 755 "$stage/hook" &&
     mv "$stage/hook" "$hook" &&
@@ -127,6 +129,8 @@ if ! install_files; then
     if [ -d "$stage/old-mobile-assets" ]; then mv "$stage/old-mobile-assets" "$base/mobile-assets"; fi
     rm -rf "$base/scholars"
     if [ -d "$stage/old-scholars" ]; then mv "$stage/old-scholars" "$base/scholars"; fi
+    rm -rf "$base/presets"
+    if [ -d "$stage/old-presets" ]; then mv "$stage/old-presets" "$base/presets"; fi
     if [ -f "$stage/old-hook" ]; then
         mv "$stage/old-hook" "$hook"
         "$hook" start 8>&-
@@ -184,6 +188,11 @@ def companion_files():
         src = scholars / name
         if src.is_file() and not src.is_symlink():
             files[f"scholars/{name}"] = src
+    presets = ROOT / "app/assets/presets"
+    if presets.is_dir():
+        for preset in sorted(presets.glob("*.json")):
+            if preset.is_file() and not preset.is_symlink():
+                files[f"presets/{preset.name}"] = preset
     return files
 
 
