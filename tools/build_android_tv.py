@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Package the existing dist/standalone tree as an offline Android TV APK."""
+"""Package the app tree as an offline Android TV APK."""
 
 import json
 import os
@@ -23,9 +23,46 @@ BUILD = APP / "build"
 DIST = ROOT / "dist"
 APK = DIST / "Islamic-TV-AndroidTV.apk"
 EXCLUDE = {"sw.js", "manifest.webmanifest", "appinfo.json", ".nojekyll", "README-STANDALONE.md",
-           "ota-check.js", "get.html"}
-VERSION = "6.1.0"
+           "ota-check.js", "get.html",
+           "desktop-modes.js", "mobile-ux.js", "pwa-install.js",
+           "heweny-library.js", "heweny-library.json",
+           "social-preview.png", "app-icon-512.png", "app-icon-192.png"}
+VERSION = "6.2.0"
 PACKAGE = "com.islamic.tv.sanctuary"
+
+# MainActivity also reads this asset for onPageStarted. Keep both entry points
+# identical and synchronous so even preboot.js sees the real platform.
+TV_BOOTSTRAP = """\
+window.__ISLAMIC_TV_PLATFORM__ = 'android-tv';
+window.__ISLAMIC_TV_CAPABILITIES__ = Object.freeze({
+  isAndroidTv: true, isRootedLg: false, hasCompanion: false, hasLgApps: false,
+  hasSatellite: false, hasColorKeys: false, hasScreenOffShortcut: true
+});
+window.__ISLAMIC_TV_SHORTCUTS__ = Object.freeze({
+  nightDim: 'Menu', screenOff: 'Hold Menu', screenOffAlt: 'Info'
+});
+"""
+
+# The shared bridge normally gets its catalogue from the LG companion.
+# Android has a separate launcher API and no inputs or satellite tuner.
+TV_CATALOGUE = """
+(function (bridge) {
+  bridge.getCatalogue = async function () {
+    var apps = [];
+    try { apps = window.AndroidTV.listInstalledApps(); } catch (_) {}
+    return { apps: Array.isArray(apps) ? apps : [], inputs: [] };
+  };
+  bridge.getChannels = async function () { return []; };
+  bridge.findSatelliteChannel = async function () { return null; };
+  bridge.openApp = async function (id) {
+    try {
+      if (!window.AndroidTV.launchApp(id)) return false;
+    } catch (_) { return false; }
+    try { if (window.AudioEngine) window.AudioEngine.stop(); } catch (_) {}
+    return true;
+  };
+})(window.TvBridge);
+"""
 
 
 def version_code(version):
@@ -90,12 +127,10 @@ def artwork():
 
 
 def stage_assets():
-    src = DIST / "standalone"
+    # Source directly from app so a stale dist/standalone cannot ship outdated assets.
+    src = ROOT / "app"
     if not (src / "assets/library/bukhari.json").is_file():
-        raise RuntimeError("Build dist/standalone with tools/build_standalone.py first.")
-    metadata = json.loads((src / "appinfo.json").read_text(encoding="utf-8"))
-    if metadata.get("id") != PACKAGE or metadata.get("version") != VERSION:
-        raise RuntimeError("Standalone package or version does not match the Android TV build")
+        raise RuntimeError("Missing app/assets/library/bukhari.json.")
     www = BUILD / "assets/www"
     def ignore(directory, names):
         return EXCLUDE.intersection(names) | offline_exclusions(directory, names)
@@ -105,9 +140,39 @@ def stage_assets():
     index = www / "index.html"
     html = index.read_text(encoding="utf-8")
     html = re.sub(r' *<link rel="manifest"[^>]*>', '', html)
-    html = re.sub(r' *<script defer src="js/(?:desktop-modes|mobile-ux|pwa-install|ota-check)\.js"></script>', '', html)
+    html = re.sub(r' *<script defer src="js/(?:desktop-modes|mobile-ux|pwa-install|ota-check)\.js"></script>\r?\n?', '', html)
+    html = re.sub(r'data-app-version="[^"]+"', f'data-app-version="{VERSION}"', html)
     html = re.sub(r'(<meta property="og:title" content="Islamic TV OS v)[\d.]+', rf'\g<1>{VERSION}', html)
+    boot = '<script src="js/android-tv.js"></script>'
+    first_script = html.find('<script')
+    if first_script < 0 or first_script >= html.find('src="js/app.js"'):
+        raise RuntimeError("Android TV bootstrap must precede the launcher.")
+    html = html[:first_script] + boot + '\n  ' + html[first_script:]
+    (www / "js/android-tv.js").write_text(TV_BOOTSTRAP, encoding="utf-8")
+    # Older launchers unconditionally prepend LG Home even for a real Android
+    # catalogue. Apply this compatibility fix only to that exact staged layout.
+    launcher = www / "js/app.js"
+    source = launcher.read_text(encoding="utf-8")
+    legacy = r"CH\.tiles = \[\{ kind: 'lg', [^\n]+?\}\]\.concat\(apps, inputs\);"
+    if re.search(legacy, source):
+        tiles = """CH.tiles = apps;
+    $('#apps-row').previousElementSibling.hidden = !apps.length;
+    $('#apps-row').hidden = !apps.length;"""
+        launcher.write_text(re.sub(legacy, tiles, source), encoding="utf-8")
+        html = html.replace("</head>", """  <style>
+    #ch-scroll [hidden], #ch-scroll #apps-row ~ *,
+    #room-channels [data-i18n="roomChannelsSub"],
+    #room-channels [data-i18n="secFavChannelsSub"] { display: none !important; }
+  </style>
+</head>""")
+        html = re.sub(r'<span data-i18n="secApps">.*?</small>', 'Android TV', html)
+    if '__ISLAMIC_TV_SHORTCUTS__' not in source:
+        html = re.sub(r'<small data-i18n="ndAppsHint">.*?</small>',
+                      '<small><span data-i18n="nightDim">Night Dim</span> (Menu) · '
+                      '<span data-i18n="blackAudioOnly">Audio only</span> (Hold Menu / Info)</small>', html)
     html = html.replace("</head>", '  <script defer src="js/tv-input.js"></script>\n</head>')
+    if 'src="js/tv-input.js"' not in html:
+        raise RuntimeError("Failed to inject js/tv-input.js into index.html")
     index.write_text(html, encoding="utf-8")
     shutil.copyfile(APP / "tv-input.js", www / "js/tv-input.js")
 
@@ -118,7 +183,7 @@ def stage_assets():
     base = "const base = 'http://' + hostname + ':8085';"
     if base not in js:
         raise RuntimeError("Check the standalone companion URL before packaging.")
-    bridge.write_text(js.replace(base, "const base = '';"), encoding="utf-8")
+    bridge.write_text(js.replace(base, "const base = '';") + TV_CATALOGUE, encoding="utf-8")
 
 
 def verify(apk, aapt2, signer, align):
@@ -156,7 +221,8 @@ def verify(apk, aapt2, signer, align):
     with zipfile.ZipFile(apk) as z:
         if z.testzip() or not any(name.endswith("/tv_banner.png") for name in z.namelist()):
             raise RuntimeError("Damaged APK or missing TV banner")
-        for name in ("classes.dex", "assets/www/index.html", "assets/www/js/tv-input.js",
+        for name in ("classes.dex", "assets/www/index.html", "assets/www/js/android-tv.js",
+                     "assets/www/js/tv-input.js",
                      "assets/www/assets/library/bukhari.json"):
             print(f"Verified {name} ({z.getinfo(name).file_size:,} bytes)")
             if not z.getinfo(name).file_size:

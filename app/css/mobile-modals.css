@@ -55,11 +55,77 @@ html.is-mobile-portrait[data-mobile-ux] :is(.modal-body, #settings-body, .wiz-bo
   overflow-y: auto;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
-  scrollbar-width: thin;
-  scrollbar-color: var(--gold-line-strong) transparent;
+  scrollbar-width: none;
 }
 html.is-mobile-portrait[data-mobile-ux] :is(.modal-body, #settings-body, .wiz-body) { padding: 12px 14px 20px; flex: 1 1 auto; }
-html.is-mobile-portrait[data-mobile-ux] :is(.modal-body, .wiz-body)::-webkit-scrollbar { display: none; }
+html.is-mobile-portrait[data-mobile-ux] .modal-body::-webkit-scrollbar,
+html.is-mobile-portrait[data-mobile-ux] .wiz-body::-webkit-scrollbar { width: 0; height: 0; display: none; }
+#stage.is-mobile-portrait .modal-body,
+#stage.is-mobile-portrait #settings-body,
+#stage.is-mobile-portrait .qibla-body,
+#stage.is-mobile-portrait .wiz-body,
+#stage.is-mobile-portrait .df-body,
+#stage.is-mobile-portrait #rm-canvas,
+#stage.is-mobile-portrait #pin-card,
+#stage.is-mobile-portrait #masjid-overlay,
+#stage.is-mobile-portrait #nd-drift {
+  scrollbar-width: none;
+}
+#stage.is-mobile-portrait .modal-body::-webkit-scrollbar,
+#stage.is-mobile-portrait #settings-body::-webkit-scrollbar,
+#stage.is-mobile-portrait .qibla-body::-webkit-scrollbar,
+#stage.is-mobile-portrait .wiz-body::-webkit-scrollbar,
+#stage.is-mobile-portrait .df-body::-webkit-scrollbar,
+#stage.is-mobile-portrait #rm-canvas::-webkit-scrollbar,
+#stage.is-mobile-portrait #pin-card::-webkit-scrollbar,
+#stage.is-mobile-portrait #masjid-overlay::-webkit-scrollbar,
+#stage.is-mobile-portrait #nd-drift::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+  display: none;
+}
+#stage.is-mobile-portrait #settings-modal .modal-card,
+#stage.is-mobile-portrait #qibla-modal .modal-card {
+  width: calc(100vw - 12px) !important;
+  max-width: min(calc(100vw - 12px), 520px) !important;
+  max-height: calc(100dvh - 16px) !important;
+  border-radius: 20px !important;
+}
+#stage.is-mobile-portrait #qibla-modal .modal-head {
+  padding: 10px 14px 8px;
+}
+#stage.is-mobile-portrait #qibla-modal .qibla-body {
+  flex-direction: column;
+  align-items: stretch;
+  padding: 8px 14px 16px;
+  gap: 8px;
+  overflow-y: auto;
+}
+#stage.is-mobile-portrait #qibla-modal .qb-dial-wrap {
+  width: min(62vw, 224px);
+  height: auto;
+  aspect-ratio: 1;
+  margin: 0 auto;
+}
+#stage.is-mobile-portrait #qibla-modal .qb-info { gap: 8px; }
+#stage.is-mobile-portrait #qibla-modal .qb-hero { gap: 2px; align-items: center; text-align: center; }
+#stage.is-mobile-portrait #qibla-modal .qb-kicker { font-size: 12.5px; gap: 6px; }
+#stage.is-mobile-portrait #qibla-modal .qb-kicker i[data-icon] { font-size: 16px; }
+#stage.is-mobile-portrait #qibla-modal .qb-deg { justify-content: center; gap: 8px; }
+#stage.is-mobile-portrait #qibla-modal .qb-deg b { font-size: 38px; line-height: 1.05; }
+#stage.is-mobile-portrait #qibla-modal .qb-deg span { font: 700 18px/1.25 var(--f-ui); }
+#stage.is-mobile-portrait #qibla-modal .qb-hint { font-size: 12px; line-height: 1.35; }
+#stage.is-mobile-portrait #qibla-modal .qb-stats { gap: 6px; }
+#stage.is-mobile-portrait #qibla-modal .qb-stat { padding: 7px 10px; border-radius: 12px; gap: 2px; }
+#stage.is-mobile-portrait #qibla-modal .qb-stat small { font-size: 11px; }
+#stage.is-mobile-portrait #qibla-modal .qb-stat b { font-size: 13.5px; line-height: 1.25; }
+#stage.is-mobile-portrait #qibla-modal .qb-how { padding: 9px 12px; border-radius: 12px; }
+#stage.is-mobile-portrait #qibla-modal .qb-how h3 { font: 700 13.5px/1.35 var(--f-ui); margin-bottom: 4px; }
+#stage.is-mobile-portrait #qibla-modal .qb-steps { gap: 5px; }
+#stage.is-mobile-portrait #qibla-modal .qb-steps li { font-size: 12.5px; line-height: 1.4; gap: 8px; align-items: flex-start; }
+#stage.is-mobile-portrait #qibla-modal .qb-steps li i { width: 22px; height: 22px; font-size: 11.5px; }
+#stage.is-mobile-portrait #qibla-modal .qb-live { font-size: 12px; padding: 7px 10px; }
+#stage.is-mobile-portrait #qibla-modal .qb-note { font-size: 11.5px; line-height: 1.4; text-align: center; padding-bottom: 4px; }
 
 /* Settings and prayer adjustments */
 html.is-mobile-portrait[data-mobile-ux] #settings-body .set-grid { grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 0; }
@@ -79,7 +145,7 @@ html.is-mobile-portrait[data-mobile-ux] .modal :is(.set-controls, .kh-actions) .
 html.is-mobile-portrait[data-mobile-ux] #settings-body #set-theme .theme-btn,
 html.is-mobile-portrait[data-mobile-ux] #settings-body #set-sleep .set-btn {
   justify-content: center;
-  min-width: 0;
+  min-width: 44px;
   min-height: 44px;
   height: auto;
   padding: 7px 12px;

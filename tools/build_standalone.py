@@ -22,7 +22,7 @@ import shutil
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 APP_DIR = os.path.join(ROOT, "app")
 OUT_DIR = os.path.join(ROOT, "dist", "standalone")
-VERSION = "6.1.0"
+VERSION = "6.2.0"
 TITLE = f"Islamic TV OS v{VERSION}"
 DESCRIPTION = (
     "15 Global Languages · 263 Global Cities · 10-Book 851-Entry Library · "
@@ -51,10 +51,35 @@ def optional_scholars(directory, names):
 
 
 def offline_exclusions(directory, names):
-    """Keep scholar portraits but omit download-page art and on-demand catalogs."""
-    if Path(directory).parts[-2:] == ("assets", "img"):
-        return {"get"}
+    """Keep scholar portraits and bundled catalogs; omit download-page art, webOS icons, and legacy duplicates."""
+    parts = Path(directory).parts
+    if parts[-2:] == ("assets", "img"):
+        return {"get", "social-preview.png", "app-icon-512.png", "webos-icon-80.png", "webos-icon-130.png"}
+    if parts[-2:] == ("assets", "library"):
+        return {"heweny-library.json"}
+    if parts[-1:] == ("js",):
+        return {"heweny-library.js"}
     return optional_scholars(directory, names)
+
+
+def generate_webos_icons(out_dir):
+    """Generate 80x80 and 130x130 PNG launcher icons required by LG webOS appinfo.json."""
+    icon_512 = Path(ROOT) / "server" / "mobile-assets" / "app-icon-512.png"
+    icon_192 = Path(ROOT) / "server" / "mobile-assets" / "app-icon-192.png"
+    src = icon_512 if icon_512.is_file() else icon_192
+    img_dir = Path(out_dir) / "assets" / "img"
+    img_dir.mkdir(parents=True, exist_ok=True)
+    targets = ((80, img_dir / "webos-icon-80.png"), (130, img_dir / "webos-icon-130.png"))
+    try:
+        from PIL import Image
+        with Image.open(src) as im:
+            im = im.convert("RGBA")
+            for size, dest in targets:
+                im.resize((size, size), Image.Resampling.LANCZOS).save(dest, format="PNG", optimize=True)
+    except ImportError:
+        fallback = icon_192 if icon_192.is_file() else src
+        for _, dest in targets:
+            shutil.copyfile(fallback, dest)
 
 
 def resolve_download(match):
@@ -128,6 +153,7 @@ def build():
         json.loads(packaged.read_text(encoding="utf-8-sig"))
 
     # 2. LG webOS non-rooted appinfo.json (compatible with ares-package & Developer Mode)
+    generate_webos_icons(OUT_DIR)
     appinfo = {
         "id": "com.islamic.tv.sanctuary",
         "version": VERSION,
@@ -135,8 +161,8 @@ def build():
         "type": "web",
         "main": "index.html",
         "title": "الواجهة الإسلامية · Islamic TV",
-        "icon": "assets/img/cards/art-makkah.webp",
-        "largeIcon": "assets/img/cards/art-makkah.webp",
+        "icon": "assets/img/webos-icon-80.png",
+        "largeIcon": "assets/img/webos-icon-130.png",
         "bgColor": "#0A1424",
         "iconColor": "#D4AF37",
         "resolution": "1920x1080",
@@ -160,7 +186,7 @@ def build():
         "name": "الواجهة الإسلامية · Islamic TV OS",
         "short_name": "Islamic TV",
         "description": f"{TITLE} · {DESCRIPTION}",
-        "start_url": "./?demo=1",
+        "start_url": "./",
         "scope": "./",
         "display": "standalone",
         "display_override": ["window-controls-overlay", "standalone", "fullscreen"],
@@ -170,28 +196,35 @@ def build():
         "icons": icons,
         "categories": ["lifestyle", "books", "education"],
         "shortcuts": [
-            {"name": "Mushaf", "url": "./?demo=1#mushaf"},
-            {"name": "Reading Mode", "url": "./?demo=1"},
-            {"name": "Audio & Adhkar", "url": "./?demo=1#audio"},
+            {"name": "Mushaf", "url": "./#mushaf"},
+            {"name": "Reading Mode", "url": "./#reading"},
+            {"name": "Audio & Adhkar", "url": "./#audio"},
         ],
     }
     with open(os.path.join(OUT_DIR, "manifest.webmanifest"), "w", encoding="utf-8") as f:
         json.dump(manifest, f, ensure_ascii=False, indent=2)
 
-    # 3b. Precache the shell and share image, including offline fonts and library data.
+    # 3b. Precache the shell, offline fonts, geometric SVG patterns, and library data.
+    # Omit legacy duplicates and get.html marketing assets from the PWA precache.
     out = Path(OUT_DIR)
     shutil.copyfile(Path(ROOT) / "docs/social-preview.png", out / "assets/img/social-preview.png")
     core = ["./", "./index.html", "./manifest.webmanifest"]
-    # The full app copy above also publishes the optional download page on Pages.
-    if (out / "get.html").is_file():
-        core.append("./get.html")
+    sw_excluded = {
+        "js/heweny-library.js",
+        "assets/library/heweny-library.json",
+        "assets/img/webos-icon-80.png",
+        "assets/img/webos-icon-130.png",
+    }
     on_demand = []
     for pattern in ("js/*.js", "css/*.css", "assets/library/**/*.json",
-                    "assets/fonts/*.woff2", "assets/img/**/*.webp", "assets/img/*.png"):
+                    "assets/fonts/*.woff2", "assets/img/**/*.webp", "assets/img/**/*.svg", "assets/img/*.png"):
         for path in sorted(out.glob(pattern)):
             relative = path.relative_to(out)
+            rel_posix = relative.as_posix()
+            if rel_posix in sw_excluded or rel_posix.startswith("assets/img/get/"):
+                continue
             optional = relative.parent == SCHOLAR_DIR and relative.name not in CORE_SCHOLARS
-            (on_demand if optional else core).append("./" + relative.as_posix())
+            (on_demand if optional else core).append("./" + rel_posix)
     sw_js = (
         f"const CACHE = 'islamic-tv-pwa-v{VERSION}';\n"
         f"const CORE = {json.dumps(core, indent=2)};\n"
@@ -255,7 +288,7 @@ self.addEventListener('fetch', event => {
   if (!assets.has(url.href)) return;
   event.respondWith((async () => {
     // The next version's install refreshes immutable assets in the background.
-    if (/\.(woff2|webp|png)$/i.test(url.pathname)) {
+    if (/\.(woff2|webp|png|svg)$/i.test(url.pathname)) {
       try {
         const cached = await caches.match(url.href, { cacheName: CACHE });
         if (cached) return cached;

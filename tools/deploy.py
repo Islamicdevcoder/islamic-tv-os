@@ -89,11 +89,15 @@ tar -xf - -C "$stage"
 /usr/bin/node --check "$stage/prayer.js"
 /bin/sh -n "$stage/hook"
 test -d "$stage/mobile-assets"
+test -d "$stage/scholars"
 for name in companion.js smarthome.js ota.js data.js adhan.js prayer.js customize.html Islamic-TV-Remote.apk; do
     if [ -f "$base/$name" ]; then cp -p "$base/$name" "$stage/old-$name"; fi
 done
 if [ -d "$base/mobile-assets" ]; then cp -Rp "$base/mobile-assets" "$stage/old-mobile-assets"; fi
+if [ -d "$base/scholars" ]; then cp -Rp "$base/scholars" "$stage/old-scholars"; fi
 if [ -f "$hook" ]; then cp -p "$hook" "$stage/old-hook"; fi
+apk_new=0
+if [ -s "$stage/Islamic-TV-Remote.apk" ]; then apk_new=1; fi
 install_files() {
     mv "$stage/data.js" "$base/data.js" &&
     mv "$stage/adhan.js" "$base/adhan.js" &&
@@ -103,7 +107,8 @@ install_files() {
     mv "$stage/customize.html" "$base/customize.html" &&
     mv "$stage/companion.js" "$base/companion.js" &&
     rm -rf "$base/mobile-assets" && mv "$stage/mobile-assets" "$base/mobile-assets" &&
-    ( [ ! -s "$stage/Islamic-TV-Remote.apk" ] || mv "$stage/Islamic-TV-Remote.apk" "$base/Islamic-TV-Remote.apk" ) &&
+    rm -rf "$base/scholars" && mv "$stage/scholars" "$base/scholars" &&
+    ( [ "$apk_new" -eq 0 ] || mv "$stage/Islamic-TV-Remote.apk" "$base/Islamic-TV-Remote.apk" ) &&
     chmod 755 "$stage/hook" &&
     mv "$stage/hook" "$hook" &&
     "$hook" restart 8>&-
@@ -115,11 +120,13 @@ if ! install_files; then
     done
     if [ -f "$stage/old-Islamic-TV-Remote.apk" ]; then
         mv "$stage/old-Islamic-TV-Remote.apk" "$base/Islamic-TV-Remote.apk"
-    elif [ -s "$stage/Islamic-TV-Remote.apk" ]; then
+    elif [ "$apk_new" -eq 1 ]; then
         rm -f "$base/Islamic-TV-Remote.apk"
     fi
     rm -rf "$base/mobile-assets"
     if [ -d "$stage/old-mobile-assets" ]; then mv "$stage/old-mobile-assets" "$base/mobile-assets"; fi
+    rm -rf "$base/scholars"
+    if [ -d "$stage/old-scholars" ]; then mv "$stage/old-scholars" "$base/scholars"; fi
     if [ -f "$stage/old-hook" ]; then
         mv "$stage/old-hook" "$hook"
         "$hook" start 8>&-
@@ -172,6 +179,11 @@ def companion_files():
     for asset in sorted(mobile.rglob("*")):
         if asset.is_file() and not asset.is_symlink():
             files[asset.relative_to(mobile.parent).as_posix()] = asset
+    scholars = ROOT / "app/assets/library/scholars"
+    for name in ("index.json", "huwayni.json"):
+        src = scholars / name
+        if src.is_file() and not src.is_symlink():
+            files[f"scholars/{name}"] = src
     return files
 
 
@@ -180,6 +192,8 @@ def companion_bundle():
     files = {name: source.read_bytes() for name, source in companion_files().items()}
     if not any(name.startswith("mobile-assets/") for name in files):
         raise ValueError("Missing server/mobile-assets")
+    if not any(name.startswith("scholars/") for name in files):
+        raise ValueError("Missing app/assets/library/scholars catalogs")
     files["hook"] = HOOK.encode()
     with tarfile.open(fileobj=bundle, mode="w", format=tarfile.USTAR_FORMAT) as archive:
         for name, content in files.items():

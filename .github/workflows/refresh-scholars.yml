@@ -44,6 +44,36 @@ jobs:
           fi
       - name: Validate all catalogs and index hashes
         run: python tools/build_scholar_library.py --check
+      - name: Check scholar catalogs against audio and privacy policy
+        run: |
+          python - <<'PY'
+          import pathlib, re
+          source = pathlib.Path('server/companion.js').read_text(encoding='utf-8')
+          blocked = re.search(r'const BLOCKED_AUDIO_RE = /(.+)/i;', source)
+          if not blocked:
+              raise SystemExit('Missing audio filter in server/companion.js')
+          policy = re.compile(blocked[1], re.I)
+          translated = re.compile(r'(?<![^\W\d_])(?:' + blocked[1] + r')(?![^\W\d_])', re.I)
+          sensitive = re.compile(
+              r'-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----|'
+              r'\b(?:gh[pousr]_[a-zA-Z0-9]{36,}|github_pat_\w{40,}|AKIA[A-Z0-9]{16})\b|'
+              r'(?:[A-Z]:[\\/]Users[\\/]|(?<!\w)/(?:Users|home)/)[\w.-]+[\\/]|'
+              r'\b(?!00:00:00:00:00:00)(?:[\da-f]{2}:){5}[\da-f]{2}\b', re.I)
+          private_ip = re.compile(r'\b(?:192\.168|10\.\d{1,3}|172\.(?:1[6-9]|2\d|3[01]))\.\d{1,3}\.\d{1,3}\b')
+          errors = 0
+          for p in sorted(pathlib.Path('app/assets/library/scholars').glob('*.json')):
+              if policy.search(p.name):
+                  print(f'Restricted filename: {p}')
+                  errors += 1
+                  continue
+              for number, line in enumerate(p.read_text(encoding='utf-8', errors='replace').splitlines(), 1):
+                  if sensitive.search(line) or translated.search(line) or private_ip.search(line):
+                      print(f'Privacy or audio policy violation in {p} at line {number}')
+                      errors += 1
+          if errors:
+              raise SystemExit(f'{errors} policy violations in scholar catalogs. Matched contents withheld.')
+          print('OK: scholar catalogs passed audio and privacy policy scan')
+          PY
       - name: Publish changed catalogs to main
         id: publish
         env:

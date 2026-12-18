@@ -10,18 +10,22 @@
   const version = /^v?(\d+)\.(\d+)\.(\d+)(?:\+[\w.-]+)?$/i;
   let memory = null, pending = null, observer, storageUnavailable = false;
 
+  function isAndroidPhone() {
+    return !!(window.IslamicAndroid && typeof window.IslamicAndroid === 'object');
+  }
+
   function excluded() {
     return !document.body || document.body.classList.contains('mode-wallpaper') ||
       root.dataset.mode === 'wallpaper' || root.dataset.mode === 'newtab' ||
       location.protocol === 'chrome-extension:' || location.protocol === 'moz-extension:' ||
-      location.hostname === 'appassets.islamic.tv' ||
+      (location.hostname === 'appassets.islamic.tv' && !isAndroidPhone()) ||
       new URLSearchParams(location.search).get('wallpaper') === '1' ||
       (window.TvBridge && typeof window.TvBridge.isTvEnvironment === 'function' &&
         window.TvBridge.isTvEnvironment());
   }
 
   function newer(tag) {
-    const latest = version.exec(tag), current = version.exec(root.dataset.appVersion || '6.1.0');
+    const latest = version.exec(tag), current = version.exec(root.dataset.appVersion || '6.2.0');
     if (!latest || !current) return false;
     for (let i = 1; i <= 3; i++) {
       const diff = Number(latest[i]) - Number(current[i]);
@@ -50,6 +54,7 @@
   function assetPattern() {
     if (location.protocol === 'moz-extension:') return /^islamic-tv-extension-firefox\.zip$/i;
     if (location.protocol === 'chrome-extension:') return /^islamic-tv-extension-chrome\.zip$/i;
+    if (isAndroidPhone()) return /^Islamic-TV-Remote\.apk$/i;
     if (window.__TAURI__ || window.__TAURI_INTERNALS__) {
       const platform = (navigator.userAgentData && navigator.userAgentData.platform) ||
         navigator.platform || navigator.userAgent;
@@ -75,7 +80,7 @@
   function dismiss(tag) {
     const cached = getCached();
     if (!cached || cached.tag !== tag) return;
-    cached.dismissed = tag;
+    cached.ota_snooze_until = Date.now() + 7 * day;
     save(cached);
     render(cached);
   }
@@ -85,7 +90,7 @@
     if (observer) observer.disconnect();
     if (old) old.remove();
     if (excluded() || !cached || typeof cached.tag !== 'string' ||
-        !newer(cached.tag) || cached.dismissed === cached.tag) return;
+        !newer(cached.tag) || cached.ota_snooze_until > Date.now()) return;
     const bar = document.createElement('aside');
     bar.id = 'ota-update-bar';
     bar.setAttribute('aria-live', 'polite');
@@ -101,6 +106,16 @@
     link.href = releaseLink(cached.tag, cached.url);
     link.target = '_blank';
     link.rel = 'noopener noreferrer';
+    link.addEventListener('click', function (ev) {
+      if (window.IslamicAndroid && typeof window.IslamicAndroid.openExternalUrl === 'function') {
+        ev.preventDefault();
+        window.IslamicAndroid.openExternalUrl(link.href);
+      } else if (window.TvBridge && typeof window.TvBridge.openExternalUrl === 'function' &&
+          (window.__TAURI__ || window.__TAURI_INTERNALS__)) {
+        ev.preventDefault();
+        window.TvBridge.openExternalUrl(link.href);
+      }
+    });
     link.style.cssText = 'display:flex;align-items:center;text-align:center;padding:3px 12px;min-height:38px;' +
       'background:#f5d48f;color:#211d16;font:inherit;font-weight:700;text-decoration:none;border-radius:24px';
     const close = document.createElement('button');
@@ -115,7 +130,7 @@
       bar.lang = ar ? 'ar' : 'en';
       label.textContent = (ar ? 'إصدار جديد ' : 'New version ') + '\u2066' + cached.tag + '\u2069';
       link.textContent = ar ? 'تحميل التحديث' : 'Download Update';
-      close.setAttribute('aria-label', ar ? 'تجاهل هذا الإصدار' : 'Dismiss this version');
+      close.setAttribute('aria-label', ar ? 'ذكّرني بعد أسبوع' : 'Remind me in seven days');
     }
     localize();
     bar.append(label, link, close);
@@ -144,7 +159,7 @@
       const asset = pattern && Array.isArray(release.assets) && release.assets.find(a => pattern.test(a.name));
       const previous = getCached();
       save({ checkedAt: record.checkedAt, tag, url: releaseLink(tag, asset && asset.browser_download_url),
-        dismissed: previous && previous.dismissed === tag ? tag : null });
+        ota_snooze_until: previous && previous.tag === tag ? Number(previous.ota_snooze_until) || 0 : 0 });
     } catch (_) { /* Offline: keep the last known release and dismissal. */ }
     finally { clearTimeout(timer); }
     return getCached();

@@ -11,7 +11,7 @@
 [![Try Live Demo](https://img.shields.io/badge/Try%20Live%20Demo-%E2%96%B6-0d4a46?style=for-the-badge)](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=en)
 [![Download for Your Device](https://img.shields.io/badge/Download%20for%20Your%20Device-%E2%86%93-9a6b1f?style=for-the-badge)](https://islamicdevcoder.github.io/islamic-tv-os/get.html)
 
-[![Version v6.1.0](https://img.shields.io/badge/version-v6.1.0-0d4a46?style=flat-square)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
+[![Version v6.2.0](https://img.shields.io/badge/version-v6.2.0-0d4a46?style=flat-square)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
 [![License MIT](https://img.shields.io/badge/license-MIT-9a6b1f?style=flat-square)](LICENSE)
 ![15 Languages](https://img.shields.io/badge/languages-15-465880?style=flat-square)
 ![Zero Telemetry](https://img.shields.io/badge/telemetry-zero-146c42?style=flat-square)
@@ -41,12 +41,12 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 | ![Full-screen reading and book selection](docs/gallery/03-reading-10books.webp)<br>**Choose from 10 books and collections** | ![Prayer board and dhikr counter](docs/gallery/04-masjid-dhikr.webp)<br>**Display prayer times or focus on one dhikr** |
 | ![Theme and language settings](docs/gallery/05-themes-languages.webp)<br>**Choose a theme and language for your home** | ![Android remote controls](docs/gallery/06-android-remote.webp)<br>**Control the TV from your phone** |
 
-## What’s new in v6.1.0
+## What’s new in v6.2.0
 
-- **Every screen in your language.** The Mushaf room, Night Dim, the Scholars hub, Play/Stop messages and the desktop Content Studio now speak all 15 languages. Radio stations, live channels, adhkar groups and surah names are translated, and Arabic explanations read right-to-left in every language.
-- **Checked content.** The evening dhikr now follows its sources, four surah names are spelled correctly, and late scholars are shown with “رحمه الله” or its translation.
-- **Cleaner scholar libraries.** Vlogs, live streams and light-hearted clips are gone, and series sit under the right topic.
-- **Smoother playback.** The audio player is reachable with the remote, and Back returns you to the room you were in.
+- **Locked-screen Adhan & background audio on Android.** Native `AlarmManager` scheduling keeps Adhan reliable even with the phone locked, and a foreground `MediaSession` service keeps Qur’an recitations and radio playing with lock-screen and Bluetooth controls. Cold start now opens straight to the Sanctuary.
+- **Smarter, calmer LG TV Adhan & auto-wake.** Audio is verified before touching TV volume, manual volume adjustments are never overwritten, broadcast/HDMI/YouTube sources are isolated cleanly, Fajr has its own quiet audio policy, and auto-woken TVs return smoothly to standby after Adhan unless you use the remote.
+- **Better Mushaf, Adhkar & family safety.** Automatic day/lamp/night Mushaf theme, real read-page Khatmah tracking, separate Basmalas on the phone Mushaf, downloadable offline Tafsir packs, per-prayer post-prayer Adhkar resets, strict parent PIN enforcement, and safe multi-TV fleet sync that keeps each room’s Adhan independent with preview, merge and undo.
+- **Clean cross-platform polish.** Zero fictional LG apps on Android TV, saved Wake-on-LAN MACs and localized tray controls on Desktop, seamless extension background blending, and 100% 15-language coverage across all 992 UI strings.
 
 ### What works without internet
 

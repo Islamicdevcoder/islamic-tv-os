@@ -291,6 +291,9 @@
     .badge { align-self:flex-start; display:inline-flex; align-items:center; gap:.35rem; padding:.22rem .6rem;
       border-radius:99px; background:var(--badge); color:var(--badge-ink); font-size:.76rem; font-weight:750 }
     .badge .icon { width:.85rem; height:.85rem; stroke-width:2.6 }
+    .compat { align-self:flex-start; padding:.25rem .65rem; border-radius:.65rem;
+      color:var(--gold-text); background:var(--chip); border:1px solid var(--chip-line);
+      font-size:.83rem; font-weight:750; line-height:1.5 }
     .card-head { display:flex; align-items:center; gap:.8rem }
     .card-icon { width:2.6rem; height:2.6rem; border-radius:.8rem; display:grid; place-items:center; flex:none;
       background:var(--chip); border:1px solid var(--chip-line); color:var(--gold) }
@@ -441,7 +444,7 @@
         <path d="M22 11a9 9 0 1 0 7 12 8 8 0 0 1-7-12Z" fill="currentColor" stroke="none"/><path d="M26 12v6m-3-3h6"/></svg>
       <span class="wordmark" dir="ltr" lang="en">Islamic TV OS</span>
     </a>
-    <a class="version" id="version" dir="ltr" href="https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest" aria-label="Version 6.1.0 release notes" data-ar-label="ملاحظات الإصدار 6.1.0">v6.1.0</a>
+    <a class="version" id="version" dir="ltr" href="https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest" aria-label="Version 6.2.0 release notes" data-ar-label="ملاحظات الإصدار 6.2.0">v6.2.0</a>
     </div>
     <div class="controls">
       <a class="ctl try-live" data-demo href="./?demo=1">
@@ -472,7 +475,7 @@
           <li><svg class="icon" aria-hidden="true"><use href="#i-scroll"/></svg><span data-ar="قراءات موثّقة">Authentic Readings</span></li>
           <li><svg class="icon" aria-hidden="true"><use href="#i-radio"/></svg><span data-ar="إذاعات القرآن">Quran Radio</span></li>
           <li><svg class="icon" aria-hidden="true"><use href="#i-lesson"/></svg><span data-ar="مكتبات المشايخ · تتجدد أسبوعيًا">Scholar Libraries · Updated Weekly</span></li>
-          <li><svg class="icon" aria-hidden="true"><use href="#i-remote"/></svg><span data-ar="ريموت التلفاز من هاتفك">TV Remote on Your Phone</span></li>
+          <li><svg class="icon" aria-hidden="true"><use href="#i-remote"/></svg><span data-ar="ريموت الهاتف لتلفاز LG مع روت">Phone Remote for Rooted LG TVs</span></li>
         </ul>
         <div class="actions">
           <a class="btn btn-primary cta" id="install" href="#devices">
@@ -540,8 +543,8 @@
           <article class="card" id="card-androidtv">
             <span class="badge" hidden><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span class="badge-text">Recommended for you</span></span>
             <div class="card-head"><span class="card-icon" aria-hidden="true"><svg class="icon"><use href="#i-tv"/></svg></span>
-              <div><h3>Android TV · Google TV · Fire TV</h3><p class="meta" data-ar="بلا روت · يحدّث نفسه تلقائيًا">No root · Updates itself</p></div></div>
-            <p data-ar="ثبّت تطبيق التلفاز مرة واحدة، وافتحه من الشاشة الرئيسية وتنقّل بأسهم جهاز التحكم. يتحدّث تلقائيًا وبأمان مع التحقق من بصمة SHA-256.">Install the TV app once, open it from your home screen and move around with the remote’s arrow keys. It updates itself safely, verified with SHA-256.</p>
+              <div><h3>Android TV · Google TV · Fire TV</h3><p class="meta" data-ar="بلا روت · بحث تلقائي عن التحديثات">No root · Automatic update checks</p></div></div>
+            <p data-ar="افتح التطبيق من الشاشة الرئيسية وتنقّل بأسهم جهاز التحكم. يبحث التطبيق عن التحديثات تلقائيًا ويتحقق من بصمة SHA-256. اضغط مرة واحدة لبدء التثبيت، ثم أكّد موافقتك إذا طلب أندرويد ذلك.">Open the app from your home screen and use the remote’s arrow keys. It checks for updates automatically and verifies the SHA-256 checksum. Tap once to start installation and confirm if Android asks.</p>
             <div class="links">
               <a class="btn btn-primary" id="androidtv" href="https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk">
                 <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg><span data-ar="تنزيل تطبيق التلفاز">Download TV app</span><bdi class="ext">.apk</bdi></a>
@@ -550,8 +553,9 @@
           <article class="card" id="card-webos">
             <span class="badge" hidden><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span class="badge-text">Recommended for you</span></span>
             <div class="card-head"><span class="card-icon" aria-hidden="true"><svg class="icon"><use href="#i-tv"/></svg></span>
-              <div><h3 data-ar="تلفاز LG الذكي — بلا روت">LG webOS Smart TV — No Root</h3><p class="meta" data-ar="وضع المطوّر أو Homebrew Channel">Developer Mode or Homebrew Channel</p></div></div>
-            <p data-ar="ثبّت الحزمة عبر برنامج webOS Dev Manager المجاني (وضع المطوّر من LG) أو عبر Homebrew Channel. تبقى شاشة LG الرئيسية كما هي.">Install the package with the free webOS Dev Manager (LG Developer Mode) or the Homebrew Channel. Your LG home screen stays just as it is.</p>
+              <div><h3 data-ar="تلفاز LG بنظام webOS">LG webOS Smart TV</h3><p class="meta" data-ar="وضع المطوّر أو Homebrew Channel">Developer Mode or Homebrew Channel</p></div></div>
+            <span class="compat" data-ar="شاشة السكينة · بلا روت">Sanctuary display · No root required</span>
+            <p data-ar="فعّل وضع المطوّر من LG وثبّت ملف ‎.ipk عبر برنامج webOS Dev Manager المجاني أو استخدم Homebrew Channel. تبقى شاشة LG الرئيسية كما هي. لا تشمل الحزمة الخدمة المرافقة أو ريموت الهاتف.">Enable LG Developer Mode and install the .ipk with the free webOS Dev Manager, or use Homebrew Channel. Your LG home screen stays in place. This package excludes the companion service and Phone Remote.</p>
             <div class="links">
               <a class="btn btn-primary" id="webos" href="https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest" data-release-asset="com.islamic.tv.sanctuary_{version}_all.ipk">
                 <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg><span data-ar="تنزيل لتلفاز LG">Download for LG</span><bdi class="ext">.ipk</bdi></a>
@@ -563,7 +567,9 @@
             <span class="badge" hidden><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span class="badge-text">Recommended for you</span></span>
             <div class="card-head"><span class="card-icon" aria-hidden="true"><svg class="icon"><use href="#i-crown"/></svg></span>
               <div><h3 data-ar="تلفاز LG — مع روت">LG webOS — Rooted</h3><p class="meta" data-ar="واجهة رئيسية كاملة + الخدمة المرافقة · للمستخدمين المتقدمين">Full home launcher + companion · For advanced users</p></div></div>
-            <p data-ar="اجعل الواجهة الإسلامية الشاشة الرئيسية لتلفازك: أذان فوق أي مدخل، واستماع والشاشة مطفأة، وإدارة القنوات الفضائية مع مسح آمن لتردد واحد لا يمسّ قنواتك الحالية، والتحكم من الهاتف. نزّل صفحات المصحف والتفسير وتسجيلات الأذان لاستخدامها دون إنترنت، أما مقاطع المشايخ فتُشغَّل من يوتيوب عبر الإنترنت.">Make Islamic TV OS your TV’s full home screen: the Adhan over any input, listening with the panel off, satellite channel management with a safe single-transponder scan that keeps your current channels, and phone control. Download the Mushaf pages, tafsir and Adhan recordings for offline use; scholar videos still play online in YouTube.</p>
+            <span class="compat" data-ar="يتطلب روت على تلفاز LG وخدمة مرافقة">Requires rooted LG webOS + companion</span>
+            <p data-ar="تتيح الخدمة المرافقة ريموت الهاتف واستوديو التخصيص ومدير القنوات الفضائية والإيقاظ الذكي للأذان على الأجهزة المتوافقة. يمكنك سماع الأذان فوق أي مدخل والاستماع والشاشة مطفأة.">The companion enables Phone Remote, Companion Studio, Satellite Channel Manager and Smart Adhan Wake on compatible TVs. Hear the Adhan over any input and listen with the screen off.</p>
+            <p data-ar="نزّل صفحات المصحف والتفسير وتسجيلات الأذان لاستخدامها دون إنترنت. تُشغَّل مقاطع المشايخ عبر الإنترنت على يوتيوب.">Download Mushaf pages, tafsir and Adhan recordings for offline use. Scholar videos play online in YouTube.</p>
             <div class="links">
               <a class="btn btn-secondary" id="webos-root" href="https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/islamic-tv.zip">
                 <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg><span data-ar="الواجهة والخدمة المرافقة">Launcher + companion</span><bdi class="ext">.zip</bdi></a>
@@ -704,21 +710,21 @@
           </figure>
           <div>
             <h3 data-ar="تطبيق واحد في جيبك">One app in your pocket</h3>
-            <p data-ar="كل ما على التلفاز صار على هاتفك: المواقيت والمصحف والقراءات ومكتبات المشايخ — ومعه ريموت لتلفاز LG تفعّله بلمسة عند الحاجة.">Everything from the TV is now on your phone — prayer times, the Mushaf, readings and scholar libraries — with a remote for your LG TV you switch on in one tap.</p>
+            <p data-ar="استمتع بالمواقيت والمصحف والقراءات ومكتبات المشايخ على هاتفك حتى لو لم يكن لديك تلفاز. يتطلب الريموت الاختياري تلفاز LG بنظام webOS مع روت والخدمة المرافقة.">Use prayer times, the Mushaf, readings and scholar libraries without a TV. The optional remote needs a rooted LG webOS TV running the companion.</p>
           </div>
         </div>
         <div class="cards">
           <article class="card" id="card-android">
             <span class="badge" hidden><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span class="badge-text">Recommended for you</span></span>
             <div class="card-head"><span class="card-icon" aria-hidden="true"><svg class="icon"><use href="#i-phone"/></svg></span>
-              <div><h3 data-ar="تطبيق أندرويد الكامل + ريموت التلفاز">Android App — Full App + Built-In TV Remote</h3><p class="meta"><bdi dir="ltr">v6.1.0 · Android 8+</bdi></p></div></div>
-            <p data-ar="تطبيق واحد يجمع كل شيء:">One app with everything:</p>
+              <div><h3 data-ar="تطبيق أندرويد الكامل + ريموت التلفاز">Android App — Full App + Built-In TV Remote</h3><p class="meta"><bdi dir="ltr">v6.2.0 · Android 8+</bdi></p></div></div>
+            <span class="compat" data-ar="يعمل مستقلاً على أي هاتف أندرويد · ريموت LG المدمج اختياري">Standalone on any Android phone · Built-in LG TV remote (optional)</span>
             <ul class="feature-list">
               <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span data-ar="مواقيت الصلاة وخمسة تسجيلات أذان مدمجة، دون إنترنت">Offline prayer times &amp; 5 built-in Adhan recordings</span></li>
               <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span data-ar="نص المصحف كاملًا بترتيب صفحات مصحف المدينة دون إنترنت (التفسير والتلاوات عبر الإنترنت)">The full Mushaf text in Madinah page order, offline (tafsir &amp; recitations online)</span></li>
               <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span data-ar="قراءات يومية من 10 كتب ومجموعات، دون إنترنت">Daily readings from 10 books &amp; collections, offline</span></li>
               <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span data-ar="مكتبات مشايخ مختارة تتجدد أسبوعيًا (المقاطع تُشغَّل من يوتيوب عبر الإنترنت)">Curated scholar libraries, refreshed weekly (videos play online in YouTube)</span></li>
-              <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span data-ar="ريموت اختياري لتلفاز LG بلمسة: اكتشاف تلقائي في الشبكة المنزلية، وإيقاظ التلفاز من الاستعداد عبر الشبكة، واقتران برمز QR">Optional 1-tap LG TV Remote: home-network auto-discovery, Wake-on-LAN &amp; QR pairing</span></li>
+              <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span data-ar="ريموت اختياري لتلفاز LG مع روت، مع اكتشاف تلقائي على الشبكة المنزلية واقتران برمز QR وإيقاظ عبر الشبكة على الأجهزة المتوافقة">Optional remote for rooted LG TVs with home-network discovery, QR pairing and Wake-on-LAN on supported models</span></li>
             </ul>
             <div class="links">
               <a class="btn btn-primary" id="android-app" href="https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk">
@@ -756,7 +762,7 @@
         <li><span class="num" aria-hidden="true">2</span><h3 data-ar="ثبّت بنقرة واحدة">Install in one click</h3>
           <p data-ar="بلا حساب ولا تسجيل ولا إعلانات. اختر مدينتك ولغتك وابدأ.">No account, no sign-up, no ads. Choose your city and language and you’re set.</p></li>
         <li><span class="num" aria-hidden="true">3</span><h3 data-ar="استمتع بالسكينة كل يوم">Enjoy daily peace</h3>
-          <p data-ar="مواقيت الصلاة والقرآن والتذكرة اليومية — ويبقى محدّثًا تلقائيًا.">Prayer times, the Quran and a daily reminder — and it stays updated automatically.</p></li>
+          <p data-ar="تابع مواقيت الصلاة واقرأ القرآن والتذكرة اليومية على جهازك.">See prayer times, read the Quran and enjoy a daily reminder on your device.</p></li>
       </ol>
     </section>
 
@@ -881,7 +887,7 @@
         label: ['Get the LG TV app', 'حمّل تطبيق تلفاز LG'], sub: ['webOS · No root needed', 'webOS · بلا روت'] },
       androidtv: { tab: 'tv', card: 'card-androidtv', link: 'androidtv', download: true,
         pill: ['Recommended for your Android TV', 'مناسب لجهازك: Android TV'],
-        label: ['Download for Android TV', 'حمّل لـ Android TV'], sub: ['Google TV & Fire TV too · Updates itself', 'وأيضًا Google TV و Fire TV · يتحدّث تلقائيًا'] },
+        label: ['Download for Android TV', 'حمّل لـ Android TV'], sub: ['Automatic update checks · You approve installation', 'بحث تلقائي عن التحديثات · التثبيت بموافقتك'] },
       tv: { tab: 'browser', card: 'card-instant', link: 'instant',
         pill: ['Recommended for your Smart TV', 'مناسب لجهازك: التلفاز الذكي'],
         label: ['Open in your TV browser', 'افتح في متصفح التلفاز'], sub: ['No install needed', 'بلا تثبيت'] },
@@ -890,7 +896,7 @@
         label: ['Open the app', 'افتح التطبيق'], sub: ['Then Share → Add to Home Screen', 'ثم «مشاركة» ← «إضافة إلى الشاشة الرئيسية»'] },
       android: { tab: 'phone', card: 'card-android', link: 'android-app', download: true,
         pill: ['Recommended for your Android phone', 'مناسب لجهازك: هاتف أندرويد'],
-        label: ['Download the Android app', 'حمّل تطبيق أندرويد'], sub: ['Full app + built-in TV remote · Android 8+', 'التطبيق الكامل + ريموت التلفاز · أندرويد 8+'] },
+        label: ['Download the Android app', 'حمّل تطبيق أندرويد'], sub: ['Android 8+ · Optional remote for rooted LG TVs', 'أندرويد 8+ · ريموت اختياري لتلفاز LG مع روت'] },
       other: { tab: 'tv', card: '', link: '',
         pill: ['Works on every screen at home', 'يعمل على كل شاشات البيت'],
         label: ['Choose your device', 'اختر جهازك'], sub: ['TV, computer, browser or phone', 'تلفاز أو كمبيوتر أو متصفح أو هاتف'] },

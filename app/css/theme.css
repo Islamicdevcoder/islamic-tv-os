@@ -111,6 +111,21 @@ img { display: block; }
   direction: rtl;
 }
 
+@media (max-width: 899px) and (orientation: portrait) {
+  #stage {
+    position: relative;
+    width: 100%;
+    height: auto;
+  }
+  body.force-tv-view #stage,
+  body.mode-wallpaper #stage,
+  body.mode-desktop #stage {
+    position: absolute;
+    width: 1920px;
+    height: 1080px;
+  }
+}
+
 #stage.is-booting .room,
 #stage.is-booting .dock { opacity: 0 !important; }
 #stage.nd-open .room { visibility: hidden; }

@@ -620,8 +620,76 @@
   line-height: 1.85;
   color: var(--ink);
   border-bottom: 1px solid rgba(138, 106, 46, .3);
-  max-height: 232px;
-  overflow: hidden;
+  flex: 0 1 auto;
+  min-height: 0;
+  max-height: 30%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-behavior: smooth;
+  overflow-wrap: break-word;
+  transition: max-height 180ms var(--ease);
+}
+#tf-ayah.is-expanded,
+#tafsir-panel.is-expanded .tf-ayah { max-height: 52%; }
+#tf-ayah.is-focused { outline-offset: 3px; transform: none; }
+#tf-ayah::-webkit-scrollbar { width: 6px; }
+#tf-ayah::-webkit-scrollbar-thumb { background: var(--gold-line-strong); border-radius: var(--r-s); }
+#tf-tools {
+  flex: none;
+  padding: 4px 12px;
+  align-items: center;
+}
+#tf-tools .tf-tab {
+  height: auto;
+  min-height: 40px;
+  max-width: 100%;
+  margin: 3px;
+  line-height: 1.45;
+  white-space: normal;
+  overflow-wrap: break-word;
+  border-color: var(--gold-line-strong);
+}
+#tf-tools #tf-pack:not(.is-focused),
+#tf-tools #tf-retry:not(.is-focused) {
+  color: var(--alabaster);
+  background: var(--navy-900);
+}
+#tf-tools #tf-pack[aria-busy="true"] { border-style: dashed; }
+#tf-tools .tf-tab.is-focused { transform: none; box-shadow: var(--halo); }
+#m-rail #mb-stop, #m-rail #mb-retry {
+  width: 48px;
+  height: 48px;
+  border-radius: var(--r-m);
+  border: 1px solid var(--gold-line-strong);
+  font-size: 21px;
+}
+#mb-stop:not(.is-focused), #mb-retry:not(.is-focused) {
+  background: var(--navy-800);
+  color: var(--gold-hi);
+}
+#m-night-btn .mr-val {
+  border-radius: var(--r-s);
+  padding: 0 6px;
+  background: var(--gold-wash);
+}
+#m-night-btn.is-focused .mr-val { background: transparent; }
+#stage.is-mobile-portrait #m-rail #mb-stop,
+#stage.is-mobile-portrait #m-rail #mb-retry { width: 44px; height: 44px; font-size: 18px; }
+#stage.is-mobile-portrait #room-mushaf #m-rail.m-bar:not(.mr-open) {
+  grid-template-columns: minmax(0, 1fr) auto minmax(max-content, 1fr);
+}
+#stage.is-mobile-portrait #m-rail .mr-transport { gap: 6px; }
+/* The controller expands to a percentage. Give the fixed phone sheet a
+   definite height so the excerpt remains its own scroll box. */
+#stage.is-mobile-portrait #tafsir-panel { height: 60vh; height: 60dvh; }
+#stage.is-mobile-portrait #tf-ayah { max-height: 15vh; flex-shrink: 1; }
+#stage.is-mobile-portrait #tf-text { flex-basis: 0; }
+#stage.is-mobile-portrait #tf-ayah.is-expanded,
+#stage.is-mobile-portrait #tafsir-panel.is-expanded #tf-ayah { max-height: 28vh; }
+#stage.is-mobile-portrait #tf-tools { padding: 2px 6px; }
+#stage.is-mobile-portrait #tf-tools button { font-size: 13px; padding: 4px 8px; }
+@media (prefers-reduced-motion: reduce) {
+  .tf-ayah { scroll-behavior: auto; transition: none; }
 }
 .tf-text {
   flex: 1;
@@ -655,6 +723,9 @@
 .m-topbar { transition: opacity 260ms var(--ease); }
 #room-mushaf.m-zen .m-topbar,
 #room-mushaf.m-zen .m-rail { opacity: .42; }
+#room-mushaf.m-zen .m-rail:focus-within,
+#room-mushaf.m-zen .m-rail:hover,
+#room-mushaf.m-zen .m-rail.has-focus { opacity: 1; }
 #room-mushaf.m-zen .m-rail:has(.is-focused) { opacity: 1; }
 #room-mushaf.m-zen .book-hint.is-on { opacity: .42; }
 #room-mushaf.m-zen .m-turn { opacity: .38; }

@@ -121,3 +121,36 @@
 @media (display-mode: standalone) {
   .pwa-install-bar, .pwa-ios-sheet { display: none; }
 }
+
+/* Theme-aware mobile 16:9 TV-preview toggle (replaces hardcoded inline styles). */
+#mobile-tv-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 6px 14px;
+  border-radius: 24px;
+  font: 700 13px/1.2 var(--f-ui);
+  color: var(--gold-hi);
+  background: var(--surface-solid, var(--navy-900));
+  border: 1px solid var(--gold-line-strong);
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+#mobile-tv-toggle.is-tv-preview,
+body.force-tv-view > #mobile-tv-toggle {
+  position: fixed;
+  top: max(12px, env(safe-area-inset-top));
+  inset-inline-end: 12px;
+  z-index: 150;
+  padding: 8px 16px;
+  min-height: 44px;
+  font-size: 14px;
+  box-shadow: 0 8px 24px -12px rgba(var(--scrim-rgb), .45);
+}
+#mobile-tv-toggle:focus-visible {
+  outline: 2px solid var(--gold-hi);
+  outline-offset: 2px;
+}
+#mobile-tv-toggle:active { transform: scale(.97); }

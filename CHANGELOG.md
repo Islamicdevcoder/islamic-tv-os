@@ -4,6 +4,18 @@ All notable changes to **Islamic TV OS** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [6.2.0] - 2026-12-18
+
+### Added
+- **Android Locked-Screen Adhan & Background Quran Playback:** Native `AlarmManager` Adhan scheduling (up to 14 days ahead, reboot/timezone resilient, instant completion callbacks, 5 bundled offline Adhan recordings) and foreground `MediaSession` playback for Qur’an recitations and radio with lock-screen and Bluetooth controls.
+- **Smart LG TV Adhan Volume, Broadcast Isolation & Auto-Off:** Prepares and verifies Adhan audio before adjusting TV volume, respects manual volume adjustments during playback, isolates live broadcast/HDMI/YouTube audio cleanly (falling back to visual-only if foreground status cannot be verified), supports an independent Fajr audio policy and “Silence until morning”, and automatically puts auto-woken TVs back to standby after Adhan (vetoed by any manual boot or remote press).
+- **Mushaf Auto Theme, Real Khatmah & Offline Tafsir Packs:** Time-based `Auto` Mushaf theme (`Night` before sunrise/after Isha, `Lamp` around Fajr/sunset, `Day` midday), accurate per-ayah resume, real read-pages Khatmah progress, single-page vs spread repeat, scrollable/expandable Tafsir excerpts with Retry and downloadable offline packs, and separate unnumbered Basmalas across all 112 surahs on Android Phone.
+- **Safe Multi-TV Fleet Sync & Strict Parental PIN Protection:** Fleet sync excludes room Adhan settings by default, previews diffs, merges without wiping target room favorites, and supports one-tap Undo. Safe Mode requires a confirmed 4-digit PIN and enforces parent authorization across paired remotes, Adhan previews, and Local Studio.
+
+### Fixed
+- **Prayer, Hijri & Ramadan Accuracy:** Strict `now >= prayer.timeMs` Adhan timing (never early), Maghrib-aligned Hijri rollover, `hijriAdjust` propagation for Ramadan Umm al-Qura Isha on both launcher and companion, midnight late-Isha retention, Imsak-aligned Suhoor alarms, and IANA timezone handling for Morocco.
+- **Audio, Adhkar & Cross-Platform Parity:** Prevented dual-Quran playback on LG, fixed “End of Surah” sleep timer self-cancellation, added 8-step radio stall recovery and cross-tab `BroadcastChannel` audio ownership, fixed Sabah/Masa defaults and per-prayer post-prayer Adhkar resets, fixed Android Hifz tap-to-peek, eliminated fictional LG apps/satellite entries on Android TV, persisted Desktop Wake-on-LAN MAC addresses with localized tray controls, fixed Lively Wallpaper auto-location/language, and refreshed 15-language coverage across all 992 UI keys.
+
 ## [6.1.0] - 2026-12-16
 
 ### Fixed

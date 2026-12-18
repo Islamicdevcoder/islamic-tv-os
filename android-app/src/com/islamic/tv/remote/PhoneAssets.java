@@ -5,18 +5,19 @@ import android.net.Uri;
 import android.webkit.WebResourceResponse;
 
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.SequenceInputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.Collections;
+import java.util.Locale;
 
 /** Same-origin HTTPS asset loader. No listening socket and no filesystem URLs. */
 final class PhoneAssets {
     static final String ORIGIN = "https://appassets.androidplatform.net";
-    static final String START = ORIGIN + "/index.html?demo=1";
+    static final String START = ORIGIN + "/index.html";
 
     static boolean local(Uri url) {
         return url != null && "https".equals(url.getScheme())
@@ -39,8 +40,10 @@ final class PhoneAssets {
     static WebResourceResponse open(AssetManager assets, String path) {
         if (path == null || !path.startsWith("/") || path.contains("..") || path.contains("//")
                 || path.contains("\\") || path.indexOf('\0') >= 0) return missing();
+        int dot = path.lastIndexOf('.');
+        if (dot < 0) return missing();
         String mime;
-        switch (path.substring(path.lastIndexOf('.') + 1)) {
+        switch (path.substring(dot + 1).toLowerCase(Locale.ROOT)) {
             case "html": mime = "text/html"; break;
             case "js": mime = "application/javascript"; break;
             case "json": mime = "application/json"; break;
@@ -73,6 +76,41 @@ final class PhoneAssets {
         }
     }
 
+    // The 6.1 Studio fleet is private to its script. Upgrade its existing peer
+    // health check in memory, without injecting any PIN into the document/URL.
+    // Newer companions that restore peers themselves need no compatibility code.
+    static String restorePeerPins(String page) {
+        String marker = "if (paired) {\n        tvStateCache[tv.id] = st;";
+        if (page.contains("getSavedPinForHost") || page.contains("getAllSavedPinsJson")
+                || !page.contains("async function pingTv(tv, quiet)") || !page.contains(marker)) return page;
+        return page.replace(marker,
+                "if (!paired && tv !== activeTv() && Number(tv.port) === 8085 && st.deviceId && "
+                + "tv._checkedPinId !== st.deviceId && window.AndroidBridge) {"
+                + "const candidate=String(AndroidBridge.getSavedPin(st.deviceId)||'');"
+                + "if (/^[0-9]{4}$/.test(candidate)) {"
+                + "let verified;try{verified=await getState({...tv,pin:candidate},2500)}"
+                + "catch(e){if(e.auth&&base===absBase(tv))tv._checkedPinId=st.deviceId;throw e;}"
+                + "if(base!==absBase(tv)||gen!==activeTvGen||pin!==pinOf(tv)||tv===activeTv()"
+                + "||verified.tv.deviceId!==st.deviceId)return;"
+                + "tv.deviceId=st.deviceId;tv.pin=candidate;tv._checkedPinId=st.deviceId;"
+                + "tvStateCache[tv.id]=verified;rememberMac(tv,verified);"
+                + "}} " + marker);
+    }
+
+    private static InputStream studioPage(HttpURLConnection connection, String guard) throws IOException {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        try (InputStream stream = connection.getInputStream()) {
+            byte[] chunk = new byte[16384];
+            int n;
+            while ((n = stream.read(chunk)) != -1) {
+                if (bytes.size() + n > 4 * 1024 * 1024) throw new IOException("Oversized Studio document");
+                bytes.write(chunk, 0, n);
+            }
+        } finally { connection.disconnect(); }
+        String page = bytes.toString("UTF-8").replace("\r\n", "\n");
+        return new ByteArrayInputStream((guard + restorePeerPins(page)).getBytes(StandardCharsets.UTF_8));
+    }
+
     // addJavascriptInterface is exposed to every frame. Enforce a frame-free
     // Studio document before any page script runs, and never follow redirects.
     static WebResourceResponse studio(String base, String guard) {
@@ -86,8 +124,7 @@ final class PhoneAssets {
                 return new WebResourceResponse("text/html", "UTF-8", 200, "OK",
                         Collections.singletonMap("Content-Security-Policy",
                             "frame-src 'none'; object-src 'none'; script-src 'self' 'unsafe-inline'; base-uri 'none'"),
-                        new SequenceInputStream(new ByteArrayInputStream(guard.getBytes(StandardCharsets.UTF_8)),
-                                connection.getInputStream()));
+                        studioPage(connection, guard));
             }
         } catch (IOException | SecurityException e) {
             // A non-2xx response triggers the normal offline/reconnect flow.

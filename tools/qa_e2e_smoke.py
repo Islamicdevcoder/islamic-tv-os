@@ -84,7 +84,7 @@ class Smoke(CDP):
 
     def key(self, name, code):
         for kind in ("rawKeyDown", "keyUp"):
-            self.send("Input.dispatchKeyEvent", dict(type=kind, key=name, windowsVirtualKeyCode=code))
+            self.send("Input.dispatchKeyEvent", dict(type=kind, key=name, code=name, windowsVirtualKeyCode=code))
 
     def exercise(self, origin):
         self.send("Page.enable")
@@ -112,6 +112,7 @@ class Smoke(CDP):
             row.querySelector('.hlib-ep-thumb img')?.src.includes('/vi/' + row.dataset.vid + '/')) &&
             q('.hlib-ep-thumb img').naturalWidth > 0 && q('.hlib-ep-play').offsetWidth > 0""")
         self.key("Escape", 27)
+        self.check("q('.hlib-card') && !q('.hlib-ep') && q('[data-action=\"slRadio\"]')?.offsetWidth > 0")
         print("PASS scholar and series thumbnails")
         stopped = "!state().active && !state().playing && !state().loading && silent() && q('#global-np').hidden"
         for selector, mode in [('[data-action="slRadio"]', 'radio'), ('.radio-card', 'radio'), ('#pl-go', 'surah')]:
@@ -210,6 +211,64 @@ class Smoke(CDP):
         self.check("q('.pc-tvcard button.is-focused')")
         print("PASS D-pad reaches the LG TV link band")
 
+    def exercise_phone_portrait(self, origin):
+        self.send("Page.enable")
+        self.send("Runtime.enable")
+        self.send("Emulation.setDeviceMetricsOverride", dict(width=390, height=844, mobile=True, deviceScaleFactor=2))
+        self.send("Emulation.setTouchEmulationEnabled", dict(enabled=True, maxTouchPoints=5))
+        self.send("Fetch.enable", {"patterns": [{"urlPattern": "https://*"}]})
+        self.send("Page.addScriptToEvaluateOnNewDocument", {"source": """
+          window.q = s => document.querySelector(s);
+          window.all = s => Array.from(document.querySelectorAll(s));
+          window.players = new Set();
+          const play = HTMLMediaElement.prototype.play;
+          HTMLMediaElement.prototype.play = function() { players.add(this); return play.call(this); };
+          window.state = () => AudioEngine.getState();
+          window.silent = () => [...players].every(el => el.paused);
+        """})
+        self.send("Page.navigate", {"url": origin + "/?demo=1&lang=en"})
+        ready = "window.__ISLAMIC_APP__?.v53.ready()"
+        self.check(ready)
+        self.check("""q('#stage')?.classList.contains('is-mobile-portrait') &&
+            document.documentElement.scrollWidth <= window.innerWidth""")
+
+        # Toggle #tb-more-btn open and closed without horizontal overflow.
+        self.click("#tb-more-btn")
+        self.check("""q('#room-home .tb-pills')?.classList.contains('tb-open') &&
+            q('#tb-more-btn')?.getAttribute('aria-expanded') === 'true' &&
+            document.documentElement.scrollWidth <= window.innerWidth""")
+        self.click("#tb-more-btn")
+        self.check("""!q('#room-home .tb-pills')?.classList.contains('tb-open') &&
+            q('#tb-more-btn')?.getAttribute('aria-expanded') === 'false'""")
+
+        # Scholars room renders cleanly on portrait mobile.
+        self.click('.dock-tab[data-arg="youtube"]')
+        self.check("""q('#room-youtube.is-active') && q('.sl-card')?.offsetWidth > 0 &&
+            document.documentElement.scrollWidth <= window.innerWidth""")
+
+        # Audio play and global stop work on portrait mobile.
+        stopped = "!state().active && !state().playing && !state().loading && silent() && q('#global-np').hidden"
+        self.click('.dock-tab[data-arg="audio"]')
+        self.check("q('#room-audio.is-active') && q('.radio-card')?.offsetWidth > 0")
+        self.click(".radio-card")
+        self.check("state().mode === 'radio' && state().playing && !silent() && !q('#global-np').hidden")
+        self.click("#gnp-stop")
+        self.check(stopped)
+
+        # Language switch to Arabic RTL and back to English LTR keeps portrait layout overflow-free.
+        self.click('.dock-tab[data-arg="home"]')
+        self.check("q('#room-home.is-active')")
+        self.click('[data-action="settings"]')
+        self.click('[data-action="setLang"][data-arg="ar"]')
+        self.check("document.documentElement.lang === 'ar' && document.documentElement.dir === 'rtl'")
+        self.click('#settings-modal [data-action="closeModal"]')
+        self.check("""q('#stage')?.classList.contains('is-mobile-portrait') &&
+            document.documentElement.scrollWidth <= window.innerWidth""")
+        self.eval("__ISLAMIC_APP__.setLang('en')")
+        self.check("""document.documentElement.lang === 'en' && document.documentElement.dir === 'ltr' &&
+            document.documentElement.scrollWidth <= window.innerWidth""")
+        print("PASS phone portrait (390x844) layout, #tb-more-btn, Scholars, Audio and language switch")
+
 
 def main():
     chrome = os.environ.get("CHROME") or find_chrome()
@@ -217,8 +276,14 @@ def main():
         raise RuntimeError("Set CHROME to a Chrome/Chromium executable")
     flags = ("--remote-allow-origins=*", "--autoplay-policy=no-user-gesture-required")
     with serve() as origin, tempfile.TemporaryDirectory() as profiles:
-        with browser(chrome, Path(profiles), client_class=Smoke, flags=flags) as client:
+        tv_dir = Path(profiles) / "tv"
+        phone_dir = Path(profiles) / "phone"
+        tv_dir.mkdir(parents=True, exist_ok=True)
+        phone_dir.mkdir(parents=True, exist_ok=True)
+        with browser(chrome, tv_dir, client_class=Smoke, flags=flags) as client:
             client.exercise(origin)
+        with browser(chrome, phone_dir, client_class=Smoke, flags=flags) as client:
+            client.exercise_phone_portrait(origin)
 
 
 if __name__ == "__main__":

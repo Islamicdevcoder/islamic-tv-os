@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ar" dir="rtl" data-app-version="6.1.0">
+<html lang="ar" dir="rtl" data-app-version="6.2.0">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -48,6 +48,18 @@
   <script defer src="js/mobile-ux.js"></script>
   <script defer src="js/pwa-install.js"></script>
   <script defer src="js/ota-check.js"></script>
+  <style>
+    #stage[data-ui="simple"] .hlib-ep-w, #stage[data-ui="simple"] .hlib-dactions [data-action="slMarkAll"],
+    #ch-scroll [hidden], #mb-stop[hidden], #mb-retry[hidden], #tf-tools [hidden], #audio-resume[hidden], #audio-retry[hidden] { display: none !important; }
+    #m-rail .mr-transport { gap: 6px; }
+    #m-rail .mr-skip { min-width: 0; flex-shrink: 1; }
+    #tf-ayah { overflow-y: auto; }
+    #tf-ayah.is-focused { outline: 2px solid currentColor; }
+    #tf-tools, #khatmah-modal .kh-actions { display: flex; flex-wrap: wrap; justify-content: center; }
+    #tf-tools button { font-size: 17px; padding: 5px 10px; }
+    #audio-resume, #audio-retry { max-width: 100%; white-space: normal; }
+    #wiz-body .needs-city { outline: 3px solid var(--gold-hi, #f4ca74); }
+  </style>
 </head>
 <body>
 <div id="stage" class="is-booting" data-room="home">
@@ -73,7 +85,7 @@
       <div class="tb-center"><span class="tb-greg" id="greg-date" dir="auto">&nbsp;</span></div>
 
       <div class="tb-side tb-left">
-        <div class="tb-loc"><i data-icon="pin"></i><span id="loc-label">مصر · القاهرة</span></div>
+        <button type="button" class="tb-loc" data-focusable data-zone="header" data-action="setCity"><i data-icon="pin"></i><span id="loc-label">مصر · القاهرة</span></button>
         <div class="tb-weather" id="weather" hidden>
           <i data-icon="sun" id="weather-icon"></i>
           <span class="tb-temp" id="weather-temp" dir="ltr">--°</span>
@@ -246,6 +258,8 @@
       <aside class="m-rail m-bar" id="m-rail">
         <div class="mr-transport">
           <button class="mb-play" data-focusable data-zone="mrail" data-action="mPlay" id="mb-play" aria-label="تشغيل" data-i18n-aria="play"><i data-icon="play" id="mb-play-ic"></i></button>
+          <button class="mr-skip" hidden data-focusable data-zone="mrail" data-action="mStop" id="mb-stop" data-i18n-aria="stop"><i data-icon="stop"></i></button>
+          <button class="mr-skip" hidden data-focusable data-zone="mrail" data-action="mRetry" id="mb-retry" data-i18n-aria="mushaf.retry"><i data-icon="refresh"></i></button>
           <button class="mr-skip" data-adv data-focusable data-zone="mrail" data-action="mPrevAyah" id="mPrevAyah" aria-label="الآية السابقة" data-i18n-aria="prevAyah"><i data-icon="skip-r" class="flip-ltr"></i></button>
           <button class="mr-skip" data-adv data-focusable data-zone="mrail" data-action="mNextAyah" id="mNextAyah" aria-label="الآية التالية" data-i18n-aria="nextAyah"><i data-icon="skip-l" class="flip-ltr"></i></button>
         </div>
@@ -295,8 +309,13 @@
             <button class="tf-tab is-on" id="tf-tab-ar" data-focusable data-zone="tafsir" data-action="tfTab" data-arg="ar" data-i18n="tafsirTabAr">التفسير الميسّر</button>
             <button class="tf-tab" id="tf-tab-tr" data-focusable data-zone="tafsir" data-action="tfTab" data-arg="tr" data-i18n="tafsirTabTr">الترجمة</button>
           </div>
-          <div class="tf-ayah" id="tf-ayah" lang="ar" dir="rtl"></div>
+          <div class="tf-ayah" id="tf-ayah" data-focusable data-scrollbox data-zone="tafsir" lang="ar" dir="rtl"></div>
           <div class="tf-text" id="tf-text" data-focusable data-scrollbox data-zone="tafsir"></div>
+          <div id="tf-tools">
+            <button class="tf-tab" data-focusable data-zone="tafsir" data-action="tfExpand" data-i18n="mushaf.more" aria-expanded="false" aria-controls="tf-ayah">المزيد</button>
+            <button class="tf-tab" id="tf-retry" hidden data-focusable data-zone="tafsir" data-action="tfRetry" data-i18n="mushaf.retry">أعد المحاولة</button>
+            <button class="tf-tab" id="tf-pack" hidden data-focusable data-zone="tafsir" data-action="tfPack"></button>
+          </div>
           <footer class="tf-foot"><span data-i18n="sourceLabel">المصدر:</span> <span id="tf-source" dir="auto">التفسير الميسر · مجمع الملك فهد</span></footer>
         </aside>
 
@@ -363,6 +382,8 @@
     </header>
 
     <div class="room-scroll" id="audio-listen" data-scroll>
+      <button id="audio-resume" hidden class="set-btn" data-focusable data-zone="radios" data-action="resumeLast"><i data-icon="play"></i><span></span></button>
+      <button id="audio-retry" hidden class="set-btn" data-focusable data-zone="radios" data-action="retryAudio"><i data-icon="refresh"></i><span data-i18n="retryNow">أعد المحاولة الآن</span></button>
       <h2 class="sec-title"><span data-i18n="secRadios">إذاعات القرآن الكريم</span><small data-i18n="secRadiosSub">بث مباشر على مدار الساعة</small></h2>
       <div class="radio-grid" id="radio-grid"></div>
 
@@ -453,15 +474,15 @@
   </section>
 
   <!-- ═══════════════════════════════ GLOBAL MINI NOW-PLAYING BAR ═══════════════════════════════ -->
-  <div class="global-np" id="global-np" role="region" aria-label="المشغّل الصوتي" hidden>
+  <div class="global-np" id="global-np" role="region" aria-label="المشغّل الصوتي" data-i18n-aria="engAudio" hidden>
     <span class="gnp-art" aria-hidden="true"><span class="gnp-eq"><i></i><i></i><i></i><i></i></span></span>
-    <span class="gnp-info">
+    <span class="gnp-info" role="button">
       <span class="gnp-kicker" data-i18n="nowPlaying">يُتلى الآن</span>
       <b id="gnp-title">—</b>
       <small id="gnp-sub"></small>
     </span>
     <div class="gnp-btns">
-      <button class="gnp-btn" id="gnp-toggle" data-focusable data-zone="gnp" data-action="npToggle" aria-label="إيقاف مؤقت / استئناف"><i data-icon="pause" id="gnp-toggle-ic"></i></button>
+      <button class="gnp-btn" id="gnp-toggle" data-focusable data-zone="gnp" data-action="npToggle" aria-label="إيقاف مؤقت / استئناف" data-i18n-aria="playPause"><i data-icon="pause" id="gnp-toggle-ic"></i></button>
       <button class="gnp-btn is-stop" id="gnp-stop" data-focusable data-zone="gnp" data-action="npStop"><i data-icon="stop"></i><span data-i18n="stop">إيقاف</span></button>
     </div>
   </div>
@@ -532,6 +553,15 @@
   </div>
 
   <!-- Generic picker (surah / juz / reciter / repeat / city / method) -->
+  <div id="suhoor-modal" class="modal" aria-hidden="true">
+    <div class="modal-card pin-card">
+      <h2 id="suhoor-message"></h2>
+      <div class="set-controls">
+        <button class="set-btn" data-focusable data-zone="suhoor" data-action="snoozeSuhoor" data-i18n="snoozeFive">غفوة ٥ دقائق</button>
+        <button class="set-btn" data-focusable data-zone="suhoor" data-action="dismissSuhoor" data-i18n="stop">إيقاف</button>
+      </div>
+    </div>
+  </div>
   <div id="picker-modal" class="modal" aria-hidden="true">
     <div class="modal-scrim"></div>
     <div class="modal-card picker-card">
@@ -625,6 +655,8 @@
             <button class="set-btn khr-replan" id="khr-replan" data-focusable data-zone="khatmah" data-action="rmRepace" hidden><i data-icon="refresh"></i><span id="khr-replan-txt"></span></button>
           </div>
           <div class="kh-actions">
+            <button class="set-btn" data-focusable data-zone="khatmah" data-action="khMark"><span data-i18n="markPage">قرأت الصفحة</span></button>
+            <button class="set-btn" data-focusable data-zone="khatmah" data-action="khThrough"><span data-i18n="markThrough">قرأت حتى هنا</span></button>
             <button class="set-btn is-on" data-focusable data-zone="khatmah" data-action="khContinue"><i data-icon="mushaf"></i><span data-i18n="khatmahOpenMushaf">متابعة القراءة</span></button>
             <button class="set-btn" id="khr-juz-btn" data-focusable data-zone="khatmah" data-action="openTarawihJuz" hidden><i data-icon="moon"></i><span id="khr-juz-txt">جزء التراويح الليلة</span></button>
             <button class="set-btn" data-focusable data-zone="khatmah" data-action="khReset"><i data-icon="refresh"></i><span data-i18n="khatmahReset">بدء ختمة جديدة</span></button>

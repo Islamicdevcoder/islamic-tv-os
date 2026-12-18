@@ -1,0 +1,5 @@
+Islamic TV OS v6.2.0
+- Native Android locked-screen Adhan (AlarmManager) and background Qur'an/radio playback (MediaSession).
+- Smart LG TV Adhan volume, broadcast isolation, independent Fajr policy and auto-standby.
+- Auto day/lamp/night Mushaf theme, real read-page Khatmah, offline Tafsir packs and separate Basmalas.
+- Strict Safe Mode PIN protection, safe multi-TV fleet sync (Merge + Undo) and 15-language polish.

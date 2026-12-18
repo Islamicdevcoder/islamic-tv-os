@@ -24,9 +24,68 @@ STANDALONE_DIR = ROOT / "dist" / "standalone"
 OUT_DIR = ROOT / "dist" / "wallpaper"
 ZIP_PATH = ROOT / "dist" / "islamic-tv-wallpaper.zip"
 PREVIEW_SRC = ROOT / "docs" / "gallery" / "01-home-sanctuary.webp"
-VERSION = "6.1.0"
+VERSION = "6.2.0"
 
 SKIP_FILES = {"get.html", "appinfo.json", "manifest.webmanifest", "sw.js", ".nojekyll", "README-STANDALONE.md"}
+
+# Lively saves dropdown indices. Append Auto to keep existing manual selections stable.
+LANGUAGES = {
+    "ar": "Arabic", "en": "English", "fr": "French", "tr": "Turkish", "ur": "Urdu",
+    "id": "Indonesian", "bn": "Bengali", "ms": "Malay", "ru": "Russian", "de": "German",
+    "zh": "Chinese", "es": "Spanish", "fa": "Persian", "hi": "Hindi", "sw": "Swahili",
+    "auto": "Auto (system language)",
+}
+
+
+def wallpaper_host_script():
+    """Translate host values before the shared app's queued language/city setters."""
+    return r"""(function () {
+  'use strict';
+  var languages = __LANGUAGES__;
+  var lively = window.livelyPropertyListener;
+  var engine = window.wallpaperPropertyListener;
+  var apply = engine.applyUserProperties;
+
+  function language(value) {
+    var code = /^\d+$/.test(String(value)) ? languages[Number(value)] : value;
+    if (code && code !== 'auto') return code;
+    var preferred = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language];
+    for (var i = 0; i < preferred.length; i++) {
+      var primary = String(preferred[i]).toLowerCase().split(/[-_]/)[0];
+      if (languages.indexOf(primary) >= 0) return primary;
+    }
+    return 'en';
+  }
+
+  function city(value) {
+    var manual = String(value || '').trim();
+    if (manual && manual.toLowerCase() !== 'auto') return manual;
+    var prayer = window.Prayer;
+    if (!prayer || !prayer.deviceZoneName || !prayer.CITIES) return '';
+    var place = prayer.deviceZoneName().split('/').pop().toLowerCase().replace(/[_ -]/g, '');
+    var aliases = { qatar: 'doha', bahrain: 'manama', calcutta: 'kolkata', dacca: 'dhaka' };
+    var key = aliases[place] || place;
+    var match = prayer.CITIES.find(function (c) {
+      return c.id === key || c.en.toLowerCase().replace(/[_ -]/g, '') === key;
+    });
+    // An unknown zone must leave the app's saved city or initial estimate alone.
+    return match ? match.id : '';
+  }
+
+  window.livelyPropertyListener = function (name, value) {
+    if (name === 'language' || name === 'lang') value = language(value);
+    if (name === 'city') value = city(value);
+    lively(name, value);
+  };
+  engine.applyUserProperties = function (props) {
+    if (!props) return;
+    var resolved = Object.assign({}, props);
+    if (props.language) resolved.language = { value: language(props.language.value) };
+    if (props.city) resolved.city = { value: city(props.city.value) };
+    apply.call(engine, resolved);
+  };
+})();
+""".replace("__LANGUAGES__", json.dumps(list(LANGUAGES)))
 
 
 def ensure_standalone():
@@ -58,10 +117,25 @@ def build():
     html, count = re.subn(r'<html\b', '<html data-mode="wallpaper" data-offline="1"', html, count=1)
     if not count:
         raise ValueError("Missing wallpaper root element")
-    # Only allow outbound requests for optional scholar catalogs.
+    # Strictly offline: wallpaper makes zero external network requests.
     html = html.replace("<head>", """<head>
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob:; connect-src 'self' data: blob: https://islamicdevcoder.github.io/islamic-tv-os/assets/library/scholars/; script-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'">""", 1)
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob:; connect-src 'self' data: blob:; script-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'">""", 1)
+    html, count = re.subn(
+        r'(<script\b[^>]*\bsrc="js/desktop-modes\.js"[^>]*></script>)',
+        r'\1' + '\n  <script defer src="js/wallpaper-host.js"></script>', html, count=1,
+    )
+    if not count:
+        raise ValueError("Missing wallpaper host listeners")
+    (OUT_DIR / "js" / "wallpaper-host.js").write_text(wallpaper_host_script(), encoding="utf-8")
     idx_path.write_text(html, encoding="utf-8")
+    for excluded in (
+        Path("assets/img/social-preview.png"),
+        Path("assets/img/app-icon-512.png"),
+        Path("js/heweny-library.js"),
+        Path("assets/library/heweny-library.json"),
+    ):
+        if (OUT_DIR / excluded).exists():
+            raise ValueError(f"Unused file slipped into wallpaper: {excluded}")
 
     # Crisp 960x540 preview thumbnail for Lively Wallpaper & Wallpaper Engine
     preview_src = PREVIEW_SRC if PREVIEW_SRC.exists() else (ROOT / "app" / "assets" / "img" / "bg-theme-teal.webp")
@@ -97,18 +171,14 @@ def build():
         },
         "language": {
             "type": "dropdown",
-            "value": 0,
+            "value": list(LANGUAGES).index("auto"),
             "text": "Language",
-            "items": [
-                "Arabic", "English", "French", "Turkish", "Urdu",
-                "Indonesian", "Bengali", "Malay", "Russian", "German",
-                "Chinese", "Spanish", "Persian", "Hindi", "Swahili",
-            ],
+            "items": list(LANGUAGES.values()),
         },
         "city": {
             "type": "textbox",
-            "value": "Cairo",
-            "text": "City (263 global cities, e.g. Cairo, Makkah, London, Istanbul)",
+            "value": "auto",
+            "text": "City (auto estimates from time zone, or enter your city, e.g. London)",
         },
         "nightDim": {
             "type": "checkbox",
@@ -144,30 +214,14 @@ def build():
                     "order": 2,
                     "text": "Language",
                     "type": "combo",
-                    "value": "ar",
-                    "options": [
-                        {"label": "Arabic", "value": "ar"},
-                        {"label": "English", "value": "en"},
-                        {"label": "French", "value": "fr"},
-                        {"label": "Turkish", "value": "tr"},
-                        {"label": "Urdu", "value": "ur"},
-                        {"label": "Indonesian", "value": "id"},
-                        {"label": "Bengali", "value": "bn"},
-                        {"label": "Malay", "value": "ms"},
-                        {"label": "Russian", "value": "ru"},
-                        {"label": "German", "value": "de"},
-                        {"label": "Chinese", "value": "zh"},
-                        {"label": "Spanish", "value": "es"},
-                        {"label": "Persian", "value": "fa"},
-                        {"label": "Hindi", "value": "hi"},
-                        {"label": "Swahili", "value": "sw"},
-                    ],
+                    "value": "auto",
+                    "options": [{"label": label, "value": code} for code, label in LANGUAGES.items()],
                 },
                 "city": {
                     "order": 3,
-                    "text": "City",
+                    "text": "City (auto estimates from time zone, or enter your city)",
                     "type": "textinput",
-                    "value": "Cairo",
+                    "value": "auto",
                 },
                 "nightdim": {
                     "order": 4,

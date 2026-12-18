@@ -1063,7 +1063,20 @@ html[data-theme="makkah-kiswah"] .eid-pill:not(.is-focused) i[data-icon] { color
 html[data-theme="makkah-kiswah"] .ramadan-strip { border-color: rgba(247, 212, 107, .7); }
 
 /* emerald & kiswah: their global triple-ring halo always wins on focus */
-html:is([data-theme="madinah-emerald"], [data-theme="makkah-kiswah"]) :is(.wiz-opt, .wiz-pill, .wiz-prev, .wiz-skip, .wiz-next, .pin-key, .eid-pill).is-focused {
+html[data-theme="madinah-emerald"] .wiz-opt.is-focused,
+html[data-theme="madinah-emerald"] .wiz-pill.is-focused,
+html[data-theme="madinah-emerald"] .wiz-prev.is-focused,
+html[data-theme="madinah-emerald"] .wiz-skip.is-focused,
+html[data-theme="madinah-emerald"] .wiz-next.is-focused,
+html[data-theme="madinah-emerald"] .pin-key.is-focused,
+html[data-theme="madinah-emerald"] .eid-pill.is-focused,
+html[data-theme="makkah-kiswah"] .wiz-opt.is-focused,
+html[data-theme="makkah-kiswah"] .wiz-pill.is-focused,
+html[data-theme="makkah-kiswah"] .wiz-prev.is-focused,
+html[data-theme="makkah-kiswah"] .wiz-skip.is-focused,
+html[data-theme="makkah-kiswah"] .wiz-next.is-focused,
+html[data-theme="makkah-kiswah"] .pin-key.is-focused,
+html[data-theme="makkah-kiswah"] .eid-pill.is-focused {
   box-shadow: var(--halo);
 }
 
@@ -1942,7 +1955,12 @@ html[data-theme="andalus-sand"] #room-mushaf:not(.m-night):not(.m-lamp) .tf-tab.
 }
 
 /* emerald & kiswah: their global triple-ring halo wins on the new pills */
-html:is([data-theme="madinah-emerald"], [data-theme="makkah-kiswah"]) :is(.kahf-pill, .khatmah-pill, .kh-juz).is-focused {
+html[data-theme="madinah-emerald"] .kahf-pill.is-focused,
+html[data-theme="madinah-emerald"] .khatmah-pill.is-focused,
+html[data-theme="madinah-emerald"] .kh-juz.is-focused,
+html[data-theme="makkah-kiswah"] .kahf-pill.is-focused,
+html[data-theme="makkah-kiswah"] .khatmah-pill.is-focused,
+html[data-theme="makkah-kiswah"] .kh-juz.is-focused {
   box-shadow: var(--halo);
 }
 
@@ -2149,14 +2167,40 @@ html[data-theme="andalus-sand"] .studio-room { color: #FFFDF8; background: #7A4E
 
 
 /* ── v4.0 Hifz Hide/Reveal & Post-Adhan Dua Card ── */
-#book.is-hifz-hidden .page-inner {
+#book.is-hifz-hidden .page-inner,
+#room-mushaf.m-hifz .page-inner {
   position: relative;
 }
 #book.is-hifz-hidden .page-inner img,
-#book.is-hifz-hidden .page-inner .ayah-layer {
+#book.is-hifz-hidden .page-inner .ayah-layer,
+#room-mushaf.m-hifz .page-inner img,
+#room-mushaf.m-hifz .page-inner .ayah-layer {
   opacity: 0;
+  pointer-events: none;
 }
-#book.is-hifz-hidden .page-inner::after {
+/* Rendered text stays hit-testable. Only the answer is masked. */
+#book.is-hifz-hidden .phone-verses,
+#room-mushaf.m-hifz .phone-verses {
+  opacity: 1;
+  pointer-events: auto;
+}
+#book.is-hifz-hidden .phone-verses .ayah-poly:not(.is-peeked),
+#room-mushaf.m-hifz .phone-verses .ayah-poly:not(.is-peeked) {
+  color: transparent;
+  user-select: none;
+}
+#room-mushaf.m-hifz #mb-text,
+#room-mushaf.phone-hifz-hidden #mb-text,
+#room-mushaf.hifz-mask-active #mb-text {
+  visibility: hidden;
+}
+#room-mushaf.m-hifz.is-peeking .page-inner img,
+#room-mushaf.m-hifz.is-peeking .page-inner .ayah-layer {
+  opacity: 1;
+  pointer-events: auto;
+}
+#book.is-hifz-hidden .page-inner::after,
+#room-mushaf.m-hifz:not(.is-peeking) .page-inner::after {
   content: 'وضع اختبار الحفظ · اضغط إظهار النص أو OK للمراجعة';
   position: absolute;
   inset: 28px;
@@ -2172,6 +2216,19 @@ html[data-theme="andalus-sand"] .studio-room { color: #FFFDF8; background: #7A4E
   background: radial-gradient(circle at 50% 45%, rgba(var(--t-hi-rgb, 22, 38, 62), .96), rgba(var(--t-deep-rgb, 9, 17, 30), .98));
   border: 2px dashed var(--gold-line-strong);
   direction: rtl;
+}
+#room-mushaf.m-hifz.is-peeking .page-inner::after {
+  display: none;
+}
+/* Suppress the image-page prompt even when mobile-rooms.css re-enables it. */
+body.is-android-phone #room-mushaf .page-inner::after,
+.phone-mushaf .page-inner::after,
+.mushaf-text-mode .page-inner::after,
+.page-inner.phone-mushaf::after,
+.page-inner.mushaf-text-mode::after,
+#room-mushaf.phone-hifz-hidden .page-inner::after {
+  content: none !important;
+  display: none !important;
 }
 
 .post-adhan-dua {
@@ -2207,4 +2264,92 @@ html[data-theme="andalus-sand"] .studio-room { color: #FFFDF8; background: #7A4E
 .pad-src {
   font-size: 18px;
   color: rgba(240, 220, 156, .85);
+}
+
+/* Playback recovery and prayer reminders */
+#audio-listen #audio-resume,
+#audio-listen #audio-retry {
+  min-height: 60px;
+  height: auto;
+  padding: 10px 20px;
+  margin: 4px 6px 14px;
+  max-width: calc(100% - 12px);
+  border-radius: var(--r-l);
+  line-height: 1.5;
+  text-align: start;
+  color: var(--alabaster);
+  background: var(--navy-800);
+  border-color: var(--gold-line-strong);
+}
+#audio-resume span, #audio-retry span { min-width: 0; overflow-wrap: break-word; white-space: normal; }
+#audio-resume i, #audio-retry i { flex: none; color: var(--gold-hi); }
+#audio-listen #audio-retry { border-style: dashed; }
+#audio-listen #audio-resume.is-focused,
+#audio-listen #audio-retry.is-focused { transform: none; box-shadow: var(--halo); }
+#suhoor-modal .pin-card { width: 680px; max-width: 94%; height: auto; padding: 32px; text-align: center; }
+#suhoor-message { color: var(--alabaster); font: 700 32px/1.5 var(--f-ui); }
+#suhoor-modal .set-controls { display: flex; flex-wrap: wrap; justify-content: center; margin-top: 20px; }
+#suhoor-modal .set-btn { margin: 6px; height: auto; min-height: 54px; white-space: normal; }
+#prayer-banner.is-open[data-occ=""] .pb-dot,
+#prayer-banner.is-iqama .pb-dot { background: var(--gold-hi); animation: iqamaPulse 900ms var(--ease) 3; }
+@keyframes iqamaPulse { 50% { box-shadow: var(--halo); transform: rotate(45deg) scale(1.3); } }
+
+/* Local Studio, native wake progress and keyboard reference */
+.pc-recovery { display: flex; flex-wrap: wrap; margin: -4px; }
+.pc-recovery .pc-btn-ghost { max-width: 100%; height: auto; min-height: 46px; margin: 4px; white-space: normal; }
+.pc-recovery span { min-width: 0; overflow-wrap: break-word; }
+.pc-addform .pc-form-err { grid-column: 1 / -1; overflow-wrap: break-word; }
+[data-wake-ip][aria-busy="true"] .pc-ic { display: none; }
+[data-wake-ip][aria-busy="true"]::before {
+  content: "";
+  display: inline-block;
+  flex: none;
+  width: 1em;
+  height: 1em;
+  border: 2px solid var(--gold-line-strong);
+  border-top-color: currentColor;
+  border-radius: 50%;
+  animation: tvWakeSpin 850ms linear infinite;
+}
+@keyframes tvWakeSpin { to { transform: rotate(1turn); } }
+#set-desktop .set-btn { height: auto; min-height: 54px; padding: 8px 16px; max-width: 100%; white-space: normal; }
+#set-desktop small { margin: 0 6px; color: inherit; font-weight: 700; }
+#keyboard-help-modal .keyboard-help { width: 820px; max-width: 94%; max-height: 88%; height: auto; }
+.keyboard-help .modal-body > div {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 210px minmax(0, 1fr);
+  grid-column-gap: 20px;
+  padding: 10px 0;
+  font: 600 22px/1.45 var(--f-ui);
+  color: var(--alabaster);
+  border-bottom: 1px solid var(--gold-line);
+}
+.keyboard-help kbd {
+  padding: 4px 10px;
+  text-align: center;
+  font: 700 20px/1.4 var(--f-ui);
+  background: var(--navy-800);
+  border: 1px solid var(--gold-line-strong);
+  border-radius: var(--r-s);
+  color: var(--gold-hi);
+}
+#stage.is-mobile-portrait #audio-listen #audio-resume,
+#stage.is-mobile-portrait #audio-listen #audio-retry,
+#stage.is-mobile-portrait #set-desktop .set-btn,
+#stage.is-mobile-portrait #suhoor-modal .set-btn {
+  min-height: 44px;
+  padding: 8px 12px;
+  font-size: 14px;
+}
+#stage.is-mobile-portrait #suhoor-modal .pin-card { padding: 18px 12px; }
+#stage.is-mobile-portrait #suhoor-message { font-size: 20px; }
+#stage.is-mobile-portrait .keyboard-help .modal-body > div {
+  grid-template-columns: 100px minmax(0, 1fr);
+  grid-column-gap: 10px;
+  font-size: 14px;
+}
+#stage.is-mobile-portrait .keyboard-help kbd { font-size: 13px; padding: 4px; }
+@media (prefers-reduced-motion: reduce) {
+  #prayer-banner.is-open .pb-dot, [data-wake-ip][aria-busy="true"]::before { animation: none; }
 }

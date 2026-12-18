@@ -57,11 +57,13 @@ final class PinVault {
                 Base64.encodeToString(ciphertext, Base64.NO_WRAP);
     }
 
-    // One atomic edit. If the Keystore is locked, retain valid candidates in RAM only.
+    // One atomic edit. If the Keystore is locked, retain valid candidates in RAM
+    // and keep legacy storage until every entry encrypts cleanly.
     synchronized void migrate() {
         String raw = prefs.getString(LEGACY, null);
         if (raw == null) return;
-        SharedPreferences.Editor edit = prefs.edit().remove(LEGACY);
+        SharedPreferences.Editor edit = prefs.edit();
+        boolean allEncrypted = true;
         try {
             JSONObject old = new JSONObject(raw);
             for (Iterator<String> it = old.keys(); it.hasNext();) {
@@ -72,6 +74,7 @@ final class PinVault {
                     try {
                         edit.putString(PREFIX + id, encrypt(id, pin));
                     } catch (Exception unavailable) {
+                        allEncrypted = false;
                         session.put(id, pin);
                     }
                 }
@@ -79,7 +82,17 @@ final class PinVault {
         } catch (org.json.JSONException malformed) {
             // Drop corrupt plaintext too. The user can pair again.
         }
+        if (allEncrypted) edit.remove(LEGACY);
         edit.commit();
+    }
+
+    // Warm the in-memory session even for TVs that happen to be asleep at launch.
+    // Individual failures never prevent restoration of the other vault entries.
+    void restoreAll() {
+        migrate();
+        for (String key : prefs.getAll().keySet()) {
+            if (key.startsWith(PREFIX)) get(key.substring(PREFIX.length()));
+        }
     }
 
     synchronized String get(String deviceId) {
@@ -98,7 +111,9 @@ final class PinVault {
             cipher.init(Cipher.DECRYPT_MODE, key(), new GCMParameterSpec(128, iv));
             cipher.updateAAD(id.getBytes(StandardCharsets.UTF_8));
             String pin = new String(cipher.doFinal(Base64.decode(fields[1], Base64.NO_WRAP)), StandardCharsets.UTF_8);
-            return pin.matches("[0-9]{4}") ? pin : "";
+            if (!pin.matches("[0-9]{4}")) return "";
+            session.put(id, pin);
+            return pin;
         } catch (Exception invalid) {
             return ""; // Invalidated key or failed authentication. Allow re-pairing.
         }

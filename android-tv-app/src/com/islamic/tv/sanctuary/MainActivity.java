@@ -4,11 +4,16 @@ import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.Intent;
+import android.content.pm.ActivityInfo;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
+import android.graphics.Bitmap;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.SystemClock;
 import android.view.KeyEvent;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.webkit.JsPromptResult;
@@ -21,20 +26,36 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Toast;
 
+import org.json.JSONArray;
+import org.json.JSONObject;
+
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.util.Collections;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.UUID;
 
 public final class MainActivity extends Activity {
     private static final String HOST = "appassets.islamic.tv";
     private static final String START_URL = "https://" + HOST + "/index.html";
-    private final String checkToken = UUID.randomUUID().toString();
+    private static final String BOOT_PATH = "/js/android-tv.js";
+    private final String bridgeToken = UUID.randomUUID().toString();
+    private String bootstrap;
     private OtaUpdater ota;
     private WebView web;
     private long lastBack = -1;
+    private boolean menuDown;
+    private final Runnable holdMenu = () -> {
+        if (!menuDown) return;
+        menuDown = false;
+        if (hasWindowFocus()) sendShortcut(404);
+    };
     private Toast exitHint;
     private static final int PICK_AUDIO = 101;
     private ValueCallback<Uri[]> pendingAudio;
@@ -56,12 +77,14 @@ public final class MainActivity extends Activity {
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
         settings.setMediaPlaybackRequiresUserGesture(false);
-        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
+        settings.setTextZoom(100);
+        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         // TV selections are synthetic key events. Route window.open and _blank
         // through this same client, including when Chromium sees no user gesture.
         settings.setSupportMultipleWindows(false);
         settings.setJavaScriptCanOpenWindowsAutomatically(true);
         ota = new OtaUpdater(this);
+        bootstrap = readBootstrap();
         web.setWebChromeClient(new WebChromeClient() {
             @Override public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback,
                     FileChooserParams params) {
@@ -86,10 +109,17 @@ public final class MainActivity extends Activity {
 
             @Override public boolean onJsPrompt(WebView view, String url, String message,
                     String defaultValue, JsPromptResult result) {
-                if (!checkToken.equals(message)) return false;
-                result.confirm("");
+                if (!bridgeToken.equals(message)) return false;
+                String reply = "";
                 if (url != null && local(Uri.parse(url)) && view.getUrl() != null
-                        && local(Uri.parse(view.getUrl()))) ota.checkNow();
+                        && local(Uri.parse(view.getUrl()))) {
+                    if ("checkNow".equals(defaultValue)) ota.checkNow();
+                    else if ("listInstalledApps".equals(defaultValue)) reply = listInstalledApps();
+                    else if (defaultValue != null && defaultValue.startsWith("launchApp:")) {
+                        reply = Boolean.toString(launchApp(defaultValue.substring("launchApp:".length())));
+                    }
+                }
+                result.confirm(reply);
                 return true;
             }
         });
@@ -145,6 +175,7 @@ public final class MainActivity extends Activity {
     public void onWindowFocusChanged(boolean focused) {
         super.onWindowFocusChanged(focused);
         if (focused) hideSystemBars();
+        else cancelMenu();
     }
 
     private static boolean local(Uri uri) {
@@ -176,17 +207,85 @@ public final class MainActivity extends Activity {
                 || type.endsWith("javascript") || type.endsWith("xml");
         return new WebResourceResponse(type, text ? "UTF-8" : null, status,
                 status == 200 ? "OK" : "Not Found",
-                Collections.singletonMap("Access-Control-Allow-Origin", "*"), data);
+                Collections.singletonMap("Content-Security-Policy",
+                        "script-src 'self' 'unsafe-inline'; frame-src 'none'; object-src 'none'; base-uri 'none'"),
+                data);
+    }
+
+    // Share the packaged boot flags with onPageStarted. The blocking script in
+    // index.html also runs them if WebView evaluated the callback on the old page.
+    private String readBootstrap() {
+        StringBuilder script = new StringBuilder();
+        try (InputStreamReader reader = new InputStreamReader(
+                getAssets().open("www" + BOOT_PATH), StandardCharsets.UTF_8)) {
+            char[] buffer = new char[1024];
+            int n;
+            while ((n = reader.read(buffer)) != -1) script.append(buffer, 0, n);
+        } catch (IOException missing) {
+            throw new IllegalStateException("Missing Android TV bootstrap", missing);
+        }
+        // A private prompt callback avoids exposing native methods to every
+        // frame via addJavascriptInterface, including on Android 5.
+        return "(function(){if(window!==top || location.origin!=='https://" + HOST + "')return;\n"
+                + script + "\nfunction invoke(command){return window.prompt('" + bridgeToken + "',command);}"
+                + "window.AndroidTvOta={checkNow:function(){invoke('checkNow');}};"
+                + "window.AndroidTV={listInstalledApps:function(){return JSON.parse(invoke('listInstalledApps')||'[]');},"
+                + "launchApp:function(id){return invoke('launchApp:'+id)==='true';}};})();";
+    }
+
+    private Intent tvLauncher() {
+        return new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER);
+    }
+
+    private boolean canLaunch(ActivityInfo info) {
+        return info != null && info.exported && !getPackageName().equals(info.packageName)
+                && (info.permission == null || checkCallingOrSelfPermission(info.permission)
+                        == PackageManager.PERMISSION_GRANTED);
+    }
+
+    private String listInstalledApps() {
+        JSONArray apps = new JSONArray();
+        try {
+            PackageManager pm = getPackageManager();
+            List<ResolveInfo> results = pm.queryIntentActivities(tvLauncher(), 0);
+            Collections.sort(results, new ResolveInfo.DisplayNameComparator(pm));
+            Set<String> seen = new HashSet<>();
+            for (ResolveInfo item : results) {
+                ActivityInfo info = item.activityInfo;
+                if (!canLaunch(info) || !seen.add(info.packageName)) continue;
+                JSONObject app = new JSONObject();
+                app.put("id", info.packageName);
+                app.put("title", item.loadLabel(pm).toString());
+                apps.put(app);
+            }
+        } catch (RuntimeException | org.json.JSONException unavailable) {
+            // An app may disappear during enumeration. Never return sample data.
+        }
+        return apps.toString();
+    }
+
+    private boolean launchApp(String packageName) {
+        if (packageName.isEmpty()) return false;
+        try {
+            // Resolve again in case an app was removed or disabled after listing.
+            Intent intent = tvLauncher().setPackage(packageName);
+            for (ResolveInfo item : getPackageManager().queryIntentActivities(intent, 0)) {
+                ActivityInfo info = item.activityInfo;
+                if (!canLaunch(info) || !packageName.equals(info.packageName)) continue;
+                startActivity(intent.setClassName(packageName, info.name)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                return true;
+            }
+        } catch (ActivityNotFoundException | SecurityException unavailable) {
+            return false;
+        }
+        return false;
     }
 
     private final class AssetClient extends WebViewClient {
-        @Override public void onPageFinished(WebView view, String url) {
-            // addJavascriptInterface exposes its methods to every frame. Instead install
-            // a private prompt callback in the local main frame, including on API 21.
+        @Override public void onPageStarted(WebView view, String url, Bitmap favicon) {
             if (url != null && local(Uri.parse(url))) {
-                view.evaluateJavascript("if (window === top && location.origin === 'https://" + HOST
-                        + "') window.AndroidTvOta = {checkNow:function(){window.prompt('"
-                        + checkToken + "','');}};", null);
+                view.evaluateJavascript(bootstrap, null);
             }
         }
 
@@ -200,6 +299,10 @@ public final class MainActivity extends Activity {
                     && path.startsWith("/") && !path.contains("..") && !path.contains("//")
                     && path.indexOf('\\') < 0 && path.indexOf('\0') < 0) {
                 try {
+                    if (BOOT_PATH.equals(path)) {
+                        return response(mime(path), 200, new ByteArrayInputStream(
+                                bootstrap.getBytes(StandardCharsets.UTF_8)));
+                    }
                     return response(mime(path), 200, getAssets().open("www" + path));
                 } catch (IOException missing) {
                     // Never forward a missing asset or companion API call to the network.
@@ -245,10 +348,13 @@ public final class MainActivity extends Activity {
             case KeyEvent.KEYCODE_NUMPAD_ENTER:
             case KeyEvent.KEYCODE_ENTER: return 13;
             case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE: return 179;
+            case KeyEvent.KEYCODE_MEDIA_PLAY: return 415;
+            case KeyEvent.KEYCODE_MEDIA_PAUSE: return 19;
+            case KeyEvent.KEYCODE_MEDIA_STOP: return 413;
             case KeyEvent.KEYCODE_MEDIA_NEXT: return 417;
             case KeyEvent.KEYCODE_MEDIA_PREVIOUS: return 412;
-            case KeyEvent.KEYCODE_MENU:
             case KeyEvent.KEYCODE_PROG_RED: return 403;
+            case KeyEvent.KEYCODE_INFO:
             case KeyEvent.KEYCODE_PROG_GREEN: return 404;
             case KeyEvent.KEYCODE_PROG_YELLOW: return 405;
             case KeyEvent.KEYCODE_PROG_BLUE: return 406;
@@ -261,18 +367,48 @@ public final class MainActivity extends Activity {
         ota.onInteraction();
     }
 
+    private void sendShortcut(int code) {
+        web.evaluateJavascript("if(window.dispatchTvKey){dispatchTvKey(" + code
+                + ",true,false);dispatchTvKey(" + code + ",false,false);}", null);
+    }
+
+    private void cancelMenu() {
+        if (!menuDown) return;
+        menuDown = false;
+        web.removeCallbacks(holdMenu);
+    }
+
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
         int key = event.getKeyCode();
         boolean down = event.getAction() == KeyEvent.ACTION_DOWN;
         // D-pad events consumed here bypass Activity.onUserInteraction().
         if (down) ota.onInteraction();
+        if (down && key != KeyEvent.KEYCODE_MENU) cancelMenu();
         if (key == KeyEvent.KEYCODE_BACK) {
             if (down && event.getRepeatCount() == 0) onBackPressed();
             return true;
         }
         if (down) clearExitHint();
+        // Delay the tap until release. Holding Menu must never open Night Dim
+        // first, and remotes that don't emit repeated keydowns still work.
+        if (key == KeyEvent.KEYCODE_MENU) {
+            int timeout = ViewConfiguration.getLongPressTimeout();
+            if (down && event.getRepeatCount() == 0) {
+                cancelMenu();
+                menuDown = true;
+                web.postDelayed(holdMenu, timeout);
+            } else if (menuDown && event.getAction() == KeyEvent.ACTION_UP) {
+                cancelMenu();
+                if (!event.isCanceled()) {
+                    sendShortcut(event.getEventTime() - event.getDownTime() >= timeout ? 404 : 403);
+                }
+            }
+            return true;
+        }
         int code = tvCode(key);
+        // A repeated Info/Green keydown would immediately wake the black screen.
+        if (down && event.getRepeatCount() > 0 && (code == 403 || code == 404)) return true;
         if (code == 0 || (!down && event.getAction() != KeyEvent.ACTION_UP)) {
             return super.dispatchKeyEvent(event);
         }
@@ -321,6 +457,7 @@ public final class MainActivity extends Activity {
 
     @Override
     protected void onPause() {
+        cancelMenu();
         ota.onPause();
         clearExitHint();
         web.onPause();

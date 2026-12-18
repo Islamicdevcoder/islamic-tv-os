@@ -1,34 +1,236 @@
-.phone-page {
-  position: absolute;
-  inset: 3% 4%;
-  z-index: 3;
-  color: #24221b;
+/* Offline phone text Mushaf: hide image/SVG layers and loading skeletons once rendered */
+#book .page img,
+#book .page svg {
+  display: none !important;
 }
+#book .page:not(.is-loading) .page-inner::before,
+#book .page-inner:has(.phone-page)::before {
+  display: none !important;
+}
+
+#stage.is-mobile-portrait #room-mushaf .page {
+  aspect-ratio: auto;
+  height: auto;
+  min-height: 58vh;
+}
+#stage.is-mobile-portrait #room-mushaf .page-inner {
+  position: relative;
+  inset: auto;
+  height: auto;
+  min-height: inherit;
+  overflow: visible;
+  contain: style;
+}
+
+.phone-page {
+  position: relative;
+  inset: auto;
+  z-index: 3;
+  width: 100%;
+  min-height: 58vh;
+  padding: 14px 16px 24px;
+  box-sizing: border-box;
+  color: #1f1b13;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+#stage:not(.is-mobile-portrait) .phone-page {
+  height: 100%;
+  min-height: 0;
+}
+
 .phone-verses {
-  height: 95%;
-  overflow: auto;
-  font: 18px/1.76 'Amiri', serif;
+  font-family: var(--f-quran, 'Amiri', serif);
+  font-size: clamp(20px, 5.4vw, 24px);
+  line-height: 2.05;
   text-align: justify;
   text-align-last: center;
+  word-spacing: 0.04em;
+  overflow-wrap: break-word;
 }
-.phone-verses b { display: block; text-align: center; color: #826022; }
-.phone-page a {
-  position: absolute;
-  bottom: 0;
-  right: 0;
-  color: inherit;
-  font: 11px sans-serif;
+html[data-fs="large"] .phone-verses {
+  font-size: clamp(24px, 6.4vw, 28px);
+  line-height: 2.1;
 }
-.phone-verses .ayah-poly:is(.is-active, .is-cursor) { background: #dfb25f61; }
-#room-mushaf.m-night .phone-page { color: #faf4e2; }
-#room-mushaf.m-night .phone-verses b { color: #dfb25f; }
 
-#stage .tb-pills #mobile-tv-toggle { display: none; }
-#stage .tb-pills #phone-connect {
+.phone-verses b {
+  display: block;
+  margin: 8px 0 12px;
+  padding: 6px 14px;
+  border-radius: 10px;
+  text-align: center;
+  font-family: var(--f-classic, 'Amiri', serif);
+  font-size: 0.96em;
+  line-height: 1.5;
+  color: #7a5315;
+  background: rgba(180, 134, 48, 0.14);
+  border: 1px solid rgba(158, 123, 46, 0.36);
+}
+.phone-verses b:first-child {
+  margin-top: 2px;
+}
+
+.phone-verses .ayah-poly {
+  border-radius: 6px;
+  padding: 1px 2px;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+.phone-verses .ayah-poly .ayah-num {
+  display: inline;
+  font-size: 0.78em;
+  font-weight: 700;
+  color: #8c6218;
+  white-space: nowrap;
+}
+.phone-verses .ayah-poly.is-active,
+.phone-verses .ayah-poly.is-playing {
+  background: rgba(223, 178, 95, 0.34);
+  border-radius: 6px;
+  padding: 1px 4px;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+.phone-verses .ayah-poly.is-cursor {
+  background: rgba(31, 107, 79, 0.22);
+  outline: 1.5px dashed #1f6b4f;
+  border-radius: 6px;
+  padding: 1px 4px;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+.phone-verses .phone-credit {
+  display: block;
+  position: static;
+  margin-top: 18px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(158, 123, 46, 0.22);
+  text-align: center;
+  font: 600 11.5px/1.4 var(--f-ui, sans-serif);
+  color: inherit;
+  opacity: 0.58;
+  text-decoration: none;
+}
+
+/* Warm Lamp theme */
+#room-mushaf.m-lamp .phone-page {
+  color: #2a1e0e;
+}
+#room-mushaf.m-lamp .phone-verses b {
+  color: #754911;
+  background: rgba(168, 112, 32, 0.16);
+  border-color: rgba(150, 96, 22, 0.42);
+}
+#room-mushaf.m-lamp .phone-verses .ayah-num {
+  color: #875516;
+}
+#room-mushaf.m-lamp .phone-verses .ayah-poly.is-active,
+#room-mushaf.m-lamp .phone-verses .ayah-poly.is-playing {
+  background: rgba(206, 136, 38, 0.32);
+}
+
+/* Night theme */
+#room-mushaf.m-night .phone-page {
+  color: #f4ede0;
+}
+#room-mushaf.m-night .phone-verses b {
+  color: #e8c470;
+  background: rgba(223, 178, 95, 0.12);
+  border-color: rgba(223, 178, 95, 0.34);
+}
+#room-mushaf.m-night .phone-verses .ayah-num {
   color: #dfb25f;
-  background: #0a1a20;
-  border: 1px solid #dfb25f88;
+}
+#room-mushaf.m-night .phone-verses .ayah-poly.is-active,
+#room-mushaf.m-night .phone-verses .ayah-poly.is-playing {
+  background: rgba(223, 178, 95, 0.28);
+  color: #fffaf0;
+}
+#room-mushaf.m-night .phone-verses .ayah-poly.is-cursor {
+  background: rgba(76, 217, 155, 0.24);
+  outline-color: #5ce0a8;
+}
+#room-mushaf.m-night .phone-verses .phone-credit {
+  border-top-color: rgba(223, 178, 95, 0.22);
+}
+
+/* Hifz hide-text mode + subtle tap-to-peek affordance */
+#room-mushaf.phone-hifz-hidden .phone-verses {
+  opacity: 1 !important;
+  pointer-events: auto !important;
+}
+#room-mushaf.phone-hifz-hidden #mb-text {
+  visibility: hidden !important;
+}
+#room-mushaf.phone-hifz-hidden .page-inner::after,
+#book.is-hifz-hidden .page-inner::after {
+  display: none !important;
+}
+#room-mushaf.m-hifz .phone-page::before,
+#book.is-hifz-hidden .phone-page::before {
+  content: 'وضع الحفظ · اضغط على أي آية للمعاينة';
+  display: block;
+  margin-bottom: 12px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  text-align: center;
+  font: 700 12.5px/1.5 var(--f-ui, sans-serif);
+  color: #7a5315;
+  background: rgba(180, 134, 48, 0.14);
+  border: 1px dashed rgba(158, 123, 46, 0.45);
+}
+html[dir="ltr"] #room-mushaf.m-hifz .phone-page::before,
+html[dir="ltr"] #book.is-hifz-hidden .phone-page::before {
+  content: 'Hifz mode · Tap any ayah to peek';
+}
+#room-mushaf.m-night.m-hifz .phone-page::before,
+#room-mushaf.m-night #book.is-hifz-hidden .phone-page::before {
+  color: #e8c470;
+  background: rgba(223, 178, 95, 0.12);
+  border-color: rgba(223, 178, 95, 0.36);
+}
+#room-mushaf.phone-hifz-hidden .phone-verses .ayah-poly:not(.is-peeked) {
+  color: transparent !important;
+  transition: none;
+  text-shadow: 0 0 14px rgba(120, 95, 50, 0.32);
+  user-select: none;
+  cursor: pointer;
+}
+#room-mushaf.m-night.phone-hifz-hidden .phone-verses .ayah-poly:not(.is-peeked) {
+  text-shadow: 0 0 14px rgba(235, 215, 170, 0.28);
+}
+#room-mushaf.m-hifz .phone-verses .ayah-poly .ayah-num,
+#book.is-hifz-hidden .phone-verses .ayah-poly .ayah-num {
+  color: rgba(140, 98, 24, 0.55);
+  text-shadow: none;
+}
+#room-mushaf.m-night.m-hifz .phone-verses .ayah-poly .ayah-num,
+#room-mushaf.m-night #book.is-hifz-hidden .phone-verses .ayah-poly .ayah-num {
+  color: rgba(223, 178, 95, 0.55);
+}
+#room-mushaf.phone-hifz-hidden .phone-verses .ayah-poly.is-peeked {
+  color: inherit;
+  text-shadow: none;
+}
+#room-mushaf.phone-hifz-hidden .phone-verses .ayah-poly.is-peeked .ayah-num {
+  color: #8c6218;
+}
+#room-mushaf.m-night.phone-hifz-hidden .phone-verses .ayah-poly.is-peeked .ayah-num {
+  color: #dfb25f;
+}
+
+#stage.is-mobile-portrait .tb-pills.tb-open > #mobile-tv-toggle,
+#stage .tb-pills #mobile-tv-toggle { display: none !important; }
+#stage .tb-pills #phone-connect {
+  color: var(--gold-hi, #dfb25f);
+  background: var(--glass-soft, #0a1a20);
+  border: 1px solid var(--gold-line-strong, #dfb25f88);
   border-radius: 22px;
-  width: 46px;
-  height: 40px;
+  min-width: 44px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }

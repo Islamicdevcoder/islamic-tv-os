@@ -2,6 +2,9 @@ package com.islamic.tv.remote;
 
 import android.Manifest;
 import android.app.Activity;
+import android.content.BroadcastReceiver;
+import android.content.IntentFilter;
+import android.content.ClipData;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -16,6 +19,10 @@ import android.widget.TextView;
 import android.location.Location;
 import android.location.LocationListener;
 import android.location.LocationManager;
+import android.net.ConnectivityManager;
+import android.net.LinkAddress;
+import android.net.LinkProperties;
+import android.net.Network;
 import android.net.Uri;
 import android.net.wifi.WifiInfo;
 import android.net.wifi.WifiManager;
@@ -46,6 +53,7 @@ import android.widget.Toast;
 
 import android.text.TextUtils;
 import org.json.JSONArray;
+import org.json.JSONException;
 import org.json.JSONObject;
 import java.io.DataInputStream;
 import java.io.File;
@@ -54,17 +62,21 @@ import java.io.InputStream;
 import java.net.DatagramPacket;
 import java.net.DatagramSocket;
 import java.net.HttpURLConnection;
+import java.net.Inet4Address;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
+import java.net.NetworkInterface;
 import java.net.Socket;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.ArrayList;
+import java.util.Enumeration;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.CompletionService;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorCompletionService;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -74,8 +86,8 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 public class MainActivity extends Activity {
-    private static final int APP_VERSION_CODE = 60100;
-    private static final String APP_VERSION_NAME = "6.1.0";
+    private static final int APP_VERSION_CODE = 60200;
+    private static final String APP_VERSION_NAME = "6.2.0";
     private int resolvedVersionCode = APP_VERSION_CODE;
     private String resolvedVersionName = APP_VERSION_NAME;
     private boolean versionResolved = false;
@@ -98,6 +110,7 @@ public class MainActivity extends Activity {
     private static final int REQ_LOC = 1001;
     private static final int REQ_FILE = 1002;
     private static final int REQ_CAM = 1003;
+    private static final int REQ_NOTIFICATIONS = 1004;
     private static final String PREFS = "islamic_tv_remote_prefs";
     private static final String KEY_HOST = "tv_url";
 
@@ -108,11 +121,43 @@ public class MainActivity extends Activity {
     private TextView homeTab, tvTab;
     private boolean tvMode;
     private boolean studioStarted;
+    private boolean sanctuaryLoaded = false;
+    private String sanctuaryBg = "#0a1a20";
+    private int sanctuaryBgColor = TEAL;
+    private boolean sanctuaryLight = false;
     private volatile String pairingHtml;
     private PinVault vault;
+    private final ConcurrentHashMap<String, String> fleetIds = new ConcurrentHashMap<>();
+    private final ExecutorService fleetLookup = Executors.newFixedThreadPool(4);
+    private final AtomicInteger fleetGeneration = new AtomicInteger();
+    private final BroadcastReceiver mediaEvents = new BroadcastReceiver() {
+        @Override public void onReceive(Context context, Intent event) {
+            if (isDestroyed() || !onSanctuaryPage()) return;
+            String json;
+            if (AdhanAlarmReceiver.ENDED.equals(event.getAction())) {
+                try {
+                    json = new JSONObject().put("type", "adhan-ended")
+                            .put("prayer", event.getStringExtra("prayer"))
+                            .put("occurrenceId", event.getStringExtra("occurrenceId"))
+                            .put("completed", event.getBooleanExtra("completed", false)).toString();
+                } catch (JSONException invalid) { return; }
+            } else if (QuranMediaService.EVENT.equals(event.getAction())) {
+                json = event.getStringExtra("json");
+            } else return;
+            if (json != null) sanctuary.evaluateJavascript(
+                    "if(typeof window.__onNativeMediaEvent==='function')window.__onNativeMediaEvent(JSON.parse("
+                            + JSONObject.quote(json) + "));", null);
+        }
+    };
     private WebView storageCleanup;
     private static final int TEAL = 0xff0a1a20;
     private static final int GOLD = 0xffdfb25f;
+    private static final int DARK_BORDER = 0x66dfb25f;
+    private static final int PARCHMENT_TRACK = 0xffefe6d6;
+    private static final int PARCHMENT_INK = 0xff1e1711;
+    private static final int PARCHMENT_GOLD = 0xff875b16;
+    private static final int PARCHMENT_BORDER = 0x8f875b16;
+    private static final int PARCHMENT_ACTIVE_TXT = 0xfffff9ee;
     private ValueCallback<Uri[]> filePathCallback;
     private PermissionRequest pendingWebPerm;
     private boolean pendingQrOpen = false;
@@ -127,6 +172,7 @@ public class MainActivity extends Activity {
     private volatile String currentTvBase = "";
     private volatile String expectedLoadUrl = "";
     private LocationListener gpsListener;
+    private boolean gpsForSanctuary = false;
     private boolean updating;
     private final Runnable gpsTimeout = () -> {
         if (gpsListener == null) return;
@@ -241,7 +287,8 @@ public class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
         prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
         vault = new PinVault(prefs);
-        pool.execute(vault::migrate);
+        pool.execute(vault::restoreAll);
+        refreshFleetPins();
 
         String savedBg = prefs.getString(KEY_THEME_BG, "#060D11");
         int initialBg;
@@ -265,6 +312,10 @@ public class MainActivity extends Activity {
 
         final String guard = PhoneAssets.studioGuard(getAssets());
         sanctuary = createSanctuary();
+        IntentFilter mediaFilter = new IntentFilter(QuranMediaService.EVENT);
+        mediaFilter.addAction(AdhanAlarmReceiver.ENDED);
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(mediaEvents, mediaFilter, RECEIVER_NOT_EXPORTED);
+        else registerReceiver(mediaEvents, mediaFilter, getPackageName() + ".MEDIA_INTERNAL", mainHandler);
         webView = new WebView(this);
         webView.setBackgroundColor(initialBg);
         WebSettings ws = webView.getSettings();
@@ -300,6 +351,10 @@ public class MainActivity extends Activity {
                     if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
                         request.grant(new String[]{ PermissionRequest.RESOURCE_VIDEO_CAPTURE });
                     } else {
+                        if (pendingWebPerm != null) {
+                            pendingWebPerm.deny();
+                            pendingWebPerm = null;
+                        }
                         pendingWebPerm = request;
                         requestPermissions(new String[]{ Manifest.permission.CAMERA }, REQ_CAM);
                     }
@@ -405,13 +460,13 @@ public class MainActivity extends Activity {
         modes = new LinearLayout(this);
         modes.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         modes.setPadding(dp(3), dp(3), dp(3), dp(3));
-        modes.setBackground(pill(TEAL, true));
+        modes.setBackground(pill(TEAL, DARK_BORDER));
         homeTab = modeTab("الواجهة الإسلامية", false);
         tvTab = modeTab("ريموت التلفاز", true);
         LinearLayout.LayoutParams bar = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         bar.gravity = Gravity.CENTER_HORIZONTAL;
-        bar.setMargins(dp(6), dp(4), dp(6), dp(4));
+        bar.setMargins(dp(6), dp(3), dp(6), dp(3));
         column.addView(modes, bar);
         FrameLayout pages = new FrameLayout(this);
         column.addView(pages, new LinearLayout.LayoutParams(-1, 0, 1));
@@ -429,10 +484,9 @@ public class MainActivity extends Activity {
             root.setFitsSystemWindows(true);
         }
         setContentView(root);
+        if (Build.VERSION.SDK_INT >= 33) registerBackCallback();
         cleanLegacyStudioStorage(guard);
         handleStartIntent(getIntent());
-        // Preload once, even for upgrading users who open directly in Studio.
-        sanctuary.loadUrl(PhoneAssets.START);
     }
 
     // Scrub saved TV origins even when offline. Never clear Sanctuary's unrelated
@@ -451,6 +505,7 @@ public class MainActivity extends Activity {
                 if (!bases.contains(base)) bases.add(base);
             }
             if (!bases.isEmpty()) scrubStudioOrigins(bases, guard, done);
+            else prefs.edit().putBoolean(done, true).apply();
         });
     }
 
@@ -471,7 +526,7 @@ public class MainActivity extends Activity {
                 }
                 prefs.edit().putBoolean(done, true).apply();
                 storageCleanup = null;
-                view.destroy();
+                mainHandler.post(view::destroy);
             }
         });
         storageCleanup.loadDataWithBaseURL(bases.remove(0), guard, "text/html", "UTF-8", null);
@@ -488,11 +543,11 @@ public class MainActivity extends Activity {
         return Math.round(getResources().getDisplayMetrics().density * value);
     }
 
-    private GradientDrawable pill(int color, boolean outline) {
+    private GradientDrawable pill(int color, int strokeColor) {
         GradientDrawable shape = new GradientDrawable();
         shape.setCornerRadius(dp(28));
         shape.setColor(color);
-        if (outline) shape.setStroke(dp(1), 0x66dfb25f);
+        if (strokeColor != 0) shape.setStroke(dp(1), strokeColor);
         return shape;
     }
 
@@ -500,10 +555,10 @@ public class MainActivity extends Activity {
         TextView tab = new TextView(this);
         tab.setText(text);
         tab.setGravity(Gravity.CENTER);
-        tab.setTextSize(14);
+        tab.setTextSize(13);
         tab.setSingleLine();
-        tab.setPadding(dp(15), 0, dp(15), 0);
-        tab.setMinHeight(dp(40));
+        tab.setPadding(dp(14), 0, dp(14), 0);
+        tab.setMinHeight(dp(34));
         tab.setOnClickListener(v -> {
             if (tv) openTvMode();
             else showMode(false);
@@ -514,12 +569,35 @@ public class MainActivity extends Activity {
 
     private void updateModeBar() {
         modes.setVisibility(tvMode || !savedTvBases().isEmpty() ? View.VISIBLE : View.GONE);
+        boolean light = tvMode ? prefs.getBoolean(KEY_THEME_LIGHT, false) : sanctuaryLight;
+        int trackBg;
+        if (light) {
+            trackBg = PARCHMENT_TRACK;
+        } else {
+            trackBg = sanctuaryBgColor;
+            if (tvMode) {
+                try { trackBg = Color.parseColor(prefs.getString(KEY_THEME_BG, "#0a1a20")); }
+                catch (Exception ignored) { trackBg = TEAL; }
+            }
+        }
+        modes.setBackground(pill(trackBg, light ? PARCHMENT_BORDER : DARK_BORDER));
         for (TextView tab : new TextView[]{homeTab, tvTab}) {
             boolean active = tvMode == (tab == tvTab);
             tab.setSelected(active);
-            tab.setTextColor(active ? TEAL : GOLD);
-            tab.setBackground(pill(active ? GOLD : Color.TRANSPARENT, false));
+            if (light) {
+                tab.setTextColor(active ? PARCHMENT_ACTIVE_TXT : PARCHMENT_INK);
+                tab.setBackground(pill(active ? PARCHMENT_GOLD : Color.TRANSPARENT, 0));
+            } else {
+                tab.setTextColor(active ? TEAL : GOLD);
+                tab.setBackground(pill(active ? GOLD : Color.TRANSPARENT, 0));
+            }
         }
+    }
+
+    private static String sanitizeLabel(String raw) {
+        if (raw == null) return null;
+        String clean = raw.trim();
+        return (clean.isEmpty() || clean.length() > 40) ? null : clean;
     }
 
     private WebView createSanctuary() {
@@ -531,7 +609,8 @@ public class MainActivity extends Activity {
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
         settings.setMediaPlaybackRequiresUserGesture(false);
-        settings.setUseWideViewPort(true);
+        settings.setUseWideViewPort(false);
+        settings.setLoadWithOverviewMode(false);
         settings.setTextZoom(100);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         view.addJavascriptInterface(new SanctuaryBridge(), "IslamicAndroid");
@@ -585,10 +664,119 @@ public class MainActivity extends Activity {
     }
 
     private final class SanctuaryBridge {
+        @JavascriptInterface public boolean scheduleNativeAdhans(String scheduleJson) {
+            return AdhanScheduler.schedule(getApplicationContext(), scheduleJson);
+        }
+
+        @JavascriptInterface public void stopNativeAdhan() {
+            stopService(new Intent(MainActivity.this, AdhanPlaybackService.class));
+        }
+
+        @JavascriptInterface public boolean canScheduleExactAlarms() {
+            return AdhanScheduler.exact(MainActivity.this);
+        }
+
+        @JavascriptInterface public void openExactAlarmSettings() {
+            mainHandler.post(() -> {
+                if (Build.VERSION.SDK_INT < 31 || tvMode || isDestroyed() || isFinishing() || !onSanctuaryPage()) return;
+                try {
+                    startActivity(new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                            Uri.parse("package:" + getPackageName())));
+                } catch (RuntimeException unavailable) {
+                    try { startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            Uri.parse("package:" + getPackageName()))); }
+                    catch (RuntimeException ignored) { /* Settings may be restricted on managed devices. */ }
+                }
+            });
+        }
+
+        @JavascriptInterface public void requestNotificationPermission() {
+            mainHandler.post(() -> {
+                if (Build.VERSION.SDK_INT >= 33 && !tvMode && !isDestroyed() && !isFinishing() && onSanctuaryPage()
+                        && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                    requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIFICATIONS);
+                }
+            });
+        }
+
+        @JavascriptInterface public void nativeMediaPlay(String url, String title, String subtitle, boolean canSkip, long startMs) {
+            nativeMediaPlaySession(new JSONArray().put(url).toString(), title, subtitle, canSkip, startMs,
+                    java.util.UUID.randomUUID().toString());
+        }
+
+        @JavascriptInterface public void nativeMediaPlaySession(String urlsJson, String title, String subtitle,
+                                                                boolean canSkip, long startMs, String sessionId) {
+            mainHandler.post(() -> {
+                if (!isDestroyed() && !isFinishing() && onSanctuaryPage()) {
+                    QuranMediaService.play(getApplicationContext(), urlsJson, title, subtitle, canSkip, startMs, sessionId);
+                }
+            });
+        }
+
+        private void mediaCommand(String command, long position) {
+            mainHandler.post(() -> QuranMediaService.command(getApplicationContext(), command, position));
+        }
+        @JavascriptInterface public void nativeMediaPause() { mediaCommand("pause", 0); }
+        @JavascriptInterface public void nativeMediaResume() { mediaCommand("play", 0); }
+        @JavascriptInterface public void nativeMediaStop() { mediaCommand("stop", 0); }
+        @JavascriptInterface public void nativeMediaSeek(long ms) { mediaCommand("seek", ms); }
+        @JavascriptInterface public String nativeMediaGetState() { return QuranMediaService.getState(); }
+
         @JavascriptInterface public boolean hasPairedTv() { return !savedTvBases().isEmpty(); }
         @JavascriptInterface public void openTvMode() {
             mainHandler.post(() -> {
                 if (!tvMode && !isDestroyed() && !isFinishing() && onSanctuaryPage()) MainActivity.this.openTvMode();
+            });
+        }
+
+        @JavascriptInterface
+        public void setSanctuaryAppearance(String bgHex, boolean lightBars, String rtlStr, String homeLabel, String tvLabel) {
+            if (bgHex == null || !bgHex.matches("#[0-9a-fA-F]{6}")) return;
+            final String safeHome = sanitizeLabel(homeLabel);
+            final String safeTv = sanitizeLabel(tvLabel);
+            final boolean rtl = "rtl".equalsIgnoreCase(rtlStr) || "true".equalsIgnoreCase(rtlStr);
+            mainHandler.post(() -> {
+                if (isDestroyed() || isFinishing() || !onSanctuaryPage()) return;
+                int parsedBg;
+                try { parsedBg = Color.parseColor(bgHex); } catch (Exception e) { return; }
+                sanctuaryBg = bgHex;
+                sanctuaryBgColor = parsedBg;
+                sanctuaryLight = lightBars;
+                modes.setLayoutDirection(rtl ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
+                if (safeHome != null) homeTab.setText(safeHome);
+                if (safeTv != null) tvTab.setText(safeTv);
+                updateModeBar();
+                if (!tvMode) {
+                    applyThemeColors(bgHex, lightBars);
+                    sanctuary.setBackgroundColor(parsedBg);
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public boolean openExternalUrl(String url) {
+            if (url == null || !url.startsWith("https://") || url.length() > 4096) return false;
+            Uri uri;
+            try { uri = Uri.parse(url); } catch (Exception e) { return false; }
+            String host = uri.getHost();
+            if (!"https".equals(uri.getScheme()) || host == null || host.isEmpty()) return false;
+            if (PhoneAssets.local(uri) || lanIp(host)) return false;
+            return mainHandler.post(() -> {
+                if (isDestroyed() || isFinishing() || tvMode || !onSanctuaryPage()) return;
+                try {
+                    startActivity(new Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE));
+                } catch (RuntimeException unavailable) {
+                    Toast.makeText(MainActivity.this, "No app available to open this link", Toast.LENGTH_SHORT).show();
+                }
+            });
+        }
+        @JavascriptInterface
+        public void requestSanctuaryGps() {
+            mainHandler.post(() -> {
+                if (!tvMode && !isDestroyed() && !isFinishing() && onSanctuaryPage()) {
+                    gpsForSanctuary = true;
+                    fetchGpsAndSend();
+                }
             });
         }
     }
@@ -597,17 +785,29 @@ public class MainActivity extends Activity {
         tvMode = tv;
         prefs.edit().putBoolean(KEY_MODE, tv).apply();
         updateModeBar();
+        cancelGps();
         webView.setVisibility(tv ? View.VISIBLE : View.GONE);
         sanctuary.setVisibility(tv ? View.GONE : View.VISIBLE);
         if (!tv) {
-            cancelGps();
             if (offlineScreenVisible) webView.evaluateJavascript("if(window.stopCamera)window.stopCamera()", null);
-            if (onSanctuaryPage()) {
-                sanctuary.evaluateJavascript("if(window.syncPhoneMode)window.syncPhoneMode()", null);
+            if (!sanctuaryLoaded) {
+                sanctuaryLoaded = true;
+                sanctuary.post(() -> {
+                    if (!isDestroyed() && !isFinishing()) sanctuary.loadUrl(PhoneAssets.START);
+                });
+            } else {
+                sanctuary.post(() -> {
+                    if (!isDestroyed() && !isFinishing() && onSanctuaryPage()) {
+                        sanctuary.evaluateJavascript(
+                                "window.dispatchEvent(new Event('resize'));if(window.syncPhoneMode)window.syncPhoneMode();",
+                                null);
+                    }
+                });
             }
+            sanctuary.setBackgroundColor(sanctuaryBgColor);
         }
-        applyThemeColors(tv ? prefs.getString(KEY_THEME_BG, "#0a1a20") : "#0a1a20",
-                tv && prefs.getBoolean(KEY_THEME_LIGHT, false));
+        applyThemeColors(tv ? prefs.getString(KEY_THEME_BG, "#0a1a20") : sanctuaryBg,
+                tv ? prefs.getBoolean(KEY_THEME_LIGHT, false) : sanctuaryLight);
         (tv ? webView : sanctuary).requestFocus();
     }
 
@@ -633,11 +833,11 @@ public class MainActivity extends Activity {
 
     private void handleStartIntent(Intent intent) {
         if (intent != null && openTvLink(intent.getData())) return;
-        if (!savedTvBases().isEmpty() && prefs.getBoolean(KEY_MODE, true)) openTvMode();
-        else showMode(false);
+        // Always open Sanctuary on cold start so users away from home land on prayer times, not a failed TV search.
+        showMode(false);
     }
 
-    private static boolean lanIp(String ip) {
+    static boolean lanIp(String ip) {
         if (ip == null || !ip.matches("(?:[0-9]{1,3}\\.){3}[0-9]{1,3}")) return false;
         String[] parts = ip.split("\\.");
         for (String part : parts) {
@@ -828,7 +1028,22 @@ public class MainActivity extends Activity {
                 if (!mac.matches("[0-9a-fA-F]{12}") || mac.equals("000000000000")) mac = "";
                 clean.put(new JSONObject().put("ip", ip).put("name", tv.optString("name", ip)).put("mac", mac));
             }
-            prefs.edit().putString(KEY_TVS, clean.toString()).apply();
+            SharedPreferences.Editor editor = prefs.edit().putString(KEY_TVS, clean.toString());
+            if (clean.length() == 0) {
+                editor.remove(KEY_HOST);
+                currentTvBase = "";
+            }
+            editor.apply();
+            refreshFleetPins();
+            if (clean.length() == 0) {
+                runOnUiThread(() -> {
+                    if (isDestroyed() || isFinishing()) return;
+                    updateModeBar();
+                    if (onSanctuaryPage()) {
+                        sanctuary.evaluateJavascript("if(window.syncPhoneMode)window.syncPhoneMode()", null);
+                    }
+                });
+            }
         } catch (org.json.JSONException ignored) {}
     }
 
@@ -1064,6 +1279,7 @@ public class MainActivity extends Activity {
 
     private void showLoadingSplash(int gen) {
         String html = "<!doctype html><html lang='ar' dir='rtl'><head><meta charset='utf-8'>"
+            + "<meta name='viewport' content='width=device-width,initial-scale=1'>"
             + "<style>body{margin:0;height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#060D11;color:#E6C373;font-family:sans-serif;gap:14px;}"
             + ".spin{width:38px;height:38px;border:3px solid rgba(230,195,115,.2);border-top-color:#E6C373;border-radius:50%;animation:s .8s linear infinite;}"
             + "@keyframes s{to{transform:rotate(360deg)}}p{margin:0;font-size:15px;color:rgba(245,241,230,.8);}</style></head>"
@@ -1075,15 +1291,37 @@ public class MainActivity extends Activity {
         });
     }
 
+    // Older Studio versions persist IPs and MACs but no device IDs. Never guess
+    // a credential from an IP. Resolve each saved host again after DHCP changes.
+    private void refreshFleetPins() {
+        int gen = fleetGeneration.incrementAndGet();
+        List<String> bases = savedTvBases();
+        fleetIds.keySet().retainAll(bases);
+        for (String base : bases) {
+            fleetLookup.execute(() -> {
+                if (gen != fleetGeneration.get()) return;
+                JSONObject health = tvHealth(base, 1600);
+                String id = health == null ? "" : health.optString("deviceId");
+                if (gen != fleetGeneration.get()) return;
+                if (PinVault.validId(id)) fleetIds.put(base, id);
+                else fleetIds.remove(base);
+            });
+        }
+    }
+
     private boolean isIslamicTv(String base, int timeoutMs) {
+        return tvHealth(base, timeoutMs) != null;
+    }
+
+    private JSONObject tvHealth(String base, int timeoutMs) {
         HttpURLConnection conn = null;
         try {
             conn = (HttpURLConnection) new URL(base + "/api/health").openConnection();
             conn.setInstanceFollowRedirects(false);
             conn.setConnectTimeout(timeoutMs);
             conn.setReadTimeout(timeoutMs);
-            if (conn.getResponseCode() != 200) return false;
-            byte[] buf = new byte[512];
+            if (conn.getResponseCode() != 200) return null;
+            byte[] buf = new byte[4096];
             int total = 0;
             try (InputStream in = conn.getInputStream()) {
                 int n;
@@ -1091,17 +1329,53 @@ public class MainActivity extends Activity {
                     total += n;
                 }
             }
-            if (total <= 0) return false;
+            if (total <= 0) return null;
             JSONObject obj = new JSONObject(new String(buf, 0, total, StandardCharsets.UTF_8));
-            return obj.optBoolean("ok", false) && obj.has("tv") && obj.has("audioBackend") && obj.has("version");
+            return obj.optBoolean("ok", false) && obj.has("tv") && obj.has("audioBackend") && obj.has("version") ? obj : null;
         } catch (Exception e) {
-            return false;
+            return null;
         } finally {
             if (conn != null) conn.disconnect();
         }
     }
 
+    private static String prefixFromAddress(InetAddress addr) {
+        if (!(addr instanceof Inet4Address) || addr.isLoopbackAddress() || addr.isLinkLocalAddress()) return null;
+        String host = addr.getHostAddress();
+        if (!lanIp(host)) return null;
+        int dot = host.lastIndexOf('.');
+        return dot > 0 ? host.substring(0, dot + 1) : null;
+    }
+
+    @SuppressWarnings("deprecation")
     private String detectLanPrefix() {
+        try {
+            ConnectivityManager cm = (ConnectivityManager) getApplicationContext().getSystemService(Context.CONNECTIVITY_SERVICE);
+            if (cm != null) {
+                Network active = cm.getActiveNetwork();
+                LinkProperties lp = active != null ? cm.getLinkProperties(active) : null;
+                if (lp != null) {
+                    for (LinkAddress la : lp.getLinkAddresses()) {
+                        String prefix = prefixFromAddress(la.getAddress());
+                        if (prefix != null) return prefix;
+                    }
+                }
+            }
+        } catch (Exception ignored) {}
+        try {
+            Enumeration<NetworkInterface> ifaces = NetworkInterface.getNetworkInterfaces();
+            if (ifaces != null) {
+                while (ifaces.hasMoreElements()) {
+                    NetworkInterface nif = ifaces.nextElement();
+                    if (!nif.isUp() || nif.isLoopback()) continue;
+                    Enumeration<InetAddress> addrs = nif.getInetAddresses();
+                    while (addrs.hasMoreElements()) {
+                        String prefix = prefixFromAddress(addrs.nextElement());
+                        if (prefix != null) return prefix;
+                    }
+                }
+            }
+        } catch (Exception ignored) {}
         try {
             WifiManager wm = (WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE);
             if (wm == null) return null;
@@ -1124,7 +1398,7 @@ public class MainActivity extends Activity {
                 && tvMode && pageLoaded && trustedPage()) {
             if (event.getAction() == KeyEvent.ACTION_DOWN) {
                 int delta = (code == KeyEvent.KEYCODE_VOLUME_UP) ? 3 : -3;
-                webView.evaluateJavascript("if(window.__tvVolumeDelta)window.__tvVolumeDelta(" + delta + ");", null);
+                webView.evaluateJavascript(volumeScript(delta), null);
                 webView.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
             }
             return true;
@@ -1132,20 +1406,73 @@ public class MainActivity extends Activity {
         return super.dispatchKeyEvent(event);
     }
 
-    @Override
-    public void onBackPressed() {
+    // Keep hardware keys useful with older TVs whose Studio has only a Home slider.
+    // Re-read its state after the TV confirms the change, including mute and unknown.
+    private static String volumeScript(int delta) {
+        return "(()=>{if(!window.__tvVolumeDelta||!window.__tvVolumeDelta(" + delta + "))return;"
+                + "const el=id=>document.getElementById(id),r=el('vol-range'),m=el('vol-mute'),room=el('tv-pill-name');"
+                + "if(!r||!m||!room)return;"
+                + "let hud=el('android-volume');if(!hud){hud=document.createElement('div');hud.id='android-volume';"
+                + "hud.setAttribute('role','status');hud.style.cssText='position:fixed;inset:12% auto auto 50%;"
+                + "transform:translateX(-50%);z-index:2147483647;pointer-events:none;background:#0a1a20f5;"
+                + "color:#ffe0a3;border:1px solid #dfb25f88;border-radius:24px;padding:10px 18px;"
+                + "max-width:90vw;width:max-content;box-shadow:0 5px 24px #0005;font:600 16px sans-serif';"
+                + "document.body.appendChild(hud)}"
+                + "clearInterval(hud.timer);const name=room.textContent.trim(),ar=document.documentElement.dir!=='ltr';"
+                + "const end=Date.now()+1800;function paint(){if(Date.now()>end||room.textContent.trim()!==name"
+                + "||(el('volume-hud')&&!el('volume-hud').hidden)){"
+                + "clearInterval(hud.timer);hud.remove();return;}"
+                + "const value=m.classList.contains('on')?(ar?'مكتوم':'Muted'):r.disabled?"
+                + "(ar?'الصوت غير متاح':'Volume unavailable'):(ar?'الصوت ':'Volume ')+Math.round(r.value);"
+                + "hud.textContent=(name&& !/^[-—]$/.test(name)?name:'TV')+' · '+value;}"
+                + "hud.timer=setInterval(paint,120);paint()})()";
+    }
+
+    private void registerBackCallback() {
+        if (Build.VERSION.SDK_INT >= 33) {
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                    android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,
+                    this::handleBackNavigation);
+        }
+    }
+
+    private void handleBackNavigation() {
         if (!tvMode) {
+            if (onSanctuaryPage()) {
+                sanctuary.evaluateJavascript(
+                        "(function(){return window.__ISLAMIC_BACK__?Boolean(window.__ISLAMIC_BACK__()):false;})()",
+                        val -> {
+                            if (isDestroyed() || isFinishing() || tvMode) return;
+                            if ("true".equals(val)) return;
+                            if (sanctuary.canGoBack()) sanctuary.goBack();
+                            else finish();
+                        });
+                return;
+            }
             if (sanctuary.canGoBack()) sanctuary.goBack();
-            else super.onBackPressed();
+            else finish();
+            return;
+        }
+        if (pairingPage()) {
+            webView.evaluateJavascript("Boolean(window.__pairBack && window.__pairBack())", val -> {
+                if (pairingPage() && !"true".equals(val)) showMode(false);
+            });
             return;
         }
         if (pageLoaded && trustedPage()) {
             webView.evaluateJavascript("(function(){return window.__tvBack ? window.__tvBack() : (window.__onAndroidBack ? window.__onAndroidBack() : false);})()", val -> {
+                if (isDestroyed() || isFinishing()) return;
                 if (tvMode && !"true".equals(val)) showMode(false);
             });
             return;
         }
         showMode(false);
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    public void onBackPressed() {
+        handleBackNavigation();
     }
 
     private void cancelGps() {
@@ -1183,17 +1510,17 @@ public class MainActivity extends Activity {
                 deliverGps(best.getLatitude(), best.getLongitude());
                 return;
             }
-            String provider = lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER)
-                ? LocationManager.NETWORK_PROVIDER
-                : (lm.isProviderEnabled(LocationManager.GPS_PROVIDER) ? LocationManager.GPS_PROVIDER : null);
-            if (provider == null) {
+            boolean netEnabled = false, gpsEnabled = false;
+            try { netEnabled = lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER); } catch (Exception ignored) {}
+            try { gpsEnabled = lm.isProviderEnabled(LocationManager.GPS_PROVIDER); } catch (Exception ignored) {}
+            if (!netEnabled && !gpsEnabled) {
                 if (best != null) deliverGps(best.getLatitude(), best.getLongitude());
                 else deliverGpsError("يرجى تفعيل خدمة الموقع (GPS) على الهاتف");
                 return;
             }
             gpsListener = new LocationListener() {
                 @Override public void onLocationChanged(Location loc) {
-                    if (this != gpsListener) return;
+                    if (this != gpsListener || loc == null) return;
                     cancelGps();
                     deliverGps(loc.getLatitude(), loc.getLongitude());
                 }
@@ -1201,7 +1528,25 @@ public class MainActivity extends Activity {
                 @Override public void onProviderEnabled(String s) {}
                 @Override public void onProviderDisabled(String s) {}
             };
-            lm.requestSingleUpdate(provider, gpsListener, Looper.getMainLooper());
+            boolean registered = false;
+            if (netEnabled) {
+                try {
+                    lm.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 0L, 0f, gpsListener, Looper.getMainLooper());
+                    registered = true;
+                } catch (Exception ignored) {}
+            }
+            if (gpsEnabled) {
+                try {
+                    lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 0L, 0f, gpsListener, Looper.getMainLooper());
+                    registered = true;
+                } catch (Exception ignored) {}
+            }
+            if (!registered) {
+                cancelGps();
+                if (best != null) deliverGps(best.getLatitude(), best.getLongitude());
+                else deliverGpsError("يرجى تفعيل خدمة الموقع (GPS) على الهاتف");
+                return;
+            }
             mainHandler.postDelayed(gpsTimeout, 15000);
         } catch (Exception e) {
             cancelGps();
@@ -1210,13 +1555,32 @@ public class MainActivity extends Activity {
     }
 
     private void deliverGps(double lat, double lng) {
+        if (!Double.isFinite(lat) || !Double.isFinite(lng)) return;
+        if (gpsForSanctuary) {
+            mainHandler.post(() -> {
+                if (!tvMode && !isDestroyed() && !isFinishing() && onSanctuaryPage()) {
+                    sanctuary.evaluateJavascript(
+                        "if(window.__onSanctuaryGps)window.__onSanctuaryGps(" + lat + "," + lng + ");", null);
+                }
+            });
+            return;
+        }
         whenTrusted(() -> webView.evaluateJavascript(
             "if(window.__onGpsResult)window.__onGpsResult(" + lat + "," + lng + ");"
             + "else if(window.__onAndroidGps)window.__onAndroidGps(" + lat + "," + lng + ");", null));
     }
 
     private void deliverGpsError(String msg) {
-        String safe = msg.replace("'", "");
+        String safe = (msg == null ? "" : msg).replace("\\", "\\\\").replace("'", "\\'").replace("\n", " ").replace("\r", " ");
+        if (gpsForSanctuary) {
+            mainHandler.post(() -> {
+                if (!tvMode && !isDestroyed() && !isFinishing() && onSanctuaryPage()) {
+                    sanctuary.evaluateJavascript(
+                        "if(window.__onSanctuaryGpsError)window.__onSanctuaryGpsError('" + safe + "');", null);
+                }
+            });
+            return;
+        }
         whenTrusted(() -> webView.evaluateJavascript(
             "if(window.__onGpsError)window.__onGpsError('" + safe + "');"
             + "else if(window.__onAndroidGpsError)window.__onAndroidGpsError('" + safe + "');", null));
@@ -1226,7 +1590,19 @@ public class MainActivity extends Activity {
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
         if (requestCode == REQ_FILE && filePathCallback != null) {
-            Uri[] result = WebChromeClient.FileChooserParams.parseResult(resultCode, data);
+            Uri[] result = null;
+            if (resultCode == RESULT_OK && data != null && data.getClipData() != null
+                    && data.getClipData().getItemCount() > 0) {
+                ClipData clip = data.getClipData();
+                List<Uri> uris = new ArrayList<>(clip.getItemCount());
+                for (int i = 0; i < clip.getItemCount(); i++) {
+                    Uri uri = clip.getItemAt(i).getUri();
+                    if (uri != null) uris.add(uri);
+                }
+                if (!uris.isEmpty()) result = uris.toArray(new Uri[0]);
+            } else {
+                result = WebChromeClient.FileChooserParams.parseResult(resultCode, data);
+            }
             filePathCallback.onReceiveValue(result);
             filePathCallback = null;
         }
@@ -1236,7 +1612,10 @@ public class MainActivity extends Activity {
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
         if (requestCode == REQ_LOC) {
-            if (!trustedPage()) return;
+            boolean validTarget = gpsForSanctuary
+                ? (!tvMode && !isDestroyed() && !isFinishing() && onSanctuaryPage())
+                : trustedPage();
+            if (!validTarget) return;
             if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
                 || checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
                 fetchGpsAndSend();
@@ -1413,7 +1792,10 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void requestGps() {
-            whenTrusted(MainActivity.this::fetchGpsAndSend);
+            whenTrusted(() -> {
+                gpsForSanctuary = false;
+                fetchGpsAndSend();
+            });
         }
 
         @JavascriptInterface
@@ -1452,6 +1834,7 @@ public class MainActivity extends Activity {
                     Color.parseColor(bgHex);
                     applyThemeColors(bgHex, lightBars);
                     prefs.edit().putString(KEY_THEME_BG, bgHex).putBoolean(KEY_THEME_LIGHT, lightBars).apply();
+                    updateModeBar();
                 } catch (Exception ignored) {}
             });
         }
@@ -1473,6 +1856,31 @@ public class MainActivity extends Activity {
         public String getSavedPin(String deviceId) {
             if (!PinVault.validId(deviceId) || !isTrustedBridgeCaller()) return "";
             return vault.get(deviceId);
+        }
+
+        private boolean pairedStudio() {
+            return isTrustedBridgeCaller() && !vault.get(fleetIds.get(currentTvBase)).isEmpty();
+        }
+
+        @JavascriptInterface public String getSavedPinForHost(String host) {
+            if (host == null || !pairedStudio()) return "";
+            String base = host.startsWith("http://") ? host : "http://" + host;
+            Uri uri = Uri.parse(base);
+            if (!lanIp(uri.getHost()) || uri.getUserInfo() != null || (uri.getPort() != -1 && uri.getPort() != 8085)) return "";
+            return vault.get(fleetIds.get("http://" + uri.getHost() + ":8085"));
+        }
+
+        @JavascriptInterface public String getAllSavedPinsJson() {
+            if (!pairedStudio()) return "{}";
+            JSONObject pins = new JSONObject();
+            for (String base : savedTvBases()) {
+                String pin = vault.get(fleetIds.get(base));
+                if (!pin.isEmpty()) {
+                    try { pins.put(Uri.parse(base).getHost(), pin); }
+                    catch (org.json.JSONException ignored) { /* Skip invalid entries. */ }
+                }
+            }
+            return pins.toString();
         }
 
         @JavascriptInterface
@@ -1528,6 +1936,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        unregisterReceiver(mediaEvents);
         offlineScreenVisible = false;
         cancelOfflineWatch();
         loadGen.incrementAndGet();
@@ -1536,6 +1945,8 @@ public class MainActivity extends Activity {
         cancelLoadWatchdog();
         mainHandler.removeCallbacksAndMessages(null);
         pool.shutdownNow();
+        fleetGeneration.incrementAndGet();
+        fleetLookup.shutdownNow();
         if (storageCleanup != null) storageCleanup.destroy();
         for (WebView page : new WebView[]{webView, sanctuary}) {
             ((FrameLayout) page.getParent()).removeView(page);

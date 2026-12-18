@@ -597,7 +597,22 @@
     {startHour:0, title:'تفسير القرآن الكريم', url:'https://qurango.net/radio/tafseer', urls:['https://qurango.net/radio/tafseer','https://qurango.net/radio/tarateel']},
     {startHour:12, title:'في ظلال السيرة النبوية', url:'https://qurango.net/radio/fi_zilal_alsiyra', urls:['https://qurango.net/radio/fi_zilal_alsiyra','https://qurango.net/radio/tafseer']}
   ];
+  function getPostPrayerCycleKey(dateStr, prayerKey) {
+    return 'post:' + dateStr + ':' + prayerKey;
+  }
+
+  function getSabahMasaCycleKey(now, times, clock) {
+    const ms = +now;
+    clock = clock || times.clock;
+    const fajr = times.fajr == null ? times[0] : times.fajr;
+    const asr = times.asr == null ? times[3] : times.asr;
+    const day = clock ? clock.wall(ms) : new Date(ms - new Date(ms).getTimezoneOffset() * 60000);
+    if (ms < fajr) day.setUTCDate(day.getUTCDate() - 1);
+    return (ms >= fajr && ms < asr ? 'sabah:' : 'masa:') + day.toISOString().slice(0, 10);
+  }
+
   const data = {
+    getPostPrayerCycleKey, getSabahMasaCycleKey,
     SHEIKHS, AYAH_CARDS, HADITH_CARDS, ADHKAR_GROUPS, RECITERS, QURAN_RADIOS, ISLAMIC_CHANNELS,
     SURAHS, JUZ_PAGES, JUZ_START_VERSE_IDS, getSurahByNumber, verseIdToSurahAyah, surahAyahToVerseId
   };

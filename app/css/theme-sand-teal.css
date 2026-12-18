@@ -397,6 +397,62 @@ html[data-theme="andalus-sand"] .mihrab-glass {
 }
 html[data-theme="andalus-sand"] .pr-row + .pr-row::before { background: linear-gradient(90deg, transparent, rgba(235, 203, 122, .2), transparent); }
 
+/* Next-prayer ribbon urgent & iqama states: opaque warm/mint pills with deep high-contrast ink */
+html[data-theme="andalus-sand"] .next-ribbon.is-soon {
+  background: linear-gradient(180deg, #FFF3D6 0%, #FCE5B4 100%);
+  border: 1px solid rgba(122, 67, 0, .42);
+  color: #7A4300;
+}
+html[data-theme="andalus-sand"] .next-ribbon.is-soon::before,
+html[data-theme="andalus-sand"] .next-ribbon.is-soon::after {
+  background: linear-gradient(90deg, transparent, rgba(122, 67, 0, .55) 20%, rgba(122, 67, 0, .55) 80%, transparent);
+}
+html[data-theme="andalus-sand"] .next-ribbon.is-soon .nr-label,
+html[data-theme="andalus-sand"] .next-ribbon.is-soon .nr-label b,
+html[data-theme="andalus-sand"] .next-ribbon.is-soon .nr-count,
+html[data-theme="andalus-sand"] .next-ribbon.is-soon .nr-lbl,
+html[data-theme="andalus-sand"] .next-ribbon.is-soon .nr-val,
+html[data-theme="andalus-sand"] .next-ribbon.is-soon .nr-name {
+  color: #7A4300;
+  text-shadow: none;
+}
+html[data-theme="andalus-sand"] .next-ribbon.is-soon .nr-progress { background: rgba(122, 67, 0, .18); }
+html[data-theme="andalus-sand"] .next-ribbon.is-soon .nr-progress span {
+  background: linear-gradient(90deg, #A35B00, #7A4300);
+  box-shadow: none;
+}
+
+html[data-theme="andalus-sand"] .next-ribbon.is-iqama {
+  background: linear-gradient(180deg, #E8F8F0 0%, #D2F0E2 100%);
+  border: 1px solid rgba(13, 74, 52, .42);
+  color: #0D4A34;
+}
+html[data-theme="andalus-sand"] .next-ribbon.is-iqama::before,
+html[data-theme="andalus-sand"] .next-ribbon.is-iqama::after {
+  background: linear-gradient(90deg, transparent, rgba(13, 74, 52, .55) 20%, rgba(13, 74, 52, .55) 80%, transparent);
+}
+html[data-theme="andalus-sand"] .next-ribbon.is-iqama .nr-label,
+html[data-theme="andalus-sand"] .next-ribbon.is-iqama .nr-label b,
+html[data-theme="andalus-sand"] .next-ribbon.is-iqama .nr-count,
+html[data-theme="andalus-sand"] .next-ribbon.is-iqama .nr-lbl,
+html[data-theme="andalus-sand"] .next-ribbon.is-iqama .nr-val,
+html[data-theme="andalus-sand"] .next-ribbon.is-iqama .nr-name {
+  color: #0D4A34;
+  text-shadow: none;
+}
+html[data-theme="andalus-sand"] .next-ribbon.is-iqama .nr-progress { background: rgba(13, 74, 52, .18); }
+html[data-theme="andalus-sand"] .next-ribbon.is-iqama .nr-progress span {
+  background: linear-gradient(90deg, #1A6E50, #0D4A34);
+  box-shadow: none;
+}
+
+/* Desktop Studio delete button hover: deep crimson on light cream */
+html[data-theme="andalus-sand"] .pc-del:hover {
+  color: #9A2A22;
+  border-color: rgba(154, 42, 34, .48);
+  background: rgba(154, 42, 34, .08);
+}
+
 /* ── Canvas ────────────────────────────────────────────────────────── */
 html[data-theme="andalus-sand"] #stage { background: #F3ECE0; }
 html[data-theme="andalus-sand"] .home-bg {

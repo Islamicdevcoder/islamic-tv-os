@@ -51,14 +51,14 @@ for name, query in [('home', ''), ('home-simple', '&ui=simple'), ('home-large-pr
     view(name, 'home', '#room-home.is-active', query=query)
 view('iftar-dua', 'home', '#iftar-dua.is-open', '@iftar', query='&ramadan=1')
 view('mushaf', 'mushaf', '#room-mushaf.is-active')
-view('tafsir', 'mushaf', '#tafsir-panel:not(.is-closed)', '#m-tafsir-btn')
+view('tafsir', 'mushaf', '#tafsir-panel:not(.is-closed)', '@more', '#m-tafsir-btn')
 for name, route, act in [
     ('surah', 'mushaf', 'pickSurah'), ('juz', 'mushaf', 'pickJuz'),
     ('reciter', 'mushaf', 'pickReciter'), ('repeat', 'mushaf', 'pickRepeat'),
     ('audio-reciter', 'audio', 'audioPickReciter'), ('audio-surah', 'audio', 'audioPickSurah'),
     ('method', 'settings', 'setMethod'), ('settings-reciter', 'settings', 'setMushafReciter')
 ]:
-    steps = ('@more', action(act)) if act in ('pickJuz', 'pickRepeat') else (action(act),)
+    steps = ('@more', action(act)) if act in ('pickSurah', 'pickJuz', 'pickReciter', 'pickRepeat') else (action(act),)
     view('picker-' + name, route, '#picker-modal.is-open', *steps)
 for i, name in enumerate(['country', 'city']):
     view('picker-' + name, 'settings', '#picker-modal.is-open', action('setCity'),

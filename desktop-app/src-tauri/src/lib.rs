@@ -1,10 +1,12 @@
-use std::io::{Read, Write};
-use std::net::{IpAddr, Ipv4Addr, SocketAddr, TcpStream, UdpSocket};
+use std::fs;
+use std::io::{ErrorKind, Read, Write};
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, TcpStream, UdpSocket};
+use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use serde::Serialize;
+use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use tauri::{
     image::Image,
     menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem},
@@ -20,10 +22,56 @@ const TRAY_ID: &str = "main-tray";
 const TRAY_HIDDEN: &str = "desktop:tray-hidden";
 static QUITTING: AtomicBool = AtomicBool::new(false);
 static DISCOVERY: Mutex<()> = Mutex::new(());
+static TV_FILE: Mutex<()> = Mutex::new(());
+const SAVED_TVS: &str = "saved-tvs.json";
+const PREFS: &str = "desktop-prefs.json";
+
+fn read_config<T: DeserializeOwned + Default>(app: &AppHandle, file: &str) -> Result<T, String> {
+    let dir = app.path().app_config_dir().map_err(|e| e.to_string())?;
+    match fs::read(dir.join(file)) {
+        Ok(bytes) => serde_json::from_slice(&bytes).map_err(|e| e.to_string()),
+        Err(e) if e.kind() == ErrorKind::NotFound => Ok(T::default()),
+        Err(e) => Err(e.to_string()),
+    }
+}
+
+// Callers serialize writes per file. Replace only after the entire JSON was written.
+fn write_config(app: &AppHandle, file: &str, value: &impl Serialize) -> Result<(), String> {
+    let dir = app.path().app_config_dir().map_err(|e| e.to_string())?;
+    fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let tmp = dir.join(format!("{file}.tmp"));
+    let bytes = serde_json::to_vec(value).map_err(|e| e.to_string())?;
+    fs::write(&tmp, bytes).map_err(|e| e.to_string())?;
+    fs::rename(tmp, dir.join(file)).map_err(|e| e.to_string())
+}
+
+#[derive(Clone, Deserialize, PartialEq, Serialize)]
+#[serde(default, rename_all = "camelCase")]
+struct DesktopPrefs {
+    close_to_tray: bool,
+    autostart: bool,
+    lang: String,
+    seen_close_hint: bool,
+}
+
+impl Default for DesktopPrefs {
+    fn default() -> Self {
+        Self {
+            close_to_tray: true,
+            autostart: false,
+            lang: "en".into(),
+            seen_close_hint: false,
+        }
+    }
+}
 
 struct TrayState {
+    prefs: Mutex<DesktopPrefs>,
     next_prayer: MenuItem<Wry>,
+    show: MenuItem<Wry>,
+    fullscreen: MenuItem<Wry>,
     autostart: CheckMenuItem<Wry>,
+    quit: MenuItem<Wry>,
 }
 
 fn main_window(app: &AppHandle) -> Result<WebviewWindow, String> {
@@ -39,15 +87,21 @@ fn show_main(app: &AppHandle) -> Result<(), String> {
     window.set_focus().map_err(|e| e.to_string())
 }
 
-#[tauri::command]
-fn hide_to_tray(app: AppHandle) -> Result<(), String> {
-    main_window(&app)?.hide().map_err(|e| e.to_string())?;
+fn do_hide_to_tray(app: &AppHandle) -> Result<(), String> {
+    main_window(app)?.hide().map_err(|e| e.to_string())?;
     app.emit(TRAY_HIDDEN, true).map_err(|e| e.to_string())
 }
 
 #[tauri::command]
-fn toggle_fullscreen(app: AppHandle) -> Result<bool, String> {
-    let window = main_window(&app)?;
+fn hide_to_tray(window: WebviewWindow, app: AppHandle) -> Result<(), String> {
+    if window.label() != "main" {
+        return Err("forbidden".into());
+    }
+    do_hide_to_tray(&app)
+}
+
+fn do_toggle_fullscreen(app: &AppHandle) -> Result<bool, String> {
+    let window = main_window(app)?;
     let fullscreen = !window.is_fullscreen().map_err(|e| e.to_string())?;
     window
         .set_fullscreen(fullscreen)
@@ -56,7 +110,23 @@ fn toggle_fullscreen(app: AppHandle) -> Result<bool, String> {
 }
 
 #[tauri::command]
-fn send_prayer_notification(app: AppHandle, title: String, body: String) -> Result<(), String> {
+fn toggle_fullscreen(window: WebviewWindow, app: AppHandle) -> Result<bool, String> {
+    if window.label() != "main" {
+        return Err("forbidden".into());
+    }
+    do_toggle_fullscreen(&app)
+}
+
+#[tauri::command]
+fn send_prayer_notification(
+    window: WebviewWindow,
+    app: AppHandle,
+    title: String,
+    body: String,
+) -> Result<(), String> {
+    if window.label() != "main" {
+        return Err("forbidden".into());
+    }
     app.notification()
         .builder()
         .title(title)
@@ -67,10 +137,14 @@ fn send_prayer_notification(app: AppHandle, title: String, body: String) -> Resu
 
 #[tauri::command]
 fn update_tray_status(
+    window: WebviewWindow,
     app: AppHandle,
     state: State<'_, TrayState>,
     next_prayer: String,
 ) -> Result<(), String> {
+    if window.label() != "main" {
+        return Err("forbidden".into());
+    }
     state
         .next_prayer
         .set_text(&next_prayer)
@@ -87,17 +161,131 @@ struct DiscoveredTv {
     name: String,
     version: String,
     model: String,
+    mac: String,
+}
+
+#[derive(Clone, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct SavedTv {
+    host: String,
+    name: String,
+    mac: String,
+    last_seen: u64,
+}
+
+fn private_host(host: &str) -> Result<Ipv4Addr, String> {
+    let host = host.trim();
+    host.strip_suffix(":8085")
+        .unwrap_or(host)
+        .parse::<Ipv4Addr>()
+        .ok()
+        .filter(Ipv4Addr::is_private)
+        .ok_or_else(|| "Enter a private LAN IPv4 address".into())
+}
+
+fn normalize_mac(mac: &str) -> Result<String, String> {
+    let mac = mac.trim().to_ascii_uppercase().replace('-', ":");
+    let mac = if mac.len() == 12 && mac.bytes().all(|b| b.is_ascii_hexdigit()) {
+        (0..6)
+            .map(|i| &mac[2 * i..2 * i + 2])
+            .collect::<Vec<_>>()
+            .join(":")
+    } else {
+        mac
+    };
+    let bytes = mac_octets(&mac)?;
+    if bytes == [0; 6] || bytes == [0xff; 6] {
+        return Err("Invalid TV MAC address".into());
+    }
+    Ok(mac)
+}
+
+fn remember_tv(list: &mut Vec<SavedTv>, host: String, name: &str, mac: String) -> SavedTv {
+    // A health check can temporarily omit the MAC. Keep the last known value.
+    let previous = list.iter().find(|tv| tv.host == host);
+    let mac = if mac.is_empty() {
+        previous.map(|tv| tv.mac.clone()).unwrap_or_default()
+    } else {
+        mac
+    };
+    let name = if name.trim().is_empty() {
+        previous
+            .map(|tv| tv.name.clone())
+            .unwrap_or_else(|| format!("LG TV ({host})"))
+    } else {
+        name.trim().chars().take(100).collect()
+    };
+    // A DHCP lease change should move the TV, not leave an obsolete wake target.
+    list.retain(|tv| tv.host != host && (mac.is_empty() || tv.mac != mac));
+    let saved = SavedTv {
+        host,
+        name,
+        mac,
+        last_seen: SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_millis() as u64,
+    };
+    list.insert(0, saved.clone());
+    list.truncate(64);
+    saved
+}
+
+fn cache_discovery(app: &AppHandle, found: &mut [DiscoveredTv]) -> Result<(), String> {
+    if found.is_empty() {
+        return Ok(());
+    }
+    let _guard = TV_FILE.lock().map_err(|_| "TV cache unavailable")?;
+    let mut list: Vec<SavedTv> = read_config(app, SAVED_TVS)?;
+    for tv in found {
+        let mac = normalize_mac(&tv.mac).unwrap_or_default();
+        tv.mac = remember_tv(&mut list, tv.ip.clone(), &tv.name, mac).mac;
+    }
+    write_config(app, SAVED_TVS, &list)
+}
+
+#[tauri::command]
+fn get_saved_tvs(window: WebviewWindow, app: AppHandle) -> Result<Vec<SavedTv>, String> {
+    if window.label() != "main" {
+        return Err("forbidden".into());
+    }
+    let _guard = TV_FILE.lock().map_err(|_| "TV cache unavailable")?;
+    read_config(&app, SAVED_TVS)
+}
+
+#[tauri::command]
+fn save_tv_mac(
+    window: WebviewWindow,
+    app: AppHandle,
+    host: String,
+    name: Option<String>,
+    mac: String,
+) -> Result<SavedTv, String> {
+    if window.label() != "main" {
+        return Err("forbidden".into());
+    }
+    let host = private_host(&host)?.to_string();
+    let mac = normalize_mac(&mac)?;
+    let _guard = TV_FILE.lock().map_err(|_| "TV cache unavailable")?;
+    let mut list: Vec<SavedTv> = read_config(&app, SAVED_TVS)?;
+    let tv = remember_tv(&mut list, host, name.as_deref().unwrap_or_default(), mac);
+    write_config(&app, SAVED_TVS, &list)?;
+    Ok(tv)
 }
 
 fn detect_local_ipv4() -> Option<Ipv4Addr> {
     // UDP connect selects a route locally. No packets are sent.
-    for target in [
-        Ipv4Addr::new(10, 0, 0, 1),
-        Ipv4Addr::new(172, 16, 0, 1),
-        Ipv4Addr::new(192, 168, 0, 1),
+    // Probe public routes first so the OS default gateway picks the real LAN adapter
+    // instead of WSL2/Docker/Hyper-V virtual subnets (172.x / 10.x).
+    for (target, port) in [
+        (Ipv4Addr::new(1, 1, 1, 1), 80),
+        (Ipv4Addr::new(8, 8, 8, 8), 80),
+        (Ipv4Addr::new(192, 168, 0, 1), 80),
+        (Ipv4Addr::new(10, 0, 0, 1), 80),
+        (Ipv4Addr::new(172, 16, 0, 1), 80),
     ] {
         let sock = UdpSocket::bind((Ipv4Addr::UNSPECIFIED, 0)).ok()?;
-        if sock.connect((target, 8085)).is_ok() {
+        if sock.connect((target, port)).is_ok() {
             if let IpAddr::V4(local) = sock.local_addr().ok()?.ip() {
                 if local.is_private() {
                     return Some(local);
@@ -108,10 +296,14 @@ fn detect_local_ipv4() -> Option<Ipv4Addr> {
     None
 }
 
-fn probe_tv(ip: Ipv4Addr) -> Option<DiscoveredTv> {
+fn probe_tv(ip: Ipv4Addr, deadline: Instant) -> Option<DiscoveredTv> {
     let addr = SocketAddr::new(IpAddr::V4(ip), 8085);
-    let deadline = Instant::now() + Duration::from_millis(800);
-    let left = || deadline.checked_duration_since(Instant::now());
+    let deadline = deadline.min(Instant::now() + Duration::from_millis(800));
+    let left = || {
+        deadline
+            .checked_duration_since(Instant::now())
+            .filter(|d| !d.is_zero())
+    };
     let mut stream = TcpStream::connect_timeout(&addr, left()?).ok()?;
     stream.set_write_timeout(Some(left()?)).ok()?;
     let req = format!("GET /api/health HTTP/1.0\r\nHost: {ip}:8085\r\nConnection: close\r\n\r\n");
@@ -153,6 +345,12 @@ fn probe_tv(ip: Ipv4Addr) -> Option<DiscoveredTv> {
         .and_then(|v| v.as_str())
         .unwrap_or("")
         .to_string();
+    let mac = val
+        .get("mac")
+        .and_then(|v| v.as_str())
+        .map(str::trim)
+        .unwrap_or("")
+        .to_string();
     Some(DiscoveredTv {
         ip: ip.to_string(),
         name,
@@ -163,6 +361,7 @@ fn probe_tv(ip: Ipv4Addr) -> Option<DiscoveredTv> {
             .and_then(|v| v.as_str())
             .unwrap_or_default()
             .to_string(),
+        mac,
     })
 }
 
@@ -171,7 +370,8 @@ async fn discover_tvs(window: WebviewWindow) -> Result<Vec<DiscoveredTv>, String
     if window.label() != "main" {
         return Err("Discovery requires the main window".into());
     }
-    tauri::async_runtime::spawn_blocking(|| {
+    let app = window.app_handle().clone();
+    tauri::async_runtime::spawn_blocking(move || {
         // An overlapping refresh must not create another pool of probing threads.
         let Ok(_guard) = DISCOVERY.try_lock() else {
             return Vec::new();
@@ -191,7 +391,8 @@ async fn discover_tvs(window: WebviewWindow) -> Result<Vec<DiscoveredTv>, String
                 let found_ref = &found;
                 scope.spawn(move || {
                     for &ip in chunk {
-                        if let Some(tv) = probe_tv(ip) {
+                        let deadline = Instant::now() + Duration::from_millis(800);
+                        if let Some(tv) = probe_tv(ip, deadline) {
                             if let Ok(mut guard) = found_ref.lock() {
                                 guard.push(tv);
                             }
@@ -202,6 +403,7 @@ async fn discover_tvs(window: WebviewWindow) -> Result<Vec<DiscoveredTv>, String
         });
         let mut list = found.into_inner().unwrap_or_default();
         list.sort_by(|x, y| x.ip.cmp(&y.ip));
+        report(cache_discovery(&app, &mut list));
         list
     })
     .await
@@ -213,7 +415,7 @@ async fn discover_lan_tvs(window: WebviewWindow) -> Result<Vec<DiscoveredTv>, St
     discover_tvs(window).await
 }
 
-fn wake_packet(mac: &str) -> Result<[u8; 102], String> {
+fn mac_octets(mac: &str) -> Result<[u8; 6], String> {
     let invalid = "Enter six hexadecimal MAC bytes separated by colons or hyphens";
     let separator = match mac.as_bytes().get(2) {
         Some(b':') => ':',
@@ -232,6 +434,11 @@ fn wake_packet(mac: &str) -> Result<[u8; 102], String> {
     if parts.next().is_some() {
         return Err(invalid.into());
     }
+    Ok(bytes)
+}
+
+fn wake_packet(mac: &str) -> Result<[u8; 102], String> {
+    let bytes = mac_octets(mac)?;
     let mut packet = [0xff; 102];
     for chunk in packet[6..].chunks_exact_mut(6) {
         chunk.copy_from_slice(&bytes);
@@ -239,9 +446,145 @@ fn wake_packet(mac: &str) -> Result<[u8; 102], String> {
     Ok(packet)
 }
 
+fn is_disallowed_ipv4(ip: Ipv4Addr) -> bool {
+    let o = ip.octets();
+    ip.is_private()
+        || ip.is_loopback()
+        || ip.is_link_local()
+        || ip.is_broadcast()
+        || ip.is_unspecified()
+        || ip.is_multicast()
+        || (o[0] == 100 && (o[1] & 0xc0) == 64)
+}
+
+fn is_disallowed_ipv6(ip: Ipv6Addr) -> bool {
+    let seg0 = ip.segments()[0];
+    if let Some(v4) = ip.to_ipv4() {
+        return is_disallowed_ipv4(v4);
+    }
+    ip.is_loopback()
+        || ip.is_unspecified()
+        || ip.is_multicast()
+        || (seg0 & 0xfe00) == 0xfc00
+        || (seg0 & 0xffc0) == 0xfe80
+}
+
+fn validate_external_url(url: &str) -> Result<(), String> {
+    if !url.starts_with("https://") || url.len() > 2048 {
+        return Err("Only HTTPS URLs up to 2048 bytes are allowed".into());
+    }
+    if url.chars().any(|c| {
+        c.is_whitespace()
+            || c.is_control()
+            || matches!(c, '"' | '\'' | '`' | '$' | '&' | '|' | ';' | '<' | '>')
+    }) {
+        return Err("URL contains disallowed characters".into());
+    }
+    let parsed = Url::parse(url).map_err(|_| "Invalid URL".to_string())?;
+    if parsed.scheme() != "https" || !parsed.username().is_empty() || parsed.password().is_some() {
+        return Err("Only plain HTTPS URLs are allowed".into());
+    }
+    let host = parsed
+        .host_str()
+        .filter(|h| !h.is_empty())
+        .ok_or("URL host missing")?
+        .to_ascii_lowercase();
+    let trimmed_host = host.trim_end_matches('.');
+    if trimmed_host == "localhost"
+        || trimmed_host.ends_with(".localhost")
+        || trimmed_host.ends_with(".local")
+    {
+        return Err("Local network hosts are not allowed".into());
+    }
+    if let Ok(v4) = trimmed_host.parse::<Ipv4Addr>() {
+        if is_disallowed_ipv4(v4) {
+            return Err("LAN and loopback IP addresses are not allowed".into());
+        }
+    } else if trimmed_host.starts_with('[') && trimmed_host.ends_with(']') {
+        let inner = &trimmed_host[1..trimmed_host.len() - 1];
+        let v6 = inner
+            .parse::<Ipv6Addr>()
+            .map_err(|_| "Invalid IPv6 host".to_string())?;
+        if is_disallowed_ipv6(v6) {
+            return Err("LAN and loopback IPv6 addresses are not allowed".into());
+        }
+    } else if !trimmed_host.contains('.') {
+        return Err("Single-label hosts are not allowed".into());
+    }
+    Ok(())
+}
+
+#[tauri::command]
+fn open_external_url(window: WebviewWindow, url: String) -> Result<(), String> {
+    if window.label() != "main" {
+        return Err("forbidden".into());
+    }
+    validate_external_url(&url)?;
+    #[cfg(target_os = "windows")]
+    let spawn_res = Command::new("rundll32")
+        .args(["url.dll,FileProtocolHandler", &url])
+        .spawn();
+    #[cfg(target_os = "macos")]
+    let spawn_res = Command::new("open").arg(&url).spawn();
+    #[cfg(all(not(target_os = "windows"), not(target_os = "macos")))]
+    let spawn_res = Command::new("xdg-open").arg(&url).spawn();
+    spawn_res
+        .map(|_| ())
+        .map_err(|e| format!("Failed to launch browser: {e}"))
+}
+
 #[cfg(test)]
 mod tests {
-    use super::wake_packet;
+    use std::net::Ipv4Addr;
+
+    use super::{
+        normalize_mac, private_host, remember_tv, tray_labels, validate_external_url, wake_packet,
+        DesktopPrefs, SavedTv, WakeStatus,
+    };
+
+    #[test]
+    fn saved_tv_survives_missing_mac_restart_and_changed_lease() {
+        let mac = normalize_mac("02ab01020304").unwrap();
+        let parts = ["02", "AB", "01", "02", "03", "04"];
+        assert_eq!(mac, parts.join(":"));
+        assert_eq!(normalize_mac(&parts.join("-").to_lowercase()).unwrap(), mac);
+        for invalid in [["00"; 6], ["FF"; 6]] {
+            assert!(normalize_mac(&invalid.join(":")).is_err());
+        }
+        assert!(private_host("localhost").is_err());
+        assert!(private_host("203.0.113.1").is_err());
+        let address = Ipv4Addr::new(10, 0, 0, 2);
+        let host = private_host(&format!("{address}:8085")).unwrap().to_string();
+        let mut list = Vec::new();
+        remember_tv(&mut list, host.clone(), "Room", mac.clone());
+        let json = serde_json::to_value(list).unwrap();
+        assert!(json[0]["lastSeen"].is_u64());
+        let mut restored: Vec<SavedTv> = serde_json::from_value(json).unwrap();
+        let tv = remember_tv(&mut restored, host, "", String::new());
+        assert_eq!(tv.name, "Room");
+        assert_eq!(tv.mac, mac);
+        let changed = Ipv4Addr::new(10, 0, 0, 3).to_string();
+        remember_tv(&mut restored, changed.clone(), "Room", mac);
+        assert_eq!(restored.len(), 1);
+        assert_eq!(restored[0].host, changed);
+    }
+
+    #[test]
+    fn desktop_contract_uses_camel_case_and_safe_defaults() {
+        let prefs: DesktopPrefs = serde_json::from_str("{}").unwrap();
+        assert!(prefs.close_to_tray && !prefs.seen_close_hint);
+        assert_ne!(tray_labels("ar"), tray_labels("en"));
+        let json = serde_json::to_value(prefs).unwrap();
+        assert_eq!(json["closeToTray"], true);
+        assert_eq!(json["seenCloseHint"], false);
+        let timeout = WakeStatus {
+            woken: false,
+            reachable: false,
+            timed_out: true,
+            error: Some("timeout".into()),
+        };
+        assert_eq!(serde_json::to_value(timeout).unwrap()["timedOut"], true);
+    }
 
     #[test]
     fn validates_and_repeats_mac_without_network_access() {
@@ -263,18 +606,49 @@ mod tests {
             assert!(wake_packet(invalid).is_err());
         }
     }
+
+    #[test]
+    fn validates_external_urls_strictly() {
+        let local = Ipv4Addr::new(192, 168, 1, 20);
+        assert!(validate_external_url("https://github.com/Islamicdevcoder/islamic-tv-os/releases").is_ok());
+        assert!(validate_external_url("https://www.youtube.com/watch?v=dQw4w9WgXcQ").is_ok());
+        for bad in [
+            "http://example.com",
+            "file:///C:/Windows/System32/calc.exe",
+            "javascript:alert(1)",
+            "https://127.0.0.1/test",
+            &format!("https://{local}:8085/customize"),
+            &format!("https://{}/admin", Ipv4Addr::new(10, 0, 0, 1)),
+            &format!("https://{}/", Ipv4Addr::new(172, 16, 0, 5)),
+            "https://localhost/test",
+            "https://my-tv.local/",
+            "https://[::1]/",
+            "https://[::ffff:127.0.0.1]/",
+            &format!("https://[::ffff:{local}]/"),
+            "https://[fe80::1]/",
+            "https://example.com/a&b=1",
+            "https://example.com/a|calc",
+            "https://example.com/a;calc",
+            "https://example.com/a b",
+            "https://example.com/a\"b",
+            "https://user:pass@example.com/",
+        ] {
+            assert!(validate_external_url(bad).is_err(), "expected err for {bad}");
+        }
+    }
 }
 
-#[tauri::command]
-fn wake_tv(
-    window: WebviewWindow,
-    mac: String,
-    broadcast_ip: Option<String>,
-) -> Result<String, String> {
-    if window.label() != "main" {
-        return Err("Wake-on-LAN requires the main window".into());
-    }
-    let packet = wake_packet(&mac)?;
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct WakeStatus {
+    woken: bool,
+    reachable: bool,
+    timed_out: bool,
+    error: Option<String>,
+}
+
+fn send_wake(mac: &str, broadcast_ip: Option<String>) -> Result<(), String> {
+    let packet = wake_packet(mac)?;
     let mut targets = vec![(Ipv4Addr::BROADCAST, 9u16), (Ipv4Addr::BROADCAST, 7)];
     if let Some(address) = broadcast_ip {
         let ip = address
@@ -286,6 +660,7 @@ fn wake_tv(
     }
     let socket = UdpSocket::bind((Ipv4Addr::UNSPECIFIED, 0)).map_err(|e| e.to_string())?;
     socket.set_broadcast(true).map_err(|e| e.to_string())?;
+    socket.set_nonblocking(true).map_err(|e| e.to_string())?;
     let mut sent = 0;
     for target in targets {
         if matches!(socket.send_to(&packet, target), Ok(102)) {
@@ -295,7 +670,97 @@ fn wake_tv(
     if sent == 0 {
         return Err("Could not send Wake-on-LAN packets".into());
     }
-    Ok(format!("Sent {sent} Wake-on-LAN packets"))
+    Ok(())
+}
+
+fn wake_and_wait(
+    app: &AppHandle,
+    host: Option<String>,
+    mac: Option<String>,
+    broadcast_ip: Option<String>,
+) -> Result<WakeStatus, String> {
+    let deadline = Instant::now() + Duration::from_secs(20);
+    let mut host = host.as_deref().map(private_host).transpose()?;
+    let mut mac = mac
+        .as_deref()
+        .filter(|s| !s.trim().is_empty())
+        .map(normalize_mac)
+        .transpose()?;
+    if host.is_none() || mac.is_none() {
+        let _guard = TV_FILE.lock().map_err(|_| "TV cache unavailable")?;
+        let list: Vec<SavedTv> = read_config(app, SAVED_TVS)?;
+        if let Some(ip) = host {
+            let address = ip.to_string();
+            if let Some(tv) = list.iter().find(|tv| tv.host == address && !tv.mac.is_empty()) {
+                mac = Some(normalize_mac(&tv.mac)?);
+            }
+        } else if let Some(ref address) = mac {
+            if let Some(tv) = list.iter().find(|tv| &tv.mac == address) {
+                host = Some(private_host(&tv.host)?);
+            }
+        }
+    }
+    let mac = mac.ok_or("No saved MAC address. Discover the TV while it is on.")?;
+    let Some(ip) = host else {
+        // Preserve legacy MAC-only calls without claiming the TV responded.
+        send_wake(&mac, broadcast_ip)?;
+        return Err("Wake signal sent, but no TV host was available to verify it".into());
+    };
+    let mut sent = false;
+    while Instant::now() < deadline {
+        if let Some(mut tv) = probe_tv(ip, deadline) {
+            if let Ok(actual) = normalize_mac(&tv.mac) {
+                if actual != mac {
+                    return Err("Another TV is using this address. Discover TVs again.".into());
+                }
+            } else {
+                tv.mac = mac.clone();
+            }
+            report(cache_discovery(app, std::slice::from_mut(&mut tv)));
+            return Ok(WakeStatus {
+                woken: sent,
+                reachable: true,
+                timed_out: false,
+                error: None,
+            });
+        }
+        if !sent {
+            send_wake(&mac, broadcast_ip.clone())?;
+            sent = true;
+        }
+        let left = deadline.saturating_duration_since(Instant::now());
+        std::thread::sleep(left.min(Duration::from_secs(1)));
+    }
+    Ok(WakeStatus {
+        woken: false,
+        reachable: false,
+        timed_out: true,
+        error: Some("TV did not respond within 20 seconds. Check Mobile TV On and retry.".into()),
+    })
+}
+
+#[tauri::command]
+async fn wake_tv(
+    window: WebviewWindow,
+    app: AppHandle,
+    host: Option<String>,
+    mac: Option<String>,
+    broadcast_ip: Option<String>,
+) -> Result<WakeStatus, String> {
+    if window.label() != "main" {
+        return Err("Wake-on-LAN requires the main window".into());
+    }
+    let result = tauri::async_runtime::spawn_blocking(move || {
+        wake_and_wait(&app, host, mac, broadcast_ip)
+    })
+    .await
+    .map_err(|e| e.to_string())?;
+    Ok(result.unwrap_or_else(|error| WakeStatus {
+        woken: false,
+        reachable: false,
+        timed_out: false,
+        error: Some(error),
+    }))
 }
 
 #[tauri::command]
@@ -342,14 +807,16 @@ async fn open_tv_studio(
 }
 
 #[tauri::command]
-fn get_autostart(app: AppHandle) -> Result<bool, String> {
+fn get_autostart(window: WebviewWindow, app: AppHandle) -> Result<bool, String> {
+    if window.label() != "main" {
+        return Err("forbidden".into());
+    }
     app.autolaunch().is_enabled().map_err(|e| e.to_string())
 }
 
-#[tauri::command]
-fn set_autostart(
-    app: AppHandle,
-    state: State<'_, TrayState>,
+fn set_os_autostart(
+    app: &AppHandle,
+    state: &TrayState,
     enabled: bool,
 ) -> Result<bool, String> {
     let manager = app.autolaunch();
@@ -368,17 +835,158 @@ fn set_autostart(
     Ok(actual)
 }
 
+fn tray_labels(lang: &str) -> [&'static str; 5] {
+    if lang == "ar" {
+        ["إظهار", "تبديل ملء الشاشة (F11)", "تشغيل عند بدء النظام", "خروج", "جارٍ تحديد الصلاة التالية…"]
+    } else {
+        ["Show", "Toggle Fullscreen (F11)", "Launch on Startup", "Quit", "Next prayer: syncing…"]
+    }
+}
+
+fn current_prefs(state: &TrayState) -> Result<DesktopPrefs, String> {
+    state
+        .prefs
+        .lock()
+        .map(|p| p.clone())
+        .map_err(|_| "Desktop preferences unavailable".into())
+}
+
+fn change_prefs(
+    app: &AppHandle,
+    state: &TrayState,
+    close_to_tray: Option<bool>,
+    autostart: Option<bool>,
+    lang: Option<String>,
+) -> Result<DesktopPrefs, String> {
+    // Native menu calls may dispatch to the UI thread. Never hold the prefs lock across them.
+    let actual = match autostart {
+        Some(enabled) => Some(set_os_autostart(app, state, enabled)?),
+        None => app.autolaunch().is_enabled().ok(),
+    };
+    let prefs = {
+        let mut stored = state.prefs.lock().map_err(|_| "Desktop preferences unavailable")?;
+        let mut next = stored.clone();
+        next.autostart = actual.unwrap_or(next.autostart);
+        if let Some(close) = close_to_tray {
+            next.close_to_tray = close;
+        }
+        if let Some(lang) = lang {
+            next.lang = if lang.split(['-', '_']).next().unwrap_or("").eq_ignore_ascii_case("ar") {
+                "ar".into()
+            } else {
+                "en".into()
+            };
+        }
+        if next == *stored {
+            return Ok(next);
+        }
+        write_config(app, PREFS, &next)?;
+        *stored = next.clone();
+        next
+    };
+    let [show, fullscreen, startup, quit, syncing] = tray_labels(&prefs.lang);
+    state.show.set_text(show).map_err(|e| e.to_string())?;
+    state.fullscreen.set_text(fullscreen).map_err(|e| e.to_string())?;
+    state.autostart.set_text(startup).map_err(|e| e.to_string())?;
+    state.quit.set_text(quit).map_err(|e| e.to_string())?;
+    let status = state.next_prayer.text().map_err(|e| e.to_string())?;
+    if status == tray_labels("ar")[4] || status == tray_labels("en")[4] {
+        state.next_prayer.set_text(syncing).map_err(|e| e.to_string())?;
+    }
+    app.emit_to("main", "desktop:prefs-changed", &prefs).map_err(|e| e.to_string())?;
+    Ok(prefs)
+}
+
+#[tauri::command]
+fn get_desktop_prefs(
+    window: WebviewWindow,
+    app: AppHandle,
+    state: State<'_, TrayState>,
+) -> Result<DesktopPrefs, String> {
+    if window.label() != "main" {
+        return Err("forbidden".into());
+    }
+    let mut prefs = current_prefs(&state)?;
+    prefs.autostart = app.autolaunch().is_enabled().unwrap_or(prefs.autostart);
+    Ok(prefs)
+}
+
+#[tauri::command]
+fn set_desktop_prefs(
+    window: WebviewWindow,
+    app: AppHandle,
+    state: State<'_, TrayState>,
+    close_to_tray: Option<bool>,
+    autostart: Option<bool>,
+    lang: Option<String>,
+) -> Result<DesktopPrefs, String> {
+    if window.label() != "main" {
+        return Err("forbidden".into());
+    }
+    change_prefs(&app, &state, close_to_tray, autostart, lang)
+}
+
+#[tauri::command]
+fn set_tray_language(
+    window: WebviewWindow,
+    app: AppHandle,
+    state: State<'_, TrayState>,
+    lang: String,
+) -> Result<DesktopPrefs, String> {
+    set_desktop_prefs(window, app, state, None, None, Some(lang))
+}
+
+fn close_main(app: &AppHandle) -> Result<(), String> {
+    let state = app.state::<TrayState>();
+    let prefs = current_prefs(&state)?;
+    if !prefs.close_to_tray {
+        QUITTING.store(true, Ordering::SeqCst);
+        app.exit(0);
+        return Ok(());
+    }
+    do_hide_to_tray(app)?;
+    if !prefs.seen_close_hint {
+        let body = if prefs.lang == "ar" {
+            "يستمر التطبيق في العمل في الخلفية. اضغط على أيقونته لإظهاره أو اختر «خروج» من قائمتها لإغلاقه."
+        } else {
+            "Islamic TV OS is still running in the tray. Click its icon to reopen, or choose Quit from its menu to exit."
+        };
+        let hint = app.emit_to("main", "desktop:minimized-to-tray", body);
+        let notification = app.notification().builder().title("Islamic TV OS").body(body).show();
+        if hint.is_err() && notification.is_err() {
+            return Err("Could not show the tray hint".into());
+        }
+        let mut stored = state.prefs.lock().map_err(|_| "Desktop preferences unavailable")?;
+        stored.seen_close_hint = true;
+        write_config(app, PREFS, &*stored)?;
+    }
+    Ok(())
+}
+
+#[tauri::command]
+fn set_autostart(
+    window: WebviewWindow,
+    app: AppHandle,
+    state: State<'_, TrayState>,
+    enabled: bool,
+) -> Result<bool, String> {
+    if window.label() != "main" {
+        return Err("forbidden".into());
+    }
+    change_prefs(&app, &state, None, Some(enabled), None).map(|p| p.autostart)
+}
+
 fn handle_menu(app: &AppHandle, id: &str) -> Result<(), String> {
     match id {
         "show" => show_main(app)?,
         "fullscreen" => {
             show_main(app)?;
-            toggle_fullscreen(app.clone())?;
+            do_toggle_fullscreen(app)?;
         }
         "autostart" => {
             let state = app.state::<TrayState>();
             let enabled = state.autostart.is_checked().map_err(|e| e.to_string())?;
-            set_autostart(app.clone(), state, enabled)?;
+            change_prefs(app, &state, None, Some(enabled), None)?;
         }
         "quit" => {
             QUITTING.store(true, Ordering::SeqCst);
@@ -396,30 +1004,21 @@ fn report(result: Result<(), String>) {
 }
 
 fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
-    let next_prayer = MenuItem::with_id(
-        app,
-        "next_prayer",
-        "Next prayer: syncing...",
-        false,
-        None::<&str>,
-    )?;
-    let show = MenuItem::with_id(app, "show", "Open Islamic TV OS", true, None::<&str>)?;
-    let fullscreen = MenuItem::with_id(
-        app,
-        "fullscreen",
-        "Fullscreen Ambient (F11)",
-        true,
-        None::<&str>,
-    )?;
+    let mut prefs: DesktopPrefs = read_config(app, PREFS).unwrap_or_default();
+    prefs.autostart = app.autolaunch().is_enabled().unwrap_or(prefs.autostart);
+    let [show, fullscreen, startup, quit, syncing] = tray_labels(&prefs.lang);
+    let next_prayer = MenuItem::with_id(app, "next_prayer", syncing, false, None::<&str>)?;
+    let show = MenuItem::with_id(app, "show", show, true, None::<&str>)?;
+    let fullscreen = MenuItem::with_id(app, "fullscreen", fullscreen, true, None::<&str>)?;
     let autostart = CheckMenuItem::with_id(
         app,
         "autostart",
-        "Launch at Startup",
+        startup,
         true,
-        app.autolaunch().is_enabled().unwrap_or(false),
+        prefs.autostart,
         None::<&str>,
     )?;
-    let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "quit", quit, true, None::<&str>)?;
     let menu = Menu::with_items(
         app,
         &[
@@ -433,8 +1032,12 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
         ],
     )?;
     app.manage(TrayState {
+        prefs: Mutex::new(prefs),
         next_prayer,
+        show,
+        fullscreen,
         autostart,
+        quit,
     });
     TrayIconBuilder::with_id(TRAY_ID)
         .icon(Image::from_bytes(include_bytes!("../icons/32x32.png"))?)
@@ -491,7 +1094,7 @@ pub fn run() {
             if window.label() == "main" && !QUITTING.load(Ordering::SeqCst) {
                 if let WindowEvent::CloseRequested { api, .. } = event {
                     api.prevent_close();
-                    report(hide_to_tray(window.app_handle().clone()));
+                    report(close_main(window.app_handle()));
                 }
             }
         })
@@ -500,12 +1103,18 @@ pub fn run() {
             update_tray_status,
             get_autostart,
             set_autostart,
+            get_desktop_prefs,
+            set_desktop_prefs,
+            set_tray_language,
             toggle_fullscreen,
             hide_to_tray,
             discover_tvs,
             discover_lan_tvs,
+            get_saved_tvs,
+            save_tv_mac,
             wake_tv,
-            open_tv_studio
+            open_tv_studio,
+            open_external_url
         ])
         .build(tauri::generate_context!())
         .expect("Failed to build Islamic TV OS")

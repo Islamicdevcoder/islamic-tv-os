@@ -1167,6 +1167,7 @@ html[data-theme="andalus-sand"] .studio-pin {
   border: 1.5px solid rgba(229, 197, 107, .7);
   box-shadow: 0 0 0 2px rgba(var(--scrim-rgb, 5, 11, 21), .5);
 }
+.yt-sheikh.has-avatar::before { display: none; }
 .yt-sheikh:has(.yt-avatar)::before { display: none; }
 .yt-sheikh-name {
   min-width: 0;
@@ -1458,19 +1459,23 @@ html[data-theme="andalus-sand"] .studio-pin {
   --adhkar-scrim: linear-gradient(180deg, rgba(6, 12, 22, .80) 0%, rgba(6, 12, 22, .90) 100%);
   --adhkar-base: #050B15;
 }
-html[data-theme="madinah-emerald"] :is(#room-audio, #dhikr-focus) {
-  --adhkar-scrim: linear-gradient(180deg, rgba(3, 17, 13, .80) 0%, rgba(3, 17, 13, .90) 100%);
-  --adhkar-base: #03110D;
+html[data-theme="madinah-emerald"] #room-audio,
+html[data-theme="madinah-emerald"] #dhikr-focus {
+  --adhkar-scrim: linear-gradient(180deg, rgba(var(--t-deep-rgb), .80) 0%, rgba(var(--t-deep-rgb), .90) 100%);
+  --adhkar-base: var(--navy-950);
 }
-html[data-theme="makkah-kiswah"] :is(#room-audio, #dhikr-focus) {
-  --adhkar-scrim: linear-gradient(180deg, rgba(4, 4, 6, .82) 0%, rgba(4, 4, 6, .92) 100%);
-  --adhkar-base: #040406;
+html[data-theme="makkah-kiswah"] #room-audio,
+html[data-theme="makkah-kiswah"] #dhikr-focus {
+  --adhkar-scrim: linear-gradient(180deg, rgba(var(--t-deep-rgb), .82) 0%, rgba(var(--t-deep-rgb), .92) 100%);
+  --adhkar-base: var(--navy-950);
 }
-html[data-theme="damascus-teal"] :is(#room-audio, #dhikr-focus) {
-  --adhkar-scrim: linear-gradient(180deg, rgba(4, 18, 25, .80) 0%, rgba(4, 18, 25, .90) 100%);
-  --adhkar-base: #041219;
+html[data-theme="damascus-teal"] #room-audio,
+html[data-theme="damascus-teal"] #dhikr-focus {
+  --adhkar-scrim: linear-gradient(180deg, rgba(var(--t-deep-rgb), .80) 0%, rgba(var(--t-deep-rgb), .90) 100%);
+  --adhkar-base: var(--navy-950);
 }
-html[data-theme="andalus-sand"] :is(#room-audio, #dhikr-focus) {
+html[data-theme="andalus-sand"] #room-audio,
+html[data-theme="andalus-sand"] #dhikr-focus {
   --adhkar-scrim: linear-gradient(180deg, rgba(250, 245, 236, .93) 0%, rgba(245, 239, 228, .97) 100%);
   --adhkar-base: #F3ECE0;
 }

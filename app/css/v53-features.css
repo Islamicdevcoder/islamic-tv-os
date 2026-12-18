@@ -331,13 +331,17 @@ html[data-theme="andalus-sand"]    .iftar-dua { --ifd-bg: linear-gradient(180deg
   border: 1.5px solid var(--ifd-line);
 }
 .ifd-close i[data-icon] { font-size: 20px; color: var(--ifd-gold); }
-.ifd-close.is-focused {
-  color: var(--ifd-ink, #0C1728);                     /* navy on pale gold ≥ 12:1 */
+.ifd-close.is-focused,
+.ifd-close:focus-visible,
+.ifd-close:hover {
+  color: var(--ifd-on-gold, var(--on-gold, var(--navy-900)));  /* dark ink on pale gold ≥ 11:1 */
   background: var(--ifd-gold);
   border-color: transparent;
-  box-shadow: 0 0 0 3px var(--ifd-ink, #0C1728), 0 0 0 7px var(--ifd-gold);
+  box-shadow: 0 0 0 3px var(--ifd-on-gold, var(--on-gold, var(--navy-900))), 0 0 0 7px var(--ifd-gold);
 }
-.ifd-close.is-focused i[data-icon] { color: var(--ifd-ink, #0C1728); }
+.ifd-close.is-focused i[data-icon],
+.ifd-close:focus-visible i[data-icon],
+.ifd-close:hover i[data-icon] { color: var(--ifd-on-gold, var(--on-gold, var(--navy-900))); }
 
 /* ── 4 · PORTRAIT MOBILE (PWA / phone browser) ────────────────────────── */
 #stage.is-mobile-portrait .lq-title { margin-top: 22px; }

@@ -296,26 +296,85 @@
   }
 
   /* ── a) Suhoor alarm ── */
-  function checkSuhoor(c) {
+  var snooze = recall('suhoorSnooze'), activeAlarm = null;
+
+  function getSuhoorWakePayload(now) {
+    var c = context(now == null ? Date.now() : +now);
     var cfg = API.ramadanSettings();
-    if (!cfg.suhoor || !c) return;
-    var mins = cfg.suhoorMin || 45;
-    // Today's Fajr, and tomorrow's for far-north evenings where "X minutes before Imsak" falls before midnight.
+    if (!cfg.suhoor || !c) return null;
     var fajrs = [c.sched.T0[0], c.sched.T1[0]];
     for (var i = 0; i < fajrs.length; i++) {
-      var fajr = fajrs[i];
+      var fajr = fajrs[i], key = String(fajr), h = API.hijri(fajr, 0);
+      if ((!c.preview && (!h || h.month !== 8)) || RM.suhoorFired === key || RM.suhoorTried === key) continue;
       var imsak = fajr - IMSAK_BEFORE_FAJR_MS;
-      var at = imsak - mins * MIN;
-      if (c.now < at || c.now >= at + ALARM_WINDOW_MS) continue;
-      var key = String(fajr);
-      if (RM.suhoorFired === key || RM.suhoorTried === key) continue;
-      // the fasting day this Fajr opens must be in Ramadan (or Ramadan Mode is previewed)
-      var h = API.hijri(fajr, 0);
-      if (!(c.preview || (h && h.month === 8))) continue;
-      RM.suhoorTried = key;
-      ringAlarm(false, imsak, key);
-      return;
+      var at = snooze && snooze.key === key ? snooze.at : imsak - (cfg.suhoorMin || 45) * MIN;
+      if (c.now >= Math.min(imsak, at + ALARM_WINDOW_MS)) continue;
+      return { key: 'suhoor', name: 'السحور', occurrenceId: 'suhoor:' + at,
+        timeMs: at, fajrMs: fajr, imsakMs: imsak, preview: c.preview,
+        fadeMs: FADE_MS, maxDurationMs: Math.min(5 * MIN, imsak - at), autoContinue: false };
     }
+    return null;
+  }
+  function getNextSuhoorAlarm(now) {
+    var payload = getSuhoorWakePayload(now);
+    return payload ? payload.timeMs : null;
+  }
+  function sendAlarmAction(action) {
+    var bridge = window.TvBridge;
+    if (activeAlarm && activeAlarm.companion && bridge && bridge.controlSuhoor) {
+      bridge.controlSuhoor(action, activeAlarm.occurrenceId).catch(function () {});
+    }
+  }
+  function dismissSuhoor() {
+    if (!activeAlarm) return false;
+    sendAlarmAction('dismiss');
+    markSuhoorFired(activeAlarm.key);
+    activeAlarm = snooze = null;
+    store('suhoorSnooze', null);
+    if (AE && AE.getState().originRoom === 'suhoor') AE.stop();
+    return true;
+  }
+  function snoozeSuhoor(minutes) {
+    var at = Date.now() + clamp(Number(minutes) || 5, 1, 30) * MIN;
+    if (!activeAlarm || at >= activeAlarm.imsakMs) return false;
+    sendAlarmAction('snooze');
+    snooze = { key: activeAlarm.key, at: at };
+    activeAlarm = null;
+    RM.suhoorFired = RM.suhoorTried = '';
+    store('suhoorFired', '');
+    store('suhoorSnooze', snooze);
+    if (AE && AE.getState().originRoom === 'suhoor') AE.stop();
+    return true;
+  }
+  function checkSuhoor(c) {
+    var wake = getSuhoorWakePayload(c.now);
+    if (!wake || c.now < wake.timeMs) return;
+    RM.suhoorTried = String(wake.fajrMs);
+    activeAlarm = { key: RM.suhoorTried, imsakMs: wake.imsakMs, occurrenceId: wake.occurrenceId };
+    ringAlarm(false, wake.imsakMs, RM.suhoorTried, wake.imsakMs - c.now);
+  }
+  if (window.TvBridge && window.TvBridge.onNativeAudioEvent) {
+    window.TvBridge.onNativeAudioEvent(function (event) {
+      if (!event) return;
+      if (event.type === 'suhoor-ended' && activeAlarm && activeAlarm.occurrenceId === event.occurrenceId) {
+        activeAlarm.companion = false;
+        if (event.action === 'snooze') snoozeSuhoor(5);
+        else dismissSuhoor();
+        return;
+      }
+      if (event.type !== 'suhoor-alarm' || !event.alarm || !API.ready() || !API.ramadanSettings().suhoor) return;
+      var alarm = event.alarm, key = String(alarm.fajrMs), now = Date.now();
+      if (!(now >= alarm.timeMs && now < alarm.fajrMs) || (event.endsAt && now >= event.endsAt)) return;
+      if (activeAlarm && activeAlarm.key === key) {
+        activeAlarm.companion = true;
+        activeAlarm.occurrenceId = alarm.occurrenceId;
+        return;
+      }
+      if (RM.suhoorFired === key || RM.suhoorTried === key) return;
+      RM.suhoorTried = key;
+      activeAlarm = { key: key, imsakMs: alarm.fajrMs - IMSAK_BEFORE_FAJR_MS, occurrenceId: alarm.occurrenceId, companion: true };
+      ringAlarm(false, activeAlarm.imsakMs, key, Math.min(event.endsAt || alarm.fajrMs, activeAlarm.imsakMs) - now);
+    });
   }
   /** Marks this Suhoor as done for good (survives a reload inside the alarm window). */
   function markSuhoorFired(key) {
@@ -323,19 +382,19 @@
     RM.suhoorFired = key;
     store('suhoorFired', key);
   }
-  function playOnlineGentle(rc) {
+  function playOnlineGentle(rc, alarmOptions) {
     if (!rc || !rc.mp3quranBase || !AE || typeof AE.playSurah !== 'function') return false;
-    if (typeof AE.setNextFadeIn === 'function') AE.setNextFadeIn(FADE_MS);
-    AE.playSurah(rc, GENTLE_SURAH);
+    AE.playSurah(rc, GENTLE_SURAH, alarmOptions);
     return true;
   }
   /**
    * Watches the alarm's recitation: the fired marker is persisted only once it actually plays; a local track that
    * fails (missing file, unplugged USB) falls back once to the online Al-Muzzammil of the selected reciter.
    */
-  function watchAlarm(key, usedLocal, rc) {
+  function watchAlarm(key, usedLocal, rc, alarmOptions) {
     if (!AE || typeof AE.subscribe !== 'function') { markSuhoorFired(key); return; }
     var done = false, triedOnline = !usedLocal, unsub = null, switching = false;
+    var endsAt = Date.now() + alarmOptions.maxDurationMs;
     var timer = setTimeout(finish, 90000);
     function finish() {
       if (done) return;
@@ -345,14 +404,18 @@
     }
     unsub = AE.subscribe(function (st) {
       if (done || switching || !st) return;
+      if (!st.active || st.originRoom !== 'suhoor') { finish(); return; }
       if (st.playing) { markSuhoorFired(key); finish(); return; }
       if (st.error && !st.loading) {
         if (!triedOnline) {
           triedOnline = true;
           switching = true;
           setTimeout(function () {
+            if (done || AE.getState().originRoom !== 'suhoor') return;
             switching = false;
-            if (!playOnlineGentle(rc)) { API.toast(s('noAudio')); finish(); }
+            var remaining = endsAt - Date.now();
+            if (remaining <= 0) { AE.stop(); finish(); return; }
+            if (!playOnlineGentle(rc, Object.assign({}, alarmOptions, { maxDurationMs: remaining }))) { API.toast(s('noAudio')); finish(); }
           }, 0);
           return;
         }
@@ -361,7 +424,8 @@
     });
     if (done && typeof unsub === 'function') { try { unsub(); } catch (_) {} }
   }
-  function ringAlarm(force, imsakMs, firedKey) {
+  function ringAlarm(force, imsakMs, firedKey, remainingMs) {
+    if (!force && !(remainingMs > 0)) return;
     var timeTxt = imsakMs ? API.fmtTime(imsakMs) : '';
     var st = API.audioState();
     var busy = !!(st && st.active && (st.playing || st.loading));
@@ -372,19 +436,20 @@
       return;
     }
     if (!AE || typeof AE.playSurah !== 'function') { API.toast(s('noAudio')); return; }
-    if (typeof AE.setNextFadeIn === 'function') AE.setNextFadeIn(FADE_MS);
+    var alarmOptions = { originRoom: 'suhoor', singleTrack: true, fadeMs: FADE_MS,
+      maxDurationMs: force ? 5 * MIN : Math.min(5 * MIN, remainingMs) };
+    if (!force && activeAlarm) alarmOptions.suhoorOccurrenceId = activeAlarm.occurrenceId;
     var ok = false, usedLocal = false;
     var rc = API.defaultReciter();
     var g = window.LocalQuran && typeof window.LocalQuran.pickGentle === 'function' ? window.LocalQuran.pickGentle() : null;
-    if (g && typeof AE.playLocal === 'function') { ok = !!AE.playLocal(g.provider, g.key); usedLocal = ok; }
-    if (!ok) ok = playOnlineGentle(rc);
+    if (g && typeof AE.playLocal === 'function') { ok = !!AE.playLocal(g.provider, g.key, alarmOptions); usedLocal = ok; }
+    if (!ok) ok = playOnlineGentle(rc, alarmOptions);
     if (!ok) {
-      if (typeof AE.setNextFadeIn === 'function') AE.setNextFadeIn(0);
       API.toast(s('noAudio'));
       return;
     }
     API.toast(force ? s('testing') : s('suhoor', { time: timeTxt }), 9000);
-    watchAlarm(force ? '' : firedKey, usedLocal, rc);
+    watchAlarm(force ? '' : firedKey, usedLocal, rc, alarmOptions);
   }
   function testAlarm() {
     var c = context(Date.now());
@@ -436,6 +501,8 @@
   })(0);
 
   window.RamadanMode = {
+    getSuhoorWakePayload: getSuhoorWakePayload, getNextSuhoorAlarm: getNextSuhoorAlarm,
+    snoozeSuhoor: snoozeSuhoor, dismissSuhoor: dismissSuhoor,
     refresh: function () { tick(); },
     handleBack: function () { return dismissIftar(); },
     dismissIftar: dismissIftar,

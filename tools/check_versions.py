@@ -66,6 +66,65 @@ def main():
     match("desktop-app/src-tauri/Cargo.toml", r'^version = "([^"]+)"')
     match("desktop-app/src-tauri/Cargo.lock", r'^name = "islamic-tv-os"\nversion = "([^"]+)"')
     match("desktop-app/README.md", r'(\d+\.\d+\.\d+)')
+
+    # Public READMEs, localized READMEs, and architecture/security docs
+    match("README.md", r"img\.shields\.io/badge/version-v(\d+\.\d+\.\d+)")
+    match("README.md", r"^## What[’']s new in v(\d+\.\d+\.\d+)")
+    match("README.ar.md", r"img\.shields\.io/badge/version-v(\d+\.\d+\.\d+)")
+    match("README.ar.md", r"^## الجديد في الإصدار v(\d+\.\d+\.\d+)")
+    i18n_readmes = sorted((ROOT / "docs/i18n").glob("README.*.md"))
+    if len(i18n_readmes) < 13:
+        errors.append(f"docs/i18n: expected 13 localized READMEs, found {len(i18n_readmes)}")
+    for readme in i18n_readmes:
+        rel = readme.relative_to(ROOT).as_posix()
+        text = readme.read_text(encoding="utf-8")
+        badges = re.findall(r"img\.shields\.io/badge/[^)\s]+-v(\d+\.\d+\.\d+)", text)
+        if not badges or any(v != version for v in badges):
+            check(rel + " badges", badges)
+        stale = re.findall(r"\bv(?:1\.4\.\d+|5\.4\.0)\b", text)
+        if stale:
+            errors.append(f"{rel}: stale version reference(s) {stale!r}")
+
+    match("ARCHITECTURE.md", r"^# Islamic TV OS v(\d+\.\d+\.\d+)")
+    match("ARCHITECTURE.md", r"com\.islamic\.tv\.sanctuary_(\d+\.\d+\.\d+)_all\.ipk")
+    if re.search(r"\bv(?:1\.4\.\d+|5\.3\.0)\b", read("ARCHITECTURE.md")):
+        errors.append("ARCHITECTURE.md: contains stale v1.4.x or v5.3.0 reference")
+
+    match("AI_SETUP_PROMPT.md", r"^# AI Zero-to-Hero Setup & Concierge Prompt — Islamic TV OS v(\d+\.\d+\.\d+)")
+    match("AI_SETUP_PROMPT.md", r"com\.islamic\.tv\.sanctuary_(\d+\.\d+\.\d+)_all\.ipk")
+    if re.search(r"\bv(?:1\.4\.\d+|5\.3\.0)\b", read("AI_SETUP_PROMPT.md")):
+        errors.append("AI_SETUP_PROMPT.md: contains stale v1.4.x or v5.3.0 reference")
+
+    minor_line = f"{major}.{minor}"
+    match("SECURITY.md", r"`(\d+\.\d+)\.x`", minor_line)
+    match("SECURITY.md", r"`<\s*(\d+\.\d+\.\d+)`")
+
+    customize = read("server/customize.html")
+    fallbacks = re.findall(r"d\.currentVersion\s*\|\|\s*remote\.tvVersion\s*\|\|\s*['\"]([^'\"]+)['\"]", customize)
+    for fb in fallbacks:
+        check("server/customize.html fallback", fb)
+    if re.search(r"remote\.tvVersion\s*\|\|\s*['\"]5\.2\.0['\"]", customize):
+        errors.append("server/customize.html: stale '5.2.0' fallback detected")
+
+    # Store metadata and fastlane changelogs
+    match("docs/stores/homebrew/islamic-tv-os.rb", r'^\s*version "([^"]+)"')
+    webos_manifest = json.loads(read("docs/stores/webosbrew/manifest.json"))
+    check("docs/stores/webosbrew/manifest.json version", webos_manifest.get("version"))
+    icon_uri = webos_manifest.get("iconUri")
+    if not isinstance(icon_uri, str) or f"/v{version}/" not in icon_uri:
+        errors.append(f"docs/stores/webosbrew/manifest.json iconUri: expected tag v{version}, got {icon_uri!r}")
+    check(
+        "docs/stores/webosbrew/manifest.json ipkUrl",
+        webos_manifest.get("ipkUrl"),
+        f"com.islamic.tv.sanctuary_{version}_all.ipk",
+    )
+    match("docs/stores/PUBLISHING_CHECKLIST.md", r"\bv(\d+\.\d+\.\d+)\b")
+    for base in ("docs/stores/izzyondroid", "docs/stores/izzyondroid/androidtv"):
+        for locale in ("en-US", "ar"):
+            changelog = ROOT / base / "fastlane/metadata/android" / locale / "changelogs" / f"{code}.txt"
+            if not changelog.is_file() or not changelog.read_text(encoding="utf-8").strip():
+                errors.append(f"{changelog.relative_to(ROOT).as_posix()}: missing or empty changelog for versionCode {code}")
+
     if errors:
         print("\n".join(errors), file=sys.stderr)
         return 1

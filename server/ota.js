@@ -374,7 +374,10 @@ async function uploadLauncher(glasshouseUrl, zip) {
 
 const sharedScripts = ['data.js', 'adhan.js', 'prayer.js'];
 const serverFiles = ['companion.js', 'customize.html', 'smarthome.js', 'ota.js'];
+const scholarFiles = ['index.json', 'huwayni.json'];
 const mobile = 'mobile-assets';
+const scholars = 'scholars';
+const treeDirs = new Set([mobile, scholars]);
 
 async function prepare(stage, bundle, apk, version) {
   const incoming = path.join(stage, 'new');
@@ -397,6 +400,15 @@ async function prepare(stage, bundle, apk, version) {
   const appFile = name => path.join(stage, 'app', name);
   for (const name of sharedScripts)
     fs.copyFileSync(appFile('js/' + name), path.join(incoming, name));
+  const scholarSrcDir = appFile('assets/library/scholars');
+  for (const name of scholarFiles) {
+    const src = path.join(scholarSrcDir, name);
+    if (fs.existsSync(src)) {
+      const dst = path.join(incoming, scholars, name);
+      fs.mkdirSync(path.dirname(dst), { recursive: true });
+      fs.writeFileSync(dst, fs.readFileSync(src), { mode: 0o600 });
+    }
+  }
   if (apk) fs.writeFileSync(path.join(incoming, APK), apk, { mode: 0o600 });
   const names = fs.readdirSync(incoming);
   for (const name of ['companion.js', 'customize.html', ...sharedScripts]) {
@@ -469,7 +481,7 @@ function backupFiles(base, stage, names) {
     expected[name] = treeDigest(live);
     if (expected[name] === null) continue;
     const stat = fs.lstatSync(live);
-    if (name === mobile ? !stat.isDirectory() : !stat.isFile()) throw new Error('Unexpected live ' + name);
+    if (treeDirs.has(name) ? !stat.isDirectory() : !stat.isFile()) throw new Error('Unexpected live ' + name);
     const copy = path.join(saved, name);
     copyTree(live, copy);
     if (treeDigest(copy) !== expected[name]) throw new Error('Backup validation failed for ' + name);
@@ -495,8 +507,8 @@ function swapFiles(base, stage, names, changed, expected) {
     const staged = path.join(stage, 'new', name);
     const digest = treeDigest(staged);
     if (!digest || treeDigest(live) !== expected[name]) throw new Error('Unexpected change to ' + name);
-    if (name === mobile && fs.existsSync(live)) {
-      fs.renameSync(live, path.join(stage, 'old-mobile'));
+    if (treeDirs.has(name) && fs.existsSync(live)) {
+      fs.renameSync(live, path.join(stage, 'old-' + name));
       changed.push(name);
       fs.renameSync(staged, live);
     } else {
@@ -518,7 +530,7 @@ function rollback(base, changed, expected) {
       if (treeDigest(saved) !== expected[name]) throw new Error('Damaged backup');
       if (expected[name] === null) removeTree(live);
       else {
-        if (name === mobile && fs.existsSync(live)) fs.renameSync(live, path.join(backup, 'failed-mobile'));
+        if (treeDirs.has(name) && fs.existsSync(live)) fs.renameSync(live, path.join(backup, 'failed-' + name));
         fs.renameSync(saved, live);
       }
       if (treeDigest(live) !== expected[name]) throw new Error('Restore validation failed');

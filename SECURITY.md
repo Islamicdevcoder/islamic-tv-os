@@ -6,8 +6,8 @@ Security fixes are released on the latest minor release line and distributed thr
 
 | Version | Supported |
 | --- | --- |
-| `5.3.x` | Yes |
-| `< 5.3.0` | No — please update to the latest `5.3.x` release |
+| `6.2.x` | Yes |
+| `< 6.2.0` | No — please update to the latest `6.2.x` release |
 
 ## Reporting a Vulnerability
 
@@ -15,7 +15,7 @@ Please do **not** open a public GitHub issue for security vulnerabilities.
 
 Instead, report vulnerabilities privately through [GitHub Security Advisories](https://github.com/Islamicdevcoder/islamic-tv-os/security/advisories/new). Include:
 
-- Affected surface (LG companion, Android TV, Android Remote, desktop app, browser extension, or web/PWA)
+- Affected surface (LG companion, Android TV, unified Android phone app / TV Remote, desktop app, browser extension, or web/PWA)
 - Exact version or commit hash
 - Steps to reproduce and expected security impact
 - Any suggested remediation, if known

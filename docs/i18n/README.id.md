@@ -5,9 +5,9 @@
 Baca Al-Qur’an, lihat jadwal salat, dan dengarkan murottal di TV. Pada TV LG webOS yang kompatibel, Islamic TV OS dapat menggantikan layar utama. Layanan lokal di TV menghubungkannya dengan aplikasi remot Android.
 
 [![Demo langsung ▶](https://img.shields.io/badge/Demo%20langsung-%E2%96%B6-13795B?style=for-the-badge)](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=id)
-[![Versi v6.1.0](https://img.shields.io/badge/Versi-v6.1.0-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
-[![Remot Android v6.1.0](https://img.shields.io/badge/Remot%20Android-v6.1.0-297342?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk)
-[![Android TV APK v6.1.0](https://img.shields.io/badge/Android%20TV%20APK-v6.1.0-08665B?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk)
+[![Versi v6.2.0](https://img.shields.io/badge/Versi-v6.2.0-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
+[![Remot Android v6.2.0](https://img.shields.io/badge/Remot%20Android-v6.2.0-297342?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk)
+[![Android TV APK v6.2.0](https://img.shields.io/badge/Android%20TV%20APK-v6.2.0-08665B?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk)
 ![Bahasa 15](https://img.shields.io/badge/Bahasa-15-465880?style=for-the-badge)
 ![Kendali lokal 100%](https://img.shields.io/badge/Kendali%20lokal-100%25-08665B?style=for-the-badge)
 [![Lisensi MIT](https://img.shields.io/badge/Lisensi-MIT-775511?style=for-the-badge)](../../LICENSE)
@@ -45,16 +45,16 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 
 | Pilihan | Kebutuhan | Fitur |
 |---|---|---|
-| **Android TV / Google TV / Fire TV** | [APK v6.1.0](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk) · Tanpa root | D-Pad · Leanback · OTA (SHA-256) |
+| **Android TV / Google TV / Fire TV** | [APK v6.2.0](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk) · Tanpa root | D-Pad · Leanback · OTA (SHA-256) |
 | **Demo langsung / PWA desktop luring** | Peramban modern di Smart TV, komputer, atau tablet. Tanpa root. | Mushaf 604 halaman, teks tersembunyi untuk hafalan, tafsir dan terjemahan, 15 bahasa, jadwal 263 kota, 851 kartu dari 10 buku, papan masjid, zikir, dan radio Al-Qur’an. |
 | **Aplikasi desktop native** | Windows / macOS / Linux ([Tauri v2](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)) | Aplikasi ringan ini berjalan di baki sistem, memutar azan di latar belakang, dan mengirim notifikasi waktu salat melalui sistem operasi. Aplikasi bisa berjalan saat komputer dinyalakan. Tekan `F11` untuk mode ambien layar penuh. Saat diminimalkan, penggunaan GPU hampir nol. |
 | **Ekstensi tab baru** | Chrome / Edge / Firefox (`islamic-tv-extension-*.zip`, Manifest V3, tanpa izin apa pun) | Setiap tab baru menampilkan jadwal salat dan bacaan dalam tata letak yang tenang, sementara pencarian tetap berada di bilah alamat bawaan browser (tidak memerlukan izin apa pun). |
 | **Wallpaper desktop dinamis** | [Lively Wallpaper](https://www.rocksdanister.com/lively/) (gratis dan bersumber terbuka) atau Wallpaper Engine (`islamic-tv-wallpaper.zip`) | Jadwal salat tetap terlihat saat ayat dan hadis berganti. Ubah tema, bahasa, dan kota secara langsung. |
 | **LG webOS (Tanpa root `.ipk`)** | Developer Mode atau [webOS Homebrew Channel](https://github.com/webosbrew/webos-homebrew-channel) | Baca dan lihat waktu salat secara luring di aplikasi mandiri. Layar utama LG tetap seperti semula. |
 | **LG webOS dengan root** | Firmware yang kompatibel, Homebrew Channel, SSH, dan Glasshouse. | Semua fitur di atas ditambah penggantian layar utama, azan saat menonton HDMI, siaran TV atau YouTube, peredupan lampu latar, pemadaman panel, siaran satelit tanpa internet, pengaturan tombol fisik, serta penyimpanan luring. |
-| **Remot Android v6.1.0** | Android 8.0 ke atas dan TV dengan layanan pendamping di jaringan rumah yang sama. Tanpa inframerah. | Pasangkan lewat kode QR, atur volume dan pemutaran, bangunkan TV dari siaga, kelola konten, dan sinkronkan beberapa TV. |
+| **Remot Android v6.2.0** | Android 8.0 ke atas dan TV dengan layanan pendamping di jaringan rumah yang sama. Tanpa inframerah. | Pasangkan lewat kode QR, atur volume dan pemutaran, bangunkan TV dari siaga, kelola konten, dan sinkronkan beberapa TV. |
 
-## Baru di v6.1.0 · yang berfungsi tanpa internet
+## Baru di v6.2.0 · yang berfungsi tanpa internet
 
 - **Satu aplikasi Android.** `Islamic-TV-Remote.apk` kini menjadi aplikasi lengkap untuk ponsel Anda, dengan remot TV di dalamnya.
 - **Bahasa Anda di mana-mana.** Kontrol Mushaf, navigasi perpustakaan ulama, nama kitab dan qari, serta pesan pemutaran tersedia dalam 15 bahasa. Teks Al-Qur'an, hadis, dan bacaan tetap berbahasa Arab.
@@ -63,12 +63,12 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 - **LG yang di-root dengan layanan pendamping, juga tanpa internet:** 604 halaman Mushaf dan tafsir setelah diunduh, setiap rekaman azan setelah unduhan pertamanya, audio USB, dan saluran satelit.
 - **Selalu daring:** radio, siaran langsung, dan video ulama yang dibuka di YouTube; daftar serinya tetap bisa dijelajahi tanpa internet. Di peramban, aplikasi desktop, dan Android TV, rekaman azan, Mushaf, tafsir, dan tilawah juga dialirkan secara daring.
 
-## Fitur v5.4.0
+## Fitur utama
 
 - **Audio Al-Qur’an lokal.** Pilih folder di komputer, PWA, atau Android TV, atau gunakan penyimpanan USB di LG webOS dengan akses root. Putar berkas MP3, M4A, dan OGG secara luring. Pemutar mencocokkan nomor `001`–`114` pada nama berkas dengan surah secara otomatis. Gunakan pengatur waktu tidur dan pengulangan untuk hafalan.
 - **Mode Ramadan lengkap.** Volume alarm sahur meningkat perlahan. Kartu doa berbuka muncul otomatis saat Magrib. Buka juz untuk tarawih malam ini di mushaf dengan sekali ketuk dan pantau capaian bacaan harian untuk khatam dalam 30 hari.
 - **Kiblat dan aksesibilitas.** Papan Masjid dan remot menunjukkan sudut kiblat yang tepat dalam derajat dari arah utara. Mode Sederhana memperbesar teks dan mengurangi animasi agar lansia lebih nyaman membaca.
-- **Pembaruan OTA terverifikasi.** Satu tag rilis memulai penyiapan otomatis pembaruan untuk Chrome Web Store, Microsoft Edge Add-ons, Firefox AMO, webOS Homebrew Channel (`manifest.json`), Android TV APK, Android Remote APK (v1.4.7), macOS Homebrew Tap, dan WinGet. Pengajuan untuk Firefox AMO, webOS Homebrew, dan WinGet masih ditinjau. Perangkat mungkin meminta konfirmasi sebelum pemasangan.
+- **Pembaruan OTA terverifikasi.** Satu tag rilis memulai penyiapan otomatis pembaruan untuk Chrome Web Store, Microsoft Edge Add-ons, Firefox AMO, webOS Homebrew Channel (`manifest.json`), Android TV APK, Android Phone & Remote APK (v6.2.0), macOS Homebrew Tap, dan WinGet. Pengajuan untuk Firefox AMO, webOS Homebrew, dan WinGet masih ditinjau. Perangkat mungkin meminta konfirmasi sebelum pemasangan.
 - **Android TV, Google TV, dan Fire TV.** Pasang [`Islamic-TV-AndroidTV.apk`](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk) tanpa root. Buka aplikasi dari banner Leanback dan gunakan tombol arah (D-Pad) pada remot. Seluruh 851 kartu dan perhitungan waktu salat tersedia luring. Pembaru OTA bawaan memverifikasi SHA-256 APK.
 - **Pembaruan lintas platform.** Setelah pemasangan awal, satu ketukan di Mobile Studio memperbarui layar utama Glasshouse di LG, layanan pendamping, serta APK remot jika tersedia, tanpa PC atau SSH. TV memeriksa SHA-256 dan otomatis memulihkan layanan jika gagal dimulai ulang. Android Remote diperbarui melalui jaringan lokal. Versi desktop dan web memeriksa rilis baru. Service worker memperbarui PWA seluler secara otomatis.
 - **[Home Assistant](../HOME_ASSISTANT.md) dan rumah pintar.** Layanan LG mendukung penemuan otomatis MQTT 3.1.1 tanpa dependensi tambahan. Gunakan webhook HTTP/HTTPS untuk memicu otomatisasi saat azan, peredupan malam, atau layar dimatikan.
@@ -103,7 +103,7 @@ Panduan awal menyediakan **5 tema dan 15 bahasa** dengan dua arah penulisan. Mod
 
 ### Menjadikan Android sebagai remot
 
-Aplikasi **v6.1.0** menggunakan Wi-Fi untuk tombol arah, bidang sentuh, angka, pilihan HDMI, dan tombol volume ponsel. PIN penyandingan muncul otomatis di layar TV. Aplikasi tetap mengenali TV meski alamat IP berubah karena DHCP. Bangunkan TV dengan satu ketukan melalui **Wake-on-LAN**. Sinkronkan tema, pengaturan, konten, dan progres khatam. Antarmuka dimuat dari TV dan pembaruan OTA untuk APK bertanda tangan tersedia lewat jaringan lokal.
+Aplikasi **v6.2.0** menggunakan Wi-Fi untuk tombol arah, bidang sentuh, angka, pilihan HDMI, dan tombol volume ponsel. PIN penyandingan muncul otomatis di layar TV. Aplikasi tetap mengenali TV meski alamat IP berubah karena DHCP. Bangunkan TV dengan satu ketukan melalui **Wake-on-LAN**. Sinkronkan tema, pengaturan, konten, dan progres khatam. Antarmuka dimuat dari TV dan pembaruan OTA untuk APK bertanda tangan tersedia lewat jaringan lokal.
 
 ## Mulai cepat
 

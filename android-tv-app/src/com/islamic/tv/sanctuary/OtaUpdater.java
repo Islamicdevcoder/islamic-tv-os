@@ -31,6 +31,8 @@ final class OtaUpdater {
     private static final URI LATEST = URI.create(
             "https://api.github.com/repos/Islamicdevcoder/islamic-tv-os/releases/latest");
     private static final long DAY = 24L * 60 * 60 * 1000;
+    private static final String SNOOZE_UNTIL = "ota_snooze_until_ms";
+    private static final String SNOOZE_TAG = "ota_snooze_tag";
     private final Activity activity;
     private final SharedPreferences prefs;
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -39,6 +41,10 @@ final class OtaUpdater {
     private final Runnable startup = () -> {
         startupPending = false;
         check(false);
+    };
+    private final Runnable reminder = () -> {
+        startupPending = true;
+        onInteraction();
     };
     private AlertDialog dialog;
     private boolean resumed, busy, waitingForPermission;
@@ -59,7 +65,19 @@ final class OtaUpdater {
             pending = null;
             action.run();
         }
+        scheduleReminder();
         onInteraction();
+    }
+
+    // TVs can stay open for weeks. Re-arm on resume using wall time because
+    // Handler delays stop advancing while the device is asleep.
+    private void scheduleReminder() {
+        main.removeCallbacks(reminder);
+        long until = prefs.getLong(SNOOZE_UNTIL, 0);
+        if (!resumed || until <= prefs.getLong("checked", 0)) return;
+        long remaining = until - System.currentTimeMillis();
+        if (remaining > 0) main.postDelayed(reminder, remaining);
+        else startupPending = true;
     }
 
     void onInteraction() {
@@ -71,6 +89,7 @@ final class OtaUpdater {
     void onPause() {
         resumed = false;
         main.removeCallbacks(startup);
+        main.removeCallbacks(reminder);
     }
 
     void destroy() {
@@ -96,17 +115,21 @@ final class OtaUpdater {
         if (busy || dialog != null || activity.isFinishing()) return;
         long now = System.currentTimeMillis();
         long last = prefs.getLong("checked", 0);
-        if (!manual && now >= last && now - last < DAY) return;
+        long until = prefs.getLong(SNOOZE_UNTIL, 0);
+        // A daily check just before expiry must not postpone a due reminder.
+        boolean reminderDue = last < until && now >= until;
+        if (!manual && !reminderDue && now >= last && now - last < DAY) return;
         busy = true;
-        prefs.edit().putLong("checked", now).apply();
         worker.execute(() -> {
             try {
                 OtaRelease release = latest();
+                prefs.edit().putLong("checked", now).apply();
                 foreground(() -> {
                     busy = false;
                     if (release == null) {
                         if (manual) toast("التطبيق محدّث · Up to date");
-                    } else if (manual || !release.tag.equals(prefs.getString("dismissed", ""))) {
+                    } else if (manual || System.currentTimeMillis() >= until
+                            || !release.tag.equals(prefs.getString(SNOOZE_TAG, ""))) {
                         offer(release);
                     }
                 });
@@ -138,11 +161,18 @@ final class OtaUpdater {
     }
 
     private void offer(OtaRelease release) {
-        Runnable later = () -> prefs.edit().putString("dismissed", release.tag).apply();
+        Runnable later = () -> {
+            prefs.edit().putString(SNOOZE_TAG, release.tag)
+                    .putLong(SNOOZE_UNTIL, System.currentTimeMillis() + 7 * DAY)
+                    .remove("dismissed").apply();
+            scheduleReminder();
+        };
         dialog = new AlertDialog.Builder(activity)
                 .setTitle("تحديث جديد متاح · Update Available: v" + release.version())
-                .setPositiveButton("تحديث الآن · Update Now", (d, button) -> download(release))
-                .setNegativeButton("لاحقاً · Later", (d, button) -> later.run())
+                .setMessage("نبحث عن التحديثات تلقائيًا. بعد التنزيل، سيطلب منك Android الموافقة على التثبيت."
+                        + "\n\nWe check for updates automatically. After download, Android will ask you to approve installation.")
+                .setPositiveButton("تنزيل · Download", (d, button) -> download(release))
+                .setNegativeButton("بعد ٧ أيام · Later (7 days)", (d, button) -> later.run())
                 .setOnCancelListener(d -> later.run())
                 .setOnDismissListener(d -> dialog = null)
                 .show();

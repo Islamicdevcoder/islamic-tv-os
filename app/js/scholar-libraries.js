@@ -36,9 +36,13 @@
   var FRESH_COOLDOWN = 6 * 3600 * 1000;
   var REMOTE_INDEX_KEY = 'index:remote';
   var FEATURED_MAX = 12;
-  var RAIL_MAX = 4;
-  var SEARCH_SERIES_MAX = 24;
-  var SEARCH_EPS_MAX = 40;
+  var BATCH = 40;
+  var limits = { series: 20, lessons: 20, grid: BATCH, detail: BATCH, rail: BATCH };
+  function moreButton(group, count) {
+    if (count <= limits[group]) return '';
+    return btn('hlib-act', 'slMore', group, 'more:' + group,
+      esc(lang() === 'ar' ? 'عرض المزيد' : 'Show more') + ' (' + esc(N(count - limits[group])) + ')');
+  }
 
   var H = {
     index: null, scholars: [], byId: {}, indexLoading: null, indexFailed: false, remoteBase: '',
@@ -105,7 +109,8 @@
   /** Arabic-aware search folding: no tashkeel / tatweel, unified alef, ta marbuta, alef maqsura, hamza seats. */
   function fold(s) {
     return String(s || '').toLowerCase()
-      .replace(/[ً-ٰٟـ]/g, '')
+      .replace(/[٠-٩۰-۹]/g, function (n) { return String(n.charCodeAt(0) & 15); })
+      .replace(/[\u0640\u064b-\u065f\u0670\u06d6-\u06dc\u06df-\u06e4\u06e7\u06e8\u06ea-\u06ed]/g, '')
       .replace(/[أإآٱ]/g, 'ا')
       .replace(/ة/g, 'ه')
       .replace(/ى/g, 'ي')
@@ -116,7 +121,12 @@
   }
   function tokensOf(q) { var f = fold(q); return f ? f.split(' ').filter(Boolean) : []; }
   function matches(folded, tokens) {
-    for (var i = 0; i < tokens.length; i++) if (folded.indexOf(tokens[i]) < 0) return false;
+    for (var i = 0; i < tokens.length; i++) {
+      var token = tokens[i];
+      if (/^\d+$/.test(token)) {
+        if (!(folded.match(/\d+/g) || []).some(function (n) { return Number(n) === Number(token); })) return false;
+      } else if (folded.indexOf(token) < 0) return false;
+    }
     return true;
   }
 
@@ -158,9 +168,10 @@
     var s = String(l.scholarId || sid || '');
     if (!VALID_VID.test(vid) || !VALID_SID.test(s)) return null;
     return {
-      scholarId: s, listId: String(l.listId || '').slice(0, 128), vid: vid,
+      scholarId: s, listId: String(l.listId || l.playlistId || '').slice(0, 128), vid: vid,
       t: String(l.t || l.title || '').slice(0, 512), listTitle: String(l.listTitle || '').slice(0, 512),
-      idx: typeof l.idx === 'number' ? l.idx : -1, at: +l.at || +l.ts || 0
+      idx: typeof l.idx === 'number' ? l.idx : -1, at: +l.at || +l.updatedAt || +l.ts || 0,
+      updatedAt: +l.at || +l.updatedAt || +l.ts || 0
     };
   }
   function cleanMap(m) {
@@ -168,6 +179,14 @@
     m = obj(m);
     Object.keys(m).forEach(function (k) { var ts = +m[k] || 0; if (VALID_VID.test(k) && ts > 0) out[k] = ts; });
     return out;
+  }
+  function addSeries(progress, last) {
+    if (!last || !last.listId) return false;
+    if (!progress.bySeries) progress.bySeries = Object.create(null);
+    var old = progress.bySeries[last.listId];
+    if (old && old.at >= last.at) return false;
+    progress.bySeries[last.listId] = last;
+    return true;
   }
   function normProgress(raw) {
     var p = emptyProgress();
@@ -178,6 +197,14 @@
       if (!VALID_SID.test(id)) return;
       var s = obj(sc[id]);
       p.scholars[id] = { watched: cleanMap(s.watched), deleted: cleanMap(s.deleted), last: cleanLast(s.last, id) };
+      var target = p.scholars[id];
+      addSeries(target, target.last);
+      Object.keys(obj(s.bySeries)).forEach(function (key) {
+        var last = cleanLast(s.bySeries[key], id);
+        if (!last || last.scholarId !== id || last.listId !== key) return;
+        addSeries(target, last);
+        if (!target.last || target.last.at < last.at) target.last = last;
+      });
     });
     p.lastGlobal = cleanLast(raw.lastGlobal);
     return p;
@@ -202,6 +229,7 @@
           Object.keys(d).forEach(function (k) { if (!s.deleted[k] && !s.watched[k]) s.deleted[k] = d[k]; });
           var ol = old.last && old.last.videoId ? cleanLast({ scholarId: LEGACY_ID, listId: old.last.listId, vid: old.last.videoId, t: old.last.title, at: old.last.ts }) : null;
           if (ol && (!s.last || ol.at > s.last.at)) s.last = ol;
+          addSeries(s, ol);
           if (ol && (!p.lastGlobal || ol.at > p.lastGlobal.at)) p.lastGlobal = ol;
           p.updatedAt = now();
           try { localStorage.setItem(PROGRESS_KEY, JSON.stringify(p)); } catch (_) {}
@@ -285,6 +313,10 @@
         if ((w > d ? rw !== w : rd !== d)) behind = true;
       }
     });
+    Object.keys(remote.bySeries || {}).forEach(function (key) {
+      if (addSeries(local, remote.bySeries[key])) changed = true;
+    });
+    if (addSeries(local, remote.last)) changed = true;
     var rl = remote.last;
     if (rl && (!local.last || rl.at > local.last.at)) { local.last = rl; changed = true; }
     else if (local.last && (!rl || local.last.at > rl.at)) behind = true;
@@ -347,15 +379,16 @@
   function pushBody() {
     var limit = now() + 60000, out = { scholars: {} };
     function clip(m) {
-      var o = {}, keys = Object.keys(m).sort(function (a, b) { return (m[b] || 0) - (m[a] || 0); }).slice(0, 4000);
+      var o = {}, keys = Object.keys(m);
       keys.forEach(function (k) { var ts = Math.floor(+m[k] || 0); if (SYNC_VID.test(k) && ts > 0 && ts <= limit) o[k] = ts; });
       return o;
     }
-    Object.keys(H.progress.scholars).slice(0, 30).forEach(function (id) {
+    Object.keys(H.progress.scholars).forEach(function (id) {
       if (!VALID_SID.test(id)) return;
       var s = H.progress.scholars[id], patch = { watched: clip(s.watched), deleted: clip(s.deleted) };
       var l = syncLast(s.last, limit);
       if (l) patch.last = l;
+      if (s.bySeries) patch.bySeries = s.bySeries;
       out.scholars[id] = patch;
     });
     var g = syncLast(H.progress.lastGlobal, limit);
@@ -462,10 +495,16 @@
     return new Promise(function (resolve, reject) {
       function viaFetch() {
         if (typeof fetch !== 'function') { reject(new Error('no transport')); return; }
-        fetch(url, { cache: 'no-cache' }).then(function (r) {
+        var controller = typeof AbortController === 'function' ? new AbortController() : null;
+        var timeout = setTimeout(function () {
+          if (controller) controller.abort();
+          reject(new Error('timeout'));
+        }, 15000);
+        fetch(url, { cache: 'no-cache', signal: controller ? controller.signal : undefined }).then(function (r) {
           if (!r.ok) throw new Error('HTTP ' + r.status);
           return r.text();
-        }).then(resolve, reject);
+        }).then(function (txt) { clearTimeout(timeout); resolve(txt); },
+          function (err) { clearTimeout(timeout); reject(err); });
       }
       if (typeof XMLHttpRequest !== 'function' || /^https?:\/\//i.test(url)) { viaFetch(); return; }
       try {
@@ -689,12 +728,23 @@
     });
     return changed;
   }
+  function isOfflineOrWallpaper() {
+    var ds = document.documentElement && document.documentElement.dataset;
+    return !!(ds && (ds.mode === 'wallpaper' || ds.offline === '1')) ||
+      !!(document.body && document.body.classList.contains('mode-wallpaper'));
+  }
+  function isExtensionOrNewTab() {
+    var proto = (typeof location !== 'undefined' && location.protocol) || '';
+    var ds = document.documentElement && document.documentElement.dataset;
+    return proto === 'chrome-extension:' || proto === 'moz-extension:' || !!(ds && ds.mode === 'newtab');
+  }
   /**
    * Quiet weekly-refresh pickup: away from GitHub Pages itself (desktop app, extension, APK, LG TV), fetch the
    * published index at most every 6 hours; a changed sha256 is stored in IndexedDB so the next open of that scholar
    * pulls the newest episodes. Always silent when offline or on any failure.
    */
   function freshnessCheck() {
+    if (isOfflineOrWallpaper()) return;
     if (!H.remoteBase || typeof fetch !== 'function' || (H.index && H.index.synthetic)) return;
     if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
     if (String(location.hostname || '').toLowerCase() === 'islamicdevcoder.github.io') return;
@@ -730,7 +780,7 @@
     return st;
   }
   function parseCatalog(sid, txt) {
-    var raw = JSON.parse(txt);
+    var raw = typeof txt === 'string' ? JSON.parse(txt) : txt;
     var st = catState(sid);
     var lists = (raw.lists || []).map(function (l) {
       return { id: String(l.id), t: String(l.t || ''), c: String(l.c || ''), n: l.n, e: Array.isArray(l.e) ? l.e : [], kind: 'list' };
@@ -743,7 +793,8 @@
       byId[l.id] = l;
       l.f = fold(l.t);
       used[l.c] = (used[l.c] || 0) + 1;
-      l.e.forEach(function (ep) { uniq[ep.id] = 1; });
+      l.positions = Object.create(null);
+      l.e.forEach(function (ep, index) { uniq[ep.id] = 1; l.positions[ep.id] = index; });
     });
     // Category chips come strictly from THIS catalog: its own cats (in order) that have series, then any orphan ids.
     var cats = [], catMap = {};
@@ -788,11 +839,11 @@
     function next(i) {
       if (i >= srcs.length) return soft ? Promise.resolve(soft) : Promise.reject(new Error('unavailable'));
       return fetchText(srcs[i].url).then(function (txt) {
-        JSON.parse(txt); // must be valid JSON before it is trusted or cached
+        var parsed = JSON.parse(txt);
         return verify(txt, sc.sha256).then(function (res) {
-          if (res !== 'bad') return { text: txt, verified: res === 'ok' };
+          if (res !== 'bad') return { text: txt, parsed: parsed, verified: res === 'ok' };
           // A packaged file with a stale index hash is still the app's own content; remote content must match.
-          if (srcs[i].local && !soft) soft = { text: txt, verified: false };
+          if (srcs[i].local && !soft) soft = { text: txt, parsed: parsed, verified: false };
           return next(i + 1);
         });
       }).catch(function () { return next(i + 1); });
@@ -814,7 +865,7 @@
       if (fresh) { parseCatalog(sid, cached.text); st.offline = true; return st; }
       return fetchCatalogNetwork(sc).then(function (res) {
         if (!res.verified && valid) { parseCatalog(sid, cached.text); st.offline = true; return st; }
-        parseCatalog(sid, res.text);
+        parseCatalog(sid, res.parsed);
         if (res.text.length < 6 * 1024 * 1024) {
           idbSet(key, { text: res.text, sha: res.verified ? sc.sha256 : '', verified: res.verified, at: now() }).then(function (ok) {
             if (ok) { st.offline = true; if (H.view !== 'hub' && H.sid === sid) refreshHero(); }
@@ -893,9 +944,28 @@
     s._f = fold(bits.join(' '));
     return s._f;
   }
+  function scholarCounts(s) {
+    var hasIndexLists = !!(s && s.counts && s.counts.lists);
+    var hasIndexEps = !!(s && s.counts && s.counts.episodes);
+    if (hasIndexLists && hasIndexEps) {
+      return { lists: s.counts.lists, episodes: s.counts.episodes };
+    }
+    var st = s && s.id ? H.cat[s.id] : null;
+    if (st && st.data) {
+      return {
+        lists: hasIndexLists ? s.counts.lists : st.lists.length,
+        episodes: hasIndexEps ? s.counts.episodes : (st.total || 0)
+      };
+    }
+    return {
+      lists: hasIndexLists ? s.counts.lists : 0,
+      episodes: hasIndexEps ? s.counts.episodes : 0
+    };
+  }
   function scSummary(s) {
-    if (!s.counts.lists && !s.counts.episodes) return '';
-    return T('sl.summary', { s: N(s.counts.lists), v: N(s.counts.episodes) }, '{s} سلسلة · {v} درس');
+    var c = scholarCounts(s);
+    if (!c.lists && !c.episodes) return '';
+    return T('sl.summary', { s: N(c.lists), v: N(c.episodes) }, '{s} سلسلة · {v} درس');
   }
   /** Category label: the catalog's own words when they are in the UI language, else the app's translation. */
   function catLabel(sid, cid) {
@@ -979,6 +1049,7 @@
     return 'https://i.ytimg.com/vi/' + id + '/mqdefault.jpg';
   }
   function epIndex(l, id) {
+    if (l.positions) return l.positions[id] == null ? -1 : l.positions[id];
     for (var i = 0; i < l.e.length; i++) if (l.e[i].id === id) return i;
     return -1;
   }
@@ -989,6 +1060,12 @@
       if (!isWatched(sid, ep.id) && ep.id !== afterId) return ep;
     }
     return null;
+  }
+  function getNextEpisode(sid, listId) {
+    var list = catState(sid).byId[listId];
+    if (!list) return null;
+    var last = ((H.progress.scholars[sid] || {}).bySeries || {})[listId];
+    return nextEpisode(sid, list, last && last.vid) || nextEpisode(sid, list, '');
   }
   function findList(sid, listId, vid) {
     var st = catState(sid);
@@ -1016,10 +1093,10 @@
         var src = img.getAttribute('src') || '';
         var m = src.match(/\/api\/youtube\/thumb\/([A-Za-z0-9_-]+)/);
         if (m) { img.src = 'https://i.ytimg.com/vi/' + m[1] + '/hqdefault.jpg'; return; }
-        var fb = img.getAttribute('data-fb');
-        if (fb && src !== fb) { img.removeAttribute('data-fb'); img.classList.add('is-fb'); img.src = fb; return; }
         var p = img.parentNode;
         if (p && p.classList && p.classList.contains('sl-medal')) { p.classList.remove('has-img', 'is-photo', 'is-emblem'); p.removeChild(img); return; }
+        var fb = img.getAttribute('data-fb') || (!img.classList.contains('is-fb') ? FALLBACK_ART : '');
+        if (fb && src !== fb) { img.removeAttribute('data-fb'); img.classList.add('is-fb'); img.src = fb; return; }
         img.style.visibility = 'hidden';
       });
     });
@@ -1093,6 +1170,7 @@
     var sub = applySub();
     if (sub === 'youtube') return false;
     ensureView();
+    if (isExtensionOrNewTab() && !isOfflineOrWallpaper() && H.index) freshnessCheck();
     return true;
   }
 
@@ -1105,7 +1183,12 @@
         r.innerHTML = '<div class="sl-scroll" data-scroll><p class="hlib-empty sl-loading">' + esc(T('sl.loading', null, 'جارٍ تحميل المكتبات…')) + '</p></div>';
         invalidate();
       }
-      loadIndex().then(function () { H.rendered = false; ensureView(); afterAsyncRender(); });
+      loadIndex().then(function () {
+        H.rendered = false;
+        ensureView();
+        afterAsyncRender();
+        if (isExtensionOrNewTab() && !isOfflineOrWallpaper() && activeHere()) freshnessCheck();
+      });
       return;
     }
     var vis = visibleScholars();
@@ -1141,25 +1224,28 @@
     var items = [];
     visibleScholars().forEach(function (s) {
       var p = H.progress.scholars[s.id];
-      if (p && p.last && p.last.vid) items.push({ s: s, last: p.last });
+      if (p && p.bySeries) Object.keys(p.bySeries).forEach(function (id) {
+        items.push({ s: s, last: p.bySeries[id] });
+      });
+      else if (p && p.last && p.last.vid) items.push({ s: s, last: p.last });
     });
     items.sort(function (a, b) { return (b.last.at || 0) - (a.last.at || 0); });
-    return items.slice(0, RAIL_MAX);
+    return items;
   }
   function railHtml() {
     var items = railItems();
     if (!items.length) return '';
-    var cards = items.map(function (it) {
+    var cards = items.slice(0, limits.rail).map(function (it) {
       var l = it.last, s = it.s;
       var sub = scName(s) + (l.listTitle ? ' · ' + l.listTitle : '');
-      return btn('sl-rail-card', 'slResume', s.id, 'rail:' + s.id,
-        '<span class="sl-rail-cover"><img alt="" decoding="async" width="240" height="135" src="' + esc(thumb(l.vid)) + '">' +
+      return btn('sl-rail-card', 'slResume', s.id + '|' + l.listId, 'rail:' + s.id + ':' + l.listId,
+        '<span class="sl-rail-cover"><img alt="" decoding="async" width="240" height="135" src="' + esc(thumb(l.vid)) + '" data-fb="' + FALLBACK_ART + '">' +
           '<span class="sl-rail-play">' + icon('play') + '</span></span>' +
         '<span class="sl-rail-text"><b><bdi>' + esc(l.t || scName(s)) + '</bdi></b><small><bdi>' + esc(sub) + '</bdi></small></span>',
         accentStyle(s));
     }).join('');
     return '<section class="sl-rail" aria-label="' + esc(T('sl.continue', null, 'متابعة المشاهدة')) + '">' +
-      '<h3 class="sl-sec">' + esc(T('sl.continue', null, 'متابعة المشاهدة')) + '</h3><div class="sl-rail-row">' + cards + '</div></section>';
+      '<h3 class="sl-sec">' + esc(T('sl.continue', null, 'متابعة المشاهدة')) + '</h3><div class="sl-rail-row">' + cards + moreButton('rail', items.length) + '</div></section>';
   }
   function hubToolsHtml() {
     var seen = langsInUse(), lf = langFilter();
@@ -1173,7 +1259,7 @@
         }).join('') + '</div>';
     }
     return '<div class="sl-tools">' +
-      '<label class="hlib-search sl-search" data-focusable data-zone="slib" data-action="slFocusInput" data-hk="hubsearch">' + icon('scroll') +
+      '<label class="hlib-search sl-search" data-focusable data-zone="slib" data-action="slFocusInput" data-hk="hubsearch">' + icon('search') +
         '<input id="sl-q" type="search" autocomplete="off" spellcheck="false" enterkeyhint="search" dir="auto" value="' + esc(H.hubQuery) + '"' +
         ' placeholder="' + esc(T('sl.searchPh', null, 'ابحث عن شيخ أو سلسلة أو درس…')) + '" aria-label="' + esc(T('sl.searchPh', null, 'ابحث عن شيخ أو سلسلة أو درس…')) + '"></label>' +
       pills +
@@ -1184,6 +1270,7 @@
     var pinned = isPinned(s.id);
     var summary = scSummary(s);
     var spec = pick(s.specialty) || pick(s.title);
+    var honor = scHonor(s);
     var chips = topicChips(s, 3);
     return btn('sl-card' + (pinned ? ' is-pinned' : '') + (s.radio ? ' has-live' : ''), 'slOpen', s.id, 'sc:' + s.id,
       ambHtml(s) +
@@ -1191,7 +1278,8 @@
       liveBadge(s) +
       medalHtml(s) +
       '<span class="sl-card-body"><b class="sl-card-name"><bdi>' + esc(scBareName(s)) + '</bdi></b>' +
-        (spec || scHonor(s) ? '<small class="sl-card-spec"><bdi>' + esc([scHonor(s), spec].filter(Boolean).join(' · ')) + '</bdi></small>' : '') +
+        (honor ? '<span class="sl-card-honor"><bdi>' + esc(honor) + '</bdi></span>' : '') +
+        (spec ? '<small class="sl-card-spec"><bdi>' + esc(spec) + '</bdi></small>' : '') +
         (chips ? '<span class="sl-topics">' + chips + '</span>' : '') +
         '<span class="sl-card-meta"><span class="sl-lbadge">' + esc(langLabel(s.lang)) + '</span>' +
           (summary ? '<span class="sl-card-sum">' + esc(summary) + '</span>' : '') +
@@ -1271,50 +1359,67 @@
     invalidate();
     if (keep && keep.indexOf('rail:') === 0) restoreFocus(keep);
   }
-  function renderResults() {
-    var box = document.getElementById('sl-results');
-    if (!box) return;
-    if (!H.hubTokens.length) { box.innerHTML = gridHtml(); invalidate(); return; }
-    var tokens = H.hubTokens, vis = orderedScholars(visibleScholars());
+  function rankedMatches(tokens) {
+    var vis = visibleScholars(), query = tokens.join(' ');
+    function rank(title) {
+      if (title === query) return 0;
+      if (title.indexOf(query) === 0) return 1;
+      return title.indexOf(query) > 0 ? 2 : 3;
+    }
+    function byRank(a, b) { return a.rank - b.rank || a.index - b.index; }
     var hitsS = vis.filter(function (s) { return matches(scSearchText(s), tokens); });
     var series = [], eps = [], unloaded = 0;
     vis.forEach(function (s) {
       var st = catState(s.id);
       if (!st.data) { unloaded++; return; }
       st.lists.forEach(function (l) {
-        if (series.length < SEARCH_SERIES_MAX && matches(l.f, tokens)) series.push({ s: s, l: l });
-        if (eps.length >= SEARCH_EPS_MAX) return;
-        for (var i = 0; i < l.e.length && eps.length < SEARCH_EPS_MAX; i++) {
-          if (matches(epFold(l.e[i]), tokens)) eps.push({ s: s, l: l, ep: l.e[i], idx: i });
+        if (matches(l.f, tokens)) series.push({ s: s, l: l, rank: rank(l.f), index: series.length });
+        for (var i = 0; i < l.e.length; i++) {
+          var title = epFold(l.e[i]);
+          if (matches(title, tokens)) eps.push({ s: s, l: l, ep: l.e[i], idx: i, rank: rank(title), index: eps.length });
         }
       });
     });
+    return { scholars: hitsS, series: series.sort(byRank), episodes: eps.sort(byRank), unloaded: unloaded };
+  }
+  function searchAllCatalogs(query) {
+    var tokens = tokensOf(query);
+    return loadIndex().then(function () {
+      return Promise.all(visibleScholars().map(function (s) { return ensureCatalog(s.id).catch(function () {}); }));
+    }).then(function () { return rankedMatches(tokens); });
+  }
+  function renderResults() {
+    var box = document.getElementById('sl-results');
+    if (!box) return;
+    if (!H.hubTokens.length) { box.innerHTML = gridHtml(); invalidate(); return; }
+    var result = rankedMatches(H.hubTokens), hitsS = result.scholars, series = result.series,
+      eps = result.episodes, unloaded = result.unloaded;
     var html = '';
     if (hitsS.length) html += '<h3 class="sl-sec">' + esc(T('sl.secScholars', null, 'المشايخ')) + '</h3><div class="sl-grid is-many">' + hitsS.map(scholarCard).join('') + '</div>';
     if (series.length) {
-      html += '<h3 class="sl-sec">' + esc(T('sl.secSeries', null, 'السلاسل')) + '</h3><div class="sl-rows">' + series.map(function (x) {
+      html += '<h3 class="sl-sec">' + esc(T('sl.secSeries', null, 'السلاسل')) + '</h3><div class="sl-rows">' + series.slice(0, limits.series).map(function (x) {
         var first = x.l.e[0] ? x.l.e[0].id : x.l.id;
         return btn('sl-row', 'slOpenSeries', x.s.id + '|' + x.l.id, 'ser:' + x.s.id + ':' + x.l.id,
-          '<span class="sl-row-cover"><img alt="" decoding="async" width="160" height="90" src="' + esc(thumb(first)) + '"></span>' +
+          '<span class="sl-row-cover"><img alt="" decoding="async" width="160" height="90" src="' + esc(thumb(first)) + '" data-fb="' + FALLBACK_ART + '"></span>' +
           '<span class="sl-row-text"><b><bdi>' + esc(x.l.t) + '</bdi></b><small><bdi>' + esc(scName(x.s)) + '</bdi> · ' +
           esc(x.l.kind === 'video' ? T('heweny.single', null, 'درس مفرد') : T('heweny.episodes', { n: N(x.l.e.length) }, '{n} حلقة')) + '</small></span>',
           accentStyle(x.s));
-      }).join('') + '</div>';
+      }).join('') + moreButton('series', series.length) + '</div>';
     }
     if (eps.length) {
-      html += '<h3 class="sl-sec">' + esc(T('sl.secLessons', null, 'الدروس')) + '</h3><div class="sl-rows">' + eps.map(function (x) {
+      html += '<h3 class="sl-sec">' + esc(T('sl.secLessons', null, 'الدروس')) + '</h3><div class="sl-rows">' + eps.slice(0, limits.lessons).map(function (x) {
         var w = isWatched(x.s.id, x.ep.id);
         return btn('sl-row' + (w ? ' is-watched' : ''), 'slPlay', x.ep.id, 'ep:' + x.s.id + ':' + x.ep.id,
-          '<span class="sl-row-cover"><img alt="" decoding="async" width="160" height="90" src="' + esc(thumb(x.ep.id)) + '"><span class="sl-rail-play">' + icon('play') + '</span></span>' +
+          '<span class="sl-row-cover"><img alt="" decoding="async" width="160" height="90" src="' + esc(thumb(x.ep.id)) + '" data-fb="' + FALLBACK_ART + '"><span class="sl-rail-play">' + icon('play') + '</span></span>' +
           '<span class="sl-row-text"><b><bdi>' + esc(x.ep.t) + '</bdi></b><small><bdi>' + esc(scName(x.s)) + '</bdi> · <bdi>' + esc(x.l.t) + '</bdi>' +
           (w ? ' · ' + esc(T('heweny.watched', null, 'تمت المشاهدة')) : '') + '</small></span>',
           ' data-sid="' + esc(x.s.id) + '" data-list="' + esc(x.l.id) + '"' + accentStyle(x.s));
-      }).join('') + '</div>';
+      }).join('') + moreButton('lessons', eps.length) + '</div>';
     }
     if (unloaded) {
       html += '<p class="sl-searchall">' + (H.searchingAll
         ? '<span class="sl-muted">' + esc(T('sl.searching', null, 'جارٍ البحث…')) + '</span>'
-        : btn('hlib-act', 'slSearchAll', null, 'searchall', icon('scroll') + '<span>' + esc(T('sl.searchAll', null, 'البحث داخل كل المكتبات')) + '</span>')) + '</p>';
+        : btn('hlib-act', 'slSearchAll', null, 'searchall', icon('search') + '<span>' + esc(T('sl.searchAll', null, 'البحث داخل كل المكتبات')) + '</span>')) + '</p>';
     }
     if (!hitsS.length && !series.length && !eps.length && !unloaded) {
       html += '<p class="hlib-empty">' + esc(T('heweny.noResults', null, 'لا توجد نتائج مطابقة')) + ' ' +
@@ -1326,6 +1431,7 @@
   }
   var hubTimer = null;
   function setHubQuery(q) {
+    limits.series = limits.lessons = 20;
     H.hubQuery = q;
     H.hubTokens = tokensOf(q);
     renderResults();
@@ -1466,6 +1572,7 @@
     var r = root();
     if (!sc || !r) return;
     opts = opts || {};
+    if (H.sid !== sid) limits.grid = BATCH;
     if (H.sid !== sid) { H.catFilter = 'all'; H.status = 'all'; H.query = ''; H.tokens = []; H.qr = false; H.listId = ''; }
     H.sid = sid;
     var wantDetail = opts.listId || (H.view === 'detail' && H.listId && opts.keepFocus);
@@ -1531,25 +1638,28 @@
       : T('sl.notStarted', null, 'لم تبدأ بعد');
   }
   function libStats(sid) {
-    var st = catState(sid), sc = H.byId[sid] || { counts: {} };
+    var sc = H.byId[sid] || { id: sid, counts: {} };
+    var c = scholarCounts(sc);
     if (!watchedCount(sid)) return scSummary(sc);
-    return T('heweny.stats', { s: N(sc.counts.lists || st.lists.length), v: N(sc.counts.episodes || st.total || 0), w: N(watchedCount(sid)) }, '{s} سلسلة · {v} درس · شاهدت {w}');
+    return T('heweny.stats', { s: N(c.lists), v: N(c.episodes), w: N(watchedCount(sid)) }, '{s} سلسلة · {v} درس · شاهدت {w}');
   }
   function radioIsOn(sc) {
     var a = v54(), st = a ? a.audioState() : null, r = sc.radio;
-    return !!(r && st && st.active && st.mode === 'radio' && (st.radioId === r.id || st.id === r.id));
+    var id = r && (r.id || sc.id + '-radio');
+    return !!(r && st && st.active && st.mode === 'radio' && (st.radioId === id || st.id === id));
   }
   function heroHtml(sc) {
     var spec = pick(sc.specialty), ttl = pick(sc.title);
     var st = catState(sc.id);
     var chips = topicChips(sc, 4);
+    var cnt = scholarCounts(sc);
     var intro = '<div class="sl-intro"' + accentStyle(sc) + '>' + ambHtml(sc) + medalHtml(sc, 'is-hero') +
       '<span class="sl-intro-text"><b><bdi>' + esc(scBareName(sc)) + '</bdi></b>' +
         (spec || ttl || scHonor(sc) ? '<small><bdi>' + esc([scHonor(sc), spec || ttl].filter(Boolean).join(' · ')) + '</bdi></small>' : '') +
         (chips ? '<span class="sl-topics">' + chips + '</span>' : '') +
         '<span class="sl-intro-meta"><span class="sl-lbadge">' + esc(langLabel(sc.lang)) + '</span>' + liveBadge(sc) +
-          (sc.counts.lists ? '<span class="sl-statpill">' + esc(scSummary(sc)) + '</span>' : '') +
-          (st.offline ? '<span class="sl-offline" id="sl-offline">' + icon('check') + '<span>' + esc(T('sl.offline', null, 'متاحة دون اتصال')) + '</span></span>' : '') +
+          (cnt.lists ? '<span class="sl-statpill">' + esc(scSummary(sc)) + '</span>' : '') +
+          (st.offline ? '<span class="sl-offline" id="sl-offline">' + icon('check') + '<span>' + esc(T('sl.offlineCatalog', null, lang() === 'ar' ? 'الفهرس متاح دون اتصال · الفيديو يحتاج إلى الإنترنت' : 'Catalog available offline · Videos require internet')) + '</span></span>' : '') +
         '</span></span></div>';
     var side = '';
     if (sc.radio) {
@@ -1566,8 +1676,9 @@
         '<small>' + esc((sc.books.t && typeof sc.books.t === 'object') ? pick(sc.books.t)
           : (lang() === 'ar' && sc.books.t ? sc.books.t : T('sl.booksSub', null, 'فتح مكتبة كتب الشيخ'))) + '</small></span>');
       if (H.qr && window.QrSvg && typeof window.QrSvg.toSvg === 'function') {
-        side += '<div class="hlib-qr"><div class="hlib-qr-code">' + window.QrSvg.toSvg(sc.books.url) + '</div><p>' +
-          esc(T('heweny.booksScan', null, 'امسح الرمز بهاتفك لفتح مكتبة الكتب')) + '</p></div>';
+        var svg = window.QrSvg.toSvg(sc.books.url);
+        side += '<div class="hlib-qr">' + (svg ? '<div class="hlib-qr-code">' + svg + '</div><p>' +
+          esc(T('heweny.booksScan', null, 'امسح الرمز بهاتفك لفتح مكتبة الكتب')) : '<p>' + esc(sc.books.url)) + '</p></div>';
       }
     }
     return '<section class="sl-hero' + (side ? '' : ' is-solo') + '" id="sl-hero">' + intro + (side ? '<div class="sl-hero-side">' + side + '</div>' : '') + '</section>';
@@ -1586,9 +1697,9 @@
     var l = last ? findList(sid, last.listId, last.vid) : null;
     if (!last || !l) return '';
     var ep = l.e[epIndex(l, last.vid)] || { id: last.vid, t: last.t };
-    var st = seriesStats(sid, l), w = isWatched(sid, ep.id), nx = nextEpisode(sid, l, ep.id);
+    var st = seriesStats(sid, l), w = isWatched(sid, ep.id), nx = getNextEpisode(sid, l.id);
     return '<section class="hlib-resume">' +
-      '<span class="hlib-resume-cover"><img alt="" decoding="async" width="240" height="135" src="' + esc(thumb(ep.id)) + '"></span>' +
+      '<span class="hlib-resume-cover"><img alt="" decoding="async" width="240" height="135" src="' + esc(thumb(ep.id)) + '" data-fb="' + FALLBACK_ART + '"></span>' +
       '<div class="hlib-resume-text"><span class="hlib-kicker">' + esc(T('sl.continue', null, 'متابعة المشاهدة')) + '</span>' +
         '<b><bdi>' + esc(ep.t || last.t) + '</bdi></b>' +
         '<small><bdi>' + esc(l.t) + '</bdi> · ' + esc(watchLabel(st)) + '</small>' +
@@ -1617,7 +1728,7 @@
     return '<div class="hlib-tools">' +
       (chips ? '<div class="hlib-cats" id="sl-cats" role="group">' + chips + '</div>' : '') +
       '<div class="hlib-filterbar">' +
-        '<label class="hlib-search" data-focusable data-zone="slib" data-action="slFocusInput" data-hk="search">' + icon('scroll') +
+        '<label class="hlib-search" data-focusable data-zone="slib" data-action="slFocusInput" data-hk="search">' + icon('search') +
           '<input id="sl-lq" type="search" autocomplete="off" spellcheck="false" enterkeyhint="search" dir="auto" value="' + esc(H.query) + '"' +
           ' placeholder="' + esc(T('heweny.searchPh', null, 'ابحث في السلاسل والدروس…')) + '" aria-label="' + esc(T('heweny.searchPh', null, 'ابحث في السلاسل والدروس…')) + '"></label>' +
         '<div class="seg hlib-status" role="group">' + statusSeg() + '</div>' +
@@ -1637,7 +1748,6 @@
       else if (k === 38) target = $('.hlib-chip.is-on', root()) || label;
       focusEl(target);
     });
-    buildGrid(sc.id);
     applyFilters();
     bindImages(body);
     applySub();
@@ -1655,13 +1765,13 @@
         '<span class="hlib-card-meta"><span class="hlib-wof">' + esc(watchLabel(st)) + '</span>' +
         '<span class="hlib-match"></span></span>' + bar(pctOf(st)) + '</span>';
   }
-  function buildGrid(sid) {
+  function buildGrid(sid, filtered) {
     var grid = document.getElementById('sl-grid');
     if (!grid) return;
-    grid.innerHTML = catState(sid).lists.map(function (l) {
+    grid.innerHTML = filtered.slice(0, limits.grid).map(function (l) {
       var st = seriesStats(sid, l);
       return btn('hlib-card' + (st.total && st.watched === st.total ? ' is-done' : ''), 'slCard', l.id, 'card:' + l.id, cardInner(sid, l));
-    }).join('');
+    }).join('') + moreButton('grid', filtered.length);
     H.cards = {};
     $$('.hlib-card', grid).forEach(function (el) { H.cards[el.getAttribute('data-arg')] = el; });
   }
@@ -1677,22 +1787,28 @@
     el.classList.toggle('is-started', st.watched > 0);
   }
   function applyFilters() {
-    var sid = H.sid, shown = 0;
-    catState(sid).lists.forEach(function (l) {
-      var el = H.cards[l.id];
-      if (!el) return;
+    var sid = H.sid;
+    var filtered = catState(sid).lists.filter(function (l) {
       var ok = H.catFilter === 'all' || l.c === H.catFilter;
       var info = null;
       if (ok) {
         info = filterEpisodes(sid, l);
         ok = info.eps.length > 0 || (!H.tokens.length && H.status === 'all');
       }
-      el.hidden = !ok;
-      var m = el.querySelector('.hlib-match');
-      if (m) m.textContent = ok && H.tokens.length && !info.titleHit ? T('heweny.matches', { n: N(info.eps.length) }, '{n} حلقة تطابق البحث') : '';
-      updateCard(sid, l);
-      if (ok) shown++;
+      return ok;
     });
+    var shown = filtered.length;
+    buildGrid(sid, filtered);
+    filtered.slice(0, limits.grid).forEach(function (l) {
+      var el = H.cards[l.id];
+      if (!el) return;
+      var info = filterEpisodes(sid, l);
+      var m = el.querySelector('.hlib-match');
+      if (m) m.textContent = H.tokens.length && !info.titleHit ? T('heweny.matches', { n: N(info.eps.length) }, '{n} حلقة تطابق البحث') : '';
+      updateCard(sid, l);
+    });
+    var grid = document.getElementById('sl-grid');
+    if (grid) bindImages(grid);
     var c = document.getElementById('sl-count');
     if (c) {
       c.innerHTML = shown
@@ -1710,19 +1826,20 @@
     var sid = H.sid, st0 = catState(sid), l = st0.byId[listId];
     var body = document.getElementById('sl-lib-body');
     if (!l || !body) return;
+    if (H.listId !== listId || H.view !== 'detail') limits.detail = BATCH;
     H.view = 'detail';
     H.listId = listId;
     var st = seriesStats(sid, l), info = filterEpisodes(sid, l);
     var filtered = info.eps.length !== l.e.length;
-    var last = (H.progress.scholars[sid] || {}).last;
+    var last = ((H.progress.scholars[sid] || {}).bySeries || {})[listId];
     var allDone = st.total > 0 && st.watched === st.total;
     setTop(l.t, scName(H.byId[sid]) + ' · ' + catLabel(sid, l.c) + ' · ' + T('heweny.episodes', { n: N(l.e.length) }, '{n} حلقة'));
-    var rows = info.eps.map(function (ep) {
+    var rows = info.eps.slice(0, limits.detail).map(function (ep) {
       var w = isWatched(sid, ep.id), idx = epIndex(l, ep.id) + 1, isLast = !!(last && last.vid === ep.id);
       var th = thumb(ep.id);
       return '<li class="hlib-ep' + (w ? ' is-watched' : '') + (isLast ? ' is-last' : '') + '" data-vid="' + esc(ep.id) + '">' +
         '<button type="button" class="hlib-ep-thumb" data-action="slPlay" data-arg="' + esc(ep.id) + '" data-sid="' + esc(sid) + '" data-list="' + esc(l.id) + '" tabindex="-1" aria-label="' + esc(ep.t) + '">' +
-          '<img src="' + esc(th) + '" alt="" loading="lazy" decoding="async" width="160" height="90">' +
+          '<img src="' + esc(th) + '" data-fb="' + FALLBACK_ART + '" alt="" loading="lazy" decoding="async" width="160" height="90">' +
           '<span class="hlib-ep-no-badge">' + esc(N(idx)) + '</span>' +
           '<span class="hlib-ep-tplay" aria-hidden="true">' + icon('play') + '</span>' +
         '</button>' +
@@ -1749,7 +1866,7 @@
         (filtered ? '<span class="hlib-showing">' + esc(T('heweny.showing', { x: N(info.eps.length), y: N(l.e.length) }, 'عرض {x} من {y}')) + '</span>' +
           btn('hlib-link', 'slClear', null, 'clear', esc(T('heweny.clearFilters', null, 'مسح التصفية'))) : '') +
       '</div>' +
-      (rows ? '<ol class="hlib-eps">' + rows + '</ol>' : '<p class="hlib-empty">' + esc(T('heweny.noResults', null, 'لا توجد نتائج مطابقة')) + '</p>');
+      (rows ? '<ol class="hlib-eps">' + rows + '</ol>' + moreButton('detail', info.eps.length) : '<p class="hlib-empty">' + esc(T('heweny.noResults', null, 'لا توجد نتائج مطابقة')) + '</p>');
     var sc = document.getElementById('sl-lib-scroll');
     if (sc && !focusKey) sc.scrollTop = 0;
     bindImages(body);
@@ -1819,25 +1936,34 @@
   function recordLast(sid, vid, listId) {
     var l = findList(sid, listId, vid);
     var ep = l ? l.e[epIndex(l, vid)] : null;
-    var prev = (H.progress.scholars[sid] || {}).last;
+    var history = H.progress.scholars[sid] || {};
+    var prev = (history.bySeries || {})[listId] || history.last;
     var entry = {
       scholarId: sid, listId: l ? l.id : (listId || (prev && prev.vid === vid ? prev.listId : '')), vid: vid,
       t: ep ? String(ep.t || '') : (prev && prev.vid === vid ? prev.t : ''),
       listTitle: l ? l.t : (prev && prev.vid === vid ? prev.listTitle : ''),
-      idx: l ? epIndex(l, vid) : -1, at: now()
+      idx: l ? epIndex(l, vid) : -1, at: Math.max(now(), ((H.progress.lastGlobal || {}).at || 0) + 1)
     };
+    entry.updatedAt = entry.at;
+    addSeries(ps(sid), entry);
     ps(sid).last = entry;
     H.progress.lastGlobal = entry;
     saveProgress();
   }
   function play(sid, vid, listId) {
     if (!H.byId[sid] || !VALID_VID.test(vid || '')) return;
-    recordLast(sid, vid, listId);
     var a = v54();
-    if (a) a.openVideo(vid);
+    if (!a || typeof a.openVideo !== 'function') return;
+    Promise.resolve(a.openVideo(vid)).then(function (result) {
+      if (result === true || (result && result.ok === true)) confirmEpisodeStarted(sid, listId, vid);
+    }).catch(function () {});
+  }
+  function confirmEpisodeStarted(sid, listId, vid) {
+    if (!VALID_SID.test(sid) || !VALID_VID.test(vid || '') || !/^[\w-]{1,128}$/.test(listId || '')) return false;
+    recordLast(sid, vid, String(listId));
     setTimeout(function () {
       if (!activeHere()) return;
-      if (H.view === 'detail' && H.sid === sid) {
+      if (H.view === 'detail' && H.sid === sid && H.listId === listId) {
         $$('.hlib-ep', root()).forEach(function (row) {
           var isLast = row.getAttribute('data-vid') === vid;
           if (row.classList.contains('is-last') === isLast) return;
@@ -1848,9 +1974,11 @@
         });
       } else refreshAll();
     }, 60);
+    return true;
   }
-  function resume(sid) {
-    var last = (H.progress.scholars[sid] || {}).last;
+  function resume(sid, listId) {
+    var p = H.progress.scholars[sid] || {};
+    var last = listId ? (p.bySeries || {})[listId] : p.last;
     if (last) play(sid, last.vid, last.listId);
   }
   function toggle(sid, vid) {
@@ -1864,6 +1992,17 @@
     } else if (!on) toast(T('heweny.tstUnmarked', null, 'أُلغي التحديد'));
     refreshAll();
   }
+  function getRadioStations() {
+    return visibleScholars().filter(function (sc) { return !!sc.radio; }).map(function (sc) {
+      var r = sc.radio;
+      var name = pick(r.name) || (lang() === 'ar' ? r.ar : (r.en || r.ar)) || scName(sc);
+      var urls = [r.url].concat(Array.isArray(r.urls) ? r.urls : []).filter(function (u, i, arr) {
+        return u && arr.indexOf(u) === i;
+      });
+      return { id: r.id || (sc.id + '-radio'), name: name, subtitle: T('sl.radio', null, 'البث المباشر'),
+        url: r.url, urls: urls, originRoom: 'scholars' };
+    });
+  }
   function playRadio(sc) {
     var a = v54(), r = sc && sc.radio;
     if (!a || !r) return;
@@ -1872,9 +2011,9 @@
       setTimeout(function () { if (activeHere() && H.view === 'grid' && H.sid === sc.id) refreshHero(); }, 120);
       return;
     }
-    var nm = pick(r.name) || (lang() === 'ar' ? r.ar : (r.en || r.ar)) || scName(sc);
-    var urls = [r.url].concat(Array.isArray(r.urls) ? r.urls : []).filter(function (u, i, arr) { return u && arr.indexOf(u) === i; });
-    a.playRadio({ id: r.id || (sc.id + '-radio'), name: nm, subtitle: T('sl.radio', null, 'البث المباشر'), url: r.url, urls: urls });
+    var queue = getRadioStations();
+    var station = queue.find(function (item) { return item.id === (r.id || sc.id + '-radio'); });
+    if (station) a.playRadio(station, { originRoom: 'scholars', queue: queue });
     setTimeout(function () { if (activeHere() && H.view === 'grid' && H.sid === sc.id) refreshHero(); }, 350);
   }
   window.addEventListener('itv:audio-state', function () {
@@ -1902,6 +2041,19 @@
       },
       slHubClear: function () { setHubQuery(''); renderHub('hubsearch'); },
       slSearchAll: function () { searchAll(); },
+      slMore: function (group) {
+        if (!Object.prototype.hasOwnProperty.call(limits, group)) return;
+        var first = limits[group];
+        limits[group] += BATCH;
+        if (group === 'grid') applyFilters();
+        else if (group === 'detail') renderDetail(H.listId, 'more:detail');
+        else if (group === 'rail') renderHub('more:rail');
+        else renderResults();
+        var selector = { grid: '.hlib-card', detail: '.hlib-ep-play', rail: '.sl-rail-card',
+          series: '#sl-results [data-action="slOpenSeries"]', lessons: '#sl-results [data-action="slPlay"]' }[group];
+        var added = $$(selector, root())[first];
+        if (added) focusEl(added);
+      },
       slOpenSeries: function (arg) {
         var parts = String(arg || '').split('|');
         if (H.byId[parts[0]]) { H.direct = visibleScholars().length === 1; openScholar(parts[0], { listId: parts[1] }); }
@@ -1912,7 +2064,7 @@
         H.direct = visibleScholars().length === 1;
         openScholar(p[0], { listId: p[1] || '', vid: VALID_VID.test(p[2] || '') ? p[2] : '' });
       },
-      slResume: function (sid) { resume(sid || H.sid); },
+      slResume: function (arg) { var parts = String(arg || H.sid).split('|'); resume(parts[0], parts[1]); },
       slPlay: function (vid, el) {
         var sid = (el && el.getAttribute('data-sid')) || H.sid;
         play(sid, vid, (el && el.getAttribute('data-list')) || (H.view === 'detail' ? H.listId : ''));
@@ -1923,7 +2075,19 @@
         var sc = H.byId[sid || H.sid], url = sc && sc.books && sc.books.url;
         if (!url || !/^https?:\/\//i.test(url)) return;
         if (isTv()) { H.qr = !H.qr; refreshHero(); return; }
-        try { window.open(url, '_blank', 'noopener'); } catch (_) {}
+        var doOpen = function () {
+          if (window.TvBridge && typeof window.TvBridge.openExternalUrl === 'function') {
+            window.TvBridge.openExternalUrl(url);
+            return;
+          }
+          try { window.open(url, '_blank', 'noopener'); } catch (_) {}
+        };
+        var a = v54();
+        if (a && typeof a.guardSafeMode === 'function') {
+          a.guardSafeMode(doOpen, T('sl.books', null, 'الكتب والمؤلفات'));
+        } else {
+          doOpen();
+        }
       },
       slCat: function (c) {
         H.catFilter = c || 'all';
@@ -1943,14 +2107,12 @@
       },
       slCard: function (id) { if (catState(H.sid).byId[id]) renderDetail(id); },
       slNext: function (listId) {
-        var sid = H.sid, l = catState(sid).byId[listId], last = (H.progress.scholars[sid] || {}).last;
-        if (!l) return;
-        var ep = nextEpisode(sid, l, last && last.listId === l.id ? last.vid : '') || nextEpisode(sid, l, '');
+        var sid = H.sid, l = catState(sid).byId[listId], ep = getNextEpisode(sid, listId);
         if (ep) play(sid, ep.id, l.id);
       },
       slMarkNext: function (listId) {
         var sid = H.sid, l = catState(sid).byId[listId];
-        var ep = l ? nextEpisode(sid, l, '') : null;
+        var ep = getNextEpisode(sid, listId);
         if (!ep) return;
         setWatched(sid, ep.id, true);
         saveProgress();
@@ -2056,11 +2218,16 @@
     if (typeof MutationObserver === 'function') {
       new MutationObserver(onLangChange).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
     }
+    if (window.TvBridge && typeof window.TvBridge.onNativeAudioEvent === 'function') {
+      window.TvBridge.onNativeAudioEvent(function (ev) {
+        if (ev && ev.type === 'scholars-progress') pull();
+      });
+    }
     // Warm the index while the app is idle so the room opens instantly.
     var warm = function () {
       loadIndex().then(function () {
         if (activeHereOrIdle() && effectiveSub() === 'libraries') { H.rendered = false; ensureView(); afterAsyncRender(); }
-        setTimeout(freshnessCheck, 5000);
+        if (!isOfflineOrWallpaper() && !isExtensionOrNewTab()) setTimeout(freshnessCheck, 5000);
       });
     };
     if (typeof requestIdleCallback === 'function') requestIdleCallback(warm, { timeout: 2500 });
@@ -2110,6 +2277,15 @@
       else return true;
       prefsChanged('', true);
       return true;
+    },
+    getRadioStations: getRadioStations,
+    normalizeSearch: fold, searchAll: searchAllCatalogs, confirmEpisodeStarted: confirmEpisodeStarted,
+    getNextEpisode: getNextEpisode,
+    exportProgress: function () { return JSON.parse(JSON.stringify(H.progress)); },
+    mergeProgress: function (remote) {
+      var result = mergeRemote(remote);
+      if (result.changed) { saveProgress(false); if (activeHere()) refreshAll(); }
+      return result;
     },
     progress: function () { return JSON.parse(JSON.stringify(H.progress)); },
     prefs: function () { return JSON.parse(JSON.stringify(H.prefs)); },

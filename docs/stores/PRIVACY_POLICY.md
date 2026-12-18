@@ -13,7 +13,8 @@ The browser extensions declare `"permissions": []` and no host permissions. They
 ## When a network connection is used
 
 - Opening the Mushaf, translation or commentary can request public Quran pages, verse references and nearby pages directly from Hefz Moyaser or Quran.com. Playing audio, enabling an online prayer call or opening streams can contact the chosen provider. A provider can see which resource was requested.
-- Weather is off by default in the New Tab extensions. It requires opt-in there. In other editions, weather can refresh automatically at startup, on city changes and periodically. A weather request sends the default or selected city's coordinates, including custom coordinates if set, to [Open-Meteo](https://open-meteo.com/en/terms). Prayer calculation works without weather.
+- Opening the Scholars room can check `islamicdevcoder.github.io` on demand for updated scholar playlist catalogs and optional non-bundled scholar libraries. No scholar catalog request is sent at startup or on New Tab open; core bundled scholar data stays available offline, and the Live Wallpaper package makes no outbound requests.
+- Weather is off by default in the New Tab extensions and requires an explicit opt-in toggle there. In other editions, weather can refresh automatically when enabled (at startup, on city changes and periodically). A weather request sends the default or selected city's coordinates, including custom coordinates if set, to [Open-Meteo](https://open-meteo.com/en/terms). Prayer calculation works without weather.
 - Opening external content can contact video, radio or other sites. Browser searches remain in your browser's address bar.
 - Software stores, the PWA host and supported builds may check for updates automatically. Release checks can request public version information from GitHub. Downloads contact the relevant store, release host or paired TV.
 

@@ -53,6 +53,7 @@
       playing: '{title} · تلاوة محلية',
       noFolder: 'هذا المتصفح لا يدعم اختيار مجلد · اختر الملفات مباشرة',
       usbNone: 'لم تُعثر على تلاوات في ذاكرة USB',
+      usbError: 'تعذّر الاتصال بخدمة USB. أعد المحاولة.',
       customTag: 'ملف',
       rescan: 'إعادة فحص USB',
       scanning: 'جارٍ البحث عن ذاكرة USB…'
@@ -79,6 +80,7 @@
       playing: '{title} · local recitation',
       noFolder: 'This browser cannot pick a folder · choose the files instead',
       usbNone: 'No recitations found on the USB stick',
+      usbError: 'USB scan unavailable. Check the connection and try again.',
       customTag: 'File',
       rescan: 'Rescan USB',
       scanning: 'Looking for a USB stick…'
@@ -158,12 +160,13 @@
   }
 
   /**
-   * The surah a file name stands for (1…114), or 0 for a custom track. The first number in the name decides
-   * when it has 1–3 digits ("001", "1", "018-Kahf", "Husary_018"); a longer first number ("2024_note_5") or a
-   * Juz / Hizb / page hint never maps. Without a number, an Arabic or common Latin surah name maps.
+    * Ignore dates and audio metadata before matching a number or Arabic/Latin name.
    */
   function surahFromName(fileName) {
     var base = String(fileName || '').replace(/^.*[\\/]/, '').replace(/\.[a-z0-9]{1,5}$/i, '');
+    base = base.replace(/[٠-٩۰-۹]/g, function (digit) { return String(digit.charCodeAt(0) & 15); })
+      .replace(/(^|\D)\d{2,4}\s*k(?:b(?:it)?(?:\/?s|ps)?)?(?![a-z])/gi, '$1 ')
+      .replace(/(^|\D)(?:1[34]\d{2}|19\d{2}|20\d{2})(?!\d)/g, '$1 ');
     if (!base) return 0;
     if (NON_SURAH_HINT.test(base)) return 0;
     var m = base.match(/\d+/);
@@ -228,9 +231,7 @@
 
   function trackOf(key) {
     var k = String(key || '');
-    if (k.charAt(0) === 's') return LQ.surahs[parseInt(k.slice(1), 10)] || null;
-    if (k.charAt(0) === 'c') return LQ.custom[parseInt(k.slice(1), 10)] || null;
-    return null;
+    return LQ.byKey && LQ.byKey[k] || null;
   }
   function urlOf(tr) {
     if (!tr) return '';
@@ -251,6 +252,10 @@
   /** The AudioEngine provider for the loaded tracks (identity matters: getLocalProvider() === PROVIDER). */
   var PROVIDER = {
     id: 'local-quran',
+    describe: function (key) {
+      var tr = trackOf(key);
+      return tr && { key: tr.key, title: titleOf(tr), surahNum: tr.num, folder: tr.folder, identity: tr.identity };
+    },
     resolve: function (key) {
       var tr = trackOf(key);
       if (!tr) return null;
@@ -259,7 +264,7 @@
       return {
         url: url,
         title: titleOf(tr),
-        subtitle: LQ.source === 'usb' ? s('usbSub') : s('localSub'),
+        subtitle: tr.folder || (LQ.source === 'usb' ? s('usbSub') : s('localSub')),
         surahNum: tr.num || 0,
         // the companion's native player is MP3-only: M4A / OGG / WAV … (and every blob:) stay in the page's <audio>
         pageOnly: !tr.remote || !/\.mp3$/i.test(tr.name),
@@ -284,6 +289,13 @@
       try { URL.revokeObjectURL(LQ.urls[i]); } catch (_) {}
     }
     LQ.urls = [];
+    Object.keys(LQ.surahs).forEach(function (k) {
+      var tr = LQ.surahs[k];
+      if (tr && !tr.remote) tr.url = null;
+    });
+    for (var j = 0; j < LQ.custom.length; j++) {
+      if (LQ.custom[j] && !LQ.custom[j].remote) LQ.custom[j].url = null;
+    }
   }
   /** Stops our own playback first (a revoked URL mid-play would error), then frees every object URL. */
   function unload(silent) {
@@ -292,11 +304,31 @@
     }
     revokeAll();
     LQ.surahs = {};
+    LQ.byKey = Object.create(null);
+    LQ.classified = [];
     LQ.custom = [];
     LQ.order = [];
     LQ.source = '';
     render();
     if (!silent && API) API.toast(s('cleared'));
+  }
+
+  function addTrack(tr, path) {
+    var parts = String(path || '').split(/[\\/]/).filter(Boolean);
+    tr.folder = parts.slice(-2, -1)[0] || '';
+    // Avoid persisting raw file paths in listening history. This fingerprint only detects changed media.
+    var descriptor = [tr.remote ? 'usb' : 'files', tr.id || '', parts.join('/'), tr.file ? tr.file.size : '',
+      tr.file ? tr.file.lastModified : ''].join('|');
+    var fingerprint = 2166136261;
+    for (var i = 0; i < descriptor.length; i++) fingerprint = Math.imul(fingerprint ^ descriptor.charCodeAt(i), 16777619);
+    tr.identity = (fingerprint >>> 0).toString(36);
+    tr.key = tr.num ? 's' + tr.num : 'c' + LQ.custom.length;
+    if (tr.num) {
+      if (!LQ.surahs[tr.num]) LQ.surahs[tr.num] = tr;
+      else tr.key += '-' + LQ.classified.length;
+      LQ.classified.push(tr);
+    } else LQ.custom.push(tr);
+    LQ.byKey[tr.key] = tr;
   }
 
   /** Builds the library from File objects (folder or files picker). */
@@ -313,8 +345,7 @@
     });
     files.forEach(function (f) {
       var n = surahFromName(f.name);
-      if (n && !LQ.surahs[n]) LQ.surahs[n] = { key: 's' + n, num: n, name: f.name, file: f, url: '', remote: false };
-      else LQ.custom.push({ key: 'c' + LQ.custom.length, num: 0, name: f.name, file: f, url: '', remote: false });
+      addTrack({ num: n, name: f.name, file: f, url: '', remote: false }, f.webkitRelativePath || f.name);
     });
     LQ.source = 'files';
     rebuildOrder();
@@ -330,10 +361,8 @@
     }
     unload(true);
     list.forEach(function (it) {
-      var n = it.surah >= 1 && it.surah <= 114 ? (it.surah | 0) : surahFromName(it.name);
-      var tr = { num: 0, name: it.name, file: null, url: it.url, remote: true, id: String(it.id || '') };
-      if (n && !LQ.surahs[n]) { tr.num = n; tr.key = 's' + n; LQ.surahs[n] = tr; }
-      else { tr.key = 'c' + LQ.custom.length; LQ.custom.push(tr); }
+      var n = surahFromName(it.name);
+      addTrack({ num: n, name: it.name, url: it.url, remote: true, id: String(it.id || '') }, it.path || it.name);
     });
     LQ.source = 'usb';
     rebuildOrder();
@@ -342,8 +371,9 @@
   }
 
   function rebuildOrder() {
-    var keys = [];
-    for (var n = 1; n <= 114; n++) if (LQ.surahs[n]) keys.push('s' + n);
+    var keys = LQ.classified.sort(function (a, b) {
+      return a.folder.localeCompare(b.folder) || a.num - b.num;
+    }).map(function (tr) { return tr.key; });
     for (var i = 0; i < LQ.custom.length; i++) keys.push('c' + i);
     LQ.order = keys;
   }
@@ -403,9 +433,10 @@
           // only the companion's own origin or relative paths: never an arbitrary remote URL
           if (/^https?:\/\//i.test(u)) { if (u.indexOf(base + '/') !== 0) return; }
           else u = base + (u.charAt(0) === '/' ? '' : '/') + u;
-          out.push({ id: id, name: name, url: u, surah: Number(it.surah) || 0 });
+          var path = it.relativePath || it.path || ((it.folder || it.reciter || '') + '/' + (it.name || it.file || name));
+          out.push({ id: id, name: name, url: u, path: path });
         });
-        return out.length ? out : null;
+        return out;
       })
       .catch(function () { return null; })
       .then(function (res) { if (timer) clearTimeout(timer); return res; });
@@ -419,20 +450,26 @@
     LQ.probing = true;
     LQ.lastProbeAt = Date.now();
     if (manual && API) API.toast(s('scanning'), 2000);
-    probeUsb().then(function (list) {
+    return probeUsb().then(function (list) {
       LQ.probing = false;
       LQ.usbProbed = true;
-      LQ.usbTracks = list;
-      if (list && (manual || (autoLoad && !LQ.order.length))) loadUsb(list);
+      LQ.scanStatus = list === null ? 'error' : list.length ? 'ready' : 'empty';
+      if (list !== null) LQ.usbTracks = list;
+      if (list && !list.length && LQ.source === 'usb') unload(true);
+      if (list && list.length && (manual || (autoLoad && !LQ.order.length) ||
+          (LQ.source === 'usb' && LQ.usbSignature !== JSON.stringify(list)))) loadUsb(list);
       else {
         render();
-        if (manual && !list && API) API.toast(s('usbNone'));
+        if (manual && (!list || !list.length) && API) API.toast(s(list ? 'usbNone' : 'usbError'));
       }
+      if (list) LQ.usbSignature = JSON.stringify(list);
+      return LQ.scanStatus;
     });
   }
 
   /* ── pickers ── */
   var supportsDir = (function () {
+    if (window.IslamicAndroid) return false;
     try {
       var i = document.createElement('input');
       return typeof i.webkitdirectory !== 'undefined' || typeof i.directory !== 'undefined';
@@ -478,7 +515,8 @@
     setText('lq-rescan-txt', s('rescan'));
     if (rescanBtn && rescanBtn.hidden !== !canRescan) { rescanBtn.hidden = !canRescan; changed = true; }
     var folderBtn = $('lq-pick-folder');
-    if (folderBtn && folderBtn.hidden !== !supportsDir) { folderBtn.hidden = !supportsDir; changed = true; }
+    var showFolder = supportsDir && !window.IslamicAndroid;
+    if (folderBtn && folderBtn.hidden !== !showFolder) { folderBtn.hidden = !showFolder; changed = true; }
     var clearBtn = $('lq-clear');
     var any = LQ.order.length > 0;
     if (clearBtn && clearBtn.hidden !== !any) { clearBtn.hidden = !any; changed = true; }
@@ -495,7 +533,9 @@
           var label = tr.num
             ? '<span class="lq-num">' + esc(num(tr.num)) + '</span><b>' + esc(surahNameOf(tr.num) || titleOf(tr)) + '</b>'
             : '<span class="lq-num lq-num-file">' + esc(s('customTag')) + '</span><b dir="auto">' + esc(titleOf(tr)) + '</b>';
-          return '<button class="chip lq-track" data-focusable data-zone="lqgrid" data-action="lqPlay" data-arg="' + esc(key) + '">' + label + '</button>';
+          var section = key === 'c0' ? '<strong style="grid-column:1/-1">' + esc(lang() === 'ar' ? 'ملفات أخرى' : 'Other tracks') + '</strong>' : '';
+          if (tr.folder) label += '<small dir="auto">' + esc(tr.folder) + '</small>';
+          return section + '<button class="chip lq-track" data-focusable data-zone="lqgrid" data-action="lqPlay" data-arg="' + esc(key) + '">' + label + '</button>';
         }).join('');
         marked = { key: '', playing: false, el: null };
         changed = true;
@@ -589,7 +629,10 @@
     if (room && room.classList.contains('is-active')) onEnterAudio();
     else { bindInputs(); render(); }
   }, 0);
-  window.addEventListener('pagehide', function () { revokeAll(); });
+  window.addEventListener('pagehide', function (e) {
+    if (e && e.persisted) return;
+    revokeAll();
+  });
 
   window.LocalQuran = {
     surahFromName: surahFromName,
@@ -601,6 +644,7 @@
     count: function () { return { surahs: surahCount(), custom: LQ.custom.length, source: LQ.source }; },
     provider: PROVIDER,
     refresh: render,
-    rescanUsb: function () { refreshUsb(true, true); }
+    getUsbScanStatus: function () { return LQ.probing ? 'scanning' : LQ.scanStatus || 'idle'; },
+    rescanUsb: function () { return refreshUsb(true, true); }
   };
 })();

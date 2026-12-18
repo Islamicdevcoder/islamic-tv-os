@@ -1,0 +1,138 @@
+package com.islamic.tv.remote;
+
+import android.app.Notification;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.content.Context;
+import android.content.Intent;
+import android.media.AudioAttributes;
+import android.media.AudioManager;
+import android.os.SystemClock;
+
+import org.json.JSONObject;
+
+public final class AdhanPlaybackService extends PlaybackService {
+    private static final String CHANNEL = "adhan_alerts";
+    private static final int ID = 4101;
+    private JSONObject prayer;
+    private String fallback;
+    private long started;
+    private float volume;
+
+    private static Notification.Builder alert(Context context, JSONObject item) {
+        return notification(context, CHANNEL, "الأذان · Adhan", NotificationManager.IMPORTANCE_HIGH,
+                item.optString("title", item.optString("prayer", "الأذان")), item.optString("subtitle", "Islamic TV OS"))
+                .setCategory(Notification.CATEGORY_ALARM);
+    }
+
+    static void offerPlayback(Context context, Intent play, JSONObject item) {
+        try {
+            NotificationManager notifications = context.getSystemService(NotificationManager.class);
+            if (!notifications.areNotificationsEnabled()) {
+                AdhanAlarmReceiver.ended(context, item, false);
+                return;
+            }
+            PendingIntent tap = PendingIntent.getForegroundService(context, ID, play,
+                    PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+            Intent dismiss = new Intent(context, AdhanAlarmReceiver.class).setAction(AdhanAlarmReceiver.DISMISS)
+                    .putExtra("prayer", item.toString());
+            PendingIntent delete = PendingIntent.getBroadcast(context, ID, dismiss,
+                    PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+            notifications.notify(ID, alert(context, item).setDeleteIntent(delete)
+                    .setOngoing(false).setAutoCancel(true).setContentIntent(tap)
+                    .setContentText("اضغط لتشغيل الأذان · Tap to play Adhan")
+                    .setTimeoutAfter(AdhanScheduler.MAX_LATE_MS).build());
+        } catch (RuntimeException unavailable) {
+            AdhanAlarmReceiver.ended(context, item, false);
+        }
+    }
+
+    @Override public int onStartCommand(Intent intent, int flags, int startId) {
+        if (intent == null || "stop".equals(intent.getAction())) {
+            finishPlayback();
+            return START_NOT_STICKY;
+        }
+        try {
+            notifyEnded(false);
+            prayer = new JSONObject(intent.getStringExtra("prayer"));
+            Notification.Action stop = action("stop", android.R.drawable.ic_menu_close_clear_cancel, "إيقاف · Stop");
+            startForeground(ID, alert(this, prayer).addAction(stop).setDeleteIntent(stop.actionIntent).build());
+            handler.removeCallbacksAndMessages(null);
+            if (!allowed()) {
+                finishPlayback();
+                return START_NOT_STICKY;
+            }
+            String name = prayer.optString("audioId", prayer.optString("adhanId", "makkah"));
+            if (!name.matches("makkah|madinah|egypt|aqsa|fajr")) name = "makkah";
+            String local = "offline/" + name + ".ogg";
+            String url = prayer.optString("url", prayer.optString("audioUrl", local));
+            if (url.startsWith(PhoneAssets.ORIGIN + "/")) url = url.substring(PhoneAssets.ORIGIN.length() + 1);
+            if (url.startsWith("/offline/")) url = url.substring(1);
+            fallback = streamUrl(url) ? local : null;
+            volume = Math.max(0, Math.min(100, prayer.optInt("volume", 100))) / 100f;
+            if (volume == 0) finishPlayback();
+            else prepare(fallback != null || url.matches("offline/(makkah|madinah|egypt|aqsa|fajr)\\.ogg")
+                    ? url : local, AudioAttributes.USAGE_ALARM);
+        } catch (Exception invalid) {
+            finishPlayback();
+        }
+        return START_NOT_STICKY;
+    }
+
+    private boolean allowed() {
+        long elapsed = System.currentTimeMillis() - prayer.optLong("timeMs");
+        return elapsed >= 0 && elapsed <= AdhanScheduler.MAX_LATE_MS && AdhanAlarmReceiver.audible(this, prayer);
+    }
+
+    private final Runnable ramp = new Runnable() {
+        @Override public void run() {
+            if (player == null) return;
+            float progress = Math.min(1f, (SystemClock.elapsedRealtime() - started) / 5000f);
+            float level = volume * (.08f + .92f * progress);
+            player.setVolume(level, level);
+            if (progress < 1) handler.postDelayed(this, 125);
+        }
+    };
+
+    @Override void prepared() {
+        fallback = null;
+        if (!allowed() || !requestFocus(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)) {
+            finishPlayback();
+            return;
+        }
+        started = SystemClock.elapsedRealtime();
+        ramp.run();
+        player.start();
+        handler.postDelayed(this::finishPlayback, 10 * 60_000L);
+    }
+
+    @Override void failed() {
+        if (fallback == null) { finishPlayback(); return; }
+        String local = fallback;
+        fallback = null;
+        prepare(local, AudioAttributes.USAGE_ALARM);
+    }
+
+    private void notifyEnded(boolean completed) {
+        if (prayer == null) return;
+        JSONObject item = prayer;
+        prayer = null;
+        AdhanAlarmReceiver.ended(this, item, completed);
+    }
+
+    @Override void finishPlayback() {
+        notifyEnded(false);
+        super.finishPlayback();
+    }
+
+    @Override public void onDestroy() {
+        notifyEnded(false);
+        super.onDestroy();
+    }
+
+    @Override void completed() {
+        notifyEnded(true);
+        super.finishPlayback();
+    }
+    @Override void focusChanged(int change) { if (change < 0) finishPlayback(); }
+}

@@ -11,25 +11,76 @@
    * companion cannot exist — the ?demo=1 preview, the wallpaper, the extension New Tab, https / Tauri origins —
    * never probe at all.
    */
-  const IS_TV_ENV = !!(kit || window.PalmServiceBridge);
-  const COMP = { state: IS_TV_ENV ? 'up' : 'unknown', probe: null, retryAt: 0, backoff: 60000 };
+  const HAS_GLASSHOUSE = !!kit;
+  const HAS_WEBOS_BRIDGE = !!window.PalmServiceBridge;
+  const IS_TV_ENV = HAS_GLASSHOUSE || HAS_WEBOS_BRIDGE;
+  const COMP = { state: HAS_GLASSHOUSE ? 'up' : 'unknown', probe: null, retryAt: 0, backoff: 60000 };
+  let _nativeAudio = HAS_GLASSHOUSE;
+  let _audioES = null;
+  let _audioReconnectTimer = null;
   (function () {
-    if (IS_TV_ENV) return;
+    if (HAS_GLASSHOUSE) return;
     let q = null;
     try { q = new URLSearchParams(window.location.search || ''); } catch (_) { q = null; }
     const mode = (document.documentElement && document.documentElement.dataset && document.documentElement.dataset.mode) || '';
     const proto = window.location.protocol || '';
-    const preview = !!(q && (q.get('demo') === '1' || q.get('wallpaper') === '1' || q.get('newtab') === '1')) || mode === 'wallpaper' || mode === 'newtab';
+    const isDesktop = !!(q && q.get('desktop') === '1') || mode === 'desktop' ||
+      !!window.__TAURI__ || !!window.__TAURI_INTERNALS__ || /(?:^|\.)tauri\.localhost$/i.test(rawHost);
+    const preview = !!(q && (q.get('demo') === '1' || q.get('wallpaper') === '1' || q.get('newtab') === '1')) ||
+      mode === 'wallpaper' || mode === 'newtab' || isDesktop;
     if (preview || (proto !== 'http:' && proto !== 'file:')) { COMP.state = 'never'; }
   })();
+  let parentPin = '';
+  function setParentPin(pin) {
+    parentPin = pin == null ? '' : String(pin);
+  }
+
+  function getPlatformCapabilities() {
+    const hint = window.__ISLAMIC_TV_PLATFORM__ || window.__ISLAMIC_TV_CAPABILITIES__ || {};
+    const platform = String(typeof hint === 'string' ? hint : hint.platform || hint.kind || hint.name || '')
+      .toLowerCase().replace(/[_ -]/g, '');
+    const mode = (document.documentElement.dataset || {}).mode || '';
+    const query = new URLSearchParams(window.location.search || '');
+    const isWallpaper = !!hint.isWallpaper || platform === 'wallpaper' || mode === 'wallpaper' || query.get('wallpaper') === '1';
+    const isExtension = !!hint.isExtension || /^(extension|newtab)$/.test(platform) || mode === 'newtab' ||
+      /-extension:$/.test(window.location.protocol) || query.get('newtab') === '1';
+    const isDesktop = !!(hint.isDesktop || platform === 'desktop' || mode === 'desktop' || query.get('desktop') === '1' ||
+      window.__TAURI__ || window.__TAURI_INTERNALS__);
+    const tvBridge = !!hint.isAndroidTv || platform === 'androidtv' || !!window.AndroidTV;
+    const isAndroidPhone = !tvBridge && !!(hint.isAndroidPhone || /^(androidphone|phone|android)$/.test(platform) ||
+      window.IslamicAndroid || window.AndroidRemote);
+    const isAndroidTv = tvBridge || (!isAndroidPhone && rawHost === 'appassets.islamic.tv');
+    const standalone = isAndroidTv || isAndroidPhone || isDesktop || isExtension || isWallpaper ||
+      !!hint.isStandalone || !!hint.isPhoneWeb || /^(standalone|phoneweb|webphone)$/.test(platform) ||
+      mode === 'standalone' || query.get('standalone') === '1';
+    const noRoot = !!hint.isNonRootedLg || /^(nonrootedlg|lgnonrooted|lgunrooted|webosnonrooted)$/.test(platform);
+    const isRootedLg = !standalone && !noRoot && (!!hint.isRootedLg || /^(lgrooted|rootedlg|webosrooted)$/.test(platform) || HAS_GLASSHOUSE);
+    const isNonRootedLg = !standalone && !isRootedLg && (noRoot || IS_TV_ENV || /^(lg|webos)$/.test(platform));
+    const phoneWeb = document.documentElement.classList && document.documentElement.classList.contains('is-mobile-portrait');
+    const localPreview = hostname === '127.0.0.1' && window.location.port === '8090' && !phoneWeb;
+    const canUseCompanion = !standalone && !isNonRootedLg && hint.hasCompanion !== false && COMP.state !== 'never' &&
+      (isRootedLg || hint.hasCompanion === true || window.location.port === '8085' || localPreview);
+    const hasCompanion = canUseCompanion && COMP.state === 'up';
+    return { isRootedLg, isNonRootedLg, isAndroidTv, isAndroidPhone, isDesktop, isExtension, isWallpaper,
+      canUseCompanion, hasCompanion, hasLgApps: isRootedLg && hint.hasLgApps !== false, hasSatellite: isRootedLg && hint.hasSatellite !== false };
+  }
+  function demoCatalogue() {
+    const caps = getPlatformCapabilities();
+    return !caps.isAndroidTv && !caps.isAndroidPhone && !caps.isNonRootedLg &&
+      new URLSearchParams(window.location.search || '').get('demo') === '1';
+  }
+
   function markCompanionDown() {
-    if (IS_TV_ENV || COMP.state === 'never') return;
+    if (HAS_GLASSHOUSE || COMP.state === 'never') return;
     COMP.state = 'down';
     COMP.retryAt = Date.now() + COMP.backoff;
     COMP.backoff = Math.min(COMP.backoff * 2, 15 * 60000);
+    _nativeAudio = false;
+    if (_audioReconnectTimer) { clearTimeout(_audioReconnectTimer); _audioReconnectTimer = null; }
+    if (_audioES) { try { _audioES.close(); } catch (_) {} _audioES = null; }
   }
   function probeCompanion() {
-    if (COMP.state === 'never') return Promise.resolve(false);
+    if (!getPlatformCapabilities().canUseCompanion) return Promise.resolve(false);
     if (COMP.probe) return COMP.probe;
     const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
     const timer = ctrl ? setTimeout(() => { try { ctrl.abort(); } catch (_) {} }, IS_TV_ENV ? 8000 : 2500) : null;
@@ -39,6 +90,7 @@
       .then(h => {
         if (timer) clearTimeout(timer);
         COMP.probe = null;
+        if (!getPlatformCapabilities().canUseCompanion) return false;
         if (h) {
           COMP.state = 'up';
           COMP.backoff = 60000;
@@ -53,8 +105,8 @@
     return p;
   }
   function companionGate() {
+    if (!getPlatformCapabilities().canUseCompanion) return Promise.resolve(false);
     if (COMP.state === 'up') return Promise.resolve(true);
-    if (COMP.state === 'never') return Promise.resolve(false);
     if (COMP.state === 'down' && Date.now() < COMP.retryAt) return Promise.resolve(false);
     return probeCompanion();
   }
@@ -62,6 +114,11 @@
   async function companionFetch(url, opts) {
     if (!(await companionGate())) { var off = new Error('companion offline'); off.companionOffline = true; throw off; }
     try {
+      if (parentPin && url.indexOf(base + '/api/') === 0) {
+        const headers = new Headers(opts && opts.headers);
+        headers.set('X-Parent-Pin', parentPin);
+        opts = Object.assign({}, opts, { headers, redirect: 'error' });
+      }
       return await fetch(url, opts);
     } catch (err) {
       if (!(err && err.name === 'AbortError')) { markCompanionDown(); try { err.companionOffline = true; } catch (e) {} }
@@ -125,7 +182,7 @@
     });
   }
   async function action(method, ...args) {
-    if (!kit) return true;
+    if (!kit) return false;
     try { await call(kit,method,...args); return true; } catch (_) { return false; }
   }
   async function api(route, method = 'GET', body) {
@@ -178,7 +235,8 @@
   }
   function getCatalogue() {
     return memoized(mem.catalogue, () => {
-      if (kit) return call(kit,'catalogue');
+      if (kit && getPlatformCapabilities().hasLgApps) return call(kit,'catalogue');
+      if (!demoCatalogue()) return { apps: [], inputs: [] };
       return {
         apps:appRows.map(([id,title,hidden = false]) => ({id,title,icon:null,hidden,folder:false})),
         inputs:inputs.map(([id,title]) => ({id,title,tuner:id === 'tv',port:Number(id.replace('hdmi','')) || 0,unused:id.startsWith('hdmi'),hidden:false}))
@@ -187,7 +245,9 @@
   }
   function getChannels() {
     return memoized(mem.channels, async () => {
-      const list = kit ? await call(kit,'channels') : stationRows.map(([number,title]) => ({id:'preview-' + number,number,title,radio:false}));
+      const list = kit && getPlatformCapabilities().hasSatellite
+        ? await call(kit,'channels')
+        : (demoCatalogue() ? stationRows.map(([number,title]) => ({id:'preview-' + number,number,title,radio:false})) : []);
       return list.map(ch => Object.assign({},ch,{name:ch.title || ch.name, title:ch.title || ch.name}));
     });
   }
@@ -214,17 +274,45 @@
       return id && /^[\w-]{11}$/.test(id) ? id : null;
     } catch (_) { return null; }
   }
+  function openExternalUrl(url) {
+    if (!url || !/^https?:\/\//i.test(String(url))) return false;
+    const safeUrl = String(url);
+    if (window.IslamicAndroid && typeof window.IslamicAndroid.openExternalUrl === 'function') {
+      try { return Boolean(window.IslamicAndroid.openExternalUrl(safeUrl)); } catch (_) { return false; }
+    }
+    if (window.__TAURI__ && window.__TAURI__.core && typeof window.__TAURI__.core.invoke === 'function') {
+      try {
+        window.__TAURI__.core.invoke('open_external_url', { url: safeUrl }).catch(() => {
+          try { const t = window.open(safeUrl, '_blank', 'noopener'); if (t) t.opener = null; } catch (_) {}
+        });
+        return true;
+      } catch (_) {}
+    }
+    if (window.location && window.location.hostname === 'appassets.islamic.tv') {
+      try { const t = window.open(safeUrl, '_blank'); if (t) t.opener = null; } catch (_) {}
+      return true;
+    }
+    try {
+      const tab = window.open('about:blank', '_blank');
+      if (!tab) return false;
+      tab.opener = null;
+      tab.location.replace(safeUrl);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
   async function openYouTube(value) {
     const id = videoId(value);
     if (!id) return false;
     const contentTarget = 'v=' + id;
-    if (hasNativeAudio() || kit || window.PalmServiceBridge) {
+    if (hasNativeAudio() || HAS_GLASSHOUSE || HAS_WEBOS_BRIDGE) {
       try {
         const res = await api('/api/youtube/open', 'POST', { id });
         if (res && res.ok) return true;
       } catch (_) {}
     }
-    if (window.PalmServiceBridge) {
+    if (HAS_WEBOS_BRIDGE) {
       return new Promise(resolve => {
         const bridge = new window.PalmServiceBridge();
         const timeout = setTimeout(() => { if (bridge.cancel) bridge.cancel(); resolve(false); },5500);
@@ -237,11 +325,9 @@
         } catch (_) { clearTimeout(timeout); resolve(false); }
       });
     }
-    // Desktop preview fallback only (never open web browser on TV).
-    if (kit) return false;
-    const tab = window.open('https://www.youtube.com/watch?v=' + id,'_blank');
-    if (tab) tab.opener = null;
-    return !!tab;
+    // Desktop / Android / Web fallback only (never open web browser on LG TV).
+    if (HAS_GLASSHOUSE) return false;
+    return openExternalUrl('https://www.youtube.com/watch?v=' + id);
   }
   async function storageGet(key,defaultValue) {
     try {
@@ -265,8 +351,17 @@
       const videos = [];
       for (const s of data.SHEIKHS) {
         if (channelId && channelId !== s.channelId && channelId !== s.legacyChannelId) continue;
-        for (const v of s.featuredVideos) videos.push(Object.assign({},v,{channelId:s.channelId,sheikhName:s.name,
-          category:s.specialty,published:null,thumbnail:'https://i.ytimg.com/vi/'+v.id+'/hqdefault.jpg',url:'https://www.youtube.com/watch?v='+v.id}));
+        for (const v of s.featuredVideos) {
+          const isYtId = typeof v.id === 'string' && /^[\w-]{11}$/.test(v.id);
+          videos.push(Object.assign({}, v, {
+            channelId: s.channelId,
+            sheikhName: s.name,
+            category: s.specialty,
+            published: null,
+            thumbnail: isYtId ? ('https://i.ytimg.com/vi/' + v.id + '/hqdefault.jpg') : 'assets/img/cards/art-library.webp',
+            url: isYtId ? ('https://www.youtube.com/watch?v=' + v.id) : v.id
+          }));
+        }
       }
       return {ok:videos.length > 0,videos:videos.slice(0,limit),fromCache:true};
     }
@@ -375,6 +470,9 @@
     if (cached) return Promise.resolve(cached);
     if (tafsirInflight.has(key)) return tafsirInflight.get(key);
     const run = async () => {
+      const engine = window.MushafEngine;
+      const offline = engine && engine.lookupOfflineTafsir && await engine.lookupOfflineTafsir('tafsir', s, a);
+      if (offline) return offline;
       let res;
       try {
         res = await api('/api/mushaf/tafsir/' + encodeURIComponent(s) + '/' + encodeURIComponent(a));
@@ -384,12 +482,13 @@
         const text = stripHtml(j && j.tafsir && j.tafsir.text);
         res = { ok: !!text, surah: Number(s), ayah: Number(a), text, source: 'التفسير الميسر' };
       }
-      if (res && res.ok !== false && res.text) lruSet(tafsirCache, key, res);
+      if (!res || res.ok === false || !res.text) throw new Error('Tafsir unavailable');
+      lruSet(tafsirCache, key, res);
       return res;
     };
     const p = run().then(
       v => { if (tafsirInflight.get(key) === p) tafsirInflight.delete(key); return v; },
-      e => { if (tafsirInflight.get(key) === p) tafsirInflight.delete(key); throw e; }
+      e => { tafsirCache.delete(key); if (tafsirInflight.get(key) === p) tafsirInflight.delete(key); throw e; }
     );
     tafsirInflight.set(key, p);
     return p;
@@ -401,6 +500,9 @@
     if (cached) return Promise.resolve(cached);
     if (translationInflight.has(key)) return translationInflight.get(key);
     const run = async () => {
+      const engine = window.MushafEngine;
+      const offline = engine && engine.lookupOfflineTafsir && await engine.lookupOfflineTafsir(code, s, a);
+      if (offline) return offline;
       let res;
       try {
         res = await api('/api/mushaf/translation/' + encodeURIComponent(s) + '/' + encodeURIComponent(a) + '/' + encodeURIComponent(code));
@@ -412,12 +514,13 @@
         const text = stripHtml(row && row.text);
         res = { ok: !!text, surah: Number(s), ayah: Number(a), lang: code, dir: spec.dir, text, source: spec.name };
       }
-      if (res && res.ok !== false && res.text) lruSet(translationCache, key, res);
+      if (!res || res.ok === false || !res.text) throw new Error('Translation unavailable');
+      lruSet(translationCache, key, res);
       return res;
     };
     const p = run().then(
       v => { if (translationInflight.get(key) === p) translationInflight.delete(key); return v; },
-      e => { if (translationInflight.get(key) === p) translationInflight.delete(key); throw e; }
+      e => { translationCache.delete(key); if (translationInflight.get(key) === p) translationInflight.delete(key); throw e; }
     );
     translationInflight.set(key, p);
     return p;
@@ -432,10 +535,14 @@
     return api('/api/display/status');
   }
   function setSleepTimer(minutes) {
+    if (minutes && minutes.endOfSurah === true) return api('/api/sleep/set', 'POST', { endOfSurah: true });
     return api('/api/sleep/set', 'POST', { minutes: Math.max(0, Math.trunc(Number(minutes) || 0)) });
   }
   function getSleepStatus() {
     return api('/api/sleep/status');
+  }
+  function controlSuhoor(action, occurrenceId) {
+    return api('/api/power/suhoor', 'POST', { action, occurrenceId });
   }
   function getPowerConfig() {
     return api('/api/power/config');
@@ -490,7 +597,9 @@
   function prefetchAdhan(ids) {
     return api('/api/adhan/prefetch', 'POST', { ids });
   }
-  function playAdhan(id) {
+  async function playAdhan(id) {
+    const player = window.AudioEngine;
+    if (player && player.stopAllPlayback && await player.stopAllPlayback() === false) throw new Error('Audio stop failed');
     return api('/api/adhan/play', 'POST', { id });
   }
   function getSettingsBackup() {
@@ -515,38 +624,41 @@
     }).catch(() => {});
   }
 
-  let _nativeAudio = !!(kit || window.PalmServiceBridge);
   let _audioTokenSeq = 0;
   let _lastAudioRev = 0;
   let _lastAudioToken = 0;
   let _audioQueue = Promise.resolve();
   const _audioListeners = new Set();
-  let _audioES = null;
-  let _audioReconnectTimer = null;
   let _audioReconnectMs = 2500;
 
   function hasNativeAudio() {
-    return !!_nativeAudio;
+    return !!_nativeAudio && getPlatformCapabilities().hasCompanion;
   }
   function nextAudioToken() {
     return ++_audioTokenSeq;
   }
   function emitToListeners(parsed) {
-    if (parsed && (parsed.type === 'next-room' || parsed.type === 'display-mode' || parsed.type === 'sleep-update' || parsed.type === 'sleep-ended' || parsed.type === 'custom-updated' || parsed.type === 'mushaf-offline' || parsed.type === 'remote-cmd' || parsed.type === 'settings-updated' || parsed.type === 'adhan-fired' || parsed.type === 'offline-tafsir')) {
+    if (parsed && (parsed.type === 'next-room' || parsed.type === 'display-mode' || parsed.type === 'sleep-update' || parsed.type === 'sleep-ended' || parsed.type === 'custom-updated' || parsed.type === 'mushaf-offline' || parsed.type === 'remote-cmd' || parsed.type === 'settings-updated' || parsed.type === 'adhan-fired' || parsed.type === 'adhan-ended' || parsed.type === 'suhoor-alarm' || parsed.type === 'suhoor-ended' || parsed.type === 'offline-tafsir' || parsed.type === 'scholars-progress')) {
       _audioListeners.forEach(fn => {
         try { fn(parsed); } catch (err) { console.warn('[TvBridge.audioEvent]', err); }
       });
       return;
     }
-    if (parsed && Number.isFinite(parsed.rev)) {
+    if (!parsed) return;
+    const tok = Number.isFinite(parsed.trackToken) ? parsed.trackToken : parsed.token;
+    if (Number.isFinite(tok)) {
+      if (tok < _lastAudioToken) return;
+      if (tok > _lastAudioToken) {
+        _lastAudioToken = tok;
+        _lastAudioRev = 0;
+      }
+      parsed = Object.assign({}, parsed, { token: Number.isFinite(parsed.token) ? parsed.token : tok, trackToken: tok });
+    }
+    if (Number.isFinite(parsed.rev)) {
       const rev = parsed.rev;
-      const tok = Number.isFinite(parsed.token) ? parsed.token : 0;
-      if (_lastAudioToken && tok && tok < _lastAudioToken) return;
-      if (rev <= 1 && _lastAudioRev > 1) _lastAudioRev = 0;
       if (rev < _lastAudioRev) return;
       if (rev === _lastAudioRev && tok === _lastAudioToken && rev > 0) return;
       _lastAudioRev = rev;
-      if (tok > _lastAudioToken) _lastAudioToken = tok;
     }
     _audioListeners.forEach(fn => {
       try { fn(parsed); } catch (err) { console.warn('[TvBridge.audioEvent]', err); }
@@ -558,16 +670,14 @@
       .then(r => r.ok ? r.json() : null)
       .then(res => {
         const st = res && res.state;
-        if (!st || !st.token) return;
-        if (st.playing) emitToListeners({ type: 'playing', token: st.token, url: st.url, rev: st.rev });
-        else if (st.paused) emitToListeners({ type: 'paused', token: st.token, url: st.url, rev: st.rev });
-        else if (st.ended) emitToListeners({ type: 'ended', token: st.token, url: st.url, rev: st.rev });
-        else if (st.error) emitToListeners({ type: 'error', token: st.token, url: st.url, error: st.error, rev: st.rev });
+        if (!st || !(st.trackToken || st.token)) return;
+        const type = st.playing ? 'playing' : st.paused ? 'paused' : st.ended ? 'ended' : st.error ? 'error' : st.stopped ? 'stopped' : '';
+        if (type) emitToListeners({ type, token: st.token, trackToken: st.trackToken, url: st.url, error: st.error, rev: st.rev });
       })
       .catch(() => {});
   }
   function connectAudioEvents() {
-    if (_audioES || !_audioListeners.size || typeof EventSource === 'undefined') return;
+    if (!hasNativeAudio() || _audioES || !_audioListeners.size || typeof EventSource === 'undefined') return;
     if (_audioReconnectTimer) { clearTimeout(_audioReconnectTimer); _audioReconnectTimer = null; }
     try {
       const es = new EventSource(base + '/api/audio/events?client=launcher');
@@ -575,6 +685,11 @@
       es.onopen = () => {
         _audioReconnectMs = 2500;
         if (_audioES === es) reconcileAudioStatus();
+        if (_audioES === es && adhanSubscribers) {
+          api('/api/adhan/status').then(status => {
+            if (_audioES === es && status.lastEnded) emitToListeners(status.lastEnded);
+          }).catch(() => {});
+        }
       };
       es.onmessage = ev => {
         if (!ev || !ev.data) return;
@@ -582,6 +697,11 @@
         try { parsed = JSON.parse(ev.data); } catch (_) { return; }
         emitToListeners(parsed);
       };
+      if (es.addEventListener) es.addEventListener('adhan-ended', ev => {
+        let data = {};
+        try { data = JSON.parse(ev.data || '{}'); } catch (_) {}
+        emitToListeners(Object.assign({}, data, { type: 'adhan-ended' }));
+      });
       es.onerror = () => {
         if (_audioES !== es) return;
         try { es.close(); } catch (_) {}
@@ -598,6 +718,23 @@
     } catch (_) {
       _audioES = null;
     }
+  }
+  let adhanSubscribers = 0;
+  function onAdhanEnded(cb) {
+    if (typeof cb !== 'function') return () => {};
+    const since = Date.now();
+    let seen = '', subscribed = true;
+    adhanSubscribers++;
+    const off = onNativeAudioEvent(ev => {
+      if (!ev || (ev.type !== 'adhan-ended' && ev.adhanEnded !== true)) return;
+      const key = ev.occurrenceId || ev.endedAt;
+      if ((ev.endedAt && ev.endedAt < since) || (key && key === seen)) return;
+      seen = key;
+      cb(ev);
+    });
+    return () => {
+      if (subscribed) { subscribed = false; adhanSubscribers--; off(); }
+    };
   }
   function onNativeAudioEvent(cb) {
     if (typeof cb !== 'function') return () => {};
@@ -627,6 +764,9 @@
     const payload = { urls: list, token, live: !!live };
     if (typeof nextUrl === 'string' && nextUrl.trim()) payload.nextUrl = nextUrl.trim();
     if (extra && typeof extra.usbTrackId === 'string' && extra.usbTrackId) payload.usbTrackId = extra.usbTrackId;
+    if (extra && extra.offset > 0) payload.offset = extra.offset;
+    if (extra && extra.fadeMs > 0) payload.fadeMs = extra.fadeMs;
+    if (extra && extra.suhoorOccurrenceId) payload.suhoorOccurrenceId = extra.suhoorOccurrenceId;
     return enqueueAudio(() => api('/api/audio/play', 'POST', payload));
   }
   function audioPause() {
@@ -639,7 +779,7 @@
     return enqueueAudio(() => api('/api/audio/stop', 'POST', {}));
   }
   function onHealth(h) {
-    _nativeAudio = h.tv;
+    _nativeAudio = h.tv && getPlatformCapabilities().hasCompanion;
     if (_nativeAudio && _audioListeners.size) connectAudioEvents();
   }
   probeCompanion();
@@ -653,11 +793,15 @@
   }
 
   window.TvBridge = {
-    companionBaseUrl:base,isTvEnvironment:() => !!(kit || window.PalmServiceBridge),
+    getPlatformCapabilities, setParentPin, onAdhanEnded,
+    getTranslationSpec: code => STANDALONE_TR[code] || null,
+    companionBaseUrl:base,isTvEnvironment:() => IS_TV_ENV || getPlatformCapabilities().isAndroidTv,
+    hasGlasshouse:() => HAS_GLASSHOUSE,
     /** true once /api/health answered; isCompanionDown: known absent right now (no request would be made). */
-    isCompanionReachable:() => COMP.state === 'up',
-    isCompanionDown:() => COMP.state === 'never' || (COMP.state === 'down' && Date.now() < COMP.retryAt),
-    isStandaloneMode:() => !kit && !hasNativeAudio(),
+    isCompanionReachable:() => getPlatformCapabilities().hasCompanion,
+    isCompanionDown:() => !getPlatformCapabilities().canUseCompanion || (COMP.state === 'down' && Date.now() < COMP.retryAt),
+    isStandaloneMode:() => !getPlatformCapabilities().hasCompanion,
+    openExternalUrl,
     hasNativeAudio,nextAudioToken,audioPlay,audioPause,audioResume,audioStop,onNativeAudioEvent,
     getCatalogue,getChannels,findSatelliteChannel,invalidateCache,
     openApp:id => { stopBeforeLeave(); return action('open','app',id); },
@@ -667,7 +811,7 @@
     openLgHome:() => { stopBeforeLeave(); return action('lgHome'); },
     turnOffScreen:() => panel('off'),turnOnScreen:() => panel('on'),
     setDisplayMode,getDisplayStatus,setSleepTimer,getSleepStatus,
-    getPowerConfig,setPowerConfig,syncPrayerSchedule,reportActivity,
+    getPowerConfig,setPowerConfig,syncPrayerSchedule,reportActivity,controlSuhoor,
     getCustom,saveCustom,syncTvChannels,
     getOfflineMushafStatus,startOfflineMushafDownload,cancelOfflineMushafDownload,
     getOfflineTafsirStatus,startOfflineTafsirDownload,cancelOfflineTafsirDownload,

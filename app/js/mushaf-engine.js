@@ -11,13 +11,21 @@
   const IMAGE_CACHE_LIMIT = 4;
   const SPREAD_DEBOUNCE_MS = 120;
 
-  const VALID_THEMES = ['day', 'lamp', 'night'];
+  const VALID_THEMES = ['auto', 'day', 'lamp', 'night'];
+
+  function isPhoneTextRenderer() {
+    return !!(window.__PHONE_TEXT_MUSHAF__ || typeof window.renderPhonePage === 'function');
+  }
+
+  function isSinglePage() {
+    return isPhoneTextRenderer() || (typeof document !== 'undefined' && document.documentElement && document.documentElement.classList.contains('is-mobile-portrait'));
+  }
 
   const state = {
-    rightPage:1, leftPage:2, rightData:null, leftData:null, loading:false, playing:false,
+    rightPage:1, leftPage:isSinglePage() ? null : 2, rightData:null, leftData:null, loading:false, playing:false,
     reciterId:'husary', activeAyah:null, playingAyah:null, repeatMode:'off', hifzRange:null,
-    theme:'day', night:false, nightMode:false, tafsirOpen:false,
-    surahLabel:'الفاتحة', juzNumber:1, savedPage:1, savedSurah:0, savedAyah:0, error:null, pendingTarget:null
+    themePreference:'auto', theme:'day', night:false, nightMode:false, tafsirOpen:false,
+    surahLabel:'الفاتحة', juzNumber:1, savedPage:1, savedSurah:0, savedAyah:0, error:null, pageError:null, playbackError:null, pendingTarget:null
   };
 
   let initTask, prefsTask = null, hasLoadedTrack = false, lastWarmedUrl = null, lastWarmedTafsirKey = '';
@@ -32,13 +40,30 @@
   function isRefOnSpread(ref, rp, lp) {
     if (!ref) return false;
     const r = rp != null ? rp : state.rightPage;
-    const l = lp != null ? lp : state.leftPage;
-    if (ref.page != null) return ref.page === r || ref.page === l;
+    const l = lp !== undefined ? lp : state.leftPage;
+    if (ref.page != null) return ref.page === r || (l != null && ref.page === l);
     return verses().some(v => v.verseId === ref.verseId);
   }
 
+  function resolveAutoTheme(now, times) {
+    const ms = now == null ? Date.now() : +now;
+    const api = window.__ISLAMIC_APP__ && window.__ISLAMIC_APP__.v53;
+    if (!times && api && api.schedule) times = api.schedule(ms);
+    const day = times && (times.T0 || times);
+    if (!day) {
+      const hour = new Date(ms).getHours();
+      return hour < 6 || hour >= 20 ? 'night' : hour === 6 || hour >= 17 ? 'lamp' : 'day';
+    }
+    const at = (index, key) => +(day[index] == null ? day[key] : day[index]);
+    const fajr = at(0, 'fajr'), sunrise = at(1, 'sunrise'), sunset = at(4, 'maghrib'), isha = at(5, 'isha');
+    if (ms >= isha) return 'night';
+    if (Math.abs(ms - fajr) <= 15 * 60000) return 'lamp';
+    if (ms < sunrise) return 'night';
+    return ms >= sunset - 30 * 60000 ? 'lamp' : 'day';
+  }
   function applyTheme(t) {
-    const valid = VALID_THEMES.includes(t) ? t : 'day';
+    state.themePreference = VALID_THEMES.includes(t) ? t : 'auto';
+    const valid = state.themePreference === 'auto' ? resolveAutoTheme() : state.themePreference;
     state.theme = valid;
     state.night = valid === 'night';
     state.nightMode = valid === 'night';
@@ -65,35 +90,42 @@
 
   function notify() { listeners.forEach(fn => fn(Object.assign({}, state))); }
 
-  let saveTimer = null, warmTimer = null;
-  function flushSave() {
-    if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
-    const ref = state.playingAyah || activeTrackRef;
+  let warmTimer = null;
+  const readPages = new Set();
+  function getKhatmahStats() {
+    return { readCount: readPages.size, total: 604, pct: Math.floor(readPages.size * 100 / 604),
+      currentPage: (state.activeAyah && state.activeAyah.page) || state.savedPage };
+  }
+  function markPageRead(page, read) {
+    page = Number(page);
+    if (!Number.isInteger(page) || page < 1 || page > 604) return getKhatmahStats();
+    if (read === false) readPages.delete(page);
+    else readPages.add(page);
+    save();
+    notify();
+    return getKhatmahStats();
+  }
+  function markPagesReadUpTo(page) {
+    for (let p = 1; p <= Math.min(604, Number(page) || 0); p++) readPages.add(p);
+    save();
+    notify();
+    return getKhatmahStats();
+  }
+  function save(ref) {
     if (ref && ref.surah && ref.ayah) {
-      state.savedSurah = Number(ref.surah) || 0;
-      state.savedAyah = Number(ref.ayah) || 0;
+      state.savedSurah = Number(ref.surah);
+      state.savedAyah = Number(ref.ayah);
       state.savedPage = ref.page || state.rightPage;
-    } else {
-      state.savedPage = state.rightPage;
     }
     const prefs = {
-      page: state.savedPage,
-      lastSurah: state.savedSurah || 0,
-      lastAyah: state.savedAyah || 0,
-      reciterId: state.reciterId,
-      theme: state.theme,
-      nightMode: state.nightMode,
-      night: state.night
+      page: state.savedPage, surah: state.savedSurah, ayah: state.savedAyah, updatedAt: Date.now(),
+      lastSurah: state.savedSurah, lastAyah: state.savedAyah, reciterId: state.reciterId,
+      theme: state.themePreference, nightMode: state.nightMode, night: state.night,
+      readPages: Array.from(readPages).sort((a, b) => a - b)
     };
+    // Keep a synchronous snapshot even if the TV suspends before its storage bridge completes.
+    try { localStorage.setItem('itv.mushaf.position', JSON.stringify(prefs)); } catch (_) {}
     saves = saves.then(() => tv.storageSet('mushaf_prefs', prefs)).catch(() => {});
-  }
-  function save(immediate) {
-    if (immediate) { flushSave(); return; }
-    if (saveTimer) return;
-    saveTimer = setTimeout(flushSave, 10000);
-  }
-  if (typeof document !== 'undefined') {
-    document.addEventListener('visibilitychange', () => { if (document.hidden && saveTimer) flushSave(); });
   }
 
   function reciter() {
@@ -107,7 +139,7 @@
   }
 
   function predecodeImage(url) {
-    if (!url) return;
+    if (!url || isPhoneTextRenderer()) return;
     if (decodedImages.has(url)) {
       const existing = decodedImages.get(url);
       decodedImages.delete(url);
@@ -126,7 +158,6 @@
 
   function clearImageCache() {
     if (warmTimer) { clearTimeout(warmTimer); warmTimer = null; }
-    if (saveTimer) flushSave();
     decodedImages.forEach(img => {
       try { img.src = ''; } catch (_) {}
     });
@@ -167,21 +198,34 @@
 
   function warmSpread(right, dir) {
     if (warmTimer) { clearTimeout(warmTimer); warmTimer = null; }
+    const single = isSinglePage();
+    const textOnly = isPhoneTextRenderer();
     const targets = [];
     const metaOnly = [];
-    if (dir < 0) {
-      if (right - 2 >= 1) targets.push(right - 2, right - 1);
-      if (right + 2 <= 603) metaOnly.push(right + 2, right + 3);
+    if (single) {
+      if (typeof navigator !== 'undefined' && navigator.onLine === false && !textOnly) return;
+      const nextP = dir < 0 ? right - 1 : right + 1;
+      const backP = dir < 0 ? right + 1 : right - 1;
+      if (nextP >= 1 && nextP <= 604) {
+        if (textOnly) metaOnly.push(nextP);
+        else targets.push(nextP);
+      }
+      if (!textOnly && backP >= 1 && backP <= 604) metaOnly.push(backP);
     } else {
-      if (right + 2 <= 603) targets.push(right + 2, right + 3);
-      if (right - 2 >= 1) metaOnly.push(right - 2, right - 1);
+      if (dir < 0) {
+        if (right - 2 >= 1) targets.push(right - 2, right - 1);
+        if (right + 2 <= 603) metaOnly.push(right + 2, right + 3);
+      } else {
+        if (right + 2 <= 603) targets.push(right + 2, right + 3);
+        if (right - 2 >= 1) metaOnly.push(right - 2, right - 1);
+      }
     }
     if (!targets.length && !metaOnly.length) return;
     warmTimer = setTimeout(() => {
       warmTimer = null;
       for (const n of targets) {
         getPage(n).then(v => {
-          if (v && v.imageUrl) predecodeImage(v.imageUrl);
+          if (v && v.imageUrl && !textOnly) predecodeImage(v.imageUrl);
         }).catch(() => {});
       }
       for (const n of metaOnly) {
@@ -208,7 +252,9 @@
     const key = next.surah + ':' + next.ayah;
     if (key === lastWarmedTafsirKey) return;
     lastWarmedTafsirKey = key;
-    tv.fetchTafsir(next.surah, next.ayah).catch(() => {});
+    tv.fetchTafsir(next.surah, next.ayah).then(result => {
+      if ((!result || !result.text) && lastWarmedTafsirKey === key) lastWarmedTafsirKey = '';
+    }, () => { if (lastWarmedTafsirKey === key) lastWarmedTafsirKey = ''; });
   }
 
   function select(ref) {
@@ -216,6 +262,7 @@
     if (ref) {
       state.surahLabel = ref.surahName;
       state.juzNumber = data.JUZ_START_VERSE_IDS.filter(id => id <= ref.verseId).length;
+      save(ref);
       warmTafsir(ref);
     }
   }
@@ -235,12 +282,13 @@
 
   function detachHandlers(el) {
     if (!el) return;
-    el.onended = el.onerror = el.onplaying = el.onwaiting = el.onpause = null;
+    el.ontimeupdate = el.onstalled = el.onended = el.onerror = el.onplaying = el.onwaiting = el.onpause = null;
   }
 
   function external(loading = false, error = null) {
     const ref = state.playingAyah || activeTrackRef || state.activeAyah;
     player.setExternalState({
+      retryCount: trackRetries, retryAt: trackRetryAt,
       active:true, mode:'mushaf', playing:state.playing, loading, error,
       title:ref ? loadText('lq.surah', 'سورة {name}', 'Surah {name}', { name: ref.surahName }) + ' · ' + loadText('mushaf.ayahN', 'الآية {n}', 'Ayah {n}', { n: ref.ayah }) : loadText('mushafTitle', 'مصحف الحفظ الميسر', 'Easy Memorization Mushaf'),
       subtitle:reciter().name
@@ -249,12 +297,14 @@
 
   function stopInternal(opts) {
     ++session;
+    resetTrackRetry();
     nativeToken = 0;
     nativePaused = false;
     activeTrackRef = null;
     playingBasmala = false;
     basmalaTargetRef = null;
     state.playingAyah = null;
+    state.playbackError = null;
     clearRetryTimer();
     const keepElement = !!(opts && opts.keepElement);
     const wasMushaf = hasLoadedTrack || player.getState().mode === 'mushaf';
@@ -279,37 +329,47 @@
     notify();
   }
 
-  function own() {
+  async function own() {
     const token = ++session;
     nativeToken = 0;
     nativePaused = false;
     clearRetryTimer();
-    const prev = player.getState();
-    if (prev && prev.active && prev.mode !== 'mushaf') {
-      player.releaseElement();
-    }
+    resetTrackRetry();
+    if (player.claimPlayback) player.claimPlayback();
+    const stopped = player.stopAllPlayback ? player.stopAllPlayback({ keepMushaf: true }) : player.releaseElement();
     const el = player.claim('mushaf');
     detachHandlers(el);
     state.playing = false;
     external(true);
+    if (await stopped === false && token === session) {
+      playError('تعذر إيقاف الصوت');
+      return -1;
+    }
     return token;
   }
 
   async function spread(page, opts) {
+    if (state.themePreference === 'auto') applyTheme('auto');
+    const single = isSinglePage();
     const n = Math.min(604, Math.max(1, Math.trunc(Number(page)) || 1));
-    const right = n % 2 ? n : n - 1;
-    const left = right + 1;
+    const right = single ? n : (n % 2 ? n : n - 1);
+    const left = single ? null : (right + 1);
     const seq = ++navigation;
     const force = opts === true || !!(opts && opts.force);
     const silent = !!(opts && opts.silent);
     const keepWhileLoading = !!(opts && opts.keepWhileLoading);
     const pick = opts && typeof opts.pick === 'function' ? opts.pick : null;
 
-    if (!force && state.rightPage === right && state.rightData && state.leftData &&
-        state.rightData.page === right && state.leftData.page === left) {
+    const alreadyLoaded = single
+      ? (state.rightPage === right && state.leftPage === null && state.rightData && state.rightData.page === right && state.leftData === null)
+      : (state.rightPage === right && state.leftPage === left && state.rightData && state.leftData &&
+         state.rightData.page === right && state.leftData.page === left);
+
+    if (!force && alreadyLoaded) {
       const wasLoading = state.loading;
       cancelPendingSpread();
       state.loading = false;
+      state.pageError = null;
       state.error = null;
       state.pendingTarget = null;
       if (pick) {
@@ -321,19 +381,20 @@
     }
 
     const cachedR = !force ? getCachedPage(right) : null;
-    const cachedL = !force ? getCachedPage(left) : null;
-    if (cachedR && cachedL) {
+    const cachedL = (!force && left != null) ? getCachedPage(left) : null;
+    if (cachedR && (single || cachedL)) {
       cancelPendingSpread();
       Object.assign(state, {
-        rightPage:right, leftPage:left, rightData:cachedR, leftData:cachedL,
-        juzNumber:data.JUZ_PAGES.filter(p => p <= n).length, loading:false, error:null, pendingTarget:null
+        rightPage:right, leftPage:left, rightData:cachedR, leftData:single ? null : cachedL,
+        juzNumber:data.JUZ_PAGES.filter(p => p <= n).length, loading:false, error:null, pageError:null, pendingTarget:null
       });
       const rows = verses();
       select((pick && pick(rows)) || rows.find(v => v.page === n) || rows[0]);
-      save();
       if (!silent) notify();
-      predecodeImage(cachedR.imageUrl);
-      predecodeImage(cachedL.imageUrl);
+      if (!isPhoneTextRenderer()) {
+        predecodeImage(cachedR.imageUrl);
+        if (cachedL) predecodeImage(cachedL.imageUrl);
+      }
       warmSpread(right, opts && opts.dir < 0 ? -1 : 1);
       return true;
     }
@@ -342,37 +403,41 @@
       pendingSpreadPage = right;
       state.pendingTarget = right;
       state.loading = true;
+      state.pageError = null;
       state.error = null;
       notify();
     } else {
       pendingSpreadPage = null;
       Object.assign(state, {
         rightPage:right, leftPage:left, rightData:null, leftData:null, activeAyah:null,
-        surahLabel:'', juzNumber:data.JUZ_PAGES.filter(p => p <= n).length, loading:true, error:null, pendingTarget:right
+        surahLabel:'', juzNumber:data.JUZ_PAGES.filter(p => p <= n).length, loading:true, error:null, pageError:null, pendingTarget:right
       });
       notify();
     }
 
     try {
-      const [r, l] = await Promise.all([getPage(right), getPage(left)]);
+      const pair = single ? [await getPage(right), null] : await Promise.all([getPage(right), getPage(left)]);
+      const r = pair[0], l = pair[1];
       if (seq !== navigation) return false;
       if (pendingSpreadPage === right) pendingSpreadPage = null;
       Object.assign(state, {
         rightPage:right, leftPage:left, rightData:r, leftData:l,
-        juzNumber:data.JUZ_PAGES.filter(p => p <= n).length, loading:false, error:null, pendingTarget:null
+        juzNumber:data.JUZ_PAGES.filter(p => p <= n).length, loading:false, error:null, pageError:null, pendingTarget:null
       });
       const rows = verses();
       select((pick && pick(rows)) || rows.find(v => v.page === n) || rows[0]);
-      save();
       if (!silent) notify();
-      predecodeImage(r.imageUrl);
-      predecodeImage(l.imageUrl);
+      if (!isPhoneTextRenderer()) {
+        predecodeImage(r.imageUrl);
+        if (l) predecodeImage(l.imageUrl);
+      }
       warmSpread(right, opts && opts.dir < 0 ? -1 : 1);
       return true;
     } catch (err) {
       if (seq !== navigation) return false;
       if (pendingSpreadPage === right) pendingSpreadPage = null;
       state.loading = false;
+      state.pageError = err.message;
       state.error = err.message;
       state.pendingTarget = null;
       notify();
@@ -387,11 +452,13 @@
   }
 
   function stepSpread(delta) {
+    const single = isSinglePage();
+    const maxPage = single ? 604 : 603;
     const now = Date.now();
     const rapid = !!spreadDebounceTimer || (now - lastSpreadTurnAt < 180);
     lastSpreadTurnAt = now;
     const baseRight = pendingSpreadPage != null ? pendingSpreadPage : state.rightPage;
-    const target = Math.min(603, Math.max(1, baseRight + delta));
+    const target = Math.min(maxPage, Math.max(1, baseRight + delta));
     if (target === baseRight && !spreadDebounceTimer) return;
     if (spreadDebounceTimer) {
       clearTimeout(spreadDebounceTimer);
@@ -399,7 +466,14 @@
     }
     if (!rapid) {
       pendingSpreadPage = null;
-      spread(target, { dir: delta, keepWhileLoading: true, pick: rows => rows.find(v => v.page === target) || rows[0] });
+      const previous = state.rightData && state.rightPage;
+      spread(target, { dir: delta, keepWhileLoading: true, pick: rows => rows.find(v => v.page === target) || rows[0] }).then(ok => {
+        // Only a deliberate forward turn from a loaded page counts. Jumps and rapid browsing never fill gaps.
+        if (!ok || !previous || delta < 0 || state.rightPage !== target) return;
+        for (let p = previous; p < target; p++) readPages.add(p);
+        save();
+        notify();
+      });
       return;
     }
     // Rapid turn: invalidate any in-flight spread immediately and debounce 120ms
@@ -407,8 +481,8 @@
     pendingSpreadPage = target;
     pendingSpreadDir = delta;
     Object.assign(state, {
-      rightPage: target, leftPage: target + 1, rightData: null, leftData: null, activeAyah: null,
-      surahLabel: '', juzNumber: data.JUZ_PAGES.filter(p => p <= target).length, loading: true, error: null, pendingTarget: target
+      rightPage: target, leftPage: single ? null : target + 1, rightData: null, leftData: null, activeAyah: null,
+      surahLabel: '', juzNumber: data.JUZ_PAGES.filter(p => p <= target).length, loading: true, error: null, pageError: null, pendingTarget: target
     });
     notify();
     spreadDebounceTimer = setTimeout(() => {
@@ -430,27 +504,37 @@
         prefs = pair[0] || pair[1];
       }
       prefs = prefs && typeof prefs === 'object' ? prefs : {};
+      try {
+        const recent = JSON.parse(localStorage.getItem('itv.mushaf.position'));
+        if (recent && recent.updatedAt > (prefs.updatedAt || 0)) prefs = recent;
+      } catch (_) {}
+      // Legacy page numbers identify a bookmark only. Earlier pages need explicit confirmation.
+      if (Array.isArray(prefs.readPages)) prefs.readPages.forEach(p => {
+        if (Number.isInteger(p) && p > 0 && p <= 604) readPages.add(p);
+      });
       if (data.RECITERS.some(r => r.id === prefs.reciterId && r.everyayahFolder)) state.reciterId = prefs.reciterId;
       if (VALID_THEMES.includes(prefs.theme)) applyTheme(prefs.theme);
       else if (prefs.nightMode === true || prefs.night === true) applyTheme('night');
-      else applyTheme('day');
+      else applyTheme('auto');
       const saved = Math.min(604, Math.max(1, Math.trunc(Number(prefs.page)) || 1));
-      const lastSurah = Math.max(0, Math.trunc(Number(prefs.lastSurah)) || 0);
-      const lastAyah = Math.max(0, Math.trunc(Number(prefs.lastAyah)) || 0);
+      const lastSurah = Number(prefs.surah || prefs.lastSurah) || 0;
+      const lastAyah = Number(prefs.ayah || prefs.lastAyah) || 0;
       state.savedPage = saved;
       state.savedSurah = lastSurah;
       state.savedAyah = lastAyah;
       if (!state.rightData && navigation === 0) {
-        const right = saved % 2 ? saved : saved - 1;
+        const single = isSinglePage();
+        const right = single ? saved : (saved % 2 ? saved : saved - 1);
         state.rightPage = right;
-        state.leftPage = right + 1;
+        state.leftPage = single ? null : (right + 1);
         state.surahLabel = surahLabelForPage(saved) || state.surahLabel;
         state.juzNumber = data.JUZ_PAGES.filter(p => p <= saved).length || 1;
       }
       notify();
       return { page: saved, lastSurah, lastAyah, reciterId: state.reciterId, theme: state.theme, surahLabel: state.surahLabel };
     })();
-    return prefsTask;
+    return prefsTask.then(() => ({page: state.savedPage, lastSurah: state.savedSurah, lastAyah: state.savedAyah,
+      reciterId: state.reciterId, theme: state.theme, themePreference: state.themePreference, surahLabel: state.surahLabel}));
   }
 
   function init() {
@@ -458,9 +542,26 @@
       const seq = navigation;
       const prefs = await loadPrefs();
       if (seq !== navigation) return;
-      await goToPage((prefs && prefs.page) || state.savedPage || 1);
+      await spread(prefs.page, { pick: rows => rows.find(v => v.surah === prefs.lastSurah && v.ayah === prefs.lastAyah) ||
+        rows.find(v => v.page === prefs.page) || rows[0] });
     })();
     return initTask;
+  }
+
+  let repeatRows = [];
+  function freezeRepeat(ref) {
+    repeatRows = [];
+    state.repeatRange = null;
+    if (!ref || (state.repeatMode !== 'page' && state.repeatMode !== 'spread')) return;
+    repeatRows = verses().filter(v => state.repeatMode === 'spread' || v.page === ref.page).map(copyRef);
+    if (!repeatRows.length) return;
+    const first = repeatRows[0], last = repeatRows[repeatRows.length - 1];
+    state.repeatRange = { startAyahKey: first.surah + ':' + first.ayah, endAyahKey: last.surah + ':' + last.ayah };
+  }
+  function nextRepeated(ref) {
+    if (!repeatRows.length || !['page', 'spread'].includes(state.repeatMode)) return null;
+    const i = repeatRows.findIndex(v => v.verseId === ref.verseId);
+    return i < 0 ? null : repeatRows[(i + 1) % repeatRows.length];
   }
 
   function nextForPreload(ref) {
@@ -469,7 +570,8 @@
     const rows = verses();
     const vid = ref.verseId || data.surahAyahToVerseId(ref.surah, ref.ayah);
     if (state.repeatMode === 'range' && state.hifzRange && vid >= state.hifzRange.endVid) return state.hifzRange.startRef;
-    if (state.repeatMode === 'page' && rows.length && vid === rows[rows.length - 1].verseId) return rows[0];
+    const repeated = nextRepeated(ref);
+    if (repeated) return repeated;
     const idx = rows.findIndex(v => v.verseId === vid);
     if (idx >= 0 && idx + 1 < rows.length) return rows[idx + 1];
     return vid ? data.verseIdToSurahAyah(vid + 1) : null;
@@ -492,7 +594,54 @@
     if (typeof fetch === 'function') fetch(src, { mode: 'no-cors' }).catch(() => {});
   }
 
+  let trackRetries = 0, trackRetryAt = 0, trackWatch = null, retryRef = null, retryOffset = 0;
+  function resetTrackRetry() {
+    clearTimeout(trackWatch);
+    trackWatch = null;
+    trackRetries = trackRetryAt = retryOffset = 0;
+    retryRef = null;
+  }
+  function retryNow(automatic) {
+    if (!retryRef || player.getState().mode !== 'mushaf') return false;
+    const ref = retryRef;
+    clearRetryTimer();
+    trackRetryAt = 0;
+    if (!automatic) trackRetries = 0;
+    start(ref, session, { retry: true, skipBasmala: !playingBasmala, background: !isRefOnSpread(ref) });
+    return true;
+  }
+  function retryTrack(ref, token) {
+    if (token !== session || trackRetryAt || !hasLoadedTrack) return;
+    clearTimeout(trackWatch);
+    clearRetryTimer();
+    if (!useNative()) {
+      const el = player.getElement();
+      retryOffset = el.currentTime || retryOffset;
+      detachHandlers(el);
+      el.pause();
+    }
+    nativeToken = 0;
+    retryRef = ref;
+    state.playing = false;
+    if (trackRetries >= 8) { playError(); return; }
+    const delay = [5000, 15000, 30000, 60000][Math.min(trackRetries++, 3)];
+    trackRetryAt = Date.now() + delay;
+    retryTimer = setTimeout(() => retryNow(true), delay);
+    external(true);
+    notify();
+  }
+  function watchTrack(el, ref, token) {
+    clearTimeout(trackWatch);
+    const position = el.currentTime;
+    trackWatch = setTimeout(() => {
+      if (token !== session || !hasLoadedTrack || el.ended || trackRetryAt) return;
+      if (el.currentTime > position) watchTrack(el, ref, token);
+      else retryTrack(ref, token);
+    }, 15000);
+  }
+
   function playError(err) {
+    clearTimeout(trackWatch);
     clearRetryTimer();
     const hadNative = useNative() && (nativeToken !== 0 || hasLoadedTrack);
     nativeToken = 0;
@@ -511,8 +660,11 @@
     }
     hasLoadedTrack = false;
     state.playing = false;
-    state.error = err || loadText('mushaf.errPlay', 'تعذر تشغيل تلاوة الآية', "Couldn't play this ayah's recitation");
-    external(false, state.error);
+    const msg = err || loadText('mushaf.errPlay', 'تعذر تشغيل تلاوة الآية', "Couldn't play this ayah's recitation");
+    state.playbackError = msg;
+    external(false, msg);
+    const app = window.__ISLAMIC_APP__;
+    if (app && typeof app.toast === 'function') app.toast(msg);
     notify();
   }
 
@@ -540,7 +692,7 @@
         }, RETRY_DELAYS[retryIdx]);
         return;
       }
-      playError();
+      retryTrack(ref, token);
     });
   }
 
@@ -559,10 +711,11 @@
         start(inSpread, token, { fromAutoAdvance: true });
         return;
       }
-      const target = state.rightPage + 2;
-      if (target > 603) { stop(); return; }
+      const single = isSinglePage();
+      const target = state.rightPage + (single ? 1 : 2);
+      if (target > (single ? 604 : 603)) { stop(); return; }
       if (!await spread(target, { silent: true }) || token !== session) {
-        if (token === session) playError(state.error);
+        if (token === session) playError(state.pageError || state.error);
         return;
       }
       const nextRows = verses();
@@ -610,6 +763,7 @@
 
   function handleTrackEnded(ref, token, el) {
     if (token !== session || !hasLoadedTrack) return;
+    resetTrackRetry();
     if (playingBasmala) {
       playingBasmala = false;
       const target = basmalaTargetRef || ref;
@@ -629,14 +783,34 @@
       return;
     }
     repetitions = 0;
-    const rows = verses();
-    const onSpread = isRefOnSpread(ref, state.rightPage, state.leftPage);
     if (state.repeatMode === 'range' && state.hifzRange && ref.verseId >= state.hifzRange.endVid) {
       const target = state.hifzRange.startRef;
-      if (target) { start(target, token, { fromAutoAdvance: true, skipBasmala: true }); return; }
+      if (target) {
+        if (!isRefOnSpread(target, state.rightPage, state.leftPage)) {
+          Promise.resolve(target.page || locate(target.surah, target.ayah, token)).then(startPage => {
+            if (token !== session) return;
+            if (!startPage) { start(target, token, { fromAutoAdvance: true, skipBasmala: true }); return; }
+            return spread(startPage, {
+              silent: true,
+              pick: r => r.find(v => v.verseId === target.verseId || (v.surah === target.surah && v.ayah === target.ayah)) || r[0]
+            }).then(ok => {
+              if (token !== session) return;
+              if (!ok) { playError(state.pageError || state.error); return; }
+              const fresh = verses().find(v => v.verseId === target.verseId || (v.surah === target.surah && v.ayah === target.ayah)) || target;
+              start(fresh, token, { fromAutoAdvance: true, skipBasmala: true });
+            });
+          }).catch(() => {
+            if (token === session) playError();
+          });
+          return;
+        }
+        start(target, token, { fromAutoAdvance: true, skipBasmala: true });
+        return;
+      }
     }
-    if (state.repeatMode === 'page' && onSpread && rows.length && ref.verseId === rows[rows.length - 1].verseId) {
-      start(rows[0], token, { fromAutoAdvance: true });
+    const repeated = nextRepeated(ref);
+    if (repeated) {
+      start(repeated, token, { fromAutoAdvance: true, background: !isRefOnSpread(repeated) });
       return;
     }
     advanceRecitation(ref, token);
@@ -645,6 +819,7 @@
   function handleNativeEvent(ev) {
     if (!ev || !nativeToken || ev.token !== nativeToken) return;
     if (ev.type === 'stopped') {
+      resetTrackRetry();
       clearRetryTimer();
       nativeToken = 0;
       nativePaused = false;
@@ -662,10 +837,12 @@
     const ref = activeTrackRef || state.playingAyah || state.activeAyah;
     if (!ref) return;
     if (ev.type === 'playing') {
+      clearTimeout(trackWatch);
+      retryRef = null;
       clearRetryTimer();
       nativePaused = false;
       state.playing = true;
-      state.error = null;
+      state.playbackError = null;
       external();
       notify();
     } else if (ev.type === 'paused') {
@@ -684,7 +861,7 @@
         surah: ref.surah,
         ayah: ref.ayah
       });
-      playError();
+      retryTrack(ref, session);
     }
   }
 
@@ -695,18 +872,14 @@
   function start(ref, token, opts) {
     if (token !== session || !ref) return;
     opts = opts || {};
+    if (!opts.retry) resetTrackRetry();
+    if (!opts.fromAutoAdvance && !opts.retry && !opts.skipBasmala && !opts.isRepeat) freezeRepeat(ref);
     const background = !!opts.background;
     state.playingAyah = copyRef(ref);
-    if (ref.surah && ref.ayah) {
-      state.savedSurah = Number(ref.surah) || 0;
-      state.savedAyah = Number(ref.ayah) || 0;
-      if (ref.page) state.savedPage = ref.page;
-    }
     if (!background && isRefOnSpread(ref, state.rightPage, state.leftPage)) {
       select(ref);
-    }
-    save();
-    state.error = null;
+    } else save(ref);
+    state.playbackError = null;
     const shouldBasmala = !opts.skipBasmala && ref.ayah === 1 && ref.surah !== 1 && ref.surah !== 9 &&
       (opts.fromAutoAdvance || !opts.isRepeat);
     const ayahUrl = urlFor(ref);
@@ -728,6 +901,9 @@
       external(true);
       notify();
       const nextUrl = shouldBasmala ? ayahUrl : nextUrlForPreload(ref);
+      trackWatch = setTimeout(() => {
+        if (nativeToken === nTok && !state.playing && !nativePaused) retryTrack(ref, token);
+      }, 15000);
       tv.audioPlay([src], nTok, false, nextUrl).catch(err => {
         if (token !== session || nativeToken !== nTok || !hasLoadedTrack) return;
         console.warn('[MushafEngine] native audioPlay failed:', {
@@ -736,12 +912,15 @@
           surah: ref.surah,
           ayah: ref.ayah
         });
-        playError();
+        retryTrack(ref, token);
       });
       return;
     }
     el.preload = 'auto';
     el.src = src;
+    if (opts.retry && retryOffset > 0) {
+      try { el.currentTime = retryOffset; } catch (_) {}
+    }
     playTrack(ref, token, shouldBasmala ? ayahUrl : null);
   }
 
@@ -749,14 +928,17 @@
     const el = player.getElement();
     const current = () => token === session && hasLoadedTrack;
     state.playing = false;
+    watchTrack(el, ref, token);
     el.onplaying = () => {
       if (!current()) return;
       clearRetryTimer();
+      retryRef = null;
+      watchTrack(el, ref, token);
       state.playing = true;
       external();
       notify();
     };
-    el.onwaiting = () => { if (current()) external(true); };
+    el.onwaiting = el.onstalled = () => { if (current()) external(true); };
     el.onerror = () => {
       if (!current()) return;
       clearRetryTimer();
@@ -768,7 +950,7 @@
         surah: ref.surah,
         ayah: ref.ayah
       });
-      playError();
+      retryTrack(ref, token);
     };
     el.onended = () => {
       if (!current()) return;
@@ -806,13 +988,15 @@
 
     if (!rows.length) return;
     let ref = index >= 0 ? rows[index + direction] : rows[direction > 0 ? 0 : rows.length - 1];
-    const target = state.rightPage + 2 * direction;
+    const single = isSinglePage();
+    const target = state.rightPage + (single ? 1 : 2) * direction;
     repetitions = 0;
-    if (!ref && (target < 1 || target > 603)) { if (play) stop(); return; }
-    const token = play ? own() : ++session;
+    if (!ref && (target < 1 || target > (single ? 604 : 603))) { if (play) stop(); return; }
+    const token = play ? await own() : ++session;
+    if (token !== session) return;
     if (!ref) {
       if (!await spread(target, { silent: true }) || token !== session) {
-        if (token === session && play) playError(state.error);
+        if (token === session && play) playError(state.pageError || state.error);
         return;
       }
       const next = verses();
@@ -870,7 +1054,8 @@
     if (!id) return;
     playingBasmala = false;
     basmalaTargetRef = null;
-    const token = own();
+    const token = await own();
+    if (token !== session) return;
     repetitions = 0;
     try {
       let ref = verses().find(v => v.verseId === id);
@@ -891,24 +1076,26 @@
   async function playCurrentSpread() {
     playingBasmala = false;
     basmalaTargetRef = null;
-    const token = own();
+    const token = await own();
+    if (token !== session) return;
     repetitions = 0;
     if (!await spread(state.rightPage, { silent: true }) || token !== session) {
-      if (token === session) playError(state.error);
+      if (token === session) playError(state.pageError || state.error);
       return;
     }
-    start(verses()[0], token);
+    start(state.repeatMode === 'page' && state.activeAyah ? state.activeAyah : verses()[0], token);
   }
 
   async function resumeAudio() {
     cancelPendingSpread();
-    const prefs = await loadPrefs();
-    const savedPage = (prefs && prefs.page) || state.savedPage || 1;
-    const savedSurah = (prefs && prefs.lastSurah) || state.savedSurah || 0;
-    const savedAyah = (prefs && prefs.lastAyah) || state.savedAyah || 0;
+    await loadPrefs();
+    const savedPage = state.savedPage || 1;
+    const savedSurah = state.savedSurah;
+    const savedAyah = state.savedAyah;
     playingBasmala = false;
     basmalaTargetRef = null;
-    const token = own();
+    const token = await own();
+    if (token !== session) return;
     repetitions = 0;
     try {
       if (savedSurah && savedAyah && data.surahAyahToVerseId(savedSurah, savedAyah)) {
@@ -930,7 +1117,7 @@
       }
       const ok = await spread(savedPage, { silent: true });
       if (token !== session) return;
-      if (!ok) throw new Error(state.error || loadText('mushaf.errMushaf', 'تعذر تحميل صفحة المصحف', "Couldn't load the Mushaf page"));
+      if (!ok) throw new Error(state.pageError || state.error || loadText('mushaf.errMushaf', 'تعذر تحميل صفحة المصحف', "Couldn't load the Mushaf page"));
       const rows = verses();
       const first = rows.find(v => v.page === savedPage) || rows[0];
       if (!first) throw new Error(loadText('mushaf.errPage', 'تعذر تحميل آيات الصفحة', "Couldn't load the ayahs of this page"));
@@ -969,6 +1156,8 @@
 
   function togglePlay() {
     const resumeRef = state.playingAyah || activeTrackRef;
+    if (!wantsPlay() && player.claimPlayback) player.claimPlayback();
+    if (trackRetryAt) { stop(); return; }
     if (useNative()) {
       if (wantsPlay()) {
         if (!state.playing) return;
@@ -1042,11 +1231,147 @@
   }
 
   function cycleTheme() {
-    const idx = VALID_THEMES.indexOf(state.theme);
+    const idx = VALID_THEMES.indexOf(state.themePreference);
     setTheme(VALID_THEMES[(idx + 1) % VALID_THEMES.length]);
   }
 
+  // One validated chapter per entry. An interrupted download can resume at any missing chapter.
+  const packName = 'itv-tafsir-v1';
+  const coverage = Object.create(null);
+  let packTask = null, packGeneration = 0, lastEdition = 'tafsir';
+  try {
+    const previous = localStorage.getItem(packName + ':selected');
+    if (previous) lastEdition = editionCode(previous);
+  } catch (_) {}
+  function editionCode(edition) {
+    const value = String(edition || 'tafsir').toLowerCase();
+    if (['ar', '16', 'ar-tafsir-muyassar', 'muyassar', 'tafsir'].includes(value)) return 'tafsir';
+    if (!/^[a-z]{2}$/.test(value) || !tv.getTranslationSpec || !tv.getTranslationSpec(value)) throw new Error('Unknown edition');
+    return value;
+  }
+  function packKey(code, surah) {
+    return 'https://api.quran.com/itv-cache/' + packName + '/' + code + '/' + surah;
+  }
+  function getOfflineTafsirStatus(edition) {
+    const code = editionCode(edition || lastEdition);
+    if (!coverage[code]) {
+      let stored;
+      try { stored = JSON.parse(localStorage.getItem(packName + ':' + code)); } catch (_) {}
+      coverage[code] = new Set(Array.isArray(stored) ? stored.filter(n => Number.isInteger(n) && n >= 1 && n <= 114) : []);
+    }
+    const completed = coverage[code].size;
+    return { edition: code, completed, total: 114, pct: Math.floor(completed * 100 / 114),
+      complete: completed === 114, downloading: !!packTask && packTask.code === code };
+  }
+  function setCoverage(code, surah, present) {
+    if (present) coverage[code].add(surah);
+    else coverage[code].delete(surah);
+    try { localStorage.setItem(packName + ':' + code, JSON.stringify(Array.from(coverage[code]))); } catch (_) {}
+  }
+  async function storedChapter(code, surah) {
+    const key = packKey(code, surah);
+    let rows;
+    try { rows = JSON.parse(localStorage.getItem(key)); } catch (_) {}
+    if (!rows && window.caches) {
+      try {
+        const response = await (await window.caches.open(packName)).match(key);
+        if (response) rows = await response.json();
+      } catch (_) {}
+    }
+    return Array.isArray(rows) && rows.length === data.getSurahByNumber(surah).ayahs ? rows : null;
+  }
+  async function lookupOfflineTafsir(edition, s, a) {
+    let code;
+    try { code = editionCode(edition); } catch (_) { return null; }
+    getOfflineTafsirStatus(code);
+    // Cache Storage can outlive a cleared or quota-limited localStorage manifest.
+    if (!coverage[code].has(+s) && !window.caches) return null;
+    const rows = await storedChapter(code, +s);
+    if (!rows || !rows[a - 1]) {
+      if (coverage[code].has(+s)) setCoverage(code, +s, false);
+      return null;
+    }
+    if (!coverage[code].has(+s)) setCoverage(code, +s, true);
+    const spec = code !== 'tafsir' && tv.getTranslationSpec(code);
+    return { ok: true, offline: true, surah: +s, ayah: +a, text: rows[a - 1], lang: spec ? code : 'ar',
+      dir: spec ? spec.dir : 'rtl', source: spec ? spec.name : 'التفسير الميسر' };
+  }
+  async function fetchChapter(code, s) {
+    const tafsir = code === 'tafsir';
+    const route = tafsir ? 'tafsirs/16/by_chapter/' + s + '?' :
+      'verses/by_chapter/' + s + '?translations=' + tv.getTranslationSpec(code).id + '&';
+    const ctrl = new AbortController();
+    const timeout = setTimeout(() => ctrl.abort(), 30000);
+    try {
+      const response = await fetch('https://api.quran.com/api/v4/' + route + 'per_page=300', { signal: ctrl.signal });
+      if (!response.ok) throw new Error('HTTP ' + response.status);
+      const body = await response.json(), rows = [];
+      (tafsir ? body.tafsirs : body.verses).forEach(row => {
+        const key = String(row.verse_key).split(':');
+        const text = tafsir ? row.text : row.translations[0].text;
+        if (+key[0] === s && text) rows[+key[1] - 1] = text.replace(/<sup[^>]*>.*?<\/sup>/gi, '').replace(/<[^>]*>/g, ' ').trim();
+      });
+      const count = data.getSurahByNumber(s).ayahs;
+      if (rows.length !== count || rows.filter(Boolean).length !== count) throw new Error('Incomplete chapter ' + s);
+      return rows;
+    } finally { clearTimeout(timeout); }
+  }
+  async function downloadOfflineTafsirPack(edition, onProgress) {
+    const code = editionCode(edition);
+    if (packTask) {
+      if (packTask.code === code) { await packTask.promise; return getOfflineTafsirStatus(code); }
+      throw new Error('Another edition is downloading');
+    }
+    lastEdition = code;
+    try { localStorage.setItem(packName + ':selected', code); } catch (_) {}
+    getOfflineTafsirStatus(code);
+    const generation = packGeneration;
+    const task = packTask = { code };
+    task.promise = (async () => {
+      let cache;
+      try { if (window.caches) cache = await window.caches.open(packName); } catch (_) {}
+      for (let s = 1; s <= 114; s++) {
+        if (generation !== packGeneration) break;
+        const key = packKey(code, s);
+        if (!await storedChapter(code, s)) {
+          setCoverage(code, s, false);
+          const rows = await fetchChapter(code, s);
+          if (generation !== packGeneration) break;
+          const raw = JSON.stringify(rows);
+          let saved = false;
+          if (cache) {
+            try { await cache.put(key, new Response(raw)); saved = true; } catch (_) {}
+          }
+          if (!saved) localStorage.setItem(key, raw);
+        }
+        setCoverage(code, s, true);
+        if (onProgress) onProgress(getOfflineTafsirStatus(code));
+      }
+    })();
+    try { await task.promise; } finally { packTask = null; }
+    return getOfflineTafsirStatus(code);
+  }
+  async function clearOfflineTafsirPack(edition) {
+    const code = editionCode(edition || lastEdition);
+    if (packTask && packTask.code === code) {
+      ++packGeneration;
+      await packTask.promise.catch(() => {});
+    }
+    let cache;
+    try { if (window.caches) cache = await window.caches.open(packName); } catch (_) {}
+    for (let s = 1; s <= 114; s++) {
+      const key = packKey(code, s);
+      if (cache) await cache.delete(key);
+      try { localStorage.removeItem(key); } catch (_) {}
+    }
+    coverage[code] = new Set();
+    try { localStorage.removeItem(packName + ':' + code); } catch (_) {}
+    return getOfflineTafsirStatus(code);
+  }
+
   window.MushafEngine = {
+    getKhatmahStats, markPageRead, markPagesReadUpTo, resolveAutoTheme, retryNow,
+    downloadOfflineTafsirPack, getOfflineTafsirStatus, clearOfflineTafsirPack, lookupOfflineTafsir,
     init,
     loadPrefs,
     getState: () => Object.assign({}, state),
@@ -1058,8 +1383,17 @@
     },
     goToPage,
     retrySpread,
-    nextSpread: () => stepSpread(2),
-    prevSpread: () => stepSpread(-2),
+    notifyPageReady: () => syncLoadState(),
+    selectAyah(s, a, page) {
+      const ref = verses().find(v => v.surah === +s && v.ayah === +a && (!page || v.page === +page)) ||
+        verses().find(v => v.surah === +s && v.ayah === +a);
+      if (!ref) return false;
+      select(ref);
+      notify();
+      return true;
+    },
+    nextSpread: () => stepSpread(isSinglePage() ? 1 : 2),
+    prevSpread: () => stepSpread(isSinglePage() ? -1 : -2),
     returnToRecitation,
     async goToSurah(n) {
       cancelPendingSpread();
@@ -1094,12 +1428,13 @@
       }
     },
     setRepeatMode(mode) {
-      if (!['off', 'ayah3', 'ayahInf', 'page', 'range'].includes(mode)) return;
+      if (!['off', 'ayah3', 'ayahInf', 'page', 'spread', 'range'].includes(mode)) return;
       state.repeatMode = mode;
       if (mode !== 'range') state.hifzRange = null;
       repetitions = 0;
       lastWarmedUrl = null;
       const ref = state.playingAyah || state.activeAyah;
+      freezeRepeat(ref);
       if (hasLoadedTrack && ref) warmAudio(ref);
       notify();
     },
@@ -1185,9 +1520,22 @@
   function syncLoadState() {
     const room = document.getElementById('room-mushaf');
     if (!room || !room.classList.contains('is-active')) { showLoadState(''); return; }
+    if (isPhoneTextRenderer()) {
+      const hasTextPage = !!room.querySelector('#page-right .phone-page .ayah-poly');
+      if (!state.loading && state.pageError) { showLoadState('error'); return; }
+      if (hasTextPage && state.rightData && !state.loading) { showLoadState(''); return; }
+      if (loadMode === 'error') return;
+      const box = document.getElementById('m-loadstate');
+      if (box) box.classList.toggle('is-soft', hasTextPage || !room.querySelector('#book .page.is-loading'));
+      showLoadState('loading');
+      if (!loadTimer) loadTimer = setTimeout(() => { loadTimer = null; if (loadMode === 'loading') showLoadState('error'); }, LOAD_TIMEOUT_MS);
+      return;
+    }
     let pending = false;
-    room.querySelectorAll('#book .page img').forEach(img => { if (!img.classList.contains('is-ready')) pending = true; });
-    if (!state.loading && state.error) { showLoadState('error'); return; }
+    room.querySelectorAll('#book .page img').forEach(img => {
+      if (img.getAttribute('src') && !img.classList.contains('is-ready')) pending = true;
+    });
+    if (!state.loading && state.pageError) { showLoadState('error'); return; }
     if (!state.loading && !pending) { showLoadState(''); return; }
     if (loadMode === 'error') return;                       // stays until Retry or until the pages arrive
     // A page turn keeps the previous spread readable while the next one loads: hold the card back longer then (CSS).
@@ -1199,11 +1547,14 @@
   function retrySpread() {
     const right = state.pendingTarget || state.rightPage || state.savedPage || 1;
     pages.delete(right);
-    pages.delete(right + 1);
-    document.querySelectorAll('#book .page img').forEach(img => {
-      const src = img.getAttribute('src');
-      if (src && !img.classList.contains('is-ready')) { img.dataset.fb = ''; img.src = src; }   // restart a failed image load
-    });
+    if (!isSinglePage()) pages.delete(right + 1);
+    if (!isPhoneTextRenderer()) {
+      document.querySelectorAll('#book .page img').forEach(img => {
+        const src = img.getAttribute('src');
+        if (src && !img.classList.contains('is-ready')) { img.dataset.fb = ''; img.src = src; }   // restart a failed image load
+      });
+    }
+    state.pageError = null;
     state.error = null;
     loadMode = '';
     syncLoadState();
@@ -1214,7 +1565,7 @@
     if (!room || !book || typeof MutationObserver !== 'function') return;
     listeners.add(syncLoadState);
     const obs = new MutationObserver(syncLoadState);
-    obs.observe(book, { subtree: true, attributes: true, attributeFilter: ['class'] });
+    obs.observe(book, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
     obs.observe(room, { attributes: true, attributeFilter: ['class'] });
     let tries = 0;
     (function register() {

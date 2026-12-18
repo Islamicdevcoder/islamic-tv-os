@@ -1,15 +1,39 @@
 (function () {
+  var root = document.documentElement;
   var t = '';
   try {
     var f = JSON.parse(localStorage.getItem('itv.settings.fast') || 'null');
     if (f) {
       if (typeof f.theme === 'string') {
         t = f.theme;
-        document.documentElement.setAttribute('data-theme', t);
+        root.setAttribute('data-theme', t);
       }
       if (f.largePrint) {
-        document.documentElement.setAttribute('data-fs', 'large');
+        root.setAttribute('data-fs', 'large');
       }
+    }
+  } catch (e) {}
+  try {
+    var search = location.search || '';
+    var hasParam = function (k) {
+      return new RegExp('(?:^|[?&])' + k + '=1(?:&|$)').test(search);
+    };
+    var mode = root.getAttribute('data-mode') || '';
+    var isTauri = !!(window.__TAURI__ || window.__TAURI_INTERNALS__ || /(?:^|\.)tauri\.localhost$/i.test(location.hostname || ''));
+    if (!mode) {
+      if (hasParam('wallpaper')) mode = 'wallpaper';
+      else if (hasParam('newtab')) mode = 'newtab';
+      else if (hasParam('desktop') || isTauri) mode = 'desktop';
+      if (mode) root.setAttribute('data-mode', mode);
+    }
+    var isTv = !!(window.Glasshouse || window.PalmServiceBridge || location.hostname === 'appassets.islamic.tv');
+    var forceTv = !!(document.body && document.body.classList.contains('force-tv-view'));
+    var w = window.innerWidth || 0;
+    var h = window.innerHeight || 0;
+    var isAndroidPhone = !!window.IslamicAndroid && !forceTv && (w === 0 || h === 0 || h >= w);
+    var isNonMobileSurface = mode === 'desktop' || mode === 'wallpaper' || mode === 'newtab' || isTauri;
+    if (isAndroidPhone || (!isTv && !isNonMobileSurface && !forceTv && w > 0 && w < 900 && h > w)) {
+      root.classList.add('is-mobile-portrait');
     }
   } catch (e) {}
   var m = {

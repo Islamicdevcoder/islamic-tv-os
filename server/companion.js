@@ -19,7 +19,7 @@ let createSmartHome = null;
 try { createSmartHome = require('./smarthome.js'); } catch (_) {}
 let OtaCtrl = null;
 try { OtaCtrl = require('./ota.js'); } catch (_) {}
-const COMPANION_VERSION = '6.1.0';
+const COMPANION_VERSION = '6.2.0';
 let SmartHomeCtrl = null;
 
 function gzipAsync(buf, level) {
@@ -71,7 +71,7 @@ function sha1Etag(buf) {
 }
 function stripSecrets(obj) {
   return JSON.parse(JSON.stringify(obj, (key, value) =>
-    ['safePin', '__proto__', 'constructor', 'prototype'].includes(key) ? undefined : value));
+    ['safePin', 'safePinHash', 'parentPin', '__proto__', 'constructor', 'prototype'].includes(key) ? undefined : value));
 }
 
 let netIdCache = null;
@@ -1088,7 +1088,8 @@ const VolSub = (() => {
       freshMs = Date.now();
       backoffMs = 5000;
       if (changed && typeof TvMedia !== 'undefined' && TvMedia && TvMedia.emitEvent) {
-        TvMedia.emitEvent({ type: 'volume', volume: v.volume, muted: v.muteStatus, ts: Date.now() });
+        AdhanCtrl.noteVolume(v.volume);
+        TvMedia.emitEvent({ type: 'volume', volume: v.volume, level: v.volume, muted: v.muteStatus, ts: Date.now() });
       }
     });
     if (child.stdout) child.stdout.on('data', parse);
@@ -1125,7 +1126,7 @@ const VolSub = (() => {
     current = { volume: v.volume, muteStatus: v.muteStatus };
     freshMs = Date.now();
     if (changed && typeof TvMedia !== 'undefined' && TvMedia && TvMedia.emitEvent) {
-      TvMedia.emitEvent({ type: 'volume', volume: v.volume, muted: v.muteStatus, ts: Date.now() });
+      TvMedia.emitEvent({ type: 'volume', volume: v.volume, level: v.volume, muted: v.muteStatus, ts: Date.now() });
     }
   }
   function invalidate() {
@@ -1199,6 +1200,9 @@ const TvMedia = (() => {
     nextUrl: '',
     isLive: false,
     isAdhan: false,
+    adhanPrayer: '',
+    pcmGain: 1,
+    pcmFadeMs: 0,
     pcmStartup: null,
     curlProc: null,
     mpgProc: null,
@@ -1383,6 +1387,10 @@ const TvMedia = (() => {
     let mpgFailed = false;
     let curlExitCode = prefetchedBuf ? 0 : null;
     let mpgExitCode = null;
+    let pcmSamples = 0;
+    let pcmCarry = null;
+    const pcmGain = cur.pcmGain;
+    const fadeSamples = Math.round(cur.pcmFadeMs * 44100 * 2 / 1000);
 
     const failAttempt = (reason) => {
       if (attemptDone || cur.runId !== runId || cur.ended) return;
@@ -1406,6 +1414,8 @@ const TvMedia = (() => {
       cur.paused = false;
       cur.loading = false;
       cur.error = String(reason || 'Audio playback failed');
+      if (SleepCtrl.status().trackToken === token) SleepCtrl.set({ minutes: 0 });
+      if (cur.isAdhan) AdhanCtrl.restoreVolume().catch(() => {});
       emitAudio({ type: 'error', token, url, error: cur.error, rev: ++cur.rev });
     };
 
@@ -1476,8 +1486,30 @@ const TvMedia = (() => {
         emitAudio({ type: 'playing', token, url, rev: ++cur.rev });
         if (cur.nextUrl && !cur.isLive) triggerPrefetch(cur.nextUrl);
       }
+      let outChunk = chunk;
+      if ((pcmGain < 0.999 || fadeSamples) && chunk && chunk.length > 0) {
+        const srcBuf = pcmCarry ? Buffer.concat([pcmCarry, chunk]) : chunk;
+        const evenLen = srcBuf.length & ~1;
+        pcmCarry = srcBuf.length > evenLen ? srcBuf.slice(evenLen) : null;
+        if (evenLen > 0) {
+          outChunk = Buffer.allocUnsafe(evenLen);
+          for (let off = 0; off < evenLen; off += 2) {
+            let g = pcmGain;
+            if (pcmSamples < fadeSamples) {
+              g = pcmGain * (0.08 + 0.92 * (pcmSamples / fadeSamples));
+            }
+            let v = Math.round(srcBuf.readInt16LE(off) * g);
+            if (v > 32767) v = 32767;
+            else if (v < -32768) v = -32768;
+            outChunk.writeInt16LE(v, off);
+            pcmSamples++;
+          }
+        } else {
+          outChunk = null;
+        }
+      }
       const startup = cur.pcmStartup;
-      const ok = paProc.stdin.write(chunk, startup ? err => {
+      const ok = !outChunk ? true : paProc.stdin.write(outChunk, startup ? err => {
         if (cur.pcmStartup !== startup || cur.paProc !== paProc) return;
         if (err) return failAttempt(err.message);
         cur.pcmStartup = null;
@@ -1551,7 +1583,8 @@ const TvMedia = (() => {
         }
         attemptDone = true;
         // Suppress "ended" so the launcher cannot auto-advance to another surah.
-        if (!cur.isLive && !cur.url.startsWith('offline://') && SleepCtrl.finishTrack()) return;
+        if (!cur.isLive && !cur.url.startsWith('offline://') && SleepCtrl.finishTrack(token)) return;
+        const wasAdhan = cur.isAdhan;
         cur.ended = true;
         cur.playing = false;
         cur.loading = false;
@@ -1559,6 +1592,7 @@ const TvMedia = (() => {
         teardownMedia(false);
         logAudio('ended token=' + token + ' url=' + url);
         emitAudio({ type: 'ended', token, url, rev: ++cur.rev });
+        if (wasAdhan) AdhanCtrl.completed();
       };
       if (code === 0 && !signal && ((curlProc && curlExitCode === null) || mpgExitCode === null)) {
         const settleTimer = setTimeout(finalizePaExit, 60);
@@ -1569,7 +1603,11 @@ const TvMedia = (() => {
     });
   }
 
-  function playNative(urls, token, isLive, nextUrl, usbFd) {
+  async function playNative(urls, token, isLive, nextUrl, fadeMs, usbFd) {
+    if (cur.playing || cur.loading || cur.paused) handleStop(true, true);
+    const expected = cur.runId;
+    await AdhanCtrl.cancel();
+    if (cur.runId !== expected) fail(409, 'Playback superseded');
     const runId = ++cur.runId;
     teardownMedia(false);
     cur.fgMissCount = 0;
@@ -1579,6 +1617,9 @@ const TvMedia = (() => {
     cur.url = urls[0];
     cur.nextUrl = isLive ? '' : (nextUrl || '');
     cur.isAdhan = false;
+    cur.adhanPrayer = '';
+    cur.pcmGain = 1;
+    cur.pcmFadeMs = fadeMs;
     cur.isLive = !!isLive;
     cur.playing = false;
     cur.paused = false;
@@ -1595,6 +1636,13 @@ const TvMedia = (() => {
   async function handlePlay(body) {
     const rawTok = body && body.token;
     const token = Number.isFinite(Number(rawTok)) ? Number(rawTok) : (cur.token + 1);
+    const fadeMs = body && Number.isFinite(body.fadeMs) && body.fadeMs > 0 ? body.fadeMs
+      : body && body.suhoorOccurrenceId ? 30000 : 0;
+    if (body && body.suhoorOccurrenceId) {
+      const alarm = PowerSaverCtrl.getConfig().activeAlarm;
+      if (!alarm || alarm.occurrenceId !== body.suhoorOccurrenceId || cur.playing || cur.paused || cur.loading)
+        fail(409, 'Suhoor alarm expired or audio already active');
+    }
     if (body && Object.prototype.hasOwnProperty.call(body, 'usbTrackId')) {
       const item = usbTrack(body.usbTrackId);
       if (item.mime !== 'audio/mpeg') fail(415, 'Use browser audio for this USB format');
@@ -1604,7 +1652,7 @@ const TvMedia = (() => {
       try {
         if (cur.runId !== previousRun) fail(409, 'Playback superseded');
         // Status and events are public. Do not expose the bearer URL or filename.
-        playNative(['usb://track'], token, false, null, handle.fd);
+        await playNative(['usb://track'], token, false, null, fadeMs, handle.fd);
         return { ok: true, token };
       } finally {
         await handle.close();
@@ -1616,12 +1664,13 @@ const TvMedia = (() => {
     if (urls.some(isBlockedText)) fail(403, 'Blocked audio source');
     const rawNext = validUrl(body && body.nextUrl);
     const nextUrl = rawNext && !isBlockedText(rawNext) ? rawNext : null;
-    playNative(urls, token, !!(body && body.live), nextUrl);
+    await playNative(urls, token, !!(body && body.live), nextUrl, fadeMs);
     return { ok: true, token };
   }
 
   async function handlePause() {
     if (!hasPcmAudio) return { ok: false, useBrowserAudio: true };
+    if (cur.isAdhan && (cur.playing || cur.loading)) return handleStop();
     if (cur.playing && cur.mpgProc && !cur.paused) {
       if (cur.stallTimer) { clearTimeout(cur.stallTimer); cur.stallTimer = null; }
       try { if (cur.mpgProc.stdout) cur.mpgProc.stdout.pause(); } catch (_) {}
@@ -1654,26 +1703,31 @@ const TvMedia = (() => {
     return { ok: true, token: cur.token };
   }
 
-  function handleStop() {
+  function handleStop(internal, replacing) {
+    if (!internal) AdhanCtrl.cancel().catch(() => {});
+    if (SleepCtrl.status().endOfSurah) SleepCtrl.set({ minutes: 0 });
     if (!hasPcmAudio) return { ok: false, useBrowserAudio: true };
     const hadActive = cur.playing || cur.loading || cur.paused || !!cur.paProc;
     cur.runId++;
     const stoppedToken = cur.token;
-    cur.token++;
-    teardownMedia(false);
+    if (!replacing) cur.token++;
+    teardownMedia(true);
     cur.urls = [];
     cur.idx = 0;
     cur.url = '';
     cur.nextUrl = '';
     cur.isLive = false;
     cur.isAdhan = false;
+    cur.adhanPrayer = '';
+    cur.pcmGain = 1;
+    cur.pcmFadeMs = 0;
     cur.playing = false;
     cur.paused = false;
     cur.loading = false;
     cur.ended = false;
     cur.error = null;
     if (hadActive) logAudio('stopped token=' + stoppedToken);
-    emitAudio({ type: 'stopped', token: stoppedToken, rev: ++cur.rev });
+    if (hadActive && !replacing) emitAudio({ type: 'stopped', token: stoppedToken, rev: ++cur.rev });
     return { ok: true };
   }
 
@@ -1726,6 +1780,9 @@ const TvMedia = (() => {
       if (sl && (sl.remainingSec > 0 || sl.endOfSurah) &&
           !send(Object.assign({ type: 'sleep-update' }, sl))) return;
     } catch (_) {}
+    const power = PowerSaverCtrl.getConfig();
+    if (power.activeAlarm && !send({ type: 'suhoor-alarm', alarm: power.activeAlarm, endsAt: power.activeAlarm.endsAt })) return;
+    if (power.autoWakeSession && !send({ type: 'auto-wake', session: power.autoWakeSession })) return;
     const settingsEvent = RemoteCtrl.pendingEvent();
     if (settingsEvent && !send(settingsEvent)) return;
     if (res.isLauncher) {
@@ -1750,7 +1807,7 @@ const TvMedia = (() => {
     sseClients.clear();
   }
 
-  function playBuffer(buf, label, scheduledAdhan) {
+  function playBuffer(buf, label, scheduledAdhan, opts) {
     if (!hasPcmAudio) return { ok: true, simulated: true, label };
     if (!Buffer.isBuffer(buf) || buf.length < 128) fail(400, 'Invalid audio buffer');
     if (cur.token > 0 && (cur.playing || cur.loading || cur.paused)) {
@@ -1763,13 +1820,16 @@ const TvMedia = (() => {
     cur.urls = ['offline://' + (label || 'adhan')];
     cur.idx = 0;
     cur.isLive = false;
-    cur.isAdhan = !!scheduledAdhan;
+    cur.isAdhan = true; // previews also own audio focus and a volume session
+    cur.adhanPrayer = (opts && typeof opts.prayer === 'string') ? opts.prayer : '';
+    cur.pcmGain = opts && typeof opts.gain === 'number' && Number.isFinite(opts.gain) ? Math.max(0.05, Math.min(1, opts.gain)) : 1;
+    cur.pcmFadeMs = opts && opts.fadeIn ? 2500 : 0;
     cur.nextUrl = '';
     cur.url = cur.urls[0];
     prefetch.url = cur.url;
     prefetch.buf = buf;
     prefetch.promise = null;
-    if (scheduledAdhan) {
+    if (scheduledAdhan || (opts && opts.preview)) {
       return new Promise((resolve, reject) => {
         cur.pcmStartup = { resolve, reject };
         loadCurrent(runId, token);
@@ -2155,24 +2215,33 @@ const PowerSaverCtrl = (() => {
     idleAction: 'off',
     idleMinutes: 15,
     prayerWake: false,
-    wakeBeforeMin: 15,
-    stayAfterMin: 30
+    wakeBeforeMin: 5,
+    afterAdhanOff: '5m',
+    stayAfterMin: 5,
+    fajrNightDim: true
   };
   const VALID_IDLE_ACTIONS = new Set(['off', 'screen_off', 'standby']);
+  const VALID_AFTER_ADHAN_OFF = new Set(['5m', 'iqama', '30m']);
   const configPath = path.join(storageDir, 'power-config.json');
   const prayersPath = path.join(storageDir, 'prayers-schedule.json');
 
   let cfg = Object.assign({}, DEFAULTS);
   let prayers = [];
   let nextWake = null;
-  let lastActivityMs = Date.now();
-  let autoWakeSession = false;
-  let autoWakeStartMs = 0;
+  const bootStartedAt = Date.now();
+  let lastActivityMs = bootStartedAt;
+  let lastManualInputAt = 0;
+  let autoWakeSession = null;
+  let armedWake = null, alarm = {}, suhoor = [], alarmTimer = null, alarmStop = null;
+  let alarmToken = null;
+  let checkingBoot = true;
+  try { armedWake = readStored('auto-wake.json', null); } catch (_) {}
+  try { alarm = readStored('suhoor.json', {}) || {}; } catch (_) {}
   let lastBootCheckMs = 0;
   let standbyInFlight = false;
   let idleTimer = null;
   let bootWakeTimer = null;
-  let autoWakeDimTimer = null;
+  let postAdhanStandbyTimer = null;
   let timerQueue = Promise.resolve();
   let powerConfigQueue = Promise.resolve();
 
@@ -2219,6 +2288,7 @@ const PowerSaverCtrl = (() => {
       if (Number.isInteger(n) && n >= 1 && n <= 240) out.idleMinutes = n;
       else if (strict) fail(400, 'Invalid idleMinutes');
     }
+    if (typeof raw.fajrNightDim === 'boolean') out.fajrNightDim = raw.fajrNightDim;
     if (Object.prototype.hasOwnProperty.call(raw, 'prayerWake')) {
       if (typeof raw.prayerWake === 'boolean') out.prayerWake = raw.prayerWake;
       else if (strict) fail(400, 'Invalid prayerWake');
@@ -2233,6 +2303,13 @@ const PowerSaverCtrl = (() => {
       if (Number.isInteger(n) && n >= 5 && n <= 180) out.stayAfterMin = n;
       else if (strict) fail(400, 'Invalid stayAfterMin');
     }
+    if (Object.prototype.hasOwnProperty.call(raw, 'afterAdhanOff')) {
+      const v = raw.afterAdhanOff;
+      if (typeof v === 'string' && (VALID_AFTER_ADHAN_OFF.has(v) || (/^\d+m$/.test(v) && parseInt(v,10) >= 5 && parseInt(v,10) <= 180))) out.afterAdhanOff = v;
+      else if (strict) fail(400, 'Invalid afterAdhanOff');
+    }
+    if (out.stayAfterMin && !out.afterAdhanOff) out.afterAdhanOff = out.stayAfterMin + 'm';
+    if (out.afterAdhanOff && out.afterAdhanOff !== 'iqama') out.stayAfterMin = parseInt(out.afterAdhanOff, 10);
     return out;
   }
 
@@ -2241,8 +2318,8 @@ const PowerSaverCtrl = (() => {
       if (strict) fail(400, 'Invalid prayers list');
       return [];
     }
-    if (strict && (list.length < 5 || list.length > 35)) {
-      fail(400, 'Prayers list must contain 5 to 35 entries');
+    if (strict && (list.length < 5 || list.length > 40)) {
+      fail(400, 'Prayers list must contain 5 to 40 entries');
     }
     const clean = [];
     for (const item of list) {
@@ -2321,41 +2398,42 @@ const PowerSaverCtrl = (() => {
   function armNextPrayerWake(opts) {
     const forceDisarm = !!(opts && opts.forceDisarm);
     return enqueueTimerOp(async () => {
-      if (!cfg.prayerWake) {
-        if (forceDisarm || nextWake) {
-          await disarmOnTimer().catch(err => console.warn('[power] disarm On Timer failed:', err && err.message));
-        }
-        nextWake = null;
-        return null;
-      }
-      const cutoff = Date.now() + 90000;
-      let chosen = null;
-      let chosenWakeMs = Infinity;
-      for (const p of prayers) {
-        const wakeMs = p.timeMs - cfg.wakeBeforeMin * 60000;
-        if (wakeMs > cutoff && wakeMs < chosenWakeMs) {
-          chosen = p;
-          chosenWakeMs = wakeMs;
-        }
-      }
+      // Startup must consume the previously armed timer before replacing it.
+      if (checkingBoot && armedWake) return nextWake;
+      const now = Date.now();
+      const candidates = (cfg.prayerWake ? prayers : []).concat(nextAlarm() || []);
+      const chosen = candidates.map(p => Object.assign({}, p, {
+        wakeAt: Math.floor((p.timeMs - (p.key === 'suhoor' ? 0 : cfg.wakeBeforeMin * 60000)) / 60000) * 60000
+      })).filter(p => p.wakeAt > now).sort((a,b) => a.wakeAt - b.wakeAt)[0];
       if (!chosen) {
-        await disarmOnTimer().catch(err => console.warn('[power] disarm On Timer failed:', err && err.message));
-        nextWake = null;
+        if (forceDisarm || nextWake || armedWake) {
+          await disarmOnTimer();
+          await persist('auto-wake.json', 'null');
+        }
+        armedWake = nextWake = null;
         return null;
       }
+      const chosenWakeMs = chosen.wakeAt;
+      const owned = { occurrenceId: chosen.key + ':' + chosen.timeMs, prayerKey: chosen.key,
+        prayerTimeMs: chosen.timeMs, armedAt: now, wakeAt: chosenWakeMs, afterAdhanOff: cfg.afterAdhanOff,
+        nightDim: chosen.key !== 'fajr' || cfg.fajrNightDim, armed: false };
       const d = new Date(chosenWakeMs);
       const hour = d.getHours();
       const minute = d.getMinutes();
       let armed = true;
       try {
+        await persist('auto-wake.json', JSON.stringify(owned));
+        armedWake = owned;
         await armOnTimer(hour, minute);
+        owned.armed = true;
+        await persist('auto-wake.json', JSON.stringify(owned));
         console.log('[power] armed On Timer for ' + chosen.name + ' at ' + pad2(hour) + ':' + pad2(minute));
       } catch (err) {
-        armed = false;
+        armed = owned.armed = false;
         console.warn('[power] arm On Timer failed:', err && err.message);
       }
       nextWake = {
-        key: chosen.key,
+        key: chosen.key, occurrenceId: owned.occurrenceId, nightDim: owned.nightDim,
         name: chosen.name,
         wakeMs: chosenWakeMs,
         hour,
@@ -2372,10 +2450,11 @@ const PowerSaverCtrl = (() => {
     try {
       console.log('[power] entering safe standby');
       TvMedia.handleStop();
+      await AdhanCtrl.restoreVolume().catch(() => {});
       ScreenSaverVeto.disable();
       await DisplayCtrl.restoreBacklight().catch(err => console.warn('[display] standby restore failed:', err.message));
       await delay(250);
-      if (cfg.prayerWake) {
+      if (cfg.prayerWake || nextAlarm()) {
         await armNextPrayerWake().catch(() => {});
       }
       if (hasLuna) {
@@ -2400,13 +2479,29 @@ const PowerSaverCtrl = (() => {
   }
 
   function clearAutoWake() {
-    autoWakeSession = false;
-    autoWakeStartMs = 0;
-    if (autoWakeDimTimer) { clearTimeout(autoWakeDimTimer); autoWakeDimTimer = null; }
+    autoWakeSession = null;
+    clearTimeout(postAdhanStandbyTimer);
+    postAdhanStandbyTimer = null;
+  }
+
+  function scheduleShutdown(s) {
+    const iq = Number((RemoteCtrl.settings().iqama || {})[s.prayerKey]);
+    const mins = s.prayerKey === 'suhoor' ? 5 : s.afterAdhanOff === 'iqama'
+      ? (Number.isFinite(iq) && iq >= 0 && iq <= 60 ? iq : 15) + 2 : parseInt(s.afterAdhanOff, 10);
+    s.shutdownAt = s.prayerTimeMs + mins * 60000;
+    const expire = () => {
+      if (autoWakeSession !== s) return;
+      const left = s.shutdownAt - Date.now();
+      if (left > 0) { postAdhanStandbyTimer = setTimeout(expire, left); return; }
+      clearAutoWake();
+      goStandby().catch(err => console.warn('[power] standby:', err.message));
+    };
+    postAdhanStandbyTimer = setTimeout(expire, Math.max(0, s.shutdownAt - Date.now()));
+    postAdhanStandbyTimer.unref();
   }
 
   function markActivity() {
-    lastActivityMs = Date.now();
+    lastManualInputAt = lastActivityMs = Date.now();
     if (autoWakeSession) {
       clearAutoWake();
       console.log('[power] auto-wake session cancelled by activity');
@@ -2414,41 +2509,82 @@ const PowerSaverCtrl = (() => {
   }
 
   async function checkPrayerWakeOnBoot() {
-    if (!cfg.prayerWake || !hasLuna) return false;
-    const now = Date.now();
-    if (autoWakeSession || now - lastBootCheckMs < 10000) return false;
+    const s = armedWake, now = Date.now(), activity = lastActivityMs;
+    if (!hasLuna || !s || !s.armed || autoWakeSession || now - lastBootCheckMs < 10000 ||
+        lastManualInputAt >= (checkingBoot ? bootStartedAt : s.wakeAt) ||
+        s.armedAt >= s.wakeAt || now < s.wakeAt || now - s.wakeAt > 180000 ||
+        s.occurrenceId !== s.prayerKey + ':' + s.prayerTimeMs) return false;
+    const expected = Math.floor((s.prayerTimeMs - (s.prayerKey === 'suhoor' ? 0 : cfg.wakeBeforeMin * 60000)) / 60000) * 60000;
+    if (s.wakeAt !== expected) return false;
+    const candidates = s.prayerKey === 'suhoor' ? suhoor : cfg.prayerWake ? prayers : [];
+    if (!candidates.some(p => p.key === s.prayerKey && p.timeMs === s.prayerTimeMs)) return false;
     lastBootCheckMs = now;
-    let reasonText = '';
-    try {
-      const res = await lunaCall('luna://com.webos.service.tvpower/power/getPowerOnReason', {});
-      reasonText = String((res && (res.reason || res.powerOnReason || res.powerOnType)) || '');
-    } catch (_) {}
-    const timerReason = /timer/i.test(reasonText);
-    const withinNextWake = !!(nextWake && Math.abs(now - nextWake.wakeMs) < 5 * 60000);
-    const withinSavedPrayer = prayers.some(p => {
-      const wakeMs = p.timeMs - cfg.wakeBeforeMin * 60000;
-      return Math.abs(now - wakeMs) < 5 * 60000;
-    });
-    if (!timerReason && !withinNextWake && !withinSavedPrayer) return false;
-    console.log('[power] Prayer-Window wake detected; entering Night Dim');
-    autoWakeSession = true;
-    autoWakeStartMs = now;
-    lunaCall('luna://com.webos.applicationManager/launch', { id: 'com.webos.app.home' }).catch(() => {});
-    if (autoWakeDimTimer) { clearTimeout(autoWakeDimTimer); autoWakeDimTimer = null; }
-    autoWakeDimTimer = setTimeout(() => {
-      autoWakeDimTimer = null;
-      if (!autoWakeSession) return;
-      DisplayCtrl.setStep(1, { internal: true }).catch(err => {
-        console.warn('[power] auto-wake dim failed:', err && err.message);
-      });
-    }, 1500);
-    if (autoWakeDimTimer.unref) autoWakeDimTimer.unref();
+    const res = await lunaCall('luna://com.webos.service.tvpower/power/getPowerOnReason', {}).catch(() => null);
+    const reason = String(res && (res.reason || res.powerOnReason || res.powerOnType) || '').replace(/[\s_-]/g, '');
+    if (!/^(?:timer|ontimer|timeron|wakeuptimer|rtcalarm|rtc|rtctimer|powerontimer)$/i.test(reason) ||
+        activity !== lastActivityMs || s !== armedWake) return false;
+    await persist('auto-wake.json', 'null');
+    if (activity !== lastActivityMs || s !== armedWake) return false;
+    armedWake = null;
+    autoWakeSession = s;
+    scheduleShutdown(s);
+    if (s.nightDim) await DisplayCtrl.setStep(1, { internal: true }).catch(() => {});
+    if (autoWakeSession === s) {
+      lunaCall('luna://com.webos.applicationManager/launch', { id: 'com.webos.app.home' }).catch(() => {});
+      TvMedia.emitEvent({ type: 'auto-wake', session: s });
+    }
     return true;
+  }
+
+  function nextAlarm() {
+    const now = Date.now();
+    return suhoor.find(p => p.timeMs >= now - 90000 && p.occurrenceId !== alarm.fired) || null;
+  }
+  function scheduleAlarm() {
+    clearTimeout(alarmTimer);
+    const p = nextAlarm();
+    if (!p) return;
+    alarmTimer = setTimeout(() => {
+      if (Date.now() < p.timeMs || nextAlarm() !== p) return scheduleAlarm();
+      alarm = { fired: p.occurrenceId, active: p, endsAt: Date.now() + 180000 };
+      persist('suhoor.json', JSON.stringify(alarm)).catch(() => {});
+      TvMedia.emitEvent({ type: 'suhoor-alarm', alarm: p, endsAt: alarm.endsAt });
+      clearTimeout(alarmStop);
+      alarmStop = setTimeout(() => controlAlarm({ action: 'dismiss', occurrenceId: p.occurrenceId }, true).catch(() => {}), 180000);
+      alarmStop.unref();
+      scheduleAlarm();
+    }, Math.max(0, p.timeMs - Date.now()));
+    alarmTimer.unref();
+  }
+  function bindAlarmAudio(occurrenceId, token) {
+    if (!alarm.active || alarm.active.occurrenceId !== occurrenceId || Date.now() >= alarm.endsAt) {
+      if (TvMedia.status().state.token === token) TvMedia.handleStop();
+      return;
+    }
+    alarmToken = token;
+  }
+  async function controlAlarm(body, expiring) {
+    if (!['dismiss','snooze'].includes(body.action)) fail(400, 'Expected snooze or dismiss');
+    const p = alarm.active && (expiring || alarm.endsAt > Date.now()) ? alarm.active : nextAlarm();
+    if (!p || (body.occurrenceId && body.occurrenceId !== p.occurrenceId)) fail(409, 'Alarm changed');
+    const snooze = body.action === 'snooze' ? Date.now() + 300000 : 0;
+    if (snooze >= p.fajrMs) fail(409, 'Snooze would pass Fajr');
+    clearTimeout(alarmStop);
+    if (alarmToken !== null && TvMedia.status().state.token === alarmToken) TvMedia.handleStop();
+    alarmToken = null;
+    alarm = { fired: p.occurrenceId, fajrMs: p.fajrMs, snooze };
+    await persist('suhoor.json', JSON.stringify(alarm));
+    TvMedia.emitEvent({ type: 'suhoor-ended', occurrenceId: p.occurrenceId, action: body.action });
+    scheduleKey = '';
+    refreshPrayers();
+    await timerQueue;
+    return getConfig();
   }
 
   function getConfig() {
     const config = Object.assign({}, cfg, { idleDimMin: cfg.idleAction === 'off' ? 0 : cfg.idleMinutes });
-    return Object.assign({ ok: true, config, nextWake: nextWake ? Object.assign({}, nextWake) : null }, config);
+    return Object.assign({ ok: true, config, autoWakeSession, nextAlarm: nextAlarm(),
+      activeAlarm: alarm.endsAt > Date.now() ? Object.assign({}, alarm.active, { endsAt: alarm.endsAt }) : null, nextWake: nextWake ? Object.assign({}, nextWake) : null }, config);
   }
 
   function updateConfig(body) {
@@ -2458,11 +2594,13 @@ const PowerSaverCtrl = (() => {
       const next = Object.assign({}, cfg, patch);
       await persist('power-config.json', JSON.stringify(next));
       cfg = next;
+      if (hadWake && !cfg.prayerWake && autoWakeSession && autoWakeSession.prayerKey !== 'suhoor') clearAutoWake();
       await armNextPrayerWake({ forceDisarm: hadWake && !cfg.prayerWake });
       const dm = DisplayCtrl.getStatus();
       if (dm.step === 1 && dm.surface === 'home') {
         await DisplayCtrl.applyNightBacklight();
       }
+      TvMedia.emitEvent({ type: 'power-config', power: getConfig() });
       return getConfig();
     });
   }
@@ -2471,25 +2609,39 @@ const PowerSaverCtrl = (() => {
   function refreshPrayers(fallback) {
     const now = Date.now();
     try {
-      const { clock, pref } = prayerContext(RemoteCtrl.settings());
-      const key = JSON.stringify([clock.dayStart(now), clock.city, pref]);
+      const cfgNow = RemoteCtrl.settings();
+      const { clock, pref } = prayerContext(cfgNow);
+      const rm = cfgNow.ramadan || {};
+      const key = JSON.stringify([clock.dayStart(now), clock.city, pref, rm, cfgNow.hijriAdjust]);
       if (key === scheduleKey) return;
-      const list = [];
-      for (let day = 0; day < 7; day++) {
+      const list = [], alarms = [];
+      for (let day = -1; day < 7; day++) {
         const times = PrayerLib.timesFor(pref, clock, now, day);
         for (const [key, idx] of PRAYER_INDICES) {
           const timeMs = times[idx];
           const name = key === 'dhuhr' && PrayerLib.isFriday(clock, timeMs) ? 'الجمعة' : PRAYER_NAMES_AR[key];
-          list.push({ key, name, timeMs });
+          if (day >= 0 || timeMs >= now - 65000) list.push({ key, name, timeMs });
+          if (key === 'fajr' && rm.suhoor === true) {
+            const w = clock.wall(timeMs);
+            const h = PrayerLib.hijriOf(w.getUTCFullYear(), w.getUTCMonth(), w.getUTCDate() + (Number(cfgNow.hijriAdjust) || 0));
+            if (!rm.preview && (!h || h.month !== 8)) continue;
+            const imsakMs = timeMs - 10 * 60000;
+            const original = imsakMs - Math.min(180, Math.max(5, Number(rm.suhoorMin) || 45)) * 60000;
+            const at = alarm.fajrMs === timeMs ? alarm.snooze : original;
+            if (at) alarms.push({ key: 'suhoor', name: 'السحور', timeMs: at, fajrMs: timeMs, occurrenceId: 'suhoor:' + at });
+          }
         }
       }
       const clean = sanitizePrayers(list, true);
       persist('prayers-schedule.json', JSON.stringify({ updatedAt: now, prayers: clean })).catch(() => {});
       prayers = clean;
+      suhoor = alarms.sort((a,b) => a.timeMs - b.timeMs);
+      scheduleAlarm();
       scheduleKey = key;
+      AdhanCtrl.scheduleInstant();
     } catch (err) {
       console.warn('[power] prayer calculation failed:', err.message);
-      if (!fallback || (prayers.length === 35 && prayers[34].timeMs > now)) return;
+      if (!fallback || (prayers.length >= 35 && prayers[prayers.length - 1].timeMs > now)) return;
       prayers = fallback;
       persist('prayers-schedule.json', JSON.stringify({ updatedAt: now, prayers })).catch(() => {});
     }
@@ -2504,43 +2656,29 @@ const PowerSaverCtrl = (() => {
   }
 
   function start() {
+    if (alarm.active && alarm.endsAt > Date.now()) {
+      const occurrenceId = alarm.active.occurrenceId;
+      alarmStop = setTimeout(() => controlAlarm({ action:'dismiss', occurrenceId }, true).catch(() => {}), alarm.endsAt - Date.now());
+      alarmStop.unref();
+    }
     if (!idleTimer) {
       idleTimer = setInterval(() => {
         const now = Date.now();
-        if (cfg.prayerWake && (!nextWake || !nextWake.armed || now > nextWake.wakeMs + 6 * 60000)) {
+        if ((cfg.prayerWake || nextAlarm()) && (!nextWake || !nextWake.armed || now > nextWake.wakeMs + 6 * 60000)) {
           armNextPrayerWake().catch(() => {});
         }
         const dm = DisplayCtrl.getStatus();
         const audioState = TvMedia.status().state;
-        if (audioState.playing || audioState.loading) return;
-        if (dm.step === 0 && cfg.idleAction !== 'off' && now - lastActivityMs >= cfg.idleMinutes * 60000) {
-          if (hasLuna) {
-            FgApp.get()
-              .then(fg => {
-                const appId = fg && typeof fg.appId === 'string' ? fg.appId : '';
-                if (!appId || appId === 'com.webos.app.home') {
-                  lastActivityMs = Date.now();
-                  return DisplayCtrl.setStep(1, { internal: true });
-                }
-              })
-              .catch(() => {});
-          }
-          return;
-        }
-        if (dm.step !== 1 || dm.surface !== 'home') return;
-        if (autoWakeSession) {
-          if (now - autoWakeStartMs >= cfg.stayAfterMin * 60000) {
-            autoWakeSession = false;
-            autoWakeStartMs = 0;
-            goStandby().catch(err => console.warn('[power] auto-wake standby:', err && err.message));
-          }
-        } else if (cfg.idleAction !== 'off' && now - lastActivityMs >= cfg.idleMinutes * 60000) {
-          if (cfg.idleAction === 'screen_off') {
-            DisplayCtrl.setStep(2, { internal: true }).catch(err => console.warn('[power] idle screen_off:', err && err.message));
-          } else if (cfg.idleAction === 'standby') {
-            goStandby().catch(err => console.warn('[power] idle standby:', err && err.message));
-          }
-        }
+        if (autoWakeSession || audioState.playing || audioState.loading || !hasLuna ||
+            dm.step === 2 || cfg.idleAction === 'off' || now - lastActivityMs < cfg.idleMinutes * 60000) return;
+        FgApp.get().then(fg => {
+          if (!fg || fg.appId !== 'com.webos.app.home' || lastActivityMs > now || autoWakeSession) return;
+          const state = TvMedia.status().state;
+          if (state.playing || state.loading) return;
+          lastActivityMs = Date.now();
+          if (cfg.idleAction === 'standby') return goStandby();
+          return DisplayCtrl.setStep(2, { internal: true });
+        }).catch(() => {});
       }, 30000);
       if (idleTimer.unref) idleTimer.unref();
     }
@@ -2550,7 +2688,8 @@ const PowerSaverCtrl = (() => {
         checkPrayerWakeOnBoot()
           .catch(() => {})
           .then(() => {
-            if (cfg.prayerWake) return armNextPrayerWake().catch(() => {});
+            checkingBoot = false;
+            return armNextPrayerWake().catch(() => {});
           });
       }, 4000);
       if (bootWakeTimer.unref) bootWakeTimer.unref();
@@ -2560,7 +2699,8 @@ const PowerSaverCtrl = (() => {
   function shutdown() {
     if (idleTimer) { clearInterval(idleTimer); idleTimer = null; }
     if (bootWakeTimer) { clearTimeout(bootWakeTimer); bootWakeTimer = null; }
-    if (autoWakeDimTimer) { clearTimeout(autoWakeDimTimer); autoWakeDimTimer = null; }
+    clearTimeout(alarmTimer); clearTimeout(alarmStop);
+    if (postAdhanStandbyTimer) { clearTimeout(postAdhanStandbyTimer); postAdhanStandbyTimer = null; }
   }
 
   loadFromDisk();
@@ -2572,6 +2712,7 @@ const PowerSaverCtrl = (() => {
     armNextPrayerWake,
     goStandby,
     clearAutoWake,
+    controlAlarm, bindAlarmAudio,
     markActivity,
     checkPrayerWakeOnBoot,
     getConfig,
@@ -2590,6 +2731,7 @@ const SleepCtrl = (() => {
   let endsAt = 0;
   let timer = null;
   let endOfSurah = false;
+  let trackToken = null;
 
   function status() {
     const remainingSec = endsAt > 0 ? Math.max(0, Math.ceil((endsAt - Date.now()) / 1000)) : 0;
@@ -2597,13 +2739,15 @@ const SleepCtrl = (() => {
       minutes = 0;
       endsAt = 0;
     }
-    return { ok: true, minutes, remainingSec, endsAt, endOfSurah, end_of_surah: endOfSurah, untilSurahEnd: endOfSurah,
+    return { ok: true, minutes, remainingSec, endsAt, trackToken, endOfSurah, end_of_surah: endOfSurah, untilSurahEnd: endOfSurah,
       mode: endOfSurah ? 'surah' : (endsAt ? 'minutes' : 'off') };
   }
 
-  function finishTrack() {
-    if (!endOfSurah) return false;
+  function finishTrack(token) {
+    if (!endOfSurah || (trackToken != null && trackToken !== token)) return false;
     endOfSurah = false;
+    trackToken = null;
+    TvMedia.emitEvent(Object.assign({ type: 'sleep-update' }, status()));
     TvMedia.handleStop();
     DisplayCtrl.setStep(2).catch(() => {});
     TvMedia.emitEvent({ type: 'sleep-ended', ts: Date.now() });
@@ -2612,8 +2756,13 @@ const SleepCtrl = (() => {
 
   function set(payload) {
     const rawMinutes = payload.minutes;
-    endOfSurah = payload.endOfSurah === true || payload.end_of_surah === true ||
+    const requested = payload.endOfSurah === true || payload.end_of_surah === true ||
       [payload.mode, rawMinutes].some(v => ['surah', 'endOfSurah', 'end_of_surah'].includes(v));
+    const state = TvMedia.status().state;
+    const finiteTrack = !state.isLive && !state.isAdhan && (state.playing || state.paused || state.loading);
+    if (requested && !finiteTrack && (hasPcmAudio || !RemoteCtrl.browserSurahActive())) fail(400, 'No active finite track');
+    endOfSurah = requested;
+    trackToken = endOfSurah && finiteTrack ? state.token : null;
     const mins = endOfSurah ? 0 : Math.max(0, Math.trunc(Number(rawMinutes) || 0));
     if (timer) { clearTimeout(timer); timer = null; }
     if (!mins) {
@@ -2767,7 +2916,7 @@ function studioDashboard(html) {
     .replace('fleet.activeId = id; saveFleet();', "fleet.activeId = id; saveFleet(); if (curTab === 'satellite') satellite.refresh();")
     .replace('  boot();', () => '  const bindScholars = (' + scholarPanel.toString() +
       ')({ $, api, tvSession, isCurrent, itemRow, esc });\n  const satellite = (' + satellitePanel.toString() +
-      ')({ $, api, tvSession, isCurrent, sameHost, hasPin, findTv, getFleet: () => fleet.tvs });\n  boot();');
+      ')({ $, api, tvSession, isCurrent, sameHost, hasPin, findTv, renderChannelBackups, tr, getFleet: () => fleet.tvs });\n  boot();');
 }
 
 // Load on expansion and discard stale results when the household switches TVs.
@@ -2812,21 +2961,34 @@ function scholarPanel({ $, api, tvSession, isCurrent, itemRow, esc }) {
     rows.onchange = async event => {
       const input = event.target, { pref, id } = input.dataset;
       if (!pref || saving || !isCurrent(target)) return;
-      const ids = new Set(prefs[pref]);
-      if (pref === 'hidden' ? !input.checked : input.checked) ids.add(id);
-      else ids.delete(id);
+      const hidden = new Set(prefs.hidden), pinned = new Set(prefs.pinned);
+      if (pref === 'hidden') {
+        if (!input.checked) { hidden.add(id); pinned.delete(id); }
+        else hidden.delete(id);
+      } else if (pref === 'pinned') {
+        if (input.checked) { pinned.add(id); hidden.delete(id); }
+        else pinned.delete(id);
+      }
+      const nextPrefs = { hidden: Array.from(hidden), pinned: Array.from(pinned) };
       saving = true;
       const controls = rows.querySelectorAll('input');
       controls.forEach(el => { el.disabled = true; });
       status.textContent = 'جارٍ الحفظ…';
       try {
-        const saved = await api(route, 'POST', { prefs: { [pref]: Array.from(ids) } }, tvSession().tv, 8000);
+        const saved = await api(route, 'POST', { prefs: nextPrefs }, tvSession().tv, 8000);
         if (!isCurrent(target)) return;
         prefs = saved.prefs;
+        rows.querySelectorAll('input[data-pref]').forEach(el => {
+          const sid = el.dataset.id;
+          el.checked = el.dataset.pref === 'hidden' ? !prefs.hidden.includes(sid) : prefs.pinned.includes(sid);
+        });
         status.textContent = 'حُفظت التغييرات على التلفاز';
       } catch (_) {
         if (!isCurrent(target)) return;
-        input.checked = !input.checked;
+        rows.querySelectorAll('input[data-pref]').forEach(el => {
+          const sid = el.dataset.id;
+          el.checked = el.dataset.pref === 'hidden' ? !prefs.hidden.includes(sid) : prefs.pinned.includes(sid);
+        });
         status.textContent = 'تعذّر الحفظ. حاول مجددًا.';
       } finally {
         saving = false;
@@ -2838,7 +3000,7 @@ function scholarPanel({ $, api, tvSession, isCurrent, itemRow, esc }) {
 }
 
 // Runs inside the Studio IIFE, using the existing paired-session API.
-function satellitePanel({ $, api, tvSession, isCurrent, sameHost, hasPin, findTv, getFleet }) {
+function satellitePanel({ $, api, tvSession, isCurrent, sameHost, hasPin, findTv, renderChannelBackups, tr, getFleet }) {
   const base = '/api/tv/channels/';
   const preset = 'islamic-family-nilesat';
   const panel = $('p-satellite'), peer = $('sat-peer'), mode = $('sat-junk-mode');
@@ -2876,9 +3038,7 @@ function satellitePanel({ $, api, tvSession, isCurrent, sameHost, hasPin, findTv
     const list = await api(base + 'backups', 'GET', undefined, session.tv);
     if (!valid()) return;
     const backups = list.backups;
-    $('sat-backups').textContent = backups.length
-      ? backups.length + ' / 5 · آخر نسخة ' + new Date(backups[0].createdAt).toLocaleString('ar')
-      : 'لا توجد نسخ محفوظة';
+    renderChannelBackups(backups, session, refresh);
     const { counts } = await api(base + 'audit', 'GET', undefined, session.tv);
     if (!valid()) return;
     for (const id of stats) $('sat-' + id).textContent = (counts[id] + (id === 'docs' ? counts.news : 0)).toLocaleString('ar');
@@ -2914,8 +3074,8 @@ function satellitePanel({ $, api, tvSession, isCurrent, sameHost, hasPin, findTv
       fragment.appendChild(line);
     }
     $('sat-rows').appendChild(fragment);
-    $('sat-summary').textContent = 'معاينة · ' + target.name + ' · ' + data.changes.length + ' تغيير · حذف ' +
-      data.deleteCount + ' · تخطّي ' + data.skipCount + (data.excluded.length ? ' · خارج الترتيب ' + data.excluded.length : '');
+    $('sat-summary').textContent = tr('معاينة · ', 'Preview · ') + target.name + ' · ' + data.changes.length + tr(' تغيير · حذف ', ' changes · Delete ') +
+      data.deleteCount + tr(' · تخطّي ', ' · Skip ') + data.skipCount + (data.excluded.length ? tr(' · خارج الترتيب ', ' · Excluded ') + data.excluded.length : '');
     $('sat-apply').hidden = !data.changes.length;
     $('sat-result').hidden = false;
     $('sat-result').scrollIntoView({ block: 'nearest' });
@@ -2934,7 +3094,8 @@ function satellitePanel({ $, api, tvSession, isCurrent, sameHost, hasPin, findTv
   $('sat-apply').onclick = () => {
     const p = pending;
     if (!p || !isCurrent(p.session) || !sameHost(p.target, findTv(p.target.id))) return refresh();
-    if (p.deletes && !confirm('حذف ' + p.deletes + ' قناة نهائيًا من ' + p.target.name + '؟')) return;
+    if (p.deletes && !confirm(tr('حذف ' + p.deletes + ' قناة نهائيًا من ' + p.target.name + '؟',
+      'Permanently delete ' + p.deletes + ' channels from ' + p.target.name + '?'))) return;
     clearPreview();
     run(async (session, valid) => {
       const result = await api(base + p.action, 'POST', { ...p.body, dryRun: false }, p.target);
@@ -3136,6 +3297,12 @@ const CustomCtrl = (() => {
     return vals.some(v => BLOCKED_AUDIO_RE.test(String(v || '')));
   }
 
+  function validRadioUrl(value) {
+    if (typeof value !== 'string' || value.length > 400 || !/^https?:\/\/[^\s]+$/i.test(value) || isPrivateUrl(value)) return false;
+    const u = new URL(value);
+    return !u.username && !u.password && /^[\w.-]+\.[a-z\d-]+$/i.test(u.hostname) &&
+      !u.hostname.includes('..') && !/\.(?:html?|php\.html|jpg|jpeg|png|gif|pdf)$/i.test(u.pathname);
+  }
   function sanitizeCustom(raw) {
     objectBody(raw);
     for (const key of [...Object.keys(EMPTY), 'channels', 'scholars', 'radios']) {
@@ -3194,7 +3361,7 @@ const CustomCtrl = (() => {
         if (!r || typeof r !== 'object') continue;
         const name = cleanStr(r.name, 90);
         const urls = Array.isArray(r.urls)
-          ? r.urls.map(u => cleanStr(u, 400)).filter(u => /^https?:\/\/[^\s]+$/i.test(u) && !isPrivateUrl(u)).slice(0, 4)
+          ? r.urls.map(u => cleanStr(u, 400)).filter(validRadioUrl).slice(0, 4)
           : [];
         if (!name || !urls.length) continue;
         if (isBlockedCustom(name, r.id, r.subtitle, ...urls)) continue;
@@ -3234,6 +3401,14 @@ const CustomCtrl = (() => {
 
   async function save(next) {
     const clean = sanitizeCustom(next);
+    if (Array.isArray(next.customRadios)) {
+      const index = next.customRadios.findIndex(r => !r || !Array.isArray(r.urls) || !r.urls.length ||
+        r.urls.length > 4 || r.urls.some(u => !validRadioUrl(u)));
+      if (index !== -1 || clean.customRadios.length !== next.customRadios.length) {
+        throw Object.assign(new Error('Enter a unique station with a valid public HTTP or HTTPS audio stream.'),
+          { status: 422, code: 'INVALID_RADIO', field: 'customRadios', index });
+      }
+    }
     await persist('user-custom.json', JSON.stringify(clean, null, 2));
     store = clean;
     customRev++;
@@ -3647,6 +3822,12 @@ const CustomCtrl = (() => {
 
   return {
     get: () => store,
+    favoriteChannel(channelId, favorites) {
+      if (!channelId || !Array.isArray(favorites)) return false;
+      const memo = getMatchedChannelsMemo();
+      return memo.builtinChannels.concat(memo.enrichedCustom.customChannels).some(ch =>
+        ch.matchedId === channelId && favorites.includes(ch.id) && !store.hiddenChannels.includes(ch.id));
+    },
     localLanIp: getLanIp,
     getActiveSheikhs,
     getPayload,
@@ -3676,7 +3857,7 @@ function scholarId(id) {
 const ScholarProgress = (() => {
   const file = 'scholars-progress.json';
   const legacyId = 'huwayni';
-  const empty = () => ({ watched: {}, deleted: {}, last: null });
+  const empty = () => ({ watched: {}, deleted: {}, last: null, lastByList: {} });
   const validTime = ts => Number.isSafeInteger(ts) && ts > 0 && ts <= Date.now() + 300000;
   const validVideo = (vid, legacy) => typeof vid === 'string' &&
     (legacy ? /^[A-Za-z0-9_-]{6,20}$/ : /^[A-Za-z0-9_-]{11}$/).test(vid);
@@ -3707,7 +3888,7 @@ const ScholarProgress = (() => {
     for (const [changes, dest] of [[patch.watched, watched], [legacy ? patch.removed : patch.deleted, deleted]]) {
       if (changes === undefined) continue;
       const entries = Object.entries(objectBody(changes));
-      if (!legacy && entries.length > 5000) fail(400, 'Too many video IDs');
+      if (!legacy && entries.length > 15000) fail(400, 'Too many video IDs');
       for (const [vid, ts] of entries) {
         if (!validVideo(vid, legacy) || !validTime(ts)) fail(400, 'Invalid video ID or timestamp');
         // The original endpoint records the first watch. Modern clients send the latest action.
@@ -3721,17 +3902,20 @@ const ScholarProgress = (() => {
       else delete watched[vid];
     }
     let last = prev.last;
-    if (patch.last != null) {
-      const video = lastVideo(patch.last, id, legacy);
+    const lastByList = Object.assign(Object.create(null), prev.lastByList);
+    if (last) lastByList[last.listId] = last;
+    const series = !legacy && patch.lastByList !== undefined ? Object.entries(objectBody(patch.lastByList)) : [];
+    if (patch.last != null) series.push([null, patch.last]);
+    for (const [key, value] of series) {
+      const video = lastVideo(value, id, legacy);
+      if (key !== null && key !== video.listId) fail(400, 'Conflicting playlist ID');
+      if (!lastByList[video.listId] || video.at > lastByList[video.listId].at) lastByList[video.listId] = video;
       if (!last || video.at > last.at) last = video;
       if (!state.lastGlobal || video.at > state.lastGlobal.at) state.lastGlobal = video;
     }
-    function bounded(map) {
-      const entries = Object.entries(map);
-      if (entries.length <= 5000) return map;
-      return Object.fromEntries(entries.sort((a, b) => b[1] - a[1]).slice(0, 5000));
-    }
-    const next = { watched: bounded(watched), deleted: bounded(deleted), last };
+    if (Object.keys(lastByList).length > 2000 || Object.keys(watched).length + Object.keys(deleted).length > 20000)
+      fail(413, 'Scholar progress limit reached');
+    const next = { watched, deleted, last, lastByList };
     if (JSON.stringify(prev) === JSON.stringify(next)) return false;
     state.scholars[id] = next;
     if (Object.keys(state.scholars).length > 30) fail(400, 'Too many scholars');
@@ -3771,7 +3955,7 @@ const ScholarProgress = (() => {
           if (mergeScholar(state, key, patch, false)) changed = true;
         }
       }
-      if (body.watched !== undefined || body.deleted !== undefined || body.last !== undefined) {
+      if (body.watched !== undefined || body.deleted !== undefined || body.last !== undefined || body.lastByList !== undefined) {
         if (mergeScholar(state, id, body, false)) changed = true;
       }
       if (body.lastGlobal != null) {
@@ -3781,14 +3965,27 @@ const ScholarProgress = (() => {
       }
       if (body.prefs !== undefined) {
         const prefs = objectBody(body.prefs);
-        for (const name of ['hidden', 'pinned']) {
+        for (const name of ['hidden', 'pinned', 'hiddenPlaylists', 'pinnedPlaylists']) {
           if (prefs[name] === undefined) continue;
           if (!Array.isArray(prefs[name]) || prefs[name].length > 100) fail(400, 'Invalid scholar preferences');
-          const list = Array.from(new Set(prefs[name].map(scholarId)));
+          const list = Array.from(new Set(prefs[name].map(value => {
+            if (!name.endsWith('Playlists')) return scholarId(value);
+            if (typeof value !== 'string' || !/^[\w:.-]{1,128}$/.test(value)) fail(400, 'Invalid playlist ID');
+            return value;
+          })));
           if (JSON.stringify(list) !== JSON.stringify(state.prefs[name])) {
             state.prefs[name] = list;
             changed = true;
           }
+        }
+        const hiddenSet = new Set(state.prefs.hidden || []);
+        const pinnedSet = new Set(state.prefs.pinned || []);
+        if (prefs.pinned !== undefined && prefs.hidden === undefined) {
+          const nextHidden = (state.prefs.hidden || []).filter(sid => !pinnedSet.has(sid));
+          if (nextHidden.length !== (state.prefs.hidden || []).length) { state.prefs.hidden = nextHidden; changed = true; }
+        } else if (hiddenSet.size) {
+          const nextPinned = (state.prefs.pinned || []).filter(sid => !hiddenSet.has(sid));
+          if (nextPinned.length !== (state.prefs.pinned || []).length) { state.prefs.pinned = nextPinned; changed = true; }
         }
       }
     }
@@ -3815,12 +4012,16 @@ const ScholarProgress = (() => {
     return Object.assign({ ok: true }, current);
   }
 
-  return async function handle(req, legacy, query) {
+  async function handle(req, legacy, query) {
     const scope = !legacy && query !== null ? scholarId(query) : null;
     if (req.method !== 'POST' && req.method !== 'GET') fail(405, 'Method not allowed');
     // Older multi-scholar clients can send three large watched maps together (~318 KiB).
     // New clients also batch their updates for the previous 256 KiB limit.
     const body = req.method === 'POST' ? objectBody(await readBody(req, (legacy ? 256 : 512) * 1024)) : null;
+    if (body && body.prefs !== undefined) requireParent(req);
+    return transact(body, legacy, scope);
+  }
+  function transact(body, legacy, scope) {
     const job = pending.then(async () => {
       if (!current) current = await load();
       if (body) await update(body, legacy, scope);
@@ -3828,12 +4029,23 @@ const ScholarProgress = (() => {
     });
     pending = job.then(() => {}, () => {});
     return job;
+  }
+  handle.mergeProgress = body => transact(body, false, null);
+  handle.resume = async () => {
+    const state = await transact(null, false, null);
+    return { lastGlobal: state.lastGlobal, scholars: Object.fromEntries(Object.entries(state.scholars).map(([id, row]) =>
+      [id, { last: row.last, lastByList: row.lastByList || (row.last ? { [row.last.listId]: row.last } : {}) }])) };
   };
+  handle.preferences = async prefs => (await transact(prefs ? { prefs } : null, false, null)).prefs;
+  return handle;
 })();
 
 const ScholarCatalog = (() => {
   const { TextDecoder } = require('util');
-  const bundled = path.join(__dirname, '../app/assets/library/scholars');
+  const bundledDirs = [
+    path.join(__dirname, 'scholars'),
+    path.join(__dirname, '../app/assets/library/scholars')
+  ];
   const dir = path.join(storageDir, 'scholars-cache');
   const origin = 'https://islamicdevcoder.github.io/islamic-tv-os/assets/library/scholars/';
   const maxBytes = 2 * 1024 * 1024, budget = 20 * 1024 * 1024, ttl = 7 * 86400000;
@@ -3874,11 +4086,13 @@ const ScholarCatalog = (() => {
   }
 
   async function load(name) {
-    try {
-      const file = path.join(bundled, name);
-      const stat = await fsp.stat(file);
-      if (stat.isFile() && stat.size <= maxBytes) return parse(await fsp.readFile(file));
-    } catch (err) { if (err.code !== 'ENOENT') throw err; }
+    for (const bdir of bundledDirs) {
+      try {
+        const file = path.join(bdir, name);
+        const stat = await fsp.stat(file);
+        if (stat.isFile() && stat.size <= maxBytes) return parse(await fsp.readFile(file));
+      } catch (err) { if (err.code !== 'ENOENT' && err.code !== 'ENOTDIR') throw err; }
+    }
     try {
       const file = path.join(dir, name);
       const stat = await fsp.lstat(file);
@@ -4241,7 +4455,7 @@ const Satellite = (() => {
     const cfg = Array.isArray(cfgReply.configurationList)
       ? (cfgReply.configurationList.find(c => c.configurationId === configurationId) || cfgReply.configurationList[0])
       : null;
-    if (!cfg || !cfg.scanOption || !cfg.satelliteInfo) fail(503, 'Satellite configuration unavailable');
+    if (!cfg || !cfg.scanOption || !cfg.satelliteInfo || !cfg.scanInfo) fail(503, 'Satellite configuration unavailable');
 
     const saved = await backup(snap);
     const beforeIds = new Set(snap.channels.map(ch => ch.id));
@@ -4293,13 +4507,39 @@ const Satellite = (() => {
     if (req.method === 'GET' && action === 'backups') return { ok: true, backups: await backups() };
     if (busy) fail(409, 'Channel operation in progress');
     if (req.method === 'GET' && action === 'audit') return (await snapshot()).audit;
-    if (req.method !== 'POST' || !['backup', 'apply-preset', 'sync-peer', 'scan-transponder'].includes(action)) fail(404, 'Unknown channel operation');
+    if (req.method !== 'POST' || !['backup', 'restore', 'apply-preset', 'sync-peer', 'scan-transponder'].includes(action)) fail(404, 'Unknown channel operation');
     const body = objectBody(await readBody(req, 2 * 1024 * 1024));
     if (busy) fail(409, 'Channel operation in progress');
     busy = true;
     try {
       const snap = await snapshot();
       if (action === 'backup') return await backup(snap);
+      if (action === 'restore') {
+        if (!(await backups()).some(b => b.backupId === body.backupId)) fail(404, 'Unknown backup');
+        const raw = JSON.parse(await fsp.readFile(path.join(backupRoot, body.backupId, 'channels.json'), 'utf8'));
+        const target = new Map(raw.map(normalize).map(ch => [ch.id, ch]));
+        const rows = snap.channels.map(ch => {
+          const old = target.get(ch.id);
+          if (!ch.id || !old || identity(ch) !== identity(old) || !Number.isSafeInteger(old.number) || old.number < 1)
+            fail(409, 'Channel lineup changed. Rescan missing channels first.');
+          return old;
+        });
+        const meta = (await backups()).find(b => b.backupId === body.backupId);
+        if (!meta || rows.length !== meta.count || new Set(rows.map(ch => ch.number)).size !== rows.length)
+          fail(409, 'Channel lineup changed. Rescan missing channels first.');
+        const saved = await backup(snap);
+        if ((await snapshot()).audit.revision !== snap.audit.revision) fail(409, 'Channel list changed');
+        for (let i = 0; i < rows.length; i++) {
+          const old = rows[i], ch = snap.channels[i];
+          if (ch.number !== old.number) await mutate('changeChannelNumber', { channelId: old.id, channelNumber: old.number });
+          if (ch.skipped !== old.skipped) await mutate(old.skipped ? 'setChannelSkip' : 'unsetChannelSkip', { channelId: [old.id] });
+        }
+        const fresh = await snapshot();
+        if (fresh.channels.length !== rows.length || fresh.channels.some(ch => !target.has(ch.id) ||
+            target.get(ch.id).number !== ch.number || target.get(ch.id).skipped !== ch.skipped))
+          fail(502, 'Restore incomplete. Check the TV channel list.');
+        return { ok: true, restored: rows.length, backupId: saved.backupId };
+      }
       if (action === 'scan-transponder') return await scanTransponder(snap, body);
       if (action === 'sync-peer') {
         // Studio relays the map to the paired destination using its own PIN.
@@ -4441,22 +4681,39 @@ const AdhanCtrl = (() => {
   let lastFiredKey = '';
   try { lastFiredKey = fs.readFileSync(lastFiredPath, 'utf8').trim(); } catch (_) {}
 
-  async function ensureAudio(id) {
+  const preparing = new Map();
+  function ensureAudio(id) {
+    if (!preparing.has(id)) preparing.set(id, loadAudio(id).finally(() => preparing.delete(id)));
+    return preparing.get(id);
+  }
+  function validMp3(buf) {
+    if (!Buffer.isBuffer(buf) || buf.length <= 4096) return false;
+    let i = 0;
+    if (buf.toString('ascii', 0, 3) === 'ID3') {
+      i = 10 + buf.slice(6, 10).reduce((n, b) => (n << 7) + (b & 127), 0);
+    }
+    for (const end = Math.min(i + 4096, buf.length - 3); i < end; i++) {
+      if (buf[i] === 255 && (buf[i + 1] & 230) === 226 && (buf[i + 2] & 240) !== 240) return true;
+    }
+    return false;
+  }
+  async function loadAudio(id) {
     const item = Object.prototype.hasOwnProperty.call(CATALOG, id) && CATALOG[id];
     if (!item) fail(404, 'Unknown adhan id');
     const fp = fileOf(id);
     try {
       const stat = await fsp.stat(fp);
       if (stat.size > 4096) {
-        cachedIds.add(id);
-        return await fsp.readFile(fp);
+        const buf = await fsp.readFile(fp);
+        if (validMp3(buf)) { cachedIds.add(id); return buf; }
+        cachedIds.delete(id);
       }
     } catch (_) {}
     let lastErr = null;
     for (const u of item.urls) {
       try {
         const buf = await download(u, 'audio/mpeg', 20000);
-        if (Buffer.isBuffer(buf) && buf.length > 4096) {
+        if (validMp3(buf)) {
           const tmp = fp + '.' + process.pid + '.tmp';
           await fsp.writeFile(tmp, buf, { mode: 0o600 });
           await fsp.rename(tmp, fp);
@@ -4489,41 +4746,195 @@ const AdhanCtrl = (() => {
     return { ok: true, cached: done };
   }
 
-  async function play(id) {
-    const buf = await ensureAudio(id);
-    return TvMedia.playBuffer(buf, id);
+  const volJournalPath = path.join(storageDir, 'adhan-vol-journal.json');
+  let session = null;
+  let generation = 0;
+  let audioQueue = Promise.resolve();
+  let lastEnded = null;
+  function serialize(fn) {
+    const work = audioQueue.then(fn, fn);
+    audioQueue = work.catch(() => {});
+    return work;
+  }
+  function journal(s) { return persist('adhan-vol-journal.json', JSON.stringify(s)); }
+  function targetVolume(a, prayer, current) {
+    const fallback = prayer === 'fajr' ? 12 : 18;
+    const v = Number(prayer === 'fajr' ? a.fajrVolume : a.volume);
+    return !Number.isFinite(v) ? fallback : v === 0 ? Math.max(12, Math.min(28, current))
+      : Math.max(8, Math.min(50, Math.round(v)));
   }
 
+  // webOS mixes the tuner/HDMI with PulseAudio. Switch to Home, never globally mute,
+  // close the source, or synthesize a play/pause toggle. Relaunch only if we still own Home.
+  const home = 'com.webos.app.home';
+  const launchUri = 'luna://com.webos.applicationManager/launch';
+  async function foreground() {
+    const info = await lunaCall(FG_URI, {}).catch(() => null);
+    if (!info || info.returnValue === false || typeof info.appId !== 'string') return null;
+    return info.appId.trim() || null;
+  }
+  async function isolate(s) {
+    if (!s.source) return false;
+    if (!/^(com\.webos\.app\.(livetv|hdmi\d*)|[\w.]*youtube[\w.]*)$/i.test(s.source)) return;
+    s.switched = true;
+    await journal(s);
+    const result = await lunaCall(launchUri, { id: home }).catch(() => null);
+    if (!result || !result.returnValue) {
+      s.switched = false;
+      // An unavailable foreground switch must never amplify a live broadcast.
+      return false;
+    }
+    for (let i = 0; i < 5; i++) {
+      if (await foreground() === home) return true;
+      await delay(100);
+    }
+    return false;
+  }
+  async function release() {
+    const s = session;
+    if (!s) return;
+    s.monitoring = false;
+    // Fade-in scales PCM samples only. The expected hardware level is constant.
+    try {
+      if (s.prevVol !== s.targetVol && !s.userOverrode) {
+        const current = await getVolume({ fresh: true });
+        s.userOverrode = Math.abs(current.volume - s.targetVol) >= 1 || current.muteStatus !== s.muted;
+        if (!s.userOverrode) await setVolume({ level: s.prevVol });
+      }
+    } finally {
+      if (s.switched && await foreground() === home) {
+        await lunaCall(launchUri, { id: s.source }).catch(() => {});
+      }
+      s.switched = false;
+    }
+    if (s.overrideWrite) await s.overrideWrite;
+    await fsp.unlink(volJournalPath).catch(err => { if (err.code !== 'ENOENT') throw err; });
+    session = null;
+  }
+  function restoreVolume() {
+    return serialize(async () => {
+      try { await release(); }
+      catch (err) {
+        // Keep ownership on a transient Luna error. Never discard the recovery journal.
+        await delay(350);
+        await release();
+      }
+    });
+  }
+  function cancel() { generation++; return restoreVolume(); }
+  function completed() {
+    const s = session;
+    if (s && !s.preview && !s.completed) {
+      s.completed = true;
+      lastEnded = { type: 'adhan-ended', prayer: s.prayerKey, occurrenceId: s.occurrenceId,
+        completed: true, endedAt: Date.now() };
+      TvMedia.emitEvent(lastEnded);
+    }
+    restoreVolume().catch(() => {});
+  }
+  function noteVolume(level) {
+    if (!session || !session.monitoring || session.completed || !Number.isFinite(level) || Math.abs(level - session.targetVol) < 1 || session.userOverrode) return;
+    session.userOverrode = true;
+    session.overrideWrite = journal(session).catch(() => {});
+  }
+  function status() {
+    return { ok: true, active: session && !session.completed ?
+      { prayer: session.prayerKey, occurrenceId: session.occurrenceId, preview: session.preview } : null, lastEnded };
+  }
   const prayers = new Set(['fajr','dhuhr','asr','maghrib','isha']);
-  let scheduler = null;
   const active = new Map();
+  let scheduler = null, instant = null, warm = null;
+  function modeFor(a, key, timeMs) {
+    const mode = (a.perPrayer || {})[key] || ((a.prayers || {})[key] === false ? 'off' : 'audio');
+    if (mode !== 'audio') return mode;
+    if (Number(a.silenceUntilMorning) > timeMs) return 'visual';
+    const q = a.quietHours;
+    if (q && q.start && q.end) {
+      const d = prayerContext(RemoteCtrl.settings()).clock.wall(timeMs);
+      const hm = d.toISOString().slice(11,16);
+      if (q.start < q.end ? hm >= q.start && hm < q.end : q.start > q.end && (hm >= q.start || hm < q.end)) return 'visual';
+    }
+    return 'audio';
+  }
+  function sound(a, key) { return key === 'fajr' && a.fajrSpecial !== false ? 'fajr' : a.muezzin || 'makkah'; }
   function duePrayer(legacyId) {
-    const adhan = RemoteCtrl.settings().adhan;
-    if (!adhan || adhan.enabled !== true) return null;
+    const a = RemoteCtrl.settings().adhan;
+    if (!a || a.enabled !== true) return null;
     const now = Date.now();
     for (const entry of PowerSaverCtrl.schedule()) {
-      if (!prayers.has(entry.key) || (adhan.prayers && adhan.prayers[entry.key] === false)) continue;
+      if (!prayers.has(entry.key)) continue;
       const age = now - entry.timeMs;
-      if (!Number.isFinite(age) || age < -5000 || age > (legacyId ? 65000 : 45000)) continue;
-      const id = entry.key === 'fajr' && adhan.fajrSpecial !== false ? 'fajr' : adhan.muezzin || 'makkah';
+      if (!Number.isFinite(age) || age < 0 || age > 65000) continue;
+      const id = sound(a, entry.key);
       if (legacyId && id !== legacyId) continue;
-      const dayKey = new Date(entry.timeMs).toISOString().slice(0, 10);
-      return { key: dayKey + ':' + entry.key, prayer: entry.key, id };
+      const legacyKey = new Date(entry.timeMs).toISOString().slice(0,10) + ':' + entry.key;
+      if (lastFiredKey === legacyKey) return null;
+      return { key: entry.key + ':' + entry.timeMs, prayer: entry.key, id, timeMs: entry.timeMs,
+        mode: modeFor(a, entry.key, entry.timeMs) };
     }
     return null;
+  }
+  async function playback(occ) {
+    const ticket = ++generation;
+    const buf = await ensureAudio(occ.id);
+    if (ticket !== generation) return { ok: true, cancelled: true };
+    if (!hasPcmAudio) return { ok: true, simulated: true };
+    return serialize(async () => {
+      if (ticket !== generation) return { ok: true, cancelled: true };
+      if (!occ.preview) {
+        const due = duePrayer(occ.id);
+        if (!due || due.key !== occ.key || due.mode !== 'audio') return { ok: true, cancelled: true };
+      }
+      const media = TvMedia.status().state;
+      if (media.playing || media.loading || media.paused) TvMedia.handleStop(true);
+      await release();
+      const [cur, source, audio] = await Promise.all([getVolume({ fresh: true }), foreground(),
+        audioCall('getStatus', {}).catch(() => null)]);
+      if (cur.muteStatus || (audio && (audio.mute || audio.muteStatus))) return { ok: true, muted: true };
+      if (ticket !== generation) return { ok: true, cancelled: true };
+      const targetVol = targetVolume(RemoteCtrl.settings().adhan || {}, occ.prayer, cur.volume);
+      const s = { prevVol: cur.volume, targetVol, userOverrode: false, occurrenceId: occ.key,
+        prayerKey: occ.prayer, preview: !!occ.preview, muted: cur.muteStatus, source, switched: false };
+      await journal(s);
+      session = s;
+      try {
+        if (await isolate(s) === false) {
+          s.targetVol = s.prevVol;
+          await release();
+          return { ok: true, visual: true, isolationUnavailable: true };
+        }
+        if (ticket !== generation) { await release(); return { ok: true, cancelled: true }; }
+        if (cur.volume !== targetVol) await setVolume({ level: targetVol });
+        s.monitoring = true;
+        if (ticket !== generation) { await release(); return { ok: true, cancelled: true }; }
+        const result = await TvMedia.playBuffer(buf, 'adhan-' + occ.prayer, !occ.preview,
+          { gain: 1, fadeIn: true, prayer: occ.prayer, preview: occ.preview });
+        if (!result.ok || result.simulated) await release();
+        return Object.assign({ volume: targetVol, occurrenceId: occ.key }, result);
+      } catch (err) { await release(); throw err; }
+    });
+  }
+  function play(id, prayer, req) {
+    requireParent(req);
+    if (active.size || (session && !session.preview && !session.completed)) fail(409, 'Scheduled Adhan is active');
+    if (req) PowerSaverCtrl.markActivity();
+    prayer = prayer || (id === 'fajr' ? 'fajr' : 'preview');
+    const a = RemoteCtrl.settings().adhan || {};
+    return playback({ preview: true, key: 'preview:' + Date.now(), prayer,
+      id: prayer === 'fajr' ? sound(a, prayer) : id || sound(a, prayer) });
   }
   function fire(occ) {
     if (active.has(occ.key)) return active.get(occ.key);
     const work = (async () => {
       if (lastFiredKey === occ.key) return { ok: true, alreadyFired: true };
-      const muted = (await getVolume({ fresh: true })).muteStatus;
-      if (muted) return { ok: true, muted: true };
-      const buf = await ensureAudio(occ.id);
-      const result = await TvMedia.playBuffer(buf, 'adhan-' + occ.prayer, true);
+      const state = DisplayCtrl.getStatus().powerState;
+      if (hasLuna && state && state !== 'Active' && state !== 'Screen Off') return { ok: true, standby: true };
+      const result = occ.mode === 'audio' ? await playback(occ) : { ok: true, visual: occ.mode === 'visual' };
       if (!result.ok || result.simulated) return result;
       lastFiredKey = occ.key;
+      if (occ.mode !== 'off' && !result.cancelled) TvMedia.emitEvent({ type: 'adhan-fired', prayer: occ.prayer,
+        occurrenceId: occ.key, id: occ.id, volume: result.volume, mode: result.muted || result.visual ? 'visual' : occ.mode, at: Date.now() });
       await persist('adhan-last-fired.txt', occ.key);
-      TvMedia.emitEvent({ type: 'adhan-fired', prayer: occ.prayer, id: occ.id, at: Date.now() });
       return result;
     })();
     active.set(occ.key, work);
@@ -4532,25 +4943,97 @@ const AdhanCtrl = (() => {
   }
   function launcherPlay(id) {
     const occ = duePrayer(id);
-    return occ ? fire(occ) : play(id);
+    return occ ? fire(occ) : { ok: true, notDue: true };
+  }
+  function scheduleInstant() {
+    clearTimeout(instant);
+    clearTimeout(warm);
+    if (!scheduler) return;
+    const now = Date.now();
+    const a = RemoteCtrl.settings().adhan || {};
+    const next = PowerSaverCtrl.schedule().find(p => prayers.has(p.key) && p.timeMs > now);
+    if (!next || !a.enabled) return;
+    instant = setTimeout(tick, Math.min(2147483647, next.timeMs - now));
+    instant.unref();
+    const id = sound(a, next.key);
+    if (!cachedIds.has(id) && modeFor(a, next.key, next.timeMs) === 'audio') {
+      warm = setTimeout(() => prefetch([id]), Math.max(0, next.timeMs - now - 120000));
+      warm.unref();
+    }
+  }
+  function tick() {
+    try {
+      PowerSaverCtrl.refreshPrayers();
+      const occ = duePrayer();
+      if (occ) fire(occ).catch(err => console.warn('[adhan]', err.message));
+      scheduleInstant();
+    } catch (err) { console.warn('[adhan]', err.message); }
   }
   function startScheduler() {
     if (scheduler) return;
-    const tick = async () => {
-      try {
-        PowerSaverCtrl.refreshPrayers();
-        const occ = duePrayer();
-        if (occ) await fire(occ);
-      }
-      catch (err) { console.warn('[adhan]', err.message); }
-    };
+    let old;
+    try { old = readStored('adhan-vol-journal.json', null); } catch (_) {}
+    if (old && hasLuna) {
+      session = Object.assign({ prevVol: old.volume, targetVol: old.target, muted: false }, old);
+      if (!Number.isFinite(session.prevVol) || !Number.isFinite(session.targetVol)) session = null;
+      restoreVolume().catch(() => {});
+    }
     scheduler = setInterval(tick, 20000);
     scheduler.unref();
     tick();
+    const a = RemoteCtrl.settings().adhan || {};
+    if (a.enabled) prefetch([a.muezzin || 'makkah', 'fajr']);
   }
-  function stopScheduler() { clearInterval(scheduler); scheduler = null; }
-  return { catalog, ensureAudio, prefetch, play, launcherPlay, startScheduler, stopScheduler };
+  function stopScheduler() {
+    clearInterval(scheduler); clearTimeout(instant); clearTimeout(warm); scheduler = null;
+    return cancel();
+  }
+  return { catalog, ensureAudio, prefetch, play, launcherPlay, restoreVolume, cancel, completed, status,
+    startScheduler, stopScheduler, scheduleInstant, noteVolume };
 })();
+
+// Pairing identifies the remote. Parent authorization is checked separately on every protected request.
+const parentAttempts = new Map();
+const validParentPin = pin => typeof pin === 'string' && /^\d{4}$/.test(pin);
+function encodePin(pin) {
+  const salt = crypto.randomBytes(16).toString('hex');
+  return salt + '.' + crypto.scryptSync(pin, salt, 32).toString('hex');
+}
+function pinMatches(pin, hash) {
+  if (!validParentPin(pin) || !hash) return false;
+  const [salt, digest] = hash.split('.');
+  return crypto.timingSafeEqual(crypto.scryptSync(pin, salt, 32), Buffer.from(digest, 'hex'));
+}
+function parentError(code, message) { throw Object.assign(new Error(message), { status: 403, code }); }
+function requireParent(req, force) {
+  if (!force && !SettingsMirrorCtrl.protected()) return;
+  if (!SettingsMirrorCtrl.hasPin()) parentError('PARENT_PIN_MISSING', 'Set a four-digit parent PIN on the TV first.');
+  const pin = req && req.headers['x-parent-pin'];
+  if (!pin) parentError('PARENT_PIN_REQUIRED', 'Parent PIN required');
+  const ip = req.socket.remoteAddress;
+  const times = (parentAttempts.get(ip) || []).filter(t => t > Date.now() - 60000);
+  if (times.length >= 5) fail(429, 'Too many parent PIN attempts');
+  if (!SettingsMirrorCtrl.verify(pin)) {
+    parentAttempts.set(ip, times.concat(Date.now()));
+    parentError('PARENT_PIN_INVALID', 'Incorrect parent PIN');
+  }
+  parentAttempts.delete(ip);
+}
+function authorizeAction(req, body) {
+  const a = body.action, p = body.payload || body;
+  if (a === 'safe-mode') {
+    if (!SettingsMirrorCtrl.hasPin()) parentError('PARENT_PIN_MISSING', 'Set a four-digit parent PIN on the TV first.');
+    if (typeof p.enabled !== 'boolean') fail(400, 'Specify Safe Mode state');
+    if (!p.enabled) requireParent(req, true);
+    return;
+  }
+  if (!SettingsMirrorCtrl.protected()) return;
+  if (a === 'open-channel' && CustomCtrl.favoriteChannel(p.channelId, RemoteCtrl.settings().favoriteIds)) return;
+  if (['open-channel', 'launch', 'ime-text', 'pointer'].includes(a) ||
+      (a === 'room' && /^(?:youtube|hdmi|settings|studio)/i.test(p.room || '')) ||
+      (a === 'key' && !/^(?:VOLUMEUP|VOLUMEDOWN|MUTE|PLAY|PAUSE|STOP|BACK|UP|DOWN|LEFT|RIGHT|ENTER)$/i.test(String(p.name || p.key).trim())))
+    requireParent(req);
+}
 
 // Companion-Side Settings Mirror (survives launcher reinstalls).
 const SettingsMirrorCtrl = (() => {
@@ -4561,6 +5044,13 @@ const SettingsMirrorCtrl = (() => {
   try {
     const obj = JSON.parse(fs.readFileSync(settingsPath, 'utf8'));
     if (obj && typeof obj === 'object' && !Array.isArray(obj)) {
+      if (validParentPin(obj.safePin)) obj.safePinHash = encodePin(obj.safePin);
+      if (!/^[a-f0-9]{32}\.[a-f0-9]{64}$/.test(obj.safePinHash || '')) delete obj.safePinHash;
+      if (!obj.safePinHash) obj.safeMode = false;
+      if ('safePin' in obj) {
+        delete obj.safePin;
+        persist('app-settings.json', JSON.stringify(obj)).catch(() => {});
+      }
       rawSettings = obj;
       strippedSettings = stripSecrets(obj);
     }
@@ -4570,15 +5060,41 @@ const SettingsMirrorCtrl = (() => {
   }
 
   function load() {
-    return { ok: true, settings: rawSettings };
+    return { ok: true, settings: strippedSettings, safePinSet: hasPin() };
   }
 
   function loadStripped() {
     return strippedSettings;
   }
 
-  async function save(body) {
+  function hasPin() { return !!(rawSettings && rawSettings.safePinHash); }
+  function protectedMode() { return !!(rawSettings && rawSettings.safeMode); }
+  function verify(pin) { return hasPin() && pinMatches(pin, rawSettings.safePinHash); }
+  let queue = Promise.resolve();
+  function save(body, req, modeOnly) {
+    const job = queue.then(() => write(body, req, modeOnly));
+    queue = job.catch(() => {});
+    return job;
+  }
+  async function write(body, req, modeOnly) {
     if (!body || typeof body !== 'object' || Array.isArray(body)) fail(400, 'Invalid settings object');
+    const pin = body.safePin;
+    if (pin && !validParentPin(pin)) fail(400, 'Expected four-digit PIN');
+    if (modeOnly) body = Object.assign({}, strippedSettings, { safeMode: body.safeMode });
+    const old = rawSettings || {};
+    if (hasPin() && ((protectedMode() && body.safeMode === false) || (pin && !verify(pin)))) requireParent(req, true);
+    body = stripSecrets(body);
+    if (hasPin()) body.safePinHash = old.safePinHash;
+    if (pin && !verify(pin)) body.safePinHash = encodePin(pin);
+    if (body.safeMode === undefined) body.safeMode = !!old.safeMode;
+    if (typeof body.safeMode !== 'boolean') fail(400, 'Invalid Safe Mode');
+    if (body.safeMode && !body.safePinHash) parentError('PARENT_PIN_MISSING', 'Set a four-digit parent PIN on the TV first.');
+    if (body.adhan) body.adhan = normalizeAdhan(body.adhan, old.adhan);
+    if (body.scholarProgress) {
+      const progress = objectBody(body.scholarProgress);
+      await ScholarProgress.mergeProgress({ scholars: objectBody(progress.scholars) });
+      delete body.scholarProgress;
+    }
     const raw = JSON.stringify(body, null, 2);
     if (raw.length > 32768) fail(413, 'Settings payload too large');
     await persist('app-settings.json', raw);
@@ -4586,10 +5102,11 @@ const SettingsMirrorCtrl = (() => {
     rawSettings = parsed;
     strippedSettings = stripSecrets(parsed);
     PowerSaverCtrl.refreshPrayers();
+    AdhanCtrl.scheduleInstant();
     return { ok: true };
   }
 
-  return { load, loadStripped, save };
+  return { load, loadStripped, save, hasPin, verify, protected: protectedMode };
 })();
 
 function isValidThumb(buf) {
@@ -4742,7 +5259,7 @@ async function setVolume({ delta, level, mute }) {
       simulatedVolume = current;
     }
     if (changed) {
-      TvMedia.emitEvent({ type: 'volume', volume: current.volume, muted: current.muteStatus, ts: Date.now() });
+      TvMedia.emitEvent({ type: 'volume', volume: current.volume, level: current.volume, muted: current.muteStatus, ts: Date.now() });
     }
     return Object.assign({ ok: true, level: current.volume, muted: current.muteStatus }, current);
   }
@@ -4781,7 +5298,7 @@ async function setVolume({ delta, level, mute }) {
     simulatedVolume = current;
   }
   if (current.volume !== prevVol || current.muteStatus !== prevMute) {
-    TvMedia.emitEvent({ type: 'volume', volume: current.volume, muted: current.muteStatus, ts: Date.now() });
+    TvMedia.emitEvent({ type: 'volume', volume: current.volume, level: current.volume, muted: current.muteStatus, ts: Date.now() });
   }
   return Object.assign({ ok: true, level: current.volume, muted: current.muteStatus }, current);
 }
@@ -4872,22 +5389,49 @@ function qiblaFor(cfg) {
 
 function prayerContext(cfg) {
   const city = prayerCity(cfg);
-  const pref = { method: cfg.method || city.method, madhab: cfg.madhab || city.madhab, adjust: cfg.adjust || cfg.adj };
+  const pref = { method: cfg.method || city.method, madhab: cfg.madhab || city.madhab,
+    adjust: cfg.adjust || cfg.adj, hijriAdjust: Number(cfg.hijriAdjust) || 0 };
   return { clock: PrayerLib.clockFor(city), pref };
+}
+
+function normalizeAdhan(raw, previous) {
+  const a = Object.assign({}, previous, objectBody(raw));
+  if (a.fajrVolume == null) a.fajrVolume = 12;
+  for (const k of ['volume','fajrVolume']) {
+    if (a[k] != null && (!Number.isInteger(a[k]) || (a[k] !== 0 && (a[k] < 8 || a[k] > 50)))) fail(400, 'Invalid Adhan volume');
+  }
+  a.perPrayer = Object.assign({}, previous && previous.perPrayer, raw.perPrayer);
+  a.prayers = Object.assign({}, previous && previous.prayers, raw.prayers);
+  for (const key of ['fajr','dhuhr','asr','maghrib','isha']) {
+    const mode = a.perPrayer[key] || (a.prayers[key] === false ? 'off' : 'audio');
+    if (!['audio','visual','off'].includes(mode)) fail(400, 'Invalid prayer mode');
+    a.perPrayer[key] = mode;
+    a.prayers[key] = mode !== 'off';
+  }
+  if (a.quietHours && ![a.quietHours.start,a.quietHours.end].every(t => /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(t))) fail(400, 'Invalid quiet hours');
+  if (a.silenceUntilMorning === true) {
+    const fajr = PowerSaverCtrl.schedule().find(p => p.key === 'fajr' && p.timeMs > Date.now());
+    if (!fajr) fail(409, 'No Fajr schedule');
+    a.silenceUntilMorning = fajr.timeMs + 65001;
+  }
+  if (!a.silenceUntilMorning || a.silenceUntilMorning <= Date.now()) a.silenceUntilMorning = 0;
+  if (!Number.isSafeInteger(a.silenceUntilMorning)) fail(400, 'Invalid silence deadline');
+  return a;
 }
 
 const RemoteCtrl = (() => {
   const keys = {
-    1: ['cityId','customLoc','method','madhab','adjust','hijriAdjust','tzAdjustHr','iqama','adhan'],
+    1: ['cityId','customLoc','method','madhab','adjust','hijriAdjust','tzAdjustHr','iqama'],
     2: ['theme','lang','digits','clock24','uiMode','largePrint','books','mushafReciter','audioReciter','cardPalette','readingIntervalSec','favoriteIds','cardFilter'],
-    4: ['khatmah']
+    4: ['khatmah'],
+    5: ['adhan']
   };
-  const ALLOWED_PATCH_KEYS = new Set([].concat(keys[1], keys[2], keys[4]));
+  const ALLOWED_PATCH_KEYS = new Set([].concat(keys[1], keys[2], keys[4], keys[5], 'ramadan'));
   const ip = CustomCtrl.localLanIp();
   let fleet = readStored('fleet.json', null);
   if (!fleet) {
     fleet = { id: crypto.randomBytes(16).toString('hex'),
-      roomName: ip.endsWith('.20') ? 'تلفاز الصالة' : ip.endsWith('.49') ? 'تلفاز غرفة النوم' : 'التلفاز الإسلامي', peers: [] };
+      roomName: 'Islamic TV (.' + ip.split('.').pop() + ')', peers: [] };
     persist('fleet.json', JSON.stringify(fleet)).catch(() => {});
   }
   let pending = readStored('remote-pending.json', { rev: 0, patch: {} });
@@ -4904,6 +5448,9 @@ const RemoteCtrl = (() => {
     return p;
   }
   let launcher = { room: null, nowPlaying: null, catalog: {} };
+  function browserSurahActive() {
+    return TvMedia.launcherCount() > 0 && launcher.nowPlaying && launcher.nowPlaying.mode === 'surah';
+  }
   function localLanMac() {
     return getNetIdentity().mac || '';
   }
@@ -4995,23 +5542,44 @@ const RemoteCtrl = (() => {
   }
   function settings() {
     const saved = normalizeHijri(Object.assign({}, SettingsMirrorCtrl.loadStripped()));
-    return normalizeHijri(Object.assign(saved, pending.patch));
+    const config = normalizeHijri(Object.assign(saved, pending.patch));
+    for (const key of pending.removed || []) delete config[key];
+    if (config.adhan && config.adhan.silenceUntilMorning <= Date.now())
+      config.adhan = Object.assign({}, config.adhan, { silenceUntilMorning: 0 });
+    return config;
   }
   function pendingEvent() {
-    return Object.keys(pending.patch).length ? Object.assign({ type: 'settings-updated' }, pending) : null;
+    const patch = Object.assign({}, pending.patch);
+    for (const key of pending.removed || []) patch[key] = null;
+    return Object.keys(patch).length ? { type: 'settings-updated', rev: pending.rev, patch } : null;
   }
   function cleanPatch(patch) {
     patch = normalizeHijri(objectBody(patch));
+    if (patch.adhan) patch.adhan = normalizeAdhan(patch.adhan, settings().adhan);
+    if (patch.ramadan) {
+      const rm = objectBody(patch.ramadan);
+      if (typeof rm.suhoor !== 'boolean' || (rm.suhoorMin != null && (!Number.isInteger(rm.suhoorMin) ||
+          rm.suhoorMin < 5 || rm.suhoorMin > 180))) fail(400, 'Invalid Suhoor settings');
+      patch.ramadan = Object.assign({}, settings().ramadan, rm);
+    }
     for (const key of Object.keys(patch)) if (!ALLOWED_PATCH_KEYS.has(key)) fail(400, 'Unsupported setting');
     if (BLOCKED_AUDIO_RE.test(JSON.stringify(patch))) fail(400, 'Unsupported reciter');
     return stripSecrets(patch);
   }
-  function enqueue(patch) {
+  function enqueue(patch, removed = []) {
     return enqueuePendingOp(async () => {
       const next = { rev: pending.rev + 1, patch: Object.assign({}, pending.patch, patch) };
+      const resets = new Set(pending.removed || []);
+      for (const key of Object.keys(patch)) resets.delete(key);
+      for (const key of removed) {
+        delete next.patch[key];
+        resets.add(key);
+      }
+      if (resets.size) next.removed = Array.from(resets);
       await persist('remote-pending.json', JSON.stringify(next));
       pending = next;
       PowerSaverCtrl.refreshPrayers();
+      AdhanCtrl.scheduleInstant();
       TvMedia.emitEvent(pendingEvent());
     });
   }
@@ -5042,11 +5610,10 @@ const RemoteCtrl = (() => {
       const cl = clock.city;
       const now = Date.now();
       const T0 = PrayerLib.timesFor(pref, clock, now, 0);
-      const T1 = PrayerLib.timesFor(pref, clock, now, 1);
       if (!Array.isArray(T0) || T0.length < 6) return null;
       const w = clock.wall(now);
       const isFri = w.getUTCDay() === 5;
-      const hij = PrayerLib.hijriOf(w.getUTCFullYear(), w.getUTCMonth(), w.getUTCDate() + hijriOffset(cfg));
+      const hij = PrayerLib.getReligiousHijriDate(now, T0, pref.hijriAdjust, clock);
       const hijriStr = hij ? (hij.day + ' ' + (HIJRI_MONTHS_AR[hij.month] || '') + ' ' + hij.year + ' هـ') : '';
       const fmtHm = (ms) => {
         const d = clock.wall(ms);
@@ -5057,20 +5624,15 @@ const RemoteCtrl = (() => {
         h = h % 12 || 12;
         return h + ':' + pad2(m) + ' ' + suf;
       };
-      const idxMap = PRAYER_INDICES;
-      let nextKey = '', nextName = '', nextTime = 0;
-      for (const [k, idx] of idxMap) {
-        if (T0[idx] > now) { nextKey = k; nextName = (k === 'dhuhr' && isFri) ? 'الجمعة' : PRAYER_NAMES_AR[k]; nextTime = T0[idx]; break; }
-      }
-      if (!nextKey && Array.isArray(T1) && T1[0] > now) { nextKey = 'fajr'; nextName = PRAYER_NAMES_AR.fajr; nextTime = T1[0]; }
-      const rows = idxMap.map(([k, idx]) => ({
-        key: k,
-        name: (k === 'dhuhr' && isFri) ? 'الجمعة' : PRAYER_NAMES_AR[k],
-        time: fmtHm(T0[idx]),
-        ms: Math.trunc(T0[idx]),
-        next: nextKey === k && T0[idx] > now,
-        past: T0[idx] <= now
-      }));
+      const next = PrayerLib.buildPrayerSchedule(pref, clock, now, 0).find(entry => entry.timeMs > now);
+      const nextKey = next ? next.key : '', nextTime = next ? next.timeMs : 0;
+      const nameFor = key => key === 'dhuhr' && isFri ? 'الجمعة' : PRAYER_NAMES_AR[key];
+      const nextName = nameFor(nextKey) || '';
+      const rows = PRAYER_INDICES.map(([key, idx]) => {
+        const timeMs = next && next.day < 0 && nextKey === key ? nextTime : T0[idx];
+        return { key, name: nameFor(key), time: fmtHm(timeMs), ms: Math.trunc(timeMs),
+          next: nextKey === key && timeMs === nextTime, past: timeMs <= now };
+      });
       return { city: cl.ar || cl.en || '', hijri: hijriStr, nextKey, nextName, nextTime: Math.trunc(nextTime), rows };
     } catch (_) { return null; }
   }
@@ -5134,6 +5696,7 @@ const RemoteCtrl = (() => {
       mushaf: launcher.mushaf || null,
       reading: launcher.reading || null,
       settings: currentSettings,
+      safePinSet: SettingsMirrorCtrl.hasPin(),
       power: PowerSaverCtrl.getConfig(),
       catalog: launcher.catalog,
       health: {
@@ -5233,8 +5796,15 @@ const RemoteCtrl = (() => {
     }
     return { ok: true, type };
   }
-  async function action(body) {
+  async function action(body, req) {
+    authorizeAction(req, body);
     const act = body && body.action;
+    if (act !== 'adhan-test') PowerSaverCtrl.markActivity();
+    if (act === 'safe-mode') {
+      const enabled = (body.payload || body).enabled;
+      await SettingsMirrorCtrl.save({ safeMode: enabled }, req, true);
+      return TvMedia.sendCommand('safe-mode', { enabled });
+    }
     if (act === 'key') {
       const src = objectBody(body.payload || body);
       const safeKeys = Object.keys(src).every(k => KEY_FAST_FIELDS.has(k));
@@ -5273,8 +5843,12 @@ const RemoteCtrl = (() => {
         if (sleep.endOfSurah && !hasPcmAudio) await TvMedia.sendCommand('sleep-after-track', payload);
         return sleep;
       }
-      case 'volume': return setVolume(payload);
-      case 'adhan-test': return AdhanCtrl.play(payload.id || 'makkah');
+      case 'volume': {
+        const result = await setVolume(payload);
+        AdhanCtrl.noteVolume(result.level);
+        return result;
+      }
+      case 'adhan-test': return AdhanCtrl.play(payload.id, payload.prayer, req);
       case 'key': return sendTvKey(payload.name || payload.key);
       case 'pointer': return sendTvPointer(payload);
       case 'backlight': {
@@ -5334,7 +5908,7 @@ const RemoteCtrl = (() => {
       case 'readingOpen': case 'readingClose': case 'readingNext': case 'readingPrev':
       case 'readingToggleAuto': case 'readingSetPalette': case 'readingToggleFav': case 'readingSetBook':
       case 'room': case 'next-room': case 'play-surah': case 'play-radio':
-      case 'mushaf-jump': case 'mushaf-tafsir': case 'mushaf-play': case 'adhkar-open': case 'safe-mode': {
+      case 'mushaf-jump': case 'mushaf-tafsir': case 'mushaf-play': case 'adhkar-open': case 'open-qibla': {
         if (action === 'readingSetPalette') {
           if (payload.palette === undefined) payload.palette = payload.value;
           if (!['auto', 'parchment', 'night'].includes(payload.palette)) fail(400, 'Invalid reading palette');
@@ -5345,43 +5919,100 @@ const RemoteCtrl = (() => {
     }
   }
   async function update(body) {
+    PowerSaverCtrl.markActivity();
     const patch = 'patch' in body ? cleanPatch(body.patch) : {};
     if ('power' in body) await PowerSaverCtrl.updateConfig(objectBody(body.power));
     if (Object.keys(patch).length) await enqueue(patch);
-    return { ok: true, rev: pending.rev, delivered: TvMedia.launcherCount() > 0, power: PowerSaverCtrl.getConfig() };
+    return { ok: true, rev: pending.rev, delivered: TvMedia.launcherCount() > 0, adhan: patch.adhan, power: PowerSaverCtrl.getConfig() };
   }
   function subset(obj, allowed) {
     const out = {};
     for (const key of allowed) if (Object.prototype.hasOwnProperty.call(obj, key)) out[key] = obj[key];
     return out;
   }
-  function exportSync(selected) {
+  const syncFile = 'fleet-undo.json';
+  const prefNames = ['hidden','pinned','hiddenPlaylists','pinnedPlaylists'];
+  const unionFields = new Set([...prefNames, 'favoriteIds', 'doneJuz', 'customSheikhs', 'customChannels',
+    'customRadios', 'hiddenSheikhs', 'hiddenChannels', 'hiddenRadios']);
+  async function exportSync(selected) {
     const groups = {};
     const cfg = settings();
     for (const k of (selected || '1,2,3,4').split(',')) {
-      if (k === '3') groups[k] = CustomCtrl.get();
-      else if (Object.prototype.hasOwnProperty.call(keys,k)) groups[k] = subset(cfg, keys[k]);
+      if (k === '3') {
+        const prefs = await ScholarProgress.preferences();
+        groups[k] = Object.assign({}, CustomCtrl.get(), { scholarPrefs: Object.fromEntries(prefNames.map(n => [n, prefs[n] || []])) });
+      } else if (Object.prototype.hasOwnProperty.call(keys,k)) groups[k] = subset(cfg, keys[k]);
     }
-    return { ok: true, from: { id: fleet.id, roomName: fleet.roomName }, groups };
+    return { ok: true, syncVersion: 2, from: { id: fleet.id, roomName: fleet.roomName }, groups };
   }
-  async function importSync(body) {
-    const groups = objectBody(body.groups);
-    const applied = Object.keys(groups);
-    for (const k of applied) {
-      if (!['1','2','3','4'].includes(k)) fail(400, 'Invalid sync group');
-      objectBody(groups[k]);
+  function combine(local, incoming) {
+    const id = v => typeof v === 'object' && v ? v.id || v.channelId || JSON.stringify(v) : v;
+    const seen = new Set();
+    return local.concat(incoming).filter(value => {
+      const key = id(value);
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  }
+  function mergeGroup(local, incoming) {
+    const next = Object.assign({}, local, incoming);
+    for (const k of Object.keys(incoming)) {
+      if (unionFields.has(k) && Array.isArray(incoming[k])) next[k] = combine(Array.isArray(local[k]) ? local[k] : [], incoming[k]);
     }
-    if ('3' in groups) await CustomCtrl.save(groups[3]);
+    return next;
+  }
+  async function applyGroups(groups, removed = []) {
     const patch = {};
-    for (const k of ['1','2','4']) if (k in groups) Object.assign(patch, subset(groups[k], keys[k]));
-    if ('khatmah' in patch) {
-      const local = settings().khatmah || {};
-      const kh = objectBody(patch.khatmah);
-      const done = [].concat(local.doneJuz || [], kh.doneJuz || []).filter(n => Number.isInteger(n) && n >= 1 && n <= 30);
-      patch.khatmah = Object.assign({}, local, stripSecrets(kh), { doneJuz: Array.from(new Set(done)).sort((a,b) => a-b) });
+    for (const k of ['1','2','4','5']) if (groups[k]) Object.assign(patch, subset(groups[k], keys[k]));
+    const clean = cleanPatch(patch);
+    if (groups[3]) {
+      if (groups[3].scholarPrefs) await ScholarProgress.preferences(groups[3].scholarPrefs);
+      await CustomCtrl.save(groups[3]);
     }
-    if (Object.keys(patch).length) await enqueue(cleanPatch(patch));
-    return { ok: true, applied };
+    if (Object.keys(clean).length || removed.length) await enqueue(clean, removed);
+  }
+  function importSync(body) {
+    return enqueueFleetOp(async () => {
+      if (body.undo === true) {
+        const saved = readStored(syncFile, null);
+        if (!saved) fail(404, 'No sync to undo');
+        await applyGroups(saved.groups, saved.removed);
+        await persist(syncFile, 'null');
+        return { ok: true, undone: true, applied: Object.keys(saved.groups) };
+      }
+      const incoming = stripSecrets(objectBody(body.groups));
+      const applied = Object.keys(incoming);
+      if (body.mode !== undefined && !['merge','replace'].includes(body.mode)) fail(400, 'Invalid sync mode');
+      if (!applied.length || applied.some(k => !['1','2','3','4','5'].includes(k))) fail(400, 'Invalid sync group');
+      if ('5' in incoming && body.includeAdhan !== true) fail(400, 'Explicit Adhan opt-in required');
+      const local = (await exportSync(applied.join(','))).groups;
+      const replace = body.mode === 'replace';
+      const groups = {}, diff = {}, removed = [];
+      for (const k of applied) {
+        const src = objectBody(incoming[k]);
+        const allowed = k === '3' ? Object.keys(local[k]) : keys[k];
+        const fields = subset(src, allowed);
+        const dst = local[k];
+        groups[k] = replace ? Object.assign({}, dst, fields) : mergeGroup(dst, fields);
+        if (k === '3' && fields.scholarPrefs && !replace)
+          groups[k].scholarPrefs = mergeGroup(dst.scholarPrefs, fields.scholarPrefs);
+        if (k === '4' && fields.khatmah && !replace) {
+          const kh = mergeGroup(dst.khatmah || {}, fields.khatmah);
+          if (Array.isArray(kh.doneJuz)) kh.doneJuz.sort((a,b) => a-b);
+          groups[k].khatmah = kh;
+        }
+        diff[k] = Object.keys(fields).filter(name => JSON.stringify(dst[name]) !== JSON.stringify(groups[k][name]));
+        for (const name of Object.keys(fields)) if (!(name in dst)) removed.push(name);
+      }
+      const revision = crypto.createHash('sha256').update(JSON.stringify([fleet.id, local, groups, replace])).digest('hex');
+      if (body.preview === true) return { ok: true, preview: true, revision, diff };
+      if (body.revision !== revision) fail(409, 'Preview sync again before applying.');
+      await persist(syncFile, JSON.stringify({ at: Date.now(), groups: local, removed }));
+      try { await applyGroups(groups); }
+      catch (err) { await applyGroups(local, removed).catch(() => {}); throw err; }
+      return { ok: true, applied, canUndo: true };
+    });
   }
   function prewarmPointer() {
     if (hasLuna) getPointerSock().catch(() => {});
@@ -5392,7 +6023,7 @@ const RemoteCtrl = (() => {
       pointerSock = null;
     }
   }
-  return { getRoomName: () => fleet.roomName, peers, updatePeers, settings, pendingEvent, report, state, action, update, exportSync, importSync, wake: (b) => sendWakeOnLan(b.mac, b.ip), prewarmPointer, shutdown };
+  return { getRoomName: () => fleet.roomName, peers, updatePeers, settings, pendingEvent, report, state, browserSurahActive, action, update, exportSync, importSync, wake: (b) => sendWakeOnLan(b.mac, b.ip), prewarmPointer, shutdown };
 })();
 
 const mobileAssetCache = new Map();
@@ -5574,7 +6205,7 @@ async function mobileVersion() {
 
 const usbTypes = { '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.ogg': 'audio/ogg', '.wav': 'audio/wav' };
 const usbSecret = crypto.randomBytes(32);
-let usbIndex = new Map(), usbScan, usbScannedAt = 0;
+let usbIndex = new Map(), usbScan;
 
 // webOS is Linux. Walk relative to open directory descriptors so even a concurrent
 // rename or symlink swap cannot redirect a scan or stream outside the USB tree.
@@ -5588,17 +6219,23 @@ async function usbOpen(parent, name, directory) {
 }
 
 function usbSurah(stem) {
+  stem = stem.replace(/\.(?:mp3|m4a|ogg|wav)$/i, '');
   if (/(juz|jozz|para|part|hizb|hezb|page|صفحة|جزء|حزب|ربع)/i.test(stem)) return 0;
-  const digits = stem.replace(/[٠-٩۰-۹]/g, d => String(d.charCodeAt(0) & 15)).match(/\d+/);
-  if (digits) return digits[0].length <= 3 && Number(digits[0]) <= 114 ? Number(digits[0]) : 0;
-  const name = stem.replace(/[ً-ٟـ]/g, '').replace(/[_ .-]+/g, ' ').trim().replace(/^سورة /, '');
-  const chapter = data.SURAHS.find(row => row.name === name);
+  const clean = stem.replace(/[٠-٩۰-۹]/g, d => String(d.charCodeAt(0) & 15))
+    .replace(/(^|\D)(?:\d{2,3}\s*k(?:bps|bit\/s)?|(?:1[34]|19|20)\d{2})(?=$|[^a-z0-9])/gi, '$1 ');
+  const digits = clean.match(/(?:^|\D)(\d{1,3})(?!\d)/);
+  if (digits && Number(digits[1]) >= 1 && Number(digits[1]) <= 114) return Number(digits[1]);
+  const norm = s => String(s || '').toLowerCase().replace(/[ً-ٟـ]/g, '').replace(/[أإآ]/g,'ا')
+    .replace(/^(?:سورة|surah|sura)[ _.-]+/, '').replace(/[\s_.'’()-]+/g,'');
+  const name = norm(clean);
+  const chapter = name && data.SURAHS.find(row => norm(row.name) === name || norm(row.en) === name);
   return chapter ? chapter.num : 0;
 }
 
+let usbErrors = 0;
 async function scanUsb() {
   const found = new Map();
-  let budget = 12000;
+  let budget = 12000, errors = 0;
   async function walk(parent, parts) {
     const dir = await fsp.opendir('/proc/self/fd/' + parent.fd);
     for await (const entry of dir) {
@@ -5610,7 +6247,7 @@ async function scanUsb() {
       const mime = usbTypes[ext.toLowerCase()];
       if (folder ? parts.length >= 8 : !parts.length || !entry.isFile() || !mime) continue;
       const surah = !folder && usbSurah(name.slice(0, -ext.length));
-      if (!folder && !surah) continue;
+      if (BLOCKED_AUDIO_RE.test(name)) continue;
       let handle;
       try {
         handle = await usbOpen(parent, name, folder);
@@ -5621,10 +6258,11 @@ async function scanUsb() {
           if (!stat.isFile() || stat.size <= 0) continue;
           const id = crypto.createHmac('sha256', usbSecret)
             .update(JSON.stringify([names, stat.dev, stat.ino, stat.size, stat.mtimeMs])).digest('hex');
-          const file = { id, name, size: stat.size, surah, url: '/api/usb-quran/stream?f=' + id };
+          const file = { id, name, folder: parts.join('/'), reciter: parts.length > 1 ? parts[parts.length - 1] : '',
+            classified: !!surah, size: stat.size, surah, url: '/api/usb-quran/stream?f=' + id };
           found.set(id, { names, file, mime, stat });
         }
-      } catch (_) { /* An unreadable or unplugged entry does not invalidate other drives. */ }
+      } catch (_) { errors++; }
       finally { if (handle) await handle.close(); }
     }
   }
@@ -5632,18 +6270,17 @@ async function scanUsb() {
   try {
     media = await usbOpen(null, 'media', true);
     await walk(media, []);
-  } catch (_) { /* No USB media available. */ }
+  } catch (err) { if (err.code !== 'ENOENT') errors++; }
   finally { if (media) await media.close(); }
   usbIndex = found;
-  usbScannedAt = Date.now();
+  usbErrors = errors;
 }
 
 async function usbFiles() {
-  if (Date.now() - usbScannedAt > 10000) {
-    if (!usbScan) usbScan = scanUsb().finally(() => { usbScan = null; });
-    await usbScan;
-  }
-  return { files: Array.from(usbIndex.values(), item => item.file)
+  if (!usbScan) usbScan = scanUsb().finally(() => { usbScan = null; });
+  await usbScan;
+  if (!usbIndex.size && usbErrors) fail(503, 'USB media could not be read');
+  return { ok: true, errors: usbErrors, empty: !usbIndex.size, files: Array.from(usbIndex.values(), item => item.file)
     .sort((a, b) => a.surah - b.surah || a.name.localeCompare(b.name)) };
 }
 
@@ -5729,7 +6366,7 @@ async function sendJson(req, res, payload) {
 const server = http.createServer(async (req,res) => {
   res.setHeader('Access-Control-Allow-Origin','*');
   res.setHeader('Access-Control-Allow-Methods','GET,POST,OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers','Content-Type, X-Studio-Pin');
+  res.setHeader('Access-Control-Allow-Headers','Content-Type, X-Studio-Pin, X-Parent-Pin');
   res.setHeader('Access-Control-Max-Age','7200');
   res.setHeader('Content-Type','application/json; charset=utf-8');
   try {
@@ -5751,6 +6388,10 @@ const server = http.createServer(async (req,res) => {
       }
       if (/^\/api\/(?:power|sleep|display|screen|audio|adhan|offline|mushaf|youtube)\//.test(route)) {
         CustomCtrl.requirePin(req);
+      }
+      if (/^\/api\/(?:custom(?:$|\/resolve-youtube)|remote\/settings|fleet\/(?:sync|peers)|tv\/channels\/|power\/(?:config|prayers)|youtube\/open|smarthome|system\/ota)/.test(route)) {
+        CustomCtrl.requirePin(req);
+        if (!(CustomCtrl.isLoopbackReq(req) && route === '/api/power/prayers')) requireParent(req);
       }
     }
     if (req.method === 'GET' && route === '/api/audio/events') return TvMedia.handleEvents(req, res, target.searchParams.get('role') || target.searchParams.get('client'));
@@ -5775,9 +6416,12 @@ const server = http.createServer(async (req,res) => {
       CustomCtrl.requirePin(req);
       res.setHeader('Cache-Control', 'no-store');
       if (req.method === 'GET') {
-        if (route === '/api/remote/state') result = await RemoteCtrl.state();
+        if (route === '/api/remote/state') {
+          result = await RemoteCtrl.state();
+          if (target.searchParams.get('progress') === '1') result.scholarProgress = await ScholarProgress.resume();
+        }
         else if (route === '/api/remote/settings') result = { ok: true, settings: RemoteCtrl.settings(), power: PowerSaverCtrl.getConfig() };
-        else if (route === '/api/fleet/sync') result = RemoteCtrl.exportSync(target.searchParams.get('groups'));
+        else if (route === '/api/fleet/sync') result = await RemoteCtrl.exportSync(target.searchParams.get('groups'));
         else fail(404, 'Route not found');
       } else if (req.method === 'POST') {
         const body = objectBody(await readBody(req, route === '/api/fleet/sync' ? 512 * 1024 : 65536));
@@ -5785,8 +6429,11 @@ const server = http.createServer(async (req,res) => {
         else if (route === '/api/fleet/sync') result = await RemoteCtrl.importSync(body);
         else if (route === '/api/fleet/wake') result = await RemoteCtrl.wake(body);
         else if (route === '/api/remote/settings') result = await RemoteCtrl.update(body);
-        else if (route === '/api/remote/action') result = await RemoteCtrl.action(body);
-        else if (route === '/api/remote/next-room') result = await TvMedia.sendCommand('next-room');
+        else if (route === '/api/remote/action') result = await RemoteCtrl.action(body, req);
+        else if (route === '/api/remote/next-room') {
+          PowerSaverCtrl.markActivity();
+          result = await TvMedia.sendCommand('next-room');
+        }
         else fail(404, 'Route not found');
       } else fail(405, 'Method not allowed');
     }
@@ -5915,8 +6562,8 @@ const server = http.createServer(async (req,res) => {
       return res.end('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 270"><rect width="480" height="270" fill="#060D11"/><path fill="#E6C373" d="M165 215v-65q0-28 75-78 75 50 75 78v65z"/></svg>');
     }
     else if (req.method === 'POST' && route === '/api/audio/play') {
-      PowerSaverCtrl.markActivity();
       const body = await readBody(req);
+      if (!body.suhoorOccurrenceId) PowerSaverCtrl.markActivity();
       if (body && typeof body.url === 'string' && CustomCtrl.isPrivateUrl(body.url)) body.url = '';
       if (body && Array.isArray(body.urls)) {
         body.urls = body.urls.filter(u => typeof u === 'string' && !CustomCtrl.isPrivateUrl(u));
@@ -5925,6 +6572,7 @@ const server = http.createServer(async (req,res) => {
         body.nextUrl = '';
       }
       result = await TvMedia.handlePlay(body);
+      if (result.ok && body.suhoorOccurrenceId) PowerSaverCtrl.bindAlarmAudio(body.suhoorOccurrenceId, result.token);
     }
     else if (req.method === 'POST' && route === '/api/audio/pause') result = await TvMedia.handlePause();
     else if (req.method === 'POST' && route === '/api/audio/resume') result = await TvMedia.handleResume();
@@ -5941,6 +6589,9 @@ const server = http.createServer(async (req,res) => {
     }
     else if (req.method === 'POST' && route === '/api/power/config') {
       result = await PowerSaverCtrl.updateConfig(await readBody(req));
+    }
+    else if (req.method === 'POST' && route === '/api/power/suhoor') {
+      result = await PowerSaverCtrl.controlAlarm(objectBody(await readBody(req)));
     }
     else if (req.method === 'POST' && route === '/api/power/prayers') {
       result = await PowerSaverCtrl.updatePrayers(await readBody(req));
@@ -5973,15 +6624,20 @@ const server = http.createServer(async (req,res) => {
     else if (req.method === 'POST' && route === '/api/adhan/play') {
       const body = await readBody(req);
       const id = body && typeof body.id === 'string' ? body.id.trim() : 'makkah';
-      result = await AdhanCtrl.launcherPlay(id);
+      result = body && (body.preview === true || id === 'eid') ? await AdhanCtrl.play(id, body.prayer, req) : await AdhanCtrl.launcherPlay(id);
     }
     else if (req.method === 'POST' && route === '/api/adhan/prefetch') {
       const body = await readBody(req);
       result = await AdhanCtrl.prefetch(body && body.ids);
     }
+    else if (req.method === 'POST' && route === '/api/parent/verify') {
+      CustomCtrl.requirePin(req);
+      requireParent(req, true);
+      result = { ok: true };
+    }
     else if (req.method === 'POST' && route === '/api/settings') {
       if (!CustomCtrl.isLoopbackReq(req)) fail(403, 'Loopback only');
-      result = await SettingsMirrorCtrl.save(await readBody(req, 32768));
+      result = await SettingsMirrorCtrl.save(await readBody(req, 32768), req);
     }
     else if (req.method === 'POST' && route === '/api/youtube/open') {
       const body = await readBody(req);
@@ -6056,13 +6712,15 @@ const server = http.createServer(async (req,res) => {
     else if (route === '/api/settings') {
       if (!CustomCtrl.isLoopbackReq(req)) fail(403, 'Loopback only');
       result = SettingsMirrorCtrl.load();
+      if (target.searchParams.get('progress') === '1') result.scholarProgress = await ScholarProgress.resume();
     }
     else if (route === '/api/mushaf/offline-status') {
       if (!lastPruneAt) await waitForInitialPrune(1500);
       result = OfflineMushafCtrl.status();
     }
+    else if (route === '/api/adhan/status') result = AdhanCtrl.status();
     else if (route === '/api/adhan/catalog') result = AdhanCtrl.catalog();
-    else if (route === '/api/health') result = {ok:true, deviceId:CustomCtrl.getDeviceId(), roomName:RemoteCtrl.getRoomName(), tv:hasPcmAudio, audioBackend:hasPcmAudio ? 'pulse-pcm' : 'browser', version:COMPANION_VERSION};
+    else if (route === '/api/health') result = {ok:true, deviceId:CustomCtrl.getDeviceId(), roomName:RemoteCtrl.getRoomName(), mac:getNetIdentity().mac || '', tv:hasPcmAudio, audioBackend:hasPcmAudio ? 'pulse-pcm' : 'browser', version:COMPANION_VERSION};
     else if (route === '/api/smarthome') {
       res.setHeader('Cache-Control', 'no-store');
       result = SmartHomeCtrl ? { ok: true, config: SmartHomeCtrl.getPublicConfig(), status: SmartHomeCtrl.getStatus() } : { ok: false, error: 'Smart home module unavailable' };
@@ -6171,7 +6829,7 @@ const server = http.createServer(async (req,res) => {
     return await sendJson(req, res, result);
   } catch (err) {
     res.statusCode = err.status || 502;
-    res.end(JSON.stringify({ok:false,error:err.message}));
+    res.end(JSON.stringify({ ok:false, error:err.message, code:err.status ? err.code : undefined, field:err.field, index:err.index }));
   }
 });
 server.keepAliveTimeout = 120000;
@@ -6195,7 +6853,7 @@ server.listen(Number(process.env.PORT || 8085), '0.0.0.0', () => {
           else if (cmd === 'night_dim_off' || cmd === 'screen_on') await DisplayCtrl.setStep(0);
           else if (cmd === 'screen_off') await DisplayCtrl.setStep(2);
           else if (cmd === 'stop_audio') TvMedia.handleStop();
-          else if (cmd === 'test_adhan') await AdhanCtrl.launcherPlay('makkah');
+          else if (cmd === 'test_adhan') await AdhanCtrl.play();
         }
       });
       SmartHomeCtrl.updateState({ display: DisplayCtrl.getStatus() });
@@ -6222,7 +6880,8 @@ async function gracefulExit() {
   if (shuttingDown) return;
   shuttingDown = true;
   if (remoteWatchTimer) { clearInterval(remoteWatchTimer); remoteWatchTimer = null; }
-  AdhanCtrl.stopScheduler();
+  TvMedia.handleStop();
+  await AdhanCtrl.stopScheduler().catch(() => {});
   if (SmartHomeCtrl && typeof SmartHomeCtrl.close === 'function') {
     try { SmartHomeCtrl.close(); } catch (_) {}
   }

@@ -12,6 +12,12 @@
     button.textContent = 'مسح رمز QR';
   }
   window.stopCamera = stop;
+  window.__pairBack = () => {
+    if (video.hidden) return false;
+    stop();
+    button.focus();
+    return true;
+  };
   button.onclick = async () => {
     if (!video.hidden) return stop();
     const current = ++generation;

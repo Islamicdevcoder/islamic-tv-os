@@ -17,8 +17,8 @@ APP_DIR = ROOT / "android-app"
 BUILD_DIR = APP_DIR / "build"
 DIST_DIR = ROOT / "dist"
 OUT_APK = DIST_DIR / "Islamic-TV-Remote.apk"
-VERSION = "6.1.0"
-VERSION_CODE = 60100
+VERSION = "6.2.0"
+VERSION_CODE = 60200
 KEYSTORE = Path(os.environ.get("ANDROID_KEYSTORE_PATH") or APP_DIR / "release.keystore")
 KEYSTORE_ENV = ROOT / ".keystore.env"
 
@@ -107,13 +107,16 @@ def run(cmd, env=None):
 
 
 EXCLUDE = {"sw.js", "manifest.webmanifest", "appinfo.json", ".nojekyll", "README-STANDALONE.md",
-           "get.html", "desktop-modes.js", "pwa-install.js", "ota-check.js"}
+           "get.html", "pwa-install.js",
+           "heweny-library.js", "heweny-library.json",
+           "mobile-pwa.css",
+           "social-preview.png", "app-icon-512.png", "app-icon-192.png"}
 
 
-def stage_assets():
+def stage_assets(dest=None):
     # Source directly from app so an old dist/standalone cannot ship stale portraits or books.
     src = ROOT / "app"
-    www = APP_DIR / "assets/www"
+    www = Path(dest) if dest is not None else (APP_DIR / "assets/www")
     catalogs = src / "assets/library/scholars"
     entries = json.loads((catalogs / "index.json").read_text(encoding="utf-8-sig"))["scholars"]
     keep = {"index.json", "huwayni.json"} | {e["id"] + ".json" for e in entries if e.get("bundled")}
@@ -143,7 +146,8 @@ def stage_assets():
     index = www / "index.html"
     html = index.read_text(encoding="utf-8")
     html = re.sub(r' *<link rel="manifest"[^>]*>', '', html)
-    html = re.sub(r' *<script defer src="js/(?:desktop-modes|pwa-install|ota-check)\.js"></script>', '', html)
+    html = re.sub(r' *<link rel="stylesheet" href="css/mobile-pwa\.css">\r?\n?', '', html)
+    html = re.sub(r' *<script defer src="js/pwa-install\.js"></script>\r?\n?', '', html)
     html = re.sub(r'data-app-version="[^"]+"', f'data-app-version="{VERSION}"', html)
     html = html.replace('<script defer src="js/mushaf-engine.js">',
                         '<link rel="stylesheet" href="phone.css">\n  <script defer src="phone.js"></script>\n  '
@@ -173,8 +177,14 @@ def verify_assets(apk, www):
         if z.testzip():
             raise RuntimeError("Damaged APK")
         files = {name.removeprefix("assets/www/") for name in z.namelist() if name.startswith("assets/www/")}
-        required = {"index.html", "studio-storage.js", "js/scholar-libraries.js", "assets/library/scholars/index.json",
-                    "assets/library/scholars/huwayni.json", "offline/uthmani.txt", "js/mobile-ux.js"}
+        required = {
+            "index.html", "phone.js", "phone.css", "studio-storage.js",
+            "js/desktop-modes.js", "css/desktop-modes.css",
+            "offline/pages.json", "offline/uthmani.txt",
+            "js/local-quran.js", "js/qibla-screen.js", "js/scholar-libraries.js",
+            "js/mobile-ux.js", "js/ota-check.js",
+            "assets/library/scholars/index.json", "assets/library/scholars/huwayni.json",
+        }
         catalog_dir = "assets/library/scholars/"
         advertised = json.loads(z.read("assets/www/" + catalog_dir + "index.json"))["scholars"]
         allowed = {"index.json", "huwayni.json"} | {e["id"] + ".json" for e in advertised if e.get("bundled")}
@@ -194,6 +204,20 @@ def verify_assets(apk, www):
             raise RuntimeError(f"Incomplete phone assets: {required - files}")
         if any(Path(name).name in EXCLUDE or name.startswith("assets/img/get/") for name in files):
             raise RuntimeError("Web-only assets included")
+        index_html = z.read("assets/www/index.html").decode("utf-8")
+        dm_css = index_html.find('href="css/desktop-modes.css"')
+        mobile_css_matches = list(re.finditer(r'href="css/mobile-[^"]+\.css"', index_html))
+        if dm_css < 0 or not mobile_css_matches or any(dm_css >= m.start() for m in mobile_css_matches):
+            raise RuntimeError("desktop-modes.css must load before mobile-*.css in assets/www/index.html")
+        scholars_js = index_html.find('src="js/scholar-libraries.js"')
+        dm_js = index_html.find('src="js/desktop-modes.js"')
+        mobile_js = index_html.find('src="js/mobile-ux.js"')
+        if scholars_js < 0 or dm_js < 0 or mobile_js < 0 or not (scholars_js < dm_js < mobile_js):
+            raise RuntimeError("desktop-modes.js must load after scholar-libraries.js and before mobile-ux.js")
+        phone_js = index_html.find('src="phone.js"')
+        mushaf_js = index_html.find('src="js/mushaf-engine.js"')
+        if 'href="phone.css"' not in index_html or phone_js < 0 or mushaf_js < 0 or not (phone_js < mushaf_js):
+            raise RuntimeError("phone.css and phone.js must load before js/mushaf-engine.js")
         for path in www.rglob("*"):
             if path.is_file() and z.read("assets/www/" + path.relative_to(www).as_posix()) != path.read_bytes():
                 raise RuntimeError(f"Incorrect packaged asset: {path.name}")
@@ -300,6 +324,7 @@ def main():
         if field not in badging:
             raise RuntimeError(f"Missing APK metadata: {field}")
     signed.replace(OUT_APK)
+    OUT_APK.with_suffix(".apk.idsig").unlink(missing_ok=True)
     print(f"Built and signed {OUT_APK.name} ({OUT_APK.stat().st_size:,} bytes)")
 
 

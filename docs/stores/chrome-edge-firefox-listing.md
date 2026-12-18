@@ -44,7 +44,7 @@ prayer times, Quran, new tab, Mushaf, Hijri calendar, adhkar, Islam
 Replace the New Tab page with an Islamic dashboard for checking prayer times and reading daily reminders. All controls belong to that page.
 
 **Privacy disclosures**  
-The developer collects no user data and uses no analytics, telemetry, accounts or tracking. Prayer times are calculated locally. Opening online Quran pages or playing audio requests the chosen content directly from its provider. Weather is off by default and requires opt-in before sending coordinates to Open-Meteo. Network providers receive normal connection details. Search stays in the browser’s address bar.
+The developer collects no user data and uses no analytics, telemetry, accounts or tracking. Prayer times are calculated locally. Opening online Quran pages or playing audio requests the chosen content directly from its provider. Opening the Scholars room can fetch optional or updated scholar playlist catalogs on demand from `islamicdevcoder.github.io` (never at startup or on New Tab open). Weather is off by default and requires an opt-in toggle before sending coordinates to Open-Meteo. Network providers receive normal connection details. Search stays in the browser’s address bar.
 
 ## العربية
 
@@ -78,7 +78,7 @@ The developer collects no user data and uses no analytics, telemetry, accounts o
 استبدال صفحة علامة التبويب الجديدة بواجهة إسلامية تعرض مواقيت الصلاة والتذكيرات اليومية، وتجمع أدوات القراءة داخل الصفحة نفسها.
 
 **الإفصاح عن الخصوصية**  
-لا يجمع المطور بيانات المستخدمين، ولا توجد حسابات أو تحليلات أو أدوات تتبع أو قياس عن بُعد. تُحسب مواقيت الصلاة محليًا. عند فتح صفحات المصحف عبر الإنترنت أو تشغيل التلاوات، يُطلب المحتوى مباشرة من مزوده. الطقس معطّل افتراضيًا ولا تُرسل الإحداثيات إلى Open-Meteo إلا بعد تفعيله. يتلقى مزودو الخدمات بيانات الاتصال المعتادة. يبقى البحث في شريط عناوين المتصفح.
+لا يجمع المطور بيانات المستخدمين، ولا توجد حسابات أو تحليلات أو أدوات تتبع أو قياس عن بُعد. تُحسب مواقيت الصلاة محليًا. عند فتح صفحات المصحف عبر الإنترنت أو تشغيل التلاوات، يُطلب المحتوى مباشرة من مزوده. وعند فتح قسم المشايخ، قد يُطلب تحديث فهارس سلاسل المشايخ الاختيارية عند الطلب من `islamicdevcoder.github.io` (ولا يُرسل أي طلب عند بدء التشغيل أو فتح علامة تبويب جديدة). الطقس معطّل افتراضيًا ويتطلب تفعيلًا صريحًا قبل إرسال الإحداثيات إلى Open-Meteo. يتلقى مزودو الخدمات بيانات الاتصال المعتادة. يبقى البحث في شريط عناوين المتصفح.
 
 ---
 

@@ -20,6 +20,7 @@
   let nativeExtra = null;
   // v5.3: gentle fade-in (Suhoor alarm); armed by setNextFadeIn() and applied by the next start()
   let pendingFadeMs = 0;
+  let pendingVolume = 1;
   let fadeTimer = null;
   const FADE_FLOOR = 0.04;
   // v5.3: "End of surah" browser fallback — one end per playback, even when both 'ended' and the watchdog see it
@@ -29,9 +30,9 @@
   const END_EPSILON_SEC = 0.35;
   const END_GRACE_MS = 4000;
 
-  const idle = () => ({active:false,playing:false,loading:false,mode:null,title:'',subtitle:'',error:null,radioId:'',surahNum:0,localKey:'',sleepRemainingSec,sleepEndOfSurah});
+  const idle = () => ({originRoom:'',nextItem:null,retryCount:0,retryAt:0,active:false,playing:false,loading:false,mode:null,title:'',subtitle:'',error:null,radioId:'',surahNum:0,localKey:'',sleepRemainingSec,sleepEndOfSurah});
   const RETRY_DELAYS = [350, 700, 1200];
-  const STALL_TIMEOUT_MS = 18000;
+  const STALL_TIMEOUT_MS = 15000;
   const RADIO_BACKOFF_MS = [5000, 15000, 30000, 60000];
   const RADIO_MAX_RETRIES = 8;
   const RADIO_STABLE_MS = 20000;
@@ -49,10 +50,238 @@
   let radioStableTimer = null;
   let radioRetryCount = 0;
   let nativeLoadingTimer = null;
-  let stallReconnected = false;
   let nativeToken = 0;
+  let nativePlayingTrack = 0;
+  let nativePlayingRev = 0;
   let nativePaused = false;
   const listeners = new Set();
+  let suspended = null, session = null, sleepSession = null, sessionSeq = 0;
+  let recentStop = null, listeningOwner = false;
+  let pendingStop = null;
+  let resumeOffset = 0, lastWrite = 0, singleTimer = null, androidSession = 0;
+  const listeningKey = 'itv.lastListening';
+  const ownershipKey = 'islamic-tv-audio';
+  let channel, lastClaim = 0;
+  const tabId = Math.random().toString(36).slice(2);
+  function claimPlayback() {
+    listeningOwner = true;
+    recentStop = null;
+    const message = { id: tabId, time: Math.max(Date.now(), lastClaim + 1) };
+    lastClaim = message.time;
+    try {
+      if (channel) channel.postMessage(message);
+      else localStorage.setItem(ownershipKey, JSON.stringify(message));
+    } catch (_) {}
+  }
+  function otherPlayback(message) {
+    if (!message || message.id === tabId || message.time < lastClaim ||
+        (message.time === lastClaim && message.id < tabId)) return;
+    lastClaim = message.time;
+    listeningOwner = false;
+    suspended = recentStop = null;
+    if (!state.active || (!state.playing && !state.loading)) return;
+    if (state.loading || state.mode === 'adhan') stop();
+    else togglePlay();
+  }
+  try {
+    if (typeof window.BroadcastChannel === 'function') {
+      channel = new window.BroadcastChannel(ownershipKey);
+      channel.onmessage = event => otherPlayback(event.data);
+    }
+  } catch (_) {}
+  if (window.addEventListener) {
+    window.addEventListener('storage', event => {
+      if (event.key === ownershipKey) try { otherPlayback(JSON.parse(event.newValue)); } catch (_) {}
+    });
+    window.addEventListener('pagehide', () => remember(true));
+    window.addEventListener('online', () => { if (state.error || radioReconnectTimer || state.loading) retryNow(); });
+    // Native LG playback has no HTML timeupdate event.
+    setInterval(() => { if (nativeToken && state.playing) remember(false); }, 10000);
+  }
+
+  function offset() {
+    if (!session || session.mode !== 'surah') return 0;
+    if (androidSession || nativeToken) return session.position + (session.since ? (Date.now() - session.since) / 1000 : 0);
+    return Math.max(0, resumeOffset || Number(getElement().currentTime) || 0);
+  }
+  function remember(force) {
+    if (!listeningOwner) return;
+    if (!session || !session.started || session.options.singleTrack || (!force && Date.now() - lastWrite < 5000)) return;
+    const s = session;
+    lastWrite = Date.now();
+    try {
+      localStorage.setItem(listeningKey, JSON.stringify({ source: s.local ? 'local' : s.mode,
+        reciter: s.reciter ? s.reciter.id : '', surah: s.surah, offset: offset(),
+        stationId: s.radio ? s.radio.id : '', title: s.title, originRoom: s.originRoom,
+        localKey: s.local && s.local.key, identity: s.local && s.local.identity, updatedAt: lastWrite }));
+    } catch (_) {}
+  }
+  function getLastListening() {
+    try { return JSON.parse(localStorage.getItem(listeningKey) || 'null'); } catch (_) { return null; }
+  }
+  function resumeLastListening(stations) {
+    const last = getLastListening(), data = window.IslamicData;
+    if (!last) return false;
+    const options = { originRoom: last.originRoom, offset: last.offset, queue: stations, nativeMedia: canDelegateNativeMedia() };
+    if (last.source === 'local') {
+      const provider = window.LocalQuran && window.LocalQuran.provider;
+      const track = provider && provider.describe && provider.describe(last.localKey);
+      return !!(track && track.identity && track.identity === last.identity && playLocal(provider, last.localKey, options));
+    }
+    if (last.source === 'radio') {
+      if (last.originRoom === 'scholars' && window.ScholarLibraries && window.ScholarLibraries.getRadioStations) {
+        options.queue = window.ScholarLibraries.getRadioStations();
+      }
+      const station = (options.queue || data.QURAN_RADIOS).find(r => r.id === last.stationId);
+      if (station) playRadio(station, options);
+      return !!station;
+    }
+    const reciter = data.RECITERS.find(r => r.id === last.reciter);
+    if (!reciter || !data.getSurahByNumber(last.surah)) return false;
+    playSurah(reciter, last.surah, options);
+    return true;
+  }
+  function nextItem() {
+    if (!session || session.options.singleTrack) return null;
+    if (session.local) {
+      const p = session.local.provider, key = safeStep(p, session.local.key, 1, false);
+      if (key == null) return null;
+      try {
+        const tr = p.describe ? p.describe(key) : p.resolve(key);
+        return tr && { key, title: tr.title, surahNum: tr.surahNum };
+      } catch (_) { return null; }
+    }
+    if (session.radio) {
+      const list = session.queue, i = list.findIndex(r => r.id === session.radio.id);
+      if (i < 0 || list.length < 2) return null;
+      const station = list[(i + 1) % list.length];
+      return { stationId: station.id, title: station.name };
+    }
+    const num = session.surah % 114 + 1;
+    return { surahNum: num, title: window.IslamicData.getSurahByNumber(num).name };
+  }
+
+  function interruptionSnapshot() {
+    const ref = state.mode === 'mushaf' && window.MushafEngine && window.MushafEngine.getState().playingAyah;
+    if ((!ref && !session) || (session && session.options.singleTrack)) return null;
+    return { mode: state.mode, reciter: currentReciter, surah: currentSurahNum,
+      time: offset(), stationId: currentRadioId, wasPlaying: state.playing, ref,
+      session, sleepEndsAt, endOfSurah: sleepEndOfSurah };
+  }
+  function suspendForAdhan(opts) {
+    if (suspended) return suspended;
+    suspended = interruptionSnapshot();
+    if (!suspended) return null;
+    stopAllPlayback({ keepSuspended: true, companionAdhan: !!(opts && opts.companionAdhan) });
+    return suspended;
+  }
+  function resumeAfterAdhan() {
+    const saved = suspended;
+    suspended = null;
+    if (!saved || !saved.wasPlaying || (saved.sleepEndsAt && saved.sleepEndsAt <= Date.now())) return false;
+    const s = saved.session;
+    if (saved.ref) window.MushafEngine.playFromAyah(saved.ref.surah, saved.ref.ayah, saved.ref.page);
+    else {
+      const options = Object.assign({}, s.options, { offset: saved.time, endOfSurah: saved.endOfSurah });
+      if (s.local) {
+        const info = s.local.provider.describe && s.local.provider.describe(s.local.key);
+        if (s.local.identity && (!info || info.identity !== s.local.identity)) return false;
+        return playLocal(s.local.provider, s.local.key, options);
+      }
+      if (s.radio) playRadio(s.radio, options);
+      else playSurah(s.reciter, s.surah, options);
+    }
+    return true;
+  }
+  function stopAllPlayback(opts) {
+    opts = opts || {};
+    recentStop = null;
+    if (!opts.keepSuspended) suspended = null;
+    remember(true);
+    if (singleTimer) { clearTimeout(singleTimer); singleTimer = null; }
+    if (!opts.keepMushaf && window.MushafEngine && (owner === 'mushaf' || state.mode === 'mushaf')) {
+      window.MushafEngine.stop({ keepElement: true });
+    }
+    if (androidSession) {
+      androidSession = 0;
+      try { androidBridge().nativeMediaStop(); } catch (_) {}
+    }
+    session = sleepSession = null;
+    sleepEndOfSurah = false;
+    resumeOffset = 0;
+    const stopped = releaseElement(opts.companionAdhan);
+    if (!opts.replacing) {
+      currentRadio = currentReciter = currentLocal = null;
+      currentRadioId = '';
+      currentSurahNum = 0;
+      publish(idle());
+    }
+    return stopped;
+  }
+  function androidBridge() {
+    const phone = window.IslamicAndroid;
+    return phone && (phone.nativeMediaPlaySession || phone.nativeMediaPlay) ? phone : window.AndroidRemote;
+  }
+  function canDelegateNativeMedia() {
+    const bridge = androidBridge();
+    return !!bridge && (typeof bridge.nativeMediaPlaySession === 'function' || typeof bridge.nativeMediaPlay === 'function');
+  }
+  function startAndroidMedia() {
+    if (!session || currentLocal || !session.options.nativeMedia || !canDelegateNativeMedia()) return false;
+    const bridge = androidBridge(), startMs = Math.round(resumeOffset * 1000);
+    try {
+      if (typeof bridge.nativeMediaPlaySession === 'function') {
+        const androidSessionId = tabId + ':' + attempt;
+        androidSession = androidSessionId;
+        bridge.nativeMediaPlaySession(JSON.stringify(activeUrls), state.title, state.subtitle, !!state.nextItem, startMs, androidSessionId);
+      } else {
+        androidSession = session.id;
+        bridge.nativeMediaPlay(activeUrls[0], state.title, state.subtitle, !!state.nextItem, startMs);
+      }
+      return true;
+    } catch (_) { androidSession = 0; return false; }
+  }
+  function syncNativeMediaState(event) {
+    if (typeof event === 'string') try { event = JSON.parse(event); } catch (_) { return false; }
+    if (!event || !session || !androidSession || owner !== 'audio') return false;
+    if (typeof androidSession === 'string' || event.sessionId != null) {
+      if (String(event.sessionId) !== String(androidSession)) return false;
+    } else if (event.token != null ? Number(event.token) !== androidSession : event.url !== activeUrls[0]) return false;
+    if (Number.isFinite(event.positionMs)) event.position = event.positionMs / 1000;
+    if (event.type === 'state') event.type = event.state;
+    if (event.type === 'next' || event.type === 'previous' || event.type === 'prev') {
+      const delta = event.type === 'next' ? 1 : -1;
+      if (session.radio) stepRadio(delta);
+      else stepSurah(delta);
+      return true;
+    }
+    if (Number.isFinite(event.position)) { session.position = event.position; session.since = state.playing ? Date.now() : 0; }
+    if (event.type === 'ended') {
+      if (state.mode === 'surah') handleSurahEnded(attempt);
+      else stop();
+    } else if (event.type === 'error' || event.type === 'stopped') {
+      resumeOffset = offset();
+      androidSession = 0;
+      publish({ playing:false, loading:false, error:event.type === 'error' ? 'تعذر تشغيل الصوت' : null });
+    } else if (event.type === 'buffering') publish({ playing:false, loading:true, error:null });
+    else if (event.type === 'playing' || event.type === 'paused') publish({ playing:event.type === 'playing', loading:false, error:null });
+    else remember(false);
+    return true;
+  }
+  function retryNow() {
+    if (state.mode === 'mushaf' && window.MushafEngine) return window.MushafEngine.retryNow();
+    if (owner !== 'audio' || !session || nativePaused || androidSession) return false;
+    resumeOffset = offset();
+    radioRetryCount = urlIndex = 0;
+    clearTimers();
+    const token = ++attempt;
+    publish({retryCount:0,retryAt:0,loading:true,error:null});
+    if (startAndroidMedia()) return true;
+    if (sessionNative()) startNative(token);
+    else loadCurrentUrl(token);
+    return true;
+  }
+
 
   function useNative() {
     return !!(window.TvBridge && typeof window.TvBridge.hasNativeAudio === 'function' && window.TvBridge.hasNativeAudio());
@@ -69,15 +298,17 @@
       if (el) { try { el.volume = 1; } catch (_) {} }
     }
   }
-  function beginFade(el, ms) {
+  function beginFade(el, ms, targetVol) {
     cancelFade(false);
     const startAt = Date.now();
     const dur = Math.max(1000, ms | 0);
-    try { el.volume = FADE_FLOOR; } catch (_) {}
+    const ceil = typeof targetVol === 'number' && Number.isFinite(targetVol) ? Math.max(0.05, Math.min(1, targetVol)) : 1;
+    const floor = Math.min(FADE_FLOOR, ceil * 0.25);
+    try { el.volume = floor; } catch (_) {}
     fadeTimer = setInterval(() => {
       const k = Math.min(1, (Date.now() - startAt) / dur);
-      // ease-in: very soft at first, full volume at the end of the ramp
-      const v = FADE_FLOOR + (1 - FADE_FLOOR) * k * k;
+      // ease-in: very soft at first, target volume at the end of the ramp
+      const v = floor + (ceil - floor) * k * k;
       try { el.volume = Math.max(0, Math.min(1, v)); } catch (_) {}
       if (k >= 1) cancelFade(false);
     }, 250);
@@ -90,6 +321,16 @@
   }
 
   function publish(change) {
+    if (session && change.playing != null) {
+      if (change.playing) {
+        session.started = true;
+        if (!session.since) session.since = Date.now();
+      } else if (session.since) {
+        session.position = offset();
+        session.since = 0;
+      }
+      remember(true);
+    }
     state = Object.assign({}, state, change);
     listeners.forEach(fn => fn(Object.assign({}, state)));
   }
@@ -118,7 +359,7 @@
 
   function detachHandlers(el) {
     if (!el) return;
-    el.onplaying = el.onwaiting = el.onended = el.onerror = el.onpause = el.ontimeupdate = null;
+    el.onloadedmetadata = el.onstalled = el.onplaying = el.onwaiting = el.onended = el.onerror = el.onpause = el.ontimeupdate = null;
   }
 
   function claim(newOwner) {
@@ -135,13 +376,12 @@
     owner = newOwner || 'external';
     activeUrls = [];
     urlIndex = 0;
-    stallReconnected = false;
     el.pause();
     return el;
   }
 
-  function releaseElement() {
-    const shouldStopNative = useNative() && !!(owner || nativeToken || state.active);
+  function releaseElement(skipNative) {
+    const shouldStopNative = useNative() && !skipNative;
     ++attempt;
     nativeToken = 0;
     nativePaused = false;
@@ -154,13 +394,16 @@
     owner = null;
     activeUrls = [];
     urlIndex = 0;
-    stallReconnected = false;
     el.pause();
     el.removeAttribute('src');
     el.load();
     if (shouldStopNative && window.TvBridge && typeof window.TvBridge.audioStop === 'function') {
-      window.TvBridge.audioStop().catch(() => {});
+      const task = Promise.resolve(window.TvBridge.audioStop()).then(result => result !== false, () => false);
+      pendingStop = task;
+      task.then(() => { if (pendingStop === task) pendingStop = null; });
+      return task;
     }
+    return skipNative ? Promise.resolve(true) : pendingStop || Promise.resolve(true);
   }
 
   function normalizeUrls(urlList) {
@@ -174,48 +417,29 @@
   }
 
   function armStallWatchdog(token) {
-    if (stallTimer) { clearTimeout(stallTimer); stallTimer = null; }
-    if (state.mode !== 'radio' || owner !== 'audio') return;
+    if (stallTimer || !session || owner !== 'audio' || nativePaused || radioReconnectTimer) return;
+    const el = getElement(), previous = el.currentTime;
     stallTimer = setTimeout(() => {
       stallTimer = null;
-      if (token !== attempt || owner !== 'audio') return;
-      const el = getElement();
-      if (!el.paused && state.playing && !state.loading) return;
-      console.warn('[AudioEngine] live radio stall timeout (18s):', {
-        url: activeUrls[urlIndex],
-        readyState: el.readyState,
-        networkState: el.networkState
-      });
-      if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; }
-      if (urlIndex + 1 < activeUrls.length) {
-        urlIndex++;
-        stallReconnected = false;
-        console.warn('[AudioEngine] advancing to fallback URL:', activeUrls[urlIndex]);
-        loadCurrentUrl(token);
-      } else if (!stallReconnected) {
-        stallReconnected = true;
-        console.warn('[AudioEngine] reconnecting stalled radio once:', activeUrls[urlIndex]);
-        loadCurrentUrl(token);
-      } else {
-        publish({playing:false,loading:false,error:'تعذر تحميل البث المباشر'});
-      }
+      if (token !== attempt || owner !== 'audio' || nativePaused || el.ended) return;
+      if (el.currentTime > previous) { armStallWatchdog(token); return; }
+      fallbackOrFail(token, 'تعذر تحميل الصوت');
     }, STALL_TIMEOUT_MS);
   }
 
-  function fallbackOrFail(token, message, allowReconnectOnce) {
+  function fallbackOrFail(token, message) {
     if (token !== attempt || owner !== 'audio') return;
+    if (radioReconnectTimer) return;
+    resumeOffset = offset();
     clearTimers();
+    detachHandlers(getElement());
+    getElement().pause();
     if (urlIndex + 1 < activeUrls.length) {
       urlIndex++;
-      stallReconnected = false;
       console.warn('[AudioEngine] advancing to fallback URL:', activeUrls[urlIndex]);
       loadCurrentUrl(token);
-    } else if (state.mode === 'radio' && scheduleRadioReconnect(token, false)) {
+    } else if (scheduleRadioReconnect(token, false)) {
       return;
-    } else if (allowReconnectOnce && !stallReconnected) {
-      stallReconnected = true;
-      console.warn('[AudioEngine] reconnecting stream once:', activeUrls[urlIndex]);
-      loadCurrentUrl(token);
     } else if (state.mode === 'surah' && sleepEndOfSurah) {
       // "End of surah" is armed and the surah can't go on: treat it as the end, so the household still gets
       // its quiet screen instead of a stuck error with the timer silently armed for the next recitation.
@@ -234,20 +458,21 @@
     if (token === endHandledToken) return;
     endHandledToken = token;
     if (endTimer) { clearTimeout(endTimer); endTimer = null; }
-    if (sleepEndOfSurah) {
+    if (session && session.options.singleTrack) { stop(); return; }
+    if (sleepEndOfSurah && session === sleepSession) {
       triggerSleepEnd();
       return;
     }
     if (autoContinue && currentLocal && currentLocal.provider) {
       const nextKey = safeStep(currentLocal.provider, currentLocal.key, 1, false);
-      if (nextKey != null) { playLocal(currentLocal.provider, nextKey); return; }
+      if (nextKey != null) { playLocal(currentLocal.provider, nextKey, { originRoom: session.originRoom }); return; }
       stop();
       return;
     }
     if (autoContinue && currentReciter && currentSurahNum) {
       const rec = currentReciter;
       const nextNum = currentSurahNum < 114 ? currentSurahNum + 1 : 1;
-      playSurah(rec, nextNum);
+      playSurah(rec, nextNum, { originRoom: session.originRoom, nativeMedia: session.options.nativeMedia });
       return;
     }
     stop();
@@ -297,17 +522,17 @@
     el.onplaying = () => {
       if (token !== attempt || owner !== 'audio') return;
       clearTimers();
-      stallReconnected = false;
-      publish({playing:true,loading:false,error:null});
+      publish({playing:true,loading:false,error:null,retryAt:0});
+      armStallWatchdog(token);
       armRadioStableTimer(token);
     };
-    el.onwaiting = () => {
+    el.onwaiting = el.onstalled = () => {
       if (token !== attempt || owner !== 'audio' || el.paused) return;
       publish({loading:true});
-      if (state.mode === 'radio') armStallWatchdog(token);
+      armStallWatchdog(token);
     };
     el.onpause = () => {
-      if (token !== attempt || owner !== 'audio' || retryTimer) return;
+      if (token !== attempt || owner !== 'audio' || retryTimer || radioReconnectTimer || !el.paused || el.ended) return;
       clearTimers();
       publish({playing:false,loading:false});
     };
@@ -319,22 +544,29 @@
         message: mediaErr && mediaErr.message,
         url: activeUrls[urlIndex]
       });
-      fallbackOrFail(token, 'تعذر تحميل الصوت', false);
+      fallbackOrFail(token, 'تعذر تحميل الصوت');
     };
     el.onended = () => {
       if (token !== attempt || owner !== 'audio') return;
       if (state.mode === 'radio') {
         console.warn('[AudioEngine] live radio stream ended:', { url: activeUrls[urlIndex] });
-        fallbackOrFail(token, 'تعذر تحميل البث المباشر', true);
+        fallbackOrFail(token, 'تعذر تحميل البث المباشر');
         return;
       }
       if (state.mode === 'surah') {
         handleSurahEnded(token);
         return;
       }
+      if (state.mode === 'adhan') {
+        const title = state.title;
+        stopAllPlayback({ keepSuspended: true });
+        try { window.dispatchEvent(new CustomEvent('itv:adhan-ended', { detail: { title } })); } catch (_) {}
+        return;
+      }
       stop();
     };
     el.ontimeupdate = () => {
+      if (token === attempt && owner === 'audio') remember(false);
       if (token !== attempt || owner !== 'audio' || state.mode !== 'surah' || !sleepEndOfSurah) return;
       watchSurahEnd(el, token);
     };
@@ -343,11 +575,11 @@
   function tryPlay(el, token, retryIdx) {
     if (token !== attempt || owner !== 'audio') return;
     publish({loading:true,error:null});
-    if (state.mode === 'radio') armStallWatchdog(token);
+    armStallWatchdog(token);
     const sourceIndex = urlIndex;
     Promise.resolve(el.play()).catch(err => {
       // An error event may already have moved this attempt to its fallback URL.
-      if (token !== attempt || owner !== 'audio' || sourceIndex !== urlIndex) return;
+      if (token !== attempt || owner !== 'audio' || sourceIndex !== urlIndex || radioReconnectTimer) return;
       const mediaErr = el.error;
       console.warn('[AudioEngine] play() failed:', {
         name: err && err.name,
@@ -365,7 +597,7 @@
         }, RETRY_DELAYS[retryIdx]);
         return;
       }
-      fallbackOrFail(token, 'تعذر تشغيل الصوت', false);
+      fallbackOrFail(token, 'تعذر تشغيل الصوت');
     });
   }
 
@@ -382,36 +614,44 @@
     el.loop = false;
     el.src = url;
     attachHandlers(el, token);
+    if (resumeOffset > 0 && state.mode === 'surah') {
+      el.onloadedmetadata = () => {
+        if (token !== attempt) return;
+        try { el.currentTime = resumeOffset; } catch (_) {}
+        resumeOffset = 0;
+      };
+    }
     tryPlay(el, token, 0);
   }
 
   function armRadioStableTimer(token) {
     if (radioStableTimer) { clearTimeout(radioStableTimer); radioStableTimer = null; }
-    if (state.mode !== 'radio' || radioRetryCount === 0) return;
+    if (!session || radioRetryCount === 0) return;
     radioStableTimer = setTimeout(() => {
       radioStableTimer = null;
-      if (token === attempt && owner === 'audio' && state.playing && state.mode === 'radio') {
+      if (token === attempt && owner === 'audio' && state.playing && !state.loading) {
+        publish({retryCount:0,retryAt:0});
         radioRetryCount = 0;
       }
     }, RADIO_STABLE_MS);
   }
 
   function scheduleRadioReconnect(token, isNative) {
-    if (token !== attempt || owner !== 'audio' || state.mode !== 'radio' || nativePaused || !activeUrls.length) return false;
+    if (token !== attempt || owner !== 'audio' || !session || nativePaused || !activeUrls.length) return false;
+    if (radioReconnectTimer) return true;
     if (radioRetryCount >= RADIO_MAX_RETRIES) return false;
     const delay = RADIO_BACKOFF_MS[Math.min(radioRetryCount, RADIO_BACKOFF_MS.length - 1)];
     radioRetryCount++;
     clearTimers();
-    console.warn('[AudioEngine] scheduling live radio reconnect #' + radioRetryCount + ' in ' + delay + 'ms');
-    publish({playing:false,loading:true,error:null});
+    publish({playing:false,loading:true,error:null,retryCount:radioRetryCount,retryAt:Date.now()+delay});
     radioReconnectTimer = setTimeout(() => {
       radioReconnectTimer = null;
-      if (token !== attempt || owner !== 'audio' || state.mode !== 'radio' || nativePaused) return;
+      if (token !== attempt || owner !== 'audio' || !session || nativePaused) return;
+      publish({ retryAt:0 });
       if (isNative) {
         startNative(token);
       } else {
         urlIndex = 0;
-        stallReconnected = false;
         loadCurrentUrl(token);
       }
     }, delay);
@@ -422,19 +662,23 @@
     if (nativeLoadingTimer) { clearTimeout(nativeLoadingTimer); nativeLoadingTimer = null; }
     if (!sessionNative() || owner !== 'audio') return;
     const base = window.TvBridge && window.TvBridge.companionBaseUrl;
-    if (!base || typeof fetch !== 'function') return;
+    const recover = () => {
+      if (token === attempt && owner === 'audio' && nativeToken === nTok && state.loading && !radioReconnectTimer)
+        handleNativeEvent({ type: 'error', token: nTok });
+    };
     nativeLoadingTimer = setTimeout(() => {
       nativeLoadingTimer = null;
       if (token !== attempt || owner !== 'audio' || nativeToken !== nTok || !state.loading) return;
+      if (!base || typeof fetch !== 'function') { recover(); return; }
+      nativeLoadingTimer = setTimeout(recover, 5000);
       fetch(base + '/api/audio/status')
         .then(r => r.ok ? r.json() : null)
         .then(res => {
           if (token !== attempt || owner !== 'audio' || nativeToken !== nTok || !state.loading) return;
           const st = res && res.state;
-          if (!st) return;
-          if (st.token && st.token !== nTok) return;
+          if (!st || (st.token && st.token !== nTok)) { recover(); return; }
           if (st.playing) {
-            handleNativeEvent({ type: 'playing', token: nTok, url: st.url });
+            handleNativeEvent({ type: 'playing', token: nTok, trackToken: st.trackToken, rev: st.rev, url: st.url });
           } else if (st.paused) {
             handleNativeEvent({ type: 'paused', token: nTok, url: st.url });
           } else if (st.ended) {
@@ -442,10 +686,10 @@
           } else if (st.error) {
             handleNativeEvent({ type: 'error', token: nTok, url: st.url, error: st.error });
           } else if (!st.token || st.stopped || (!st.loading && !st.playing && !st.paused)) {
-            handleNativeEvent({ type: 'stopped', token: nTok });
+            recover();
           }
         })
-        .catch(() => {});
+        .catch(recover);
     }, NATIVE_LOADING_WATCHDOG_MS);
   }
 
@@ -455,16 +699,19 @@
     nativePaused = false;
     const nTok = nextNativeToken();
     nativeToken = nTok;
+    nativePlayingTrack = nTok;
+    nativePlayingRev = 0;
     publish({loading:true,error:null});
     armNativeLoadingWatchdog(token, nTok);
-    window.TvBridge.audioPlay(activeUrls, nTok, state.mode === 'radio', undefined, nativeExtra).catch(err => {
+    const extra = Object.assign({}, nativeExtra, { offset: offset() });
+    window.TvBridge.audioPlay(activeUrls, nTok, state.mode === 'radio', undefined, extra).catch(err => {
       if (token !== attempt || owner !== 'audio' || nativeToken !== nTok) return;
       console.warn('[AudioEngine] native audioPlay failed:', {
         message: err && err.message,
         urls: activeUrls
       });
       if (canFallBackToElement()) { nativeToElement(token); return; }
-      if (state.mode === 'radio' && !nativePaused && scheduleRadioReconnect(token, true)) return;
+      if (!nativePaused && scheduleRadioReconnect(token, true)) return;
       clearTimers();
       publish({
         playing:false,
@@ -491,49 +738,105 @@
     nativePaused = false;
     forceElement = true;
     nativeExtra = null;
-    if (hadNative && window.TvBridge && typeof window.TvBridge.audioStop === 'function') {
-      window.TvBridge.audioStop().catch(() => {});
-    }
+    const stopped = hadNative ? window.TvBridge.audioStop() : Promise.resolve();
     urlIndex = 0;
-    stallReconnected = false;
     publish({ loading: true, error: null });
-    loadCurrentUrl(token);
+    stopped.then(() => loadCurrentUrl(token)).catch(() => {
+      if (token === attempt) publish({loading:false,error:'تعذر إيقاف الصوت'});
+    });
   }
 
   function handleNativeEvent(ev) {
     if (!ev) return;
+    if (nativeToken && (ev.type === 'stopped' || ev.type === 'playing')) {
+      if (ev.token == null) ev = Object.assign({}, ev, { token: ev.trackToken });
+      if (ev.token !== nativeToken) return;
+      const trackToken = Number.isFinite(ev.trackToken) ? ev.trackToken : ev.token;
+      if (trackToken < nativePlayingTrack) return;
+      if (ev.type === 'stopped' && nativePlayingRev && Number.isFinite(ev.rev) && ev.rev <= nativePlayingRev) return;
+      if (ev.type === 'playing') {
+        if (trackToken !== nativePlayingTrack) nativePlayingRev = 0;
+        nativePlayingTrack = trackToken;
+        if (Number.isFinite(ev.rev)) nativePlayingRev = Math.max(nativePlayingRev, ev.rev);
+      }
+    }
+    // The companion can emit stopped before it obtains audio focus and announces adhan-fired.
+    // Only promote that snapshot on a confirmed audio event. User actions discard it.
+    if (ev.type === 'adhan-fired' && ev.mode === 'audio') {
+      if (recentStop && Date.now() - recentStop.at < 10000 && !suspended) suspended = recentStop.snapshot;
+      recentStop = null;
+      if (!suspended) suspendForAdhan({ companionAdhan: true });
+      if (session && session.options.singleTrack) stopAllPlayback({ companionAdhan: true });
+      return;
+    }
+    if (ev.type === 'stopped' && (state.mode === 'mushaf' || (nativeToken && ev.token === nativeToken))) {
+      const snapshot = interruptionSnapshot();
+      if (snapshot && snapshot.wasPlaying) recentStop = { snapshot, at: Date.now() };
+    }
     if (ev.type === 'sleep-ended') {
+      suspended = recentStop = null;
+      if (state.active && state.mode !== 'adhan') stop();
       sleepEndOfSurah = false;
       clearSleepTimer(true);
       publish({ sleepRemainingSec: 0, sleepEndOfSurah: false });
       return;
     }
     if (ev.type === 'sleep-update') {
-      if (!sleepEndOfSurah && ev.remainingSec === 0 && sleepEndsAt > 0) {
+      if (ev.endOfSurah === true) {
+        if (!session || session.mode !== 'surah' || session.options.singleTrack) return;
+        sleepSession = session;
         clearSleepTimer(true);
-        publish({ sleepRemainingSec: 0 });
+        sleepEndOfSurah = true;
+        publish({ sleepRemainingSec: 0, sleepEndOfSurah: true });
+      } else if (Number.isFinite(ev.remainingSec) && ev.remainingSec > 0) {
+        sleepEndOfSurah = false;
+        const remSec = Math.max(1, Math.ceil(Number(ev.remainingSec)));
+        const mins = Number.isFinite(ev.minutes) && ev.minutes > 0 ? Math.trunc(ev.minutes) : Math.max(1, Math.ceil(remSec / 60));
+        if (sleepTimeout) { clearTimeout(sleepTimeout); sleepTimeout = null; }
+        if (sleepInterval) { clearInterval(sleepInterval); sleepInterval = null; }
+        sleepMinutes = mins;
+        sleepEndsAt = Date.now() + remSec * 1000;
+        sleepRemainingSec = remSec;
+        publish({ sleepRemainingSec: remSec, sleepEndOfSurah: false });
+        sleepInterval = setInterval(() => {
+          const now = Date.now();
+          const rem = Math.max(0, Math.ceil((sleepEndsAt - now) / 1000));
+          sleepRemainingSec = rem;
+          state.sleepRemainingSec = rem;
+          if (now >= sleepEndsAt || rem <= 0) {
+            clearSleepTimer(true);
+            publish({ sleepRemainingSec: 0, sleepEndOfSurah: false });
+            return;
+          }
+          publish({ sleepRemainingSec: rem });
+        }, 15000);
+      } else if (ev.remainingSec === 0 && (ev.endOfSurah === false || (!sleepEndOfSurah && sleepEndsAt > 0))) {
+        if (ev.endOfSurah === false) sleepEndOfSurah = false;
+        clearSleepTimer(true);
+        publish({ sleepRemainingSec: 0, sleepEndOfSurah });
       }
       return;
     }
     if (owner !== 'audio' || !nativeToken || ev.token !== nativeToken) return;
     if (ev.type === 'playing') {
       clearTimers();
-      stallReconnected = false;
       nativePaused = false;
-      publish({playing:true,loading:false,error:null});
+      publish({playing:true,loading:false,error:null,retryAt:0});
       armRadioStableTimer(attempt);
     } else if (ev.type === 'paused') {
       clearTimers();
       nativePaused = true;
       publish({playing:false,loading:false});
     } else if (ev.type === 'stopped') {
+      remember(true);
+      session = sleepSession = null;
+      sleepEndOfSurah = false;
       clearTimers();
       nativeToken = 0;
       nativePaused = false;
       owner = null;
       activeUrls = [];
       urlIndex = 0;
-      stallReconnected = false;
       radioRetryCount = 0;
       currentReciter = null;
       currentSurahNum = 0;
@@ -555,7 +858,7 @@
       stop();
     } else if (ev.type === 'error') {
       console.warn('[AudioEngine] native audio error:', ev);
-      if (state.mode === 'radio' && !nativePaused && scheduleRadioReconnect(attempt, true)) return;
+      if (!nativePaused && scheduleRadioReconnect(attempt, true)) return;
       if (canFallBackToElement()) { nativeToElement(attempt); return; }
       if (state.mode === 'surah' && sleepEndOfSurah) {
         triggerSleepEnd();
@@ -576,15 +879,9 @@
   }
 
   function stop() {
-    currentRadio = null;
-    currentReciter = null;
-    currentSurahNum = 0;
-    currentRadioId = '';
-    currentLocal = null;
-    if (state.mode === 'mushaf' && window.MushafEngine) return window.MushafEngine.stop();
+    suspended = recentStop = null;
     if (!state.active && !owner && !nativeToken) return;
-    releaseElement();
-    publish(idle());
+    return stopAllPlayback();
   }
 
   function triggerSleepEnd() {
@@ -627,14 +924,16 @@
   }
 
   function setSleepEndOfSurah(enabled) {
-    sleepEndOfSurah = !!enabled;
+    sleepEndOfSurah = !!(enabled && session && session.mode === 'surah' && !session.options.singleTrack);
+    sleepSession = sleepEndOfSurah ? session : null;
     if (sleepEndOfSurah) {
       clearSleepTimer(true);
       if (useNative() && window.TvBridge && typeof window.TvBridge.setSleepTimer === 'function') {
-        try { Promise.resolve(window.TvBridge.setSleepTimer(0)).catch(() => {}); } catch (_) {}
+        try { Promise.resolve(window.TvBridge.setSleepTimer({ endOfSurah: true })).catch(() => {}); } catch (_) {}
       }
       publish({ sleepRemainingSec: 0, sleepEndOfSurah: true });
     } else {
+      if (!enabled && useNative() && window.TvBridge.setSleepTimer) Promise.resolve(window.TvBridge.setSleepTimer(0)).catch(() => {});
       publish({ sleepEndOfSurah: false });
     }
     return getSleepMode();
@@ -642,6 +941,7 @@
 
   function setSleepTimer(minutes) {
     const mins = Math.max(0, Math.trunc(Number(minutes) || 0));
+    sleepSession = null;
     sleepEndOfSurah = false;
     if (useNative() && window.TvBridge && typeof window.TvBridge.setSleepTimer === 'function') {
       try { Promise.resolve(window.TvBridge.setSleepTimer(mins)).catch(() => {}); } catch (_) {}
@@ -675,7 +975,7 @@
     return getSleepTimer();
   }
 
-  function playSurah(reciter, num) {
+  function playSurah(reciter, num, opts) {
     const surah = window.IslamicData.getSurahByNumber(num);
     if (surah && reciter) {
       currentLocal = null;
@@ -684,7 +984,7 @@
       currentRadioId = '';
       const labels = labelFormatters.surah ? labelFormatters.surah(currentSurahNum, reciter)
         : { title: 'سورة ' + surah.name, subtitle: reciter.name };
-      start('surah', labels.title, labels.subtitle, reciter.mp3quranBase + String(surah.num).padStart(3, '0') + '.mp3');
+      start('surah', labels.title, labels.subtitle, reciter.mp3quranBase + String(surah.num).padStart(3, '0') + '.mp3', opts);
     }
   }
 
@@ -694,7 +994,7 @@
    * provider.resolve(key) → { url, title, subtitle, surahNum, pageOnly, usbTrackId? }; page-only URLs (blob:, and
    * non-MP3 USB files) never go native; a USB MP3 goes native with its usbTrackId and falls back to the page player.
    */
-  function playLocal(provider, key) {
+  function playLocal(provider, key, opts) {
     if (!provider || typeof provider.resolve !== 'function') return false;
     let tr = null;
     try { tr = provider.resolve(key); } catch (e) { console.warn('[AudioEngine] local resolve failed:', e); }
@@ -702,8 +1002,10 @@
     currentReciter = null;
     currentSurahNum = Number(tr.surahNum) || 0;
     currentRadioId = '';
-    currentLocal = { provider: provider, key: key };
-    start('surah', tr.title || '', tr.subtitle || '', tr.url, { forceElement: !!tr.pageOnly || /^blob:/i.test(tr.url), usbTrackId: tr.usbTrackId || '' });
+    const info = provider.describe && provider.describe(key);
+    currentLocal = { provider, key, identity: info && info.identity };
+    start('surah', tr.title || '', tr.subtitle || '', tr.url, Object.assign({}, opts, {
+      forceElement: !!tr.pageOnly || /^blob:/i.test(tr.url), usbTrackId: tr.usbTrackId || '' }));
     return true;
   }
 
@@ -711,17 +1013,17 @@
     const d = Number(delta) >= 0 ? 1 : -1;
     if (currentLocal && currentLocal.provider) {
       const k = safeStep(currentLocal.provider, currentLocal.key, d, true);
-      if (k != null) playLocal(currentLocal.provider, k);
+      if (k != null) playLocal(currentLocal.provider, k, { originRoom: state.originRoom });
       return;
     }
     const rec = currentReciter || (window.IslamicData && window.IslamicData.RECITERS && window.IslamicData.RECITERS[0]);
     if (!rec) return;
     const base = currentSurahNum || 1;
     const nextNum = ((base - 1 + d + 114) % 114) + 1;
-    playSurah(rec, nextNum);
+    playSurah(rec, nextNum, { originRoom: state.originRoom, nativeMedia: session && session.options.nativeMedia });
   }
 
-  function playRadio(radio) {
+  function playRadio(radio, opts) {
     if (!radio) return;
     const hour = new Date().getHours();
     const program = (radio.programs || []).filter(p => p.startHour <= hour).pop();
@@ -731,7 +1033,11 @@
     currentRadio = { radio, program };
     const labels = labelFormatters.radio ? labelFormatters.radio(radio, program)
       : { title: radio.name, subtitle: program ? program.title : radio.subtitle };
-    start('radio', labels.title, labels.subtitle, urls);
+    opts = Object.assign({ originRoom: radio.originRoom }, opts);
+    if (opts.originRoom === 'scholars' && !opts.queue && window.ScholarLibraries && window.ScholarLibraries.getRadioStations) {
+      opts.queue = window.ScholarLibraries.getRadioStations();
+    }
+    start('radio', labels.title, labels.subtitle, urls, opts);
   }
 
   // Refresh metadata without reloading the stream, changing the tuned programme, or resuming a paused track.
@@ -745,21 +1051,21 @@
   }
 
   function stepRadio(delta, stations) {
-    const list = stations || (window.IslamicData && window.IslamicData.QURAN_RADIOS) || [];
+    const list = (session && session.options.queue) || stations || (session && session.queue) || [];
     if (!list.length) return;
     const d = Number(delta) >= 0 ? 1 : -1;
     const curIdx = currentRadioId ? list.findIndex(r => r.id === currentRadioId) : -1;
-    const nextIdx = curIdx >= 0 ? (curIdx + d + list.length) % list.length : (d >= 0 ? 0 : list.length - 1);
-    playRadio(list[nextIdx]);
+    if (curIdx < 0 || list.length < 2) return;
+    playRadio(list[(curIdx + d + list.length) % list.length], { originRoom: state.originRoom, queue: list, nativeMedia: session && session.options.nativeMedia });
   }
 
   function start(mode, title, subtitle, urlList, opts) {
     const urls = normalizeUrls(urlList);
     if (!urls.length) return;
-    if (state.mode === 'mushaf' && window.MushafEngine) {
-      window.MushafEngine.stop({ keepElement: true });
-    }
-    const wasNativeSession = sessionNative() && !!(owner === 'audio' && (nativeToken || state.active));
+    opts = opts || {};
+    const waitForNative = useNative() || !!pendingStop;
+    const stopped = stopAllPlayback({ replacing: true, keepSuspended: mode === 'adhan' });
+    claimPlayback();
     const token = ++attempt;
     nativeToken = 0;
     nativePaused = false;
@@ -771,13 +1077,8 @@
     owner = 'audio';
     activeUrls = urls;
     urlIndex = 0;
-    stallReconnected = false;
     forceElement = !!(opts && opts.forceElement);
     nativeExtra = (opts && opts.usbTrackId) ? { usbTrackId: String(opts.usbTrackId) } : null;
-    // Leaving a native session for an element-only one (a local file): the native player must go quiet first.
-    if (wasNativeSession && forceElement && window.TvBridge && typeof window.TvBridge.audioStop === 'function') {
-      window.TvBridge.audioStop().catch(() => {});
-    }
     if (mode !== 'surah') {
       currentReciter = null;
       currentSurahNum = 0;
@@ -788,21 +1089,56 @@
       currentRadio = null;
       currentRadioId = '';
     }
-    const fadeMs = pendingFadeMs;
+    const fadeMs = opts.fadeMs > 0 ? Math.min(120000, opts.fadeMs) : pendingFadeMs;
+    const targetVol = pendingVolume;
     pendingFadeMs = 0;
+    pendingVolume = 1;
     cancelFade(false);
-    try { el.volume = 1; } catch (_) {}
-    publish({active:true,mode,title,subtitle,playing:false,loading:true,error:null,radioId:currentRadioId,surahNum:currentSurahNum,localKey:currentLocal ? String(currentLocal.key) : '',sleepRemainingSec,sleepEndOfSurah});
-    if (sessionNative()) startNative(token);
-    else {
-      if (fadeMs > 0) beginFade(el, fadeMs);
-      loadCurrentUrl(token);
+    try { el.volume = targetVol; } catch (_) {}
+    const originRoom = opts.originRoom || 'audio';
+    resumeOffset = Math.max(0, Number(opts.offset) || 0);
+    // The LG PCM endpoint starts at byte zero. Seek saved recordings through HTML media instead.
+    if (resumeOffset > 0 && mode === 'surah') forceElement = true;
+    if (mode === 'radio' || mode === 'surah') {
+      session = { id: ++sessionSeq, mode, title, reciter: currentReciter, surah: currentSurahNum, local: currentLocal,
+        radio: currentRadio && currentRadio.radio, queue: opts.queue || window.IslamicData.QURAN_RADIOS || [],
+        options: opts, originRoom, position: resumeOffset, since: 0, started: false };
     }
+    if (fadeMs) nativeExtra = Object.assign({}, nativeExtra, { fadeMs });
+    if (opts.suhoorOccurrenceId) nativeExtra = Object.assign({}, nativeExtra, { suhoorOccurrenceId: opts.suhoorOccurrenceId });
+    if (opts.maxDurationMs > 0) {
+      const alarm = session;
+      singleTimer = setTimeout(() => { if (session === alarm) stop(); }, opts.maxDurationMs);
+    }
+    publish({active:true,mode,title,subtitle,playing:false,loading:true,error:null,radioId:currentRadioId,
+      surahNum:currentSurahNum,localKey:currentLocal ? String(currentLocal.key) : '',sleepRemainingSec,sleepEndOfSurah,
+      originRoom, nextItem:nextItem(),retryCount:0,retryAt:0});
+    function launch(ok) {
+      if (token !== attempt || owner !== 'audio') return;
+      if (!ok) { publish({loading:false,error:'تعذر إيقاف الصوت'}); return; }
+      if (opts.endOfSurah) setSleepEndOfSurah(true);
+      if (startAndroidMedia()) return;
+      if (sessionNative()) startNative(token);
+      else {
+        if (fadeMs > 0) beginFade(el, fadeMs, targetVol);
+        loadCurrentUrl(token);
+      }
+    }
+    if (waitForNative) stopped.then(launch);
+    else launch(true);
   }
 
   function togglePlay() {
+    suspended = recentStop = null;
+    if (!state.playing && !state.loading && state.active) claimPlayback();
+    if (androidSession) {
+      if (state.playing || state.loading) androidBridge().nativeMediaPause();
+      else androidBridge().nativeMediaResume();
+      return;
+    }
     if (state.mode === 'mushaf' && window.MushafEngine) return window.MushafEngine.togglePlay();
     if (owner !== 'audio' || !activeUrls.length) return;
+    if (!state.playing && !state.loading && session && session.options.nativeMedia && !currentLocal && canDelegateNativeMedia()) return retryNow();
     if (sessionNative()) {
       if (state.playing) {
         clearTimers();
@@ -830,7 +1166,6 @@
       } else if (state.mode === 'radio') {
         clearTimers();
         radioRetryCount = 0;
-        stallReconnected = false;
         startNative(++attempt);
       } else if (nativePaused && nativeToken && !state.error) {
         const curTok = nativeToken;
@@ -838,12 +1173,10 @@
         armNativeLoadingWatchdog(attempt, curTok);
         window.TvBridge.audioResume().catch(() => {
           if (owner === 'audio' && nativeToken === curTok) {
-            stallReconnected = false;
             startNative(++attempt);
           }
         });
       } else {
-        stallReconnected = false;
         startNative(++attempt);
       }
       return;
@@ -863,7 +1196,6 @@
       radioRetryCount = 0;
       nativePaused = false;
       if (el.error || !el.src || state.mode === 'radio') {
-        stallReconnected = false;
         loadCurrentUrl(token);
       } else {
         attachHandlers(el, token);
@@ -873,13 +1205,21 @@
   }
 
   window.AudioEngine = {
+    stopAllPlayback, suspendForAdhan, resumeAfterAdhan, getLastListening, resumeLastListening,
+    retryNow, claimPlayback, canDelegateNativeMedia, syncNativeMediaState,
     getElement,
     claim,
     releaseElement,
     playRadio,
     setLabelFormatters(formatters) { labelFormatters = formatters; },
     refreshLabels,
-    playAdhan(title, urls, mode) { start(mode, title, '', urls, { forceElement: true }); },
+    playAdhan(title, urls, mode, volumePct) {
+      if (mode === 'adhan') suspendForAdhan();
+      const pct = volumePct != null && Number.isFinite(Number(volumePct)) ? Math.max(15, Math.min(100, Number(volumePct))) : 35;
+      pendingVolume = Math.pow(pct / 100, 1.5);
+      pendingFadeMs = 2500;
+      start(mode, title, '', urls, { forceElement: true });
+    },
     playSurah,
     playLocal,
     stepSurah,
@@ -914,7 +1254,6 @@
         detachHandlers(getElement());
         activeUrls = [];
         urlIndex = 0;
-        stallReconnected = false;
         forceElement = false;
       }
       if (change && change.mode !== 'radio') currentRadioId = '';
@@ -926,7 +1265,8 @@
       }
       if (change && !change.active && !change.mode) owner = null;
       else if (change && change.mode) owner = change.mode;
-      publish(Object.assign({ radioId: currentRadioId, surahNum: currentSurahNum, sleepEndOfSurah }, change));
+      publish(Object.assign({ radioId: currentRadioId, surahNum: currentSurahNum, sleepEndOfSurah,
+        originRoom: change.mode === 'mushaf' ? 'mushaf' : '', nextItem:null, retryCount:0, retryAt:0 }, change));
     },
     subscribe(fn) {
       listeners.add(fn);

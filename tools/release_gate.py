@@ -43,8 +43,9 @@ def main():
         return [sys.executable, TOOLS / (script + ".py"), *options]
 
     run("Versions", python("check_versions", *(["--tag", args.tag] if args.tag else [])))
+    run("Release assets", python("check_release_assets"))
     scripts = sorted((ROOT / "app/js").rglob("*.js"))
-    scripts.extend(ROOT / p for p in ("android-app/studio-storage.js", "android-tv-app/tv-input.js"))
+    scripts.extend(ROOT / p for p in ("android-app/studio-storage.js", "android-app/phone.js", "android-app/pair.js", "android-tv-app/tv-input.js"))
     run("JavaScript syntax", *(["node", "--check", path] for path in scripts))
     run("Contrast", python("qa_contrast"), retry_startup=True)
     run("Theme literals", python("qa_theme_lint"))
@@ -52,7 +53,8 @@ def main():
     run("Platform bridges", python("qa_platform_smoke"))
     run("End-to-end smoke", python("qa_e2e_smoke"))
     run("Matrix " + preset, python("qa_full_matrix", "--preset", preset, "--offline",
-        "--out", args.out.resolve(), "--fail-on", "console,exception,broken-image,missing-episode-thumbnail"))
+        "--out", args.out.resolve(), "--fail-on",
+        "console,exception,broken-image,missing-episode-thumbnail,missing-portrait,missing-thumbnail,blank-icon"))
 
     ok = all(passed for _, passed, _ in rows)
     print("\nCheck                   Result    Time")

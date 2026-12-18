@@ -10,7 +10,7 @@ html.is-mobile-portrait body,
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
   touch-action: pan-y pinch-zoom;
-  scroll-padding-bottom: calc(92px + env(safe-area-inset-bottom));
+  scroll-padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
 }
 
 html.is-mobile-portrait {
@@ -33,13 +33,31 @@ html[data-theme="andalus-sand"] #stage.is-mobile-portrait {
   --mob-shadow: 0 8px 22px -12px rgba(98, 64, 18, .36);
 }
 
+#stage.is-mobile-portrait .room,
+#stage.is-mobile-portrait .room.is-active {
+  padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+}
 #stage.is-mobile-portrait .room.is-active {
   position: relative;
   min-height: 100dvh;
   height: auto;
-  padding-bottom: calc(92px + env(safe-area-inset-bottom));
   contain: none;
   isolation: isolate;
+}
+#stage.is-mobile-portrait #room-home {
+  padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+}
+/* Subtle bottom gradient fade behind the floating pill dock so scrolling content never bleeds below it. */
+#stage.is-mobile-portrait:not(.nd-open):not(.is-booting)::after {
+  content: '';
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: calc(92px + env(safe-area-inset-bottom, 0px));
+  z-index: 55;
+  pointer-events: none;
+  background: linear-gradient(180deg, transparent 0%, var(--navy-900) 58%, var(--navy-900) 100%);
 }
 
 #stage.is-mobile-portrait :is(.home-bg, .mushaf-bg, .room-bg) {
@@ -333,7 +351,7 @@ html[dir="ltr"] #stage.is-mobile-portrait .tb-hijri { font-size: 15px; }
   contain: none;
 }
 
-#stage.is-mobile-portrait .next-ribbon:not(.is-now, .is-soon) {
+#stage.is-mobile-portrait .next-ribbon:not(.is-now):not(.is-soon):not(.is-iqama) {
   background: linear-gradient(125deg, var(--gold-wash), rgba(255, 255, 255, .025));
 }
 
@@ -724,4 +742,31 @@ html[lang="en"] #stage.is-mobile-portrait #home-strip [data-arg="mushaf"] b {
   color: var(--alabaster);
   background: var(--mob-dock);
   box-shadow: var(--mob-shadow);
+}
+
+/* Andalus Sand mobile portrait polish: crisp pill borders & high-contrast fasting-badge icon. */
+html[data-theme="andalus-sand"] #stage.is-mobile-portrait .tb-loc,
+html[data-theme="andalus-sand"] #stage.is-mobile-portrait .tb-weather,
+html[data-theme="andalus-sand"] #stage.is-mobile-portrait .tb-pills > button,
+html[data-theme="andalus-sand"] #stage.is-mobile-portrait .tb-pills #khatmah-btn,
+html[data-theme="andalus-sand"] #stage.is-mobile-portrait #home-strip .ql-card,
+html[data-theme="andalus-sand"] #stage.is-mobile-portrait #room-home .now-playing {
+  border-color: var(--gold-line-strong);
+}
+html[data-theme="andalus-sand"] #stage.is-mobile-portrait .tb-pills > button,
+html[data-theme="andalus-sand"] #stage.is-mobile-portrait .topbar i[data-icon],
+html[data-theme="andalus-sand"] #stage.is-mobile-portrait #khatmah-btn i[data-icon] {
+  color: var(--gold-deep);
+}
+html[data-theme="andalus-sand"] #stage.is-mobile-portrait .tb-pills #khatmah-btn {
+  color: var(--alabaster);
+}
+html[data-theme="andalus-sand"] #stage.is-mobile-portrait .sb-badge {
+  border-color: var(--gold-line-strong);
+}
+html[data-theme="andalus-sand"] #stage.is-mobile-portrait .sb-badge::before {
+  background: var(--gold-pale);
+}
+html[data-theme="andalus-sand"] #stage.is-mobile-portrait .sb-badge i[data-icon] {
+  color: var(--gold-pale);
 }

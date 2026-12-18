@@ -1,13 +1,31 @@
 #!/usr/bin/env python3
 """Offline regression checks for native bridge scripts using the matrix's disposable Chrome."""
+import contextlib
+import functools
 import json
 from pathlib import Path
 import tempfile
+import threading
+import time
 
+from build_android_apk import stage_assets
 from qa_contrast import find_chrome
-from qa_full_matrix import browser, serve
+from qa_full_matrix import Handler, Server, browser, serve
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+@contextlib.contextmanager
+def serve_dir(directory):
+    handler = functools.partial(Handler, directory=str(directory))
+    with Server(("127.0.0.1", 0), handler) as server:
+        worker = threading.Thread(target=server.serve_forever, daemon=True)
+        worker.start()
+        try:
+            yield f"http://127.0.0.1:{server.server_port}"
+        finally:
+            server.shutdown()
+            worker.join()
 
 
 def source(path):
@@ -84,6 +102,159 @@ def tv(c, origin):
     print("PASS Android TV Enter on scholar search")
 
 
+def phone_sanctuary(c, origin=None):
+    c.call("Emulation.setDeviceMetricsOverride", width=390, height=718, mobile=True, deviceScaleFactor=2)
+    c.call("Emulation.setTouchEmulationEnabled", enabled=True, maxTouchPoints=5)
+    init = c.call("Page.addScriptToEvaluateOnNewDocument", source="""
+        window.tvModeOpened = 0;
+        window.sanctuaryGpsRequests = 0;
+        window.IslamicAndroid = {
+          hasPairedTv: () => false,
+          openTvMode: () => { window.tvModeOpened++; },
+          setSanctuaryAppearance: () => {},
+          requestSanctuaryGps: () => { window.sanctuaryGpsRequests++; },
+          openExternalUrl: () => true
+        };
+    """)
+    try:
+        with tempfile.TemporaryDirectory() as stage_tmp:
+            phone_www = stage_assets(Path(stage_tmp) / "www")
+            with serve_dir(phone_www) as phone_origin:
+                c.call("Page.navigate", url=phone_origin + "/index.html?demo=1&lang=en")
+                c.wait(
+                    "window.__PHONE_TEXT_MUSHAF__ === true && "
+                    "window.__ISLAMIC_APP__?.v53.ready() && "
+                    "!!document.querySelector('#room-home .tb-pills') && "
+                    "!!document.querySelector('#tb-more-btn') && "
+                    "!!document.getElementById('phone-connect')"
+                )
+                c.wait("""(() => {
+                    const stage = document.getElementById('stage');
+                    const rect = stage.getBoundingClientRect();
+                    const btn = document.getElementById('phone-connect');
+                    return stage.classList.contains('is-mobile-portrait') &&
+                        getComputedStyle(stage).transform === 'none' &&
+                        rect.width <= 390.5 &&
+                        btn && btn.offsetWidth > 0 && btn.offsetHeight > 0;
+                })()""")
+                # Clicking #phone-connect invokes IslamicAndroid.openTvMode().
+                c.js("document.getElementById('phone-connect').click()")
+                c.wait("window.tvModeOpened === 1")
+                # #mobile-tv-toggle stays hidden even when .tb-open is expanded.
+                c.js("document.getElementById('tb-more-btn').click()")
+                c.wait("""(() => {
+                    const pills = document.querySelector('#room-home .tb-pills');
+                    const toggle = document.getElementById('mobile-tv-toggle');
+                    return pills.classList.contains('tb-open') &&
+                        (!toggle || getComputedStyle(toggle).display === 'none');
+                })()""")
+                c.js("document.getElementById('tb-more-btn').click()")
+                c.wait("!document.querySelector('#room-home .tb-pills').classList.contains('tb-open')")
+
+                # Simulate hidden-to-visible WebView resize (0x0 -> 390x718) without losing portrait layout.
+                c.js("""(() => {
+                    const wDesc = Object.getOwnPropertyDescriptor(window, 'innerWidth');
+                    const hDesc = Object.getOwnPropertyDescriptor(window, 'innerHeight');
+                    Object.defineProperty(window, 'innerWidth', { configurable: true, get: () => 0 });
+                    Object.defineProperty(window, 'innerHeight', { configurable: true, get: () => 0 });
+                    window.dispatchEvent(new Event('resize'));
+                    if (wDesc) Object.defineProperty(window, 'innerWidth', wDesc); else delete window.innerWidth;
+                    if (hDesc) Object.defineProperty(window, 'innerHeight', hDesc); else delete window.innerHeight;
+                    window.dispatchEvent(new Event('resize'));
+                })()""")
+                c.wait("""(() => {
+                    const stage = document.getElementById('stage');
+                    return stage.classList.contains('is-mobile-portrait') &&
+                        getComputedStyle(stage).transform === 'none' &&
+                        stage.getBoundingClientRect().width <= 390.5;
+                })()""")
+
+                # 1. Mushaf: offline text page renders cleanly, single page (#page-left hidden, no range),
+                #    and .m-loadstate stays hidden after 1.5s.
+                c.js("document.querySelector('.dock-tab[data-arg=\"mushaf\"]').click()")
+                c.wait("""(() => {
+                    const room = document.getElementById('room-mushaf');
+                    const paper = document.querySelector('#room-mushaf .phone-page');
+                    return room && room.classList.contains('is-active') &&
+                        paper && paper.querySelectorAll('.ayah-poly').length > 0;
+                })()""")
+                time.sleep(1.5)
+                mushaf_state = c.js("""(() => {
+                    const paper = document.querySelector('#room-mushaf .phone-page');
+                    const verses = paper ? paper.querySelector('.phone-verses') : null;
+                    const left = document.getElementById('page-left');
+                    const pages = document.getElementById('m-pages');
+                    const loadState = document.querySelector('#room-mushaf .m-loadstate');
+                    const leftHidden = !left || left.offsetWidth === 0 || getComputedStyle(left).display === 'none';
+                    const pagesText = pages ? pages.textContent.trim() : '';
+                    const loadVisible = !!(loadState && !loadState.hidden && loadState.offsetWidth > 0 &&
+                        getComputedStyle(loadState).display !== 'none' &&
+                        getComputedStyle(loadState).visibility !== 'hidden');
+                    return {
+                        ayahCount: paper ? paper.querySelectorAll('.ayah-poly').length : 0,
+                        fontSize: verses ? parseFloat(getComputedStyle(verses).fontSize) : 0,
+                        leftHidden,
+                        pagesText,
+                        hasRange: /[-–—]/.test(pagesText),
+                        loadVisible
+                    };
+                })()""")
+                if (not mushaf_state or mushaf_state["ayahCount"] <= 0 or not mushaf_state["leftHidden"] or
+                        not mushaf_state["pagesText"] or mushaf_state["hasRange"] or
+                        mushaf_state["loadVisible"] or mushaf_state["fontSize"] < 18):
+                    raise RuntimeError(f"Phone Mushaf regression: {mushaf_state}")
+
+                # 2. Channels: Local Content Studio + Phone LG TV hub visible, TV-only apps & satellite hidden,
+                #    and clicking the phone LG TV button invokes IslamicAndroid.openTvMode().
+                c.js("document.querySelector('.dock-tab[data-arg=\"channels\"]').click()")
+                c.wait("""(() => {
+                    const room = document.getElementById('room-channels');
+                    const hub = document.querySelector('#pc-hub-wrap, .pc-hub-wrap, .pc-hub');
+                    const tvBtn = document.querySelector('.pc-tvcard .pc-tv-primary .pc-btn');
+                    return room && room.classList.contains('is-active') &&
+                        hub && hub.offsetWidth > 0 && hub.offsetHeight > 0 &&
+                        tvBtn && tvBtn.offsetWidth > 0;
+                })()""")
+                channels_state = c.js("""(() => {
+                    const isHidden = el => !el || el.offsetWidth === 0 || getComputedStyle(el).display === 'none';
+                    const hub = document.querySelector('#pc-hub-wrap, .pc-hub-wrap, .pc-hub');
+                    const apps = document.getElementById('apps-row');
+                    const sat = document.getElementById('sat-grid');
+                    const satTools = document.querySelector('#room-channels .sat-tools');
+                    const legacyApps = document.getElementById('ch-apps');
+                    const legacySat = document.getElementById('ch-sat');
+                    return {
+                        pcMode: document.body.classList.contains('is-pc-mode'),
+                        hubVisible: !!(hub && hub.offsetWidth > 0 && hub.offsetHeight > 0),
+                        appsHidden: isHidden(apps) && isHidden(legacyApps),
+                        satHidden: isHidden(sat) && isHidden(satTools) && isHidden(legacySat)
+                    };
+                })()""")
+                if (not channels_state or not channels_state["pcMode"] or not channels_state["hubVisible"] or
+                        not channels_state["appsHidden"] or not channels_state["satHidden"]):
+                    raise RuntimeError(f"Phone Channels regression: {channels_state}")
+                c.js("document.querySelector('.pc-tvcard .pc-tv-primary .pc-btn').click()")
+                c.wait("window.tvModeOpened === 2")
+
+                # 3. Soft keyboard resize (390x360, height < width): portrait mode must stay active.
+                c.call("Emulation.setDeviceMetricsOverride", width=390, height=360, mobile=True, deviceScaleFactor=2)
+                c.js("window.dispatchEvent(new Event('resize'))")
+                c.wait("""(() => {
+                    const stage = document.getElementById('stage');
+                    return window.innerWidth === 390 && window.innerHeight === 360 &&
+                        stage.classList.contains('is-mobile-portrait') &&
+                        document.documentElement.classList.contains('is-mobile-portrait') &&
+                        getComputedStyle(stage).transform === 'none';
+                })()""")
+                c.call("Emulation.setDeviceMetricsOverride", width=390, height=718, mobile=True, deviceScaleFactor=2)
+                c.js("window.dispatchEvent(new Event('resize'))")
+                print("PASS phone sanctuary bundle (390x718), Mushaf single-page offline, Channels hub & IME resize")
+    finally:
+        c.call("Page.removeScriptToEvaluateOnNewDocument", identifier=init["identifier"])
+        c.call("Emulation.setTouchEmulationEnabled", enabled=False)
+        c.call("Emulation.setDeviceMetricsOverride", width=1920, height=1080, mobile=False, deviceScaleFactor=1)
+
+
 def main():
     chrome = find_chrome()
     if not chrome:
@@ -93,6 +264,7 @@ def main():
         studio(c, origin)
         desktop(c, origin)
         tv(c, origin)
+        phone_sanctuary(c, origin)
         if any(e["kind"] in ("console", "exception") for e in c.events):
             raise RuntimeError("Browser error during platform smoke checks")
 

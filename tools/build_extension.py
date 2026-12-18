@@ -22,7 +22,7 @@ from build_standalone import offline_exclusions
 ROOT = Path(__file__).resolve().parent.parent
 STANDALONE_DIR = ROOT / "dist" / "standalone"
 ICON_SRC = ROOT / "server" / "mobile-assets" / "app-icon-512.png"
-VERSION = "6.1.0"
+VERSION = "6.2.0"
 
 SKIP_FILES = {"get.html", "appinfo.json", "manifest.webmanifest", "sw.js", ".nojekyll", "README-STANDALONE.md"}
 
@@ -50,7 +50,7 @@ def write_locales(out_dir: Path):
         ),
         "ar": (
             "الواجهة الإسلامية — مواقيت الصلاة والمصحف",
-            "افتح تبويباً جديداً لمواقيت الصلاة والمصحف الكامل وأذكار اليوم — محلي ١٠٠٪ بدون حساب ولا إعلانات.",
+            "افتح علامة تبويب جديدة لتعرف مواقيت الصلاة في مدينتك، وتقرأ تذكرة يومية أو تتصفح المصحف دون الحاجة إلى حساب.",
         ),
     }
     for locale, (name, description) in translations.items():
@@ -94,6 +94,18 @@ def build_target(target_name: str, out_dir: Path, zip_path: Path, firefox: bool 
         html = html.replace("<html ", '<html data-mode="newtab" ', 1)
     else:
         html = html.replace("<html>", '<html data-mode="newtab">', 1)
+    # Run before preboot and the shared settings/audio listeners. All new tabs
+    # share the extension origin for storage events and BroadcastChannel, with
+    # no extension APIs, background worker, inline code or extra permissions.
+    html, count = re.subn(
+        r"<script\b", '<script src="js/extension-platform.js"></script>\n  <script',
+        html, count=1, flags=re.IGNORECASE,
+    )
+    if not count:
+        raise ValueError("Missing extension bootstrap script")
+    (out_dir / "js" / "extension-platform.js").write_text(
+        "window.__ISLAMIC_TV_PLATFORM__ = 'extension';\n", encoding="utf-8",
+    )
     verify_mv3_csp(html, out_dir / "newtab.html")
     (out_dir / "newtab.html").write_text(html, encoding="utf-8")
     idx_path.unlink(missing_ok=True)
@@ -105,9 +117,17 @@ def build_target(target_name: str, out_dir: Path, zip_path: Path, firefox: bool 
 
     if any(out_dir.rglob("manifest.json")):
         raise ValueError("Nested extension manifest detected")
-    library = Path("assets/library/heweny-library.json")
-    if (STANDALONE_DIR / library).is_file() and (out_dir / library).read_bytes() != (STANDALONE_DIR / library).read_bytes():
-        raise ValueError("Incomplete Heweny library")
+    for excluded in (
+        Path("assets/img/social-preview.png"),
+        Path("assets/img/app-icon-512.png"),
+        Path("js/heweny-library.js"),
+        Path("assets/library/heweny-library.json"),
+    ):
+        if (out_dir / excluded).exists():
+            raise ValueError(f"Unused file slipped into extension: {excluded}")
+    huwayni = Path("assets/library/scholars/huwayni.json")
+    if not (out_dir / huwayni).is_file() or (out_dir / huwayni).read_bytes() != (STANDALONE_DIR / huwayni).read_bytes():
+        raise ValueError("Missing or incomplete bundled scholar catalog: scholars/huwayni.json")
 
     write_locales(out_dir)
     generate_icons(out_dir / "icons")

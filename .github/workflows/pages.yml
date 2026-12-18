@@ -5,6 +5,7 @@ name: Deploy standalone demo to GitHub Pages
     branches: [main]
     paths:
       - "app/**"
+      - "docs/social-preview.png"
       - "tools/build_standalone.py"
       - "server/mobile-assets/app-icon-*.png"
       - ".github/workflows/pages.yml"
@@ -48,49 +49,24 @@ jobs:
           PAGE_URL: ${{ steps.deployment.outputs.page_url }}
         run: |
           python - <<'PY'
-          import os, sys, time, urllib.request
+          import json, os, pathlib, sys, time, urllib.request
 
           base = (os.environ.get("PAGE_URL") or "https://islamicdevcoder.github.io/islamic-tv-os/").rstrip("/") + "/"
-          critical = [
-            "index.html",
-            "get.html",
-            "sw.js",
-            "css/theme.css",
-            "css/home.css",
-            "css/mushaf.css",
-            "css/theme-sand-teal.css",
-            "css/desktop-modes.css",
-            "css/mobile-home.css",
-            "css/mobile-rooms.css",
-            "css/mobile-modals.css",
-            "css/mobile-pwa.css",
-            "css/v53-features.css",
-            "css/heweny-library.css",
-            "css/scholar-libraries.css",
-            "js/adhan.js",
-            "js/prayer.js",
-            "js/card-layout.js",
-            "js/app.js",
-            "js/desktop-modes.js",
-            "js/mobile-ux.js",
-            "js/pwa-install.js",
-            "js/ota-check.js",
-            "js/local-quran.js",
-            "js/ramadan-mode.js",
-            "js/scholar-libraries.js",
-            "assets/library/bukhari.json",
-            "assets/library/heweny-library.json",
-            "assets/library/scholars/index.json",
-            "assets/library/scholars/huwayni.json",
-            "assets/library/scholars/ahmed-elsayed.json",
-            "assets/library/scholars/mohammed-khairy.json",
-            "assets/img/cards/art-library.webp",
-            "assets/img/scholars/huwayni.webp",
-            "assets/img/scholars/ahmed-elsayed.webp",
-            "assets/img/get/bg-dark.webp",
-            "assets/img/get/bg-light.webp",
-            "assets/fonts/Amiri-700-arabic.woff2",
-          ]
+          worker = pathlib.Path("dist/standalone/sw.js").read_text(encoding="utf-8")
+          decoder = json.JSONDecoder()
+          core, _ = decoder.raw_decode(worker.split("const CORE = ", 1)[1])
+          on_demand, _ = decoder.raw_decode(worker.split("const ON_DEMAND = ", 1)[1])
+          seen = set()
+          critical = []
+          for raw in ["sw.js", "get.html", "assets/img/get/bg-dark.webp", "assets/img/get/bg-light.webp", *core, *on_demand]:
+            rel = raw[2:] if raw.startswith("./") else raw
+            if not rel:
+              rel = "index.html"
+            if rel not in seen:
+              seen.add(rel)
+              critical.append(rel)
+          if len(critical) < 20:
+            raise SystemExit(f"Unexpectedly small Pages asset list ({len(critical)})")
           for attempt in range(1, 5):
             bad = []
             for rel in critical:
@@ -102,7 +78,7 @@ jobs:
               except Exception as exc:
                 bad.append((rel, "ERR", str(exc)))
             if not bad:
-              print(f"OK: all {len(critical)} critical live assets verified non-empty on attempt {attempt}")
+              print(f"OK: all {len(critical)} live Pages assets (from sw.js CORE + ON_DEMAND) verified non-empty on attempt {attempt}")
               sys.exit(0)
             print(f"Attempt {attempt} found empty/failed assets: {bad}")
             time.sleep(15)

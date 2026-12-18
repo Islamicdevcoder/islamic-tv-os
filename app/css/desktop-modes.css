@@ -9,6 +9,18 @@
 html, body {
   background: var(--navy-900, #0A1424);
 }
+html[data-theme="madinah-emerald"], html[data-theme="madinah-emerald"] body {
+  background: url('../assets/img/bg-theme-emerald.webp') center / cover no-repeat fixed, var(--navy-900);
+}
+html[data-theme="makkah-kiswah"], html[data-theme="makkah-kiswah"] body {
+  background: url('../assets/img/bg-theme-kiswah.webp') center / cover no-repeat fixed, var(--navy-900);
+}
+html[data-theme="andalus-sand"], html[data-theme="andalus-sand"] body {
+  background: url('../assets/img/bg-theme-sand.webp') center / cover no-repeat fixed, var(--navy-900);
+}
+html[data-theme="damascus-teal"], html[data-theme="damascus-teal"] body {
+  background: url('../assets/img/bg-theme-teal.webp') center / cover no-repeat fixed, var(--navy-900);
+}
 
 #stage.is-ultrawide .topbar,
 #stage.is-ultrawide .home-stage {
@@ -98,6 +110,14 @@ body.mode-wallpaper .is-focused {
 /* ── Native Desktop App Pills (?desktop=1) ───────────────────────────── */
 body.mode-desktop [data-action="screenOff"],
 body.mode-newtab [data-action="screenOff"] {
+  display: none !important;
+}
+
+/* Hide LG TV remote-only key badges and cycle hints in browser extension & desktop app */
+body.mode-newtab #night-dim-overlay .nd-cycle-hint,
+body.mode-desktop #night-dim-overlay .nd-cycle-hint,
+body.mode-newtab .key,
+body.mode-desktop .key {
   display: none !important;
 }
 

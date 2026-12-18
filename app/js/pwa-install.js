@@ -7,8 +7,8 @@
   const home = document.getElementById('room-home');
   const standalone = matchMedia('(display-mode: standalone)');
   const excluded = '.mode-desktop, .mode-wallpaper, .mode-newtab';
+  const isStandalone = !!(standalone.matches || navigator.standalone);
   if (!stage || !home || document.body.matches(excluded) || root.matches(excluded) ||
-      standalone.matches || navigator.standalone ||
       (window.TvBridge && window.TvBridge.isTvEnvironment && window.TvBridge.isTvEnvironment())) return;
 
   const sw = navigator.serviceWorker;
@@ -140,7 +140,7 @@
   }
 
   function render() {
-    if (!ready || installed || standalone.matches || dismissed || (!safari && !deferred) ||
+    if (!ready || installed || standalone.matches || navigator.standalone || dismissed || (!safari && !deferred) ||
         stage.dataset.room !== 'home' || document.body.classList.contains('force-tv-view')) {
       bar.remove();
       return;
@@ -187,7 +187,7 @@
   }
 
   async function triggerInstall() {
-    if (installed || standalone.matches) return false;
+    if (installed || standalone.matches || navigator.standalone) return false;
     if (safari) {
       showInstructions();
       return true;
@@ -207,7 +207,7 @@
   }
 
   window.__ISLAMIC_PWA__ = { cacheLibraryOffline, getOfflineStatus, triggerInstall };
-  if (!mobile) return;
+  if (isStandalone || !mobile) return;
   window.addEventListener('beforeinstallprompt', event => {
     event.preventDefault();
     deferred = event;

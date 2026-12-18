@@ -369,7 +369,7 @@
     IDC: { std: 480 }, IDE: { std: 540 },
     MY: { std: 480 }, SG: { std: 480 }, BN: { std: 480 }, TH: { std: 420 }, JP: { std: 540 }, KR: { std: 540 },
     TR: { std: 180 }, GB: { std: 0, dst: 'eu' }, CE: { std: 60, dst: 'eu' }, KE: { std: 180 }, NG: { std: 60 },
-    MA: { std: 60 }, DZ: { std: 60 }, TN: { std: 60 }, LY: { std: 120 }, SD: { std: 120 },
+    MA: { std: 0, iana: 'Africa/Casablanca' }, DZ: { std: 60 }, TN: { std: 60 }, LY: { std: 120 }, SD: { std: 120 },
     ZA: { std: 120 }, AU: { std: 600, dst: 'australia' }, NZ: { std: 720, dst: 'newzealand' },
     CN: { std: 480 }, HK: { std: 480 }, RU: { std: 180 }, UZ: { std: 300 }, KZ: { std: 300 },
     AZ: { std: 240 }, KG: { std: 360 }, IR: { std: 210 }, AF: { std: 270 },
@@ -437,8 +437,26 @@
     return [utcAt(y, 2, saturdayOnOrBefore30(y, 2), 2) - 2 * 3600000, utcAt(y, 9, saturdayOnOrBefore30(y, 9), 2) - 3 * 3600000];
   }
 
+  var moroccoClock;
+  function moroccoOffset(ms) {
+    // Ramadan changes are announced locally. Use the installed IANA rules when available.
+    try {
+      if (moroccoClock === undefined) moroccoClock = new Intl.DateTimeFormat('en-GB', {
+        timeZone: ZONES.MA.iana, hour: '2-digit', minute: '2-digit', hour12: false
+      });
+      if (moroccoClock) {
+        var fields = {}, date = new Date(ms);
+        moroccoClock.formatToParts(date).forEach(function (p) { fields[p.type] = Number(p.value); });
+        var delta = (fields.hour - date.getUTCHours()) * 60 + fields.minute - date.getUTCMinutes();
+        if (isFinite(delta)) return (delta + 2160) % 1440 - 720;
+      }
+    } catch (e) { moroccoClock = null; }
+    return -new Date(ms).getTimezoneOffset();
+  }
+
   /** Minutes east of UTC for a zone code at a moment. */
   function zoneOffset(zone, ms) {
+    if (zone === 'MA') return moroccoOffset(ms);
     var z = ZONES[zone] || ZONES.EG;
     if (!z.dst) return z.std;
     var r = dstRange(z.dst, new Date(ms).getUTCFullYear(), z.std);
@@ -704,7 +722,7 @@
    * the calendar day only, whatever the engine's own zone. Whole minutes: where the high-latitude rule sets Fajr
    * or Isha (Manchester in June), adhan-js's rounding keeps half a second.
    */
-  function times(lat, lng, method, madhab, y, m, d, adjust) {
+  function times(lat, lng, method, madhab, y, m, d, adjust, hijriAdjust) {
     var p = params(method, madhab);
     // Minutes to add to each time (Fajr, Sunrise, Dhuhr, Asr, Maghrib, Isha), to match a mosque's timetable.
     if (adjust) {
@@ -714,7 +732,7 @@
     // Umm al-Qura's Isha is 2 hours after Maghrib in Ramadan, not 1½ (as Saudi Arabia's calendar has it, and
     // meypod/al-azan applies it). An evening belongs to the next Hijri day, so this starts with the first night
     // of Ramadan (the first tarawih) and ends before the night of Eid.
-    if (method === 'UMM_AL_QURA' && hijriMonth(y, m, d + 1) === 9) p.ishaInterval = 120;
+    if (method === 'UMM_AL_QURA' && hijriMonth(y, m, d + 1 + (hijriAdjust | 0)) === 9) p.ishaInterval = 120;
     var co = new adhan.Coordinates(lat, lng);
     // Where summer nights never get dark enough for Fajr's and Isha's angles (above 48°: London, Paris, Berlin…),
     // a seventh of the night after Maghrib and before sunrise, as al-azan does, close to the mosques' timetables;
@@ -730,8 +748,39 @@
   function timesFor(s, clock, ms, days) {
     var w = clock.wall(clock.dayStart(ms, days || 0) + 12 * 3600000);
     var city = clock.city;
-    return times(city.lat, city.lng, s.method || city.method, s.madhab, w.getUTCFullYear(), w.getUTCMonth(), w.getUTCDate(),
-      s.adjust);
+    var result = times(city.lat, city.lng, s.method || city.method, s.madhab, w.getUTCFullYear(), w.getUTCMonth(), w.getUTCDate(),
+      s.adjust, s.hijriAdjust);
+    Object.defineProperty(result, 'clock', { value: clock });
+    return result;
+  }
+
+  function getReligiousHijriDate(now, times, hijriAdjust, clock) {
+    clock = clock || (times && times.clock);
+    var w = clock ? clock.wall(+now) : new Date(+now - new Date(+now).getTimezoneOffset() * 60000);
+    var sunset = times && (times[MAGHRIB] != null ? times[MAGHRIB] : times.maghrib);
+    var advance = sunset != null && +now >= +sunset ? 1 : 0;
+    return hijriOf(w.getUTCFullYear(), w.getUTCMonth(), w.getUTCDate() + (hijriAdjust | 0) + advance);
+  }
+
+  function isPrayerDue(prayer, now, graceMs) {
+    return !!prayer && isFinite(prayer.timeMs) && +now >= prayer.timeMs &&
+      +now - prayer.timeMs <= (graceMs == null ? 300000 : graceMs);
+  }
+
+  // Keep the calculation day independent of the day the event fires on.
+  function buildPrayerSchedule(settings, clock, now, graceMs, daysAhead) {
+    var keys = ['fajr', '', 'dhuhr', 'asr', 'maghrib', 'isha'];
+    var seen = {}, result = [];
+    for (var day = -1; day <= (daysAhead == null ? 1 : daysAhead); day++) {
+      var dayTimes = timesFor(settings, clock, +now, day);
+      dayTimes.forEach(function (timeMs, index) {
+        var key = keys[index], id = key + ':' + timeMs;
+        if (!key || seen[id] || !isFinite(timeMs) || +now - timeMs > (graceMs == null ? 300000 : graceMs)) return;
+        seen[id] = true;
+        result.push({ key: key, index: index, day: day, timeMs: timeMs });
+      });
+    }
+    return result.sort(function (a, b) { return a.timeMs - b.timeMs; });
   }
 
   function qibla(lat, lng) {
@@ -770,6 +819,7 @@
     METHODS: METHODS, CITIES: CITIES, REGIONS: REGIONS, region: region, ZONES: ZONES, cityById: cityById,
     Clock: Clock, zoneOffset: zoneOffset,
     deviceHasZone: deviceHasZone, deviceZoneName: deviceZoneName, clockFor: clockFor,
+    getReligiousHijriDate: getReligiousHijriDate, isPrayerDue: isPrayerDue, buildPrayerSchedule: buildPrayerSchedule,
     times: times, timesFor: timesFor, qibla: qibla, qiblaInfo: qiblaInfo, angles: angles, isFriday: isFriday, hijriOf: hijriOf,
     FAST_LABELS: FAST_LABELS, fastSwitchLabel: fastSwitchLabel,
     WHITE_DAYS: WHITE_DAYS, DHUL_HIJJAH: DHUL_HIJJAH, ARAFAH: ARAFAH, TASUA: TASUA, ASHURA: ASHURA,

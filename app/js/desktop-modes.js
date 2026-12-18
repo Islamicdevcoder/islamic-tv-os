@@ -18,20 +18,27 @@
   }
 
   var docMode = (document.documentElement.dataset && document.documentElement.dataset.mode) || '';
-  var hasTauri = !!(window.__TAURI__ && window.__TAURI__.core && typeof window.__TAURI__.core.invoke === 'function');
-  var isNewTab = (qp && qp.get('newtab') === '1') || docMode === 'newtab';
-  var isWallpaper = (qp && qp.get('wallpaper') === '1') || docMode === 'wallpaper';
-  var isDesktop = (qp && qp.get('desktop') === '1') || docMode === 'desktop' || hasTauri;
+  var caps = window.TvBridge && typeof window.TvBridge.getPlatformCapabilities === 'function'
+    ? window.TvBridge.getPlatformCapabilities() : (window.__ISLAMIC_TV_CAPABILITIES__ || {});
+  var isAndroidPhone = !caps.isAndroidTv && !!(caps.isAndroidPhone || window.IslamicAndroid || location.hostname === 'appassets.androidplatform.net');
+  var hasTauri = isAndroidPhone ? false : !!(window.__TAURI__ && window.__TAURI__.core && typeof window.__TAURI__.core.invoke === 'function');
+  var isNewTab = !isAndroidPhone && (caps.isExtension || (qp && qp.get('newtab') === '1') || docMode === 'newtab');
+  var isWallpaper = !isAndroidPhone && (caps.isWallpaper || (qp && qp.get('wallpaper') === '1') || docMode === 'wallpaper');
+  var isDesktop = !isAndroidPhone && (caps.isDesktop || (qp && qp.get('desktop') === '1') || docMode === 'desktop' || hasTauri);
 
   if (isNewTab) document.body.classList.add('mode-newtab');
   if (isWallpaper) document.body.classList.add('mode-wallpaper');
   if (isDesktop) document.body.classList.add('mode-desktop');
+  if (isNewTab || isWallpaper || isDesktop) {
+    try { window.dispatchEvent(new Event('resize')); } catch (_) {}
+  }
 
-  // Register offline Service Worker ONLY on normal http(s) web/PWA origins (never extensions/Tauri/TV)
+  // Register offline Service Worker ONLY on normal http(s) web/PWA origins (never extensions/Tauri/TV/Android WebView)
   function registerPwaServiceWorker() {
     if (isWallpaper || isDesktop || hasTauri) return;
+    if (window.IslamicAndroid || location.hostname === 'appassets.androidplatform.net' || location.hostname === 'appassets.islamic.tv') return;
     if (location.protocol !== 'https:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') return;
-    if (window.TvBridge && typeof window.TvBridge.isTvEnvironment === 'function' && window.TvBridge.isTvEnvironment()) return;
+    if (isTvScreen()) return;
     if (!('serviceWorker' in navigator)) return;
     window.addEventListener('load', function () {
       navigator.serviceWorker.register('./sw.js').catch(function () {});
@@ -47,7 +54,9 @@
       document.body.classList.remove('tray-hidden');
     }
   }
-  document.addEventListener('visibilitychange', syncVisibilityPause);
+  if (!isAndroidPhone) {
+    document.addEventListener('visibilitychange', syncVisibilityPause);
+  }
 
   /* ══════════════════════════════════════════════════ 1. NEW TAB MODE */
   // Chrome Web Store & Firefox AMO policy: the New Tab stays single-purpose with permissions: [] and no custom
@@ -61,7 +70,7 @@
   function initPlatformsPill() {
     if (!qp || qp.get('demo') !== '1' || isNewTab || isWallpaper || isDesktop) return;
     if (/^(chrome|moz|edge|safari-web)-extension:$/i.test(location.protocol || '')) return;
-    if (window.TvBridge && typeof window.TvBridge.isTvEnvironment === 'function' && window.TvBridge.isTvEnvironment()) return;
+    if (isTvScreen()) return;
     var pills = document.querySelector('#room-home .tb-pills');
     if (!pills || document.getElementById('platforms-pill')) return;
     var a = document.createElement('a');
@@ -156,6 +165,8 @@
   /* ══════════════════════════════════════════════ 3. NATIVE DESKTOP APP */
   /** LG / Android TV screens (TvBridge) never show desktop TV-control entries. */
   function isTvScreen() {
+    if (caps.isAndroidTv || caps.isNonRootedLg || caps.isRootedLg || location.hostname === 'appassets.islamic.tv') return true;
+    if (isDesktop || caps.isExtension || isAndroidPhone) return false;
     try { return !!(window.TvBridge && typeof window.TvBridge.isTvEnvironment === 'function' && window.TvBridge.isTvEnvironment()); } catch (_) { return false; }
   }
 
@@ -163,73 +174,182 @@
     if (!window.__TAURI__ || !window.__TAURI__.core || typeof window.__TAURI__.core.invoke !== 'function') {
       return Promise.resolve(null);
     }
-    return window.__TAURI__.core.invoke(cmd, args || {}).catch(function () { return null; });
+    try {
+      return Promise.resolve(window.__TAURI__.core.invoke(cmd, args || {})).catch(function () { return null; });
+    } catch (_) { return Promise.resolve(null); }
+  }
+
+  function toastMsg(msg) {
+    var app = window.__ISLAMIC_APP__;
+    if (app && app.v53 && app.v53.toast) app.v53.toast(msg, 5000);
+    else if (app && app.toast) app.toast(msg);
+  }
+
+  function syncDesktopPillLabels() {
+    var isAr = (document.documentElement.lang || 'ar').slice(0, 2) === 'ar';
+    var fsLabel = i18nText('dtFullscreen', isAr ? 'ملء الشاشة (F11)' : 'Fullscreen (F11)');
+    var trayLabel = i18nText('dtHideTray', isAr ? 'تصغير لشريط المهام' : 'Minimize to Tray');
+    var tvLabel = i18nText('tvRemoteBtn', isAr ? 'ريموت واستوديو التلفاز' : 'TV Remote & Studio');
+    var fs = document.getElementById('dt-fs-btn');
+    if (fs) {
+      fs.setAttribute('aria-label', fsLabel);
+      fs.title = fsLabel;
+      var fst = fs.querySelector('.tip');
+      if (fst) fst.textContent = fsLabel;
+    }
+    var tr = document.getElementById('dt-tray-btn');
+    if (tr) {
+      tr.setAttribute('aria-label', trayLabel);
+      tr.title = trayLabel;
+      var trt = tr.querySelector('.tip');
+      if (trt) trt.textContent = trayLabel;
+    }
+    var tv = document.getElementById('dt-tv-btn');
+    if (tv) {
+      tv.setAttribute('aria-label', tvLabel);
+      tv.title = tvLabel;
+      var tvt = tv.querySelector('.tip');
+      if (tvt) tvt.textContent = tvLabel;
+    }
+  }
+
+  var desktopPrefs = null;
+  var savingPrefs = false;
+  function syncDesktopPrefs(prefs) {
+    if (prefs && typeof prefs.autostart === 'boolean') desktopPrefs = prefs;
+    var buttons = document.querySelectorAll('#set-desktop [data-action="dtPreference"]');
+    for (var i = 0; i < buttons.length; i++) {
+      var btn = buttons[i], on = !!(desktopPrefs && desktopPrefs[btn.dataset.arg]);
+      btn.disabled = savingPrefs || !desktopPrefs;
+      btn.classList.toggle('is-on', on);
+      btn.setAttribute('aria-checked', String(on));
+      btn.querySelector('small').textContent = !desktopPrefs ? '…' : on ? i18nText('dtEnabled') : i18nText('offState');
+    }
+  }
+  function toggleDesktopPref(key) {
+    if (!desktopPrefs || savingPrefs || (key !== 'autostart' && key !== 'closeToTray')) return Promise.resolve(null);
+    savingPrefs = true;
+    var args = {};
+    args[key] = !desktopPrefs[key];
+    syncDesktopPrefs();
+    return invokeTauri('set_desktop_prefs', args).then(function (prefs) {
+      savingPrefs = false;
+      syncDesktopPrefs(prefs);
+      if (!prefs) toastMsg(i18nText('dtSaveError'));
+      return desktopPrefs[key];
+    });
+  }
+  function showKeyboardHelp() {
+    var app = window.__ISLAMIC_APP__;
+    var parent = document.getElementById('settings-modal');
+    if (!parent || !app || !app.v54) return;
+    var modal = document.getElementById('keyboard-help-modal');
+    if (modal && app.v54.topModal() === modal) { app.v54.closeModal(modal); return; }
+    if (!modal) {
+      modal = document.createElement('div');
+      modal.id = 'keyboard-help-modal';
+      modal.className = 'modal';
+      modal.innerHTML = '<div class="modal-scrim"></div><div class="modal-card keyboard-help" role="dialog" aria-modal="true" aria-labelledby="keyboard-help-title">' +
+        '<header class="modal-head"><h2 id="keyboard-help-title"></h2><button type="button" class="m-icon-btn" data-focusable data-zone="mhead" data-action="closeModal">×</button></header>' +
+        '<div class="modal-body" data-scroll></div></div>';
+      parent.parentNode.appendChild(modal);
+    }
+    modal.querySelector('h2').textContent = i18nText('dtShortcuts');
+    modal.querySelector('button').setAttribute('aria-label', i18nText('close', 'Close'));
+    var body = modal.querySelector('.modal-body');
+    body.textContent = '';
+    var shortcuts = [
+      ['← ↑ ↓ →', i18nText('dtMove')],
+      ['Enter', i18nText('dtSelect')],
+      ['Esc / Backspace', i18nText('dtBack')],
+      ['Space', i18nText('playPause')],
+      ['B', i18nText('dtMushaf')],
+      ['R', i18nText('dtNight')],
+      ['PgUp / PgDn', i18nText('dtPages')],
+      ['?', i18nText('dtHelp')]
+    ];
+    if (hasTauri) shortcuts.push(['F11', i18nText('dtFull')]);
+    shortcuts.forEach(function (pair) {
+      var row = document.createElement('div'), keys = document.createElement('kbd');
+      keys.dir = 'ltr';
+      keys.textContent = pair[0];
+      row.appendChild(keys);
+      row.appendChild(document.createTextNode(pair[1]));
+      body.appendChild(row);
+    });
+    app.v54.openModal(modal);
+  }
+  function initDesktopSettings() {
+    var app = window.__ISLAMIC_APP__, body = document.getElementById('settings-body');
+    if (!app || !app.v53 || !body) return;
+    app.v53.registerActions({ dtPreference: toggleDesktopPref, dtKeyboardHelp: showKeyboardHelp });
+    document.addEventListener('keydown', function (ev) {
+      if (ev.key !== '?' || ev.ctrlKey || ev.metaKey || ev.altKey || ev.repeat || ev.defaultPrevented ||
+          ev.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(ev.target.tagName)) return;
+      var top = app.v54.topModal();
+      if (top && top.id !== 'settings-modal' && top.id !== 'keyboard-help-modal') return;
+      ev.preventDefault();
+      showKeyboardHelp();
+    });
+    // Settings replaces its grid whenever the mode, language or settings change.
+    function mount() {
+      var grid = body.querySelector('.set-grid');
+      if (!grid || grid.querySelector('#set-desktop')) return;
+      var row = document.createElement('div');
+      row.className = 'set-row wide';
+      row.innerHTML = '<div class="set-label"></div><div class="set-controls" id="set-desktop"></div>';
+      row.firstChild.textContent = hasTauri ? i18nText('dtDesktop') : i18nText('dtKeyboard');
+      function control(label, key) {
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'set-btn';
+        btn.setAttribute('data-focusable', '');
+        btn.dataset.zone = 'set';
+        btn.dataset.action = key ? 'dtPreference' : 'dtKeyboardHelp';
+        btn.textContent = label;
+        if (key) {
+          btn.dataset.arg = key;
+          btn.setAttribute('role', 'switch');
+          btn.appendChild(document.createElement('small'));
+        }
+        row.lastChild.appendChild(btn);
+      }
+      if (hasTauri) {
+        control(i18nText('dtMinimize'), 'closeToTray');
+        control(i18nText('dtStartup'), 'autostart');
+      }
+      control(i18nText('dtShortcuts') + ' (?)');
+      grid.appendChild(row);
+      syncDesktopPrefs();
+      app.v53.invalidateFocus();
+    }
+    new MutationObserver(mount).observe(body, { childList: true });
+    mount();
+    if (!hasTauri) return;
+    var trayLang = '';
+    function syncLang() {
+      var lang = (document.documentElement.lang || 'ar').split('-')[0];
+      if (lang === trayLang) return;
+      trayLang = lang;
+      invokeTauri('set_tray_language', { lang: lang }).then(syncDesktopPrefs);
+    }
+    invokeTauri('get_desktop_prefs').then(function (prefs) {
+      syncDesktopPrefs(prefs);
+      trayLang = prefs && prefs.lang;
+      syncLang();
+    });
+    new MutationObserver(syncLang).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
   }
 
   function initDesktop() {
     var pills = document.querySelector('#room-home .tb-pills');
     if (pills && !document.getElementById('dt-tray-btn')) {
       var isAr = (document.documentElement.lang || 'ar').slice(0, 2) === 'ar';
+      var fsLabel = i18nText('dtFullscreen', isAr ? 'ملء الشاشة (F11)' : 'Fullscreen (F11)');
+      var trayLabel = i18nText('dtHideTray', isAr ? 'تصغير لشريط المهام' : 'Minimize to Tray');
+      var tvLabel = i18nText('tvRemoteBtn', isAr ? 'ريموت واستوديو التلفاز' : 'TV Remote & Studio');
 
-      // Fullscreen ambient pill
-      var fsBtn = document.createElement('button');
-      fsBtn.type = 'button';
-      fsBtn.id = 'dt-fs-btn';
-      fsBtn.className = 'pill-btn dt-pill';
-      fsBtn.innerHTML =
-        '<svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="15 3 21 3 21 9"></polyline><polyline points="9 21 3 21 3 15"></polyline><line x1="21" y1="3" x2="14" y2="10"></line><line x1="3" y1="21" x2="10" y2="14"></line></svg>' +
-        '<span class="tip">' + (isAr ? 'ملء الشاشة (F11)' : 'Fullscreen (F11)') + '</span>';
-
-      // Hide to system tray pill
-      var trayBtn = document.createElement('button');
-      trayBtn.type = 'button';
-      trayBtn.id = 'dt-tray-btn';
-      trayBtn.className = 'pill-btn dt-pill';
-      trayBtn.innerHTML =
-        '<svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="4 14 12 21 20 14"></polyline><line x1="12" y1="3" x2="12" y2="21"></line></svg>' +
-        '<span class="tip">' + (isAr ? 'تصغير لشريط المهام' : 'Minimize to Tray') + '</span>';
-
-      // v5.4: TV Remote & Studio (native LAN discovery + Studio window). Never on the live wallpaper or a TV screen.
-      var tvBtn = isWallpaper || isTvScreen() ? null : document.createElement('button');
-      if (tvBtn) {
-      tvBtn.type = 'button';
-      tvBtn.id = 'dt-tv-btn';
-      tvBtn.className = 'pill-btn dt-pill';
-      tvBtn.innerHTML =
-        '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6.5" width="18" height="12" rx="2"></rect><path d="M8.5 3 12 6.5 15.5 3M8 21.5h8"></path></svg>' +
-        '<span class="tip" data-i18n="tvRemoteBtn">' + i18nText('tvRemoteBtn', 'TV Remote & Studio') + '</span>';
-      tvBtn.setAttribute('aria-label', i18nText('tvRemoteBtn', 'TV Remote & Studio'));
-      tvBtn.addEventListener('click', function () { openTvPicker(true); });
-      }
-
-      if (tvBtn) pills.insertBefore(tvBtn, pills.firstChild);
-      pills.insertBefore(trayBtn, pills.firstChild);
-      pills.insertBefore(fsBtn, pills.firstChild);
-
-      // Keep Launch at Startup accessible from the native System Tray menu
-      // (and expose a clean toggle on window.__ISLAMIC_DESKTOP__ if needed)
-      var autoEnabled = false;
-      invokeTauri('get_autostart').then(function (enabled) {
-        autoEnabled = !!enabled;
-      });
-      window.__ISLAMIC_DESKTOP__ = {
-        toggleAutostart: function () {
-          return invokeTauri('set_autostart', { enabled: !autoEnabled }).then(function (res) {
-            if (typeof res === 'boolean') {
-              autoEnabled = res;
-              return autoEnabled;
-            }
-            return invokeTauri('get_autostart').then(function (cur) {
-              if (typeof cur === 'boolean') autoEnabled = cur;
-              return autoEnabled;
-            });
-          });
-        },
-        toggleFullscreen: function () { return invokeTauri('toggle_fullscreen'); },
-        hideToTray: function () { return invokeTauri('hide_to_tray'); }
-      };
-
-      fsBtn.addEventListener('click', function () {
+      var doToggleFullscreen = function () {
         if (hasTauri) {
           invokeTauri('toggle_fullscreen').then(function (isFs) {
             fsBtn.classList.toggle('is-active', !!isFs);
@@ -239,11 +359,80 @@
         } else if (document.documentElement.requestFullscreen) {
           document.documentElement.requestFullscreen().catch(function () {});
         }
-      });
+      };
 
-      trayBtn.addEventListener('click', function () {
-        invokeTauri('hide_to_tray');
-      });
+      // Fullscreen ambient pill
+      var fsBtn = document.createElement('button');
+      fsBtn.type = 'button';
+      fsBtn.id = 'dt-fs-btn';
+      fsBtn.className = 'pill-btn dt-pill';
+      fsBtn.setAttribute('data-focusable', '');
+      fsBtn.setAttribute('data-zone', 'header');
+      fsBtn.setAttribute('data-action', 'dtFullscreen');
+      fsBtn.setAttribute('aria-label', fsLabel);
+      fsBtn.title = fsLabel;
+      fsBtn.innerHTML =
+        '<svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="15 3 21 3 21 9"></polyline><polyline points="9 21 3 21 3 15"></polyline><line x1="21" y1="3" x2="14" y2="10"></line><line x1="3" y1="21" x2="10" y2="14"></line></svg>' +
+        '<span class="tip" data-i18n="dtFullscreen">' + fsLabel + '</span>';
+
+      // Hide to system tray pill
+      var trayBtn = document.createElement('button');
+      trayBtn.type = 'button';
+      trayBtn.id = 'dt-tray-btn';
+      trayBtn.className = 'pill-btn dt-pill';
+      trayBtn.setAttribute('data-focusable', '');
+      trayBtn.setAttribute('data-zone', 'header');
+      trayBtn.setAttribute('data-action', 'dtHideTray');
+      trayBtn.setAttribute('aria-label', trayLabel);
+      trayBtn.title = trayLabel;
+      trayBtn.innerHTML =
+        '<svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="4 14 12 21 20 14"></polyline><line x1="12" y1="3" x2="12" y2="21"></line></svg>' +
+        '<span class="tip" data-i18n="dtHideTray">' + trayLabel + '</span>';
+
+      // v5.4: TV Remote & Studio (native LAN discovery + Studio window). Never on the live wallpaper or a TV screen.
+      var tvBtn = isWallpaper || isTvScreen() ? null : document.createElement('button');
+      if (tvBtn) {
+        tvBtn.type = 'button';
+        tvBtn.id = 'dt-tv-btn';
+        tvBtn.className = 'pill-btn dt-pill';
+        tvBtn.setAttribute('data-focusable', '');
+        tvBtn.setAttribute('data-zone', 'header');
+        tvBtn.setAttribute('data-action', 'dtOpenTv');
+        tvBtn.setAttribute('data-i18n-aria', 'tvRemoteBtn');
+        tvBtn.setAttribute('aria-label', tvLabel);
+        tvBtn.title = tvLabel;
+        tvBtn.innerHTML =
+          '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6.5" width="18" height="12" rx="2"></rect><path d="M8.5 3 12 6.5 15.5 3M8 21.5h8"></path></svg>' +
+          '<span class="tip" data-i18n="tvRemoteBtn">' + tvLabel + '</span>';
+      }
+
+      if (tvBtn) pills.insertBefore(tvBtn, pills.firstChild);
+      if (hasTauri) pills.insertBefore(trayBtn, pills.firstChild);
+      pills.insertBefore(fsBtn, pills.firstChild);
+
+      var app = window.__ISLAMIC_APP__;
+      var v53 = app && app.v53;
+      if (v53 && typeof v53.registerActions === 'function') {
+        v53.registerActions({
+          dtFullscreen: doToggleFullscreen,
+          dtHideTray: function () { invokeTauri('hide_to_tray'); },
+          dtOpenTv: function () { openTvPicker(true); }
+        });
+      } else {
+        fsBtn.addEventListener('click', doToggleFullscreen);
+        trayBtn.addEventListener('click', function () { invokeTauri('hide_to_tray'); });
+        if (tvBtn) tvBtn.addEventListener('click', function () { openTvPicker(true); });
+      }
+      if (v53 && typeof v53.invalidateFocus === 'function') v53.invalidateFocus();
+      syncDesktopPillLabels();
+
+      window.__ISLAMIC_DESKTOP__ = {
+        toggleAutostart: function () {
+          return toggleDesktopPref('autostart');
+        },
+        toggleFullscreen: function () { return invokeTauri('toggle_fullscreen'); },
+        hideToTray: function () { return invokeTauri('hide_to_tray'); }
+      };
 
       document.addEventListener('keydown', function (ev) {
         if (ev.key === 'F11' && hasTauri) {
@@ -257,10 +446,27 @@
 
     // Listen for Tauri tray hide/show events so GPU usage drops to ~0% when hidden
     if (window.__TAURI__ && window.__TAURI__.event && typeof window.__TAURI__.event.listen === 'function') {
+      var hintShown = false, pendingHint = '';
+      function showTrayHint() {
+        if (!pendingHint || window.__ISLAMIC_TRAY_HIDDEN__ || document.hidden) return;
+        toastMsg(pendingHint);
+        pendingHint = '';
+      }
+      document.addEventListener('visibilitychange', showTrayHint);
+      window.__TAURI__.event.listen('desktop:prefs-changed', function (event) {
+        syncDesktopPrefs(event.payload);
+      }).catch(function () {});
+      window.__TAURI__.event.listen('desktop:minimized-to-tray', function () {
+        if (hintShown) return;
+        hintShown = true;
+        pendingHint = i18nText('dtTray');
+        showTrayHint();
+      }).catch(function () {});
       window.__TAURI__.event.listen('desktop:tray-hidden', function (event) {
         var hidden = !!(event && event.payload);
         window.__ISLAMIC_TRAY_HIDDEN__ = hidden;
         document.body.classList.toggle('tray-hidden', hidden);
+        if (!hidden) showTrayHint();
       }).catch(function () {});
     }
 
@@ -277,16 +483,18 @@
   }
 
   /* ══════════════════════════════════ 4. ADHAN NOTIFICATIONS (ALL MODES) */
-  window.addEventListener('islamic:adhan', function (ev) {
-    var d = (ev && ev.detail) || {};
-    var title = 'Islamic TV OS';
-    var body = d.label || 'Prayer time has arrived';
-    if (hasTauri) {
-      invokeTauri('send_prayer_notification', { title: title, body: body });
-    } else if ((isNewTab || !isWallpaper) && 'Notification' in window && Notification.permission === 'granted') {
-      try { new Notification(title, { body: body, icon: 'assets/img/app-icon-192.png' }); } catch (_) {}
-    }
-  });
+  if (!isAndroidPhone) {
+    window.addEventListener('islamic:adhan', function (ev) {
+      var d = (ev && ev.detail) || {};
+      var title = 'Islamic TV OS';
+      var body = d.label || 'Prayer time has arrived';
+      if (hasTauri) {
+        invokeTauri('send_prayer_notification', { title: title, body: body });
+      } else if ((isNewTab || !isWallpaper) && 'Notification' in window && Notification.permission === 'granted') {
+        try { new Notification(title, { body: body, icon: 'assets/img/app-icon-192.png' }); } catch (_) {}
+      }
+    });
+  }
 
   function syncPointerHints() {
     // Home card now uses a clean dedicated button (#pc-read) with data-i18n="readingMode"
@@ -315,16 +523,27 @@
   }
 
   function savePcCustom(data) {
-    try { localStorage.setItem(PC_CUSTOM_KEY, JSON.stringify(data)); } catch (_) {}
-    if (window.__ISLAMIC_APP__ && typeof window.__ISLAMIC_APP__.applyLocalCustom === 'function') {
-      window.__ISLAMIC_APP__.applyLocalCustom(data);
+    var app = window.__ISLAMIC_APP__;
+    try {
+      if (!app || typeof app.applyLocalCustom !== 'function') return false;
+      localStorage.setItem(PC_CUSTOM_KEY, JSON.stringify(data));
+      app.applyLocalCustom(data);
+      return true;
+    } catch (_) {
+      toastMsg(i18nText('pcSaveError'));
+      return false;
     }
   }
 
   function loadSavedTvs() {
     try {
       var arr = JSON.parse(localStorage.getItem(PC_TVS_KEY) || '[]');
-      if (Array.isArray(arr)) return arr.filter(function (x) { return x && x.ip; });
+      if (Array.isArray(arr)) return arr.filter(function (tv) {
+        if (!tv || !tv.ip) return false;
+        tv.ip = cleanTvIp(tv.ip);
+        tv.mac = cleanMac(tv.mac);
+        return !!tv.ip;
+      });
     } catch (_) {}
     return [];
   }
@@ -333,13 +552,47 @@
     try { localStorage.setItem(PC_TVS_KEY, JSON.stringify(list)); } catch (_) {}
   }
 
+  function webUrl(val) {
+    if (!/^https?:\/\/[^/\s]/i.test(val) || /\s/.test(val)) return null;
+    try {
+      var u = new URL(val);
+      return u.hostname && !u.username && !u.password ? u : null;
+    } catch (_) { return null; }
+  }
   function normalizeYouTubeUrl(val) {
     var v = String(val || '').trim();
-    if (!v) return '';
-    if (/^https?:\/\//i.test(v)) return v;
-    if (v.charAt(0) === '@') return 'https://www.youtube.com/' + v;
-    if (/^UC[\w-]{18,}$/.test(v)) return 'https://www.youtube.com/channel/' + v;
-    return 'https://www.youtube.com/@' + v.replace(/^\/+/, '');
+    if (/^@[\w.\-\u0600-\u06ff]+$/.test(v)) v = 'youtube.com/' + v;
+    if (/^UC[\w-]{22}$/.test(v)) v = 'youtube.com/channel/' + v;
+    var u = webUrl(/^https?:\/\//i.test(v) ? v : 'https://' + v);
+    if (!u || u.port || !/^(?:(?:www|m|music)\.)?(youtube\.com|youtu\.be)$/.test(u.hostname)) return '';
+    var path = u.pathname, video;
+    if (/youtu\.be$/.test(u.hostname)) video = path.slice(1).split('/')[0];
+    else if (path === '/watch') video = u.searchParams.get('v');
+    else if (/^\/(shorts|live|embed)\//.test(path)) video = path.split('/')[2];
+    else if (/^\/(@[^/]+|(?:channel|c|user)\/[^/]+)(?:\/(?:live|videos|shorts|streams))?\/?$/.test(path)) {
+      return 'https://www.youtube.com' + path;
+    }
+    return video && /^[\w-]{11}$/.test(video) ? video : '';
+  }
+  // A media probe works on cross-origin stations that do not implement CORS or HEAD.
+  function checkRadioStream(url) {
+    return new Promise(function (resolve) {
+      var audio = document.createElement('video');
+      var timer = setTimeout(function () { finish(false); }, 12000);
+      function finish(ok) {
+        clearTimeout(timer);
+        audio.oncanplay = audio.onerror = null;
+        audio.removeAttribute('src');
+        audio.load();
+        resolve(ok);
+      }
+      audio.preload = 'auto';
+      audio.muted = true;
+      audio.oncanplay = function () { finish(!audio.videoWidth && !audio.videoHeight); };
+      audio.onerror = function () { finish(false); };
+      audio.src = url;
+      audio.load();
+    });
   }
 
   /**
@@ -353,7 +606,7 @@
     if (v && el.textContent !== v) el.textContent = v;
   }
   function syncPcLabels() {
-    if (window.TvBridge && typeof window.TvBridge.isTvEnvironment === 'function' && window.TvBridge.isTvEnvironment()) return;
+    if (isTvScreen()) return;
     var ql = document.getElementById('ql-livetv');
     if (ql) {
       setI18nKey(ql.querySelector('.ql-text b'), 'pcLiveTitle');
@@ -371,8 +624,42 @@
     }
   }
 
+  // The shared renderer also serves satellite TVs. On standalone devices
+  // distinguish a web link, a YouTube search and a playable video.
+  function initChannelLabels() {
+    var grid = document.getElementById('ch-fav');
+    var base = window.IslamicData && window.IslamicData.ISLAMIC_CHANNELS;
+    if (!grid || !Array.isArray(base) || caps.hasSatellite || caps.isRootedLg) return;
+    function refresh() {
+      var custom = isTvScreen() ? null : loadPcCustom();
+      var rows = custom ? base.filter(function (ch) {
+        return custom.hiddenChannels.indexOf(ch.id) < 0;
+      }).concat(custom.customChannels) : base;
+      var cards = grid.querySelectorAll('.ch-card');
+      if (cards.length !== rows.length) return;
+      cards.forEach(function (card) {
+        var status = card.querySelector('.ch-status'), ch = rows[+card.dataset.arg];
+        if (!status || !ch) return;
+        var url = webUrl(ch.webUrl || ch.fallbackStreamUrl || '');
+        var youtube = url && /(^|\.)(youtube\.com|youtu\.be)$/.test(url.hostname);
+        var canOpenLink = url && !caps.isNonRootedLg;
+        var label;
+        if (canOpenLink && youtube && url.pathname === '/results') label = i18nText('pcYtSearch');
+        else if ((canOpenLink && youtube) || ch.youtubeLiveId) label = i18nText('pcOpenYt');
+        else if (canOpenLink) label = i18nText('pcOpenStream');
+        else label = i18nText('pcUnavailable');
+        card.disabled = !(canOpenLink || ch.youtubeLiveId);
+        status.classList.toggle('is-net', !card.disabled);
+        if (status.textContent !== label) status.textContent = label;
+      });
+    }
+    new MutationObserver(refresh).observe(grid, { childList: true });
+    new MutationObserver(refresh).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
+    refresh();
+  }
+
   function initPcHub() {
-    if (window.TvBridge && typeof window.TvBridge.isTvEnvironment === 'function' && window.TvBridge.isTvEnvironment()) return;
+    if (isTvScreen()) return;
     document.body.classList.add('is-pc-mode');
     // Standalone Live TV opens Channels. In Simple mode offer the Scholars hub in its place.
     var live = document.getElementById('ql-livetv');
@@ -415,7 +702,7 @@
        ── LG TV card: per platform (Desktop app auto-discovery + Wake-on-LAN, Android app remote + QR, honest web). */
     var TAB_KEY = 'itv.pc.studioTab';
     var TABS = ['libs', 'sheikhs', 'radios', 'channels'];
-    var ST = { tab: 'libs', q: '', addOpen: false, found: {}, scanning: false, scanMsg: '' };
+    var ST = { tab: 'libs', q: '', addOpen: false, scanning: false, scanMsg: '' };
     try { var savedTab = localStorage.getItem(TAB_KEY); if (TABS.indexOf(savedTab) >= 0) ST.tab = savedTab; } catch (_) {}
 
     var studioCard = document.createElement('section');
@@ -424,6 +711,57 @@
     tvCard.className = 'pc-hub-card pc-tvcard';
     wrap.appendChild(studioCard);
     wrap.appendChild(tvCard);
+
+    // Authorize one Studio visit through the same PIN modal as Settings. Recheck on
+    // edits too, including after a stream probe or a Safe Mode change in another tab.
+    var safeBadge = document.getElementById('safe-badge');
+    var authorized = false;
+    function safeMode() {
+      if (safeBadge && !safeBadge.hidden) return true;
+      try {
+        var settings = JSON.parse(localStorage.getItem('islamic-tv.settings') || localStorage.getItem('itv.settings.fast') ||
+          localStorage.getItem('itv.settings') || '{}');
+        return !!settings.safeMode;
+      } catch (_) { return false; }
+    }
+    function locked() { return !authorized && safeMode(); }
+    function lockStudio() {
+      authorized = false;
+      ST.q = '';
+      ST.addOpen = false;
+      renderStudio();
+    }
+    function unlockStudio() {
+      var api = window.__ISLAMIC_APP__ && window.__ISLAMIC_APP__.v54;
+      if (!api || !api.guardSafeMode) return;
+      api.guardSafeMode(function () {
+        if (safeBadge && safeBadge.hidden && safeMode()) {
+          toastMsg(i18nText('pcSafetyChanged'));
+          return;
+        }
+        if (api.activeRoom() !== 'channels' || document.hidden) return;
+        authorized = true;
+        renderStudio();
+        api.setFocus(studioCard.querySelector('.pc-tab.is-on'));
+      }, L('استوديو المحتوى المحلي', 'Local Content Studio'));
+    }
+    function guardEdit(ev) {
+      if (!locked() || ev.target.closest('.pc-unlock')) return;
+      ev.preventDefault();
+      ev.stopImmediatePropagation();
+      lockStudio();
+    }
+    studioCard.addEventListener('click', guardEdit, true);
+    studioCard.addEventListener('submit', guardEdit, true);
+    window.addEventListener('itv:room', function (e) {
+      if (authorized && e.detail.room !== 'channels') lockStudio();
+    });
+    document.addEventListener('visibilitychange', function () {
+      if (authorized && document.hidden) lockStudio();
+    });
+    if (safeBadge) new MutationObserver(function () {
+      if (authorized || locked() !== !!studioCard.querySelector('.pc-unlock')) lockStudio();
+    }).observe(safeBadge, { attributes: true, attributeFilter: ['hidden'] });
 
     function isAr() { return (document.documentElement.lang || 'ar').slice(0, 2) === 'ar'; }
     // Every other language looks up i18n key 'pcs.' + the English text (all 15 languages, see i18n.js ADD61);
@@ -455,11 +793,8 @@
       };
       return '<svg viewBox="0 0 24 24" aria-hidden="true" class="pc-ic">' + (P[name] || '') + '</svg>';
     }
-    function toastMsg(msg) {
-      var app = window.__ISLAMIC_APP__;
-      if (app && typeof app.toast === 'function') app.toast(msg);
-    }
     function fold(s) {
+      if (lib() && lib().normalizeSearch) return lib().normalizeSearch(s);
       return String(s || '').toLowerCase().replace(/[ً-ْـ]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي');
     }
     function stopKeys(input) {
@@ -496,7 +831,8 @@
       var hidden = custom[hiddenKey] || [];
       (custom[customKey] || []).forEach(function (item) {
         rows.push({
-          id: item.id, kind: 'custom', name: item.name || '', sub: item.subtitle || L('مضاف محلياً على هذا الجهاز', 'Added on this device'),
+          id: item.id, kind: 'custom', name: item.name || '', sub: ST.tab === 'sheikhs' ? i18nText('pcBookmarkHint') :
+            item.subtitle || L('مضاف محلياً على هذا الجهاز', 'Added on this device'),
           img: '', round: ST.tab === 'sheikhs', hidden: false, customKey: customKey
         });
       });
@@ -511,13 +847,24 @@
     function tabIcon(tab) { return tab === 'libs' ? 'library' : tab === 'sheikhs' ? 'youtube' : tab === 'radios' ? 'radio' : 'tv'; }
     function tabLabel(tab) {
       if (tab === 'libs') return i18nText('sl.libsTab', L('مكتبات المشايخ', 'Scholar Libraries'));
-      if (tab === 'sheikhs') return L('قنوات يوتيوب', 'YouTube Sheikhs');
+      if (tab === 'sheikhs') return i18nText('pcBookmarks');
       if (tab === 'radios') return L('الإذاعات', 'Radios');
       return L('القنوات', 'Live Channels');
     }
 
     /* ---------- Studio render ---------- */
     function renderStudio(keepScroll) {
+      if (locked()) {
+        studioCard.textContent = '';
+        var intro = el('div', 'pc-hub-head');
+        intro.appendChild(el('h3', '', L('استوديو المحتوى المحلي', 'Local Content Studio')));
+        intro.appendChild(el('p', '', i18nText('pcParentPin')));
+        studioCard.appendChild(intro);
+        var unlock = actionBtn('pc-btn pc-unlock', 'check', i18nText('pcUnlock'));
+        unlock.addEventListener('click', unlockStudio);
+        studioCard.appendChild(unlock);
+        return;
+      }
       var oldList = studioCard.querySelector('.pc-list');
       var scrollTop = keepScroll && oldList ? oldList.scrollTop : 0;
       var rows = tabRows();
@@ -528,8 +875,9 @@
       var head = el('div', 'pc-hub-head pc-studio-head');
       var headText = el('div', 'pc-head-text');
       headText.appendChild(el('h3', '', L('استوديو المحتوى المحلي', 'Local Content Studio')));
-      headText.appendChild(el('p', '', L('اختر ما يظهر في التطبيق على هذا الجهاز: مكتبات المشايخ وقنوات يوتيوب والإذاعات والقنوات المباشرة — والتغيير فوري.',
-        'Choose what appears on this device: scholar libraries, YouTube sheikhs, radios and live channels — changes apply instantly.')));
+      headText.appendChild(el('p', '', ST.tab === 'sheikhs'
+        ? i18nText('pcBookmarkInfo')
+        : i18nText('pcChoose')));
       head.appendChild(headText);
       var counts = el('div', 'pc-counts');
       counts.innerHTML = '<span class="pc-count is-on"><i></i>' + L('ظاهر', 'Shown') + ' <b class="pc-count-n" data-k="on"></b></span>' +
@@ -564,6 +912,7 @@
       search.innerHTML = svg('search');
       var sIn = el('input', 'pc-search-input');
       sIn.type = 'search';
+      sIn.dir = 'auto';
       sIn.autocomplete = 'off';
       sIn.spellcheck = false;
       sIn.placeholder = L('ابحث في القائمة…', 'Filter this list…');
@@ -577,7 +926,7 @@
         addT.type = 'button';
         addT.setAttribute('aria-expanded', ST.addOpen ? 'true' : 'false');
         addT.innerHTML = svg('plus') + '<span></span>';
-        addT.querySelector('span').textContent = ST.tab === 'sheikhs' ? L('إضافة قناة', 'Add channel') : ST.tab === 'radios' ? L('إضافة إذاعة', 'Add radio') : L('إضافة بث', 'Add stream');
+        addT.querySelector('span').textContent = ST.tab === 'sheikhs' ? i18nText('pcAddBookmark') : ST.tab === 'radios' ? L('إضافة إذاعة', 'Add radio') : i18nText('pcAddLink');
         addT.addEventListener('click', function () {
           ST.addOpen = !ST.addOpen;
           renderStudio(true);
@@ -609,6 +958,33 @@
       none.hidden = true;
       list.appendChild(none);
       studioCard.appendChild(list);
+      var recovery = el('div', 'pc-recovery');
+      var restore = actionBtn('pc-btn-ghost', 'check', i18nText('pcRestore'));
+      restore.addEventListener('click', function () {
+        var data = loadPcCustom();
+        data.hiddenSheikhs = [];
+        data.hiddenRadios = [];
+        data.hiddenChannels = [];
+        if (!savePcCustom(data)) return;
+        var library = lib();
+        if (library) library.list().forEach(function (s) { if (s.hidden) library.setHidden(s.id, false); });
+        renderStudio(true);
+        toastMsg(i18nText('pcRestored'));
+      });
+      recovery.appendChild(restore);
+      var clear = actionBtn('pc-btn-ghost', 'trash', i18nText('pcClear'));
+      clear.addEventListener('click', function () {
+        if (!window.confirm(i18nText('pcClearConfirm'))) return;
+        var data = loadPcCustom();
+        data.customSheikhs = [];
+        data.customRadios = [];
+        data.customChannels = [];
+        if (!savePcCustom(data)) return;
+        renderStudio(true);
+        toastMsg(i18nText('pcCleared'));
+      });
+      recovery.appendChild(clear);
+      studioCard.appendChild(recovery);
       applyFilter();
       if (scrollTop) list.scrollTop = scrollTop;
 
@@ -729,7 +1105,7 @@
         del.addEventListener('click', function () {
           var next = loadPcCustom();
           next[r.customKey] = (next[r.customKey] || []).filter(function (x) { return x.id !== r.id; });
-          savePcCustom(next);
+          if (!savePcCustom(next)) return;
           toastMsg(L('حُذف: ', 'Removed: ') + r.name);
           renderStudio(true);
         });
@@ -748,7 +1124,7 @@
             var set = (next[r.hiddenKey] || []).filter(function (x) { return x !== r.id; });
             if (hide) set.push(r.id);
             next[r.hiddenKey] = set;
-            savePcCustom(next);
+            if (!savePcCustom(next)) return;
             toastMsg((hide ? L('أُخفي: ', 'Hidden: ') : L('ظهر من جديد: ', 'Shown again: ')) + r.name);
           }
           setRowHidden(row, sw, hide, r.name);
@@ -778,37 +1154,65 @@
       form.appendChild(nameIn);
       form.appendChild(urlIn);
       form.appendChild(addBtn);
+      var status = el('small', 'pc-form-err');
+      status.setAttribute('role', 'status');
+      form.appendChild(status);
       form.addEventListener('submit', function (ev) {
         ev.preventDefault();
-        var nm = (nameIn.value || '').trim();
-        var u = (urlIn.value || '').trim();
+        if (addBtn.disabled || locked()) return;
+        var nm = nameIn.value.trim(), u = urlIn.value.trim(), tab = ST.tab;
         if (!nm || !u) { (nm ? urlIn : nameIn).focus(); return; }
-        var next = loadPcCustom();
-        var uid = 'pc-' + Date.now();
-        if (ST.tab === 'sheikhs') {
-          var webU = normalizeYouTubeUrl(u);
-          next.customSheikhs.push({
-            id: uid, name: nm, title: L('قناة مضافة محلياً', 'Custom added channel'), specialty: L('مخصّص', 'Custom'),
-            accentColor: '#D4AF37', initials: nm.slice(0, 2), channelId: uid,
-            featuredVideos: [{ id: webU, title: L('افتح قناة ', 'Open channel: ') + nm, duration: 'YouTube' }]
-          });
-        } else if (ST.tab === 'radios') {
-          if (!/^https?:\/\//i.test(u)) u = 'https://' + u;
-          next.customRadios.push({
-            id: uid, name: nm, subtitle: L('إذاعة مضافة محلياً', 'Custom radio stream'),
-            url: u, urls: [u], category: L('مخصّص', 'Custom'), art: 'assets/img/cards/art-library.webp'
-          });
-        } else {
-          if (!/^https?:\/\//i.test(u)) u = 'https://' + u;
-          next.customChannels.push({
-            id: uid, name: nm, subtitle: L('بث مضاف محلياً', 'Custom live stream'),
-            webUrl: u, art: 'assets/img/cards/art-makkah.webp', badge: 'Web'
-          });
+        function error(msg) {
+          status.textContent = msg;
+          urlIn.setAttribute('aria-invalid', 'true');
+          urlIn.focus();
         }
-        savePcCustom(next);
-        toastMsg(L('تمت الإضافة: ', 'Added: ') + nm);
-        ST.addOpen = false;
-        renderStudio();
+        function save(url) {
+          if (!studioCard.contains(form) || tab !== ST.tab || locked()) return;
+          var next = loadPcCustom(), uid = 'pc-' + Date.now();
+          if (tab === 'sheikhs') {
+            var bookmark = i18nText('pcBookmark');
+            next.customSheikhs.push({
+              id: uid, name: nm, title: bookmark, specialty: bookmark, initials: nm.slice(0, 2), channelId: uid,
+              featuredVideos: [{ id: url, title: i18nText('pcOpenYt') + ' · ' + nm, duration: 'YouTube' }]
+            });
+          } else if (tab === 'radios') {
+            next.customRadios.push({
+              id: uid, name: nm, subtitle: L('إذاعة مضافة محلياً', 'Custom radio stream'),
+              url: url, urls: [url], category: L('مخصّص', 'Custom'), art: 'assets/img/cards/art-library.webp'
+            });
+          } else {
+            next.customChannels.push({
+              id: uid, name: nm, subtitle: i18nText('pcOpenStream'),
+              webUrl: url, art: 'assets/img/cards/art-makkah.webp', badge: 'Web'
+            });
+          }
+          if (!savePcCustom(next)) {
+            status.textContent = i18nText('pcStorageError');
+            return;
+          }
+          toastMsg((tab === 'radios' ? i18nText('pcAddedAudio') + ' · ' : L('تمت الإضافة: ', 'Added: ')) + nm);
+          ST.addOpen = false;
+          ST.q = '';
+          renderStudio();
+        }
+        urlIn.removeAttribute('aria-invalid');
+        if (tab === 'sheikhs') {
+          var bookmark = normalizeYouTubeUrl(u);
+          if (!bookmark) return error(i18nText('pcYoutubeUrl'));
+          return save(bookmark);
+        }
+        var parsed = webUrl(u);
+        if (!parsed) return error(i18nText('pcFullUrl'));
+        if (tab !== 'radios') return save(parsed.href);
+        status.textContent = i18nText('pcChecking');
+        nameIn.readOnly = urlIn.readOnly = addBtn.disabled = true;
+        checkRadioStream(parsed.href).then(function (ok) {
+          if (!studioCard.contains(form)) return;
+          nameIn.readOnly = urlIn.readOnly = addBtn.disabled = false;
+          if (ok) save(parsed.href);
+          else error(i18nText('pcStreamError'));
+        });
       });
       return form;
     }
@@ -838,19 +1242,16 @@
       b.querySelector('span').textContent = label;
       return b;
     }
-    function mergeDiscovered(foundList) {
-      if (!Array.isArray(foundList) || !foundList.length) return 0;
-      var byIp = {}, order = [];
-      loadSavedTvs().forEach(function (t) { if (!byIp[t.ip]) order.push(t.ip); byIp[t.ip] = t; });
-      foundList.forEach(function (tv) {
-        if (!tv || !tv.ip) return;
-        var prev = byIp[tv.ip];
-        if (!prev) order.unshift(tv.ip);
-        byIp[tv.ip] = { name: tv.name || (prev && prev.name) || ('LG TV (' + tv.ip + ')'), ip: tv.ip, mac: tv.mac || (prev && prev.mac) || '' };
-        ST.found[tv.ip] = 1;
+    function updateTvList() {
+      renderTv();
+      if (tvPicker.el && tvPicker.el.classList.contains('is-open') && !tvPicker.scanning &&
+          !tvPicker.el.contains(document.activeElement)) renderTvPicker();
+    }
+    if (hasTauri) {
+      window.addEventListener('itv:tvs-updated', updateTvList);
+      invokeTauri('get_saved_tvs').then(function (list) {
+        if (Array.isArray(list)) mergeNativeTvs(list, false);
       });
-      saveSavedTvs(order.map(function (k) { return byIp[k]; }).slice(0, 12));
-      return foundList.length;
     }
     function runAutoDiscover(silent) {
       if (!hasTauri || ST.scanning) return;
@@ -859,7 +1260,7 @@
       renderTv();
       discoverNativeTvs().then(function (list) {
         ST.scanning = false;
-        var n = mergeDiscovered(list || []);
+        var n = list.length;
         ST.scanMsg = n ? L('تم العثور على تلفاز في الشبكة ✓', 'Found TVs on your network ✓')
           : (silent ? '' : L('لم يُعثر على تلفاز يعمل الآن — شغّله أو أدخل عنوانه يدوياً', 'No active TV found — wake it or enter its address below'));
         renderTv();
@@ -875,6 +1276,25 @@
       wakeTv(tv.ip);
     }
     function renderTv() {
+      if (isAndroidPhone) {
+        tvCard.innerHTML = '';
+        var pHead = el('div', 'pc-hub-head');
+        pHead.appendChild(el('h3', '', L('ربط تلفاز LG والتحكم عن بُعد', 'Connect to LG TV · Remote & Studio')));
+        pHead.appendChild(el('p', '', L('تطبيق الهاتف يتصل بالتلفاز مباشرة: افتح الريموت أو امسح رمز QR الظاهر على الشاشة.', 'The phone app connects straight to your TV: open the Remote or scan the QR code shown on screen.')));
+        tvCard.appendChild(pHead);
+        var pRow = el('div', 'pc-tv-primary');
+        var pBtn = actionBtn('pc-btn pc-btn-lg', 'remote', L('فتح الريموت والاستوديو', 'Open TV Remote'));
+        pBtn.addEventListener('click', function () {
+          if (window.IslamicAndroid && typeof window.IslamicAndroid.openTvMode === 'function') {
+            window.IslamicAndroid.openTvMode();
+          } else {
+            toastMsg(L('تعذّر فتح الريموت الآن', "Couldn't open the remote right now"));
+          }
+        });
+        pRow.appendChild(pBtn);
+        tvCard.appendChild(pRow);
+        return;
+      }
       var tvs = loadSavedTvs();
       var android = !hasTauri ? androidRemote() : null;
       // Keep the live form attached during discovery, including its caret and IME state.
@@ -925,7 +1345,7 @@
           'Browsers block automatic local-network scanning from HTTPS pages: enter your TV address below, or use the Desktop or Android app for auto-discovery and a built-in remote.');
         tvCard.insertBefore(note, draft);
         var get = el('a', 'pc-pill-link');
-        get.href = './get.html';
+        get.href = (isExtension || isNewTab) ? 'https://islamicdevcoder.github.io/islamic-tv-os/get.html' : './get.html';
         get.target = '_blank';
         get.rel = 'noopener';
         get.innerHTML = svg('download') + '<span></span>';
@@ -946,7 +1366,7 @@
           var b = el('b', '', tv.name || ('LG TV (' + tv.ip + ')'));
           b.dir = 'auto';
           title.appendChild(b);
-          if (ST.found[tv.ip]) title.appendChild(el('span', 'pcs-badge is-found', L('في الشبكة الآن', 'On your network')));
+          if (tvPicker.found.some(function (t) { return t.ip === tv.ip; })) title.appendChild(el('span', 'pcs-badge is-found', L('في الشبكة الآن', 'On your network')));
           meta.appendChild(title);
           var sm = el('small', '', tv.ip + (tv.mac ? '  ·  ' + tv.mac : ''));
           sm.dir = 'ltr';
@@ -961,6 +1381,7 @@
           if (hasTauri) {
             var wake = actionBtn('pc-btn-ghost pc-btn-sm', 'power', i18nText('wakeTv', L('إيقاظ التلفاز', 'Wake TV')));
             wake.title = L('إيقاظ التلفاز (Wake-on-LAN)', 'Wake TV (Wake-on-LAN)');
+            setWakeState(wake, tv.ip);
             wake.addEventListener('click', function () { wakeSaved(tv); });
             act.appendChild(wake);
           }
@@ -971,7 +1392,11 @@
           del.setAttribute('aria-label', del.title + ' — ' + (tv.name || tv.ip));
           del.addEventListener('click', function () {
             saveSavedTvs(loadSavedTvs().filter(function (x) { return x.ip !== tv.ip; }));
-            delete ST.found[tv.ip];
+            if (hasTauri) markForgotten(tv.ip, true);
+            tvPicker.found = tvPicker.found.filter(function (t) { return t.ip !== tv.ip; });
+            if (preferredTvIp() === tv.ip) {
+              try { localStorage.removeItem(TV_IP_KEY); } catch (_) {}
+            }
             renderTv();
             refreshHomeTvPill();
           });
@@ -1021,6 +1446,11 @@
         ev.preventDefault();
         var ip = cleanTvIp(ipIn.value);
         if (!ip) { err.textContent = i18nText('tvInvalidIp', L('أدخل عنوان IPv4 محلياً صحيحاً', 'Enter a valid local IPv4 address')); ipIn.focus(); return; }
+        if (macIn && macIn.value.trim() && !cleanMac(macIn.value)) {
+          err.textContent = i18nText('tvMacError');
+          macIn.focus();
+          return;
+        }
         err.textContent = '';
         var nm = (nmIn.value || '').trim() || ('LG TV (' + ip + ')');
         launchTvStudio(ip, nm, macIn ? macIn.value : '');
@@ -1055,7 +1485,12 @@
     langObs2.observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
     // Another tab (or the phone Studio through the companion) changed the custom lists or saved TVs.
     window.addEventListener('storage', function (e) {
-      if (!e || e.key === PC_CUSTOM_KEY) renderStudio(true);
+      if (!e || !e.key || e.key === 'itv.settings.fast' || e.key === 'itv.settings' || e.key === 'islamic-tv.settings') lockStudio();
+      if (!e || !e.key || e.key === PC_CUSTOM_KEY) {
+        var app = window.__ISLAMIC_APP__;
+        if (app && app.applyLocalCustom) app.applyLocalCustom(loadPcCustom());
+        renderStudio(true);
+      }
       if (!e || e.key === PC_TVS_KEY) renderTv();
     });
   }
@@ -1065,14 +1500,58 @@
   // Extension / web: zero permissions — the preferred TV IP is kept in localStorage and
   // http://<TV_IP>:8085/customize opens in a normal browser tab.
   var TV_IP_KEY = 'itv.tvStudio.ip';
-  var isExtension = /^(chrome|moz|edge|safari-web)-extension:$/i.test(location.protocol || '');
+  var isExtension = caps.isExtension || /^(chrome|moz|edge|safari-web)-extension:$/i.test(location.protocol || '');
   var tvPicker = { el: null, found: [], scanning: false, status: '' };
+  var waking = {};
+
+  // The native cache has no delete command. Respect local removals until the TV
+  // is explicitly added again or seen in a fresh scan.
+  function markForgotten(ip, removed) {
+    var key = PC_TVS_KEY + '.forgotten.' + ip;
+    try {
+      if (removed) localStorage.setItem(key, '1');
+      else if (removed === false) localStorage.removeItem(key);
+      return localStorage.getItem(key) === '1';
+    } catch (_) { return false; }
+  }
+  function persistTv(tv) {
+    if (!hasTauri || !cleanMac(tv.mac)) return;
+    invokeTauri('save_tv_mac', { host: tv.ip.split(':')[0], name: tv.name, mac: cleanMac(tv.mac) });
+  }
+  function mergeNativeTvs(records, discovered) {
+    var saved = loadSavedTvs(), fresh = [];
+    records.forEach(function (r) {
+      var ip = r && cleanTvIp(r.host || r.ip);
+      if (!ip || (!discovered && markForgotten(ip))) return;
+      var mac = cleanMac(r.mac);
+      var idx = saved.findIndex(function (tv) {
+        return tv.ip === ip || (mac && cleanMac(tv.mac) === mac);
+      });
+      var prev = saved[idx] || {};
+      if (!discovered && prev.mac && prev.ip !== ip && tvPicker.found.some(function (tv) { return tv.ip === prev.ip; })) return;
+      var tv = { ip: ip, name: prev.name || r.name || ('LG TV (' + ip + ')'), mac: mac || cleanMac(prev.mac) };
+      if (idx < 0) saved.push(tv);
+      else saved[idx] = tv;
+      if (prev.ip && prev.ip !== ip && preferredTvIp() === prev.ip) {
+        try { localStorage.setItem(TV_IP_KEY, ip); } catch (_) {}
+      }
+      if (discovered) {
+        markForgotten(ip, false);
+        fresh.push(Object.assign({ version: r.version }, tv));
+        if (mac) persistTv(tv);
+      }
+    });
+    if (discovered) tvPicker.found = fresh;
+    saveSavedTvs(saved.slice(0, 12));
+    window.dispatchEvent(new Event('itv:tvs-updated'));
+    return fresh;
+  }
 
   function discoverNativeTvs() {
     return invokeTauri('discover_tvs').then(function (list) {
       return Array.isArray(list) ? list : invokeTauri('discover_lan_tvs');
     }).then(function (list) {
-      return Array.isArray(list) ? list.filter(function (t) { return t && t.ip; }) : [];
+      return mergeNativeTvs(Array.isArray(list) ? list : [], true);
     });
   }
   function cleanTvIp(v) {
@@ -1081,14 +1560,17 @@
     if (!m) return '';
     for (var i = 1; i <= 4; i++) if (+m[i] > 255) return '';
     if (m[5] && (+m[5] < 1 || +m[5] > 65535)) return '';
-    return s;
+    if (!(+m[1] === 10 || (+m[1] === 192 && +m[2] === 168) ||
+        (+m[1] === 172 && +m[2] >= 16 && +m[2] <= 31))) return '';
+    return [+m[1], +m[2], +m[3], +m[4]].join('.') + (m[5] && +m[5] !== 8085 ? ':' + (+m[5]) : '');
   }
   function preferredTvIp() {
-    try { return localStorage.getItem(TV_IP_KEY) || ''; } catch (_) { return ''; }
+    try { return cleanTvIp(localStorage.getItem(TV_IP_KEY)); } catch (_) { return ''; }
   }
   function cleanMac(v) {
     var s = String(v || '').trim().toUpperCase().replace(/-/g, ':');
     if (/^[0-9A-F]{12}$/.test(s)) s = s.match(/.{2}/g).join(':');
+    if (/^(?:(?:00:){5}00|(?:FF:){5}FF)$/.test(s)) return '';
     return /^([0-9A-F]{2}:){5}[0-9A-F]{2}$/.test(s) ? s : '';
   }
   function savedTv(ip) { return loadSavedTvs().filter(function (x) { return x.ip === ip; })[0] || null; }
@@ -1098,21 +1580,52 @@
     var list = loadSavedTvs().filter(function (x) { return x.ip !== ip; });
     list.unshift({ name: name || (prev && prev.name) || ('LG TV (' + ip + ')'), ip: ip, mac: cleanMac(mac) || (prev && prev.mac) || '' });
     saveSavedTvs(list.slice(0, 12));
+    if (hasTauri) {
+      markForgotten(ip, false);
+      persistTv(list[0]);
+    }
+    window.dispatchEvent(new Event('itv:tvs-updated'));
     refreshHomeTvPill();
   }
   /** Wake-on-LAN through the desktop app (Tauri `wake_tv`); browsers have no way to send it. */
+  function setWakeState(button, ip) {
+    var busy = !!waking[ip];
+    button.dataset.wakeIp = ip;
+    button.disabled = busy;
+    button.setAttribute('aria-busy', String(busy));
+    button.querySelector('b,span').textContent = busy
+      ? i18nText('tvWaking') : i18nText('wakeTv');
+  }
+  function syncWakeButtons(ip) {
+    document.querySelectorAll('[data-wake-ip]').forEach(function (button) {
+      if (button.dataset.wakeIp === ip) setWakeState(button, ip);
+    });
+  }
   function wakeTv(ip) {
-    var tv = savedTv(ip) || tvPicker.found.filter(function (t) { return t.ip === ip; })[0];
-    var mac = tv && cleanMac(tv.mac);
-    if (!hasTauri || !mac) return;
-    var host = String(ip || '').split(':')[0];
-    var parts = host.split('.');
-    var args = { mac: mac };
-    if (parts.length === 4) args.broadcastIp = parts[0] + '.' + parts[1] + '.' + parts[2] + '.255';
-    invokeTauri('wake_tv', args).then(function (res) {
-      var v53 = window.__ISLAMIC_APP__ && window.__ISLAMIC_APP__.v53;
-      var msg = typeof res === 'string' ? i18nText('wakeSent', 'Wake signal sent to the TV') : i18nText('wakeFail', "Couldn't send the wake signal");
-      if (v53 && typeof v53.toast === 'function') v53.toast(msg);
+    if (!hasTauri || !cleanTvIp(ip) || waking[ip]) return;
+    var found = tvPicker.found.find(function (tv) { return tv.ip === ip; });
+    var mac = cleanMac(found && found.mac) || cleanMac((savedTv(ip) || {}).mac);
+    if (!mac) { toastMsg(i18nText('tvMacFirst')); return; }
+    var host = ip.split(':')[0];
+    waking[ip] = true;
+    syncWakeButtons(ip);
+    // The native command normally returns within 20s. Bound a stalled IPC call too.
+    var timer;
+    var deadline = new Promise(function (resolve) {
+      timer = setTimeout(function () { resolve({ timedOut: true }); }, 22000);
+    });
+    var request = invokeTauri('wake_tv', { host: host, mac: mac, broadcastIp: host.replace(/\.\d+$/, '.255') });
+    Promise.race([request, deadline]).then(function (res) {
+      clearTimeout(timer);
+      delete waking[ip];
+      syncWakeButtons(ip);
+      if (res && res.reachable) {
+        toastMsg(res.woken ? i18nText('tvWoke') : i18nText('tvOnline'));
+      } else if (res && res.timedOut) {
+        toastMsg(i18nText('tvWakeTimeout'));
+      } else {
+        toastMsg(i18nText('tvWakeError'));
+      }
     });
   }
 
@@ -1128,7 +1641,7 @@
     return first ? cleanTvIp(first.ip) : '';
   }
   function refreshHomeTvPill() {
-    if (isDesktop || hasTauri || isWallpaper || isTvScreen()) return;
+    if (isAndroidPhone || isDesktop || hasTauri || isWallpaper || isTvScreen()) return;
     var pills = document.querySelector('#room-home .tb-pills');
     if (!pills) return;
     var ip = homeTvIp();
@@ -1256,7 +1769,9 @@
         var row = document.createElement('div');
         row.className = 'tvp-row';
         row.appendChild(tvpButton('tvp-tv', 'tvpOpen', tv.ip, label, meta));
-        row.appendChild(tvpButton('set-btn tvp-wake', 'tvpWake', tv.ip, i18nText('wakeTv', 'Wake TV')));
+        var wake = tvpButton('set-btn tvp-wake', 'tvpWake', tv.ip, i18nText('wakeTv', 'Wake TV'));
+        setWakeState(wake, tv.ip);
+        row.appendChild(wake);
         list.appendChild(row);
       });
       body.appendChild(list);
@@ -1298,6 +1813,7 @@
       macIn.setAttribute('aria-label', i18nText('tvMacLabel', 'TV MAC address (optional, for Wake TV)'));
       macIn.title = i18nText('tvMacLabel', 'TV MAC address (optional, for Wake TV)');
       macIn.value = ((pref && savedTv(pref)) || {}).mac || '';
+      input.addEventListener('input', function () { macIn.value = (savedTv(cleanTvIp(input.value)) || {}).mac || ''; });
       macIn.setAttribute('data-focusable', '');
       macIn.setAttribute('data-zone', 'tvp');
       macIn.setAttribute('data-action', 'tvpFocusInput');
@@ -1346,6 +1862,11 @@
     }
     if (err) err.textContent = '';
     var macEl = document.getElementById('tvp-mac');
+    if (macEl && macEl.value.trim() && !cleanMac(macEl.value)) {
+      if (err) err.textContent = i18nText('tvMacError');
+      macEl.focus();
+      return;
+    }
     launchTvStudio(ip, '', macEl ? macEl.value : '');
     closeTvPicker();
   }
@@ -1381,7 +1902,7 @@
     if (autoScan && hasTauri && !tvPicker.found.length) scanTvs();
   }
   function initTvStudioAccess() {
-    if (window.TvBridge && typeof window.TvBridge.isTvEnvironment === 'function' && window.TvBridge.isTvEnvironment()) return;
+    if (isTvScreen()) return;
     var app = window.__ISLAMIC_APP__;
     var v53 = app && app.v53;
     if (!v53 || typeof v53.registerActions !== 'function') return;
@@ -1390,30 +1911,46 @@
       tvpScan: function () { scanTvs(); },
       tvpOpen: function (ip) {
         var tv = tvPicker.found.concat(loadSavedTvs()).filter(function (t) { return t.ip === ip; })[0];
-        if (launchTvStudio(ip, tv && tv.name)) closeTvPicker();
+        if (launchTvStudio(ip, tv && tv.name, tv && tv.mac)) closeTvPicker();
       },
       tvpManual: function () { submitManual(); },
       tvpWake: function (ip) { wakeTv(ip); },
       openHomeTv: function () { openHomeTv(); },
       tvpFocusInput: function (_, el) { if (el && typeof el.focus === 'function') el.focus(); }
     });
-    // Re-translate an open picker on language change.
+    // Re-translate an open picker and desktop header pills on language change.
     new MutationObserver(function () {
       if (tvPicker.el && tvPicker.el.classList.contains('is-open')) renderTvPicker();
-      var tip = document.querySelector('#dt-tv-btn .tip');
-      if (tip) tip.textContent = i18nText('tvRemoteBtn', 'TV Remote & Studio');
+      syncDesktopPillLabels();
       refreshHomeTvPill();
     }).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
   }
-  window.__ISLAMIC_TV_STUDIO__ = { open: function () { openTvPicker(hasTauri); }, isExtension: isExtension };
+  if (!isAndroidPhone && !isTvScreen() && !isWallpaper) {
+    window.__ISLAMIC_TV_STUDIO__ = { open: function () { openTvPicker(hasTauri); }, isExtension: isExtension };
+  }
 
   function bootDesktopModes() {
+    // The transport precedes the book, so Chromium 68 cannot select it from
+    // #book.is-hifz-hidden with a sibling or parent selector.
+    var book = document.getElementById('book'), room = document.getElementById('room-mushaf');
+    if (book && room) {
+      var syncMask = function () { room.classList.toggle('hifz-mask-active', book.classList.contains('is-hifz-hidden')); };
+      new MutationObserver(syncMask).observe(book, { attributes: true, attributeFilter: ['class'] });
+      syncMask();
+    }
+    initChannelLabels();
+    if (isTvScreen()) return;
+    if (isWallpaper) { initWallpaper(); return; }
+    if (isAndroidPhone) {
+      initPcHub();
+      return;
+    }
     initTvStudioAccess();
     refreshHomeTvPill();
     // A TV address saved in another tab (e.g. Settings in a second New Tab) shows the pill here too.
     window.addEventListener('storage', function (e) { if (!e || e.key === TV_IP_KEY || e.key === PC_TVS_KEY) refreshHomeTvPill(); });
     initPlatformsPill();
-    if (isWallpaper) initWallpaper();
+    initDesktopSettings();
     if (isDesktop) initDesktop();
     initPcHub();
     syncPointerHints();

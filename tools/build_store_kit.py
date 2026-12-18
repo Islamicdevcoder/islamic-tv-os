@@ -10,6 +10,7 @@ import json
 import math
 import os
 import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -23,16 +24,28 @@ from qa_contrast import CDP, QuietHandler, find_chrome
 
 ROOT = Path(__file__).resolve().parents[1]
 SITE = ROOT / "dist/standalone"
-if not (SITE / "index.html").is_file():
-    SITE = ROOT / "app"
 OUTPUT = ROOT / "dist/store-kit"
 PROOFS = ROOT / "docs/stores/assets"
+
+
+def ensure_standalone():
+    """Verify dist/standalone exists and matches app/appinfo.json version; rebuild if missing or stale."""
+    expected = json.loads((ROOT / "app/appinfo.json").read_text(encoding="utf-8")).get("version")
+    appinfo = SITE / "appinfo.json"
+    stale = True
+    if (SITE / "index.html").is_file() and appinfo.is_file():
+        try:
+            stale = json.loads(appinfo.read_text(encoding="utf-8")).get("version") != expected
+        except (OSError, ValueError):
+            stale = True
+    if stale:
+        subprocess.run([sys.executable, str(ROOT / "tools/build_standalone.py")], check=True)
 FONTS = Path(os.environ.get("WINDIR", "C:/Windows")) / "Fonts"
 SHOTS = [
     ("01-newtab-dark-en", "en", "damascus-teal", ""),
     ("02-newtab-dark-ar", "ar", "damascus-teal", ""),
     ("03-mushaf-ar", "ar", "damascus-teal", "#mushaf"),
-    ("04-reading-mode", "ar", "damascus-teal", "#reading"),
+    ("04-scholars-hub", "ar", "damascus-teal", "#scholars"),
     ("05-andalus-sand-light", "en", "andalus-sand", ""),
 ]
 
@@ -210,6 +223,7 @@ def capture(client, base, name, lang, theme, section):
         "": "document.querySelector('#room-home.is-active #pc-body')?.innerText.trim()",
         "#mushaf": "document.querySelectorAll('#room-mushaf.is-active img.is-ready').length === 2",
         "#reading": "document.querySelector('#reading-modal[aria-hidden=false] #rm-text')?.innerText.trim()",
+        "#scholars": "document.querySelectorAll('#room-youtube.is-active .sl-card').length >= 4",
     }
     ready = f"""location.href === {json.dumps(url)} && document.readyState === 'complete' &&
         window.__ISLAMIC_APP__?.getState().lang === '{lang}' &&
@@ -222,6 +236,18 @@ def capture(client, base, name, lang, theme, section):
         time.sleep(.2)
     client.eval("document.fonts.ready.then(() => true)")
     time.sleep(1.6)  # Entrance transitions, deferred library and card layout.
+    if section == "":
+        # Advance to an uplifting serenity verse (Ash-Sharh 94:5) instead of a condolence verse.
+        client.eval("""(() => {
+            const btn = document.querySelector('[data-action="nextCard"]');
+            for (let i = 0; i < 80; i++) {
+                const txt = document.querySelector('#pc-body')?.innerText || '';
+                if (txt.includes('العُسْرِ') || txt.includes('بِذِكْرِ اللَّهِ') || txt.includes('فَتَرْضَى')) break;
+                if (!btn) break;
+                btn.click();
+            }
+        })()""")
+        time.sleep(0.4)
     if client.eval("!!document.querySelector('#nt-search-input')"):
         raise RuntimeError("Unexpected custom search field. Refresh the standalone store build.")
     if client.eval("""document.documentElement.dataset.mode !== 'newtab' ||
@@ -233,6 +259,7 @@ def capture(client, base, name, lang, theme, section):
 
 
 def main():
+    ensure_standalone()
     PROOFS.mkdir(parents=True, exist_ok=True)
     with Image.open(ROOT / "server/mobile-assets/app-icon-512.png") as source:
         publish(store_icon(source), "chrome-edge/icon-128", (128, 128))

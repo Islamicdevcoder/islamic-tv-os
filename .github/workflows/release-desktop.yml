@@ -23,6 +23,7 @@ env:
 
 jobs:
   verify:
+    if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.macos_only) }}
     uses: ./.github/workflows/ci-verify.yml
     with:
       full: true
@@ -223,6 +224,7 @@ jobs:
   build-desktop:
     needs: verify
     if: ${{ !inputs.macos_only }}
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -295,7 +297,9 @@ jobs:
 
   build-macos:
     needs: verify
-    runs-on: macos-latest
+    if: ${{ !cancelled() && (needs.verify.result == 'success' || (github.event_name == 'workflow_dispatch' && inputs.macos_only && needs.verify.result == 'skipped')) }}
+    runs-on: macos-15-intel
+    timeout-minutes: 45
     continue-on-error: true
     outputs:
       artifact: ${{ steps.upload.outputs.artifact-id }}
@@ -562,7 +566,8 @@ jobs:
             const site = 'https://islamicdevcoder.github.io/islamic-tv-os/'
             const source = 'https://github.com/' + repo.owner + '/' + repo.repo
             const mac = process.env.DMG_BUILT === 'true'
-              ? link('Disk image (.dmg)', dmg) : 'Building — attached shortly'
+              ? link('Disk image (.dmg)', dmg) + ' · `brew install --cask islamicdevcoder/tap/islamic-tv-os`'
+              : 'Not attached for this tag yet — check the [Releases page](' + source + '/releases) or web app'
             const web = names.includes('islamic-tv-standalone.zip')
               ? ' · ' + link('Self-hosted ZIP', 'islamic-tv-standalone.zip') : ''
             const table = (heading, rows) => ['### ' + heading, '', '| Device | Download |', '| --- | --- |',
@@ -592,7 +597,7 @@ jobs:
               ]),
               ...table('My Computer', [
                 ['Windows 10 & 11 (64-bit)', link('Setup (.exe)', desktop + 'x64-setup.exe') + ' · ' + link('MSI', desktop + 'x64_en-US.msi')],
-                ['macOS (Apple Silicon)', mac + ' · `brew install --cask islamicdevcoder/tap/islamic-tv-os`'],
+                ['macOS (Apple Silicon)', mac],
                 ['Linux (64-bit)', link('AppImage', desktop + 'amd64.AppImage') + ' · ' + link('Debian / Ubuntu (.deb)', desktop + 'amd64.deb')],
                 ['Live wallpaper', link('Lively / Wallpaper Engine (.zip)', 'islamic-tv-wallpaper.zip')],
               ]),
@@ -631,7 +636,7 @@ jobs:
         run: |
           echo "winget=${{ secrets.WINGET_TOKEN != '' }}" >> "$GITHUB_OUTPUT"
           echo "brew=${{ secrets.HOMEBREW_TAP_TOKEN != '' }}" >> "$GITHUB_OUTPUT"
-          echo "chrome=${{ secrets.CWS_REFRESH_TOKEN != '' && secrets.CWS_CLIENT_ID != '' && secrets.CWS_CLIENT_SECRET != '' && secrets.CWS_PUBLISHER_ID != '' && secrets.CWS_EXTENSION_ID != '' }}" >> "$GITHUB_OUTPUT"
+          echo "chrome=${{ secrets.CWS_PUBLISHER_ID != '' && secrets.CWS_EXTENSION_ID != '' && (secrets.CWS_SERVICE_ACCOUNT_JSON != '' || (secrets.CWS_REFRESH_TOKEN != '' && secrets.CWS_CLIENT_ID != '' && secrets.CWS_CLIENT_SECRET != '')) }}" >> "$GITHUB_OUTPUT"
           echo "edge=${{ secrets.EDGE_API_KEY != '' && secrets.EDGE_CLIENT_ID != '' && secrets.EDGE_PRODUCT_ID != '' }}" >> "$GITHUB_OUTPUT"
           echo "firefox=${{ secrets.AMO_JWT_ISSUER != '' && secrets.AMO_JWT_SECRET != '' }}" >> "$GITHUB_OUTPUT"
 
@@ -700,12 +705,16 @@ jobs:
     needs: attach-to-release
     if: needs.attach-to-release.outputs.chrome == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/download-artifact@v4
         with:
           name: web-packages
+      - name: Install cryptography for service account JWT
+        run: python3 -m pip install cryptography
       - name: Upload and submit to Chrome Web Store v2
         env:
+          CWS_SERVICE_ACCOUNT_JSON: ${{ secrets.CWS_SERVICE_ACCOUNT_JSON }}
           CWS_CLIENT_ID: ${{ secrets.CWS_CLIENT_ID }}
           CWS_CLIENT_SECRET: ${{ secrets.CWS_CLIENT_SECRET }}
           CWS_REFRESH_TOKEN: ${{ secrets.CWS_REFRESH_TOKEN }}
@@ -713,34 +722,86 @@ jobs:
           CWS_EXTENSION_ID: ${{ secrets.CWS_EXTENSION_ID }}
         run: |
           python3 - <<'PY'
-          import json, os, pathlib, time, urllib.parse, urllib.request
+          import base64, json, os, pathlib, sys, time, urllib.error, urllib.parse, urllib.request
           env = os.environ
-          form = urllib.parse.urlencode(dict(client_id=env['CWS_CLIENT_ID'], client_secret=env['CWS_CLIENT_SECRET'],
-              refresh_token=env['CWS_REFRESH_TOKEN'], grant_type='refresh_token')).encode()
-          token = json.load(urllib.request.urlopen('https://oauth2.googleapis.com/token', form, timeout=30))['access_token']
+
+          def http_json(req, timeout=90):
+              try:
+                  with urllib.request.urlopen(req, timeout=timeout) as res:
+                      return json.load(res)
+              except urllib.error.HTTPError as err:
+                  body = err.read().decode('utf-8', 'replace')
+                  print(f'Chrome Web Store HTTP {err.code}: {body}', file=sys.stderr)
+                  raise
+
+          def b64url(data: bytes) -> str:
+              return base64.urlsafe_b64encode(data).rstrip(b'=').decode('ascii')
+
+          sa_raw = env.get('CWS_SERVICE_ACCOUNT_JSON', '').strip()
+          if sa_raw:
+              from cryptography.hazmat.primitives import hashes, serialization
+              from cryptography.hazmat.primitives.asymmetric import padding
+              sa = json.loads(sa_raw)
+              now = int(time.time())
+              token_uri = sa.get('token_uri', 'https://oauth2.googleapis.com/token')
+              header = b64url(json.dumps({'alg': 'RS256', 'typ': 'JWT'}).encode())
+              claims = b64url(json.dumps({
+                  'iss': sa['client_email'],
+                  'scope': 'https://www.googleapis.com/auth/chromewebstore',
+                  'aud': token_uri,
+                  'iat': now,
+                  'exp': now + 3600,
+              }).encode())
+              signing_input = f'{header}.{claims}'.encode('ascii')
+              private_key = serialization.load_pem_private_key(sa['private_key'].encode(), password=None)
+              sig = b64url(private_key.sign(signing_input, padding.PKCS1v15(), hashes.SHA256()))
+              form = urllib.parse.urlencode({
+                  'grant_type': 'urn:ietf:params:oauth:grant-type:jwt-bearer',
+                  'assertion': f'{header}.{claims}.{sig}',
+              }).encode()
+              token = http_json(urllib.request.Request(token_uri, form), timeout=30)['access_token']
+          else:
+              form = urllib.parse.urlencode(dict(
+                  client_id=env['CWS_CLIENT_ID'],
+                  client_secret=env['CWS_CLIENT_SECRET'],
+                  refresh_token=env['CWS_REFRESH_TOKEN'],
+                  grant_type='refresh_token',
+              )).encode()
+              token = http_json(urllib.request.Request('https://oauth2.googleapis.com/token', form), timeout=30)['access_token']
+
           item = f"/v2/publishers/{env['CWS_PUBLISHER_ID']}/items/{env['CWS_EXTENSION_ID']}"
           def api(method, data=None, upload=False):
               url = 'https://chromewebstore.googleapis.com' + ('/upload' if upload else '') + item + ':' + method
               req = urllib.request.Request(url, data, {'Authorization': 'Bearer ' + token,
                   'Content-Type': 'application/zip' if upload else 'application/json'})
-              return json.load(urllib.request.urlopen(req, timeout=90))
+              return http_json(req, timeout=90)
+
           package = pathlib.Path('islamic-tv-extension-chrome.zip').read_bytes()
-          status = api('upload', package, True)['uploadState']
+          upload_res = api('upload', package, True)
+          status = upload_res.get('uploadState')
           for _ in range(30):
               if status != 'IN_PROGRESS':
                   break
               time.sleep(10)
-              status = api('fetchStatus')['lastAsyncUploadState']
+              upload_res = api('fetchStatus')
+              status = upload_res.get('lastAsyncUploadState')
           if status != 'SUCCEEDED':
-              raise SystemExit('Chrome upload failed or timed out')
-          if api('publish', b'{}')['state'] not in ('PENDING_REVIEW', 'PUBLISHED', 'PUBLISHED_TO_TESTERS', 'STAGED'):
-              raise SystemExit('Chrome submission rejected')
+              print(f'Chrome upload response: {json.dumps(upload_res)}', file=sys.stderr)
+              raise SystemExit(f'Chrome upload failed or timed out: {status}')
+          publish_res = api('publish', b'{}')
+          state = publish_res.get('state')
+          print(f'Chrome publish response: {json.dumps(publish_res)}')
+          if state in ('PUBLISHED_TO_TESTERS', 'STAGED'):
+              print(f'::warning::Chrome Web Store returned {state} — extension is not publicly published yet.')
+          if state not in ('PENDING_REVIEW', 'PUBLISHED', 'PUBLISHED_TO_TESTERS', 'STAGED'):
+              raise SystemExit(f"Chrome submission rejected: {state}")
           PY
 
   publish-edge-store:
     needs: attach-to-release
     if: needs.attach-to-release.outputs.edge == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -752,33 +813,47 @@ jobs:
           EDGE_PRODUCT_ID: ${{ secrets.EDGE_PRODUCT_ID }}
         run: |
           python3 - <<'PY'
-          import json, os, pathlib, time, urllib.request
+          import json, os, pathlib, sys, time, urllib.error, urllib.request
           base = 'https://api.addons.microsoftedge.microsoft.com/v1/products/' + os.environ['EDGE_PRODUCT_ID'] + '/submissions'
           headers = {'Authorization': 'ApiKey ' + os.environ['EDGE_API_KEY'], 'X-ClientID': os.environ['EDGE_CLIENT_ID']}
           def submit(endpoint, body, mime):
               req = urllib.request.Request(endpoint, body, {**headers, 'Content-Type': mime})
-              with urllib.request.urlopen(req, timeout=90) as res:
-                  op = res.headers['Location']
-                  if res.status != 202 or not op:
-                      raise SystemExit('Edge operation not accepted')
+              try:
+                  with urllib.request.urlopen(req, timeout=90) as res:
+                      op = res.headers['Location']
+                      if res.status != 202 or not op:
+                          raise SystemExit(f'Edge operation not accepted (HTTP {res.status})')
+              except urllib.error.HTTPError as err:
+                  err_body = err.read().decode('utf-8', 'replace')
+                  print(f'Edge HTTP {err.code} on {endpoint}: {err_body}', file=sys.stderr)
+                  raise
               url = endpoint + '/operations/' + op.rstrip('/').split('/')[-1]
               for _ in range(60):
                   time.sleep(10)
-                  req = urllib.request.Request(url, headers=headers)
-                  state = json.load(urllib.request.urlopen(req, timeout=30))['status']
+                  poll_req = urllib.request.Request(url, headers=headers)
+                  try:
+                      with urllib.request.urlopen(poll_req, timeout=30) as poll_res:
+                          payload = json.load(poll_res)
+                  except urllib.error.HTTPError as err:
+                      err_body = err.read().decode('utf-8', 'replace')
+                      print(f'Edge poll HTTP {err.code} on {url}: {err_body}', file=sys.stderr)
+                      raise
+                  state = payload.get('status')
                   if state == 'Succeeded':
                       return
                   if state == 'Failed':
+                      print(f'Edge operation failed payload: {json.dumps(payload)}', file=sys.stderr)
                       raise SystemExit('Edge operation failed')
               raise SystemExit('Edge operation timed out')
           submit(base + '/draft/package', pathlib.Path('islamic-tv-extension-chrome.zip').read_bytes(), 'application/zip')
-          submit(base, ('Islamic TV OS ' + os.environ['RELEASE_TAG']).encode(), 'text/plain')
+          submit(base, json.dumps({'notes': 'Islamic TV OS ' + os.environ['RELEASE_TAG']}).encode(), 'application/json')
           PY
 
   publish-firefox-amo:
     needs: attach-to-release
     if: needs.attach-to-release.outputs.firefox == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -793,4 +868,4 @@ jobs:
         env:
           WEB_EXT_API_KEY: ${{ secrets.AMO_JWT_ISSUER }}
           WEB_EXT_API_SECRET: ${{ secrets.AMO_JWT_SECRET }}
-        run: ./node_modules/.bin/web-ext sign --channel=listed --source-dir=extension
+        run: ./node_modules/.bin/web-ext sign --channel=listed --source-dir=extension --approval-timeout=0

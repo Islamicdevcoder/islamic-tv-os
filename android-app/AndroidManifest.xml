@@ -1,10 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.islamic.tv.remote"
-    android:versionCode="60100"
-    android:versionName="6.1.0">
+    android:versionCode="60200"
+    android:versionName="6.2.0">
 
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35" />
+    <permission android:name="com.islamic.tv.remote.MEDIA_INTERNAL" android:protectionLevel="signature" />
+    <uses-permission android:name="com.islamic.tv.remote.MEDIA_INTERNAL" />
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
@@ -13,6 +15,12 @@
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
 
@@ -47,6 +55,21 @@
                 <data android:scheme="http" android:host="*" android:port="8085" android:pathPrefix="/customize" />
             </intent-filter>
         </activity>
+
+        <receiver android:name=".AdhanAlarmReceiver" android:exported="false" />
+        <receiver android:name=".BootRescheduleReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
+            </intent-filter>
+        </receiver>
+        <service android:name=".AdhanPlaybackService" android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
+        <service android:name=".QuranMediaService" android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
 
         <provider
             android:name=".ApkFileProvider"

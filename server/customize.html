@@ -708,6 +708,14 @@ button.row:active { background: rgba(230,195,115,.05); }
 .pr-c.next b { color: var(--gold2); }
 .pray.empty-p .pray-row { opacity: .55; }
 .pray.empty-p .next-pill { background: rgba(var(--tint),.06); color: var(--muted); box-shadow: inset 0 0 0 1px var(--hair); }
+.pray-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; }
+.pray-qibla { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--gold2); font-weight: 600; font-variant-numeric: tabular-nums; }
+.pray-qibla .ic { width: 14px; height: 14px; color: var(--gold); }
+.pray-qbtn { margin-inline-start: auto; display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 99px;
+  background: var(--well); box-shadow: inset 0 0 0 1px var(--line); color: var(--text); font-size: 12px; font-weight: 600; transition: transform .14s var(--ease), box-shadow .2s; }
+.pray-qbtn .ic { width: 14px; height: 14px; color: var(--gold); }
+.pray-qbtn:active { transform: scale(.96); }
+.pray-qbtn.flash { box-shadow: inset 0 0 0 1.5px var(--gold); color: var(--gold2); }
 
 /* ─── quick play row ─── */
 .qrow { display: flex; gap: 10px; overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 2px 16px 4px; scroll-padding: 16px; scroll-snap-type: x proximity; }
@@ -1087,6 +1095,13 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
 #p-content .addc { scroll-margin-top: calc(124px + var(--safe-t)); }
 :root .mcard .motif { opacity: .045; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+html[dir="ltr"] .row-t, html[dir="ltr"] .card-h, html[dir="ltr"] .sheet-h, html[dir="ltr"] .brand-t { text-align:left }
+html[dir="ltr"] .chev { transform:rotate(180deg) }
+html[dir="ltr"] .dock button { font-size:clamp(10px,2.7vw,13px); overflow-wrap:anywhere }
+#vol-val { min-width:3.5em; width:auto; white-space:nowrap }
+#sb-adhan .sheet-foot { display:flex; flex-wrap:wrap; gap:6px }
+#sb-adhan select { padding:5px; font-size:13px }
+#sb-power .seg { flex-wrap:wrap }
 </style>
 <script>
 /* restore the mirrored TV theme before first paint (no dark→light flash) */
@@ -1256,7 +1271,7 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
           <button class="vbtn" type="button" data-vol="-2" aria-label="خفض الصوت"><svg class="ic"><use href="#i-minus"/></svg></button>
           <input type="range" id="vol-range" min="0" max="100" step="1" value="0" dir="rtl" aria-label="مستوى الصوت">
           <button class="vbtn" type="button" data-vol="2" aria-label="رفع الصوت"><svg class="ic"><use href="#i-plus"/></svg></button>
-          <output id="vol-val">—</output>
+          <output id="vol-val">غير متاح</output>
         </div>
       </article>
 
@@ -1267,6 +1282,10 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
           <div class="next-pill" id="pray-next"><small id="pray-next-n">الصلاة التالية</small><b id="pray-next-c">--:--</b></div>
         </div>
         <div class="pray-row" id="pray-row"></div>
+        <div class="pray-foot">
+          <span class="pray-qibla" id="pray-qibla" hidden><svg class="ic"><use href="#i-gps"/></svg><span id="pray-qibla-t"></span></span>
+          <button class="pray-qbtn" type="button" data-action="open-qibla" aria-label="عرض بوصلة القبلة على التلفاز"><svg class="ic"><use href="#i-gps"/></svg><span>بوصلة القبلة</span></button>
+        </div>
       </article>
 
       <div class="sec-h"><h3>استماع ومشاهدة بلمسة</h3></div>
@@ -1434,8 +1453,11 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
         </div>
         <div class="hair" style="margin:16px 0 4px"></div>
         <div id="sync-groups"></div>
-        <div class="note"><svg class="ic"><use href="#i-moon"/></svg><span>المزامنة لا تمسّ إعداد تشغيل الأذان في غرفة النوم؛ يبقى صوت الأذان في كل غرفة مستقلًا حتى تغيّره بنفسك.</span></div>
-        <button class="btn btn-gold wide" type="button" id="btn-sync" style="margin-top:16px"><svg class="ic s"><use href="#i-sync"/></svg><span>مزامنة الآن</span></button>
+        <div class="note"><svg class="ic"><use href="#i-moon"/></svg><span>تنبيه: نسخ الأذان قد يشغّل صوت الفجر في الغرفة الأخرى. اتركه مغلقًا للحفاظ على إعدادات الغرفة.</span></div>
+        <label class="lbl" for="sync-mode">طريقة المزامنة</label>
+        <select id="sync-mode" class="field"><option value="merge">دمج مع الاحتفاظ بالمفضلة والمحتوى</option><option value="replace">استبدال المجموعات المختارة</option></select>
+        <button class="btn btn-line wide" type="button" id="btn-sync-undo">تراجع عن آخر مزامنة</button>
+        <button class="btn btn-gold wide" type="button" id="btn-sync" style="margin-top:16px"><svg class="ic s"><use href="#i-sync"/></svg><span>معاينة المزامنة</span></button>
       </div>
     </section>
 
@@ -1482,9 +1504,9 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
   function debounce(fn, ms) { let t = null; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; }
   const pick = (obj, path, dflt) => { let cur = obj; for (const k of path.split('.')) { if (cur == null || typeof cur !== 'object' || !(k in cur)) return dflt; cur = cur[k]; } return cur == null ? dflt : cur; };
   const AR_DIGITS = '٠١٢٣٤٥٦٧٨٩';
-  const toAr = n => String(n).replace(/\d/g, d => AR_DIGITS[d]);
+  const toAr = n => remoteLang !== 'ar' ? String(n) : String(n).replace(/\d/g, d => AR_DIGITS[d]);
   /* Arabic counted nouns: 1 → يوم, 2 → يومان, 3–10 → ٣ أيام, 11+ → ١١ يومًا */
-  function arCount(n, f) { n = Math.round(Number(n) || 0); if (n === 1) return f[0]; if (n === 2) return f[1]; return toAr(n) + ' ' + (n >= 3 && n <= 10 ? f[2] : f[3]); }
+  function arCount(n, f) { n = Math.round(Number(n) || 0); if (remoteLang !== 'ar') return n + (f === U_MIN ? ' min' : f === U_DAY ? ' d' : ' h'); if (n === 1) return f[0]; if (n === 2) return f[1]; return toAr(n) + ' ' + (n >= 3 && n <= 10 ? f[2] : f[3]); }
   const U_DAY = ['يوم', 'يومان', 'أيام', 'يومًا'], U_HOUR = ['ساعة', 'ساعتان', 'ساعات', 'ساعة'], U_MIN = ['دقيقة', 'دقيقتان', 'دقائق', 'دقيقة'];
   const arMinutes = n => (Number(n) || 0) === 0 ? '٠ دقيقة' : arCount(n, U_MIN);
   const normDigits = s => String(s || '').replace(/[٠-٩]/g, d => String(AR_DIGITS.indexOf(d))).replace(/[۰-۹]/g, d => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)));
@@ -1502,7 +1524,7 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
   }
   let toastTimer = null, toastUndoFn = null;
   function toast(msg, isErr, undoFn) {
-    $('toast-t').textContent = msg;
+    $('toast-t').textContent = localText(msg);
     $('toast-use').setAttribute('href', isErr ? '#i-x' : (undoFn ? '#i-trash' : '#i-check'));
     const el = $('toast');
     toastUndoFn = typeof undoFn === 'function' ? undoFn : null;
@@ -1534,8 +1556,202 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
     { code: 'tr', name: 'Türkçe' }, { code: 'ur', name: 'اردو' }, { code: 'id', name: 'Bahasa Indonesia' },
     { code: 'bn', name: 'বাংলা' }, { code: 'ms', name: 'Bahasa Melayu' }, { code: 'ru', name: 'Русский' },
     { code: 'de', name: 'Deutsch' }, { code: 'fa', name: 'فارسی' }, { code: 'es', name: 'Español' },
-    { code: 'zh', name: '中文' }, { code: 'ha', name: 'Hausa' }, { code: 'sw', name: 'Kiswahili' }
+    { code: 'zh', name: '中文' }, { code: 'hi', name: 'हिन्दी' }, { code: 'sw', name: 'Kiswahili' }
   ];
+  // The same template is packaged in the Android remote and served by the TV.
+  // Translate static labels and late-rendered sheets, including companion-injected controls.
+  const queryLang = (new URLSearchParams(location.search).get('lang') || '').toLowerCase().split('-')[0];
+  const nav = {
+    ar:'الرئيسية|الريموت|المحتوى|المزامنة|الإعدادات', en:'Home|Remote|Library|Sync|Settings',
+    fr:'Accueil|Télécommande|Contenu|Synchro|Réglages', tr:'Ana sayfa|Kumanda|İçerik|Eşitle|Ayarlar',
+    ur:'ہوم|ریموٹ|مواد|مطابقت|ترتیبات', id:'Beranda|Remote|Konten|Sinkron|Setelan',
+    bn:'হোম|রিমোট|বিষয়বস্তু|সিঙ্ক|সেটিংস', ms:'Utama|Alat kawalan|Kandungan|Segerak|Tetapan',
+    ru:'Главная|Пульт|Контент|Синхр.|Настройки', de:'Start|Fernbedienung|Inhalte|Abgleich|Einstellungen',
+    fa:'خانه|کنترل|محتوا|همگام‌سازی|تنظیمات', es:'Inicio|Mando|Contenido|Sincronizar|Ajustes',
+    zh:'主页|遥控器|内容|同步|设置', hi:'होम|रिमोट|सामग्री|सिंक|सेटिंग', sw:'Nyumbani|Rimoti|Maudhui|Sawazisha|Mipangilio'
+  };
+  const english = Object.create(null);
+  const labels = [
+    'تحديث|Refresh','الخط الكبير|Large print','تكبير النصوص في كل شاشات التلفاز|Enlarge text throughout the TV app',
+    'الواجهة المبسّطة تعرض الأساسيات بأزرار كبيرة وواضحة لكبار السن.|Simple mode shows the essentials with large controls.',
+    'إصدار التلفاز|TV version','تصدير|Export','استيراد|Import','كل القنوات|All channels','إسلامية|Islamic','وثائقي وأخبار|Documentary and news',
+    'أطفال|Children','معطّلة أو مشفّرة|Unavailable or encrypted','الترتيب الإسلامي العائلي|Family channel order',
+    'نايل سات · القرآن والسنة أولًا، والأطفال في النهاية|Nilesat · Quran and Sunnah first, children’s channels last',
+    'القنوات المعطلة والمشفّرة والمكررة|Unavailable, encrypted and duplicate channels','الاحتفاظ بها|Keep','تخطّيها دون حذف|Skip without deleting',
+    'حذف نهائي|Delete permanently','معاينة الترتيب الإسلامي العائلي|Preview family order','يحتفظ التلفاز بآخر خمس نسخ|The TV keeps five backups',
+    'تطبيق مع نسخة احتياطية|Back up and apply','ملف ترتيب القنوات · JSON|Channel order · JSON','تصدير الترتيب|Export order',
+    'استيراد ومعاينة|Import and preview','مسح تردد واحد (آمن)|Scan one transponder','يضيف قنوات التردد فقط دون مسح القنوات الحالية|Adds channels without removing existing ones',
+    'التردد (مثل 11373)|Frequency (e.g. 11373)','معدل الترميز|Symbol rate','أفقي (H)|Horizontal (H)','عمودي (V)|Vertical (V)',
+    'مسح التردد وإضافة القنوات الجديدة|Scan and add channels','مزامنة الترتيب مع تلفاز مقترن|Sync order to a paired TV',
+    'معاينة المزامنة على التلفاز الآخر|Preview on the other TV','راجع الأرقام قبل التأكيد. لم يتغيّر شيء بعد.|Review the numbers before confirming.',
+    'المعاينة لا تغيّر أي قناة على التلفاز.|Preview leaves the channel list unchanged.','أضف تلفازًا مقترنًا من المزامنة|Pair another TV under Sync',
+    'جارٍ تنفيذ الطلب…|Working…','تم حفظ النسخة الاحتياطية.|Backup saved.','تم تصدير الترتيب الحالي.|Channel order exported.',
+    'تعتيم ليلي هادئ|Night dim','الشاشة مطفأة والصوت يعمل|Screen off, audio on','أضف تلفازًا|Add a TV','متصل|Connected','غير متصل|Offline',
+    'تحديد الموقع يحتاج تطبيق الهاتف أو اتصالًا آمنًا — اختر مدينتك من القائمة|Use the phone app or HTTPS for GPS, or choose a city.',
+    'تم إيقاف التشغيل|Playback stopped','تم إرسال أمر الإطفاء|Power off requested','تم إرسال النص إلى التلفاز|Text sent',
+    'أُلغي مؤقّت النوم|Sleep timer cancelled','ضُبط مؤقّت النوم|Sleep timer set','فُتحت بوصلة القبلة على التلفاز|Qibla opened on TV',
+    'فُعّل وضع الأطفال الآمن|Safe Mode enabled','أُوقف وضع الأطفال الآمن|Safe Mode disabled','تمت المزامنة جزئيًا|Partially synced',
+    'فُتح على التلفاز|Opened on TV','جارٍ تحديد موقعك…|Locating…','جارٍ إرسال الموقع…|Sending location…','جارٍ تحميل حالة المنزل الذكي…|Loading smart home…',
+    'أُضيفت القناة|Channel added','أُضيفت الإذاعة|Station added','تم الحفظ وتحديث الشاشة|Saved and refreshed','تم التعرف على القناة|Channel found',
+    'نسخ|Copy','نسخ الرابط|Copy link','مشاركة|Share','حفظ الاسم|Save name','حفظ الإعدادات|Save settings','رابط المشاركة غير صالح|Invalid share link',
+    'تمت الاستعادة|Restored','تطبيق|Apply','تجربة|Test','تفعيل|Enable','إظهار|Show','تثبيت|Pin','تعذّر التنفيذ|Action failed',
+    'بعد المدة المحددة دون نشاط أو صوت تنطفئ الشاشة.|The screen turns off after this much time without activity or audio.',
+    'بعد المدة المحددة دون نشاط أو صوت ينتقل التلفاز إلى وضع الاستعداد.|The TV enters standby after this much time without activity or audio.',
+    'عند تفعيل الوضع الليلي على الشاشة الرئيسية، يضبط الخيار الذكي الإضاءة على ٠٪ من السادسة مساءً حتى السادسة صباحًا، وعلى ١٠٪ بقية اليوم.|Smart dim uses 0% from 6 pm to 6 am and 10% during the day.',
+    'إذا استيقظ التلفاز تلقائيًا للصلاة ولم يستخدمه أحد، يُغلق تلقائيًا بعد المدة المختارة ويعيد ضبط المؤقّت للصلاة التالية.|After an automatic wake, the TV enters standby at the chosen time unless someone uses it.',
+    'تفعيل الوضع الآمن|Enable Safe Mode','أدخل اسم القناة ورقمها أو اسمها على التلفاز|Enter a channel name and its number or TV listing name',
+    'إعدادات التلفاز|TV settings','إضافة|Add','تغيير|Change','مسح|Clear','تعديل|Edit','حذف|Delete','إخفاء|Hide','حان الآن|Due now',
+    'إضافة شيخ|Add scholar','إضافة قناة|Add channel','إضافة إذاعة|Add station','بحث|Search','اسم الشيخ|Scholar name','متابعة|Continue',
+    'الواجهة الإسلامية|Islamic TV','التحكم المنزلي|Home controls','تبديل التلفاز|Switch TV','إضافة تلفاز|Add TV',
+    'تحديث جديد للتطبيق متاح|App update available','إصدار أحدث جاهز للتثبيت|A new version is ready','تثبيت الآن|Install now',
+    'التلفاز غير متصل|TV offline','قد يكون نائمًا — ستعمل الأوامر عند استيقاظه.|The TV may be asleep. Wake it to use the remote.',
+    'تشغيل التلفاز|Wake TV','إعادة|Retry','رمز الاقتران مطلوب|Pairing PIN required','امسح رمز QR من التلفاز أو أدخل الرمز.|Scan the TV QR code or enter the PIN.',
+    'إدخال|Enter','حالة الشاشة|Display status','عادي|Normal','إطفاء التلفاز|Power off TV','السكينة في بيتك|At home',
+    'الواجهة الإسلامية جاهزة|Islamic TV is ready','اختر سورة أو افتح المصحف لتبدأ|Choose a Surah or open the Quran to begin',
+    'إيقاف|Stop','تشغيل أو إيقاف مؤقت|Play or pause','اختيار سورة|Choose Surah','كتم الصوت|Mute','خفض الصوت|Volume down',
+    'مستوى الصوت|Volume','رفع الصوت|Volume up','مواقيت الصلاة|Prayer times','ستظهر المواقيت عند اتصال التلفاز|Connect to see prayer times',
+    'الصلاة التالية|Next prayer','عرض بوصلة القبلة على التلفاز|Show Qibla on TV','بوصلة القبلة|Qibla compass','استماع ومشاهدة بلمسة|Listen and watch',
+    'إذاعة مكة|Makkah radio','بث مباشر|Live','إذاعة المدينة|Madinah radio','إذاعة القاهرة|Cairo radio','البث المباشر|Live streams',
+    'قنوات التلفاز|TV channels','يوتيوب|YouTube','وصول سريع|Shortcuts','القراءة والآيات|Reading and verses','تدبّر بملء الشاشة على التلفاز|Read full screen on TV',
+    'المصحف الشريف|Quran','تحكّم كامل بالصفحات والتلاوة|Pages and recitation','الأذكار والأدعية|Adhkar and supplications',
+    'الصباح والمساء والنوم والرقية|Morning, evening, sleep and ruqyah','شاشة المسجد|Mosque display','المواقيت والإقامة|Prayer and Iqama times',
+    'تشغيل سورة|Play a Surah','١١٤ سورة · ٢١ قارئًا|114 Surahs · 21 reciters','الشاشة|Display','العرض العادي|Normal display',
+    'ليلي|Night','إطفاء الشاشة|Screen off','سطوع الإضاءة الخلفية للتلفاز|TV backlight','وضع الأطفال الآمن|Safe Mode',
+    'يُخفي ما لا يناسب الصغار على التلفاز|Parent PIN protects actions inside Islamic TV','مؤقّت النوم|Sleep timer','غير مفعّل|Off',
+    'إطفاء|Power off','إعدادات LG|LG settings','المصادر|Inputs','نمط التحكم|Remote mode','أزرار|Buttons','لوحة لمس|Touchpad',
+    'أرقام|Numbers','أعلى|Up','أسفل|Down','يسار|Left','يمين|Right','موافق|OK','لوحة اللمس السحرية|Touchpad',
+    'اسحب لتحريك المؤشر · المس للنقر|Drag to move · Tap to click','تمرير لأعلى|Scroll up','تمرير لأسفل|Scroll down','أرقام القنوات|Channel numbers',
+    'دليل|Guide','صفر|Zero','معلومات|Info','الصوت|Volume','رجوع|Back','كتم|Mute','القائمة|Menu','القناة التالية|Next channel',
+    'القناة|Channel','القناة السابقة|Previous channel','الزر الأحمر|Red','الزر الأخضر|Green','الزر الأصفر|Yellow','الزر الأزرق|Blue',
+    'اكتب هنا للإرسال مباشرة إلى التلفاز…|Type to send to the TV…','نص للتلفاز|Text for TV','إرسال|Send','الشيوخ والقنوات والإذاعات|Scholars, channels and radio',
+    'مكتبة التلفاز|TV library','مختارات جاهزة للبداية، وأضف شيوخك وقنواتك وإذاعاتك بحرية من هاتفك|Add scholars, channels and radio stations from your phone.',
+    'افتح على التلفاز بلمسة|Open on TV','افتح يوتيوب الشيوخ على التلفاز|Open scholars on YouTube','افتح غرفة القنوات على التلفاز|Open TV channels',
+    'القنوات|Channels','افتح الإذاعات على التلفاز|Open radio on TV','الإذاعات|Radio','افتح المصحف على التلفاز|Open Quran on TV','المصحف|Quran',
+    'أجهزتك|Your TVs','إضافة تلفاز آخر|Add another TV','تحديد موقعي بالـ GPS|Use GPS location','مواقيت صلاة دقيقة لموقعك الفعلي|Calculate times for your location',
+    'التلفاز الحالي|Current TV','كل الأجهزة|All TVs','تحديد موقعي الآن|Locate me','مزامنة بين جهازين|Sync two TVs',
+    'انسخ ما تختاره من تلفاز إلى آخر|Choose what to copy between TVs','من|From','تبديل المصدر والهدف|Swap source and target','إلى|To',
+    'تنبيه: نسخ الأذان قد يشغّل صوت الفجر في الغرفة الأخرى. اتركه مغلقًا للحفاظ على إعدادات الغرفة.|Copying Adhan may enable Fajr audio in the other room. Leave it unchecked to keep that room’s settings.',
+    'طريقة المزامنة|Sync mode','دمج مع الاحتفاظ بالمفضلة والمحتوى|Merge and keep favourites and content','استبدال المجموعات المختارة|Replace selected groups',
+    'تراجع عن آخر مزامنة|Undo last sync','معاينة المزامنة|Preview sync','التنقل|Navigation','تراجع|Undo','كحلي ملكي|Royal navy',
+    'أخضر المدينة|Madinah green','كسوة الكعبة|Kiswah','الصحن الأموي|Umayyad courtyard','الليلي الفيروزي|Night teal',
+    'الفجر|Fajr','الظهر|Dhuhr','العصر|Asr','المغرب|Maghrib','العشاء|Isha','مكة المكرمة|Makkah','المدينة المنورة|Madinah','مصر|Egypt','المسجد الأقصى|Al-Aqsa',
+    'نهاية السورة|End of Surah','مطفأ|Off','أذكار الصباح|Morning Adhkar','أذكار المساء|Evening Adhkar','أذكار النوم|Bedtime Adhkar',
+    'أذكار بعد الصلاة|After prayer','الرقية الشرعية|Ruqyah','الأدعية|Supplications','مدخل خارجي|External input','إعدادات النظام|System settings',
+    'مواقيت الصلاة والمدينة والإقامة|Prayer times, city and Iqama','المظهر واللغة والخط الكبير والكتب|Appearance, language, books and favourites',
+    'تقدّم الختمة العائلية|Family Quran progress','الأذان وصوت الفجر|Adhan and Fajr audio','سطوع الشاشة|Brightness',
+    'العرض والتجربة|Display and accessibility','الصلاة|Prayer','الجهاز والتحديثات|Device and updates','الذاكرة|Memory','مساحة حرة|Free space',
+    'أضف تلفازًا ثانيًا|Add a second TV','اختر تلفازين مختلفين|Choose two different TVs','اختر مجموعة واحدة على الأقل|Choose at least one group',
+    'تخطّي|Skipped','تمت المزامنة|Synced','لم تُطبّق|Not applied','فشل|Failed','أضف تلفازًا أولًا|Add a TV first',
+    'أجهزة التلفاز|TVs','اختر الجهاز الذي تريد التحكم به|Choose a TV to control','١١٤ سورة بأصوات ٢١ قارئًا|114 Surahs and 21 reciters',
+    'المصادر والتطبيقات|Inputs and apps','بدّل مدخل التلفاز بلمسة|Switch TV input','المظهر والألوان|Theme and colours',
+    'تتوحّد تلقائيًا بين التلفاز والهاتف|Applies to the TV and phone','اللغة|Language','لغة واجهة التلفاز|TV interface language',
+    'الواجهة وكبار السن|Accessibility','راحة القراءة لكل أفراد البيت|Reading options for everyone','المدينة والمواقيت|City and prayer times',
+    'اختر مدينتك أو حدّدها تلقائيًا|Choose or detect your city','الأذان والإقامة|Adhan and Iqama','المؤذن وتنبيه كل صلاة|Voice and prayer alerts',
+    'توفير الطاقة|Power saving','إضاءة ليلية ذكية واستيقاظ للصلاة|Night light and prayer wake','صحة التلفاز|TV health',
+    'الأداء والمحتوى المحفوظ والنسخ الاحتياطي|Performance, downloads and backups','رمز الاقتران|Pairing PIN',
+    'أدخل الأرقام الأربعة الظاهرة على شاشة التلفاز|Enter the four digits shown on your TV','مشاركة الأجهزة|Share devices',
+    'رابط واحد يربط هاتفًا آخر بكل أجهزتك|Connect another phone to all your TVs','تحديث نظام التلفاز (OTA)|TV software update',
+    'المنزل الذكي (Home Assistant)|Smart home (Home Assistant)','تأكيد|Confirm','مسح رمز QR|Scan QR code','وجّه الكاميرا نحو الرمز على شاشة التلفاز|Point the camera at the TV code',
+    'إغلاق|Close','إلغاء|Cancel','أو أدخل البيانات يدويًا|Or enter details manually','اسم الغرفة (اختياري) — مثل: تلفاز غرفة النوم|Room name (optional)',
+    'المنفذ 8085|Port 8085','رمز الاقتران (٤ أرقام)|Pairing PIN (4 digits)','فحص وإضافة|Check and add','لا توجد أجهزة بعد|No TVs yet',
+    'رمز الاقتران ٤ أرقام|Enter a four-digit pairing PIN','رمز الاقتران غير صحيح لهذا التلفاز|Incorrect pairing PIN for this TV',
+    'التلفاز لا يستجيب|TV is not responding','لم نتمكن من الوصول إليه الآن، ربما لأنه نائم. هل تريد إضافته على أي حال؟|The TV may be asleep. Add it anyway?',
+    'أضفه|Add','تم الاقتران عبر QR بنجاح|Paired via QR','رمز QR غير صالح|Invalid QR code','ابحث عن سورة أو قارئ…|Find a Surah or reciter…',
+    'القارئ|Reciter','السور|Surahs','لا توجد نتيجة مطابقة|No matches','ورق دافئ|Warm paper','ليلي هادئ|Night','لون بطاقة القراءة|Reading palette',
+    'سيُنفّذ الأمر عند اتصال واجهة التلفاز|The command will run when the TV connects','المصحف على التلفاز|Quran on TV',
+    'الصفحة السابقة|Previous page','الصفحة التالية|Next page','الآية السابقة|Previous verse','تشغيل التلاوة|Play recitation','الآية التالية|Next verse',
+    'إظهار التفسير|Show Tafsir','الانتقال المباشر|Jump to page','رقم الصفحة|Page number','افتح المصحف لتظهر الصفحة الحالية هنا|Open the Quran to see the current page',
+    'اختر القسم|Choose a section','سورة|Surah','نمط الواجهة|Interface mode','القراءة|Reading','تحديد مدينتي تلقائيًا|Detect my city','لا توجد مدينة مطابقة|No matching city',
+    'صوت المؤذن|Muezzin','صوت الأذان على التلفاز (يعود تلقائيًا بعد انتهائه)|TV volume during Adhan (restored afterwards)','صوت الفجر|Fajr volume',
+    'ساعات الهدوء|Quiet hours','إلغاء ساعات الهدوء|Clear quiet hours','الصلوات ودقائق الإقامة بعد الأذان|Alert mode and minutes to Iqama',
+    'صوت|Audio','مرئي|Visual only','تجربة الأذان|Test Adhan','تجربة الفجر|Test Fajr','غفوة ٥ دقائق|Snooze 5 minutes','تجاهل المنبه|Dismiss alarm',
+    'الإضاءة الخلفية ليلًا|Night backlight','توفير الطاقة بعد الخمول|Idle timeout','الاستيقاظ|Wake','قبل الأذان بـ|Minutes before prayer',
+    'الإغلاق من وقت الصلاة|Standby after prayer time','تشغيل الأذان|Enable Adhan','يُرفع الأذان تلقائيًا في وقت كل صلاة|Play at each selected prayer time',
+    'صامت حتى بعد الفجر|Silence through Fajr','تنبيهات مرئية فقط|Visual alerts only','تعتيم الفجر|Dim at Fajr','بدء الاستيقاظ بإضاءة خافتة|Wake with low brightness',
+    'منبه السحور|Suhoor alarm','خلال رمضان|During Ramadan','الاستيقاظ لوقت الصلاة|Wake for prayer','تشتغل الشاشة تلقائيًا قبيل الأذان|Wake the TV before prayer',
+    'بعد الإقامة|After Iqama','هادئ ١٢|Soft 12','معتدل ١٨|Normal 18','متوسط ٢٥|Medium 25','واضح ٣٥|Loud 35','تلقائي (١٢–٢٨)|Auto (12–28)',
+    'أقسام المحتوى|Content sections','قناة اليوتيوب|YouTube channel','جلب بيانات القناة تلقائيًا|Get channel details','اكتب اسم الشيخ لإكمال الإضافة|Enter the scholar’s name',
+    'الاسم|Name','التخصص|Specialty','المضافون|Added','الشيوخ المدمجون|Built-in scholars','الظهور على التلفاز|Visible on TV',
+    'اختر من قنوات التلفاز|Choose a TV channel','ابحث برقم القناة أو اسمها…|Search channels by number or name…','بيانات القناة|Channel details',
+    'اسم القناة|Channel name','الرقم|Number','رقم القناة|Channel number','اختياري|Optional','اسم البث على التلفاز|TV broadcast name','وصف قصير|Short description',
+    'خلفية البطاقة|Card background','المضافة|Added','القنوات المدمجة|Built-in channels','بيانات الإذاعة|Station details','اسم الإذاعة|Station name',
+    'وصف قصير (اختياري)|Short description (optional)','الإذاعات المدمجة|Built-in radio','حذف إضافات الأسرة|Clear family additions','إظهار المحتوى المدمج|Restore built-in items',
+    'اتصل بالتلفاز لعرض القائمة|Connect to see the list','لا توجد قنوات مضافة|No channels added','لا توجد إذاعات مضافة|No stations added',
+    'اسم الغرفة|Room name','مثل: تلفاز الصالة|Example: Living room','الأداء|Performance','المحتوى المحفوظ بدون إنترنت|Offline content',
+    'تحميل التفسير أوفلاين|Download Tafsir','النسخ الاحتياطي|Backup','التطبيق|App','إصدار التطبيق|App version','تحقق|Check',
+    'رابط الاقتران الشامل|Pairing link','الرابط يحتوي رموز الاقتران؛ شاركه مع أفراد البيت فقط.|Includes pairing PINs. Share only with your household.',
+    'جارٍ الفحص…|Checking…','تفعيل MQTT|Enable MQTT','تفعيل Webhook|Enable webhook','اختبار MQTT|Test MQTT','اختبار Webhook|Test webhook',
+    'اسم الغرفة (اختياري)|Room name (optional)','إظهار الرمز على شاشة التلفاز مرة أخرى|Show the PIN on TV again',
+    'تم التحديث|Updated','اكتب اسم الغرفة|Enter a room name','إزالة الجهاز|Remove TV','إزالة|Remove','تحديث التطبيق (OTA)|Update app',
+    'صحة التلفاز والمحتوى المحفوظ|TV health and downloads','محفوظ|Saved','غير محفوظ|Not saved','ذكي|Smart','تلقائي|Auto','تشغيل|Play',
+    'إيقاف مؤقت|Pause','مفعّل|On','متوقف|Off','مبسّطة|Simple','متقدمة|Advanced','خط كبير|Large print','حفظ|Save','فحص|Check',
+    'قنوات الدش|Satellite','قنوات الدش / Satellite|Satellite channels','إنشاء نسخة احتياطية الآن|Back up now','مكتبات المشايخ (إخفاء / إظهار)|Scholar libraries',
+    'إضافة الإذاعة|Add radio station','إضافة القناة|Add channel','إضافة الشيخ|Add scholar','الشيوخ|Scholars','التفسير|Tafsir',
+    'تم الاقتران بنجاح|Paired','جارٍ التحقق…|Checking…','الرمز غير صحيح — تحقّق منه على التلفاز|Incorrect PIN. Check the TV.',
+    'تعذّر الوصول إلى التلفاز|TV unavailable','التلفاز غير متاح|TV unavailable','انتهت مهلة الاتصال|Connection timed out',
+    'يُحفظ تلقائيًا على هذا الهاتف حتى لو تغيّر IP التلفاز|Saved on this phone even if the TV address changes',
+    'أدخل رمز الاقتران المكوّن من أربعة أرقام من شاشة «|Enter the four-digit pairing PIN shown on “','» أو من إعدادات التلفاز.|” or in TV settings.',
+    'التحقق من تحديثات التطبيق|Check for updates','الوضع المبسّط والخط الكبير|Simple mode and large text','خمس سمات فاخرة للشاشة|Five themes',
+    'الرئيسية وملء الشاشة|Home and full screen','المؤذن والصلوات والإقامة|Voice, prayers and Iqama','الإضاءة الليلية والاستيقاظ للصلاة|Night light and prayer wake',
+    'الذاكرة والتخزين والمصحف والتفسير|Memory, storage, Quran and Tafsir','رمز من ٤ أرقام يظهر في إعدادات التلفاز|Four digits in TV settings',
+    'اربط هاتفًا آخر بكل أجهزتك برابط واحد|Pair another phone with all TVs','تحديث ذاتي موثّق بـ SHA-256 بدون كمبيوتر|Verified software update',
+    'ربط MQTT التلقائي والـ Webhooks مع الإضاءة|MQTT and lighting webhooks','التلفاز|TV','هذا التلفاز|This TV'
+  ];
+  labels.forEach(pair => { const parts = pair.split('|'); english[parts[0]] = parts[1]; });
+  const sourceText = new WeakMap();
+  let remoteLang = 'ar', dictionary = {};
+  function tr(ar,en) { return remoteLang === 'ar' ? ar : en; }
+  function localText(raw) {
+    if (remoteLang === 'ar') return raw;
+    const key = raw.trim();
+    if (dictionary[key]) return raw.replace(key,dictionary[key]);
+    return raw.replace(/^تعذّر التنفيذ: /,'Action failed. ').replace(/^التالية: (.+)$/, (all, name) => 'Next · ' + (dictionary[name] || name))
+      .replace(/^تم التطبيق على /,'Applied to ').replace(/^التحكم الآن: /,'Controlling ')
+      .replace(/^تعذّر حفظ الإعداد: /,'Could not save settings. ').replace(/^فشلت المزامنة: /,'Sync failed. ')
+      .replace(/^تعذّر الحفظ: /,'Could not save. ').replace(/^تمت مزامنة /,'Synced ')
+      .replace(/^جارٍ القراءة من /,'Reading from ').replace(/^ستُزال /,'Remove ').replace(/ من قائمة الأجهزة على هذا الهاتف فقط\./,' from this phone only?')
+      .replace(/^[٠-٩\d]+ د$/,v => normDigits(v).replace(' د',' min')).replace(/ لغة عالمية$/,' languages').replace(/ مدينة · تحديد تلقائي$/,' cities · Auto-detect');
+  }
+  function translateNode(node) {
+    if (!node || (node.nodeType !== 1 && node.nodeType !== 3)) return;
+    if (node.nodeType === 1 && (/^(SCRIPT|STYLE|SVG|TEXTAREA)$/i.test(node.nodeName) ||
+        ['hero-room','tv-pill-name','np-title','pin-tv','sat-rows'].includes(node.id))) return;
+    const attributes = node.nodeType === 3 ? ['text'] : ['aria-label','placeholder','title'];
+    attributes.forEach(attr => {
+      const text = attr === 'text', current = text ? node.nodeValue : node.getAttribute(attr);
+      if (!current || !current.trim()) return;
+      let original = sourceText.get(node);
+      if (!original && !/[؀-ۿ]/.test(current)) return;
+      if (!original) { original = {}; sourceText.set(node,original); }
+      const old = original[attr];
+      const raw = old && old.shown === current ? old.raw : current;
+      const shown = localText(raw);
+      original[attr] = { raw, shown };
+      if (shown !== current) { if (text) node.nodeValue = shown; else node.setAttribute(attr,shown); }
+    });
+    if (node.nodeType === 1) Array.from(node.childNodes).forEach(translateNode);
+  }
+  function useLanguage(lang) {
+    const code = queryLang || lang || lsGet('itv.remote.lang') || lsGet('itv.lang') || 'ar';
+    const chosen = Object.prototype.hasOwnProperty.call(nav,code) ? code : 'en';
+    if (lang && !queryLang) lsSet('itv.remote.lang',chosen);
+    if (chosen === remoteLang && document.documentElement.lang === chosen) return;
+    remoteLang = chosen;
+    dictionary = Object.create(english);
+    nav.ar.split('|').forEach((key,i) => { dictionary[key] = nav[chosen].split('|')[i]; });
+    document.documentElement.lang = chosen;
+    document.documentElement.dir = ['ar','ur','fa'].includes(chosen) ? 'rtl' : 'ltr';
+    document.title = tr('الواجهة الإسلامية · التحكم المنزلي','Islamic TV · Remote');
+    translateNode(document.body);
+  }
+  useLanguage();
+  new MutationObserver(records => {
+    if (remoteLang === 'ar') return;
+    records.forEach(r => {
+      if (r.type === 'childList') Array.from(r.addedNodes).forEach(translateNode);
+      else translateNode(r.target);
+    });
+  }).observe(document.body,{ subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['aria-label','placeholder','title'] });
   const THEMES = [
     { id: 'royal-navy',      label: 'كحلي ملكي',      bg: '#081224', ring: '#D4AF37', acc: '#1A345C' },
     { id: 'madinah-emerald', label: 'أخضر المدينة',    bg: '#062019', ring: '#DFB958', acc: '#17694F' },
@@ -1585,7 +1801,8 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
     { id: '1', ar: 'مواقيت الصلاة والمدينة والإقامة', icon: 'clock' },
     { id: '2', ar: 'المظهر واللغة والخط الكبير والكتب', icon: 'palette' },
     { id: '3', ar: 'الشيوخ والقنوات والإذاعات', icon: 'mic' },
-    { id: '4', ar: 'تقدّم الختمة العائلية', icon: 'book' }
+    { id: '4', ar: 'تقدّم الختمة العائلية', icon: 'book' },
+    { id: '5', ar: 'الأذان وصوت الفجر', icon: 'bell' }
   ];
   const ART_OPTS = [
     ['assets/img/cards/art-makkah.webp', 'المسجد الحرام'], ['assets/img/cards/art-madinah.webp', 'المسجد النبوي'],
@@ -1727,14 +1944,15 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
   }
   let pinPrompted = false, pinInputRev = 0, restoringTv = null;
   function hasPin(tv) { return /^\d{4}$/.test(pinOf(tv)); }
-  async function api(path, method, body, targetTv, timeoutMs) {
+  async function api(path, method, body, targetTv, timeoutMs, parentPin) {
     const tv = targetTv || activeTv(), gen = activeTvGen, base = absBase(tv);
     if (!tv) { const e = new Error('لا يوجد تلفاز'); e.network = true; throw e; }
     const headers = {};
     const pin = pinOf(tv);
     if (pin && path !== '/api/health') headers['X-Studio-Pin'] = pin;
-    const opts = { method: method || 'GET', headers };
-    if (body !== undefined) { headers['Content-Type'] = 'application/json'; opts.body = JSON.stringify(body); }
+    if (parentPin) headers['X-Parent-Pin'] = parentPin;
+    const opts = { method: method || 'GET', headers, redirect: 'error' };
+    if (body !== undefined && body !== null && opts.method !== 'GET' && opts.method !== 'HEAD') { headers['Content-Type'] = 'application/json'; opts.body = JSON.stringify(body); }
     let timer = null;
     if (timeoutMs && typeof AbortController !== 'undefined') { const ctl = new AbortController(); opts.signal = ctl.signal; timer = setTimeout(() => ctl.abort(), timeoutMs); }
     let r;
@@ -1744,6 +1962,11 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
     let data = null;
     const raw = await r.text();
     try { data = JSON.parse(raw); } catch (_) { data = { error: raw }; }
+    if (r.status === 403 && data && data.code === 'PARENT_PIN_REQUIRED' && !parentPin && gen === activeTvGen) {
+      const code = await requestParentPin(tv.name);
+      if (!code || gen !== activeTvGen || base !== absBase(tv)) throw new Error(tr('أُلغي الطلب', 'Cancelled'));
+      return api(path, method, body, tv, timeoutMs, code);
+    }
     if (r.status === 401) {
       const e = new Error((data && data.error) || 'رمز الاقتران غير صحيح');
       e.auth = true;
@@ -1764,6 +1987,9 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
       }
       throw e;
     }
+    if (data && data.code === 'PARENT_PIN_MISSING') throw new Error(tr('اضبط رمز ولي الأمر المكوّن من أربعة أرقام على التلفاز أولًا.', data.error));
+    if (data && data.code === 'PARENT_PIN_INVALID') throw new Error(tr('رمز ولي الأمر غير صحيح', data.error));
+    if (data && data.code === 'INVALID_RADIO') throw new Error(tr('تحقّق من الاسم ورابط البث العام للإذاعة.', data.error));
     if (!r.ok || (data && data.ok === false)) { const e = new Error((data && (data.error || data.message)) || ('HTTP ' + r.status)); e.status = r.status; throw e; }
     if (path === '/api/remote/state' && (r.status !== 200 || !data || data.ok !== true || !data.tv)) {
       throw new Error('استجابة غير صالحة من التلفاز');
@@ -1799,7 +2025,15 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
     stateReq[tv.id] = { p, pin, gen: activeTvGen, base: absBase(tv), t0: Date.now() };
     return p;
   }
+  const peerChecks = new WeakMap();
   async function pingTv(tv, quiet) {
+    if (peerChecks.has(tv)) return peerChecks.get(tv);
+    const check = probeTv(tv, quiet);
+    peerChecks.set(tv, check);
+    try { return await check; }
+    finally { peerChecks.delete(tv); }
+  }
+  async function probeTv(tv, quiet) {
     if (restoringTv === tv) return;
     const base = absBase(tv), gen = activeTvGen;
     if (statusMap[tv.id] !== 'on' && statusMap[tv.id] !== 'dim') statusMap[tv.id] = 'checking';
@@ -1874,13 +2108,16 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
   function handleEvent(d) {
     if (!d || !d.type) return;
     if (d.type === 'display-mode') { remote.display = Number(d.step) || 0; const tv = activeTv(); if (tv) statusMap[tv.id] = remote.display >= 2 ? 'dim' : 'on'; renderHome(); renderFleet(); return; }
+    if (d.type === 'power-config' || d.type === 'suhoor-alarm' || d.type === 'suhoor-ended') { loadPower(); return; }
     if (d.type === 'sleep-update') { remote.sleep = d; if (curTab === 'home') renderSleep(); else dirty.home = true; return; }
     if (d.type === 'sleep-ended') { remote.sleep = null; if (curTab === 'home') renderSleep(); else dirty.home = true; refreshSoon(); return; }
     if (d.type === 'volume') {
       volEventSeq++;
       clearTimeout(volFallbackT); volFallbackT = null;
-      if (d.level != null) remote.volume = Number(d.level);
+      const lvl = d.level != null ? d.level : d.volume;
+      if (lvl != null) remote.volume = Number(lvl);
       if (d.muted != null) remote.muted = !!d.muted;
+      showVolumeHud();
       if (curTab === 'home') renderVolume(); else dirty.home = true;
       return;
     }
@@ -1969,6 +2206,7 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
           nextKey: String(p.nextKey || ''),
           nextName: String(p.nextName || ''),
           nextTime: p.nextTime != null ? Number(p.nextTime) : 0,
+          qiblaDeg: (p.qiblaDeg != null && isFinite(Number(p.qiblaDeg))) ? Number(p.qiblaDeg) : null,
           rows: Array.isArray(p.rows) ? p.rows.map(r => r ? ({ key: r.key, name: r.name, time: r.time, ms: r.ms, past: !!r.past }) : null).filter(Boolean) : []
         };
       }
@@ -2082,7 +2320,7 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
   }
   const refreshSoon = debounce(() => { refreshRemote().catch(() => {}); }, 450);
   function powerConfig(data) {
-    const cfg = { ...(data && data.config || data) };
+    const cfg = Object.assign({}, data, data && data.config); delete cfg.config;
     if (cfg.idleDimMin == null && cfg.idleAction) cfg.idleDimMin = cfg.idleAction === 'off' ? 0 : cfg.idleMinutes;
     return cfg;
   }
@@ -2119,6 +2357,7 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
       remote.power = { ...remote.power, ...powerConfig(st.power), ...pendingPower };
     }
     if (themeHold && Date.now() < themeHold.until && remote.settings.theme !== themeHold.id) remote.settings.theme = themeHold.id;
+    useLanguage(remote.settings.lang);
     applyMobileTheme(remote.settings.theme);
     remote.catalog = st.catalog || {};
     remote.health = st.health || {};
@@ -2224,6 +2463,12 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
       $('pray-city').textContent = p.city || cityName(remote.settings.cityId);
       $('pray-hijri').textContent = p.hijri || 'مواقيت اليوم';
     }
+    const qEl = $('pray-qibla'), qTxt = $('pray-qibla-t');
+    const qDeg = p && p.qiblaDeg != null && isFinite(Number(p.qiblaDeg)) ? Math.round(Number(p.qiblaDeg)) : null;
+    if (qEl && qTxt) {
+      if (qDeg != null) { qTxt.textContent = 'القبلة ' + toAr(qDeg) + '°'; qEl.hidden = false; }
+      else qEl.hidden = true;
+    }
     const nx = nextPrayer(), now = Date.now();
     setHTML($('pray-row'), PRAYERS.map(pr => {
       const r = rows.find(x => x && x.key === pr.id);
@@ -2284,7 +2529,7 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
     const enabled = !!e.target.checked;
     remote.safeMode = enabled; remote.settings.safeMode = enabled;
     remoteAction({ action: 'safe-mode', enabled }, enabled ? 'فُعّل وضع الأطفال الآمن' : 'أُوقف وضع الأطفال الآمن')
-      .catch(() => { remote.safeMode = !enabled; renderSafe(); });
+      .catch(() => { remote.safeMode = remote.settings.safeMode = !enabled; renderSafe(); });
   });
   function renderNowPlaying() {
     const np = remote.np, tv = activeTv();
@@ -2302,13 +2547,28 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
     $('btn-play').setAttribute('aria-label', np.playing ? 'إيقاف مؤقت' : 'تشغيل');
     $('btn-stop').disabled = !np.active;
   }
+  let volumeHudTimer;
+  function showVolumeHud() {
+    let el = $('volume-hud');
+    if (!el) {
+      el = document.createElement('output'); el.id = 'volume-hud';
+      el.setAttribute('aria-live','polite');
+      el.style.cssText = 'position:fixed;z-index:99999;top:12%;left:50%;transform:translateX(-50%);background:#111c25;color:#fff;border:1px solid #b99255;padding:10px 18px;border-radius:22px;pointer-events:none;white-space:nowrap;max-width:95vw;overflow:hidden;text-overflow:ellipsis';
+      document.body.appendChild(el);
+    }
+    const level = remote.volume == null ? tr('غير متاح','Unavailable') : toAr(Math.round(remote.volume));
+    el.textContent = ((activeTv() || {}).name || 'Islamic TV') + ' · ' +
+      (remote.muted ? tr('مكتوم','Muted') + ' (' + level + ')' : tr('الصوت','Volume') + ' ' + level);
+    el.hidden = false; clearTimeout(volumeHudTimer);
+    volumeHudTimer = setTimeout(() => { el.hidden = true; }, 1500);
+  }
   function renderVolume() {
     const v = remote.volume, known = v != null && !isNaN(v);
     const r = $('vol-range');
     if (document.activeElement !== r && !volDragging) r.value = known ? v : 0;
     r.style.setProperty('--p', (known ? Math.max(0, Math.min(100, r.value)) : 0) + '%');
     r.disabled = !known;
-    $('vol-val').textContent = remote.muted ? '—' : (known ? toAr(Math.round(r.value)) : '—');
+    $('vol-val').textContent = remote.muted ? tr('مكتوم','Muted') : (known ? toAr(Math.round(r.value)) : tr('غير متاح','N/A'));
     $('vol-mute').classList.toggle('on', !!remote.muted);
     $('mute-use').setAttribute('href', remote.muted ? '#i-mute' : '#i-vol');
   }
@@ -2340,6 +2600,7 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
     if (res.level != null) remote.volume = Number(res.level);
     else if (res.volume != null && typeof res.volume !== 'object') remote.volume = Number(res.volume);
     if (res.muted != null) remote.muted = !!res.muted;
+    showVolumeHud();
     renderVolume();
   }
   let volBusy = false, volPend = 0, lvlNext = null;
@@ -2647,29 +2908,52 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
 
   /* ══════════ settings patching ══════════ */
   let pendingPatch = {}, pendingPower = {}, settingsRev = 0, settingsBusy = false;
-  const flushSettings = debounce(async session => {
+  let saving = null, saveFailed = false;
+  async function saveBeforeLeaving() {
+    if (saving) {
+      await saving;
+      if (saveFailed) return false;
+    }
+    if (!Object.keys(pendingPatch).length && !Object.keys(pendingPower).length) return true;
+    await sendSettings(tvSession());
+    return !settingsBusy && !Object.keys(pendingPatch).length && !Object.keys(pendingPower).length;
+  }
+  function sendSettings(session) {
+    if (saving) return saving;
+    saving = savePending(session).finally(() => { saving = null; });
+    return saving;
+  }
+  const flushSettings = debounce(session => {
+    if (settingsBusy) return flushSettings(session);
+    sendSettings(session);
+  }, 500);
+  async function savePending(session) {
     if (!isCurrent(session)) return;
     if (settingsBusy) return flushSettings(session);
     const body = {};
     if (Object.keys(pendingPatch).length) body.patch = pendingPatch;
     if (Object.keys(pendingPower).length) body.power = pendingPower;
     if (!body.patch && !body.power) return;
-    pendingPatch = {}; pendingPower = {}; settingsBusy = true;
+    pendingPatch = {}; pendingPower = {}; settingsBusy = true; saveFailed = false;
     try {
       const res = await api('/api/remote/settings', 'POST', body, session.tv, 8000);
       if (!isCurrent(session)) return;
       if (res.power) Object.assign(remote.power, powerConfig(res.power), pendingPower);
+      if (body.patch && body.patch.adhan && !pendingPatch.adhan && res.adhan) remote.settings.adhan = res.adhan;
       renderSettingsList(); refreshOpenSheet();
       toast('تم التطبيق على «' + session.tv.name + '»');
     } catch (err) {
       if (!isCurrent(session)) return;
+      saveFailed = true;
+      pendingPatch = Object.assign({}, body.patch, pendingPatch);
+      pendingPower = Object.assign({}, body.power, pendingPower);
       themeHold = null;
       toast('تعذّر حفظ الإعداد: ' + err.message, true);
       refreshSoon();
     } finally {
       if (isCurrent(session)) { settingsBusy = false; settingsRev++; }
     }
-  }, 500);
+  }
   function queueSettings() {
     settingsRev++;
     renderSettingsList(); refreshOpenSheet();
@@ -2679,7 +2963,11 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
   function setPower(p) { Object.assign(remote.power, p); Object.assign(pendingPower, p); queueSettings(); }
   function adhanCfg() {
     const a = remote.settings.adhan || {}, p = a.prayers || {};
+    const vol = Number(a.volume);
     return Object.assign({}, a, { enabled: !!a.enabled, muezzin: a.muezzin || 'makkah', fajrSpecial: a.fajrSpecial !== false,
+      fajrVolume: a.fajrVolume == null ? 12 : Number(a.fajrVolume),
+      perPrayer: Object.assign({}, a.perPrayer),
+      volume: Number.isFinite(vol) ? (vol === 0 ? 0 : Math.max(8, Math.min(50, Math.round(vol)))) : 18,
       prayers: { fajr: p.fajr !== false, dhuhr: p.dhuhr !== false, asr: p.asr !== false, maghrib: p.maghrib !== false, isha: p.isha !== false } });
   }
   function iqamaCfg() { return Object.assign({ fajr: 20, dhuhr: 15, asr: 15, maghrib: 10, isha: 15 }, remote.settings.iqama || {}); }
@@ -2750,7 +3038,7 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
       '</div><div class="group-t">الجهاز والتحديثات</div><div class="group">' +
         otaRow +
         srow('tvota', 'download', 'تحديث نظام التلفاز (OTA)', 'تحديث ذاتي موثّق بـ SHA-256 بدون كمبيوتر', remote.tvVersion ? 'v' + remote.tvVersion : 'فحص') +
-        srow('smarthome', 'sparkles', 'المنزل الذكي (Home Assistant)', 'ربط MQTT التلقائي والـ Webhooks مع الإضاءة', '') +
+        srow('smarthome', 'sparkle', 'المنزل الذكي (Home Assistant)', 'ربط MQTT التلقائي والـ Webhooks مع الإضاءة', '') +
         srow('health', 'pulse', 'صحة التلفاز والمحتوى المحفوظ', 'الذاكرة والتخزين والمصحف والتفسير', h.mushafPages != null ? toAr(h.mushafPages) + '/٦٠٤' : '') +
         srow('pin', 'lock', 'رمز الاقتران', 'رمز من ٤ أرقام يظهر في إعدادات التلفاز', pinOf(activeTv()) ? 'محفوظ' : 'غير محفوظ') +
         srow('share', 'share', 'مشاركة الأجهزة', 'اربط هاتفًا آخر بكل أجهزتك برابط واحد', '') +
@@ -2788,12 +3076,37 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
     }).join(''));
   }
   let syncSrc = null, syncDst = null;
-  const syncSel = { 1: true, 2: true, 3: true, 4: true };
+  const syncSel = { 1: true, 2: false, 3: false, 4: false, 5: false };
+  let syncPair = '', syncing = false;
   const syncRes = {};
+  function renderChannelBackups(backups, session, refresh) {
+    const container = $('sat-backups');
+    container.textContent = '';
+    if (!backups.length) container.textContent = tr('لا توجد نسخ محفوظة','No backups yet');
+    backups.forEach(b => {
+      const button = document.createElement('button');
+      button.className = 'btn btn-line wide'; button.type = 'button';
+      button.textContent = tr('استعادة','Restore') + ' · ' + new Date(b.createdAt).toLocaleString(remoteLang) + ' · ' + b.count;
+      button.onclick = async () => {
+        if (!await askConfirm(tr('استعادة القنوات','Restore channels'), session.tv.name + ' · ' +
+            tr('استعادة ترتيب القنوات وحالة التخطي؟ يجب إعادة مسح القنوات المحذوفة أولًا.',
+              'Restore channel order and skip settings? Rescan deleted channels first.'), tr('استعادة','Restore'), true) || !isCurrent(session)) return;
+        button.disabled = true;
+        try {
+          await api('/api/tv/channels/restore','POST',{ backupId:b.backupId },session.tv,120000);
+          if (isCurrent(session)) { toast(tr('تمت الاستعادة','Channels restored')); refresh(); }
+        } catch (err) { if (isCurrent(session)) toast(err.message,true); }
+        finally { button.disabled = false; }
+      };
+      container.appendChild(button);
+    });
+  }
   function renderSyncPickers() {
     const act = activeTv();
     if (!findTv(syncSrc)) syncSrc = act && act.id;
     if (!findTv(syncDst) || syncDst === syncSrc) syncDst = (fleet.tvs.find(t => t.id !== syncSrc) || {}).id || null;
+    const pair = JSON.stringify([syncSrc, syncDst]);
+    if (pair !== syncPair) { syncSel[5] = false; syncPair = pair; Object.keys(syncRes).forEach(k => delete syncRes[k]); }
     const chips = (sel, attr) => fleet.tvs.map(t => '<button type="button" class="chip ' + (t.id === sel ? 'on' : '') + '" ' + attr + '="' + esc(t.id) + '"><span class="dot ' + (statusMap[t.id] || 'checking') + '"></span>' + esc(t.name) + '</button>').join('');
     setHTML($('sync-src'), chips(syncSrc, 'data-src'));
     setHTML($('sync-dst'), fleet.tvs.length > 1 ? chips(syncDst, 'data-dst') : '<span class="chip" style="opacity:.6">أضف تلفازًا ثانيًا</span>');
@@ -2803,24 +3116,65 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
       return '<label class="row" style="padding:10px 0;min-height:60px"><span class="ic-tile">' + ic(g.icon) + '</span><span class="row-t"><b style="font-size:14px">' + esc(g.ar) + '</b>' + badge + '</span>' +
         '<span class="sw"><input type="checkbox" data-group="' + g.id + '" ' + (syncSel[g.id] ? 'checked' : '') + '><span></span></span></label>';
     }).join(''));
-    $('btn-sync').disabled = fleet.tvs.length < 2;
+    $('btn-sync').disabled = $('btn-sync-undo').disabled = syncing || fleet.tvs.length < 2;
   }
   $('sync-swap').addEventListener('click', () => { if (!syncDst) return; const t = syncSrc; syncSrc = syncDst; syncDst = t; renderSyncPickers(); });
+  async function ensurePeerPin(tv) {
+    const base = absBase(tv);
+    if (restoringTv === tv) await activeLoad;
+    if (!hasPin(tv) && tv !== activeTv() && nativeRemote) await pingTv(tv, true);
+    if (base !== absBase(tv) || findTv(tv.id) !== tv || !hasPin(tv))
+      throw new Error(tr('تحقّق من اقتران التلفاز', 'Check TV pairing') + ' · ' + tv.name);
+    return { ...tv, pin: pinOf(tv) };
+  }
+  $('btn-sync-undo').addEventListener('click', async () => {
+    const dst = findTv(syncDst);
+    if (!dst || syncing) return;
+    const session = tvSession(), pair = syncPair;
+    syncing = true; renderSyncPickers();
+    try {
+      const destination = await ensurePeerPin(dst);
+      if (!isCurrent(session) || pair !== syncPair || !sameHost(findTv(syncDst), destination)) return;
+      await api('/api/fleet/sync', 'POST', { undo: true }, destination, 12000);
+      toast(tr('تم التراجع','Sync undone') + ' · ' + dst.name);
+      if (dst === activeTv()) { refreshSoon(); loadStudio().catch(() => {}); }
+    } catch (err) { toast(err.message,true); }
+    finally { syncing = false; renderSyncPickers(); }
+  });
   $('btn-sync').addEventListener('click', async () => {
+    if (syncing || !await saveBeforeLeaving()) return;
     const src = findTv(syncSrc), dst = findTv(syncDst), session = tvSession();
     if (!src || !dst || src.id === dst.id) return toast('اختر تلفازين مختلفين', true);
-    const destination = { ...dst };
+    const pair = syncPair, mode = $('sync-mode').value;
     const groups = Object.keys(syncSel).filter(k => syncSel[k]);
     if (!groups.length) return toast('اختر مجموعة واحدة على الأقل', true);
     Object.keys(syncRes).forEach(k => delete syncRes[k]);
     const btn = $('btn-sync'), lbl = btn.querySelector('span');
-    btn.disabled = true; lbl.textContent = 'جارٍ القراءة من «' + src.name + '»…';
+    syncing = true; btn.disabled = true; lbl.textContent = 'جارٍ القراءة من «' + src.name + '»…';
     try {
-      const bundle = await api('/api/fleet/sync?groups=' + groups.join(','), 'GET', undefined, src, 8000);
-      if (!isCurrent(session) || !sameHost(dst, destination)) return;
-      lbl.textContent = 'جارٍ الكتابة إلى «' + dst.name + '»…';
-      const res = await api('/api/fleet/sync', 'POST', { groups: bundle.groups || {} }, destination, 10000);
+      const [source, destination] = await Promise.all([ensurePeerPin(src), ensurePeerPin(dst)]);
+      if (!isCurrent(session) || pair !== syncPair || !sameHost(findTv(syncSrc), source) || !sameHost(findTv(syncDst), destination)) return;
+      const bundle = await api('/api/fleet/sync?groups=' + groups.join(','), 'GET', undefined, source, 8000);
+      if (!isCurrent(session) || pair !== syncPair || !sameHost(findTv(syncDst), destination)) return;
+      const capability = await api('/api/fleet/sync?groups=1','GET',undefined,destination,8000);
+      if (capability.syncVersion !== 2 || (groups.includes('5') && bundle.syncVersion !== 2))
+        throw new Error(tr('حدّث التطبيق على التلفاز أولًا','Update the TV companion first'));
+      const body = { groups: bundle.groups || {}, mode, includeAdhan: groups.includes('5') };
+      if (body.groups[1]) delete body.groups[1].adhan;
+      const preview = await api('/api/fleet/sync','POST',Object.assign({ preview:true }, body),destination,10000);
+      if (!preview.preview || !preview.revision || !isCurrent(session) || pair !== syncPair) return;
+      const summary = groups.map(id => {
+        const changes = preview.diff[id] || [];
+        return localText(SYNC_GROUPS.find(g => g.id === id).ar) + ' (' + changes.length + ')';
+      }).join(' · ');
+      const warning = body.includeAdhan ? tr('قد يعمل أذان الفجر في الغرفة الأخرى. ', 'Fajr may sound in the other room. ') : '';
+      const heading = mode === 'replace' ? tr('استبدال','Replace') : tr('دمج','Merge');
+      if (!await askConfirm(heading + ' · ' + src.name + ' → ' + dst.name,
+        warning + tr('عدد الإعدادات المتغيرة · ', 'Changed settings · ') + summary, tr('تطبيق','Apply'), mode === 'replace')) return;
+      if (!isCurrent(session) || pair !== syncPair || !sameHost(findTv(syncDst), destination)) return;
+      const res = await api('/api/fleet/sync', 'POST', Object.assign({ revision: preview.revision }, body), destination, 12000);
       if (!isCurrent(session)) return;
+      syncSel[5] = false;
       const applied = (res.applied || []).map(String);
       let okN = 0;
       SYNC_GROUPS.forEach(g => {
@@ -2837,7 +3191,7 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
       groups.forEach(g => { syncRes[g] = { cls: 'fail', t: 'فشل' }; });
       toast('فشلت المزامنة: ' + err.message, true);
     } finally {
-      lbl.textContent = 'مزامنة الآن';
+      syncing = false; lbl.textContent = 'معاينة المزامنة';
       renderSyncPickers();
     }
   });
@@ -3018,6 +3372,28 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && openId) closeSheet(); });
   window.__tvBack = function () { if (openId) { closeSheet(); return true; } if (curTab !== 'home') { showTab('home'); return true; } return false; };
 
+  // An ephemeral password field keeps parent approval separate from saved pairing credentials.
+  let pinRequest = false;
+  async function requestParentPin(name) {
+    if (pinRequest) return '';
+    pinRequest = true;
+    const form = document.createElement('form');
+    form.setAttribute('role', 'dialog');
+    form.style.cssText = 'position:fixed;inset:0;top:0;right:0;bottom:0;left:0;background:rgba(0,0,0,.85);z-index:100001;display:flex;align-items:center;justify-content:center;padding:18px';
+    form.innerHTML = '<div class="card" style="background:var(--bg,#101820)"><label>' +
+      esc(tr('رمز ولي الأمر', 'Parent PIN') + ' · ' + name) +
+      '<input class="pin-in" type="password" inputmode="numeric" maxlength="4" autocomplete="off" required></label>' +
+      '<button class="btn btn-gold" type="submit">' + tr('تأكيد','Confirm') + '</button> <button class="btn btn-soft" type="button">' + tr('إلغاء','Cancel') + '</button></div>';
+    document.body.appendChild(form);
+    const input = form.querySelector('input');
+    input.focus();
+    return new Promise(resolve => {
+      function done(value) { input.value = ''; form.remove(); pinRequest = false; resolve(value); }
+      form.onsubmit = e => { e.preventDefault(); const pin = normDigits(input.value); if (/^[0-9]{4}$/.test(pin)) done(pin); };
+      form.querySelector('[type=button]').onclick = () => done('');
+      form.onkeydown = e => { if (e.key === 'Escape') { e.stopPropagation(); done(''); } };
+    });
+  }
   let confirmResolve = null;
   function askConfirm(title, text, okLabel, danger) {
     return new Promise(resolve => {
@@ -3048,6 +3424,7 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
     }).join('') || '<div class="empty">لا توجد أجهزة بعد</div>');
   }
   async function addTv() {
+    if (!await saveBeforeLeaving()) return;
     let ip = normDigits($('add-ip').value).trim().replace(/^https?:\/\//i, '').replace(/\/.*$/, '');
     let port = Number(normDigits($('add-port').value).trim()) || 0;
     const hp = /^(.+):(\d{2,5})$/.exec(ip);
@@ -3068,6 +3445,9 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
       if (pmac) probe.mac = pmac;
       if (!$('add-name').value.trim()) probe.name = String((self && (self.roomName || self.name)) || st.roomName || 'تلفاز').slice(0, 32);
       tvStateCache[probe.id] = st; statusMap[probe.id] = classify(st);
+      if ($('add-name').value.trim()) {
+        await api('/api/fleet/peers','POST',{ roomName:probe.name },probe,6000).catch(err => toast(err.message,true));
+      }
     } catch (err) {
       if (err.auth) { btn.disabled = false; lbl.textContent = 'فحص وإضافة'; return toast('رمز الاقتران غير صحيح لهذا التلفاز', true); }
       statusMap[probe.id] = 'offline';
@@ -3379,25 +3759,40 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
   }
 
   /* ── adhan ── */
+  let previewRev = 0;
   function renderAdhanSheet() {
     const root = $('sb-adhan'), a = adhanCfg(), iq = iqamaCfg();
     if (!root.__built) {
       root.innerHTML = '<div class="list">' + swRow('bell', 'تشغيل الأذان', 'يُرفع الأذان تلقائيًا في وقت كل صلاة', 'data-adhan-on', a.enabled) + '</div>' +
         '<span class="lbl">صوت المؤذن</span><div class="mz-grid">' + MUEZZINS.map(m => '<button type="button" class="chip" data-mz="' + m.id + '">' + esc(m.ar) + '</button>').join('') + '</div>' +
+        '<span class="lbl">صوت الأذان على التلفاز (يعود تلقائيًا بعد انتهائه)</span><div class="mz-grid">' + [[12,'هادئ ١٢'],[18,'معتدل ١٨'],[25,'متوسط ٢٥'],[35,'واضح ٣٥'],[0,'تلقائي (١٢–٢٨)']].map(v => '<button type="button" class="chip" data-avol="' + v[0] + '">' + v[1] + '</button>').join('') + '</div>' +
+        '<span class="lbl">صوت الفجر</span><div class="mz-grid">' + [8,12,18,25,35].map(v =>
+          '<button type="button" class="chip" data-fvol="' + v + '">' + toAr(v) + '</button>').join('') + '</div>' +
+        swRow('moon','صامت حتى بعد الفجر','تنبيهات مرئية فقط','data-silence',false) +
+        '<span class="lbl">ساعات الهدوء</span><div class="inline-actions"><input type="time" class="field" id="quiet-start" aria-label="من"><input type="time" class="field" id="quiet-end" aria-label="إلى"></div><button type="button" class="btn btn-line" id="quiet-clear">إلغاء ساعات الهدوء</button>' +
         '<span class="lbl">الصلوات ودقائق الإقامة بعد الأذان</span><div class="list">' + PRAYERS.map(p =>
           '<div class="row iq-row"><span class="row-t"><b>' + p.ar + '</b></span>' +
           '<span class="stepper"><button type="button" data-iq="' + p.id + '" data-d="-1" aria-label="إنقاص إقامة ' + p.ar + '">' + ic('minus') + '</button><output data-iq-out="' + p.id + '"></output><button type="button" data-iq="' + p.id + '" data-d="1" aria-label="زيادة إقامة ' + p.ar + '">' + ic('plus') + '</button></span>' +
-          '<span class="sw"><input type="checkbox" data-pr="' + p.id + '" aria-label="أذان ' + p.ar + '"><span></span></span></div>').join('') + '</div>' +
-        '<div class="sheet-foot"><button type="button" class="btn btn-gold wide" id="btn-adhan-test">' + ic('vol', 's') + 'تجربة صوت الأذان على التلفاز</button></div>';
+          '<select class="field" style="width:auto;max-width:34%" data-pr="' + p.id + '" aria-label="' + p.ar + '"><option value="audio">صوت</option><option value="visual">مرئي</option><option value="off">إيقاف</option></select></div>').join('') + '</div>' +
+        '<div class="sheet-foot"><button type="button" class="btn btn-gold" id="btn-adhan-test">تجربة الأذان</button> ' +
+        '<button type="button" class="btn btn-line" id="btn-fajr-test">تجربة الفجر</button> ' +
+        '<button type="button" class="btn btn-danger" id="btn-adhan-stop">إيقاف</button></div>';
       root.__built = true;
     }
     const en = root.querySelector('[data-adhan-on]'); if (en) en.checked = !!a.enabled;
+    qsa('[data-fvol]', root).forEach(b => b.classList.toggle('on', Number(b.dataset.fvol) === a.fajrVolume));
+    root.querySelector('[data-silence]').checked = a.silenceUntilMorning === true || a.silenceUntilMorning > Date.now();
+    ['start','end'].forEach(key => {
+      const el = $('quiet-' + key);
+      if (document.activeElement !== el && !el.dataset.editing) el.value = (a.quietHours || {})[key] || '';
+    });
     qsa('[data-mz]', root).forEach(b => b.classList.toggle('on', b.dataset.mz === a.muezzin));
+    qsa('[data-avol]', root).forEach(b => b.classList.toggle('on', Number(b.dataset.avol) === a.volume));
     PRAYERS.forEach(p => {
       const out = root.querySelector('[data-iq-out="' + p.id + '"]');
       if (out) { const txt = arMinutes(iq[p.id]); if (out.textContent !== txt) out.textContent = txt; }
       const cb = root.querySelector('[data-pr="' + p.id + '"]');
-      if (cb) cb.checked = !!a.prayers[p.id];
+      if (cb) cb.value = a.perPrayer[p.id] || (a.prayers[p.id] ? 'audio' : 'off');
     });
   }
 
@@ -3413,14 +3808,26 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
         return '<button type="button" data-' + attr + '="' + esc(v) + '" class="' + (v === current ? 'on' : '') + '">' + esc(label) + '</button>';
       }).join('') + '</div>';
     }
+    const alarm = cfg.activeAlarm || cfg.nextAlarm;
+    const alarmInfo = alarm ? '<p class="power-note">' + tr('السحور','Suhoor') + ' · ' +
+      esc(new Date(alarm.timeMs).toLocaleString(remoteLang)) + '</p>' +
+      (cfg.activeAlarm ? '<button class="btn btn-line" data-alarm-id="' + esc(alarm.occurrenceId) + '" data-alarm-action="snooze">غفوة ٥ دقائق</button>' : '') +
+      '<button class="btn btn-line" data-alarm-id="' + esc(alarm.occurrenceId) + '" data-alarm-action="dismiss">تجاهل المنبه</button>' : '';
     setHTML($('sb-power'), '<span class="lbl">الإضاءة الخلفية ليلًا</span>' +
       choices('bl', ['auto', '0', '5', '10'], bl, '٪') +
       '<p class="power-note">عند تفعيل الوضع الليلي على الشاشة الرئيسية، يضبط الخيار الذكي الإضاءة على ٠٪ من السادسة مساءً حتى السادسة صباحًا، وعلى ١٠٪ بقية اليوم.</p>' +
-      '<span class="lbl">التعتيم بعد الخمول</span>' +
+      '<span class="lbl">توفير الطاقة بعد الخمول</span>' +
       choices('idle', ['0', '5', '15', '30'], idle, ' د') +
-      '<p class="power-note">تخفت الشاشة الرئيسية عند الخمول دون تشغيل صوت. وبعد مدة مماثلة ' +
+      '<p class="power-note">بعد المدة المحددة دون نشاط أو صوت ' +
       (cfg.idleAction === 'standby' ? 'ينتقل التلفاز إلى وضع الاستعداد.' : 'تنطفئ الشاشة.') + '</p>' +
-      '<span class="lbl">الاستيقاظ</span><div class="list">' + swRow('sun', 'الاستيقاظ لوقت الصلاة', 'تشتغل الشاشة تلقائيًا قبيل الأذان', 'data-wake', !!cfg.prayerWake) + '</div>');
+      '<span class="lbl">الاستيقاظ</span><div class="list">' + swRow('sun', 'الاستيقاظ لوقت الصلاة', 'تشتغل الشاشة تلقائيًا قبيل الأذان', 'data-wake', !!cfg.prayerWake) + '</div>' +
+      swRow('moon','تعتيم الفجر','بدء الاستيقاظ بإضاءة خافتة','data-fajr-dim',cfg.fajrNightDim !== false) +
+      swRow('bell','منبه السحور','خلال رمضان','data-suhoor',!!(remote.settings.ramadan || {}).suhoor) + alarmInfo +
+      '<span class="lbl">قبل الأذان بـ</span>' +
+      choices('wakeb', ['5', '10', '15', '20'], String(cfg.wakeBeforeMin || 5), ' د') +
+      '<span class="lbl">الإغلاق من وقت الصلاة</span><div class="seg">' +
+      [['5m','٥ د'],['iqama','بعد الإقامة'],['20m','٢٠ د'],['30m','٣٠ د'],['45m','٤٥ د']].map(v => '<button type="button" data-wakeoff="' + v[0] + '" class="' + ((cfg.afterAdhanOff || '5m') === v[0] ? 'on' : '') + '">' + v[1] + '</button>').join('') +
+      '</div><p class="power-note">إذا استيقظ التلفاز تلقائيًا للصلاة ولم يستخدمه أحد، يُغلق تلقائيًا بعد المدة المختارة ويعيد ضبط المؤقّت للصلاة التالية.</p>');
   }
 
   /* ── studio ── */
@@ -3457,7 +3864,7 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
           '<button type="button" class="btn btn-gold wide" id="btn-add-rad" style="margin-top:14px">' + ic('plus', 's') + 'إضافة الإذاعة</button>') +
         '<span class="lbl">المضافة <span id="cnt-rad"></span></span><div class="list" id="ls-custom-rad"></div>' +
         '<span class="lbl lbl-split">الإذاعات المدمجة<small class="lbl-cap">الظهور على التلفاز</small></span><div class="list" id="ls-builtin-rad"></div></div>' +
-      '<div class="c-foot"><button type="button" class="btn btn-danger wide" id="btn-reset">' + ic('refresh', 's') + 'استعادة القوائم الافتراضية</button><small>يحذف المضاف ويُظهر كل المحتوى المدمج</small></div>';
+      '<div class="c-foot"><button type="button" class="btn btn-danger wide" id="btn-reset">' + ic('refresh', 's') + 'إظهار المحتوى المدمج</button><button type="button" class="btn btn-danger wide" id="btn-clear-family">حذف إضافات الأسرة</button></div>';
   }
   function ensureContent() { if (contentBuilt) return; $('content-body').innerHTML = buildContent(); contentBuilt = true; }
   let chArt = ART_OPTS[0][0];
@@ -3583,6 +3990,7 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
       if (undoFn) toastUndo(msg, undoFn);
       else toast(msg || 'تم الحفظ وتحديث الشاشة');
       loadStudio().catch(() => {}); // Refresh channel-number matches.
+      return true;
     } catch (err) {
       if (!isCurrent(session) || request !== studioRev) return;
       if (savedCustom) studio.custom = JSON.parse(savedCustom);
@@ -3683,10 +4091,15 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
   async function addRadio() {
     if (!needStudio()) return;
     const name = $('rad-name').value.trim(), u = $('rad-url').value.trim();
+    let parsed;
+    try { parsed = new URL(u); } catch (_) {}
+    if (!parsed || !parsed.hostname.includes('.') || parsed.username || parsed.password || /\s/.test(u) || u.length > 400)
+      return toast(tr('أدخل رابط بث إذاعي صالحًا','Enter a valid radio stream URL'),true);
     if (!name || !/^https?:\/\//i.test(u)) return toast('أدخل اسم الإذاعة ورابط بث يبدأ بـ \u2066https://\u2069', true);
     studio.custom.customRadios.push({ id: 'custom-rad-' + Date.now().toString(36), name, subtitle: $('rad-sub').value.trim() || 'بث مباشر', urls: [u], category: 'إذاعات', art: 'assets/img/cards/art-cairo.webp' });
-    $('rad-name').value = ''; $('rad-sub').value = ''; $('rad-url').value = '';
-    await saveStudio('أُضيفت الإذاعة');
+    if (await saveStudio('أُضيفت الإذاعة')) {
+      $('rad-name').value = ''; $('rad-sub').value = ''; $('rad-url').value = '';
+    }
   }
 
   /* ── health ── */
@@ -3783,7 +4196,7 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
       if (inst) inst.style.display = 'none';
       return;
     }
-    const cur = d.currentVersion || remote.tvVersion || '5.2.0';
+    const cur = d.currentVersion || remote.tvVersion || '6.2.0';
     const latest = d.latestVersion || cur;
     const avail = !!d.updateAvailable;
     setHTML(box,
@@ -3798,7 +4211,7 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
   async function checkTvOta(force) {
     paintTvOta(null);
     try {
-      const r = await api('/api/system/ota/check' + (force ? '?force=1' : ''), 'GET', null, activeTv(), 15000);
+      const r = await api('/api/system/ota/check' + (force ? '?force=1' : ''), 'GET', undefined, activeTv(), 15000);
       tvOtaData = r;
       paintTvOta(r);
     } catch (e) {
@@ -3864,7 +4277,7 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
   }
   async function loadSmartHome() {
     try {
-      const r = await api('/api/smarthome', 'GET', null, activeTv(), 8000);
+      const r = await api('/api/smarthome', 'GET', undefined, activeTv(), 8000);
       const c = (r && r.config) || {}, st = (r && r.status) || {};
       $('sh-mqtt-en').checked = !!c.enabled;
       $('sh-mqtt-host').value = c.host || '';
@@ -3937,6 +4350,7 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
   /* ── pin ── */
   function buildPin() {
     return '<p style="color:var(--muted);margin:0 0 14px;line-height:1.8;font-size:13.5px">أدخل رمز الاقتران المكوّن من أربعة أرقام من شاشة «<span id="pin-tv"></span>» أو من إعدادات التلفاز.</p>' +
+      '<label class="lbl" for="pair-room">اسم الغرفة</label><input class="field" id="pair-room" maxlength="32" placeholder="اسم الغرفة (اختياري)">' +
       '<input class="pin-in" id="pin-in" inputmode="numeric" maxlength="4" autocomplete="one-time-code" placeholder="····">' +
       '<p id="pin-status" style="text-align:center;color:var(--faint);font-size:12.5px;margin:12px 0 14px">يُحفظ تلقائيًا على هذا الهاتف حتى لو تغيّر IP التلفاز</p>' +
       '<button class="btn btn-ghost wide" type="button" id="btn-show-pin-tv">إظهار الرمز على شاشة التلفاز مرة أخرى</button>';
@@ -3966,6 +4380,9 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
   function renderPin() {
     const tv = activeTv();
     $('pin-tv').textContent = tv ? tv.name : 'التلفاز';
+    if ($('pair-room').dataset.tv !== (tv && tv.id)) {
+      $('pair-room').value = ''; $('pair-room').dataset.tv = tv && tv.id;
+    }
     const el = $('pin-in');
     if (document.activeElement !== el) el.value = pinOf(tv);
     const btn = $('btn-show-pin-tv');
@@ -4004,10 +4421,15 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
   }
 
   /* ══════════ switching + loading ══════════ */
-  function switchTv(id, force) {
+  async function switchTv(id, force) {
+    if (!await saveBeforeLeaving()) {
+      if (!await askConfirm(tr('تعديلات غير محفوظة','Unsaved changes'),tr('تعذّر الحفظ. تجاهل التعديلات وتبديل التلفاز؟','Could not save. Discard these edits and switch TVs?'),tr('تجاهل','Discard'),true)) return;
+    }
+    if ($('volume-hud')) $('volume-hud').hidden = true;
     const tv = findTv(id);
     if (!tv || (fleet.activeId === id && !force)) return;
     activeTvGen++;
+    if ($('quiet-start')) { delete $('quiet-start').dataset.editing; delete $('quiet-end').dataset.editing; }
     disarmPower(); stopHold();
     clearTimeout(tpTimer); tpTimer = null; tpBusy = false; tpInFlightPromise = null; tpId = null; accX = accY = 0; tp.classList.remove('touching');
     clearTimeout(volFallbackT); volFallbackT = null; lastActiveReconcile = 0;
@@ -4022,6 +4444,7 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
     closeEvents();
     studio = null; resolvedYt = null; remote = freshRemote(); pinPrompted = false; themeHold = null;
     hydrateStateSnap(tv);
+    useLanguage(remote.settings.lang);
     applyMobileTheme(pick(tvStateCache[id], 'settings.theme', remote.settings.theme || ''));
     $('pin-notice').hidden = true;
     dirty.home = dirty.sync = dirty.settings = true;
@@ -4029,7 +4452,12 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
     if (!force) toast('التحكم الآن: ' + tv.name);
     loadActive();
   }
-  async function loadActive() {
+  let activeLoad = null;
+  function loadActive() {
+    activeLoad = restoreActiveTv();
+    return activeLoad;
+  }
+  async function restoreActiveTv() {
     const tv = activeTv(), session = tvSession();
     if (!tv) { renderFleet(); return; }
     $('offline').hidden = true;
@@ -4184,6 +4612,12 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
       remoteAction(p, 'فُتح «' + room.querySelector('b').textContent + '» على التلفاز').catch(() => {});
       return;
     }
+    const actBtn = t.closest('[data-action]');
+    if (actBtn && actBtn.dataset.action === 'open-qibla') {
+      actBtn.classList.add('flash'); setTimeout(() => actBtn.classList.remove('flash'), 700);
+      remoteAction({ action: 'open-qibla' }, 'فُتحت بوصلة القبلة على التلفاز').catch(() => {});
+      return;
+    }
     const vb = t.closest('[data-vol]'); if (vb) return volAction(Number(vb.dataset.vol));
     const st = t.closest('[data-step]'); if (st) return setDisplay(Number(st.dataset.step));
     const sm = t.closest('[data-min]');
@@ -4224,7 +4658,7 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
     if (t.closest('#sr-play')) return surahMode === 'mushaf' ? mushafJumpSurah() : playSurah();
     const th = t.closest('button.theme[data-theme]');
     if (th) { const id = th.dataset.theme; themeHold = { id, until: Date.now() + 6000 }; applyMobileTheme(id); return setPatch({ theme: id }); }
-    const lg = t.closest('[data-lang]'); if (lg) return setPatch({ lang: lg.dataset.lang });
+    const lg = t.closest('[data-lang]'); if (lg) { useLanguage(lg.dataset.lang); return setPatch({ lang: lg.dataset.lang }); }
     const ui = t.closest('[data-ui]'); if (ui) return setPatch({ uiMode: ui.dataset.ui });
     const ct = t.closest('[data-city]');
     if (ct) {
@@ -4235,10 +4669,28 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
     if (t.closest('[data-clear-gps]')) { setPatch({ customLoc: null }); toast('أُلغي تحديد الموقع بالـ GPS — اختر مدينتك'); return; }
     if (t.closest('#btn-city-gps')) { const tv = activeTv(); if (tv) runGps($('btn-city-gps'), [tv], null); return; }
     const mz = t.closest('[data-mz]'); if (mz) { const a = adhanCfg(); a.muezzin = mz.dataset.mz; return setPatch({ adhan: a }); }
+    const av = t.closest('[data-avol]'); if (av) { const a = adhanCfg(); const v = Number(av.dataset.avol); a.volume = v === 0 ? 0 : Math.max(8, Math.min(50, v || 18)); return setPatch({ adhan: a }); }
     const iq = t.closest('[data-iq]'); if (iq) { const q = iqamaCfg(); q[iq.dataset.iq] = Math.max(0, Math.min(45, (Number(q[iq.dataset.iq]) || 0) + Number(iq.dataset.d))); return setPatch({ iqama: q }); }
-    if (t.closest('#btn-adhan-test')) return remoteAction({ action: 'adhan-test', id: adhanCfg().muezzin }, 'يُرفع الأذان التجريبي على التلفاز').catch(() => {});
+    const fv = t.closest('[data-fvol]');
+    if (fv) return setPatch({ adhan: Object.assign(adhanCfg(), { fajrVolume: Number(fv.dataset.fvol) }) });
+    if (t.closest('#quiet-clear')) {
+      delete $('quiet-start').dataset.editing; delete $('quiet-end').dataset.editing;
+      return setPatch({ adhan: Object.assign(adhanCfg(), { quietHours: null }) });
+    }
+    if (t.closest('#btn-adhan-stop')) { previewRev++; return remoteAction({ action:'stop' }).catch(() => {}); }
+    if (t.closest('#btn-adhan-test,#btn-fajr-test')) {
+      const rev = ++previewRev, session = tvSession(), fajr = !!t.closest('#btn-fajr-test');
+      return saveBeforeLeaving().then(ok => {
+        if (ok && rev === previewRev && isCurrent(session)) return remoteAction({ action:'adhan-test', prayer:fajr ? 'fajr' : 'preview', id:adhanCfg().muezzin });
+      }).catch(() => {});
+    }
+    const alarmAction = t.closest('[data-alarm-action]');
+    if (alarmAction) return api('/api/power/suhoor','POST',{ action:alarmAction.dataset.alarmAction, occurrenceId:alarmAction.dataset.alarmId })
+      .then(loadPower).catch(err => toast(err.message,true));
     const idle = t.closest('[data-idle]'); if (idle) return setPower({ idleDimMin: Number(idle.dataset.idle) });
     const bl = t.closest('[data-bl]'); if (bl) return setPower({ nightBacklight: bl.dataset.bl === 'auto' ? 'auto' : Number(bl.dataset.bl) });
+    const wb = t.closest('[data-wakeb]'); if (wb) return setPower({ wakeBeforeMin: Number(wb.dataset.wakeb) || 5 });
+    const wo = t.closest('[data-wakeoff]'); if (wo) return setPower({ afterAdhanOff: wo.dataset.wakeoff });
     if (t.closest('#btn-add')) return addTv();
     if (t.closest('#btn-scan')) { const b = AB(); if (!(b && b.scanQr)) { openSheet('qr'); return; } try { const r = b.scanQr(); if (typeof r === 'string' && r) handleQrText(r); else if (r && typeof r.then === 'function') r.then(handleQrText); } catch (_) { toast('تعذّر فتح الكاميرا', true); } return; }
     const stt = t.closest('[data-st]'); if (stt) { studioTab = stt.dataset.st; lsSet('itv.ctab', studioTab); return renderStudio(); }
@@ -4280,13 +4732,16 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
       const d2 = t.closest('[data-del-ch]'); if (d2) return delWithUndo('customChannels', Number(d2.dataset.delCh), n => 'حُذفت «' + n + '»');
       const d3 = t.closest('[data-del-rad]'); if (d3) return delWithUndo('customRadios', Number(d3.dataset.delRad), n => 'حُذفت «' + n + '»');
     }
-    if (t.closest('#btn-reset')) {
+    if (t.closest('#btn-reset, #btn-clear-family')) {
       if (!needStudio()) return;
       const session = tvSession();
-      askConfirm('استعادة الافتراضي', 'سيتم حذف كل الشيوخ والقنوات والإذاعات المضافة وإظهار كل المحتوى المدمج من جديد.', 'استعادة', true).then(ok => {
+      const clear = !!t.closest('#btn-clear-family');
+      askConfirm(clear ? tr('حذف إضافات الأسرة','Clear family additions') : tr('إظهار المحتوى المدمج','Restore built-in items'),
+        clear ? tr('حذف كل الإضافات مع إبقاء المخفي كما هو؟','Remove all family additions and keep hidden items hidden?')
+          : tr('إظهار المحتوى المخفي دون حذف الإضافات؟','Show hidden items and keep family additions?'), tr('تأكيد','Confirm'), clear).then(ok => {
         if (!ok || !isCurrent(session)) return;
-        studio.custom = { hiddenSheikhs: [], customSheikhs: [], hiddenChannels: [], customChannels: [], hiddenRadios: [], customRadios: [] };
-        saveStudio('استُعيدت القوائم الافتراضية');
+        ['Sheikhs','Channels','Radios'].forEach(key => { studio.custom[(clear ? 'custom' : 'hidden') + key] = []; });
+        saveStudio(tr('تم الحفظ','Saved'));
       });
       return;
     }
@@ -4305,7 +4760,18 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
     if (t.matches('[data-group]')) { syncSel[t.dataset.group] = t.checked; return; }
     if (t.matches('[data-set="largePrint"]')) return setPatch({ largePrint: t.checked });
     if (t.matches('[data-adhan-on]')) { const a = adhanCfg(); a.enabled = t.checked; return setPatch({ adhan: a }); }
-    if (t.matches('[data-pr]')) { const a = adhanCfg(); a.prayers[t.dataset.pr] = t.checked; return setPatch({ adhan: a }); }
+    if (t.matches('[data-pr]')) {
+      const a = adhanCfg(); a.perPrayer[t.dataset.pr] = t.value; a.prayers[t.dataset.pr] = t.value !== 'off'; return setPatch({ adhan: a });
+    }
+    if (t.matches('[data-silence]')) return setPatch({ adhan: Object.assign(adhanCfg(), { silenceUntilMorning: t.checked }) });
+    if (t.matches('[data-fajr-dim]')) return setPower({ fajrNightDim: t.checked });
+    if (t.matches('[data-suhoor]')) return setPatch({ ramadan: Object.assign({}, remote.settings.ramadan, { suhoor: t.checked }) });
+    if (t.matches('#quiet-start,#quiet-end')) {
+      const start = $('quiet-start').value, end = $('quiet-end').value;
+      if (!start || !end) { t.dataset.editing = '1'; return; }
+      delete $('quiet-start').dataset.editing; delete $('quiet-end').dataset.editing;
+      return setPatch({ adhan: Object.assign(adhanCfg(), { quietHours: { start, end } }) });
+    }
     if (t.matches('[data-wake]')) return setPower({ prayerWake: t.checked });
     if (studio && t.matches('[data-tog-sh]')) return toggleHidden('hiddenSheikhs', t.dataset.togSh, t.checked);
     if (studio && t.matches('[data-tog-ch]')) return toggleHidden('hiddenChannels', t.dataset.togCh, t.checked);
@@ -4345,6 +4811,10 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
     const session = tvSession();
     refreshRemote(v).then(st => {
       if (!st || !isCurrent(session) || inputRev !== pinInputRev) return;
+      const room = $('pair-room') && $('pair-room').value.trim();
+      if (room) api('/api/fleet/peers','POST',{ roomName:room },{ ...session.tv, pin:v }).then(() => {
+        if (isCurrent(session)) { tv.name = room; saveFleet(); renderFleet(); }
+      }).catch(err => toast(err.message,true));
       stEl.textContent = 'تم الاقتران بنجاح'; stEl.style.color = 'var(--ok)';
       haptic('medium');
       loadStudio().catch(() => {}); openEvents();
@@ -4424,6 +4894,7 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
     finally { input.value = ''; }
   }
   async function forgetTv() {
+    if (!await saveBeforeLeaving()) return;
     const tv = activeTv();
     if (!tv || isOriginTv(tv)) return;
     const ok = await askConfirm('إزالة الجهاز', 'ستُزال «' + tv.name + '» من قائمة الأجهزة على هذا الهاتف فقط.', 'إزالة', true);
@@ -4466,6 +4937,7 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
   async function boot() {
     initFleet();
     hydrateStateSnap(activeTv());
+    useLanguage(remote.settings.lang);
     applyMobileTheme(remote.settings.theme || lsGet('itv.theme'), true);
     dirty.home = dirty.sync = dirty.settings = true;
     showTab(lsGet('itv.tab') || 'home', true);

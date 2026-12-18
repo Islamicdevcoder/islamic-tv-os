@@ -49,6 +49,15 @@
     moreTb.setAttribute('aria-expanded', String(pills.classList.toggle('tb-open')));
   });
 
+  function tr(key, arFb, enFb) {
+    const i18n = window.IslamicI18n;
+    if (i18n && typeof i18n.t === 'function') {
+      const v = i18n.t(key);
+      if (v && v !== key) return v;
+    }
+    return root.lang === 'ar' ? arFb : enFb;
+  }
+
   function updateLabels() {
     const short = labels[root.lang] || labels.en;
     tabs.forEach((tab, i) => {
@@ -56,14 +65,11 @@
       const value = active ? short[i] : (window.IslamicI18n ? window.IslamicI18n.t(keys[i]) : original[i]);
       if (tab.textContent !== value) tab.textContent = value;
     });
-    const arabic = root.lang === 'ar';
-    const title = preview ? (arabic ? 'الوضع المحمول' : 'Mobile View') : '16:9';
-    const name = preview ? title : (arabic ? 'معاينة التلفاز 16:9' : 'Preview TV layout 16:9');
+    const title = preview ? tr('mobileView', 'الوضع المحمول', 'Mobile View') : '16:9';
+    const name = preview ? title : tr('previewTvLayout', 'معاينة التلفاز 16:9', 'Preview TV layout 16:9');
     if (toggle.textContent !== title) toggle.textContent = title;
     if (toggle.getAttribute('aria-label') !== name) toggle.setAttribute('aria-label', name);
-    const i18n = window.IslamicI18n;
-    const moreKey = i18n && typeof i18n.t === 'function' ? i18n.t('mushaf.more') : '';
-    const moreName = moreKey && moreKey !== 'mushaf.more' ? moreKey : (arabic ? 'المزيد' : 'More');
+    const moreName = tr('mushaf.more', 'المزيد', 'More');
     if (moreTb.getAttribute('aria-label') !== moreName) moreTb.setAttribute('aria-label', moreName);
   }
 
@@ -125,13 +131,15 @@
   }
 
   function syncLayout() {
+    const isPortraitViewport = !!window.IslamicAndroid || window.innerHeight > window.innerWidth;
     const portrait = root.classList.contains('is-mobile-portrait') &&
-      !body.classList.contains('force-tv-view') && window.innerHeight > window.innerWidth;
+      !body.classList.contains('force-tv-view') && isPortraitViewport;
     if (portrait !== active) {
       active = portrait;
       // A narrow native window or a resize straight to 1920x1080 can retain
       // the stage class. Only enable the dialog sheet in an eligible browser.
-      root.toggleAttribute('data-mobile-ux', active);
+      if (active) root.setAttribute('data-mobile-ux', '');
+      else root.removeAttribute('data-mobile-ux');
       const listen = active ? 'addEventListener' : 'removeEventListener';
       stage[listen]('touchstart', startTouch, { passive: true });
       stage[listen]('touchcancel', cancelTouch, { passive: true });
@@ -147,13 +155,14 @@
           contentChanges.observe(document.getElementById(id), { childList: true });
         }
         pills.appendChild(moreTb);
+        pills.classList.add('has-more');
         pills.appendChild(toggle);
         const app = window.__ISLAMIC_APP__;
         if (app && app.v53 && typeof app.v53.hydrateIcons === 'function') app.v53.hydrateIcons(moreTb);
       } else {
         gesture = null;
         moreTb.remove();
-        pills.classList.remove('tb-open');
+        pills.classList.remove('has-more', 'tb-open');
         moreTb.setAttribute('aria-expanded', 'false');
         translations.disconnect();
         roomChanges.disconnect();
@@ -166,24 +175,18 @@
 
   function togglePreview() {
     preview = body.classList.toggle('force-tv-view');
+    toggle.classList.toggle('is-tv-preview', preview);
     if (preview) {
       // This control must live outside the scaled stage when portrait CSS is inactive.
-      Object.assign(toggle.style, {
-        position: 'fixed', top: 'max(12px, env(safe-area-inset-top))', right: '12px',
-        zIndex: '150', padding: '8px 16px', minHeight: '42px', borderRadius: '24px',
-        color: '#ffe9aa', background: '#13223a', border: '1px solid #b89854',
-        fontSize: '14px', fontWeight: '700', touchAction: 'manipulation'
-      });
       body.appendChild(toggle);
     } else {
-      toggle.removeAttribute('style');
       toggle.remove();
     }
     window.dispatchEvent(new Event('resize'));
   }
   toggle.addEventListener('click', togglePreview);
   window.addEventListener('resize', () => {
-    if (preview && (window.innerWidth >= 900 || window.innerHeight <= window.innerWidth)) togglePreview();
+    if (preview && !window.IslamicAndroid && (window.innerWidth >= 900 || window.innerHeight <= window.innerWidth)) togglePreview();
     else syncLayout();
   });
   new MutationObserver(syncLayout).observe(root, { attributes: true, attributeFilter: ['class', 'lang'] });
@@ -200,9 +203,7 @@
     more.setAttribute('aria-controls', 'm-rail');
     more.innerHTML = '<i data-icon="chev-d"></i><b></b>';
     const paintMore = () => {
-      const i18n = window.IslamicI18n;
-      const v = i18n && typeof i18n.t === 'function' ? i18n.t('mushaf.more') : '';
-      const text = v && v !== 'mushaf.more' ? v : (root.lang === 'ar' ? 'المزيد' : 'More');
+      const text = tr('mushaf.more', 'المزيد', 'More');
       const b = more.querySelector('b');
       if (b.textContent !== text) b.textContent = text;
     };
