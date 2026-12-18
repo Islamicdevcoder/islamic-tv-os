@@ -61,7 +61,7 @@ for name, route, act in [
     steps = ('@more', action(act)) if act in ('pickSurah', 'pickJuz', 'pickReciter', 'pickRepeat') else (action(act),)
     view('picker-' + name, route, '#picker-modal.is-open', *steps)
 for i, name in enumerate(['country', 'city']):
-    view('picker-' + name, 'settings', '#picker-modal.is-open', action('setCity'),
+    view('picker-' + name, 'settings', '#picker-modal.is-open', '#settings-modal [data-action="setCity"]',
          *(['#picker-grid button'] * i))
 view('scholars', 'scholars', '.sl-card')
 view('scholar', 'scholars', '.hlib-card', '.sl-card')
