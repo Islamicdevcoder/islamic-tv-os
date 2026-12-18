@@ -16,6 +16,8 @@
 ![15 Languages](https://img.shields.io/badge/languages-15-465880?style=flat-square)
 ![Zero Telemetry](https://img.shields.io/badge/telemetry-zero-146c42?style=flat-square)
 [![CI](https://img.shields.io/github/actions/workflow/status/Islamicdevcoder/islamic-tv-os/ci-verify.yml?branch=main&style=flat-square&label=CI)](https://github.com/Islamicdevcoder/islamic-tv-os/actions/workflows/ci-verify.yml)
+[![Chrome Web Store](https://img.shields.io/badge/Chrome%20Web%20Store-%D9%85%D8%AA%D9%88%D9%81%D8%B1-0d4a46?style=flat-square)](https://chromewebstore.google.com/detail/fckijnloohonggkipfeedfcclibfapma)
+[![Microsoft Edge Add-ons](https://img.shields.io/badge/Edge%20Add--ons-%D9%85%D8%AA%D9%88%D9%81%D8%B1-146c42?style=flat-square)](https://microsoftedge.microsoft.com/addons/detail/meellfgjfakonbkdioggenanbgbdkonc)
 
 </div>
 
