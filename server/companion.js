@@ -2181,7 +2181,7 @@ const DisplayCtrl = (() => {
             if (t.unref) t.unref();
           }
         }).catch(() => {});
-      } else if (isStandbyState(next)) {
+      } else if (prev !== next && isStandbyState(next)) {
         handleSuspendOrOff('powerState=' + next);
       }
     });

@@ -171,7 +171,7 @@ def main() -> int:
 
     # 9. Static Android phone sanctuary WebView viewport guard in MainActivity.java
     main_java = read("android-app/src/com/islamic/tv/remote/MainActivity.java")
-    sanc_m = re.search(r"private\s+WebView\s+createSanctuary\(\)\s*\{(.*?)\n    \}", main_java, re.S)
+    sanc_m = re.search(r"private\s+(?:Sanctuary)?WebView\s+createSanctuary\(\)\s*\{(.*?)\n    \}", main_java, re.S)
     if not sanc_m:
         errors.append("MainActivity.java: missing createSanctuary()")
     else:
