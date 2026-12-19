@@ -467,7 +467,8 @@ fn wake_packet(mac: &str) -> Result<[u8; 102], String> {
 
 fn is_disallowed_ipv4(ip: Ipv4Addr) -> bool {
     let o = ip.octets();
-    ip.is_private()
+    o[0] == 0
+        || ip.is_private()
         || ip.is_loopback()
         || ip.is_link_local()
         || ip.is_broadcast()
@@ -478,14 +479,16 @@ fn is_disallowed_ipv4(ip: Ipv4Addr) -> bool {
 
 fn is_disallowed_ipv6(ip: Ipv6Addr) -> bool {
     let seg0 = ip.segments()[0];
-    if let Some(v4) = ip.to_ipv4() {
-        return is_disallowed_ipv4(v4);
-    }
-    ip.is_loopback()
+    if ip.is_loopback()
         || ip.is_unspecified()
         || ip.is_multicast()
         || (seg0 & 0xfe00) == 0xfc00
         || (seg0 & 0xffc0) == 0xfe80
+    {
+        return true;
+    }
+    ip.to_ipv4_mapped().is_some_and(is_disallowed_ipv4)
+        || ip.to_ipv4().is_some_and(is_disallowed_ipv4)
 }
 
 fn validate_external_url(url: &str) -> Result<(), String> {
