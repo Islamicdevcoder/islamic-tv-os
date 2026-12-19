@@ -11,7 +11,7 @@
 [![Try Live Demo](https://img.shields.io/badge/Try%20Live%20Demo-%E2%96%B6-0d4a46?style=for-the-badge)](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=en)
 [![Download for Your Device](https://img.shields.io/badge/Download%20for%20Your%20Device-%E2%86%93-9a6b1f?style=for-the-badge)](https://islamicdevcoder.github.io/islamic-tv-os/get.html)
 
-[![Version v6.2.0](https://img.shields.io/badge/version-v6.2.0-0d4a46?style=flat-square)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
+[![Version v6.3.0](https://img.shields.io/badge/version-v6.3.0-0d4a46?style=flat-square)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
 [![License MIT](https://img.shields.io/badge/license-MIT-9a6b1f?style=flat-square)](LICENSE)
 ![15 Languages](https://img.shields.io/badge/languages-15-465880?style=flat-square)
 ![Zero Telemetry](https://img.shields.io/badge/telemetry-zero-146c42?style=flat-square)
@@ -43,12 +43,12 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 | ![Full-screen reading and book selection](docs/gallery/03-reading-10books.webp)<br>**Choose from 10 books and collections** | ![Prayer board and dhikr counter](docs/gallery/04-masjid-dhikr.webp)<br>**Display prayer times or focus on one dhikr** |
 | ![Theme and language settings](docs/gallery/05-themes-languages.webp)<br>**Choose a theme and language for your home** | ![Android remote controls](docs/gallery/06-android-remote.webp)<br>**Control the TV from your phone** |
 
-## What’s new in v6.2.0
+## What’s new in v6.3.0
 
-- **Locked-screen Adhan & background audio on Android.** Native `AlarmManager` scheduling keeps Adhan reliable even with the phone locked, and a foreground `MediaSession` service keeps Qur’an recitations and radio playing with lock-screen and Bluetooth controls. Cold start now opens straight to the Sanctuary.
-- **Smarter, calmer LG TV Adhan & auto-wake.** Audio is verified before touching TV volume, manual volume adjustments are never overwritten, broadcast/HDMI/YouTube sources are isolated cleanly, Fajr has its own quiet audio policy, and auto-woken TVs return smoothly to standby after Adhan unless you use the remote.
-- **Better Mushaf, Adhkar & family safety.** Automatic day/lamp/night Mushaf theme, real read-page Khatmah tracking, separate Basmalas on the phone Mushaf, downloadable offline Tafsir packs, per-prayer post-prayer Adhkar resets, strict parent PIN enforcement, and safe multi-TV fleet sync that keeps each room’s Adhan independent with preview, merge and undo.
-- **Clean cross-platform polish.** Zero fictional LG apps on Android TV, saved Wake-on-LAN MACs and localized tray controls on Desktop, seamless extension background blending, and complete UI translations in all 15 languages.
+- **Background audio for Scholars & 30-day Adhan on Android.** Scholar talks and Qur’an recitations keep playing smoothly in the background with a 60-second buffering watchdog and AudioFocus coordination, while native Adhan scheduling now covers 30 days ahead without dropping due prayers during refreshes.
+- **Credential-free QR Family Sync & Nilesat Preset Pack.** Share household settings across non-rooted TVs, phones and browsers through a `#family=` fragment with zero PIN export, explicit import confirmation and full D-Pad support, alongside exact-first Nilesat family presets with OTA staging and rollback.
+- **Deep security & LG TV standby hardening.** Every Android phone bridge method is protected by a per-launch token with an isolated YouTube origin and host-bound TV PINs; LG TVs reliably return to Active Standby after auto-woken Adhan with activity/foreground guards; and companion SSRF, CORS and MQTT boundaries are tightened.
+- **Chromium 68, Desktop & 15-language parity.** Legacy CSS/JS fallbacks (`inset`, `Object.fromEntries`), Mushaf retry and rotation preservation, zero theme lint exceptions across 5 themes, native Desktop TV forgetting with subnet-aware Wake-on-LAN, Firefox optional `locationInfo` consent, reproducible `--unsigned` F-Droid APKs, and 1,013/1,013 translations in all 15 languages.
 
 ### What works without internet
 
@@ -76,7 +76,7 @@ The easiest way is the **[device picker](https://islamicdevcoder.github.io/islam
 
 | Device | Download | Notes |
 |---|---|---|
-| **Android TV · Google TV · Fire TV** (v6.2.0) | [`Islamic-TV-AndroidTV.apk`](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk) · [Obtainium](https://raw.githubusercontent.com/Islamicdevcoder/islamic-tv-os/main/docs/obtainium-tv.json) | For the TV itself. No root. D-pad and Leanback launcher. The app updates itself with SHA-256 verification, or import the Obtainium JSON for automatic GitHub release updates. |
+| **Android TV · Google TV · Fire TV** (v6.3.0) | [`Islamic-TV-AndroidTV.apk`](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk) · [Obtainium](https://raw.githubusercontent.com/Islamicdevcoder/islamic-tv-os/main/docs/obtainium-tv.json) | For the TV itself. No root. D-pad and Leanback launcher. The app updates itself with SHA-256 verification, or import the Obtainium JSON for automatic GitHub release updates. |
 | **LG webOS Smart TV — No Root** | [`.ipk` from the latest release](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest) | Install with LG Developer Mode ([webOS Dev Manager](https://github.com/webosbrew/dev-manager-desktop)) or the [webOS Homebrew Channel](https://github.com/webosbrew/webos-homebrew-channel). LG Home stays in place. |
 | **Any Smart TV browser** | [Open the live app](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=en) | Nothing to install. |
 | **LG webOS — Rooted** | [`islamic-tv.zip`](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/islamic-tv.zip) | Full home launcher and companion. See [advanced setup](#advanced-rooted-lg-webos) below. |
@@ -96,14 +96,14 @@ The easiest way is the **[device picker](https://islamicdevcoder.github.io/islam
 |---|---|---|
 | **Chrome · Brave · Opera** | [Chrome Web Store](https://chromewebstore.google.com/detail/fckijnloohonggkipfeedfcclibfapma) | A calm New Tab with zero permissions. Google may show its standard Enhanced Safe Browsing notice for new publishers. Choose **Continue to install**. |
 | **Microsoft Edge** | [Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/meellfgjfakonbkdioggenanbgbdkonc) | The same New Tab from Microsoft’s store. |
-| **Firefox** | [`islamic-tv-extension-firefox.zip`](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/islamic-tv-extension-firefox.zip) | Mozilla review is pending. Load it temporarily from `about:debugging`. |
+| **Firefox** | [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/islamic-tv-os/) · [`islamic-tv-extension-firefox.zip`](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/islamic-tv-extension-firefox.zip) | Install directly from Mozilla Add-ons, or sideload the signed ZIP. |
 | **Any browser** | [Instant Browser Mode](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=en) | Click **Install App** in Chrome or Edge to pin it as a desktop app. Prayer times and the 10 books then work offline. Preview the [New Tab](https://islamicdevcoder.github.io/islamic-tv-os/?newtab=1&lang=en) and [Wallpaper](https://islamicdevcoder.github.io/islamic-tv-os/?wallpaper=1&lang=en) modes. |
 
 ### My Phone
 
 | Device | Download | Notes |
 |---|---|---|
-| **Android app — full app + built-in TV Remote** (v6.2.0) | [`Islamic-TV-Remote.apk`](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk) · [Obtainium](https://raw.githubusercontent.com/Islamicdevcoder/islamic-tv-os/main/docs/obtainium.json) | Android 8.0+. Prayer times, five built-in Adhan recordings, the Mushaf text and readings from 10 books work offline. Tafsir, recitations, radio and scholar videos need internet. Import [`docs/obtainium.json`](docs/obtainium.json) in [Obtainium](docs/stores/obtainium/README.md) for automatic updates. The LG TV Remote is optional: switch it on in one tap for home-network discovery, Wake-on-LAN and QR pairing. Installs over the earlier Android Remote app. |
+| **Android app — full app + built-in TV Remote** (v6.3.0) | [`Islamic-TV-Remote.apk`](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk) · [Obtainium](https://raw.githubusercontent.com/Islamicdevcoder/islamic-tv-os/main/docs/obtainium.json) | Android 8.0+. Prayer times, five built-in Adhan recordings, the Mushaf text and readings from 10 books work offline. Tafsir, recitations, radio and scholar videos need internet. Import [`docs/obtainium.json`](docs/obtainium.json) in [Obtainium](docs/stores/obtainium/README.md) for automatic updates. The LG TV Remote is optional: switch it on in one tap for home-network discovery, Wake-on-LAN and QR pairing. Installs over the earlier Android Remote app. |
 | **iPhone & iPad** | [Open the app](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=en) | Web app. In Safari, tap **Share**, then **Add to Home Screen**. After the first visit, all 10 books and the prayer engine work offline. The Adhan recording, Mushaf, tafsir and audio need internet. |
 
 <details>

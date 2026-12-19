@@ -1,0 +1,5 @@
+Islamic TV OS v6.3.0
+- Background audio for Scholar talks and Qur'an recitations with 60s buffering watchdog and AudioFocus coordination.
+- 30-day native Adhan scheduling preserving eligible due alarms across refreshes.
+- Credential-free QR Family Sync (#family=) with zero PIN export and explicit import confirmation.
+- Per-launch native bridge token, isolated YouTube player origin, host-bound TV PINs, and reproducible --unsigned F-Droid builds.

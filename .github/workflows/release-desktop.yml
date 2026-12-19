@@ -630,7 +630,7 @@ jobs:
               ...table('My Browser', [
                 ['Chrome · Brave · Opera', '[Chrome Web Store](https://chromewebstore.google.com/detail/fckijnloohonggkipfeedfcclibfapma) · ' + link('ZIP', 'islamic-tv-extension-chrome.zip')],
                 ['Microsoft Edge', '[Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/meellfgjfakonbkdioggenanbgbdkonc)'],
-                ['Firefox', link('ZIP', 'islamic-tv-extension-firefox.zip') + ' (Mozilla review pending)'],
+                ['Firefox', '[Firefox Add-ons](https://addons.mozilla.org/firefox/addon/islamic-tv-os/) · ' + link('ZIP', 'islamic-tv-extension-firefox.zip')],
                 ['Any browser', '[Open in browser](' + site + '?demo=1)' + web],
               ]),
               ...table('My Phone', [

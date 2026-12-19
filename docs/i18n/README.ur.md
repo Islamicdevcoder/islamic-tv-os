@@ -7,9 +7,9 @@
 اپنے ٹی وی پر قرآن پڑھیے، نماز کے اوقات دیکھیے اور تلاوت سنیے۔ موزوں LG webOS ٹی وی پر آپ اسے ہوم اسکرین بھی بنا سکتے ہیں۔ ٹی وی پر چلنے والی مقامی سروس کی مدد سے آپ کا اینڈرائیڈ فون ریموٹ بن جاتا ہے۔
 
 [![براہ راست ڈیمو ▶](https://img.shields.io/badge/%D8%A8%D8%B1%D8%A7%DB%81%20%D8%B1%D8%A7%D8%B3%D8%AA%20%DA%88%DB%8C%D9%85%D9%88-%E2%96%B6-13795B?style=for-the-badge)](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=ur)
-[![ورژن v6.2.0](https://img.shields.io/badge/%D9%88%D8%B1%DA%98%D9%86-v6.2.0-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
-[![اینڈرائیڈ ریموٹ v6.2.0](https://img.shields.io/badge/%D8%A7%DB%8C%D9%86%DA%88%D8%B1%D8%A7%D8%A6%DB%8C%DA%88%20%D8%B1%DB%8C%D9%85%D9%88%D9%B9-v6.2.0-297342?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk)
-[![Android TV APK v6.2.0](https://img.shields.io/badge/Android%20TV%20APK-v6.2.0-08665B?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk)
+[![ورژن v6.3.0](https://img.shields.io/badge/%D9%88%D8%B1%DA%98%D9%86-v6.3.0-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
+[![اینڈرائیڈ ریموٹ v6.3.0](https://img.shields.io/badge/%D8%A7%DB%8C%D9%86%DA%88%D8%B1%D8%A7%D8%A6%DB%8C%DA%88%20%D8%B1%DB%8C%D9%85%D9%88%D9%B9-v6.3.0-297342?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk)
+[![Android TV APK v6.3.0](https://img.shields.io/badge/Android%20TV%20APK-v6.3.0-08665B?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk)
 ![زبانیں 15](https://img.shields.io/badge/%D8%B2%D8%A8%D8%A7%D9%86%DB%8C%DA%BA-15-465880?style=for-the-badge)
 ![مقامی کنٹرول 100%](https://img.shields.io/badge/%D9%85%D9%82%D8%A7%D9%85%DB%8C%20%DA%A9%D9%86%D9%B9%D8%B1%D9%88%D9%84-100%25-08665B?style=for-the-badge)
 [![لائسنس MIT](https://img.shields.io/badge/%D9%84%D8%A7%D8%A6%D8%B3%D9%86%D8%B3-MIT-775511?style=for-the-badge)](../../LICENSE)
@@ -51,16 +51,16 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 
 | طریقہ | کیا درکار ہے؟ | کیا سہولتیں ملیں گی؟ |
 |---|---|---|
-| **Android TV / Google TV / Fire TV** | [APK v6.2.0](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk) · روٹ کی ضرورت نہیں | D-Pad · Leanback · OTA (SHA-256) |
+| **Android TV / Google TV / Fire TV** | [APK v6.3.0](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk) · روٹ کی ضرورت نہیں | D-Pad · Leanback · OTA (SHA-256) |
 | **براہ راست ڈیمو / آف لائن ڈیسک ٹاپ PWA** | کسی بھی اسمارٹ ٹی وی، کمپیوٹر یا ٹیبلیٹ پر جدید براؤزر۔ روٹ ضروری نہیں۔ | 604 صفحات کا مصحف، حفظ کے لیے متن چھپانے کی سہولت، تفسیر و ترجمہ، 15 زبانیں، 263 شہروں کے اوقات، 10 کتابوں کے 851 کارڈ، مسجد کا بورڈ، اذکار اور قرآنی ریڈیو۔ |
 | **مقامی ڈیسک ٹاپ ایپ** | Windows / macOS / Linux ([Tauri v2](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)) | یہ ہلکی پھلکی ایپ سسٹم ٹرے میں رہتی ہے، پس منظر میں اذان سناتی ہے اور نماز کے وقت سسٹم کے ذریعے اطلاع دیتی ہے۔ کمپیوٹر آن ہوتے ہی اسے خودکار طور پر چلایا جا سکتا ہے۔ `F11` سے ایمبیئنٹ موڈ پوری اسکرین پر کھلتا ہے۔ ونڈو چھوٹی کرنے پر GPU کا استعمال تقریباً صفر ہو جاتا ہے۔ |
 | **نئے ٹیب کی ایکسٹینشن** | Chrome / Edge / Firefox (`islamic-tv-extension-*.zip`, Manifest V3, صفر اجازتیں) | ہر نئے ٹیب میں نماز کے اوقات اور مطالعے کے لیے ایک سادہ صفحہ کھلتا ہے، جبکہ تلاش براؤزر کی اپنی اصل ایڈریس بار میں رہتی ہے (کسی اجازت کی ضرورت نہیں)۔ |
 | **متحرک ڈیسک ٹاپ وال پیپر** | [Lively Wallpaper](https://www.rocksdanister.com/lively/) (مفت اور اوپن سورس) یا Wallpaper Engine (`islamic-tv-wallpaper.zip`) | نماز کے اوقات کے ساتھ باری باری آیات اور احادیث دکھائی دیتی ہیں۔ تھیم، زبان اور شہر کی تبدیلی فوراً نظر آتی ہے۔ |
 | **LG webOS (بغیر روٹ `.ipk`)** | Developer Mode یا [webOS Homebrew Channel](https://github.com/webosbrew/webos-homebrew-channel) | الگ ایپ میں انٹرنیٹ کے بغیر مطالعہ کریں اور نماز کے اوقات دیکھیں۔ LG کی ہوم اسکرین برقرار رہتی ہے۔ |
 | **روٹ شدہ LG webOS** | موزوں فرم ویئر، Homebrew Channel، SSH اور Glasshouse۔ | یہ تمام سہولتیں، نیز نئی ہوم اسکرین، HDMI، براہ راست ٹی وی اور YouTube کے دوران اذان، بیک لائٹ مدھم کرنا، پینل بند کرنا، بغیر انٹرنیٹ سیٹلائٹ نشریات، بٹنوں کی تبدیلی اور آف لائن ذخیرہ۔ |
-| **اینڈرائیڈ ریموٹ v6.2.0** | اینڈرائیڈ 8.0 یا جدید تر اور اسی گھریلو نیٹ ورک پر مقامی سروس والا ٹی وی۔ انفراریڈ کی ضرورت نہیں۔ | QR کوڈ سے جوڑیں، آواز اور پلے بیک سنبھالیں، ٹی وی کو اسٹینڈ بائی سے جگائیں، مواد منتخب کریں اور کئی ٹی وی کو ہم آہنگ رکھیں۔ |
+| **اینڈرائیڈ ریموٹ v6.3.0** | اینڈرائیڈ 8.0 یا جدید تر اور اسی گھریلو نیٹ ورک پر مقامی سروس والا ٹی وی۔ انفراریڈ کی ضرورت نہیں۔ | QR کوڈ سے جوڑیں، آواز اور پلے بیک سنبھالیں، ٹی وی کو اسٹینڈ بائی سے جگائیں، مواد منتخب کریں اور کئی ٹی وی کو ہم آہنگ رکھیں۔ |
 
-## v6.2.0 میں نیا · انٹرنیٹ کے بغیر کیا چلتا ہے
+## v6.3.0 میں نیا · انٹرنیٹ کے بغیر کیا چلتا ہے
 
 - **ایک ہی اینڈرائیڈ ایپ۔** `Islamic-TV-Remote.apk` اب آپ کے فون کے لیے مکمل ایپ ہے اور ٹی وی ریموٹ اسی میں شامل ہے۔
 - **ہر جگہ آپ کی زبان۔** مصحف کے کنٹرول، مشائخ کی لائبریریوں میں نیویگیشن، کتابوں اور قاریوں کے نام اور پلے بیک کے پیغامات 15 زبانوں میں ہیں۔ قرآن، احادیث اور مطالعے کے متن عربی ہی میں رہتے ہیں۔
@@ -74,7 +74,7 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 - **اپنی فائلوں سے تلاوتِ قرآن۔** کمپیوٹر، PWA یا Android TV پر فولڈر منتخب کریں یا روٹ شدہ LG webOS ٹی وی میں USB ڈرائیو لگائیں۔ MP3، M4A اور OGG فائلیں آف لائن سنیں۔ پلیئر فائل کے نام میں درج نمبر `001`–`114` سے سورت خود پہچان لیتا ہے۔ سلیپ ٹائمر لگائیں یا حفظ کے لیے تلاوت دہرائیں۔
 - **مکمل رمضان موڈ۔** سحری کے الارم کی آواز بتدریج بڑھتی ہے اور مغرب کے وقت دعائے افطار کا کارڈ خود ظاہر ہوتا ہے۔ ایک بار چھو کر آج رات کی تراویح کا پارہ مصحف میں کھولیں اور 30 دن میں ختمِ قرآن کے لیے روزانہ کی رفتار دیکھیں۔
 - **قبلہ اور بزرگوں کی سہولت۔** مسجد بورڈ اور ریموٹ پر شمال سے قبلے کا درست زاویہ ڈگریوں میں دکھائی دیتا ہے۔ سادہ موڈ میں تحریر بڑی اور اسکرین پر حرکت کم ہو جاتی ہے۔
-- **تصدیق شدہ OTA اپ ڈیٹس۔** ایک ریلیز ٹیگ سے Chrome Web Store، Microsoft Edge Add-ons، Firefox AMO، webOS Homebrew Channel (`manifest.json`)، Android TV APK، Android Phone & Remote APK (v6.2.0)، macOS Homebrew Tap اور WinGet کے لیے اپ ڈیٹس خودکار طور پر تیار ہو جاتی ہیں۔ Firefox AMO، webOS Homebrew اور WinGet پر اشاعت کی درخواستیں ابھی زیرِ جائزہ ہیں۔ تنصیب سے پہلے آلہ آپ سے تصدیق مانگ سکتا ہے۔
+- **تصدیق شدہ OTA اپ ڈیٹس۔** ایک ریلیز ٹیگ سے Chrome Web Store، Microsoft Edge Add-ons، Firefox AMO، webOS Homebrew Channel (`manifest.json`)، Android TV APK، Android Phone & Remote APK (v6.3.0)، macOS Homebrew Tap اور WinGet کے لیے اپ ڈیٹس خودکار طور پر تیار ہو جاتی ہیں۔ Firefox AMO، webOS Homebrew اور WinGet پر اشاعت کی درخواستیں ابھی زیرِ جائزہ ہیں۔ تنصیب سے پہلے آلہ آپ سے تصدیق مانگ سکتا ہے۔
 - **Android TV، Google TV اور Fire TV۔** روٹ کیے بغیر [`Islamic-TV-AndroidTV.apk`](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk) انسٹال کریں۔ Leanback بینر سے ایپ کھولیں اور ریموٹ کے سمتی بٹنوں (D-Pad) سے چلائیں۔ تمام 851 کارڈ اور نماز کے اوقات کا حساب آف لائن دستیاب ہیں۔ ایپ کا OTA اپ ڈیٹر APK کی SHA-256 ہیش کی تصدیق کرتا ہے۔
 - **تمام پلیٹ فارم پر اپ ڈیٹس۔** پہلی تنصیب کے بعد Mobile Studio میں ایک ٹیپ سے LG پر Glasshouse کی ہوم اسکرین، معاون سروس اور دستیاب ریموٹ APK اپ ڈیٹ کریں۔ کمپیوٹر یا SSH کی ضرورت نہیں۔ ٹی وی SHA-256 کی تصدیق کرتا ہے اور سروس دوبارہ شروع نہ ہو تو پچھلا ورژن خود بحال کر دیتا ہے۔ Android Remote مقامی نیٹ ورک پر اپ ڈیٹ ہوتا ہے۔ ڈیسک ٹاپ اور ویب پر نئے ورژن کی اطلاع ملتی ہے اور Service Worker موبائل PWA کو خودکار طور پر اپ ڈیٹ کرتا ہے۔
 - **[Home Assistant](../HOME_ASSISTANT.md) اور اسمارٹ ہوم۔** LG کی معاون سروس اضافی لائبریری کے بغیر MQTT 3.1.1 کے ذریعے خودکار دریافت کی سہولت دیتی ہے۔ اذان، رات کو روشنی مدھم ہونے یا اسکرین بند ہونے پر خودکار کارروائیوں کے لیے HTTP/HTTPS ویب ہکس استعمال کریں۔
@@ -109,7 +109,7 @@ LG کی مقامی سروس ہر وقت اگلے سات دن کی اذانوں �
 
 ### اینڈرائیڈ فون بطور ریموٹ
 
-**v6.2.0** میں وائی فائی کے ذریعے سمت کے بٹن، ٹچ پیڈ، نمبر، HDMI اور فون کے والیوم بٹن استعمال کریں۔ جوڑنے کا PIN خود بخود ٹی وی کی اسکرین پر ظاہر ہوتا ہے۔ DHCP سے IP پتا بدلنے پر بھی ایپ ٹی وی کو پہچانتی ہے۔ **Wake-on-LAN** سے ایک ٹیپ میں ٹی وی کو اسٹینڈ بائی سے جگائیں۔ تھیم، ترتیبات، مواد اور ختم کی پیش رفت ایک سے زیادہ ٹی وی پر یکساں رکھیں۔ انٹرفیس ٹی وی سے کھلتا ہے اور دستخط شدہ APK کی OTA اپ ڈیٹس مقامی نیٹ ورک سے ملتی ہیں۔
+**v6.3.0** میں وائی فائی کے ذریعے سمت کے بٹن، ٹچ پیڈ، نمبر، HDMI اور فون کے والیوم بٹن استعمال کریں۔ جوڑنے کا PIN خود بخود ٹی وی کی اسکرین پر ظاہر ہوتا ہے۔ DHCP سے IP پتا بدلنے پر بھی ایپ ٹی وی کو پہچانتی ہے۔ **Wake-on-LAN** سے ایک ٹیپ میں ٹی وی کو اسٹینڈ بائی سے جگائیں۔ تھیم، ترتیبات، مواد اور ختم کی پیش رفت ایک سے زیادہ ٹی وی پر یکساں رکھیں۔ انٹرفیس ٹی وی سے کھلتا ہے اور دستخط شدہ APK کی OTA اپ ڈیٹس مقامی نیٹ ورک سے ملتی ہیں۔
 
 ## فوری آغاز
 

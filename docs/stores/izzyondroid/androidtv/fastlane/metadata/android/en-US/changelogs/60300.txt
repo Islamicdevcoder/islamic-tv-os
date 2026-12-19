@@ -1,0 +1,4 @@
+Islamic TV OS (Android TV) v6.3.0
+- Credential-free QR Family Sync (#family=) with full TV D-Pad navigation and zero PIN export.
+- Preserved distinct media transport keys and verified deterministic --unsigned F-Droid builds.
+- Chromium-compatible CSS/JS hardening, Mushaf retry & rotation fixes, and 1,013/1,013 translations across 15 languages.

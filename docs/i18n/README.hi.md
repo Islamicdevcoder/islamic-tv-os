@@ -4,9 +4,9 @@
 
 **LG webOS स्मार्ट टीवी की होम स्क्रीन पर क़ुरआन पढ़ें, नमाज़ का समय देखें और अज़ान सुनें। तिलावत सुनते हुए चाहें तो स्क्रीन बंद कर दें और अपने Android फ़ोन से आवाज़ कम या ज़्यादा करें।**
 
-[![Islamic TV OS v6.2.0](https://img.shields.io/badge/Islamic%20TV%20OS-v6.2.0-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
-[![Android रिमोट v6.2.0](https://img.shields.io/badge/Android%20%E0%A4%B0%E0%A4%BF%E0%A4%AE%E0%A5%8B%E0%A4%9F-v6.2.0-297342?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk)
-[![Android TV APK v6.2.0](https://img.shields.io/badge/Android%20TV%20APK-v6.2.0-08665B?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk)
+[![Islamic TV OS v6.3.0](https://img.shields.io/badge/Islamic%20TV%20OS-v6.3.0-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
+[![Android रिमोट v6.3.0](https://img.shields.io/badge/Android%20%E0%A4%B0%E0%A4%BF%E0%A4%AE%E0%A5%8B%E0%A4%9F-v6.3.0-297342?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk)
+[![Android TV APK v6.3.0](https://img.shields.io/badge/Android%20TV%20APK-v6.3.0-08665B?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk)
 [![भाषाएँ 15](https://img.shields.io/badge/%E0%A4%AD%E0%A4%BE%E0%A4%B7%E0%A4%BE%E0%A4%8F%E0%A4%81-15-264653?style=for-the-badge)](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=hi)
 [![लाइसेंस MIT](https://img.shields.io/badge/%E0%A4%B2%E0%A4%BE%E0%A4%87%E0%A4%B8%E0%A5%87%E0%A4%82%E0%A4%B8-MIT-8C641F?style=for-the-badge)](../../LICENSE)
 
@@ -19,7 +19,7 @@
 
 macOS (Apple Silicon) · `brew install --cask islamicdevcoder/tap/islamic-tv-os`
 
-[टीवी पैकेज और Android Remote v6.2.0 डाउनलोड करें](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest) · [एआई से सेटअप कराने के लिए तैयार निर्देश](../../AI_SETUP_PROMPT.md) · [सिस्टम की बनावट](../../ARCHITECTURE.md) · [स्रोत और लाइसेंस](../../LICENSES.md) · [MIT लाइसेंस](../../LICENSE)
+[टीवी पैकेज और Android Remote v6.3.0 डाउनलोड करें](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest) · [एआई से सेटअप कराने के लिए तैयार निर्देश](../../AI_SETUP_PROMPT.md) · [सिस्टम की बनावट](../../ARCHITECTURE.md) · [स्रोत और लाइसेंस](../../LICENSES.md) · [MIT लाइसेंस](../../LICENSE)
 
 ## बिना संगीत के 2 मिनट 52 सेकंड में पूरी झलक
 
@@ -39,7 +39,7 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 
 | तरीक़ा | क्या चाहिए | क्या कर सकते हैं |
 | --- | --- | --- |
-| **Android TV / Google TV / Fire TV** | [APK v6.2.0](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk) · रूट की ज़रूरत नहीं | D-Pad · Leanback · OTA (SHA-256) |
+| **Android TV / Google TV / Fire TV** | [APK v6.3.0](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk) · रूट की ज़रूरत नहीं | D-Pad · Leanback · OTA (SHA-256) |
 | **लाइव डेमो / ऑफ़लाइन डेस्कटॉप PWA** | कोई भी स्मार्ट टीवी या कंप्यूटर जिस पर आधुनिक ब्राउज़र हो | मदीना मुसहफ़ ऑफ़लाइन पढ़ें और हिफ़्ज़ के लिए पाठ छिपाएँ। तफ़सीर, अनुवाद, नमाज़ के वक़्त, पढ़ने के कार्ड, मस्जिद बोर्ड, अज़कार और क़ुरआन रेडियो भी उपलब्ध हैं। |
 | **नेटिव डेस्कटॉप ऐप** | Windows / macOS / Linux ([Tauri v2](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)) | यह हल्का ऐप सिस्टम ट्रे में रहता है, बैकग्राउंड में अज़ान सुनाता है और नमाज़ के वक़्त सिस्टम के ज़रिए सूचना देता है। कंप्यूटर चालू होते ही ऐप अपने आप खुल सकता है। `F11` से फ़ुल स्क्रीन एम्बिएंट मोड खुलता है। मिनिमाइज़ करने पर GPU का इस्तेमाल लगभग शून्य हो जाता है। |
 | **नए टैब का एक्सटेंशन** | Chrome / Edge / Firefox (`islamic-tv-extension-*.zip`, Manifest V3, शून्य अनुमतियाँ) | हर नए टैब में नमाज़ के वक़्त और पढ़ने की सामग्री एक सादे पेज पर दिखती है; वेब खोज ब्राउज़र के अपने एड्रेस बार में ही रहती है (किसी अनुमति की आवश्यकता नहीं)। |
@@ -48,7 +48,7 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 | LG webOS पर सभी सुविधाएँ | ऐसा रूट किया हुआ LG टीवी जो इस ऐप को चला सके और जिस पर Homebrew Channel, SSH और Glasshouse तैयार हों | होम स्क्रीन बदलें, बैकलाइट कम करें और HDMI पर कुछ देखते समय भी अज़ान सुनें। |
 | Android फ़ोन को रिमोट बनाएँ | Android 8.0 या नया संस्करण और उसी घरेलू नेटवर्क पर टीवी में चल रही Companion सेवा | आवाज़ घटाएँ या बढ़ाएँ, HDMI इनपुट बदलें और कई टीवी की सेटिंग एक जैसी रखें। |
 
-## v6.2.0 में नया · इंटरनेट के बिना क्या चलता है
+## v6.3.0 में नया · इंटरनेट के बिना क्या चलता है
 
 - **एक ही एंड्रॉइड ऐप।** `Islamic-TV-Remote.apk` अब आपके फ़ोन का पूरा ऐप है, और टीवी रिमोट इसी में शामिल है।
 - **हर जगह आपकी भाषा।** मुसहफ़ के कंट्रोल, उलमा की लाइब्रेरियों में नेविगेशन, किताबों और क़ारियों के नाम और प्लेबैक संदेश 15 भाषाओं में हैं। क़ुरआन, हदीस और पढ़ने के पाठ अरबी में ही रहते हैं।
@@ -62,7 +62,7 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 - **अपनी फ़ाइलों से क़ुरआन सुनें।** कंप्यूटर, PWA या Android TV पर कोई फ़ोल्डर चुनें या रूट किए हुए LG webOS टीवी में USB ड्राइव लगाएँ। MP3, M4A और OGG फ़ाइलें ऑफ़लाइन सुनें। प्लेयर फ़ाइल के नाम में दिए गए नंबर `001`–`114` से सूरह अपने आप पहचानता है। स्लीप टाइमर लगाएँ या हिफ़्ज़ के लिए तिलावत दोहराएँ।
 - **रमज़ान मोड की सभी सुविधाएँ।** सहरी के अलार्म की आवाज़ धीरे-धीरे बढ़ती है। मग़रिब पर इफ़्तार की दुआ का कार्ड अपने आप दिखता है। एक टैप में आज रात की तरावीह का पारा मुसहफ़ में खोलें और 30 दिन में ख़त्म करने के लिए रोज़ की पढ़ाई का हिसाब रखें।
 - **क़िबला और बुज़ुर्गों की सुविधा।** मस्जिद बोर्ड और रिमोट पर उत्तर से क़िबले का सटीक कोण डिग्री में दिखता है। सरल मोड में अक्षर बड़े होते हैं और ऐनिमेशन कम हो जाते हैं।
-- **सत्यापित OTA अपडेट।** एक रिलीज़ टैग से Chrome Web Store, Microsoft Edge Add-ons, Firefox AMO, webOS Homebrew Channel (`manifest.json`), Android TV APK, Android Phone & Remote APK (v6.2.0), macOS Homebrew Tap और WinGet के लिए अपडेट अपने आप तैयार होते हैं। Firefox AMO, webOS Homebrew और WinGet पर प्रकाशन के अनुरोधों की समीक्षा जारी है। डिवाइस इंस्टॉल करने से पहले आपकी मंज़ूरी माँग सकता है।
+- **सत्यापित OTA अपडेट।** एक रिलीज़ टैग से Chrome Web Store, Microsoft Edge Add-ons, Firefox AMO, webOS Homebrew Channel (`manifest.json`), Android TV APK, Android Phone & Remote APK (v6.3.0), macOS Homebrew Tap और WinGet के लिए अपडेट अपने आप तैयार होते हैं। Firefox AMO, webOS Homebrew और WinGet पर प्रकाशन के अनुरोधों की समीक्षा जारी है। डिवाइस इंस्टॉल करने से पहले आपकी मंज़ूरी माँग सकता है।
 - **Android TV, Google TV और Fire TV।** बिना रूट किए [`Islamic-TV-AndroidTV.apk`](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk) इंस्टॉल करें। Leanback बैनर से ऐप खोलें और रिमोट के दिशा बटन (D-Pad) से चलाएँ। सभी 851 कार्ड और नमाज़ के समय की गणना ऑफ़लाइन उपलब्ध हैं। ऐप का OTA अपडेटर APK के SHA-256 हैश की जाँच करता है।
 - **हर प्लैटफ़ॉर्म पर अपडेट।** पहली बार इंस्टॉल करने के बाद Mobile Studio में एक टैप से LG की Glasshouse होम स्क्रीन, सहायक सेवा और उपलब्ध रिमोट APK अपडेट करें। कंप्यूटर या SSH की ज़रूरत नहीं है। टीवी SHA-256 की जाँच करता है और सेवा दोबारा शुरू न होने पर पिछला संस्करण अपने आप बहाल करता है। Android Remote स्थानीय नेटवर्क पर अपडेट होता है। डेस्कटॉप और वेब पर नए संस्करण की सूचना मिलती है। Service Worker मोबाइल PWA को अपने आप अपडेट करता है।
 - **[Home Assistant](../HOME_ASSISTANT.md) और स्मार्ट होम।** LG की सहायक सेवा बिना अतिरिक्त लाइब्रेरी के MQTT 3.1.1 से अपने आप डिवाइस खोजने की सुविधा देती है। अज़ान, रात में रोशनी कम होने या स्क्रीन बंद होने पर ऑटोमेशन चलाने के लिए HTTP/HTTPS वेबहुक इस्तेमाल करें।

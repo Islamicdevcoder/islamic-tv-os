@@ -4,6 +4,20 @@ All notable changes to **Islamic TV OS** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [6.3.0] - 2026-12-19
+
+### Added
+- **Background Audio for Scholars & Recitations:** Seamless foreground `MediaSession` background audio for Scholar talks and Qur’an recitations on Android with a 60-second buffering watchdog, AudioFocus coordination, seek capability checks, and automatic Adhan interruption/restoration.
+- **Credential-Free QR Family Sync (`#family=`):** Share household preferences, city, theme, and scholar visibility between non-rooted TVs, phones, and browsers via a URL fragment (`#family=`) with zero PIN export, explicit import confirmation, full TV D-Pad navigation, and optimized 8-mask QR encoding.
+- **Nilesat Family Channel Preset Pack & OTA Presets:** Exact-first channel matching, metadata preservation, serialized safe writes, backup selection, and OTA preset staging/rollback with backward compatibility for v6.2.0 upgrades.
+- **Native Desktop TV Management & Firefox Consent Flow:** Native `forget_saved_tv` removal with persistent auto-discovery filtering, interface-derived subnet Wake-on-LAN broadcasts, restricted Studio window navigation, and Firefox optional `locationInfo` data-collection consent for live weather.
+- **F-Droid / Obtainium Reproducible Distribution:** Byte-identical `--unsigned` APK build flags for both Android Phone and Android TV, pinned repository signing certificate verification (`ANDROID_SIGNING_CERT_SHA256`), unified Obtainium JSONs, and automated Rust unit tests in CI.
+
+### Security & Fixed
+- **Android Bridge & PIN Hardening:** Protected all 21 Android phone bridge methods with a per-launch token, isolated YouTube’s player API onto a separate origin, tightened host-bound TV PIN storage (requires one-time re-pairing), extended native Adhan scheduling to 30 days while preserving eligible due alarms, and preserved distinct Android TV media transport keys.
+- **LG TV Standby, Adhan & Companion Reliability:** Confirmed Active Standby auto-shutdown after Adhan (`afterAdhanOff: 'immediate'`) with activity/foreground race guards and visual-only fallback, plus hardened SSRF/DNS/redirect/CORS/SSE protections and unique per-device MQTT client IDs in SmartHome.
+- **Chromium 68, Mushaf, Themes & 15-Language Parity:** Replaced all 33 `inset` CSS declarations and removed `Object.fromEntries` for LG webOS Chromium 68, fixed Mushaf retry targeting and rotation ayah preservation, guarded Hijri Gregorian ICU fallback, cleared all 14 stale theme lint exceptions (`0 new, 0 removable`), and completed 1,013/1,013 UI translations across all 15 languages.
+
 ## [6.2.0] - 2026-12-18
 
 ### Added

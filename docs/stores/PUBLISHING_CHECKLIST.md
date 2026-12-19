@@ -1,4 +1,4 @@
-# Islamic TV OS · v6.2.0 publishing checklist
+# Islamic TV OS · v6.3.0 publishing checklist
 
 ## Before submission
 
@@ -9,7 +9,7 @@
 
 ## Distribution status
 
-Status describes the channel. Verify the version served by each live listing separately when v6.2.0 ships.
+Status describes the channel. Verify the version served by each live listing separately when v6.3.0 ships.
 
 | Status | Channel | Fee | Release check or next step |
 |---|---|---:|---|
@@ -29,11 +29,11 @@ Status describes the channel. Verify the version served by each live listing sep
 
 ## Chrome Web Store Featured Badge & Enhanced Safe Browsing Trust
 
-New Chrome Web Store developer accounts can temporarily trigger an Enhanced Safe Browsing caution prompt until store trust signals build up. Complete these steps after `v6.2.0` publishes:
+New Chrome Web Store developer accounts can temporarily trigger an Enhanced Safe Browsing caution prompt until store trust signals build up. Complete these steps after `v6.3.0` publishes:
 
 - [ ] **Verify the project site in Google Search Console:** Claim `https://islamicdevcoder.github.io/islamic-tv-os/` in Search Console and link it as the official website in the Chrome Web Store Developer Dashboard.
 - [ ] **Use a dedicated public support contact:** Replace any personal contact alias in the developer account profile with a dedicated project support address or public repository support URL (`https://github.com/Islamicdevcoder/islamic-tv-os/issues`).
 - [ ] **Confirm store polish & localization:** Verify the packaged ZIP includes a crisp 128×128 transparent PNG icon, `_locales/en/messages.json` and `_locales/ar/messages.json`, `"permissions": []`, zero host permissions, and up-to-date 1280×800 screenshots + promo tiles.
-- [ ] **Nominate for the Featured badge:** Once `v6.2.0` is live with clean policy compliance, submit the [Chrome Web Store One-Stop Featured nomination form](https://support.google.com/chrome_webstore/contact/one_stop_support) (select *My item* → *Nominate an extension for a Featured badge*).
+- [ ] **Nominate for the Featured badge:** Once `v6.3.0` is live with clean policy compliance, submit the [Chrome Web Store One-Stop Featured nomination form](https://support.google.com/chrome_webstore/contact/one_stop_support) (select *My item* → *Nominate an extension for a Featured badge*).
 
 After publication, open the [device chooser](../../app/get.html) in both languages and verify each public listing and download on a clean device. Archive final hashes, review notes and listing URLs for the next release.
