@@ -408,7 +408,8 @@ public final class MainActivity extends Activity {
         }
         int code = tvCode(key);
         // A repeated Info/Green keydown would immediately wake the black screen.
-        if (down && event.getRepeatCount() > 0 && (code == 403 || code == 404)) return true;
+        if (down && event.getRepeatCount() > 0
+                && (code == 403 || code == 404 || code == 415 || code == 19 || code == 179)) return true;
         if (code == 0 || (!down && event.getAction() != KeyEvent.ACTION_UP)) {
             return super.dispatchKeyEvent(event);
         }

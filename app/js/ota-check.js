@@ -103,18 +103,23 @@
     const label = document.createElement('span');
     label.style.cssText = 'text-align:center;overflow-wrap:anywhere';
     const link = document.createElement('a');
-    link.href = releaseLink(cached.tag, cached.url);
-    link.target = '_blank';
-    link.rel = 'noopener noreferrer';
+    const updateUrl = releaseLink(cached.tag, cached.url);
+    // Keep the URL off the element so middle-click and context menus cannot skip the PIN.
+    link.setAttribute('role', 'button');
+    link.tabIndex = 0;
+    link.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); link.click(); }
+    });
     link.addEventListener('click', function (ev) {
-      if (window.IslamicAndroid && typeof window.IslamicAndroid.openExternalUrl === 'function') {
-        ev.preventDefault();
-        window.IslamicAndroid.openExternalUrl(link.href);
-      } else if (window.TvBridge && typeof window.TvBridge.openExternalUrl === 'function' &&
-          (window.__TAURI__ || window.__TAURI_INTERNALS__)) {
-        ev.preventDefault();
-        window.TvBridge.openExternalUrl(link.href);
-      }
+      ev.preventDefault();
+      const app = window.__ISLAMIC_APP__;
+      if (!app || !app.v54 || !app.v54.guardSafeMode) return;
+      app.v54.guardSafeMode(function () {
+        if (window.TvBridge && window.TvBridge.openExternalUrl) return window.TvBridge.openExternalUrl(updateUrl);
+        if (window.__TAURI__ || window.__TAURI_INTERNALS__) return false;
+        if (window.IslamicAndroid) return window.IslamicAndroid.openExternalUrl(updateUrl);
+        return window.open(updateUrl, '_blank', 'noopener,noreferrer');
+      });
     });
     link.style.cssText = 'display:flex;align-items:center;text-align:center;padding:3px 12px;min-height:38px;' +
       'background:#f5d48f;color:#211d16;font:inherit;font-weight:700;text-decoration:none;border-radius:24px';

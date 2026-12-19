@@ -56,6 +56,9 @@ jobs:
           decoder = json.JSONDecoder()
           core, _ = decoder.raw_decode(worker.split("const CORE = ", 1)[1])
           on_demand, _ = decoder.raw_decode(worker.split("const ON_DEMAND = ", 1)[1])
+          presets = {f"./assets/presets/{p.name}" for p in pathlib.Path("app/assets/presets").glob("*.json")}
+          if not presets or not presets.issubset(core):
+            raise SystemExit("Missing offline presets in sw.js")
           seen = set()
           critical = []
           for raw in ["sw.js", "get.html", "assets/img/get/bg-dark.webp", "assets/img/get/bg-light.webp", *core, *on_demand]:
@@ -73,7 +76,9 @@ jobs:
               try:
                 with urllib.request.urlopen(base + rel, timeout=12) as r:
                   data = r.read()
-                  if r.status != 200 or len(data) == 0:
+                  if rel == "sw.js" and data.decode("utf-8") != worker:
+                    bad.append((rel, "previous deployment still live"))
+                  elif r.status != 200 or len(data) == 0:
                     bad.append((rel, r.status, len(data)))
               except Exception as exc:
                 bad.append((rel, "ERR", str(exc)))

@@ -89,6 +89,7 @@ tar -xf - -C "$stage"
 /usr/bin/node --check "$stage/prayer.js"
 /bin/sh -n "$stage/hook"
 test -d "$stage/mobile-assets"
+test -s "$stage/presets/nilesat-family.json"
 test -d "$stage/scholars"
 for name in companion.js smarthome.js ota.js data.js adhan.js prayer.js customize.html Islamic-TV-Remote.apk; do
     if [ -f "$base/$name" ]; then cp -p "$base/$name" "$stage/old-$name"; fi
@@ -109,7 +110,7 @@ install_files() {
     mv "$stage/companion.js" "$base/companion.js" &&
     rm -rf "$base/mobile-assets" && mv "$stage/mobile-assets" "$base/mobile-assets" &&
     rm -rf "$base/scholars" && mv "$stage/scholars" "$base/scholars" &&
-    ( [ ! -d "$stage/presets" ] || ( rm -rf "$base/presets" && mv "$stage/presets" "$base/presets" ) ) &&
+    rm -rf "$base/presets" && mv "$stage/presets" "$base/presets" &&
     ( [ "$apk_new" -eq 0 ] || mv "$stage/Islamic-TV-Remote.apk" "$base/Islamic-TV-Remote.apk" ) &&
     chmod 755 "$stage/hook" &&
     mv "$stage/hook" "$hook" &&
@@ -199,6 +200,8 @@ def companion_files():
 def companion_bundle():
     bundle = io.BytesIO()
     files = {name: source.read_bytes() for name, source in companion_files().items()}
+    if not files.get("presets/nilesat-family.json"):
+        raise ValueError("Missing app/assets/presets/nilesat-family.json")
     if not any(name.startswith("mobile-assets/") for name in files):
         raise ValueError("Missing server/mobile-assets")
     if not any(name.startswith("scholars/") for name in files):
@@ -235,16 +238,22 @@ def main():
     args = parser.parse_args()
     destination = ROOT / "islamic-tv.zip"
     package(destination)
+    with urlopen(args.glasshouse.rstrip("/") + "/api/apps/install/status", timeout=60) as response:
+        status = json.load(response)
+    if not isinstance(status.get("sideload"), bool):
+        raise ValueError("Glasshouse did not report its sideload setting")
     install_companion(args.ssh_host)
-    post(args.glasshouse, "/api/apps/install/sideload", b'{"enabled":true}')
     try:
+        if not status["sideload"]:
+            post(args.glasshouse, "/api/apps/install/sideload", b'{"enabled":true}')
         post(args.glasshouse, "/api/home/launcher/upload?name=" + quote(destination.name),
              destination.read_bytes(), "application/octet-stream")
     finally:
-        try:
-            post(args.glasshouse, "/api/apps/install/sideload", b'{"enabled":false}')
-        except Exception as exc:
-            print(f"WARNING: Failed to disable Glasshouse sideloading. Turn it off manually. {exc}", file=sys.stderr)
+        if not status["sideload"]:
+            try:
+                post(args.glasshouse, "/api/apps/install/sideload", b'{"enabled":false}')
+            except Exception as exc:
+                raise RuntimeError("Could not restore sideloading to off. Check Glasshouse.") from exc
     if args.activate:
         post(args.glasshouse, "/api/home/launcher", b'{"choose":"own"}')
         post(args.glasshouse, "/api/home/enable", b'{}')

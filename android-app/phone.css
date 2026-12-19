@@ -170,7 +170,8 @@ html[data-fs="large"] .phone-verses {
 }
 #room-mushaf.m-hifz .phone-page::before,
 #book.is-hifz-hidden .phone-page::before {
-  content: 'وضع الحفظ · اضغط على أي آية للمعاينة';
+  content: attr(data-hifz-hint);
+  unicode-bidi: plaintext;
   display: block;
   margin-bottom: 12px;
   padding: 6px 12px;
@@ -180,10 +181,6 @@ html[data-fs="large"] .phone-verses {
   color: #7a5315;
   background: rgba(180, 134, 48, 0.14);
   border: 1px dashed rgba(158, 123, 46, 0.45);
-}
-html[dir="ltr"] #room-mushaf.m-hifz .phone-page::before,
-html[dir="ltr"] #book.is-hifz-hidden .phone-page::before {
-  content: 'Hifz mode · Tap any ayah to peek';
 }
 #room-mushaf.m-night.m-hifz .phone-page::before,
 #room-mushaf.m-night #book.is-hifz-hidden .phone-page::before {
@@ -254,4 +251,11 @@ html[data-theme="andalus-sand"] #sl-player .slp-pill.is-on {
 html[data-theme="andalus-sand"] #sl-player .slp-cbtn.is-main {
   background: #875b16;
   color: #fff9ee;
+}
+
+/* The embedded player requires a 200 × 200 CSS pixel viewport. */
+#sl-player .slp-frame-wrap,
+#sl-player .slp-frame-wrap iframe {
+  min-height: 200px;
+  min-width: 200px;
 }

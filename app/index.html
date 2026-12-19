@@ -67,20 +67,21 @@
     .sl-player.is-mini { padding: 0; }
     .sl-player.is-mini .slp-sheet { pointer-events: none; background: transparent; border: 0; box-shadow: none; padding: 0; height: 0; overflow: visible; backdrop-filter: none; -webkit-backdrop-filter: none; }
     .sl-player.is-mini .slp-head, .sl-player.is-mini .slp-audio-cover, .sl-player.is-mini .slp-err, .sl-player.is-mini .slp-controls { display: none; }
+    .sl-player button { min-width: 44px; min-height: 44px; }
     .sl-player .slp-head { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 10px; }
     .sl-player .slp-meta { flex: 1 1 auto; min-width: 0; }
     .sl-player .slp-kicker { display: block; font-size: 12px; color: var(--gold-hi, #dfb25f); font-weight: 700; margin-bottom: 2px; }
-    .sl-player .slp-title { display: block; font-size: 16px; line-height: 1.35; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .sl-player .slp-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 16px; line-height: 1.35; overflow: hidden; overflow-wrap: break-word; white-space: normal; }
     .sl-player .slp-sub { display: block; font-size: 12.5px; opacity: 0.78; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 2px; }
     .sl-player .slp-head-acts { display: flex; align-items: center; flex: none; margin-inline-start: 8px; }
     .sl-player .slp-ibtn { border: 1px solid var(--gold-line, rgba(223, 178, 95, 0.3)); background: var(--glass-soft, rgba(255, 255, 255, 0.06)); color: inherit; border-radius: 999px; padding: 6px 11px; font-size: 12.5px; font-weight: 700; cursor: pointer; margin-inline-start: 6px; }
     .sl-player .slp-ibtn.is-close { color: var(--gold-hi, #dfb25f); }
     .sl-player .slp-stage { position: relative; border-radius: 14px; overflow: hidden; background: rgba(0, 0, 0, 0.35); margin-bottom: 10px; }
-    .sl-player .slp-frame-wrap { position: relative; width: 100%; height: 220px; background: #000; }
+    .sl-player .slp-frame-wrap { position: relative; width: 100%; min-width: 200px; height: 220px; background: #000; }
     .sl-player .slp-frame-wrap iframe { width: 100%; height: 100%; border: 0; display: block; }
     .sl-player .slp-audio-cover { display: none; align-items: center; justify-content: center; flex-direction: column; padding: 18px 14px; text-align: center; }
     .sl-player.is-audio-only .slp-audio-cover { display: flex; }
-    .sl-player.is-audio-only .slp-frame-wrap, .sl-player.is-mini .slp-frame-wrap { position: fixed; right: 0; bottom: 0; width: 200px; height: 113px; opacity: 0.001; pointer-events: none; z-index: -1; }
+    .sl-player.is-audio-only .slp-frame-wrap, .sl-player.is-mini .slp-frame-wrap { position: fixed; right: 0; bottom: 0; width: 200px; height: 200px; opacity: 0.001; pointer-events: none; z-index: -1; }
     .sl-player .slp-eq { display: inline-flex; align-items: flex-end; height: 24px; margin-bottom: 8px; }
     .sl-player .slp-eq i { display: block; width: 4px; height: 8px; margin: 0 2px; border-radius: 2px; background: var(--gold-hi, #dfb25f); opacity: 0.65; }
     .sl-player.is-playing .slp-eq i { animation: slpEq 0.9s ease-in-out infinite alternate; opacity: 1; }
@@ -89,7 +90,7 @@
     .sl-player.is-playing .slp-eq i:nth-child(4) { animation-delay: 0.54s; }
     @keyframes slpEq { from { height: 6px; } to { height: 22px; } }
     .sl-player .slp-cover-note { font-size: 13px; opacity: 0.85; line-height: 1.45; }
-    .sl-player .slp-err { margin: 0 0 10px; font-size: 13px; color: #ffb4a2; background: rgba(180, 45, 45, 0.2); border-radius: 10px; padding: 8px 10px; }
+    .sl-player .slp-err { margin: 0 0 10px; font-size: 13px; color: var(--alabaster); background: var(--surface-solid-hi); border-inline-start: 4px solid var(--v3-err); border-radius: 10px; padding: 8px 10px; }
     .sl-player .slp-controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; }
     .sl-player .slp-cbtn, .sl-player .slp-pill { border: 1px solid var(--gold-line, rgba(223, 178, 95, 0.32)); background: var(--glass-soft, rgba(255, 255, 255, 0.08)); color: inherit; border-radius: 999px; padding: 8px 14px; font-size: 13px; font-weight: 700; cursor: pointer; margin: 3px; }
     .sl-player .slp-cbtn.is-main { background: var(--gold-grad, linear-gradient(180deg, #f0d68a, #c99a2b)); color: var(--navy-950, #08111f); border-color: transparent; padding: 9px 20px; }

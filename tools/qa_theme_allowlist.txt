@@ -220,9 +220,6 @@ app/css/rooms.css | .yt-card | rgba(19, 34, 58, .78); rgba(10, 20, 36, .86)
 app/css/rooms.css | .yt-new | #1a6e50; rgba(0, 0, 0, .8)
 app/css/rooms.css | html[data-theme="andalus-sand"] .studio-pin | #235840
 app/css/rooms.css | html[data-theme="andalus-sand"] .studio-url | #5c4212
-app/css/rooms.css | html[data-theme="damascus-teal"] :is(#room-audio, #dhikr-focus) | rgba(4, 18, 25, .80); rgba(4, 18, 25, .90); #041219
-app/css/rooms.css | html[data-theme="madinah-emerald"] :is(#room-audio, #dhikr-focus) | rgba(3, 17, 13, .80); rgba(3, 17, 13, .90); #03110d
-app/css/rooms.css | html[data-theme="makkah-kiswah"] :is(#room-audio, #dhikr-focus) | rgba(4, 4, 6, .82); rgba(4, 4, 6, .92); #040406
 
 # app/css/scholar-libraries.css
 app/css/scholar-libraries.css | #stage.is-mobile-portrait .sl-amb-veil | rgba(0, 0, 0, .6); #000; rgba(0, 0, 0, .6); #000
@@ -331,8 +328,6 @@ app/css/v3-features.css | html[data-theme] .kh-juz.is-cur:not(.is-focused), .kh-
 
 # app/css/v53-features.css
 app/css/v53-features.css | .ifd-close | rgba(0, 0, 0, .35)
-app/css/v53-features.css | .ifd-close.is-focused | #0c1728; #0c1728
-app/css/v53-features.css | .ifd-close.is-focused i[data-icon] | #0c1728
 app/css/v53-features.css | .iftar-dua | rgba(0, 0, 0, .9)
 app/css/v53-features.css | .khr-bar | rgba(0, 0, 0, .3)
 app/css/v53-features.css | .mj-qibla .qc-hub | rgba(0, 0, 0, .6)
@@ -361,7 +356,6 @@ app/css/v61-polish.css | [data-action="setTheme"][data-arg="andalus-sand"] .th-s
 app/css/v61-polish.css | [data-action="setTheme"][data-arg="damascus-teal"] .th-swatch | #1a4a60; #040f16; #0d2938; #0a202d
 app/css/v61-polish.css | [data-action="setTheme"][data-arg="madinah-emerald"] .th-swatch | #14503e; #020a07; #0a2920; #0d4635
 app/css/v61-polish.css | [data-action="setTheme"][data-arg="makkah-kiswah"] .th-swatch | #26232f; #020203; #121218; #0e0e14
-app/css/v61-polish.css | html:is(:not([data-theme]), [data-theme="royal-navy"], [data-theme="madinah-emerald"], [data-theme="damascus-teal"]) #adhkar-grid .dk-card.is-focused | rgba(0, 0, 0, .75)
 app/css/v61-polish.css | html[data-theme="andalus-sand"] | rgba(125, 82, 20, .5); #b4352b; #8e2219; rgba(125, 82, 20, .10); #33230f; rgba(51, 35, 15, .5); rgba(74, 50, 18, .55); #16120c; #332a1c; #211b12; #19140d; #100c07; #2b2017
 app/css/v61-polish.css | html[data-theme="andalus-sand"] .ac-night | #523c22; #2a1d0e
 app/css/v61-polish.css | html[data-theme="andalus-sand"] .ac-off | #474b26; #20230f
@@ -394,9 +388,6 @@ app/js/app.js | inline | #081224; #1a345c; #062019; #17694f; #09090d; #262115; #
 
 # app/js/data.js
 app/js/data.js | inline | #436f71; #846346; #526749; #625878; #795444; #5d677c; #4c6a58; #675a76; #75545b; #506c60
-
-# app/js/mobile-ux.js
-app/js/mobile-ux.js | inline | #13223a
 
 # app/js/ota-check.js
 app/js/ota-check.js | inline | #211d16; #0003; #211d16

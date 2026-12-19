@@ -7,7 +7,7 @@
   <meta name="description" content="Get Islamic TV OS for your TV, computer, browser or phone. Prayer times, the Mushaf with tafsir, authentic daily readings and Quran radio. Free, open source, zero ads, zero tracking.">
   <meta name="theme-color" content="#061317">
   <meta name="color-scheme" content="dark light">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src https://api.github.com; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="x-dns-prefetch-control" content="off">
   <link rel="canonical" href="https://islamicdevcoder.github.io/islamic-tv-os/get.html">
@@ -547,7 +547,7 @@
               <div><h3>Android TV · Google TV · Fire TV</h3><p class="meta" data-ar="بلا روت · بحث تلقائي عن التحديثات">No root · Automatic update checks</p></div></div>
             <p data-ar="افتح التطبيق من الشاشة الرئيسية وتنقّل بأسهم جهاز التحكم. يبحث التطبيق عن التحديثات تلقائيًا ويتحقق من بصمة SHA-256. اضغط مرة واحدة لبدء التثبيت، ثم أكّد موافقتك إذا طلب أندرويد ذلك.">Open the app from your home screen and use the remote’s arrow keys. It checks for updates automatically and verifies the SHA-256 checksum. Tap once to start installation and confirm if Android asks.</p>
             <div class="links">
-              <a class="btn btn-primary" id="androidtv" href="https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk">
+              <a class="btn btn-primary" id="androidtv" href="https://github.com/Islamicdevcoder/islamic-tv-os/releases" data-release-asset="Islamic-TV-AndroidTV.apk">
                 <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg><span data-ar="تنزيل تطبيق التلفاز">Download TV app</span><bdi class="ext">.apk</bdi></a>
               <a class="btn btn-secondary" href="https://raw.githubusercontent.com/Islamicdevcoder/islamic-tv-os/main/docs/obtainium-tv.json">
                 <svg class="icon" aria-hidden="true"><use href="#i-external"/></svg><span data-ar="تحديث تلقائي عبر Obtainium">Obtainium config</span></a>
@@ -560,7 +560,7 @@
             <span class="compat" data-ar="شاشة السكينة · بلا روت">Sanctuary display · No root required</span>
             <p data-ar="فعّل وضع المطوّر من LG وثبّت ملف ‎.ipk عبر برنامج webOS Dev Manager المجاني أو استخدم Homebrew Channel. تبقى شاشة LG الرئيسية كما هي. لا تشمل الحزمة الخدمة المرافقة أو ريموت الهاتف.">Enable LG Developer Mode and install the .ipk with the free webOS Dev Manager, or use Homebrew Channel. Your LG home screen stays in place. This package excludes the companion service and Phone Remote.</p>
             <div class="links">
-              <a class="btn btn-primary" id="webos" href="https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest" data-release-asset="com.islamic.tv.sanctuary_{version}_all.ipk">
+              <a class="btn btn-primary" id="webos" href="https://github.com/Islamicdevcoder/islamic-tv-os/releases" data-release-asset="com.islamic.tv.sanctuary_{version}_all.ipk">
                 <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg><span data-ar="تنزيل لتلفاز LG">Download for LG</span><bdi class="ext">.ipk</bdi></a>
               <a class="btn btn-secondary" href="https://github.com/webosbrew/dev-manager-desktop">
                 <svg class="icon" aria-hidden="true"><use href="#i-external"/></svg><span>webOS Dev Manager</span></a>
@@ -574,7 +574,7 @@
             <p data-ar="تتيح الخدمة المرافقة ريموت الهاتف واستوديو التخصيص ومدير القنوات الفضائية والإيقاظ الذكي للأذان على الأجهزة المتوافقة. يمكنك سماع الأذان فوق أي مدخل والاستماع والشاشة مطفأة.">The companion enables Phone Remote, Companion Studio, Satellite Channel Manager and Smart Adhan Wake on compatible TVs. Hear the Adhan over any input and listen with the screen off.</p>
             <p data-ar="نزّل صفحات المصحف والتفسير وتسجيلات الأذان لاستخدامها دون إنترنت. تُشغَّل مقاطع المشايخ عبر الإنترنت على يوتيوب.">Download Mushaf pages, tafsir and Adhan recordings for offline use. Scholar videos play online in YouTube.</p>
             <div class="links">
-              <a class="btn btn-secondary" id="webos-root" href="https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/islamic-tv.zip">
+              <a class="btn btn-secondary" id="webos-root" href="https://github.com/Islamicdevcoder/islamic-tv-os/releases" data-release-asset="islamic-tv.zip">
                 <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg><span data-ar="الواجهة والخدمة المرافقة">Launcher + companion</span><bdi class="ext">.zip</bdi></a>
               <a class="btn btn-secondary" href="https://github.com/Islamicdevcoder/islamic-tv-os/blob/main/AI_SETUP_PROMPT.md">
                 <svg class="icon" aria-hidden="true"><use href="#i-sparkle"/></svg><span data-ar="دليل الإعداد خطوة بخطوة">Step-by-step setup guide</span></a>
@@ -599,15 +599,15 @@
           <article class="card" id="card-windows">
             <span class="badge" hidden><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span class="badge-text">Recommended for you</span></span>
             <div class="card-head"><span class="card-icon" aria-hidden="true"><svg class="icon"><use href="#i-windows"/></svg></span>
-              <div><h3>Windows</h3><p class="meta" data-ar="ويندوز 10 و 11 · 64 بت">Windows 10 &amp; 11 · 64-bit</p></div></div>
+              <div><h3>Windows</h3><p class="meta" data-ar="ويندوز 10 و 11 · x64">Windows 10 &amp; 11 · x64</p></div></div>
             <p data-ar="تطبيق خفيف بأيقونة في شريط المهام تعرض الصلاة القادمة، مع الأذان في وقته.">A light desktop app with the next prayer in the system tray and the Adhan right on time.</p>
             <div class="links">
-              <a class="btn btn-primary" id="windows" href="https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest" data-release-asset="Islamic.TV.OS_{version}_x64-setup.exe">
+              <a class="btn btn-primary" id="windows" href="https://github.com/Islamicdevcoder/islamic-tv-os/releases" data-release-asset="Islamic.TV.OS_{version}_x64-setup.exe">
                 <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg><span data-ar="تنزيل">Download</span><bdi class="ext">.exe</bdi></a>
-              <a class="btn btn-secondary" id="windows-msi" href="https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest" data-release-asset="Islamic.TV.OS_{version}_x64_en-US.msi">
+              <a class="btn btn-secondary" id="windows-msi" href="https://github.com/Islamicdevcoder/islamic-tv-os/releases" data-release-asset="Islamic.TV.OS_{version}_x64_en-US.msi">
                 <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg><bdi class="ext">.msi</bdi></a>
             </div>
-            <p class="note" data-ar="حزمة WinGet ‏(Islamicdevcoder.IslamicTVOS الإصدار 6.2.0) جاهزة في dist/store-kit/winget/ — وبعد اعتمادها في winget-pkgs يمكنك التثبيت بالأمر: winget install Islamicdevcoder.IslamicTVOS.">WinGet v6.2.0 manifests (<strong>Islamicdevcoder.IslamicTVOS</strong>) are ready in <strong>dist/store-kit/winget/</strong> — once merged in winget-pkgs, install with <strong>winget install Islamicdevcoder.IslamicTVOS</strong>.</p>
+            <p class="note" data-ar="بعد اعتماد الحزمة في winget-pkgs، ثبّتها بالأمر winget install Islamicdevcoder.IslamicTVOS.">Once the package is approved in winget-pkgs, install with <strong>winget install Islamicdevcoder.IslamicTVOS</strong>.</p>
           </article>
           <article class="card" id="card-mac">
             <span class="badge" hidden><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span class="badge-text">Recommended for you</span></span>
@@ -615,7 +615,7 @@
               <div><h3>macOS</h3><p class="meta" data-ar="أجهزة Apple Silicon ‏(M1 وما بعده)">Apple Silicon (M1 and newer)</p></div></div>
             <p data-ar="افتح ملف القرص واسحب التطبيق إلى مجلد التطبيقات، أو ثبّته بأمر Homebrew واحد.">Open the disk image and drag the app into Applications, or install it with one Homebrew command.</p>
             <div class="links">
-              <a class="btn btn-primary" id="mac" href="https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest" data-release-asset="Islamic.TV.OS_{version}_aarch64.dmg">
+              <a class="btn btn-primary" id="mac" href="https://github.com/Islamicdevcoder/islamic-tv-os/releases" data-release-asset="Islamic.TV.OS_{version}_aarch64.dmg">
                 <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg><span data-ar="تنزيل">Download</span><bdi class="ext">.dmg</bdi></a>
               <button class="copy btn-secondary" type="button" data-copy-from="cmd-brew">
                 <svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg><span class="copy-label" data-ar="نسخ أمر brew">Copy brew</span></button>
@@ -626,12 +626,12 @@
           <article class="card" id="card-linux">
             <span class="badge" hidden><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span class="badge-text">Recommended for you</span></span>
             <div class="card-head"><span class="card-icon" aria-hidden="true"><svg class="icon"><use href="#i-terminal"/></svg></span>
-              <div><h3>Linux</h3><p class="meta" data-ar="64 بت · Debian و Ubuntu وغيرها">64-bit · Debian, Ubuntu &amp; more</p></div></div>
+              <div><h3>Linux</h3><p class="meta" data-ar="x86-64 · Debian و Ubuntu وغيرها">x86-64 · Debian, Ubuntu &amp; more</p></div></div>
             <p data-ar="شغّل نسخة AppImage المحمولة على أي توزيعة، أو ثبّت حزمة deb على Debian و Ubuntu.">Run the portable AppImage on any distribution, or install the deb package on Debian and Ubuntu.</p>
             <div class="links">
-              <a class="btn btn-primary" id="linux" href="https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest" data-release-asset="Islamic.TV.OS_{version}_amd64.AppImage">
+              <a class="btn btn-primary" id="linux" href="https://github.com/Islamicdevcoder/islamic-tv-os/releases" data-release-asset="Islamic.TV.OS_{version}_amd64.AppImage">
                 <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg><bdi class="ext">.AppImage</bdi></a>
-              <a class="btn btn-secondary" id="linux-deb" href="https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest" data-release-asset="Islamic.TV.OS_{version}_amd64.deb">
+              <a class="btn btn-secondary" id="linux-deb" href="https://github.com/Islamicdevcoder/islamic-tv-os/releases" data-release-asset="Islamic.TV.OS_{version}_amd64.deb">
                 <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg><bdi class="ext">.deb</bdi></a>
             </div>
           </article>
@@ -641,7 +641,7 @@
               <div><h3 data-ar="خلفية حيّة لسطح المكتب">Live Wallpaper</h3><p class="meta">Lively · Wallpaper Engine</p></div></div>
             <p data-ar="اجعل خلفية سطح المكتب ساعة صلاة هادئة مع آية وحديث يتجددان.">Turn your desktop background into a calm prayer clock with a rotating verse and hadith.</p>
             <div class="links">
-              <a class="btn btn-secondary" id="wallpaper" href="https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/islamic-tv-wallpaper.zip">
+              <a class="btn btn-secondary" id="wallpaper" href="https://github.com/Islamicdevcoder/islamic-tv-os/releases" data-release-asset="islamic-tv-wallpaper.zip">
                 <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg><span data-ar="تنزيل الخلفية">Download wallpaper</span><bdi class="ext">.zip</bdi></a>
             </div>
           </article>
@@ -688,7 +688,7 @@
               <div><h3>Firefox</h3><p class="meta" data-ar="مراجعة متجر Mozilla قيد الانتظار">Mozilla add-ons review pending</p></div></div>
             <p data-ar="إلى أن تكتمل المراجعة، نزّل ملف ZIP وحمّله من صفحة about:debugging (يبقى حتى إعادة تشغيل Firefox)، أو استخدم وضع المتصفح الفوري.">Until the review is done, download the ZIP and load it from about:debugging (it stays until Firefox restarts), or use Instant Browser Mode.</p>
             <div class="links">
-              <a class="btn btn-secondary" id="firefox" href="https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/islamic-tv-extension-firefox.zip">
+              <a class="btn btn-secondary" id="firefox" href="https://github.com/Islamicdevcoder/islamic-tv-os/releases" data-release-asset="islamic-tv-extension-firefox.zip">
                 <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg><span data-ar="تنزيل">Download</span><bdi class="ext">.zip</bdi></a>
             </div>
           </article>
@@ -731,7 +731,7 @@
               <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span data-ar="ريموت اختياري لتلفاز LG مع روت، مع اكتشاف تلقائي على الشبكة المنزلية واقتران برمز QR وإيقاظ عبر الشبكة على الأجهزة المتوافقة">Optional remote for rooted LG TVs with home-network discovery, QR pairing and Wake-on-LAN on supported models</span></li>
             </ul>
             <div class="links">
-              <a class="btn btn-primary" id="android-app" href="https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk">
+              <a class="btn btn-primary" id="android-app" href="https://github.com/Islamicdevcoder/islamic-tv-os/releases" data-release-asset="Islamic-TV-Remote.apk">
                 <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg><span data-ar="تنزيل تطبيق أندرويد">Download Android app</span><bdi class="ext">.apk</bdi></a>
               <a class="btn btn-secondary" href="https://raw.githubusercontent.com/Islamicdevcoder/islamic-tv-os/main/docs/obtainium.json">
                 <svg class="icon" aria-hidden="true"><use href="#i-external"/></svg><span data-ar="تحديث تلقائي عبر Obtainium">Auto-update via Obtainium</span></a>
@@ -820,14 +820,14 @@
             <ul class="linklist">
               <li><a href="https://github.com/Islamicdevcoder/islamic-tv-os/blob/main/AI_SETUP_PROMPT.md"><svg class="icon" aria-hidden="true"><use href="#i-sparkle"/></svg><span data-ar="الإعداد الكامل بمساعدة الذكاء الاصطناعي">AI setup prompt (AI_SETUP_PROMPT.md)</span></a></li>
               <li><a href="https://github.com/Islamicdevcoder/islamic-tv-os/blob/main/docs/HOME_ASSISTANT.md"><svg class="icon" aria-hidden="true"><use href="#i-external"/></svg><span data-ar="دليل Home Assistant عبر MQTT">Home Assistant MQTT guide</span></a></li>
-              <li><a href="https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/SHA256SUMS.txt"><svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg><span>SHA256SUMS.txt</span></a></li>
+              <li><a href="https://github.com/Islamicdevcoder/islamic-tv-os/releases" data-release-asset="SHA256SUMS.txt"><svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg><span>SHA256SUMS.txt</span></a></li>
             </ul>
           </div>
           <div class="tool">
             <h3 data-ar="ملفات أخرى">Other files</h3>
             <ul class="linklist">
-              <li><a href="https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/islamic-tv-standalone.zip"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg><span data-ar="النسخة المستقلة للويب (ZIP)">Standalone web edition (ZIP)</span></a></li>
-              <li><a href="https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/islamic-tv-extension-chrome.zip"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg><span data-ar="إضافة Chrome/Edge (ZIP)">Chrome / Edge extension (ZIP)</span></a></li>
+              <li><a href="https://github.com/Islamicdevcoder/islamic-tv-os/releases" data-release-asset="islamic-tv-standalone.zip"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg><span data-ar="النسخة المستقلة للويب (ZIP)">Standalone web edition (ZIP)</span></a></li>
+              <li><a href="https://github.com/Islamicdevcoder/islamic-tv-os/releases" data-release-asset="islamic-tv-extension-chrome.zip"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg><span data-ar="إضافة Chrome/Edge (ZIP)">Chrome / Edge extension (ZIP)</span></a></li>
               <li><a id="releases" href="https://github.com/Islamicdevcoder/islamic-tv-os/releases"><svg class="icon" aria-hidden="true"><use href="#i-external"/></svg><span data-ar="كل إصدارات GitHub">All GitHub releases</span></a></li>
             </ul>
           </div>
@@ -921,13 +921,64 @@
     };
     const platform = detectPlatform();
     const browser = ['windows', 'mac', 'linux', 'chromeos'].includes(platform) ? detectBrowser() : '';
-    const profile = PLATFORMS[platform];
+    const desktop = ['windows', 'mac', 'linux'].includes(platform);
     const browserCard = browser && platform !== 'chromeos' ? 'card-' + browser : '';
+    // Safari and some Chromium builds identify Apple Silicon as Intel. Without
+    // a reliable architecture signal, show the choices instead of guessing.
+    function compatibleDesktop(architecture, bitness) {
+      if (bitness && bitness !== '64') return false;
+      if (architecture) {
+        if (platform === 'mac') return /^(arm|arm64|aarch64)$/i.test(architecture);
+        return /^(x86|x86_64|amd64)$/i.test(architecture) && bitness === '64';
+      }
+      if (platform === 'mac') return /\b(arm64|aarch64|apple silicon)\b/i.test(ua);
+      return !/\b(arm\w*|aarch64|i[3-6]86)\b/i.test(ua) && /\b(win64|wow64|x64|amd64|x86_64)\b/i.test(ua);
+    }
+    const computerChoices = { ...PLATFORMS.other, tab: 'computer',
+      label: ['Choose a computer version', 'اختر نسخة الكمبيوتر'],
+      sub: ['Check your processor before downloading', 'تحقق من نوع المعالج قبل التنزيل'] };
+    let profile = desktop ? computerChoices : PLATFORMS[platform];
+    function updateRecommendation() {
+      if (profile.card) byId(profile.card).classList.add('is-recommended');
+      for (const id of [profile.card, browserCard]) {
+        if (id) byId(id).querySelector('.badge').hidden = false;
+      }
+    }
+    updateRecommendation();
+    async function recommendDesktop() {
+      let hints = {};
+      try {
+        if (navigator.userAgentData && navigator.userAgentData.getHighEntropyValues) {
+          hints = await navigator.userAgentData.getHighEntropyValues(['architecture', 'bitness']);
+        }
+      } catch (_) { /* Client hints may be blocked. */ }
+      if (!compatibleDesktop(hints.architecture, hints.bitness)) return;
+      profile = PLATFORMS[platform];
+      updateRecommendation();
+      render();
+    }
 
-    // Recommended badges are set once; their text is localized in render().
-    if (profile.card) byId(profile.card).classList.add('is-recommended');
-    for (const id of [profile.card, browserCard]) {
-      if (id) byId(id).querySelector('.badge').hidden = false;
+    // Every installer starts with a working Releases link, including without JS.
+    // Only promote files actually uploaded to this version. A late DMG appears
+    // on the next visit, without a Pages rebuild.
+    async function resolveDownloads() {
+      const tag = byId('version').textContent.trim();
+      const repo = 'Islamicdevcoder/islamic-tv-os';
+      try {
+        const response = await fetch('https://api.github.com/repos/' + repo + '/releases/tags/' + tag,
+          { credentials: 'omit', referrerPolicy: 'no-referrer' });
+        if (!response.ok) return;
+        const release = await response.json();
+        if (release.tag_name !== tag || release.draft || release.prerelease) return;
+        const uploaded = new Set(release.assets.filter(a => a.state === 'uploaded' && a.size > 0).map(a => a.name));
+        for (const link of all('a[data-release-asset]')) {
+          const filename = link.dataset.releaseAsset.replace('{version}', tag.slice(1));
+          if (uploaded.has(filename)) {
+            link.href = 'https://github.com/' + repo + '/releases/download/' + tag + '/' + encodeURIComponent(filename);
+          }
+        }
+        render();
+      } catch (_) { /* Offline, blocked or rate limited. Keep the Releases links. */ }
     }
 
     // Tabs follow the WAI-ARIA pattern with automatic activation.
@@ -956,7 +1007,9 @@
       selectTab(tabs[(next + tabs.length) % tabs.length], true);
     });
     function openHash() {
-      let id = decodeURIComponent(location.hash.slice(1));
+      let id;
+      try { id = decodeURIComponent(location.hash.slice(1)); }
+      catch (_) { return false; }
       if (!id) return false;
       if (id === 'card-remote') id = 'card-android'; // The remote is now part of the Android app.
       const tab = byId('tab-' + id);
@@ -996,7 +1049,9 @@
       const install = byId('install');
       const target = profile.link && byId(profile.link);
       install.href = target ? target.href : '#devices';
-      const icon = !target ? '#i-arrow' : profile.download ? '#i-download' : target.hasAttribute('data-demo') ? '#i-play' : '#i-external';
+      const fallback = target && target.hasAttribute('data-release-asset') && target.href === byId('releases').href;
+      if (fallback) byId('cta-label').textContent = local('View GitHub releases', 'عرض إصدارات GitHub');
+      const icon = !target ? '#i-arrow' : fallback ? '#i-external' : profile.download ? '#i-download' : target.hasAttribute('data-demo') ? '#i-play' : '#i-external';
       install.querySelector('use').setAttribute('href', icon);
       labelTheme();
     }
@@ -1066,6 +1121,8 @@
     });
 
     render();
+    if (desktop) recommendDesktop();
+    resolveDownloads();
   </script>
 </body>
 </html>

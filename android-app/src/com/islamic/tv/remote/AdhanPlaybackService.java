@@ -12,7 +12,7 @@ import android.os.SystemClock;
 import org.json.JSONObject;
 
 public final class AdhanPlaybackService extends PlaybackService {
-    private static final String CHANNEL = "adhan_alerts";
+    static final String CHANNEL = "adhan_alerts";
     private static final int ID = 4101;
     private JSONObject prayer;
     private String fallback;

@@ -170,6 +170,10 @@
     try { return !!(window.TvBridge && typeof window.TvBridge.isTvEnvironment === 'function' && window.TvBridge.isTvEnvironment()); } catch (_) { return false; }
   }
 
+  function allowedRadio(item) {
+    return !!window.AudioEngine && !window.AudioEngine.isBlockedAudio(item);
+  }
+
   function invokeTauri(cmd, args) {
     if (!window.__TAURI__ || !window.__TAURI__.core || typeof window.__TAURI__.core.invoke !== 'function') {
       return Promise.resolve(null);
@@ -512,7 +516,7 @@
         return {
           customSheikhs: Array.isArray(raw.customSheikhs) ? raw.customSheikhs : [],
           hiddenSheikhs: Array.isArray(raw.hiddenSheikhs) ? raw.hiddenSheikhs : [],
-          customRadios: Array.isArray(raw.customRadios) ? raw.customRadios : [],
+          customRadios: Array.isArray(raw.customRadios) ? raw.customRadios.filter(allowedRadio) : [],
           hiddenRadios: Array.isArray(raw.hiddenRadios) ? raw.hiddenRadios : [],
           customChannels: Array.isArray(raw.customChannels) ? raw.customChannels : [],
           hiddenChannels: Array.isArray(raw.hiddenChannels) ? raw.hiddenChannels : []
@@ -1205,6 +1209,7 @@
         var parsed = webUrl(u);
         if (!parsed) return error(i18nText('pcFullUrl'));
         if (tab !== 'radios') return save(parsed.href);
+        if (!allowedRadio([nm, u, parsed.href])) return error(i18nText('pcStreamError'));
         status.textContent = i18nText('pcChecking');
         nameIn.readOnly = urlIn.readOnly = addBtn.disabled = true;
         checkRadioStream(parsed.href).then(function (ok) {
@@ -1392,7 +1397,10 @@
           del.setAttribute('aria-label', del.title + ' — ' + (tv.name || tv.ip));
           del.addEventListener('click', function () {
             saveSavedTvs(loadSavedTvs().filter(function (x) { return x.ip !== tv.ip; }));
-            if (hasTauri) markForgotten(tv.ip, true);
+            if (hasTauri) {
+              markForgotten(tv.ip, true);
+              invokeTauri('forget_saved_tv', { host: tv.ip.split(':')[0] });
+            }
             tvPicker.found = tvPicker.found.filter(function (t) { return t.ip !== tv.ip; });
             if (preferredTvIp() === tv.ip) {
               try { localStorage.removeItem(TV_IP_KEY); } catch (_) {}
@@ -1504,8 +1512,8 @@
   var tvPicker = { el: null, found: [], scanning: false, status: '' };
   var waking = {};
 
-  // The native cache has no delete command. Respect local removals until the TV
-  // is explicitly added again or seen in a fresh scan.
+  // Respect local removals across saved caches and automatic discovery until the TV
+  // is explicitly re-added by the user.
   function markForgotten(ip, removed) {
     var key = PC_TVS_KEY + '.forgotten.' + ip;
     try {
@@ -1522,7 +1530,7 @@
     var saved = loadSavedTvs(), fresh = [];
     records.forEach(function (r) {
       var ip = r && cleanTvIp(r.host || r.ip);
-      if (!ip || (!discovered && markForgotten(ip))) return;
+      if (!ip || markForgotten(ip)) return;
       var mac = cleanMac(r.mac);
       var idx = saved.findIndex(function (tv) {
         return tv.ip === ip || (mac && cleanMac(tv.mac) === mac);
@@ -1536,7 +1544,6 @@
         try { localStorage.setItem(TV_IP_KEY, ip); } catch (_) {}
       }
       if (discovered) {
-        markForgotten(ip, false);
         fresh.push(Object.assign({ version: r.version }, tv));
         if (mac) persistTv(tv);
       }
@@ -1547,12 +1554,17 @@
     return fresh;
   }
 
+  var discoveryPromise = null;
   function discoverNativeTvs() {
-    return invokeTauri('discover_tvs').then(function (list) {
+    if (discoveryPromise) return discoveryPromise;
+    discoveryPromise = invokeTauri('discover_tvs').then(function (list) {
       return Array.isArray(list) ? list : invokeTauri('discover_lan_tvs');
     }).then(function (list) {
       return mergeNativeTvs(Array.isArray(list) ? list : [], true);
     });
+    function resetDiscovery() { discoveryPromise = null; }
+    discoveryPromise.then(resetDiscovery, resetDiscovery);
+    return discoveryPromise;
   }
   function cleanTvIp(v) {
     var s = String(v || '').trim().replace(/^https?:\/\//i, '').replace(/\/.*$/, '');
@@ -1614,7 +1626,7 @@
     var deadline = new Promise(function (resolve) {
       timer = setTimeout(function () { resolve({ timedOut: true }); }, 22000);
     });
-    var request = invokeTauri('wake_tv', { host: host, mac: mac, broadcastIp: host.replace(/\.\d+$/, '.255') });
+    var request = invokeTauri('wake_tv', { host: host, mac: mac });
     Promise.race([request, deadline]).then(function (res) {
       clearTimeout(timer);
       delete waking[ip];
@@ -1678,9 +1690,9 @@
     var host = clean.indexOf(':') >= 0 ? clean : (clean + ':8085');
     var url = 'http://' + host + '/customize';
     var viaTab = function () { try { window.open(url, '_blank', 'noopener'); } catch (_) {} };
-    if (hasTauri && clean.indexOf(':') < 0) {
+    if (hasTauri || window.__TAURI_INTERNALS__) {
       invokeTauri('open_tv_studio', { ip: clean, title: name || ('LG TV (' + clean + ')') }).then(function (res) {
-        if (res !== true) viaTab();
+        if (res !== true) toastMsg(i18nText("pcs.Couldn't open the remote right now"));
       });
     } else {
       viaTab();

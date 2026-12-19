@@ -11,10 +11,12 @@
   };
 
   window.dispatchTvKey = function (code, down, repeat) {
+    // A held media key is one command, including on remotes that repeat toggle.
+    if (down && repeat && (code === 415 || code === 19 || code === 179)) return false;
     var home = code === 27 && document.querySelector('#stage[data-room="home"]') &&
       !document.querySelector('.is-open, #screen-off-fallback:not([hidden])');
     var event = new KeyboardEvent(down ? 'keydown' : 'keyup', {
-      key: names[code], bubbles: true, cancelable: true, repeat: repeat
+      key: names[code], code: names[code], bubbles: true, cancelable: true, repeat: repeat
     });
     // Chromium ignores keyCode in the KeyboardEvent constructor.
     Object.defineProperty(event, 'keyCode', { value: code });

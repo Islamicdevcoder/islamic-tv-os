@@ -4,6 +4,7 @@ Requires FFmpeg with libx264/aac, Pillow, numpy, opencv-python, fonttools and
 uharfbuzz. Reuses the Amiri Bold + uharfbuzz outline shaping and architectural
 aesthetic from build_vertical_reel.py.
 """
+import argparse
 import math
 from pathlib import Path
 import subprocess
@@ -444,10 +445,13 @@ class PromoFilm:
         return frame
 
 
-def audio_args():
-    """Loop husary_fatihah_clip.mp3 (15.88s) cleanly twice to fit 35s at -6dB."""
+def audio_args(audio=None):
+    """Use a supplied soundtrack, the original two-clip mix, or a silent AAC track."""
+    if audio is not None:
+        return ["-i", str(audio), "-map", "0:v", "-map", "1:a:0", "-af", "apad"]
     if not AUDIO_CLIP.is_file():
-        raise FileNotFoundError(f"Missing audio clip: {AUDIO_CLIP}")
+        print("Default promo clip unavailable. Encoding silence.")
+        return ["-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo", "-map", "0:v", "-map", "1:a:0"]
     graph = (
         "[1:a]aresample=48000,aformat=channel_layouts=stereo,asplit=2[c1][c2];"
         "[c1]adelay=500:all=1[a1];"
@@ -460,13 +464,18 @@ def audio_args():
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--audio", type=Path, help="Soundtrack to trim or pad to the film duration")
+    args = parser.parse_args()
+    if args.audio is not None and not args.audio.is_file():
+        parser.error(f"Audio file not found: {args.audio}")
     film = PromoFilm()
     OUTPUT.parent.mkdir(parents=True, exist_ok=True)
     cmd = [
         "ffmpeg", "-hide_banner", "-loglevel", "warning", "-y",
         "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS),
         "-i", "pipe:0",
-        *audio_args(),
+        *audio_args(args.audio),
         "-vf", "scale=out_color_matrix=bt709,format=yuv420p",
         "-c:v", "libx264", "-preset", "medium", "-profile:v", "high", "-level:v", "4.1",
         "-crf", "17", "-maxrate", "5000k", "-bufsize", "8000k", "-g", "60",

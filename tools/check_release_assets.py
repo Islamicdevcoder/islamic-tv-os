@@ -80,18 +80,39 @@ def main() -> int:
                 require_asset(doc, raw)
 
     # 3. docs/stores/{obtainium,homebrew,webosbrew}/*
-    for obt_path in sorted((ROOT / "docs/stores/obtainium").glob("*.json")):
-        rel = obt_path.relative_to(ROOT).as_posix()
-        data = json.loads(obt_path.read_text(encoding="utf-8"))
-        extra = json.loads(data.get("additionalSettings", "{}"))
-        pattern = extra.get("apkFilterRegEx")
-        if not pattern:
-            errors.append(f"{rel}: missing apkFilterRegEx")
-            continue
-        regex = re.compile(pattern)
-        matches = [a for a in canonical if regex.search(a)]
-        if len(matches) != 1:
-            errors.append(f"{rel}: apkFilterRegEx {pattern!r} matched {matches!r} (expected 1 canonical asset)")
+    imports = {
+        "docs/obtainium.json": ("remote", "com.islamic.tv.remote", "Islamic-TV-Remote.apk"),
+        "docs/obtainium-tv.json": ("androidtv", "com.islamic.tv.sanctuary", "Islamic-TV-AndroidTV.apk"),
+    }
+    paths = sorted((ROOT / "docs").glob("obtainium*.json")) + sorted((ROOT / "docs/stores/obtainium").glob("*.json"))
+    payloads = {}
+    for path in paths:
+        rel = path.relative_to(ROOT).as_posix()
+        try:
+            data = json.loads(read(rel))
+            if path.parent == ROOT / "docs":
+                data, = data["apps"]
+            settings = json.loads(data["additionalSettings"])
+            pattern = settings["apkFilterRegEx"]
+            matches = [a for a in canonical if re.search(pattern, a)]
+            if len(matches) != 1 or not matches[0].endswith(".apk"):
+                errors.append(f"{rel}: expected exactly one canonical APK, got {matches!r}")
+            if settings.get("includePrereleases") is not False:
+                errors.append(f"{rel}: only stable releases are allowed")
+            payloads[rel] = (data, matches)
+        except (KeyError, TypeError, ValueError, re.error) as exc:
+            errors.append(f"{rel}: invalid Obtainium configuration ({exc})")
+    for backup, (target, package, apk) in imports.items():
+        store = f"docs/stores/obtainium/islamic-tv-{target}.json"
+        for rel in (backup, store):
+            if rel not in payloads:
+                errors.append(f"{rel}: missing or invalid Obtainium import")
+                continue
+            data, matches = payloads[rel]
+            if data.get("id") != package or matches != [apk]:
+                errors.append(f"{rel}: expected {package} with {apk}")
+        if payloads.get(backup) != payloads.get(store):
+            errors.append(f"{backup}: app payload differs from {store}")
 
     cask = read("docs/stores/homebrew/islamic-tv-os.rb")
     cask_url = re.search(r'url\s+"https://github\.com/[^"]+/releases/download/v#\{version\}/([^"]+)"', cask)

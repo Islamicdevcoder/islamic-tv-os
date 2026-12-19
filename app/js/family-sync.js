@@ -6,9 +6,6 @@
   'use strict';
 
   var STORAGE_KEY = 'islamic_tv_family_v1';
-  var SETTINGS_KEY = 'itv.settings';
-  var SETTINGS_FAST_KEY = 'itv.settings.fast';
-  var SCHOLARS_PREFS_KEY = 'itv.scholars.prefs.v1';
   var PAYLOAD_PREFIX = 'ITV1:';
   var DEFAULT_SHARE_BASE = 'https://islamicdevcoder.github.io/islamic-tv-os/';
   var MAX_CODE_LEN = 4096;
@@ -47,12 +44,9 @@
   ];
 
   var TAB_CATALOG = [
-    { id: 'youtube', nameAr: 'دروس الشيوخ (يوتيوب)', nameEn: 'Scholars & YouTube' },
-    { id: 'channels', nameAr: 'القنوات الإسلامية', nameEn: 'Islamic TV Channels' },
-    { id: 'audio', nameAr: 'الإذاعات والتلاوات', nameEn: 'Audio & Quran Radios' },
-    { id: 'mushaf', nameAr: 'المصحف الشريف', nameEn: 'Holy Mushaf' },
-    { id: 'adhkar', nameAr: 'الأذكار والأدعية', nameEn: 'Adhkar & Duas' },
-    { id: 'qibla', nameAr: 'بوصلة القبلة', nameEn: 'Qibla Compass' }
+    { id: 'youtube', key: 'youtube' }, { id: 'channels', key: 'channels' },
+    { id: 'audio', key: 'audio' }, { id: 'mushaf', key: 'mushaf' },
+    { id: 'adhkar', key: 'tabAdhkar' }, { id: 'qibla', key: 'qiblaLabel' }
   ];
 
   /* ═══════════════════════════════════════════════════ ES5 utilities */
@@ -79,8 +73,8 @@
   }
 
   function lsSet(k, v) {
-    try { if (typeof localStorage !== 'undefined') localStorage.setItem(k, v); }
-    catch (e) {}
+    try { localStorage.setItem(k, v); return true; }
+    catch (e) { return false; }
   }
 
   function jsonParseSafe(str) {
@@ -566,7 +560,7 @@
       setFn(i, 8, 0);
     }
 
-    // Zigzag placement + Mask 0 ((r + c) % 2 === 0)
+    // Place the unmasked data once. Function modules never participate in masking.
     var bitIdx = 0;
     for (var right = size - 1; right >= 1; right -= 2) {
       if (right === 6) right = 5;
@@ -581,25 +575,70 @@
             bit = (code[bitIdx >> 3] >> (7 - (bitIdx & 7))) & 1;
           }
           bitIdx++;
-          if (((r + c) & 1) === 0) bit ^= 1;
           mod[r][c] = bit;
         }
       }
     }
 
-    // Format info: EC-L (01) + Mask 0 (000) => 0x77C4
-    var fmt = 0x77C4;
-    function fbit(idx) { return (fmt >> idx) & 1; }
-    for (i = 0; i <= 5; i++) mod[8][i] = fbit(14 - i);
-    mod[8][7] = fbit(8);
-    mod[8][8] = fbit(7);
-    mod[7][8] = fbit(6);
-    for (i = 0; i <= 5; i++) mod[5 - i][8] = fbit(5 - i);
-    for (i = 0; i < 8; i++) mod[8][size - 1 - i] = fbit(i);
-    for (i = 0; i < 7; i++) mod[size - 1 - i][8] = fbit(14 - i);
-    mod[size - 8][8] = 1;
+    var best, bestScore = Infinity;
+    // BCH-encoded EC-L format words, indexed by mask number.
+    var formats = [0x77C4, 0x72F3, 0x7DAA, 0x789D, 0x662F, 0x6318, 0x6C41, 0x6976];
+    for (var mask = 0; mask < 8; mask++) {
+      var candidate = mod.map(function (row) { return row.slice(); });
+      for (r = 0; r < size; r++) {
+        for (c = 0; c < size; c++) {
+          if (!isFn[r][c] && maskAt(mask, r, c)) candidate[r][c] ^= 1;
+        }
+      }
+      var fmt = formats[mask];
+      for (i = 0; i < 15; i++) {
+        var value = (fmt >> i) & 1;
+        if (i < 8) candidate[i < 6 ? i : i + 1][8] = value;
+        else candidate[8][i === 8 ? 7 : 14 - i] = value;
+        if (i < 8) candidate[8][size - 1 - i] = value;
+        else candidate[size - 15 + i][8] = value;
+      }
+      candidate[size - 8][8] = 1;
+      var score = qrPenalty(candidate);
+      if (score < bestScore) { bestScore = score; best = candidate; }
+    }
+    return best;
+  }
 
-    return mod;
+  function maskAt(mask, r, c) {
+    var product = r * c;
+    switch (mask) {
+      case 0: return (r + c) % 2 === 0;
+      case 1: return r % 2 === 0;
+      case 2: return c % 3 === 0;
+      case 3: return (r + c) % 3 === 0;
+      case 4: return (Math.floor(r / 2) + Math.floor(c / 3)) % 2 === 0;
+      case 5: return product % 2 + product % 3 === 0;
+      case 6: return (product % 2 + product % 3) % 2 === 0;
+      default: return ((r + c) % 2 + product % 3) % 2 === 0;
+    }
+  }
+
+  function qrPenalty(m) {
+    var n = m.length, score = 0, dark = 0;
+    for (var i = 0; i < n; i++) {
+      for (var axis = 0; axis < 2; axis++) {
+        var last = -1, run = 0, pattern = 0;
+        for (var j = 0; j < n; j++) {
+          var v = axis ? m[j][i] : m[i][j];
+          run = v === last ? run + 1 : 1;
+          last = v;
+          if (run >= 5) score += run === 5 ? 3 : 1;
+          pattern = ((pattern << 1) | v) & 2047;
+          if (j >= 10 && (pattern === 0x05D || pattern === 0x5D0)) score += 40;
+          if (!axis) {
+            dark += v;
+            if (i && j && v === m[i - 1][j] && v === m[i][j - 1] && v === m[i - 1][j - 1]) score += 3;
+          }
+        }
+      }
+    }
+    return score + 10 * Math.floor(Math.abs(20 * dark / (n * n) - 10));
   }
 
   function renderQrSvg(text, opts) {
@@ -635,8 +674,7 @@
       hiddenTabs: [],
       hiddenBooks: [],
       adhanEnabled: 0,
-      iqama: { fajr: 20, dhuhr: 15, asr: 15, maghrib: 10, isha: 15 },
-      pinHash: ''
+      iqama: { fajr: 20, dhuhr: 15, asr: 15, maghrib: 10, isha: 15 }
     };
   }
 
@@ -669,14 +707,9 @@
     var iq = {};
     for (var i = 0; i < IQAMA_KEYS.length; i++) {
       var k = IQAMA_KEYS[i];
-      iq[k] = clampInt(iqRaw[k], 0, 60, DEFAULT_IQAMA[k]);
+      iq[k] = clampInt(iqRaw[k], 0, 45, DEFAULT_IQAMA[k]);
     }
     base.iqama = iq;
-
-    var ph = trimStr(raw.pinHash);
-    if (/^(?:fs256:[a-f0-9]{8,32}:[a-f0-9]{32}|[a-f0-9]{32}\.[a-f0-9]{64})$/i.test(ph)) {
-      base.pinHash = ph;
-    }
 
     return base;
   }
@@ -702,7 +735,6 @@
       if (clean.iqama[k] !== DEFAULT_IQAMA[k]) { iqDiff = true; break; }
     }
     if (iqDiff) compact.iqama = clean.iqama;
-    if (clean.pinHash) compact.pinHash = clean.pinHash;
 
     var bytes = utf8Encode(JSON.stringify(compact));
     return PAYLOAD_PREFIX + base64UrlEncodeBytes(bytes);
@@ -744,7 +776,8 @@
     if (obj.theme !== undefined && !hasOwn(VALID_THEMES, String(obj.theme))) {
       return { ok: false, error: 'Invalid theme' };
     }
-    return { ok: true, data: sanitizeConfig(obj), code: code };
+    var data = sanitizeConfig(obj);
+    return { ok: true, data: data, code: encode(data) };
   }
 
   function decode(input) {
@@ -753,44 +786,26 @@
   }
 
   function buildShareUrl(config, baseUrl) {
-    var code = (typeof config === 'string') ? extractRawCode(config) : encode(config);
-    var base = trimStr(baseUrl) || DEFAULT_SHARE_BASE;
-    var sep = base.indexOf('?') >= 0 ? '&' : '?';
-    return base + sep + 'family=' + encodeURIComponent(code);
+    var data = typeof config === 'string' ? decode(config) : config;
+    if (!data) return '';
+    var base = (trimStr(baseUrl) || DEFAULT_SHARE_BASE).split('#')[0];
+    var parts = base.split('?');
+    var query = withoutFamily(parts.slice(1).join('?'));
+    return parts[0] + (query ? '?' + query : '') + '#family=' + encode(data);
   }
 
-  /* ═══════════════════════════════════════════════════ Local storage & live app sync */
-  function readCurrentAppState() {
-    var cfg = defaultConfig();
+  function withoutFamily(value) {
+    return value.split('&').filter(function (p) { return p && !/^family=/i.test(p); }).join('&');
+  }
+
+  // The legacy record is read solely for this device's PIN, never for preferences.
+  function localPin() {
     var stored = jsonParseSafe(lsGet(STORAGE_KEY));
-    if (stored && typeof stored === 'object') {
-      cfg = sanitizeConfig(stored);
-    }
-
-    // Merge live app settings if stored config has not been saved yet
-    var appSettings = jsonParseSafe(lsGet(SETTINGS_KEY)) || jsonParseSafe(lsGet(SETTINGS_FAST_KEY));
-    if (appSettings && typeof appSettings === 'object') {
-      if (!stored) {
-        if (appSettings.uiMode === 'simple' || appSettings.uiMode === 'advanced') cfg.mode = appSettings.uiMode;
-        if (typeof appSettings.safeMode === 'boolean') cfg.safe = appSettings.safeMode ? 1 : 0;
-        if (typeof appSettings.lang === 'string' && /^[a-z]{2}$/i.test(appSettings.lang)) cfg.lang = appSettings.lang.toLowerCase();
-        if (typeof appSettings.theme === 'string' && hasOwn(VALID_THEMES, appSettings.theme)) cfg.theme = appSettings.theme;
-        if (typeof appSettings.cityId === 'string' && /^[a-z0-9_-]{2,40}$/i.test(appSettings.cityId)) cfg.cityId = appSettings.cityId;
-        if (appSettings.adhan && typeof appSettings.adhan.enabled === 'boolean') cfg.adhanEnabled = appSettings.adhan.enabled ? 1 : 0;
-        if (appSettings.iqama && typeof appSettings.iqama === 'object') {
-          for (var i = 0; i < IQAMA_KEYS.length; i++) {
-            var k = IQAMA_KEYS[i];
-            if (appSettings.iqama[k] != null) cfg.iqama[k] = clampInt(appSettings.iqama[k], 0, 60, DEFAULT_IQAMA[k]);
-          }
-        }
-      }
-    }
-
-    var sp = jsonParseSafe(lsGet(SCHOLARS_PREFS_KEY));
-    if (!stored && sp && sp.hidden && sp.hidden.length) {
-      cfg.hiddenScholars = cleanIdArray(sp.hidden, null, 80);
-    }
-    return cfg;
+    return stored && typeof stored.pinHash === 'string' ? stored.pinHash : '';
+  }
+  function readCurrentAppState() {
+    var app = root.__ISLAMIC_APP__;
+    return sanitizeConfig(app && app.getFamilySnapshot && app.getFamilySnapshot());
   }
 
   function applyHiddenTabsStyle(hiddenTabs) {
@@ -805,7 +820,9 @@
     var rules = [];
     for (var i = 0; i < list.length; i++) {
       var t = list[i];
-      rules.push('[data-room="' + t + '"], [data-action="room"][data-arg="' + t + '"], #nav-' + t + ' { display: none !important; }');
+      if (t === 'qibla') rules.push('#qibla-btn, #set-qibla, [data-action="openQibla"] { display:none !important; }');
+      if (t === 'adhkar') rules.push('[data-action="audioTab"][data-arg="adhkar"], #nd-qs-sleep, [data-action="openAdhkar"] { display:none !important; }');
+      rules.push('.room[data-room="' + t + '"], [data-action="room"][data-arg="' + t + '"], #nav-' + t + ' { display: none !important; }');
     }
     if (!el) {
       el = document.createElement('style');
@@ -816,8 +833,8 @@
   }
 
   function showToast(msg) {
-    if (root && root.IslamicApp && typeof root.IslamicApp.toast === 'function') {
-      try { root.IslamicApp.toast(msg); return; } catch (e) {}
+    if (root && root.__ISLAMIC_APP__ && typeof root.__ISLAMIC_APP__.toast === 'function') {
+      try { root.__ISLAMIC_APP__.toast(msg); return; } catch (e) {}
     }
     if (typeof document === 'undefined' || !document.body) return;
     var id = 'itv-family-toast';
@@ -826,9 +843,9 @@
       el = document.createElement('div');
       el.id = id;
       el.style.cssText = 'position:fixed;bottom:28px;left:50%;transform:translateX(-50%);z-index:10050;' +
-        'background:var(--glass);color:var(--gold-hi);border:1px solid var(--gold-line-strong);' +
+        'background:var(--surface-solid);color:var(--gold-hi);border:1px solid var(--gold-line-strong);' +
         'padding:12px 24px;border-radius:999px;font-size:17px;font-weight:600;' +
-        'box-shadow:var(--shadow-lg, none);transition:opacity 0.25s;pointer-events:none;';
+        'box-shadow:0 12px 36px rgba(var(--scrim-rgb),.5);transition:opacity 0.25s;pointer-events:none;';
       document.body.appendChild(el);
     }
     el.textContent = String(msg || '');
@@ -838,142 +855,43 @@
   }
 
   function applyConfig(rawCfg, opts) {
+    var app = root.__ISLAMIC_APP__;
+    if (!app || !app.applyFamilySync || (localPin() && !modalState.unlocked)) return Promise.resolve(false);
     var cfg = sanitizeConfig(rawCfg);
-    var silent = !!(opts && opts.silent);
-
-    // 1. Save canonical local family record
-    lsSet(STORAGE_KEY, JSON.stringify(cfg));
-
-    // 2. Sync into app localStorage settings (itv.settings & itv.settings.fast)
-    var s = jsonParseSafe(lsGet(SETTINGS_KEY)) || jsonParseSafe(lsGet(SETTINGS_FAST_KEY)) || {};
-    if (typeof s !== 'object' || !s) s = {};
-    s.uiMode = cfg.mode;
-    s.safeMode = !!cfg.safe;
-    s.lang = cfg.lang;
-    s.theme = cfg.theme;
-    s.cityId = cfg.cityId;
-    if (!s.adhan || typeof s.adhan !== 'object') s.adhan = {};
-    s.adhan.enabled = !!cfg.adhanEnabled;
-    s.iqama = {
-      fajr: cfg.iqama.fajr,
-      dhuhr: cfg.iqama.dhuhr,
-      asr: cfg.iqama.asr,
-      maghrib: cfg.iqama.maghrib,
-      isha: cfg.iqama.isha
-    };
-    if (cfg.hiddenBooks.length && s.books && Object.prototype.toString.call(s.books) === '[object Array]') {
-      var filteredBooks = [];
-      for (var bi = 0; bi < s.books.length; bi++) {
-        if (indexOfStr(cfg.hiddenBooks, s.books[bi]) < 0) filteredBooks.push(s.books[bi]);
-      }
-      if (filteredBooks.length) s.books = filteredBooks;
-    }
-    lsSet(SETTINGS_KEY, JSON.stringify(s));
-    lsSet(SETTINGS_FAST_KEY, JSON.stringify(s));
-
-    // 3. Sync scholar library hidden preferences (itv.scholars.prefs.v1)
-    var sp = jsonParseSafe(lsGet(SCHOLARS_PREFS_KEY)) || { hidden: [], pinned: [], langFilter: '', subView: 'libraries', dirty: false, synced: '' };
-    if (typeof sp !== 'object' || !sp) sp = { hidden: [], pinned: [] };
-    sp.hidden = cfg.hiddenScholars.slice(0);
-    if (sp.pinned && Object.prototype.toString.call(sp.pinned) === '[object Array]') {
-      var nextPin = [];
-      for (var pi = 0; pi < sp.pinned.length; pi++) {
-        if (indexOfStr(sp.hidden, sp.pinned[pi]) < 0) nextPin.push(sp.pinned[pi]);
-      }
-      sp.pinned = nextPin;
-    }
-    lsSet(SCHOLARS_PREFS_KEY, JSON.stringify(sp));
-
-    // 4. Live DOM & runtime IslamicApp updates
-    if (typeof document !== 'undefined') {
-      try {
-        if (document.documentElement) {
-          document.documentElement.setAttribute('data-theme', cfg.theme);
-        }
-        var stage = document.getElementById('stage');
-        if (stage) stage.setAttribute('data-ui', cfg.mode);
-        if (document.body) {
-          if (cfg.mode === 'simple') document.body.classList.add('simple-mode');
-          else document.body.classList.remove('simple-mode');
-        }
-        var safeBadge = document.getElementById('safe-badge');
-        if (safeBadge) safeBadge.hidden = !cfg.safe;
-      } catch (e) {}
-      applyHiddenTabsStyle(cfg.hiddenTabs);
-    }
-
-    if (root && root.IslamicApp) {
-      try {
-        if (typeof root.IslamicApp.applyLocalCustom === 'function') {
-          root.IslamicApp.applyLocalCustom({ hiddenSheikhs: cfg.hiddenScholars.slice(0) });
-        }
-        if (typeof root.IslamicApp.setTheme === 'function') root.IslamicApp.setTheme(cfg.theme);
-        if (typeof root.IslamicApp.setLang === 'function') root.IslamicApp.setLang(cfg.lang);
-        if (typeof root.IslamicApp.setCity === 'function') root.IslamicApp.setCity(cfg.cityId);
-      } catch (e) {}
-    }
-
-    if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
-      try {
-        var ev;
-        if (typeof CustomEvent === 'function') {
-          ev = new CustomEvent('islamic-tv-family-updated', { detail: cfg });
-        } else if (typeof document !== 'undefined' && document.createEvent) {
-          ev = document.createEvent('CustomEvent');
-          ev.initCustomEvent('islamic-tv-family-updated', false, false, cfg);
-        }
-        if (ev) window.dispatchEvent(ev);
-      } catch (e) {}
-    }
-
-    if (!silent) {
-      showToast(isRtlLang(cfg.lang) ? 'تم تطبيق إعدادات الأسرة بنجاح' : 'Family settings applied');
-    }
-    return cfg;
+    return app.applyFamilySync(cfg).then(function (ok) {
+      if (ok && !(opts && opts.silent)) showToast(T('tstSaved'));
+      return ok ? cfg : false;
+    });
   }
 
   function applyCode(code, opts) {
     var res = validate(code);
-    if (!res.ok) return { ok: false, error: res.error };
-    var applied = applyConfig(res.data, opts);
-    return { ok: true, config: applied };
+    if (!res.ok) return Promise.resolve(res);
+    return applyConfig(res.data, opts).then(function (cfg) { return { ok: !!cfg, config: cfg }; });
+  }
+
+  function submitDraft(data, savePin) {
+    var pin = modalState.draft.pinHash;
+    var pending = applyConfig(data, { silent: true });
+    closeModal();
+    pending.then(function (ok) {
+      if (!ok) return;
+      if (savePin && pin !== localPin() && !lsSet(STORAGE_KEY, JSON.stringify({ pinHash: pin }))) {
+        showToast(T('pinUnavailable'));
+        return;
+      }
+      showToast(T('tstSaved'));
+    }, function () { showToast(T('pcSaveError')); });
   }
 
   function isRtlLang(lang) {
-    var l = lang || (readCurrentAppState().lang || 'ar');
-    return l === 'ar' || l === 'ur' || l === 'fa';
+    return root.IslamicI18n ? root.IslamicI18n.isRtl(lang) : lang === 'ar';
   }
 
   function getScholarCatalog() {
-    var map = {};
-    var out = [];
-    function add(id, nameAr, nameEn) {
-      if (!id || hasOwn(map, id)) return;
-      map[id] = 1;
-      out.push({ id: id, nameAr: nameAr || id, nameEn: nameEn || nameAr || id });
-    }
-    var i;
-    if (root && root.IslamicApp && typeof root.IslamicApp.getBaseData === 'function') {
-      try {
-        var bd = root.IslamicApp.getBaseData();
-        if (bd && bd.sheikhs && bd.sheikhs.length) {
-          for (i = 0; i < bd.sheikhs.length; i++) {
-            add(bd.sheikhs[i].id, bd.sheikhs[i].name, bd.sheikhs[i].name);
-          }
-        }
-      } catch (e) {}
-    }
-    if (root && root.IslamicData && root.IslamicData.SHEIKHS) {
-      for (i = 0; i < root.IslamicData.SHEIKHS.length; i++) {
-        var sh = root.IslamicData.SHEIKHS[i];
-        add(sh.id, sh.name, sh.name);
-      }
-    }
-    for (i = 0; i < FALLBACK_SCHOLARS.length; i++) {
-      var fs = FALLBACK_SCHOLARS[i];
-      add(fs.id, fs.nameAr, fs.nameEn);
-    }
-    return out;
+    var lib = root.ScholarLibraries;
+    var rows = lib && lib.list ? lib.list() : [];
+    return rows.length ? rows : FALLBACK_SCHOLARS;
   }
 
   /* ═══════════════════════════════════════════════════ D-Pad Friendly TV Modal */
@@ -984,7 +902,7 @@
     tab: 'scholars',
     draft: null,
     unlocked: false,
-    pinMode: '', // '' | 'unlock' | 'set' | 'url-apply'
+    pinMode: '', // '' | 'unlock' | 'set'
     pinBuf: '',
     pinErr: '',
     pendingUrlConfig: null,
@@ -995,44 +913,46 @@
   function injectModalStyles() {
     if (typeof document === 'undefined' || !document.head || document.getElementById(STYLE_ID)) return;
     var css = [
-      '#' + MODAL_ID + '{position:fixed;inset:0;z-index:9990;display:none;align-items:center;justify-content:center;',
-      'background:var(--modal-scrim, var(--glass));backdrop-filter:blur(10px);font-family:"IBM Plex Sans Arabic","Noto Kufi Arabic","Segoe UI",Tahoma,sans-serif;color:var(--alabaster, var(--text));}',
+      '#' + MODAL_ID + '{position:fixed;top:0;right:0;bottom:0;left:0;z-index:9990;display:none;align-items:center;justify-content:center;',
+      'background:rgba(var(--scrim-rgb),.78);backdrop-filter:blur(10px);font-family:"IBM Plex Sans Arabic","Noto Kufi Arabic","Segoe UI",Tahoma,sans-serif;color:var(--alabaster);}',
       '#' + MODAL_ID + '.is-open{display:flex;}',
       '.fs-card{width:92%;max-width:920px;max-height:88vh;display:flex;flex-direction:column;border-radius:22px;',
-      'background:var(--glass);border:1px solid var(--gold-line-strong);box-shadow:var(--shadow-lg, none);overflow:hidden;}',
+      'background:var(--surface-solid);border:1px solid var(--gold-line-strong);box-shadow:0 12px 36px rgba(var(--scrim-rgb),.5);overflow:hidden;}',
       '.fs-head{display:flex;align-items:center;justify-content:space-between;padding:18px 24px;border-bottom:1px solid var(--gold-line);}',
       '.fs-head h2{margin:0;font-size:22px;color:var(--gold);}',
-      '.fs-head small{display:block;font-size:13px;color:var(--muted);margin-top:2px;}',
-      '.fs-tabs{display:flex;gap:8px;padding:12px 24px;border-bottom:1px solid var(--gold-line);flex-wrap:wrap;}',
-      '.fs-tab,.fs-btn,.fs-toggle,.fs-pin-key{cursor:pointer;border:1px solid var(--gold-line);background:var(--surface-2, var(--card-bg, transparent));',
-      'color:var(--alabaster, var(--text));border-radius:12px;padding:10px 16px;font-size:15px;font-family:inherit;outline:none;transition:transform 0.12s,border-color 0.12s,background 0.12s;}',
-      '.fs-tab.is-on,.fs-btn.is-gold{background:var(--gold);color:var(--ink-on-gold, var(--bg-deep));border-color:var(--gold-hi);font-weight:700;}',
+      '.fs-head small{display:block;font-size:13px;color:var(--alabaster-70);margin-top:2px;}',
+      '.fs-tabs{display:flex;padding:12px 24px;border-bottom:1px solid var(--gold-line);flex-wrap:wrap;}',
+      '.fs-tab,.fs-btn,.fs-toggle,.fs-pin-key{cursor:pointer;border:1px solid var(--gold-line);background:var(--surface-solid-hi);',
+      'color:var(--alabaster);border-radius:12px;padding:10px 16px;font-size:15px;font-family:inherit;outline:none;transition:transform 0.12s,border-color 0.12s,background 0.12s;}',
+      '.fs-tab.is-on,.fs-btn.is-gold{background:var(--gold);color:var(--on-gold);border-color:var(--gold-hi);font-weight:700;}',
       '.fs-tab:focus,.fs-btn:focus,.fs-toggle:focus,.fs-pin-key:focus,.fs-input:focus{border-color:var(--gold-hi);outline:2px solid var(--gold-hi);transform:scale(1.02);}',
+      '.fs-tabs>* + *,.fs-foot>* + *,.fs-pin-dots>* + *,.fs-sec .fs-btn + .fs-btn{margin-inline-start:8px;}',
+      '.fs-toggle>.fs-pill{margin-inline-start:10px;}',
       '.fs-body{padding:18px 24px;overflow-y:auto;flex:1 1 auto;}',
       '.fs-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px;}',
-      '.fs-toggle{display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:inherit;padding:12px 14px;}',
-      '.fs-toggle.is-off{opacity:0.55;border-style:dashed;}',
+      '.fs-toggle{display:flex;align-items:center;justify-content:space-between;text-align:inherit;padding:12px 14px;}',
+      '.fs-toggle.is-off{border-style:dashed;}',
       '.fs-pill{padding:3px 10px;border-radius:999px;font-size:12px;font-weight:700;}',
-      '.fs-pill.on{background:var(--ok-bg, var(--gold-soft));color:var(--ok, var(--gold));}',
-      '.fs-pill.off{background:var(--err-bg, var(--surface-2));color:var(--err, var(--muted));}',
-      '.fs-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 24px;border-top:1px solid var(--gold-line);flex-wrap:wrap;}',
+      '.fs-pill.on{background:var(--gold-wash);color:var(--alabaster);}',
+      '.fs-pill.off{background:var(--surface-solid);color:var(--v3-err);}',
+      '.fs-foot{display:flex;align-items:center;justify-content:space-between;padding:14px 24px;border-top:1px solid var(--gold-line);flex-wrap:wrap;}',
       '.fs-input{width:100%;box-sizing:border-box;padding:12px 14px;border-radius:12px;border:1px solid var(--gold-line-strong);',
-      'background:var(--surface-2, var(--bg-deep));color:var(--alabaster, var(--text));font-size:14px;font-family:monospace;direction:ltr;text-align:left;}',
-      '.fs-qr-wrap{display:flex;gap:20px;align-items:center;flex-wrap:wrap;}',
-      '.fs-qr-box{width:210px;height:210px;background:white;padding:10px;border-radius:16px;flex:0 0 auto;box-sizing:border-box;}',
+      'background:var(--surface-solid-hi);color:var(--alabaster);font-size:14px;font-family:monospace;direction:ltr;text-align:left;}',
+      '.fs-qr-wrap{display:flex;align-items:center;flex-wrap:wrap;}',
+      '.fs-qr-box{margin:10px;width:210px;height:210px;background:white;padding:10px;border-radius:16px;flex:0 0 auto;box-sizing:border-box;}',
       '.fs-qr-meta{flex:1 1 260px;min-width:0;}',
-      '.fs-code-box{background:var(--surface-2, var(--bg-deep));border:1px solid var(--gold-line);border-radius:12px;padding:10px 12px;',
+      '.fs-code-box{background:var(--surface-solid-hi);border:1px solid var(--gold-line);border-radius:12px;padding:10px 12px;',
       'font-family:monospace;font-size:12px;word-break:break-all;direction:ltr;text-align:left;max-height:92px;overflow:auto;margin:8px 0;}',
       '.fs-sec{margin-bottom:16px;}',
       '.fs-sec h3{margin:0 0 10px;font-size:16px;color:var(--gold);}',
-      '.fs-note{font-size:13px;color:var(--muted);margin:6px 0 12px;line-height:1.6;}',
+      '.fs-note{font-size:13px;color:var(--alabaster-70);margin:6px 0 12px;line-height:1.6;}',
       '.fs-pin-wrap{max-width:340px;margin:10px auto;text-align:center;}',
-      '.fs-pin-dots{display:flex;justify-content:center;gap:14px;margin:14px 0;}',
+      '.fs-pin-dots{display:flex;justify-content:center;margin:14px 0;}',
       '.fs-pin-dots span{width:18px;height:18px;border-radius:50%;border:2px solid var(--gold);display:inline-block;}',
       '.fs-pin-dots span.filled{background:var(--gold);}',
       '.fs-pin-pad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px;}',
       '.fs-pin-key{font-size:20px;font-weight:700;padding:14px 10px;}',
-      '.fs-err{color:var(--err, var(--gold-hi));font-size:14px;min-height:20px;margin-top:6px;}'
+      '.fs-err{color:var(--v3-err);font-size:14px;min-height:20px;margin-top:6px;}'
     ].join('');
     var style = document.createElement('style');
     style.id = STYLE_ID;
@@ -1056,9 +976,9 @@
     return el;
   }
 
-  function L(ar, en) {
-    var lang = modalState.draft ? modalState.draft.lang : 'ar';
-    return isRtlLang(lang) ? ar : en;
+  function T(key) {
+    var i18n = root.IslamicI18n;
+    return i18n ? i18n.t(key) : key;
   }
 
   function getFocusables(container) {
@@ -1128,12 +1048,26 @@
 
   function onModalKeyDown(e) {
     if (!modalState.open) return;
+    e.stopImmediatePropagation();
     var code = e.keyCode || e.which || 0;
     var key = e.key || '';
     var tag = document.activeElement && document.activeElement.tagName ? document.activeElement.tagName.toLowerCase() : '';
     var inText = tag === 'input' || tag === 'textarea';
 
-    if (key === 'Escape' || code === 27 || code === 461 || code === 10009 || (!inText && (key === 'Backspace' || code === 8))) {
+    if (key === 'Tab' || code === 9) {
+      e.preventDefault();
+      moveFocusInModal(e.shiftKey ? 'prev' : 'next');
+      return;
+    }
+    if (!inText && (key === 'Enter' || key === ' ' || code === 13 || code === 32)) {
+      e.preventDefault();
+      var active = document.activeElement;
+      if (e.repeat) return;
+      if (tag === 'button' && document.getElementById(MODAL_ID).contains(active)) active.click();
+      else focusFirstInModal();
+      return;
+    }
+    if (key === 'Escape'  || code === 27 || code === 461 || code === 10009 || (!inText && (key === 'Backspace' || code === 8))) {
       e.preventDefault();
       e.stopPropagation();
       if (modalState.pinMode === 'set') {
@@ -1170,7 +1104,7 @@
   function copyToClipboard(text) {
     if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
       navigator.clipboard.writeText(text).then(function () {
-        showToast(L('تم النسخ بنجاح', 'Copied to clipboard'));
+        showToast(T('fs.copied'));
       }, function () {
         fallbackCopy(text);
       });
@@ -1189,19 +1123,15 @@
     ta.select();
     try {
       document.execCommand('copy');
-      showToast(L('تم النسخ بنجاح', 'Copied to clipboard'));
+      showToast(T('fs.copied'));
     } catch (e) {
-      showToast(L('انسخ الكود يدويًا', 'Copy manually'));
+      showToast(T('fs.manual'));
     }
     document.body.removeChild(ta);
   }
 
   function renderPinPromptHtml() {
-    var title = modalState.pinMode === 'set'
-      ? L('تعيين رمز الوالدين المحلي (4 أرقام)', 'Set Local Parent PIN (4 digits)')
-      : modalState.pinMode === 'url-apply'
-        ? L('أدخل رمز الوالدين لتطبيق الإعدادات الواردة', 'Enter Parent PIN to apply incoming settings')
-        : L('أدخل رمز الوالدين المحلي (4 أرقام)', 'Enter Local Parent PIN (4 digits)');
+    var title = modalState.pinMode === 'set' ? T('pinHintSet') : T('pinHintEnter');
     var dots = '';
     for (var i = 0; i < 4; i++) {
       dots += '<span class="' + (i < modalState.pinBuf.length ? 'filled' : '') + '"></span>';
@@ -1210,7 +1140,7 @@
     var pad = '';
     for (var k = 0; k < keys.length; k++) {
       var v = keys[k];
-      var lbl = v === 'clear' ? L('مسح', 'Del') : (v === 'cancel' ? L('إلغاء', 'Cancel') : v);
+      var lbl = v === 'clear' ? '⌫' : (v === 'cancel' ? T('pinCancel') : v);
       pad += '<button type="button" class="fs-pin-key" data-fs-pin="' + v + '">' + escHtml(lbl) + '</button>';
     }
     return '<div class="fs-pin-wrap">' +
@@ -1223,78 +1153,79 @@
 
   function renderTabBodyHtml() {
     var d = modalState.draft;
-    var rtl = isRtlLang(d.lang);
     var html = '';
     var i;
 
     if (modalState.tab === 'scholars') {
       var list = getScholarCatalog();
-      html += '<div class="fs-sec"><h3>' + escHtml(L('إظهار / إخفاء الشيوخ والمكتبات محلياً', 'Show / Hide Scholars Locally')) + '</h3>' +
-        '<p class="fs-note">' + escHtml(L('تُحفظ اختياراتك مباشرة على هذا الجهاز دون الحاجة لسيرفر أو روت.', 'Saved locally on this device without needing root or a companion server.')) + '</p>' +
+      html += '<div class="fs-sec"><h3>' + escHtml(T('sl.customize')) + '</h3>' +
+        '<p class="fs-note">' + escHtml(T('sl.customizeSub')) + '</p>' +
         '<div class="fs-grid">';
       for (i = 0; i < list.length; i++) {
         var s = list[i];
         var hidden = indexOfStr(d.hiddenScholars, s.id) >= 0;
-        var label = rtl ? s.nameAr : s.nameEn;
+        var label = s.name || (d.lang === 'ar' ? s.nameAr : s.nameEn);
         html += '<button type="button" class="fs-toggle' + (hidden ? ' is-off' : '') + '" data-fs-scholar="' + escHtml(s.id) + '">' +
           '<span>' + escHtml(label) + '</span>' +
-          '<span class="fs-pill ' + (hidden ? 'off' : 'on') + '">' + escHtml(hidden ? L('مخفي', 'Hidden') : L('ظاهر', 'Visible')) + '</span>' +
+          '<span class="fs-pill ' + (hidden ? 'off' : 'on') + '">' + escHtml(hidden ? T('pcs.Hidden') : T('pcs.Shown')) + '</span>' +
           '</button>';
       }
       html += '</div></div>';
     } else if (modalState.tab === 'safety') {
-      html += '<div class="fs-sec"><h3>' + escHtml(L('وضع الواجهة والأمان', 'Interface Mode & Safety')) + '</h3><div class="fs-grid">';
+      html += '<div class="fs-sec"><h3>' + escHtml(T('fs.safety')) + '</h3><div class="fs-grid">';
       html += '<button type="button" class="fs-toggle" data-fs-toggle="mode">' +
-        '<span>' + escHtml(L('الوضع المبسّط (كبار السن / العائلة)', 'Simple Mode (Elders / Family)')) + '</span>' +
-        '<span class="fs-pill ' + (d.mode === 'simple' ? 'on' : 'off') + '">' + escHtml(d.mode === 'simple' ? L('مبسّط', 'Simple') : L('متقدّم', 'Advanced')) + '</span></button>';
+        '<span>' + escHtml(T('uiSimple')) + '</span>' +
+        '<span class="fs-pill ' + (d.mode === 'simple' ? 'on' : 'off') + '">' + escHtml(d.mode === 'simple' ? T('dtEnabled') : T('offState')) + '</span></button>';
       html += '<button type="button" class="fs-toggle" data-fs-toggle="safe">' +
-        '<span>' + escHtml(L('وضع الأطفال الآمن', 'Kids Safe Mode')) + '</span>' +
-        '<span class="fs-pill ' + (d.safe ? 'on' : 'off') + '">' + escHtml(d.safe ? L('مفعّل', 'On') : L('متوقف', 'Off')) + '</span></button>';
+        '<span>' + escHtml(T('safeModeLabel')) + '</span>' +
+        '<span class="fs-pill ' + (d.safe ? 'on' : 'off') + '">' + escHtml(d.safe ? T('dtEnabled') : T('offState')) + '</span></button>';
       html += '<button type="button" class="fs-toggle" data-fs-toggle="adhan">' +
-        '<span>' + escHtml(L('تنبيهات الأذان', 'Adhan Alerts')) + '</span>' +
-        '<span class="fs-pill ' + (d.adhanEnabled ? 'on' : 'off') + '">' + escHtml(d.adhanEnabled ? L('مفعّل', 'On') : L('متوقف', 'Off')) + '</span></button>';
+        '<span>' + escHtml(T('adhanLabel')) + '</span>' +
+        '<span class="fs-pill ' + (d.adhanEnabled ? 'on' : 'off') + '">' + escHtml(d.adhanEnabled ? T('dtEnabled') : T('offState')) + '</span></button>';
       html += '</div></div>';
 
-      html += '<div class="fs-sec"><h3>' + escHtml(L('إخفاء أقسام من الواجهة (اختياري)', 'Hide App Sections (Optional)')) + '</h3><div class="fs-grid">';
+      html += '<div class="fs-sec"><h3>' + escHtml(T('fs.sections')) + '</h3><div class="fs-grid">';
       for (i = 0; i < TAB_CATALOG.length; i++) {
         var tb = TAB_CATALOG[i];
         var tHid = indexOfStr(d.hiddenTabs, tb.id) >= 0;
         html += '<button type="button" class="fs-toggle' + (tHid ? ' is-off' : '') + '" data-fs-tabhide="' + escHtml(tb.id) + '">' +
-          '<span>' + escHtml(rtl ? tb.nameAr : tb.nameEn) + '</span>' +
-          '<span class="fs-pill ' + (tHid ? 'off' : 'on') + '">' + escHtml(tHid ? L('مخفي', 'Hidden') : L('ظاهر', 'Visible')) + '</span></button>';
+          '<span>' + escHtml(T(tb.key)) + '</span>' +
+          '<span class="fs-pill ' + (tHid ? 'off' : 'on') + '">' + escHtml(tHid ? T('pcs.Hidden') : T('pcs.Shown')) + '</span></button>';
       }
       html += '</div></div>';
 
-      html += '<div class="fs-sec"><h3>' + escHtml(L('رمز الوالدين المحلي (4 أرقام)', 'Local Parent PIN (4 Digits)')) + '</h3>' +
+      html += '<div class="fs-sec"><h3>' + escHtml(T('fs.pin')) + '</h3>' +
         '<p class="fs-note">' + escHtml(d.pinHash
-          ? L('رمز الوالدين المحلي مفعّل ومُشفّر محلياً لحماية هذه الإعدادات.', 'Local Parent PIN is active and hashed locally to protect these settings.')
-          : L('اختياري: أضف رمزاً من 4 أرقام لحماية إعدادات العائلة من التغيير غير المقصود.', 'Optional: set a 4-digit PIN to protect family settings.')) + '</p>' +
-        '<div style="display:flex;gap:10px;flex-wrap:wrap">' +
-        '<button type="button" class="fs-btn" data-fs-act="set-pin">' + escHtml(d.pinHash ? L('تغيير الرمز', 'Change PIN') : L('تعيين رمز (4 أرقام)', 'Set 4-Digit PIN')) + '</button>' +
-        (d.pinHash ? '<button type="button" class="fs-btn" data-fs-act="clear-pin">' + escHtml(L('إزالة الرمز', 'Remove PIN')) + '</button>' : '') +
+          ? T('fs.pinActive')
+          : T('pinHintSet')) + '</p>' +
+        '<div style="display:flex;flex-wrap:wrap">' +
+        '<button type="button" class="fs-btn" data-fs-act="set-pin">' + escHtml(d.pinHash ? T('changePin') : T('pinTitleSet')) + '</button>' +
+        (d.pinHash ? '<button type="button" class="fs-btn" data-fs-act="clear-pin">' + escHtml(T('pinClear')) + '</button>' : '') +
         '</div></div>';
     } else if (modalState.tab === 'import') {
-      html += '<div class="fs-sec"><h3>' + escHtml(L('استيراد كود مزامنة العائلة', 'Import Family Sync Code')) + '</h3>' +
-        '<p class="fs-note">' + escHtml(L('الصق أو اكتب كود المزامنة الذي يبدأ بـ ITV1: أو رابط المشاركة الكامل، لتطبيق إعدادات الأسرة فوراً دون سيرفر.', 'Paste or type a transfer code starting with ITV1: or a full share link to apply family settings immediately.')) + '</p>' +
+      html += '<div class="fs-sec"><h3>' + escHtml(T('fs.import')) + '</h3>' +
+        '<p class="fs-note">' + escHtml(T('fs.paste')) + '</p>' +
         '<input type="text" class="fs-input" id="fs-import-in" placeholder="ITV1:eyJ2Ijox..." autocomplete="off" spellcheck="false">' +
         '<div id="fs-import-preview" class="fs-note" style="margin-top:10px"></div>' +
-        '<div style="margin-top:12px;display:flex;gap:10px;flex-wrap:wrap">' +
-        '<button type="button" class="fs-btn is-gold" data-fs-act="apply-import">' + escHtml(L('تطبيق الكود الآن', 'Apply Sync Code')) + '</button>' +
+        '<div style="margin-top:12px;display:flex;flex-wrap:wrap">' +
+        '<button type="button" class="fs-btn is-gold" data-fs-act="apply-import">' + escHtml(T('fs.apply')) + '</button>' +
         '</div></div>';
     } else if (modalState.tab === 'export') {
       var codeStr = encode(d);
-      var shareUrl = buildShareUrl(codeStr);
-      var qrSvg = renderQrSvg(shareUrl);
-      html += '<div class="fs-sec"><h3>' + escHtml(L('مشاركة وتصدير الإعدادات (QR / كود)', 'Export & Share Settings (QR / Code)')) + '</h3>' +
-        '<p class="fs-note">' + escHtml(L('امسح الرمز بهاتفك لفتح نفس الإعدادات، أو انسخ الكود المختصر لإدخاله في أي تلفاز LG غير مروت أو Android TV.', 'Scan this offline QR code with your phone, or copy the short code to transfer settings to any non-rooted LG TV or Android TV.')) + '</p>' +
+      if (codeStr.length > MAX_CODE_LEN) return '<p class="fs-err">' + escHtml(T('fs.tooLong')) + '</p>';
+      var shareUrl = buildShareUrl(d);
+      // The share URL is ASCII. Version 25-L reserves 20 bits for mode and length.
+      var qrSvg = shareUrl.length + 3 <= QR_VER[QR_VER.length - 1][0] ? renderQrSvg(shareUrl) : '';
+      html += '<div class="fs-sec"><h3>' + escHtml(T('fs.export')) + '</h3>' +
+        '<p class="fs-note">' + escHtml(T('familySyncHint')) + '</p>' +
         '<div class="fs-qr-wrap">' +
-          '<div class="fs-qr-box">' + qrSvg + '</div>' +
+          (qrSvg ? '<div class="fs-qr-box">' + qrSvg + '</div>' : '<p class="fs-note">' + escHtml(T('fs.noQr')) + '</p>') +
           '<div class="fs-qr-meta">' +
-            '<div style="font-size:13px;color:var(--gold,#E6C373);font-weight:600">' + escHtml(L('كود النقل المختصر (Transfer Code)', 'Short Transfer Code')) + '</div>' +
+            '<div style="font-size:13px;color:var(--gold);font-weight:600">' + escHtml(T('fs.code')) + '</div>' +
             '<div class="fs-code-box" id="fs-export-code">' + escHtml(codeStr) + '</div>' +
-            '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px">' +
-              '<button type="button" class="fs-btn is-gold" data-fs-act="copy-code">' + escHtml(L('نسخ الكود', 'Copy Code')) + '</button>' +
-              '<button type="button" class="fs-btn" data-fs-act="copy-url">' + escHtml(L('نسخ الرابط', 'Copy Link')) + '</button>' +
+            '<div style="display:flex;flex-wrap:wrap;margin-top:10px">' +
+              '<button type="button" class="fs-btn is-gold" data-fs-act="copy-code">' + escHtml(T('fs.copy')) + '</button>' +
+              '<button type="button" class="fs-btn" data-fs-act="copy-url">' + escHtml(T('fs.link')) + '</button>' +
             '</div>' +
           '</div>' +
         '</div></div>';
@@ -1305,40 +1236,49 @@
   function renderModal() {
     var el = ensureModalEl();
     if (!el || !modalState.draft) return;
+    var active = document.activeElement;
+    var selector = '';
+    if (active && el.contains(active)) {
+      ['tab', 'toggle', 'pin', 'act', 'scholar', 'tabhide'].forEach(function (key) {
+        var attr = 'data-fs-' + key, val = active.getAttribute(attr);
+        if (val && /^[a-z0-9_-]+$/i.test(val)) selector = '[' + attr + '="' + val + '"]';
+      });
+    }
     var rtl = isRtlLang(modalState.draft.lang);
     el.setAttribute('dir', rtl ? 'rtl' : 'ltr');
 
     var tabs = [
-      { id: 'scholars', ar: 'الشيوخ', en: 'Scholars' },
-      { id: 'safety', ar: 'العائلة والحماية', en: 'Mode & Safety' },
-      { id: 'import', ar: 'استيراد كود', en: 'Import Code' },
-      { id: 'export', ar: 'تصدير QR / كود', en: 'Export QR / Code' }
+      { id: 'scholars', key: 'youtube' }, { id: 'safety', key: 'fs.safety' },
+      { id: 'import', key: 'fs.import' }, { id: 'export', key: 'fs.export' }
     ];
     var tabsHtml = '';
     if (!modalState.pinMode) {
       for (var i = 0; i < tabs.length; i++) {
         var t = tabs[i];
         tabsHtml += '<button type="button" class="fs-tab' + (modalState.tab === t.id ? ' is-on' : '') +
-          '" data-fs-tab="' + t.id + '">' + escHtml(rtl ? t.ar : t.en) + '</button>';
+          '" data-fs-tab="' + t.id + '">' + escHtml(T(t.key)) + '</button>';
       }
     }
 
     var bodyHtml = modalState.pinMode ? renderPinPromptHtml() : renderTabBodyHtml();
-    var footHtml = modalState.pinMode
-      ? '<button type="button" class="fs-btn" data-fs-act="close">' + escHtml(L('إغلاق', 'Close')) + '</button>'
-      : ('<button type="button" class="fs-btn" data-fs-act="close">' + escHtml(L('إغلاق', 'Close')) + '</button>' +
-         '<button type="button" class="fs-btn is-gold" data-fs-act="save">' + escHtml(L('حفظ وتطبيق على هذا الجهاز', 'Save & Apply Locally')) + '</button>');
+    var footHtml = modalState.pinMode || modalState.tab === 'import'
+      ? '<button type="button" class="fs-btn" data-fs-act="close">' + escHtml(T('close')) + '</button>'
+      : ('<button type="button" class="fs-btn" data-fs-act="close">' + escHtml(T('close')) + '</button>' +
+         '<button type="button" class="fs-btn is-gold" data-fs-act="save">' + escHtml(T('fs.save')) + '</button>');
 
     el.innerHTML = '<div class="fs-card">' +
-      '<div class="fs-head"><div><h2>' + escHtml(L('تخصيص العائلة والمزامنة المحلية', 'Local Family Customization & Sync')) + '</h2>' +
-      '<small>' + escHtml(L('يعمل بدون روت وبدون سيرفر · QR + كود مختصر', 'Works without root or server · Offline QR + Short Code')) + '</small></div>' +
-      '<button type="button" class="fs-btn" data-fs-act="close" aria-label="Close">✕</button></div>' +
+      '<div class="fs-head"><div><h2>' + escHtml(T('familySyncLabel')) + '</h2>' +
+      '<small>' + escHtml(T('familySyncHint')) + '</small></div>' +
+      '<button type="button" class="fs-btn" data-fs-act="close" aria-label="' + escHtml(T('close')) + '">✕</button></div>' +
       (tabsHtml ? '<div class="fs-tabs">' + tabsHtml + '</div>' : '') +
       '<div class="fs-body">' + bodyHtml + '</div>' +
       '<div class="fs-foot">' + footHtml + '</div>' +
       '</div>';
 
     bindModalEvents(el);
+    var next = selector && el.querySelector(selector);
+    if (next) next.focus();
+    else if (modalState.open) focusFirstInModal();
   }
 
   function handlePinDigit(val) {
@@ -1371,32 +1311,20 @@
         modalState.draft.pinHash = hashPin(entered);
         modalState.pinMode = '';
         modalState.unlocked = true;
-        showToast(L('تم تعيين رمز الوالدين المحلي (اضغط حفظ للتأكيد)', 'PIN set (press Save to apply)'));
+        showToast(T('fs.pinPending'));
         renderModal();
         focusFirstInModal();
         return;
       }
       if (modalState.pinMode === 'unlock') {
-        var current = readCurrentAppState();
-        if (verifyPin(entered, current.pinHash)) {
+        if (verifyPin(entered, localPin())) {
           modalState.unlocked = true;
           modalState.pinMode = '';
           renderModal();
           focusFirstInModal();
           return;
         }
-        modalState.pinErr = L('الرمز غير صحيح، حاول مجدداً', 'Incorrect PIN, try again');
-      } else if (modalState.pinMode === 'url-apply') {
-        var cur2 = readCurrentAppState();
-        if (verifyPin(entered, cur2.pinHash)) {
-          var pending = modalState.pendingUrlConfig;
-          modalState.pendingUrlConfig = null;
-          modalState.pinMode = '';
-          if (pending) applyConfig(pending);
-          closeModal();
-          return;
-        }
-        modalState.pinErr = L('الرمز غير صحيح، لم تُطبّق الإعدادات', 'Incorrect PIN, settings not applied');
+        modalState.pinErr = T('pinWrong');
       }
     }
     renderModal();
@@ -1416,16 +1344,20 @@
         if (!val) { prev.textContent = ''; return; }
         var r = validate(val);
         if (!r.ok) {
-          prev.textContent = L('كود غير صالح: ', 'Invalid code: ') + r.error;
-          prev.style.color = '#F39B8E';
+          prev.textContent = T('fs.invalid');
+          prev.style.color = 'var(--v3-err)';
         } else {
           var c = r.data;
-          prev.textContent = L('صالح ✓ · الوضع: ', 'Valid ✓ · Mode: ') + c.mode +
-            ' · ' + L('شيوخ مخفيون: ', 'Hidden scholars: ') + c.hiddenScholars.length +
-            ' · ' + L('السمة: ', 'Theme: ') + c.theme;
-          prev.style.color = '#7FD4A4';
+          prev.textContent = '✓ ' + (c.mode === 'simple' ? T('uiSimple') : T('uiAdvanced')) +
+            ' · ' + T('youtube') + ' (' + T('pcs.Hidden') + ') ' + c.hiddenScholars.length +
+            ' · ' + T('theme') + ' ' + c.theme + ' · ' + T('safeModeLabel') + ' ' + (c.safe ? T('dtEnabled') : T('offState'));
+          prev.style.color = 'var(--alabaster)';
         }
       });
+      if (modalState.pendingUrlConfig) {
+        impIn.value = encode(modalState.pendingUrlConfig);
+        impIn.dispatchEvent(new Event('input'));
+      }
     }
   }
 
@@ -1436,7 +1368,6 @@
     if (tab) {
       modalState.tab = tab;
       renderModal();
-      focusFirstInModal();
       return;
     }
     var pin = btn.getAttribute('data-fs-pin');
@@ -1474,8 +1405,7 @@
     if (act === 'close') {
       closeModal();
     } else if (act === 'save') {
-      applyConfig(modalState.draft);
-      closeModal();
+      submitDraft(modalState.draft, true);
     } else if (act === 'set-pin') {
       modalState.pinMode = 'set';
       modalState.pinBuf = '';
@@ -1485,7 +1415,7 @@
     } else if (act === 'clear-pin') {
       modalState.draft.pinHash = '';
       renderModal();
-      showToast(L('أُزيل الرمز (اضغط حفظ للتأكيد)', 'PIN removed (press Save to confirm)'));
+      showToast(T('fs.pinPending'));
     } else if (act === 'copy-code') {
       copyToClipboard(encode(modalState.draft));
     } else if (act === 'copy-url') {
@@ -1495,55 +1425,58 @@
       var raw = inp ? inp.value : '';
       var res = validate(raw);
       if (!res.ok) {
-        showToast(L('كود المزامنة غير صالح', 'Invalid sync code'));
+        showToast(T('fs.invalid'));
         return;
       }
-      modalState.draft = res.data;
-      applyConfig(res.data);
-      closeModal();
+      submitDraft(res.data, false);
     }
   }
 
   function openModal(opts) {
     if (typeof document === 'undefined' || !document.body) return false;
+    if (modalState.open) closeModal();
     var el = ensureModalEl();
     if (!el) return false;
-    if (!modalState.backRegistered && root && root.IslamicApp && root.IslamicApp.v54 &&
-        typeof root.IslamicApp.v54.registerBack === 'function') {
+    if (!modalState.backRegistered && root && root.__ISLAMIC_APP__ && root.__ISLAMIC_APP__.v54 &&
+        typeof root.__ISLAMIC_APP__.v54.registerBack === 'function') {
       modalState.backRegistered = true;
-      root.IslamicApp.v54.registerBack(function () {
+      root.__ISLAMIC_APP__.v54.registerBack(function () {
         if (modalState.open) { closeModal(); return true; }
         return false;
       });
     }
 
     var current = readCurrentAppState();
-    modalState.draft = sanitizeConfig(current);
+    modalState.draft = current;
+    modalState.draft.pinHash = localPin();
     modalState.tab = (opts && opts.tab) ? opts.tab : 'scholars';
     modalState.prevFocus = document.activeElement;
     modalState.pinBuf = '';
     modalState.pinErr = '';
 
-    if (opts && opts.pendingUrlConfig) {
-      modalState.pendingUrlConfig = sanitizeConfig(opts.pendingUrlConfig);
-      modalState.pinMode = 'url-apply';
-    } else if (current.pinHash && !modalState.unlocked) {
-      modalState.pinMode = 'unlock';
-    } else {
-      modalState.pinMode = '';
-    }
+    modalState.pendingUrlConfig = opts && opts.pendingUrlConfig;
+    modalState.pinMode = current.pinHash && !modalState.unlocked ? 'unlock' : '';
 
     modalState.open = true;
+    syncBackLayer();
     renderModal();
     el.classList.add('is-open');
     document.addEventListener('keydown', onModalKeyDown, true);
-    setTimeout(focusFirstInModal, 40);
+    focusFirstInModal();
     return true;
+  }
+
+  function syncBackLayer() {
+    var app = root.__ISLAMIC_APP__;
+    if (app && app.v54 && app.v54.syncHistory) app.v54.syncHistory();
   }
 
   function closeModal() {
     var el = document.getElementById(MODAL_ID);
     modalState.open = false;
+    syncBackLayer();
+    modalState.unlocked = false;
+    modalState.draft = null;
     modalState.pinMode = '';
     modalState.pinBuf = '';
     modalState.pinErr = '';
@@ -1558,52 +1491,24 @@
     modalState.prevFocus = null;
   }
 
-  /* ═══════════════════════════════════════════════════ URL auto-apply on boot */
+  // Strip the incoming payload immediately. Only the explicit Apply button commits it.
   function checkUrlFamilyParam() {
-    if (typeof window === 'undefined' || !window.location) return false;
-    var rawUrl = String(window.location.search || '') + String(window.location.hash || '');
+    if (!root.location) return false;
+    var loc = root.location;
+    var rawUrl = String(loc.search || '') + String(loc.hash || '');
     if (!/[?&#]family=/i.test(rawUrl)) return false;
     var res = validate(rawUrl);
-    if (!res.ok) return false;
-
-    // Clean ?family= from URL so subsequent reloads don't overwrite user edits
     try {
-      if (window.history && typeof window.history.replaceState === 'function') {
-        var cleanSearch = String(window.location.search || '').replace(/([?&])family=[^&]*(&?)/i, function (_m, p1, p2) {
-          if (p1 === '?' && p2 === '&') return '?';
-          if (p1 === '&' && p2 === '&') return '&';
-          return '';
-        });
-        var cleanHash = String(window.location.hash || '').replace(/([#&])family=[^&]*/i, '');
-        window.history.replaceState(null, '', window.location.pathname + cleanSearch + cleanHash);
-      }
-    } catch (e) {}
-
-    var existing = readCurrentAppState();
-    if (existing.pinHash) {
-      openModal({ pendingUrlConfig: res.data });
-      return true;
-    }
-    applyConfig(res.data);
+      var query = withoutFamily((loc.search || '').slice(1));
+      var hash = withoutFamily((loc.hash || '').slice(1));
+      root.history.replaceState(root.history.state, '', loc.pathname + (query ? '?' + query : '') + (hash ? '#' + hash : ''));
+    } catch (_) {}
+    if (!res.ok) return false;
+    var prompt = function () { openModal({ tab: 'import', pendingUrlConfig: res.data }); };
+    var app = root.__ISLAMIC_APP__;
+    if (app && app.whenFamilyReady) app.whenFamilyReady(prompt);
+    else if (typeof document !== 'undefined') prompt();
     return true;
-  }
-
-  function bootLocalFamily() {
-    var stored = jsonParseSafe(lsGet(STORAGE_KEY));
-    if (stored && typeof stored === 'object') {
-      applyConfig(stored, { silent: true });
-    }
-    checkUrlFamilyParam();
-  }
-
-  if (typeof document !== 'undefined') {
-    if (document.readyState === 'loading') {
-      document.addEventListener('DOMContentLoaded', function () {
-        setTimeout(bootLocalFamily, 120);
-      });
-    } else {
-      setTimeout(bootLocalFamily, 120);
-    }
   }
 
   var api = {
@@ -1625,9 +1530,21 @@
     applyCode: applyCode,
     openModal: openModal,
     closeModal: closeModal,
+    isOpen: function () { return modalState.open; },
+    onKey: onModalKeyDown,
+    applyHiddenTabsStyle: applyHiddenTabsStyle,
     checkUrlFamilyParam: checkUrlFamilyParam
   };
 
   if (typeof window !== 'undefined') window.FamilySync = api;
+  if (typeof document !== 'undefined') {
+    // Deferred scripts can run after the launcher's fast first paint.
+    var app = root.__ISLAMIC_APP__;
+    if (app && app.whenFamilyReady) app.whenFamilyReady(function () {
+      applyHiddenTabsStyle(app.getFamilySnapshot().hiddenTabs);
+    });
+    checkUrlFamilyParam();
+    root.addEventListener('hashchange', checkUrlFamilyParam);
+  }
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : this);

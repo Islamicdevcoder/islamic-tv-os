@@ -280,13 +280,17 @@
     if (window.IslamicAndroid && typeof window.IslamicAndroid.openExternalUrl === 'function') {
       try { return Boolean(window.IslamicAndroid.openExternalUrl(safeUrl)); } catch (_) { return false; }
     }
-    if (window.__TAURI__ && window.__TAURI__.core && typeof window.__TAURI__.core.invoke === 'function') {
+    if (window.__TAURI__ || window.__TAURI_INTERNALS__) {
+      const fail = () => {
+        const app = window.__ISLAMIC_APP__;
+        if (app && app.v53) app.v53.toast(app.v53.t('tstOpenFail', { name: 'URL' }));
+        else console.warn('[TvBridge] Desktop rejected external link');
+        return false;
+      };
       try {
-        window.__TAURI__.core.invoke('open_external_url', { url: safeUrl }).catch(() => {
-          try { const t = window.open(safeUrl, '_blank', 'noopener'); if (t) t.opener = null; } catch (_) {}
-        });
-        return true;
-      } catch (_) {}
+        return Promise.resolve(window.__TAURI__.core.invoke('open_external_url', { url: safeUrl }))
+          .then(ok => ok === false ? fail() : true, fail);
+      } catch (_) { return fail(); }
     }
     if (window.location && window.location.hostname === 'appassets.islamic.tv') {
       try { const t = window.open(safeUrl, '_blank'); if (t) t.opener = null; } catch (_) {}
@@ -337,7 +341,7 @@
   }
   async function storageSet(key,value) {
     try {
-      if (kit) await call(kit.storage,'set',key,value);
+      if (kit) { if (await call(kit.storage,'set',key,value) === false) return false; }
       else if (value == null) localStorage.removeItem('islamic-tv.'+key);
       else localStorage.setItem('islamic-tv.'+key,JSON.stringify(value));
       return true;
@@ -598,9 +602,13 @@
     return api('/api/adhan/prefetch', 'POST', { ids });
   }
   async function playAdhan(id) {
-    const player = window.AudioEngine;
-    if (player && player.stopAllPlayback && await player.stopAllPlayback() === false) throw new Error('Audio stop failed');
+    // The companion serializes this request with its own scheduler by occurrence.
+    // Do not tear down the current listener before playback is confirmed.
     return api('/api/adhan/play', 'POST', { id });
+  }
+  function adhanStatus() { return api('/api/adhan/status'); }
+  function adhanTerminal(type) {
+    return /^adhan-(ended|failed|cancelled|canceled|timeout)$/.test(type);
   }
   function getSettingsBackup() {
     return api('/api/settings');
@@ -638,7 +646,7 @@
     return ++_audioTokenSeq;
   }
   function emitToListeners(parsed) {
-    if (parsed && (parsed.type === 'next-room' || parsed.type === 'display-mode' || parsed.type === 'sleep-update' || parsed.type === 'sleep-ended' || parsed.type === 'custom-updated' || parsed.type === 'mushaf-offline' || parsed.type === 'remote-cmd' || parsed.type === 'settings-updated' || parsed.type === 'adhan-fired' || parsed.type === 'adhan-ended' || parsed.type === 'suhoor-alarm' || parsed.type === 'suhoor-ended' || parsed.type === 'offline-tafsir' || parsed.type === 'scholars-progress')) {
+    if (parsed && (parsed.type === 'next-room' || parsed.type === 'display-mode' || parsed.type === 'sleep-update' || parsed.type === 'sleep-ended' || parsed.type === 'custom-updated' || parsed.type === 'mushaf-offline' || parsed.type === 'remote-cmd' || parsed.type === 'settings-updated' || parsed.type === 'adhan-fired' || adhanTerminal(parsed.type) || parsed.type === 'suhoor-alarm' || parsed.type === 'suhoor-ended' || parsed.type === 'offline-tafsir' || parsed.type === 'scholars-progress')) {
       _audioListeners.forEach(fn => {
         try { fn(parsed); } catch (err) { console.warn('[TvBridge.audioEvent]', err); }
       });
@@ -697,10 +705,12 @@
         try { parsed = JSON.parse(ev.data); } catch (_) { return; }
         emitToListeners(parsed);
       };
-      if (es.addEventListener) es.addEventListener('adhan-ended', ev => {
-        let data = {};
-        try { data = JSON.parse(ev.data || '{}'); } catch (_) {}
-        emitToListeners(Object.assign({}, data, { type: 'adhan-ended' }));
+      if (es.addEventListener) ['adhan-ended', 'adhan-failed', 'adhan-cancelled', 'adhan-canceled', 'adhan-timeout'].forEach(type => {
+        es.addEventListener(type, ev => {
+          let data = {};
+          try { data = JSON.parse(ev.data || '{}'); } catch (_) {}
+          emitToListeners(Object.assign({}, data, { type }));
+        });
       });
       es.onerror = () => {
         if (_audioES !== es) return;
@@ -726,7 +736,7 @@
     let seen = '', subscribed = true;
     adhanSubscribers++;
     const off = onNativeAudioEvent(ev => {
-      if (!ev || (ev.type !== 'adhan-ended' && ev.adhanEnded !== true)) return;
+      if (!ev || (!adhanTerminal(ev.type) && ev.adhanEnded !== true)) return;
       const key = ev.occurrenceId || ev.endedAt;
       if ((ev.endedAt && ev.endedAt < since) || (key && key === seen)) return;
       seen = key;
@@ -804,7 +814,13 @@
     openExternalUrl,
     hasNativeAudio,nextAudioToken,audioPlay,audioPause,audioResume,audioStop,onNativeAudioEvent,
     getCatalogue,getChannels,findSatelliteChannel,invalidateCache,
-    openApp:id => { stopBeforeLeave(); return action('open','app',id); },
+    openApp:id => {
+      if (getPlatformCapabilities().isAndroidTv) {
+        try { return !!window.AndroidTV.launchApp(id); } catch (_) { return false; }
+      }
+      stopBeforeLeave();
+      return action('open','app',id);
+    },
     openInput:id => { stopBeforeLeave(); return action('open','input',id); },
     openChannel:id => { stopBeforeLeave(); return action('open','channel',id); },
     openYouTube:v => { stopBeforeLeave(); return openYouTube(v); },
@@ -816,7 +832,7 @@
     getOfflineMushafStatus,startOfflineMushafDownload,cancelOfflineMushafDownload,
     getOfflineTafsirStatus,startOfflineTafsirDownload,cancelOfflineTafsirDownload,
     reportRemote,
-    getAdhanCatalog,prefetchAdhan,playAdhan,getSettingsBackup,saveSettingsBackup,
+    getAdhanCatalog,prefetchAdhan,playAdhan,adhanStatus,getSettingsBackup,saveSettingsBackup,
     storageGet,storageSet,fetchWeather,
     fetchYouTubeFeed,fetchMushafPage,fetchTafsir,fetchTranslation,hasCachedTafsir,hasCachedTranslation,
     onCovered:fn => kit ? kit.onCovered(fn) : document.addEventListener('visibilitychange',() => fn(document.hidden)),

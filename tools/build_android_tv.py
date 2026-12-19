@@ -187,11 +187,12 @@ def stage_assets():
 
 
 def verify(apk, aapt2, signer, align):
-    signatures = run(signer, "verify", "--verbose", apk)
-    print(signatures.strip())
-    for version in (1, 2, 3):
-        if not re.search(rf"Verified using v{version} scheme .*: true", signatures):
-            raise RuntimeError(f"Missing APK signature v{version}")
+    if signer is not None:
+        signatures = run(signer, "verify", "--verbose", apk)
+        print(signatures.strip())
+        for version in (1, 2, 3):
+            if not re.search(rf"Verified using v{version} scheme .*: true", signatures):
+                raise RuntimeError(f"Missing APK signature v{version}")
     if apk.stat().st_size >= 15 * 1024 * 1024:
         raise RuntimeError("APK exceeds the Android TV OTA download limit")
     run(align, "-c", "4", apk)
@@ -222,7 +223,7 @@ def verify(apk, aapt2, signer, align):
         if z.testzip() or not any(name.endswith("/tv_banner.png") for name in z.namelist()):
             raise RuntimeError("Damaged APK or missing TV banner")
         for name in ("classes.dex", "assets/www/index.html", "assets/www/js/android-tv.js",
-                     "assets/www/js/tv-input.js",
+                     "assets/www/js/tv-input.js", "assets/www/js/family-sync.js",
                      "assets/www/assets/library/bukhari.json"):
             print(f"Verified {name} ({z.getinfo(name).file_size:,} bytes)")
             if not z.getinfo(name).file_size:
@@ -243,7 +244,7 @@ def verify(apk, aapt2, signer, align):
 
 
 def main():
-    signing = remote.signing_options()
+    signing, output = remote.signing_options(APK)
     sdk = remote.detect_sdk()
     bt = remote.latest_subdir(sdk / "build-tools")
     platform = sdk / "platforms/android-35"
@@ -269,16 +270,21 @@ def main():
         "-A", BUILD / "assets", "--java", BUILD / "gen", "-o", unsigned, resources)
     sources = [p for folder in (APP / "src", BUILD / "gen") for p in folder.rglob("*.java")]
     run("javac", "--release", "11", "-encoding", "UTF-8", "-classpath", jar,
-        "-d", BUILD / "classes", *sources)
+        "-d", BUILD / "classes", *sorted(sources))
     run(d8, "--min-api", "21", "--lib", jar, "--output", BUILD / "dex",
-        *(BUILD / "classes").rglob("*.class"))
-    with zipfile.ZipFile(unsigned, "a", zipfile.ZIP_DEFLATED) as z:
-        z.write(BUILD / "dex/classes.dex", "classes.dex")
+        *sorted((BUILD / "classes").rglob("*.class")))
+    remote.add_dex(unsigned, BUILD / "dex/classes.dex")
     run(align, "-f", "-p", "4", unsigned, aligned)
-    remote.sign_apk(signer, aligned, signed, signing)
-    verify(signed, aapt2, signer, align)
-    signed.replace(APK)
-    print(f"Built dist/{APK.name} ({APK.stat().st_size:,} bytes)")
+    if signing is not None:
+        remote.sign_apk(signer, aligned, signed, signing)
+    artifact = signed if signing is not None else aligned
+    verify(artifact, aapt2, signer if signing is not None else None, align)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    if signing is None:
+        shutil.move(artifact, output)
+    else:
+        artifact.replace(output)
+    print(f"Built {'signed' if signing else 'unsigned'} {output} ({output.stat().st_size:,} bytes)")
 
 
 if __name__ == "__main__":

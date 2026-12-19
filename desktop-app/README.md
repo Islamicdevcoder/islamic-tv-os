@@ -20,25 +20,25 @@ The Tauri v2 shell embeds the standalone site and opens `index.html?desktop=1` i
 
 Install Python 3, Node.js 20 with npm, stable Rust and the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) for the host system. Windows needs the MSVC C++ build tools and WebView2. macOS needs Xcode Command Line Tools. For Ubuntu, the [build workflow](../.github/workflows/release-desktop.yml) lists the native packages.
 
-Replace the example checkout path with your own. Rebuild the standalone site whenever the frontend changes. The icons are already included.
+Replace `<repo-root>` with the absolute path to your checkout. Rebuild the standalone site whenever the frontend changes. The icons are already included.
 
 Windows Command Prompt
 
 ```bat
-cd /d "E:\Projects\Islamic\Islamic TV"
+cd /d "<repo-root>"
 python tools/build_standalone.py
-cd /d "E:\Projects\Islamic\Islamic TV\desktop-app"
-npm install
+cd /d "<repo-root>\desktop-app"
+npm ci
 npx tauri build
 ```
 
 macOS or Linux
 
 ```sh
-cd "/opt/Islamic TV"
+cd "<repo-root>"
 python3 tools/build_standalone.py
-cd "/opt/Islamic TV/desktop-app"
-npm install
+cd "<repo-root>/desktop-app"
+npm ci
 npx tauri build
 ```
 
@@ -64,9 +64,16 @@ The local main window uses `window.__TAURI__.core.invoke(command, args)`. Comman
 | `set_autostart` | `{ enabled }` | OS setting after the change |
 | `toggle_fullscreen` | None | New fullscreen boolean |
 | `hide_to_tray` | None | No value |
+| `forget_saved_tv` | `{ host }` | Removes the saved LAN address and MAC, even when the TV is offline |
+| `open_tv_studio` | `{ ip, title? }` | Opens or focuses a Studio window restricted to that TV’s HTTP origin on port 8085 |
+| `wake_tv` | `{ host, mac?, broadcastIp? }` | Returns wake and reachability status |
+
+Omit `broadcastIp` for automatic routing. Wake-on-LAN uses the limited broadcast and, when available, the local interface’s subnet broadcast. A supplied destination must match one of those addresses.
 
 Subscribe with `window.__TAURI__.event.listen("desktop:tray-hidden", handler)`. The handler receives `event.payload` as `true` when hidden and `false` when restored. The shell also reports visibility when the page finishes loading so a minimized launch reaches the listener.
 
 ## Release workflow
 
-Pushing a `v*` tag or running **Build desktop and web packages** manually produces workflow artifacts. Tag builds publish release assets. For a manual run, set `release_tag` to attach the packages, `SHA256SUMS.txt` and `update-manifest.json` to that release. Matching assets are replaced. Leave the field empty to skip the upload.
+Pushing a `v*` tag or running **Build and release Islamic TV OS** manually produces workflow artifacts. Tag builds publish release assets. For a manual run, set `release_tag` to attach the packages, `SHA256SUMS.txt` and `update-manifest.json` to that release. Matching assets are replaced. Leave the field empty to skip the upload.
+
+Set the Actions repository variable `ANDROID_SIGNING_CERT_SHA256` to the production Android certificate fingerprint (hex, with or without colons) before using preuploaded APKs or attaching a DMG in a macOS-only run. A fresh Android build can derive the pin from its signing keystore. Both APKs must match the pin. If the checksum file changes, publish a new Minisign signature after the upload.

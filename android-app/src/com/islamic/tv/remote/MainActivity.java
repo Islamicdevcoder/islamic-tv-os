@@ -149,6 +149,8 @@ public class MainActivity extends Activity {
                         JSONObject ev = new JSONObject(json);
                         if ("proxy".equals(ev.optString("source"))) {
                             String evType = ev.optString("type");
+                            if (!QuranMediaService.acceptsProxyEvent(ev.optString("sessionId"),
+                                    "remote-stop".equals(evType))) return;
                             String reason = ev.optString("reason");
                             if ("remote-stop".equals(evType)) {
                                 setSanctuaryBackgroundAudio(false);
@@ -182,7 +184,6 @@ public class MainActivity extends Activity {
     private final ExecutorService pool = Executors.newCachedThreadPool();
     private SharedPreferences prefs;
     private static final String KEY_TVS = "known_tvs";
-    private static final String KEY_MODE = "tv_mode";
     private static final String KEY_THEME_BG = "theme_bg";
     private static final String KEY_THEME_LIGHT = "theme_light";
     private static final String LOCAL_PAGE = "https://offline.invalid/";
@@ -575,7 +576,8 @@ public class MainActivity extends Activity {
         tab.setTextSize(13);
         tab.setSingleLine();
         tab.setPadding(dp(14), 0, dp(14), 0);
-        tab.setMinHeight(dp(34));
+        tab.setMinHeight(dp(48));
+        tab.setMinWidth(dp(48));
         tab.setOnClickListener(v -> {
             if (tv) openTvMode();
             else showMode(false);
@@ -628,8 +630,8 @@ public class MainActivity extends Activity {
         void setBackgroundAudioActive(boolean active) {
             if (backgroundAudioActive == active) return;
             backgroundAudioActive = active;
-            if (!active && lastWindowVisibility == View.GONE) {
-                super.onWindowVisibilityChanged(View.GONE);
+            if (lastWindowVisibility != View.VISIBLE) {
+                super.onWindowVisibilityChanged(active ? View.VISIBLE : lastWindowVisibility);
             }
         }
 
@@ -640,9 +642,7 @@ public class MainActivity extends Activity {
         @Override
         protected void onWindowVisibilityChanged(int visibility) {
             lastWindowVisibility = visibility;
-            if (visibility != View.GONE || !backgroundAudioActive) {
-                super.onWindowVisibilityChanged(visibility);
-            }
+            super.onWindowVisibilityChanged(backgroundAudioActive ? View.VISIBLE : visibility);
         }
     }
 
@@ -667,7 +667,10 @@ public class MainActivity extends Activity {
         settings.setLoadWithOverviewMode(false);
         settings.setTextZoom(100);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
-        view.addJavascriptInterface(new SanctuaryBridge(), "IslamicAndroid");
+        byte[] secret = new byte[32];
+        new java.security.SecureRandom().nextBytes(secret);
+        String token = Base64.encodeToString(secret, Base64.NO_WRAP | Base64.URL_SAFE);
+        view.addJavascriptInterface(new SanctuaryBridge(token), "SanctuaryNative");
         view.setWebChromeClient(new WebChromeClient() {
             @Override public Bitmap getDefaultVideoPoster() {
                 return Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888);
@@ -693,8 +696,13 @@ public class MainActivity extends Activity {
             @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest request) {
                 Uri uri = request.getUrl();
                 if (PhoneAssets.local(uri) && "GET".equals(request.getMethod())) {
-                    if (request.isForMainFrame() && !"/index.html".equals(uri.getPath())) return PhoneAssets.missing();
+                    if (request.isForMainFrame()) return "/index.html".equals(uri.getEncodedPath())
+                            ? PhoneAssets.index(getAssets(), token) : PhoneAssets.missing();
                     return PhoneAssets.open(getAssets(), uri.getPath());
+                }
+                if ("com.islamic.tv.remote".equals(uri.getHost())) {
+                    return !request.isForMainFrame() && "GET".equals(request.getMethod())
+                            ? PhoneAssets.player(getAssets(), uri) : PhoneAssets.missing();
                 }
                 // Optional catalogs, weather and streaming media use HTTPS. Never
                 // fall through to DNS for missing assets or a companion endpoint.
@@ -706,6 +714,7 @@ public class MainActivity extends Activity {
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest request) {
                 Uri uri = request.getUrl();
                 if (!request.isForMainFrame()) {
+                    if ((PhoneAssets.PLAYER + "/embed").equals(uri.toString())) return false;
                     String host = uri.getHost();
                     String path = uri.getPath();
                     if ("https".equals(uri.getScheme()) && host != null
@@ -733,19 +742,38 @@ public class MainActivity extends Activity {
     }
 
     private final class SanctuaryBridge {
-        @JavascriptInterface public boolean scheduleNativeAdhans(String scheduleJson) {
+        private final String token;
+
+        SanctuaryBridge(String token) { this.token = token; }
+
+        // Android exposes this interface in every frame. Only the no-store main
+        // document receives the capability. Check it before any reads or effects.
+        private boolean authorized(String key) {
+            return token.equals(key) && !isDestroyed() && !isFinishing();
+        }
+
+        @JavascriptInterface public String getAdhanStatus(String key) {
+            if (!authorized(key)) return "";
+            return AdhanScheduler.status(getApplicationContext());
+        }
+
+        @JavascriptInterface public boolean scheduleNativeAdhans(String key, String scheduleJson) {
+            if (!authorized(key)) return false;
             return AdhanScheduler.schedule(getApplicationContext(), scheduleJson);
         }
 
-        @JavascriptInterface public void stopNativeAdhan() {
+        @JavascriptInterface public void stopNativeAdhan(String key) {
+            if (!authorized(key)) return;
             stopService(new Intent(MainActivity.this, AdhanPlaybackService.class));
         }
 
-        @JavascriptInterface public boolean canScheduleExactAlarms() {
+        @JavascriptInterface public boolean canScheduleExactAlarms(String key) {
+            if (!authorized(key)) return false;
             return AdhanScheduler.exact(MainActivity.this);
         }
 
-        @JavascriptInterface public void openExactAlarmSettings() {
+        @JavascriptInterface public void openExactAlarmSettings(String key) {
+            if (!authorized(key)) return;
             mainHandler.post(() -> {
                 if (Build.VERSION.SDK_INT < 31 || tvMode || isDestroyed() || isFinishing() || !onSanctuaryPage()) return;
                 try {
@@ -759,7 +787,8 @@ public class MainActivity extends Activity {
             });
         }
 
-        @JavascriptInterface public void requestNotificationPermission() {
+        @JavascriptInterface public void requestNotificationPermission(String key) {
+            if (!authorized(key)) return;
             mainHandler.post(() -> {
                 if (Build.VERSION.SDK_INT >= 33 && !tvMode && !isDestroyed() && !isFinishing() && onSanctuaryPage()
                         && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
@@ -768,17 +797,19 @@ public class MainActivity extends Activity {
             });
         }
 
-        @JavascriptInterface public void nativeMediaPlay(String url, String title, String subtitle, boolean canSkip, long startMs) {
-            nativeMediaPlaySession(new JSONArray().put(url).toString(), title, subtitle, canSkip, startMs,
-                    java.util.UUID.randomUUID().toString());
+        @JavascriptInterface public void nativeMediaPlay(String key, String url, String title, String subtitle, boolean canSkip, long startMs) {
+            if (!authorized(key)) return;
+            nativeMediaPlaySession(key, new JSONArray().put(url).toString(), title, subtitle, canSkip, startMs,
+                    java.util.UUID.randomUUID().toString(), false);
         }
 
-        @JavascriptInterface public void nativeMediaPlaySession(String urlsJson, String title, String subtitle,
-                                                                boolean canSkip, long startMs, String sessionId) {
+        @JavascriptInterface public void nativeMediaPlaySession(String key, String urlsJson, String title, String subtitle,
+                                                                boolean canSkip, long startMs, String sessionId, boolean canSeek) {
+            if (!authorized(key)) return;
             mainHandler.post(() -> {
                 if (!isDestroyed() && !isFinishing() && onSanctuaryPage()) {
                     setSanctuaryBackgroundAudio(false);
-                    QuranMediaService.play(getApplicationContext(), urlsJson, title, subtitle, canSkip, startMs, sessionId);
+                    QuranMediaService.play(getApplicationContext(), urlsJson, title, subtitle, canSkip, startMs, sessionId, canSeek);
                 }
             });
         }
@@ -786,18 +817,32 @@ public class MainActivity extends Activity {
         private void mediaCommand(String command, long position) {
             mainHandler.post(() -> QuranMediaService.command(getApplicationContext(), command, position));
         }
-        @JavascriptInterface public void nativeMediaPause() { mediaCommand("pause", 0); }
-        @JavascriptInterface public void nativeMediaResume() { mediaCommand("play", 0); }
-        @JavascriptInterface public void nativeMediaStop() {
+        @JavascriptInterface public void nativeMediaPause(String key) {
+            if (!authorized(key)) return;
+            mediaCommand("pause", 0);
+        }
+        @JavascriptInterface public void nativeMediaResume(String key) {
+            if (!authorized(key)) return;
+            mediaCommand("play", 0);
+        }
+        @JavascriptInterface public void nativeMediaStop(String key) {
+            if (!authorized(key)) return;
             mainHandler.post(() -> {
                 setSanctuaryBackgroundAudio(false);
                 QuranMediaService.command(getApplicationContext(), "stop", 0);
             });
         }
-        @JavascriptInterface public void nativeMediaSeek(long ms) { mediaCommand("seek", ms); }
-        @JavascriptInterface public String nativeMediaGetState() { return QuranMediaService.getState(); }
+        @JavascriptInterface public void nativeMediaSeek(String key, long ms) {
+            if (!authorized(key)) return;
+            mediaCommand("seek", ms);
+        }
+        @JavascriptInterface public String nativeMediaGetState(String key) {
+            if (!authorized(key)) return "";
+            return QuranMediaService.getState();
+        }
 
-        @JavascriptInterface public void setBackgroundAudioActive(boolean active) {
+        @JavascriptInterface public void setBackgroundAudioActive(String key, boolean active) {
+            if (!authorized(key)) return;
             mainHandler.post(() -> {
                 if (!isDestroyed() && !isFinishing() && onSanctuaryPage()) {
                     setSanctuaryBackgroundAudio(active);
@@ -805,39 +850,47 @@ public class MainActivity extends Activity {
             });
         }
 
-        @JavascriptInterface public void nativeMediaUpdateExternal(String stateJson) {
+        @JavascriptInterface public void nativeMediaUpdateExternal(String key, String stateJson) {
+            if (!authorized(key)) return;
             if (stateJson == null || stateJson.length() > 4096) return;
             mainHandler.post(() -> {
                 if (isDestroyed() || isFinishing() || !onSanctuaryPage()) return;
                 boolean keepAlive = false;
                 try {
                     JSONObject obj = new JSONObject(stateJson);
-                    keepAlive = obj.optBoolean("active", false)
+                    keepAlive = obj.optBoolean("active", false) && !obj.optBoolean("userPaused", false)
                             && (obj.optBoolean("playing", false) || obj.optBoolean("buffering", false));
                 } catch (JSONException invalid) {
                     return;
                 }
-                setSanctuaryBackgroundAudio(keepAlive);
-                QuranMediaService.updateProxy(getApplicationContext(), stateJson);
+                if (QuranMediaService.updateProxy(getApplicationContext(), stateJson)) {
+                    setSanctuaryBackgroundAudio(keepAlive);
+                }
             });
         }
 
-        @JavascriptInterface public void nativeMediaStopExternal(String sessionId) {
+        @JavascriptInterface public void nativeMediaStopExternal(String key, String sessionId) {
+            if (!authorized(key)) return;
             mainHandler.post(() -> {
-                setSanctuaryBackgroundAudio(false);
-                QuranMediaService.stopProxy(getApplicationContext(), sessionId == null ? "" : sessionId);
+                if (!isDestroyed() && QuranMediaService.stopProxy(getApplicationContext(), sessionId)) {
+                    setSanctuaryBackgroundAudio(false);
+                }
             });
         }
 
-        @JavascriptInterface public boolean hasPairedTv() { return !savedTvBases().isEmpty(); }
-        @JavascriptInterface public void openTvMode() {
+        @JavascriptInterface public boolean hasPairedTv(String key) {
+            if (!authorized(key)) return false;
+            return !savedTvBases().isEmpty();
+        }
+        @JavascriptInterface public void openTvMode(String key) {
+            if (!authorized(key)) return;
             mainHandler.post(() -> {
                 if (!tvMode && !isDestroyed() && !isFinishing() && onSanctuaryPage()) MainActivity.this.openTvMode();
             });
         }
 
-        @JavascriptInterface
-        public void setSanctuaryAppearance(String bgHex, boolean lightBars, String rtlStr, String homeLabel, String tvLabel) {
+        @JavascriptInterface public void setSanctuaryAppearance(String key, String bgHex, boolean lightBars, String rtlStr, String homeLabel, String tvLabel) {
+            if (!authorized(key)) return;
             if (bgHex == null || !bgHex.matches("#[0-9a-fA-F]{6}")) return;
             final String safeHome = sanitizeLabel(homeLabel);
             final String safeTv = sanitizeLabel(tvLabel);
@@ -860,8 +913,8 @@ public class MainActivity extends Activity {
             });
         }
 
-        @JavascriptInterface
-        public boolean openExternalUrl(String url) {
+        @JavascriptInterface public boolean openExternalUrl(String key, String url) {
+            if (!authorized(key)) return false;
             if (url == null || !url.startsWith("https://") || url.length() > 4096) return false;
             Uri uri;
             try { uri = Uri.parse(url); } catch (Exception e) { return false; }
@@ -877,8 +930,8 @@ public class MainActivity extends Activity {
                 }
             });
         }
-        @JavascriptInterface
-        public void requestSanctuaryGps() {
+        @JavascriptInterface public void requestSanctuaryGps(String key) {
+            if (!authorized(key)) return;
             mainHandler.post(() -> {
                 if (!tvMode && !isDestroyed() && !isFinishing() && onSanctuaryPage()) {
                     gpsForSanctuary = true;
@@ -890,7 +943,6 @@ public class MainActivity extends Activity {
 
     private void showMode(boolean tv) {
         tvMode = tv;
-        prefs.edit().putBoolean(KEY_MODE, tv).apply();
         updateModeBar();
         cancelGps();
         webView.setVisibility(tv ? View.VISIBLE : View.GONE);
@@ -1417,7 +1469,11 @@ public class MainActivity extends Activity {
     }
 
     private boolean isIslamicTv(String base, int timeoutMs) {
-        return tvHealth(base, timeoutMs) != null;
+        JSONObject health = tvHealth(base, timeoutMs);
+        String id = health == null ? "" : health.optString("deviceId");
+        if (PinVault.validId(id)) fleetIds.put(base, id);
+        else fleetIds.remove(base);
+        return health != null;
     }
 
     private JSONObject tvHealth(String base, int timeoutMs) {
@@ -1959,40 +2015,29 @@ public class MainActivity extends Activity {
             if (json != null) whenTrusted(() -> storeKnownTvs(json));
         }
 
-        @JavascriptInterface
-        public String getSavedPin(String deviceId) {
-            if (!PinVault.validId(deviceId) || !isTrustedBridgeCaller()) return "";
-            return vault.get(deviceId);
+        // A page may restore its own pairing. Peer access additionally requires a
+        // paired origin and an independently resolved, saved host/device binding.
+        private boolean boundDevice(String base, String deviceId) {
+            String origin = currentTvBase;
+            if (!PinVault.validId(deviceId) || base == null || !isTrustedBridgeCaller()
+                    || !origin.equals(currentTvBase) || !deviceId.equalsIgnoreCase(fleetIds.get(base))) return false;
+            return origin.equals(base) || (savedTvBases().contains(base) && !vault.getForHost(origin, fleetIds.get(origin)).isEmpty());
         }
 
-        private boolean pairedStudio() {
-            return isTrustedBridgeCaller() && !vault.get(fleetIds.get(currentTvBase)).isEmpty();
+        @JavascriptInterface public String getSavedPin(String deviceId) {
+            return getSavedPinForHost(currentTvBase, deviceId);
         }
 
-        @JavascriptInterface public String getSavedPinForHost(String host) {
-            if (host == null || !pairedStudio()) return "";
-            String base = host.startsWith("http://") ? host : "http://" + host;
-            Uri uri = Uri.parse(base);
-            if (!lanIp(uri.getHost()) || uri.getUserInfo() != null || (uri.getPort() != -1 && uri.getPort() != 8085)) return "";
-            return vault.get(fleetIds.get("http://" + uri.getHost() + ":8085"));
+        @JavascriptInterface public String getSavedPinForHost(String base, String deviceId) {
+            return boundDevice(base, deviceId) ? vault.getForHost(base, deviceId) : "";
         }
 
-        @JavascriptInterface public String getAllSavedPinsJson() {
-            if (!pairedStudio()) return "{}";
-            JSONObject pins = new JSONObject();
-            for (String base : savedTvBases()) {
-                String pin = vault.get(fleetIds.get(base));
-                if (!pin.isEmpty()) {
-                    try { pins.put(Uri.parse(base).getHost(), pin); }
-                    catch (org.json.JSONException ignored) { /* Skip invalid entries. */ }
-                }
-            }
-            return pins.toString();
+        @JavascriptInterface public void saveDevicePin(String deviceId, String pin) {
+            saveDevicePinForHost(currentTvBase, deviceId, pin);
         }
 
-        @JavascriptInterface
-        public void saveDevicePin(String deviceId, String pin) {
-            if (PinVault.validId(deviceId) && isTrustedBridgeCaller()) vault.save(deviceId, pin);
+        @JavascriptInterface public void saveDevicePinForHost(String base, String deviceId, String pin) {
+            if (boundDevice(base, deviceId)) vault.saveForHost(base, deviceId, pin);
         }
 
         @JavascriptInterface

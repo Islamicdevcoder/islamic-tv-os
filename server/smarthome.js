@@ -1,6 +1,7 @@
 'use strict';
 
 const net = require('net');
+const dns = require('dns');
 const tls = require('tls');
 const http = require('http');
 const https = require('https');
@@ -28,17 +29,39 @@ function validHost(host) {
     host.replace(/\.$/, '').split('.').every(label => /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(label));
 }
 
+// Home Assistant commonly runs on a private LAN. Only block destinations
+// that target this host or link-local services, including mapped IPv4.
+function blockedWebhookHost(host) {
+  const ip = host.toLowerCase().replace(/^\[|\]$|\.$/g, '');
+  if (/(^|\.)localhost$/.test(ip)) return true;
+  if (net.isIPv4(ip)) return /^(127\.|169\.254\.|0\.)/.test(ip);
+  if (!net.isIPv6(ip)) return false;
+  if (ip.includes('%')) return true;
+  const normalized = new URL('http://[' + ip + ']/').hostname.slice(1, -1);
+  return /^(::1?$|fe[89ab]|::ffff:(?:7f[0-9a-f]{2}|a9fe|[0-9a-f]{1,2}):)/.test(normalized);
+}
+
+function webhookLookup(host, options, done) {
+  dns.lookup(host, { all: true, family: options.family || 0 }, (err, records) => {
+    if (err) return done(err);
+    if (!records.length || records.some(r => blockedWebhookHost(r.address)))
+      return done(new Error('Invalid webhook address'));
+    if (options.all) return done(null, records);
+    done(null, records[0].address, records[0].family);
+  });
+}
+
 function validateUrl(value) {
   const authority = /^https?:\/\/([^/?#]+)/i.exec(value);
   if (!authority || authority[1].includes('@') || authority[1].endsWith(':') ||
       /[\s\\#]/.test(value) || /%(?![\da-f]{2})/i.test(value)) invalid('webhookUrl');
   let url;
   try { url = new URL(value); } catch (_) { invalid('webhookUrl'); }
-  if (url.username || url.password || url.port === '0' ||
+  if (url.username || url.password || url.port === '0' || blockedWebhookHost(url.hostname) ||
       !(validHost(url.hostname) || net.isIPv6(url.hostname.slice(1, -1)))) invalid('webhookUrl');
 }
 
-function mergeConfig(prev, patch) {
+function mergeConfig(prev, patch, defaults = DEFAULTS) {
   if (!patch || typeof patch !== 'object' || Array.isArray(patch)) invalid('config');
   const next = Object.assign({}, prev, { events: Object.assign({}, prev.events) });
   for (const key of Object.keys(DEFAULTS)) {
@@ -84,12 +107,16 @@ function mergeConfig(prev, patch) {
   }
   if (next.port < 1 || next.port > 65535) invalid('port');
   if (next.port === 8883) next.tls = true;
+  if ((prev.host.toLowerCase() !== next.host.toLowerCase() || prev.port !== next.port || prev.tls !== next.tls) &&
+      !(owns(patch, 'password') && patch.password)) next.password = '';
+  if (prev.webhookUrl !== next.webhookUrl && !(owns(patch, 'webhookToken') && patch.webhookToken))
+    next.webhookToken = '';
   if (next.enabled && next.password && !next.username) invalid('username');
   for (const key of ['baseTopic', 'discoveryPrefix']) {
-    next[key] = next[key].replace(/^\/+|\/+$/g, '') || DEFAULTS[key];
+    next[key] = next[key].replace(/^\/+|\/+$/g, '') || defaults[key];
     if (/[+#]/.test(next[key]) || next[key].length > 200) invalid(key);
   }
-  next.deviceId = next.deviceId.toLowerCase().replace(/[^a-z0-9]+/g, '_').slice(0, 64).replace(/^_|_$/g, '') || DEFAULTS.deviceId;
+  next.deviceId = next.deviceId.toLowerCase().replace(/[^a-z0-9]+/g, '_').slice(0, 64).replace(/^_|_$/g, '') || defaults.deviceId;
   next.deviceName = next.deviceName.slice(0, 100) || DEFAULTS.deviceName;
   if (next.webhookEnabled || next.webhookUrl) validateUrl(next.webhookUrl);
   if (next.webhookToken && !/^[\x21-\x7e]+$/.test(next.webhookToken)) invalid('webhookToken');
@@ -302,7 +329,18 @@ function createMqtt(c, status, state, onCommand) {
 
 function createSmartHome(options) {
   const opts = options || {};
-  let config = DEFAULTS, mqtt = null, closed = false, writes = Promise.resolve();
+  const suffix = String(opts.deviceId || '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 32);
+  const defaults = suffix ? Object.assign({}, DEFAULTS, {
+    deviceId: 'islamic_tv_' + suffix, baseTopic: 'islamic_tv/' + suffix
+  }) : DEFAULTS;
+  function normalize(prev, patch) {
+    const value = mergeConfig(prev, patch, defaults);
+    // Migrate the old shared defaults, retaining explicitly named installations.
+    if (value.deviceId === DEFAULTS.deviceId) value.deviceId = defaults.deviceId;
+    if (value.baseTopic === DEFAULTS.baseTopic) value.baseTopic = defaults.baseTopic;
+    return value;
+  }
+  let config = defaults, mqtt = null, closed = false, writes = Promise.resolve();
   const requests = new Set();
   const status = {
     mqttEnabled: false, mqttConnected: false, lastMqttError: null, lastMqttAt: null,
@@ -345,7 +383,7 @@ function createSmartHome(options) {
       try {
         const url = new URL(config.webhookUrl);
         const transport = url.protocol === 'https:' ? https : http;
-        req = transport.request(url, { method: 'POST', headers, agent: false }, res => {
+        req = transport.request(url, { method: 'POST', headers, agent: false, lookup: webhookLookup }, res => {
           res.on('error', () => finish(0, 'Webhook response failed'));
           res.resume();
           const code = res.statusCode;
@@ -488,7 +526,7 @@ function createSmartHome(options) {
     // Serialize read-modify-write operations so concurrent patches cannot lose secrets.
     const job = writes.then(async () => {
       if (closed) throw new Error('Smart home closed');
-      const value = mergeConfig(config, patch);
+      const value = normalize(config, patch);
       if (opts.persist) await opts.persist(CONFIG_FILE, JSON.stringify(value));
       if (!closed) apply(value);
       return getPublicConfig();
@@ -508,7 +546,7 @@ function createSmartHome(options) {
 
   try {
     const stored = opts.readStored ? opts.readStored(CONFIG_FILE, {}) : opts.config || {};
-    apply(mergeConfig(DEFAULTS, stored));
+    apply(normalize(defaults, stored));
   } catch (_) {
     status.lastMqttError = 'Could not load smart home settings';
   }

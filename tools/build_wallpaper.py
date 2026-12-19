@@ -10,6 +10,7 @@ Outputs:
 Usage:
     python tools/build_wallpaper.py
 """
+import argparse
 import json
 import re
 import shutil
@@ -17,7 +18,7 @@ import zipfile
 from pathlib import Path
 from PIL import Image
 
-from build_standalone import offline_exclusions
+from build_standalone import ensure_standalone, offline_exclusions
 
 ROOT = Path(__file__).resolve().parent.parent
 STANDALONE_DIR = ROOT / "dist" / "standalone"
@@ -88,14 +89,8 @@ def wallpaper_host_script():
 """.replace("__LANGUAGES__", json.dumps(list(LANGUAGES)))
 
 
-def ensure_standalone():
-    import subprocess
-    import sys
-    subprocess.run([sys.executable, str(ROOT / "tools" / "build_standalone.py")], check=True)
-
-
-def build():
-    ensure_standalone()
+def build(reuse_standalone=False):
+    ensure_standalone(reuse_standalone)
     if OUT_DIR.exists():
         shutil.rmtree(OUT_DIR)
     OUT_DIR.mkdir(parents=True, exist_ok=True)
@@ -247,4 +242,6 @@ def build():
 
 
 if __name__ == "__main__":
-    build()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--reuse-standalone", action="store_true", help="Package the existing dist/standalone build")
+    build(parser.parse_args().reuse_standalone)

@@ -1,3 +1,111 @@
+// The token-bearing script tag exists only in the intercepted main document.
+// Install before preboot, then run the normal deferred phone UI below.
+if (document.currentScript && document.currentScript.hasAttribute('data-bridge')) {
+  (() => {
+    'use strict';
+    const script = document.currentScript;
+    const key = script.dataset.bridge;
+    script.removeAttribute('data-bridge');
+    if (window !== window.top || location.origin !== 'https://appassets.androidplatform.net') return;
+    const native = window.SanctuaryNative;
+    const api = Object.create(null);
+    // @JavascriptInterface methods are enumerable on Android 5+.
+    for (const name of Object.keys(native)) {
+      api[name] = (...args) => native[name](key, ...args);
+    }
+    api.nativeMediaPlaySession = (...args) => {
+      const state = window.AudioEngine && window.AudioEngine.getState();
+      native.nativeMediaPlaySession(key, ...args, !!state && state.mode === 'surah');
+    };
+    Object.defineProperty(window, 'IslamicAndroid', { value: Object.freeze(api) });
+
+    // Only the isolated player document may execute the YouTube API. Relay
+    // typed player events, never a native method name or arbitrary JS.
+    const origin = 'https://com.islamic.tv.remote';
+    window.YT = { Player: function Player(id, options) {
+      const frame = document.createElement('iframe');
+      frame.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
+      frame.referrerPolicy = 'strict-origin-when-cross-origin';
+      frame.title = 'YouTube';
+      let position = 0, duration = 0, destroyed = false;
+      const send = (action, value) => {
+        if (!destroyed && frame.contentWindow) frame.contentWindow.postMessage({ action, value }, origin);
+      };
+      const timer = setTimeout(() => options.events.onError({ target: this, data: 5 }), 15000);
+      const receive = event => {
+        if (destroyed || event.origin !== origin || event.source !== frame.contentWindow || !event.data) return;
+        const { type, data, time, length } = event.data;
+        if (type === 'init') {
+          send('init', { videoId: options.videoId, playerVars: options.playerVars });
+          return;
+        }
+        if (Number.isFinite(time)) position = time;
+        if (Number.isFinite(length)) duration = length;
+        if (type === 'onReady' || type === 'onError') clearTimeout(timer);
+        if (type === 'onReady' || type === 'onStateChange' || type === 'onError') {
+          options.events[type]({ target: this, data: Number(data) });
+        }
+      };
+      this.getIframe = () => frame;
+      this.getVideoData = () => ({ video_id: options.videoId });
+      this.getCurrentTime = () => position;
+      this.getDuration = () => duration;
+      this.playVideo = () => send('play');
+      this.pauseVideo = () => send('pause');
+      this.stopVideo = () => send('stop');
+      this.seekTo = seconds => send('seek', seconds);
+      this.destroy = () => {
+        destroyed = true;
+        clearTimeout(timer);
+        window.removeEventListener('message', receive);
+        frame.remove();
+      };
+      window.addEventListener('message', receive);
+      frame.src = origin + '/embed';
+      document.getElementById(id).replaceWith(frame);
+    }};
+  })();
+} else if (location.origin === 'https://com.islamic.tv.remote') {
+  (() => {
+    'use strict';
+    const origin = 'https://appassets.androidplatform.net';
+    let player, tick;
+    const emit = (type, data) => {
+      const time = player && player.getCurrentTime ? player.getCurrentTime() : 0;
+      const length = player && player.getDuration ? player.getDuration() : 0;
+      parent.postMessage({ type, data, time, length }, origin);
+    };
+    window.addEventListener('message', event => {
+      if (event.origin !== origin || event.source !== parent || !event.data) return;
+      const { action, value } = event.data;
+      if (action === 'init' && !player) {
+        player = new window.YT.Player('player', {
+          videoId: value.videoId, width: '100%', height: '100%',
+          playerVars: Object.assign({}, value.playerVars, { origin: location.origin }),
+          events: {
+            onReady: () => emit('onReady'),
+            onError: ev => emit('onError', ev.data),
+            onStateChange: ev => {
+              clearInterval(tick);
+              if (ev.data === 1) tick = setInterval(() => emit('progress'), 1000);
+              emit('onStateChange', ev.data);
+            }
+          }
+        });
+      } else if (player) {
+        if (action === 'play') player.playVideo();
+        if (action === 'pause') player.pauseVideo();
+        if (action === 'stop') player.stopVideo();
+        if (action === 'seek' && Number.isFinite(value)) player.seekTo(value, true);
+      }
+    });
+    window.onYouTubeIframeAPIReady = () => emit('init');
+    const api = document.createElement('script');
+    api.src = 'https://www.youtube.com/iframe_api';
+    api.onerror = () => emit('onError', 5);
+    document.head.appendChild(api);
+  })();
+} else {
 // Offline Madinah pagination from https://tanzil.net/res/text/metadata/quran-data.xml
 // Text and full attribution notice are bundled verbatim in offline/uthmani.txt.
 window.__PHONE_TEXT_MUSHAF__ = true;
@@ -55,6 +163,22 @@ window.__PHONE_TEXT_MUSHAF__ = true;
   const bookEl = document.getElementById('book');
   const hidden = () => !!(room && room.classList.contains('m-hifz')) ||
     !!(bookEl && bookEl.classList.contains('is-hifz-hidden'));
+  function syncHifzHint(paper) {
+    const T = window.T || (window.IslamicI18n && window.IslamicI18n.t);
+    const hint = typeof T === 'function' && T('hifzPeekHint');
+    const lang = document.documentElement.lang.split('-')[0];
+    const fallback = {
+      ar: 'وضع الحفظ · اضغط على أي آية للمعاينة', en: 'Hifz mode · Tap any ayah to peek',
+      fr: 'Touchez un verset pour le révéler', tr: 'Görmek için bir ayete dokunun',
+      ur: 'دیکھنے کے لیے کسی آیت کو چھوئیں', id: 'Ketuk ayat untuk melihatnya',
+      bn: 'দেখতে যেকোনো আয়াতে চাপুন', ms: 'Ketik ayat untuk melihatnya',
+      ru: 'Нажмите на аят, чтобы увидеть его', de: 'Zum Anzeigen auf einen Vers tippen',
+      zh: '轻触任意经文即可查看', es: 'Toca una aleya para verla',
+      fa: 'برای دیدن هر آیه روی آن بزنید', hi: 'देखने के लिए किसी आयत पर टैप करें',
+      sw: 'Gusa aya yoyote ili kuiona'
+    };
+    paper.dataset.hifzHint = hint && hint !== 'hifzPeekHint' ? hint : fallback[lang] || fallback.en;
+  }
   function clearPeeks() {
     if (bookEl) bookEl.querySelectorAll('.ayah-poly.is-peeked').forEach(ayah => ayah.classList.remove('is-peeked'));
   }
@@ -70,6 +194,8 @@ window.__PHONE_TEXT_MUSHAF__ = true;
     }
     const observer = new MutationObserver(syncHide);
     [room, bookEl].forEach(el => observer.observe(el, { attributes: true, attributeFilter: ['class'] }));
+    new MutationObserver(() => bookEl.querySelectorAll('.phone-page').forEach(syncHifzHint))
+      .observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
     syncHide();
   }
   window.clearPhonePage = page => {
@@ -82,6 +208,7 @@ window.__PHONE_TEXT_MUSHAF__ = true;
     window.clearPhonePage(page);
     const paper = document.createElement('div');
     paper.className = 'phone-page';
+    syncHifzHint(paper);
     paper.lang = 'ar';
     paper.dir = 'rtl';
     const body = document.createElement('div');
@@ -239,3 +366,4 @@ window.__PHONE_TEXT_MUSHAF__ = true;
   window.addEventListener('load', scheduleAppearance);
   window.syncPhoneMode();
 })();
+}

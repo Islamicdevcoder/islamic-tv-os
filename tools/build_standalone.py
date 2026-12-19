@@ -12,6 +12,7 @@ Produces `dist/standalone/` containing:
 Usage:
     python tools/build_standalone.py
 """
+import hashlib
 from html import escape
 import json
 import os
@@ -31,7 +32,7 @@ DESCRIPTION = (
 
 
 SITE = "https://islamicdevcoder.github.io/islamic-tv-os/"
-DOWNLOAD = f"https://github.com/Islamicdevcoder/islamic-tv-os/releases/download/v{VERSION}/"
+RELEASES = "https://github.com/Islamicdevcoder/islamic-tv-os/releases"
 SCHOLAR_DIR = Path("assets/library/scholars")
 CORE_SCHOLARS = {"index.json", "huwayni.json"}
 
@@ -90,7 +91,9 @@ def resolve_download(match):
     filename = asset[2].replace("{version}", VERSION)
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._+-]*", filename):
         raise ValueError(f"Invalid release asset filename: {filename}")
-    href = f'href="{DOWNLOAD}{filename}"'
+    # The download page upgrades only confirmed assets to direct links.
+    tag = tag[:asset.start(2)] + filename + tag[asset.end(2):]
+    href = f'href="{RELEASES}"'
     updated, count = re.subn(r"""\shref\s*=\s*(["']).*?\1""", " " + href, tag, count=1, flags=re.I | re.S)
     return updated if count else tag[:-1] + " " + href + ">"
 
@@ -133,6 +136,18 @@ def add_metadata(page):
         })
     additions = "".join(f"  {tag}\n" for key, tag in tags.items() if key not in head)
     page.write_text(head + additions + closing + body, encoding="utf-8")
+
+
+def ensure_standalone(reuse=False):
+    """By default build from source. CI can share one verified, same-version build."""
+    if not reuse:
+        build()
+        return
+    out = Path(OUT_DIR)
+    if not all((out / name).is_file() for name in ("index.html", "sw.js", "appinfo.json")):
+        raise ValueError("Run build_standalone.py before --reuse-standalone")
+    if json.loads((out / "appinfo.json").read_bytes()).get("version") != VERSION:
+        raise ValueError("Standalone version mismatch. Rebuild before packaging.")
 
 
 def build():
@@ -204,9 +219,14 @@ def build():
     with open(os.path.join(OUT_DIR, "manifest.webmanifest"), "w", encoding="utf-8") as f:
         json.dump(manifest, f, ensure_ascii=False, indent=2)
 
+    # Hash the final page bytes, including generated metadata.
+    out = Path(OUT_DIR)
+    add_metadata(out / "index.html")
+    if (out / "get.html").is_file():
+        add_metadata(out / "get.html")
+
     # 3b. Precache the shell, offline fonts, geometric SVG patterns, and library data.
     # Omit legacy duplicates and get.html marketing assets from the PWA precache.
-    out = Path(OUT_DIR)
     shutil.copyfile(Path(ROOT) / "docs/social-preview.png", out / "assets/img/social-preview.png")
     core = ["./", "./index.html", "./manifest.webmanifest"]
     sw_excluded = {
@@ -216,7 +236,7 @@ def build():
         "assets/img/webos-icon-130.png",
     }
     on_demand = []
-    for pattern in ("js/*.js", "css/*.css", "assets/library/**/*.json",
+    for pattern in ("js/*.js", "css/*.css", "assets/library/**/*.json", "assets/presets/*.json",
                     "assets/fonts/*.woff2", "assets/img/**/*.webp", "assets/img/**/*.svg", "assets/img/*.png"):
         for path in sorted(out.glob(pattern)):
             relative = path.relative_to(out)
@@ -225,8 +245,12 @@ def build():
                 continue
             optional = relative.parent == SCHOLAR_DIR and relative.name not in CORE_SCHOLARS
             (on_demand if optional else core).append("./" + rel_posix)
+    digest = hashlib.sha256()
+    for rel in core[1:] + on_demand:  # "./" aliases index.html
+        digest.update(rel.encode("utf-8") + bytes(1))
+        digest.update(hashlib.sha256((out / rel).read_bytes()).digest())
     sw_js = (
-        f"const CACHE = 'islamic-tv-pwa-v{VERSION}';\n"
+        f"const CACHE = 'islamic-tv-pwa-v{VERSION}-{digest.hexdigest()[:16]}';\n"
         f"const CORE = {json.dumps(core, indent=2)};\n"
         f"const ON_DEMAND = {json.dumps(on_demand)};\n"
     ) + r"""
@@ -310,12 +334,7 @@ self.addEventListener('fetch', event => {
 """
     (out / "sw.js").write_text(sw_js, encoding="utf-8")
 
-    # 4. Add only missing metadata to the standalone copy.
-    add_metadata(out / "index.html")
-    if (out / "get.html").is_file():
-        add_metadata(out / "get.html")
-
-    # 5. Concise deployment guide for Non-Rooted LG TV, Android TV, and Web Hosting
+    # 4. Concise deployment guide for Non-Rooted LG TV, Android TV, and Web Hosting
     readme = f"""# {TITLE} — Non-Rooted Standalone Edition
 
 Works on **any Smart TV, Android TV, non-rooted LG webOS TV (Developer Mode / Content Store), or modern browser** with zero root access and zero companion server required.

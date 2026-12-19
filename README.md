@@ -48,7 +48,7 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 - **Locked-screen Adhan & background audio on Android.** Native `AlarmManager` scheduling keeps Adhan reliable even with the phone locked, and a foreground `MediaSession` service keeps Qur’an recitations and radio playing with lock-screen and Bluetooth controls. Cold start now opens straight to the Sanctuary.
 - **Smarter, calmer LG TV Adhan & auto-wake.** Audio is verified before touching TV volume, manual volume adjustments are never overwritten, broadcast/HDMI/YouTube sources are isolated cleanly, Fajr has its own quiet audio policy, and auto-woken TVs return smoothly to standby after Adhan unless you use the remote.
 - **Better Mushaf, Adhkar & family safety.** Automatic day/lamp/night Mushaf theme, real read-page Khatmah tracking, separate Basmalas on the phone Mushaf, downloadable offline Tafsir packs, per-prayer post-prayer Adhkar resets, strict parent PIN enforcement, and safe multi-TV fleet sync that keeps each room’s Adhan independent with preview, merge and undo.
-- **Clean cross-platform polish.** Zero fictional LG apps on Android TV, saved Wake-on-LAN MACs and localized tray controls on Desktop, seamless extension background blending, and 100% 15-language coverage across all 992 UI strings.
+- **Clean cross-platform polish.** Zero fictional LG apps on Android TV, saved Wake-on-LAN MACs and localized tray controls on Desktop, seamless extension background blending, and complete UI translations in all 15 languages.
 
 ### What works without internet
 
@@ -85,7 +85,7 @@ The easiest way is the **[device picker](https://islamicdevcoder.github.io/islam
 
 | Device | Download | Notes |
 |---|---|---|
-| **Windows 10 & 11 (64-bit)** | [`.exe` or `.msi`](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest) · [WinGet](docs/stores/winget/README.md) | System tray with the next prayer, background Adhan, launch at startup and `F11` ambient mode. WinGet v6.2.0 manifests (`Islamicdevcoder.IslamicTVOS`) are ready in `dist/store-kit/winget/manifests/i/Islamicdevcoder/IslamicTVOS/6.2.0` (`winget install Islamicdevcoder.IslamicTVOS` once merged in `winget-pkgs`). |
+| **Windows 10 & 11 (64-bit)** | [`.exe` or `.msi`](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest) · [WinGet](docs/stores/winget/README.md) | System tray with the next prayer, background Adhan, launch at startup and `F11` ambient mode. Use the [manifest generator](tools/gen_winget_manifest.py) and the [WinGet guide](docs/stores/winget/README.md) to prepare the package. Once approved, install with `winget install Islamicdevcoder.IslamicTVOS`. |
 | **macOS (Apple Silicon)** | [`.dmg`](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest) or Homebrew | `brew install --cask islamicdevcoder/tap/islamic-tv-os` |
 | **Linux (64-bit)** | [`.AppImage` or `.deb`](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest) | Portable AppImage, or a deb package for Debian and Ubuntu. |
 | **Live Wallpaper** | [`islamic-tv-wallpaper.zip`](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/islamic-tv-wallpaper.zip) | For [Lively Wallpaper](https://www.rocksdanister.com/lively/) or Wallpaper Engine. Live theme, language and city controls. |
@@ -181,7 +181,7 @@ Since **v6.0.0**, the Android app carries the full experience on your phone, wit
 
 ### For publishers and packagers
 
-The Chrome, Edge and Firefox extensions request no permissions (`permissions: []`). See the [publishing checklist](docs/stores/PUBLISHING_CHECKLIST.md), [privacy policy](docs/stores/PRIVACY_POLICY.md) and packaging resources for [WinGet](docs/stores/winget/README.md), [Homebrew](docs/stores/homebrew/README.md), [webOS Homebrew](docs/stores/webosbrew/README.md), [Obtainium](docs/stores/obtainium/README.md) and [IzzyOnDroid](docs/stores/izzyondroid/README.md).
+The Chrome, Edge and Firefox extensions require no API permissions (`permissions: []`). Firefox declares optional location sharing for weather. See the [publishing checklist](docs/stores/PUBLISHING_CHECKLIST.md), [privacy policy](docs/stores/PRIVACY_POLICY.md) and packaging resources for [WinGet](docs/stores/winget/README.md), [Homebrew](docs/stores/homebrew/README.md), [webOS Homebrew](docs/stores/webosbrew/README.md), [Obtainium](docs/stores/obtainium/README.md) and [IzzyOnDroid](docs/stores/izzyondroid/README.md).
 
 ## Privacy, architecture and credits
 

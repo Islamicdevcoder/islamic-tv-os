@@ -323,16 +323,17 @@ main { padding: 4px 16px 0; }
 
 .voltrack { display: flex; align-items: center; gap: 6px; padding: 7px; border-radius: 20px;
   background: var(--well); box-shadow: inset 0 0 0 1px rgba(var(--tint),.08), inset 0 2px 8px rgba(var(--shade),.4); }
-.vbtn { width: 38px; height: 38px; border-radius: 13px; display: grid; place-items: center; flex: none; color: var(--text); }
+.vbtn { width: 44px; height: 44px; border-radius: 13px; display: grid; place-items: center; flex: none; color: var(--text); }
 .vbtn:active { background: rgba(var(--tint),.06); }
 .vbtn.on { color: var(--bad); }
 .vbtn .ic { width: 20px; height: 20px; }
 .voltrack output { width: 34px; text-align: center; font-weight: 600; font-size: 14px; color: var(--gold2); font-variant-numeric: tabular-nums; flex: none; }
-input[type=range] { -webkit-appearance: none; appearance: none; flex: 1; min-width: 0; height: 38px; background: transparent; margin: 0; --p: 0%; }
+html[dir="ltr"] input[type=range] { --range-direction: to right; }
+input[type=range] { direction: inherit; -webkit-appearance: none; appearance: none; flex: 1; min-width: 0; height: 38px; background: transparent; margin: 0; --p: 0%; }
 input[type=range]::-webkit-slider-runnable-track { height: 6px; border-radius: 6px;
-  background: linear-gradient(to left, #F5DF9F 0%, #C99E50 var(--p), rgba(var(--tint),.12) var(--p)); }
+  background: linear-gradient(var(--range-direction, to left), #F5DF9F 0%, #C99E50 var(--p), rgba(var(--tint),.12) var(--p)); }
 input[type=range]::-moz-range-track { height: 6px; border-radius: 6px; background: rgba(var(--tint),.12); }
-input[type=range]::-moz-range-progress { height: 6px; border-radius: 6px; background: linear-gradient(to left, #F5DF9F, #C99E50); }
+input[type=range]::-moz-range-progress { height: 6px; border-radius: 6px; background: linear-gradient(var(--range-direction, to left), #F5DF9F, #C99E50); }
 input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; border-radius: 50%; margin-top: -8px;
   background: radial-gradient(circle at 40% 35%, #FFF6D8, #E6C373 55%, #B48C45); box-shadow: 0 2px 8px rgba(var(--shade),.6), 0 0 0 4px rgba(230,195,115,.16); }
 input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border: 0; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #FFF6D8, #E6C373 55%, #B48C45); }
@@ -976,9 +977,9 @@ html[data-theme="andalus-sand"] .ok { box-shadow: inset 0 0 0 1.5px rgba(154,112
 html[data-theme="andalus-sand"] .ok:active, html[data-theme="andalus-sand"] .ok.pressed { box-shadow: inset 0 0 0 1.5px var(--gold), inset 0 4px 10px rgba(110,84,36,.20); }
 html[data-theme="andalus-sand"] .jewels button { background: rgba(60,45,20,.05); }
 html[data-theme="andalus-sand"] .tpad-scroll { box-shadow: inset 0 0 0 1px var(--line); }
-html[data-theme="andalus-sand"] input[type=range]::-webkit-slider-runnable-track { background: linear-gradient(to left, #C9A04E 0%, #9A7020 var(--p), #8D806B var(--p)); }
+html[data-theme="andalus-sand"] input[type=range]::-webkit-slider-runnable-track { background: linear-gradient(var(--range-direction, to left), #C9A04E 0%, #9A7020 var(--p), #8D806B var(--p)); }
 html[data-theme="andalus-sand"] input[type=range]::-moz-range-track { background: #8D806B; }
-html[data-theme="andalus-sand"] input[type=range]::-moz-range-progress { background: linear-gradient(to left, #C9A04E, #9A7020); }
+html[data-theme="andalus-sand"] input[type=range]::-moz-range-progress { background: linear-gradient(var(--range-direction, to left), #C9A04E, #9A7020); }
 html[data-theme="andalus-sand"] input[type=range]::-webkit-slider-thumb { background: radial-gradient(circle at 40% 35%, #FFF6D8, #D9B260 55%, #9A7020); box-shadow: 0 2px 6px rgba(110,84,36,.45), 0 0 0 4px rgba(154,112,32,.14); outline: 1.5px solid #795315; }
 html[data-theme="andalus-sand"] input[type=range]::-moz-range-thumb { outline: 1.5px solid #795315; }
 html[data-theme="andalus-sand"] .meter i { background: linear-gradient(270deg, #C9A04E, #9A7020); }
@@ -1280,7 +1281,7 @@ html[dir="ltr"] .dock button { font-size:clamp(10px,2.7vw,13px); overflow-wrap:a
         <div class="voltrack">
           <button class="vbtn" type="button" id="vol-mute" aria-label="كتم الصوت"><svg class="ic"><use id="mute-use" href="#i-vol"/></svg></button>
           <button class="vbtn" type="button" data-vol="-2" aria-label="خفض الصوت"><svg class="ic"><use href="#i-minus"/></svg></button>
-          <input type="range" id="vol-range" min="0" max="100" step="1" value="0" dir="rtl" aria-label="مستوى الصوت">
+          <input type="range" id="vol-range" min="0" max="100" step="1" value="0" aria-label="مستوى الصوت">
           <button class="vbtn" type="button" data-vol="2" aria-label="رفع الصوت"><svg class="ic"><use href="#i-plus"/></svg></button>
           <output id="vol-val">غير متاح</output>
         </div>
@@ -1326,7 +1327,7 @@ html[dir="ltr"] .dock button { font-size:clamp(10px,2.7vw,13px); overflow-wrap:a
         </div>
         <div class="ctl-row">
           <svg class="ic"><use href="#i-bright"/></svg>
-          <input type="range" id="bl-range" min="0" max="100" step="1" value="50" dir="rtl" aria-label="سطوع الإضاءة الخلفية للتلفاز">
+          <input type="range" id="bl-range" min="0" max="100" step="1" value="50" aria-label="سطوع الإضاءة الخلفية للتلفاز">
           <output id="bl-val">٥٠</output>
         </div>
         <label class="ctl-row sw-row">
@@ -1521,7 +1522,14 @@ html[dir="ltr"] .dock button { font-size:clamp(10px,2.7vw,13px); overflow-wrap:a
   function debounce(fn, ms) { let t = null; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; }
   const pick = (obj, path, dflt) => { let cur = obj; for (const k of path.split('.')) { if (cur == null || typeof cur !== 'object' || !(k in cur)) return dflt; cur = cur[k]; } return cur == null ? dflt : cur; };
   const AR_DIGITS = '٠١٢٣٤٥٦٧٨٩';
-  const toAr = n => remoteLang !== 'ar' ? String(n) : String(n).replace(/\d/g, d => AR_DIGITS[d]);
+  const digits = n => remoteLang !== 'ar' ? String(n) : String(n).replace(/\d/g, d => AR_DIGITS[d]);
+  function finiteNumber(value) {
+    if (typeof value !== 'number' && (typeof value !== 'string' || !value.trim())) return null;
+    const n = Number(value);
+    return Number.isFinite(n) ? n : null;
+  }
+  const toAr = n => finiteNumber(n) === null ? '—' : digits(Number(n));
+  const channelNum = n => /^[\d.-]+$/.test(String(n)) ? digits(n) : '—';
   /* Arabic counted nouns: 1 → يوم, 2 → يومان, 3–10 → ٣ أيام, 11+ → ١١ يومًا */
   function arCount(n, f) { n = Math.round(Number(n) || 0); if (remoteLang !== 'ar') return n + (f === U_MIN ? ' min' : f === U_DAY ? ' d' : ' h'); if (n === 1) return f[0]; if (n === 2) return f[1]; return toAr(n) + ' ' + (n >= 3 && n <= 10 ? f[2] : f[3]); }
   const U_DAY = ['يوم', 'يومان', 'أيام', 'يومًا'], U_HOUR = ['ساعة', 'ساعتان', 'ساعات', 'ساعة'], U_MIN = ['دقيقة', 'دقيقتان', 'دقائق', 'دقيقة'];
@@ -1706,7 +1714,7 @@ html[dir="ltr"] .dock button { font-size:clamp(10px,2.7vw,13px); overflow-wrap:a
     'إضافة الإذاعة|Add radio station','إضافة القناة|Add channel','إضافة الشيخ|Add scholar','الشيوخ|Scholars','التفسير|Tafsir',
     'تم الاقتران بنجاح|Paired','جارٍ التحقق…|Checking…','الرمز غير صحيح — تحقّق منه على التلفاز|Incorrect PIN. Check the TV.',
     'تعذّر الوصول إلى التلفاز|TV unavailable','التلفاز غير متاح|TV unavailable','انتهت مهلة الاتصال|Connection timed out',
-    'يُحفظ تلقائيًا على هذا الهاتف حتى لو تغيّر IP التلفاز|Saved on this phone even if the TV address changes',
+    'يُحفظ لهذا العنوان فقط. أعد الاقتران عند تغيير عنوان التلفاز.|Saved for this address only. Pair again if the TV address changes.',
     'أدخل رمز الاقتران المكوّن من أربعة أرقام من شاشة «|Enter the four-digit pairing PIN shown on “','» أو من إعدادات التلفاز.|” or in TV settings.',
     'التحقق من تحديثات التطبيق|Check for updates','الوضع المبسّط والخط الكبير|Simple mode and large text','خمس سمات فاخرة للشاشة|Five themes',
     'الرئيسية وملء الشاشة|Home and full screen','المؤذن والصلوات والإقامة|Voice, prayers and Iqama','الإضاءة الليلية والاستيقاظ للصلاة|Night light and prayer wake',
@@ -1844,8 +1852,8 @@ html[dir="ltr"] .dock button { font-size:clamp(10px,2.7vw,13px); overflow-wrap:a
   const nativeRemote = !!AB();
   const ORIGIN = { ip: location.hostname || '', port: Number(location.port) || (location.protocol === 'https:' ? 443 : 80) };
   let fleet = { activeId: null, tvs: [] };
-  const statusMap = {};
-  const tvStateCache = {};
+  const statusMap = Object.create(null);
+  const tvStateCache = Object.create(null);
   function loadFleet() {
     try {
       const raw = JSON.parse(lsGet(FLEET_KEY) || 'null');
@@ -1874,6 +1882,7 @@ html[dir="ltr"] .dock button { font-size:clamp(10px,2.7vw,13px); overflow-wrap:a
       name: String(t.name || t.roomName || 'تلفاز').slice(0, 32),
       ip: String(t.ip || '').trim(),
       port: Number(t.port) || 80,
+      deviceId: typeof t.deviceId === 'string' ? t.deviceId : '',
       pin: /^\d{4}$/.test(String(t.pin || '')) ? String(t.pin) : ''
     };
     const mac = normMac(t.mac);
@@ -1892,12 +1901,17 @@ html[dir="ltr"] .dock button { font-size:clamp(10px,2.7vw,13px); overflow-wrap:a
   function originTv() { return fleet.tvs.find(isOriginTv) || null; }
   function mergeTv(incoming, opts) {
     const t = cleanTv(incoming);
-    if (!t.ip) return null;
-    const ex = fleet.tvs.find(x => x.id === t.id) || fleet.tvs.find(x => sameHost(x, t));
+    if (!/^[\w.-]+$/.test(t.ip) || !Number.isInteger(t.port) || t.port < 1 || t.port > 65535) return null;
+    const ex = fleet.tvs.find(x => x.id === t.id || (t.deviceId && t.deviceId === x.deviceId)) ||
+      fleet.tvs.find(x => sameHost(x, t));
     if (ex) {
       const prevId = ex.id, prevBase = absBase(ex);
       const idChanged = !!(opts && opts.adoptId && ex.id !== t.id);
       const hostChanged = !sameHost(ex, t);
+      if (hostChanged || (ex.deviceId && t.deviceId && ex.deviceId !== t.deviceId)) {
+        invalidatePairing(ex);
+        lsSet('itv.repair.' + absBase(t), '1');
+      }
       if (idChanged || hostChanged) {
         clearStateSnap({ id: prevId }, prevBase);
         delete ex.deviceId;
@@ -1905,10 +1919,12 @@ html[dir="ltr"] .dock button { font-size:clamp(10px,2.7vw,13px); overflow-wrap:a
       if (idChanged) { if (fleet.activeId === ex.id) fleet.activeId = t.id; ex.id = t.id; }
       ex.ip = t.ip; ex.port = t.port;
       if (t.mac) ex.mac = t.mac;
-      if (t.pin && (!ex.pin || (opts && opts.overridePin))) ex.pin = t.pin;
+      if (t.deviceId) ex.deviceId = t.deviceId;
+      if (!hostChanged && !ex.requiresPairing && t.pin && (!ex.pin || (opts && opts.overridePin))) ex.pin = t.pin;
       if ((incoming.name || incoming.roomName) && (!ex.name || ex.name === 'تلفاز' || ex.name === 'هذا التلفاز' || (opts && opts.overrideName))) ex.name = t.name;
       return ex;
     }
+    if (lsGet('itv.repair.' + absBase(t))) { t.requiresPairing = true; t.pin = ''; }
     fleet.tvs.push(t);
     return t;
   }
@@ -1932,7 +1948,7 @@ html[dir="ltr"] .dock button { font-size:clamp(10px,2.7vw,13px); overflow-wrap:a
       lsDel(FLEET_KEY);
       try { sessionStorage.removeItem(LEGACY_PIN_KEY); sessionStorage.removeItem(FLEET_KEY); } catch (_) {}
     }
-    if (o && legacy && /^\d{4}$/.test(legacy) && !o.pin) o.pin = legacy;
+    if (o && !o.requiresPairing && legacy && /^\d{4}$/.test(legacy) && !o.pin) o.pin = legacy;
     const hash = location.hash || '';
     const mp = /[#&]pin=(\d{4})/.exec(hash);
     if (mp && o) {
@@ -1953,7 +1969,20 @@ html[dir="ltr"] .dock button { font-size:clamp(10px,2.7vw,13px); overflow-wrap:a
   /* ══════════ networking ══════════ */
   function baseOf(tv) { if (!tv || isOriginTv(tv)) return ''; return 'http://' + tv.ip + ':' + tv.port; }
   function absBase(tv) { return baseOf(tv) || location.origin; }
-  function pinOf(tv) { if (!tv) return ''; if (tv.pin) return tv.pin; if (isOriginTv(tv)) return lsGet(LEGACY_PIN_KEY) || ''; return ''; }
+  function invalidatePairing(tv) {
+    if (isOriginTv(tv)) lsDel(LEGACY_PIN_KEY);
+    clearStateSnap(tv, absBase(tv));
+    delete tvStateCache[tv.id];
+    delete stateReq[tv.id];
+    delete tv.deviceId;
+    tv.pin = '';
+    tv.requiresPairing = true;
+    if (tv === activeTv()) {
+      closeEvents();
+      if ($('pin-in')) $('pin-in').value = '';
+    }
+  }
+  function pinOf(tv) { return tv && tv.pin || ''; }
   function url(path, tv) { return baseOf(tv) + path; }
   // Snapshot the endpoint too: discovery may change a fleet entry in place.
   let activeTvGen = 0;
@@ -1971,8 +2000,16 @@ html[dir="ltr"] .dock button { font-size:clamp(10px,2.7vw,13px); overflow-wrap:a
     if (!tv) { const e = new Error('لا يوجد تلفاز'); e.network = true; throw e; }
     const headers = {};
     const pin = pinOf(tv);
+    const savedTv = findTv(tv.id);
+    if (savedTv && savedTv.requiresPairing && path !== '/api/health' &&
+        !(path === '/api/remote/state' && pin && tv !== savedTv)) {
+      if (savedTv === activeTv()) needPin();
+      throw Object.assign(new Error('يلزم إعادة الاقتران بالتلفاز'), { auth: true });
+    }
+    if ((pin || parentPin) && savedTv && !sameHost(savedTv, tv))
+      throw Object.assign(new Error('يلزم إعادة الاقتران بالتلفاز'), { auth: true });
     if (pin && path !== '/api/health') headers['X-Studio-Pin'] = pin;
-    if (parentPin) headers['X-Parent-Pin'] = parentPin;
+    if (parentPin && pin) headers['X-Parent-Pin'] = parentPin;
     const opts = { method: method || 'GET', headers, redirect: 'error' };
     if (body !== undefined && body !== null && opts.method !== 'GET' && opts.method !== 'HEAD') { headers['Content-Type'] = 'application/json'; opts.body = JSON.stringify(body); }
     let timer = null;
@@ -1983,6 +2020,7 @@ html[dir="ltr"] .dock button { font-size:clamp(10px,2.7vw,13px); overflow-wrap:a
     finally { if (timer) clearTimeout(timer); }
     let data = null;
     const raw = await r.text();
+    if (base !== absBase(tv) || (savedTv && base !== absBase(savedTv))) throw new Error('تغيّر عنوان التلفاز');
     try { data = JSON.parse(raw); } catch (_) { data = { error: raw }; }
     if (r.status === 403 && data && data.code === 'PARENT_PIN_REQUIRED' && !parentPin && gen === activeTvGen) {
       const code = await requestParentPin(tv.name);
@@ -2029,16 +2067,16 @@ html[dir="ltr"] .dock button { font-size:clamp(10px,2.7vw,13px); overflow-wrap:a
     if (!st) return 'on';
     const step = Number(pick(st, 'display.step', pick(st, 'displayStep', 0))) || 0;
     const off = pick(st, 'screenOff', false) || pick(st, 'display.screenOff', false);
-    if (STANDBY_PS[powerStateOf(st)]) return 'dim';
+    if (STANDBY_PS.has(powerStateOf(st))) return 'dim';
     return (step >= 2 || off) ? 'dim' : 'on';
   }
-  const STANDBY_PS = { 'Always Ready': 1, 'Active Standby': 1 };
+  const STANDBY_PS = new Set(['Active Standby', 'Standby', 'Suspend', 'Power Off', 'Always Ready']);
   function powerStateOf(st) { return st ? String(st.powerState || pick(st, 'display.powerState', '') || '') : ''; }
-  function isStandby(tv) { return !!(tv && STANDBY_PS[powerStateOf(tvStateCache[tv.id])]); }
+  function isStandby(tv) { return !!(tv && STANDBY_PS.has(powerStateOf(tvStateCache[tv.id]))); }
   /* a TV needs waking when it is unreachable, or reachable but parked in Always Ready / Active Standby */
   function needsWake(tv) { return !!tv && (statusMap[tv.id] === 'offline' || isStandby(tv)); }
-  function statusLabel(tv, st) { return st === 'dim' && isStandby(tv) ? 'وضع الاستعداد' : STATUS_TXT[st]; }
-  const stateReq = {};
+  function statusLabel(tv, st) { return st === 'dim' && isStandby(tv) ? tr('وضع الاستعداد', 'Standby') : STATUS_TXT[st]; }
+  const stateReq = Object.create(null);
   let lastPing = 0;
   function getState(tv, ms) {
     const pin = pinOf(tv), r = stateReq[tv.id];
@@ -2061,10 +2099,23 @@ html[dir="ltr"] .dock button { font-size:clamp(10px,2.7vw,13px); overflow-wrap:a
     if (statusMap[tv.id] !== 'on' && statusMap[tv.id] !== 'dim') statusMap[tv.id] = 'checking';
     try {
       const pin = pinOf(tv), paired = hasPin(tv);
-      const st = paired ? await getState(tv, tv === activeTv() ? 4000 : 2500)
+      let st = paired ? await getState(tv, tv === activeTv() ? 4000 : 2500)
         : await api('/api/health', 'GET', undefined, tv, 2500);
       if (base !== absBase(tv) || gen !== activeTvGen || pin !== pinOf(tv)) return;
-      if (paired) {
+      if (!paired && tv !== activeTv() && !tv.requiresPairing && st.deviceId &&
+          lsGet('itv.pairedBase.' + st.deviceId) === base && !lsGet('itv.repair.' + base)) {
+        const ab = AB(), id = st.deviceId;
+        const candidate = ab && typeof ab.getSavedPinForHost === 'function' && ab.getSavedPinForHost(base, id);
+        if (/^\d{4}$/.test(candidate) && tv.rejectedPeer !== id) {
+          try { st = await getState({ ...tv, pin: candidate }, 2500); }
+          catch (err) { if (err.auth && base === absBase(tv)) tv.rejectedPeer = id; throw err; }
+          if (base !== absBase(tv) || gen !== activeTvGen || tv === activeTv() ||
+              pin !== pinOf(tv) || st.tv.deviceId !== id) return;
+          tv.deviceId = id;
+          tv.pin = candidate;
+        }
+      }
+      if (paired || hasPin(tv)) {
         tvStateCache[tv.id] = st;
         rememberMac(tv, st);
       }
@@ -2097,7 +2148,7 @@ html[dir="ltr"] .dock button { font-size:clamp(10px,2.7vw,13px); overflow-wrap:a
   }
   async function discoverPeers() {
     const o = originTv();
-    if (!o) return;
+    if (!o || !hasPin(o)) return;
     try {
       const res = await api('/api/fleet/peers', 'GET', undefined, o, 3500);
       const previousBase = absBase(activeTv());
@@ -2137,7 +2188,7 @@ html[dir="ltr"] .dock button { font-size:clamp(10px,2.7vw,13px); overflow-wrap:a
       volEventSeq++;
       clearTimeout(volFallbackT); volFallbackT = null;
       const lvl = d.level != null ? d.level : d.volume;
-      if (lvl != null) remote.volume = Number(lvl);
+      if (lvl != null) remote.volume = finiteNumber(lvl);
       if (d.muted != null) remote.muted = !!d.muted;
       showVolumeHud();
       if (curTab === 'home') renderVolume(); else dirty.home = true;
@@ -2162,10 +2213,10 @@ html[dir="ltr"] .dock button { font-size:clamp(10px,2.7vw,13px); overflow-wrap:a
         clearTimeout(volFallbackT); volFallbackT = null;
         const vol = d.volume;
         if (typeof vol === 'object') {
-          if (vol.level != null) remote.volume = Number(vol.level);
-          else if (vol.volume != null) remote.volume = Number(vol.volume);
+          if (vol.level != null) remote.volume = finiteNumber(vol.level);
+          else if (vol.volume != null) remote.volume = finiteNumber(vol.volume);
           if (vol.muted != null || vol.muteStatus != null) remote.muted = !!(vol.muted != null ? vol.muted : vol.muteStatus);
-        } else remote.volume = Number(vol);
+        } else remote.volume = finiteNumber(vol);
         if (curTab === 'home') renderVolume(); else dirty.home = true;
       }
       if ('muted' in d && d.muted != null) {
@@ -2322,6 +2373,10 @@ html[dir="ltr"] .dock button { font-size:clamp(10px,2.7vw,13px); overflow-wrap:a
     if (!isCurrent(session) || inputRev !== pinInputRev || pinOf(tv) !== previous) return null;
     // Only a successful authenticated state request may promote a candidate.
     const deviceId = st.tv.deviceId || session.tv.deviceId;
+    if (deviceId) lsSet('itv.pairedBase.' + deviceId, session.base);
+    lsDel('itv.repair.' + session.base);
+    delete tv.requiresPairing;
+    delete tv.rejectedPeer;
     if (pin !== previous || tv.deviceId !== deviceId) {
       tv.pin = pin;
       tv.deviceId = deviceId;
@@ -2331,7 +2386,8 @@ html[dir="ltr"] .dock button { font-size:clamp(10px,2.7vw,13px); overflow-wrap:a
     if (deviceId && (candidate || session.tv.deviceId !== deviceId)) {
       try {
         const ab = window.AndroidBridge;
-        if (ab && typeof ab.saveDevicePin === 'function') ab.saveDevicePin(deviceId, pin);
+        if (ab && typeof ab.saveDevicePinForHost === 'function') ab.saveDevicePinForHost(session.base, deviceId, pin);
+        else if (ab && isOriginTv(tv) && typeof ab.saveDevicePin === 'function') ab.saveDevicePin(deviceId, pin);
       } catch (_) {}
     }
     tvStateCache[tv.id] = st;
@@ -2365,9 +2421,9 @@ html[dir="ltr"] .dock button { font-size:clamp(10px,2.7vw,13px); overflow-wrap:a
     if (blv != null && isFinite(Number(blv))) remote.backlight = Math.max(0, Math.min(100, Math.round(Number(blv))));
     const vol = st.volume;
     if (vol != null && typeof vol === 'object') {
-      if (vol.level != null) remote.volume = Number(vol.level); else if (vol.volume != null) remote.volume = Number(vol.volume);
+      if (vol.level != null) remote.volume = finiteNumber(vol.level); else if (vol.volume != null) remote.volume = finiteNumber(vol.volume);
       remote.muted = !!(vol.muted != null ? vol.muted : vol.muteStatus);
-    } else if (vol != null) remote.volume = Number(vol);
+    } else if (vol != null) remote.volume = finiteNumber(vol);
     remote.sleep = st.sleep || null;
     const media = st.state || pick(st, 'audio.state', st);
     remote.np = npFrom(st.nowPlaying || pick(st, 'launcher.nowPlaying', null));
@@ -2444,7 +2500,7 @@ html[dir="ltr"] .dock button { font-size:clamp(10px,2.7vw,13px); overflow-wrap:a
   let lastPrayRefresh = 0;
   function shortTime(t) {
     const raw = String(t == null ? '' : t).replace(/\s*(ص|م|AM|PM|am|pm)\.?\s*$/, '').trim();
-    return raw ? toAr(raw.replace(/^0(?=\d:)/, '')) : '--:--';
+    return /^\d{1,2}:\d{2}$/.test(raw) ? digits(raw.replace(/^0(?=\d:)/, '')) : '--:--';
   }
   function nextPrayer() {
     const p = remote.prayers;
@@ -2468,7 +2524,7 @@ html[dir="ltr"] .dock button { font-size:clamp(10px,2.7vw,13px); overflow-wrap:a
     const sec = Math.max(0, Math.floor(ms / 1000));
     const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s2 = sec % 60;
     const pad = n => String(n).padStart(2, '0');
-    return toAr(h ? h + ':' + pad(m) + ':' + pad(s2) : pad(m) + ':' + pad(s2));
+    return digits(h ? h + ':' + pad(m) + ':' + pad(s2) : pad(m) + ':' + pad(s2));
   }
   function renderPrayers() {
     const box = $('pray');
@@ -2619,8 +2675,8 @@ html[dir="ltr"] .dock button { font-size:clamp(10px,2.7vw,13px); overflow-wrap:a
   let volDragging = false;
   function applyVolRes(res) {
     if (!res) return;
-    if (res.level != null) remote.volume = Number(res.level);
-    else if (res.volume != null && typeof res.volume !== 'object') remote.volume = Number(res.volume);
+    if (res.level != null) remote.volume = finiteNumber(res.level);
+    else if (res.volume != null && typeof res.volume !== 'object') remote.volume = finiteNumber(res.volume);
     if (res.muted != null) remote.muted = !!res.muted;
     showVolumeHud();
     renderVolume();
@@ -2739,7 +2795,7 @@ html[dir="ltr"] .dock button { font-size:clamp(10px,2.7vw,13px); overflow-wrap:a
   }
 
   /* ══════════ wake-on-LAN / power-on ══════════ */
-  const wakeGen = {};
+  const wakeGen = Object.create(null);
   function wakeTv(tv) {
     if (!tv) return;
     haptic('heavy');
@@ -3017,7 +3073,7 @@ html[dir="ltr"] .dock button { font-size:clamp(10px,2.7vw,13px); overflow-wrap:a
     const tv = activeTv();
     const st = tv ? (statusMap[tv.id] || 'checking') : 'offline';
     $('sum-name').textContent = tv ? tv.name : 'لا يوجد تلفاز';
-    setHTML($('sum-sub'), tv ? '<span class="ltr">' + esc(tv.ip + ':' + tv.port) + '</span> · ' + esc(STATUS_TXT[st]) : 'أضف تلفازًا للبدء');
+    setHTML($('sum-sub'), tv ? '<span class="ltr">' + esc(tv.ip + ':' + tv.port) + '</span> · ' + esc(statusLabel(tv, st)) : 'أضف تلفازًا للبدء');
   }
   function srow(sheet, icon, title, sub, val) {
     return '<button type="button" class="row" data-sheet="' + sheet + '"><span class="ic-tile">' + ic(icon) + '</span><span class="row-t"><b>' + esc(title) + '</b>' +
@@ -3073,14 +3129,14 @@ html[dir="ltr"] .dock button { font-size:clamp(10px,2.7vw,13px); overflow-wrap:a
   }
 
   /* ══════════ sync tab ══════════ */
-  function fmtDisk(mb) { if (mb == null || isNaN(mb)) return '—'; return mb >= 1024 ? toAr((mb / 1024).toFixed(1)).replace('.', '٫') + ' ج.ب' : toAr(Math.round(mb)) + ' م.ب'; }
+  function fmtDisk(mb) { if (finiteNumber(mb) === null) return '—'; return mb >= 1024 ? toAr((mb / 1024).toFixed(1)).replace('.', '٫') + ' ج.ب' : toAr(Math.round(mb)) + ' م.ب'; }
   function renderRooms() {
     const act = activeTv();
     $('fleet-count').textContent = toAr(fleet.tvs.length);
     setHTML($('rooms'), fleet.tvs.map(t => {
       const st = statusMap[t.id] || 'checking', s = tvStateCache[t.id] || {}, h = s.health || {};
       const isAct = act && act.id === t.id;
-      const vol = pick(s, 'volume.level', null);
+      const vol = finiteNumber(pick(s, 'volume.level', null));
       const ram = h.ramTotalMb ? Math.round((h.ramUsedMb / h.ramTotalMb) * 100) : null;
       const asleep = needsWake(t) || st === 'offline';
       return '<article class="roomc ' + (isAct ? 'is-act' : '') + (asleep ? ' no-stats' : '') + '">' +
@@ -3101,7 +3157,7 @@ html[dir="ltr"] .dock button { font-size:clamp(10px,2.7vw,13px); overflow-wrap:a
   let syncSrc = null, syncDst = null;
   const syncSel = { 1: true, 2: false, 3: false, 4: false, 5: false };
   let syncPair = '', syncing = false;
-  const syncRes = {};
+  const syncRes = Object.create(null);
   function renderChannelBackups(backups, session, refresh) {
     const container = $('sat-backups');
     container.textContent = '';
@@ -3464,6 +3520,7 @@ html[dir="ltr"] .dock button { font-size:clamp(10px,2.7vw,13px); overflow-wrap:a
       const info = await api('/api/fleet/peers', 'GET', undefined, probe, 3000).catch(() => null);
       const st = await api('/api/remote/state', 'GET', undefined, probe, 2500);
       const self = info && (info.self || info.me);
+      probe.deviceId = pick(st, 'tv.deviceId', '');
       if (self && self.id) probe.id = String(self.id);
       const pmac = normMac(pick(st, 'tv.mac', '') || (self && self.mac));
       if (pmac) probe.mac = pmac;
@@ -3691,9 +3748,9 @@ html[dir="ltr"] .dock button { font-size:clamp(10px,2.7vw,13px); overflow-wrap:a
       const sn = Math.max(1, Math.min(114, Number(m.surah) || 1));
       $('m-k').textContent = 'يُعرض الآن على التلفاز';
       $('m-title').textContent = 'سورة ' + SURAHS[sn - 1];
-      const pg = Number(m.page) || 1, lp = Number(m.leftPage) || 0;
+      const pg = finiteNumber(m.page) || 1, lp = finiteNumber(m.leftPage) || 0;
       setHTML($('m-tags'), '<span class="mtag">' + ic('page', 's') + 'الصفحة ' + toAr(pg) + (lp && lp !== pg ? '–' + toAr(lp) : '') + '</span>' +
-        '<span class="mtag">' + ic('book', 's') + 'الجزء ' + toAr(m.juz || 1) + '</span>');
+        '<span class="mtag">' + ic('book', 's') + 'الجزء ' + toAr(finiteNumber(m.juz) || 1) + '</span>');
       $('m-tafsir-t').textContent = m.tafsirOpen ? 'إخفاء التفسير' : 'إظهار التفسير';
     } else {
       $('m-k').textContent = 'المصحف على التلفاز';
@@ -3893,8 +3950,10 @@ html[dir="ltr"] .dock button { font-size:clamp(10px,2.7vw,13px); overflow-wrap:a
             '<div class="np-preview" id="np-list"></div>' +
             '<button type="button" class="btn btn-gold wide" id="btn-np-apply">' + ic('check', 's') + '<span>تطبيق الترتيب مع نسخة احتياطية</span></button>' +
           '</div>' +
+          '<label class="lbl" for="np-backup">' + tr('نسخة القنوات الاحتياطية', 'Channel backup') + '</label>' +
+          '<select id="np-backup" class="field" disabled></select>' +
           '<div class="inline-actions" style="margin-top:10px">' +
-            '<button type="button" class="btn btn-line" id="btn-np-restore">' + ic('refresh', 's') + 'استعادة النسخة السابقة</button>' +
+            '<button type="button" class="btn btn-line" id="btn-np-restore" disabled>' + ic('refresh', 's') + 'استعادة النسخة السابقة</button>' +
             '<button type="button" class="btn btn-line" id="btn-np-export">' + ic('download', 's') + 'تصدير قالب JSON</button>' +
           '</div>' +
           '<label class="btn btn-line wide file-btn" style="margin-top:8px">' + ic('upload', 's') + 'استيراد قالب JSON<input type="file" id="np-import-file" accept=".json,application/json"></label>' +
@@ -3938,17 +3997,22 @@ html[dir="ltr"] .dock button { font-size:clamp(10px,2.7vw,13px); overflow-wrap:a
     $('cb-radios').textContent = toAr((c.customRadios || []).length + visible(b.radios, c.hiddenRadios));
     const del = (attr, i, name) => '<button type="button" class="mini-x" ' + attr + '="' + i + '" aria-label="حذف «' + esc(name) + '»">' + ic('trash') + '</button>';
     const tog = (attr, id, on, name) => '<span class="sw"><input type="checkbox" ' + attr + '="' + esc(id) + '"' + (on ? ' checked' : '') + ' aria-label="إظهار «' + esc(name) + '» على التلفاز"><span></span></span>';
-    const avTxt = (bg, t) => '<span class="av" style="background:' + esc(bg) + '">' + esc(t) + '</span>';
+    const accent = color => typeof color === 'string' && /^#[a-f0-9]{6}$/i.test(color) ? color : '#385d7c';
+    const avTxt = (bg, t) => '<span class="av" style="background:' + accent(bg) + '">' + esc(t) + '</span>';
     const avIc = n => '<span class="av" style="background:rgba(230,195,115,.1)">' + ic(n) + '</span>';
     if (studioTab === 'sheikhs') {
       const hs = new Set(c.hiddenSheikhs || []);
       $('cnt-sh').textContent = '(' + toAr((c.customSheikhs || []).length) + ')';
       setHTML($('ls-custom-sh'), (c.customSheikhs || []).map((s, i) => itemRow(
-        '<span class="av" style="background:' + esc(s.accentColor || '#385d7c') + '">' + (s.hasAvatar ? '<img src="' + esc(avatarUrl(s.channelId)) + '" alt="">' : esc(s.initials || String(s.name || '').slice(0, 2))) + '</span>',
+        '<span class="av" style="background:' + accent(s.accentColor) + '">' + (s.hasAvatar ? '<img src="' + esc(avatarUrl(s.channelId)) + '" alt="">' : esc(s.initials || String(s.name || '').slice(0, 2))) + '</span>',
         s.name, esc(s.specialty || 'مضاف يدويًا'), del('data-del-sh', i, s.name))).join('') || '<div class="empty">لم تُضف أي قناة بعد</div>');
       setHTML($('ls-builtin-sh'), (b.sheikhs || []).map(s => itemRow(avTxt(s.accentColor || '#385d7c', s.initials || String(s.name || '').slice(0, 2)), s.name, esc(s.specialty || ''), tog('data-tog-sh', s.id, !hs.has(s.id), s.name), hs.has(s.id))).join('') || NL);
     } else if (studioTab === 'channels') {
       setHTML($('ch-art'), ART_OPTS.map((a, i) => '<button type="button" class="chip ' + (a[0] === chArt ? 'on' : '') + '" data-art="' + a[0] + '"><span class="sw-dot" style="--sw:' + ART_SW[i % ART_SW.length] + '"></span><span>' + esc(a[1]) + '</span></button>').join(''));
+      if ($('np-backup').dataset.loaded !== String(studioRev)) {
+        $('np-backup').dataset.loaded = String(studioRev);
+        npLoadBackups();
+      }
       const hc = new Set(c.hiddenChannels || []);
       $('cnt-ch').textContent = '(' + toAr((c.customChannels || []).length) + ')';
       setHTML($('ls-custom-ch'), (c.customChannels || []).map((x, i) => itemRow(chAv(x), x.name, chSub(x, x.subtitle),
@@ -3973,7 +4037,7 @@ html[dir="ltr"] .dock button { font-size:clamp(10px,2.7vw,13px); overflow-wrap:a
   const chNum = x => String(x.matchedNumber || x.channelNumber || '').trim();
   function chAv(x) {
     const n = chNum(x);
-    return n ? '<span class="av num" aria-label="قناة ' + esc(toAr(n)) + '">' + esc(toAr(n)) + '</span>' : '<span class="av" style="background:rgba(230,195,115,.1)">' + ic(x.matchedId ? 'tv' : 'sat') + '</span>';
+    return n ? '<span class="av num" aria-label="قناة ' + esc(channelNum(n)) + '">' + esc(channelNum(n)) + '</span>' : '<span class="av" style="background:rgba(230,195,115,.1)">' + ic(x.matchedId ? 'tv' : 'sat') + '</span>';
   }
   function chSub(x, fallback) {
     if (x.matchedNumber || x.matchedId) return x.matchedName ? '<bdi dir="auto" class="chn-nm">' + esc(x.matchedName) + '</bdi>' : esc(fallback || '');
@@ -3991,7 +4055,7 @@ html[dir="ltr"] .dock button { font-size:clamp(10px,2.7vw,13px); overflow-wrap:a
     const list = (studio && studio.tvChannels) || [];
     $('tvch-wrap').hidden = !list.length;
     if (!list.length) return;
-    $('tvch-n').textContent = '(' + toAr(list.length.toLocaleString('en-US')).replace(/,/g, '٬') + ')';
+    $('tvch-n').textContent = '(' + digits(list.length.toLocaleString('en-US')).replace(/,/g, '٬') + ')';
     if (tvchSrc !== list) { tvchSrc = list; tvchIdx = list.map(c => ({ c, num: String(c.number == null ? '' : c.number).trim(), k: stripAr(normDigits(c.name)) })); }
     const q = stripAr(normDigits((($('tvch-q') || {}).value || '').trim()));
     let f;
@@ -4001,7 +4065,7 @@ html[dir="ltr"] .dock button { font-size:clamp(10px,2.7vw,13px); overflow-wrap:a
       f = exact.concat(pre, tvchIdx.filter(e => !e.num.startsWith(q) && e.k.includes(q)));
     } else f = tvchIdx.filter(e => e.k.includes(q));
     setHTML($('tvch-list'), f.slice(0, 80).map(e => '<button type="button" class="tvch" role="option" data-pick-ch="' + esc(e.c.name) + '" data-pick-num="' + esc(e.num) + '">' +
-      '<span class="tvch-n">' + (e.num ? esc(toAr(e.num)) : '—') + '</span><bdi dir="auto" class="tvch-t">' + esc(e.c.name) + '</bdi></button>').join('') || '<div class="tvch-empty">لا توجد قناة مطابقة</div>');
+      '<span class="tvch-n">' + (e.num ? esc(channelNum(e.num)) : '—') + '</span><bdi dir="auto" class="tvch-t">' + esc(e.c.name) + '</bdi></button>').join('') || '<div class="tvch-empty">لا توجد قناة مطابقة</div>');
   }
   async function loadStudio() {
     const session = tvSession(), tv = session.tv, request = ++studioRev;
@@ -4187,7 +4251,7 @@ html[dir="ltr"] .dock button { font-size:clamp(10px,2.7vw,13px); overflow-wrap:a
     $('h-disk').textContent = fmtDisk(h.freeDiskMb);
     $('h-up').textContent = h.uptimeSec != null ? fmtUptime(h.uptimeSec) : '—';
     $('h-ver').textContent = remote.tvVersion || '—';
-    const mp = h.mushafPages, ts = h.tafsirSurahs;
+    const mp = finiteNumber(h.mushafPages), ts = finiteNumber(h.tafsirSurahs);
     setHTML($('h-mushaf'), mp != null ? toAr(mp) + ' <em>/ ٦٠٤</em>' : '—'); meter('h-mushaf-m', (mp || 0) / 604);
     setHTML($('h-tafsir'), ts != null ? toAr(ts) + ' <em>/ ١١٤</em>' : '—'); meter('h-tafsir-m', (ts || 0) / 114);
     const tb = $('btn-tafsir'), tl = tb.querySelector('span');
@@ -4201,7 +4265,7 @@ html[dir="ltr"] .dock button { font-size:clamp(10px,2.7vw,13px); overflow-wrap:a
     const o = originTv() || activeTv();
     const base = o ? ('http://' + o.ip + (o.port === 80 ? '' : ':' + o.port)) : location.origin;
     const path = location.pathname && location.pathname !== '/' ? location.pathname : '/customize';
-    return base + path + '#fleet=' + b64encode(JSON.stringify({ v: 1, activeId: null, tvs: fleet.tvs.map(t => ({ id: t.id, name: t.name, ip: t.ip, port: t.port, pin: pinOf(t) })) }));
+    return base + path + '#fleet=' + b64encode(JSON.stringify({ v: 1, activeId: null, tvs: fleet.tvs.map(t => ({ id: t.id, deviceId: t.deviceId, name: t.name, ip: t.ip, port: t.port, pin: pinOf(t) })) }));
   }
   function copyText(text) {
     if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text);
@@ -4248,6 +4312,42 @@ html[dir="ltr"] .dock button { font-size:clamp(10px,2.7vw,13px); overflow-wrap:a
       [136,18,2,[6,34]],[156,20,2,[6,22,38]],[194,24,2,[6,24,42]],[232,30,2,[6,26,46]],[274,18,4,[6,28,50]],
       [324,20,4,[6,30,54]],[370,24,4,[6,32,58]],[428,26,4,[6,34,62]],[461,30,4,[6,26,46,66]],[523,22,6,[6,26,48,70]],
       [589,24,6,[6,26,50,74]],[647,28,6,[6,30,54,78]],[721,30,6,[6,30,56,82]],[795,28,7,[6,30,58,86]],[861,28,8,[6,34,62,90]]];
+    function maskAt(mask, r, c) {
+      let product = r * c;
+      switch (mask) {
+        case 0: return (r + c) % 2 === 0;
+        case 1: return r % 2 === 0;
+        case 2: return c % 3 === 0;
+        case 3: return (r + c) % 3 === 0;
+        case 4: return (Math.floor(r / 2) + Math.floor(c / 3)) % 2 === 0;
+        case 5: return product % 2 + product % 3 === 0;
+        case 6: return (product % 2 + product % 3) % 2 === 0;
+        default: return ((r + c) % 2 + product % 3) % 2 === 0;
+      }
+    }
+
+    function qrPenalty(m) {
+      let n = m.length, score = 0, dark = 0;
+      for (let i = 0; i < n; i++) {
+        for (let axis = 0; axis < 2; axis++) {
+          let last = -1, run = 0, pattern = 0;
+          for (let j = 0; j < n; j++) {
+            let v = axis ? m[j][i] : m[i][j];
+            run = v === last ? run + 1 : 1;
+            last = v;
+            if (run >= 5) score += run === 5 ? 3 : 1;
+            pattern = ((pattern << 1) | v) & 2047;
+            if (j >= 10 && (pattern === 0x05D || pattern === 0x5D0)) score += 40;
+            if (!axis) {
+              dark += v;
+              if (i && j && v === m[i - 1][j] && v === m[i][j - 1] && v === m[i - 1][j - 1]) score += 3;
+            }
+          }
+        }
+      }
+      return score + 10 * Math.floor(Math.abs(20 * dark / (n * n) - 10));
+    }
+
     return function toSvg(text) {
       const bytes = new TextEncoder().encode(String(text || ''));
       const utf8 = bytes.length !== String(text || '').length;
@@ -4303,37 +4403,54 @@ html[dir="ltr"] .dock button { font-size:clamp(10px,2.7vw,13px); overflow-wrap:a
           for (let k = 0; k < 2; k++) {
             const c = right - k; if (isFn[r][c]) continue;
             let bit = bitIdx < code.length * 8 ? ((code[bitIdx >> 3] >> (7 - (bitIdx & 7))) & 1) : 0;
-            bitIdx++; if (((r + c) & 1) === 0) bit ^= 1; mod[r][c] = bit;
+            bitIdx++; mod[r][c] = bit;
           }
         }
       }
-      const fmt = 0x77C4, fbit = i => (fmt >> i) & 1;
-      for (let i = 0; i <= 5; i++) mod[8][i] = fbit(14 - i);
-      mod[8][7] = fbit(8); mod[8][8] = fbit(7); mod[7][8] = fbit(6);
-      for (let i = 0; i <= 5; i++) mod[5 - i][8] = fbit(5 - i);
-      for (let i = 0; i < 8; i++) mod[8][size - 1 - i] = fbit(i);
-      for (let i = 0; i < 7; i++) mod[size - 1 - i][8] = fbit(14 - i);
-      mod[size - 8][8] = 1;
+      const formats = [0x77C4, 0x72F3, 0x7DAA, 0x789D, 0x662F, 0x6318, 0x6C41, 0x6976];
+      let best, bestScore = Infinity;
+      for (let mask = 0; mask < 8; mask++) {
+        const candidate = mod.map(row => row.slice());
+        for (let r = 0; r < size; r++) for (let c = 0; c < size; c++) {
+          if (!isFn[r][c] && maskAt(mask, r, c)) candidate[r][c] ^= 1;
+        }
+        for (let i = 0; i < 15; i++) {
+          const bit = (formats[mask] >> i) & 1;
+          if (i < 8) {
+            candidate[i < 6 ? i : i + 1][8] = bit;
+            candidate[8][size - 1 - i] = bit;
+          } else {
+            candidate[8][i === 8 ? 7 : 14 - i] = bit;
+            candidate[size - 15 + i][8] = bit;
+          }
+        }
+        candidate[size - 8][8] = 1;
+        const score = qrPenalty(candidate);
+        if (score < bestScore) { best = candidate; bestScore = score; }
+      }
       const q = 4, tot = size + q * 2; let d = '';
-      for (let r = 0; r < size; r++) for (let c = 0; c < size; c++) if (mod[r][c]) d += 'M' + (c + q) + ',' + (r + q) + 'h1v1h-1z';
+      for (let r = 0; r < size; r++) for (let c = 0; c < size; c++) if (best[r][c]) d += 'M' + (c + q) + ',' + (r + q) + 'h1v1h-1z';
       return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + tot + ' ' + tot + '" shape-rendering="crispEdges" width="100%" height="100%"><rect width="' + tot + '" height="' + tot + '" fill="#FFFFFF"/><path fill="#09090D" d="' + d + '"/></svg>';
     };
   })();
 
-  let fsScholarHidden = [];
+  let fsScholarHidden = [], fsRequest = 0;
   function buildFamilySyncPayload() {
     const s = remote.settings || {};
-    const hiddenSet = new Set([...((studio && studio.custom && studio.custom.hiddenSheikhs) || []), ...fsScholarHidden]);
+    const hidden = studio && studio.custom && studio.custom.hiddenSheikhs;
+    const hiddenSet = new Set([...(Array.isArray(hidden) ? hidden : []), ...fsScholarHidden]);
+    // Strictly scalar export fields. PINs and pinHash never belong in a family QR.
+    const label = (v, fallback) => typeof v === 'string' && /^[a-z0-9_-]{1,60}$/i.test(v) ? v : fallback;
     const payload = {
       v: 1,
       mode: s.uiMode === 'simple' ? 'simple' : 'advanced',
       safe: s.safeMode ? 1 : 0,
-      lang: s.lang || 'ar',
-      theme: s.theme || mobileTheme || 'royal-navy',
-      cityId: s.cityId || 'cairo',
+      lang: label(s.lang, 'ar'),
+      theme: label(s.theme || mobileTheme, 'royal-navy'),
+      cityId: label(s.cityId, 'cairo'),
       adhanEnabled: (s.adhan && s.adhan.enabled) ? 1 : 0
     };
-    const hiddenScholars = Array.from(hiddenSet).filter(x => /^[a-z0-9_-]{2,60}$/i.test(x)).slice(0, 80);
+    const hiddenScholars = Array.from(hiddenSet).filter(x => typeof x === 'string' && /^[a-z0-9_-]{2,60}$/i.test(x)).slice(0, 80);
     if (hiddenScholars.length) payload.hiddenScholars = hiddenScholars;
     const iq = s.iqama || {};
     const defIq = { fajr: 20, dhuhr: 15, asr: 15, maghrib: 10, isha: 15 };
@@ -4343,7 +4460,7 @@ html[dir="ltr"] .dock button { font-size:clamp(10px,2.7vw,13px); overflow-wrap:a
     return payload;
   }
   function familySyncCode() { return 'ITV1:' + b64encode(JSON.stringify(buildFamilySyncPayload())); }
-  function familySyncUrl(code) { return 'https://islamicdevcoder.github.io/islamic-tv-os/?family=' + encodeURIComponent(code || familySyncCode()); }
+  function familySyncUrl(code) { return 'https://islamicdevcoder.github.io/islamic-tv-os/#family=' + encodeURIComponent(code || familySyncCode()); }
   function buildFamilySync() {
     return '<div class="fs-qr-card" id="fs-qr-box"></div>' +
       '<div class="np-status" id="fs-summary" style="text-align:center;margin-bottom:10px"></div>' +
@@ -4364,7 +4481,13 @@ html[dir="ltr"] .dock button { font-size:clamp(10px,2.7vw,13px); overflow-wrap:a
     const code = 'ITV1:' + b64encode(JSON.stringify(p));
     const link = familySyncUrl(code);
     const box = $('fs-qr-box');
-    if (box) setHTML(box, studioQrSvg(link));
+    // Version 20-L holds 858 bytes in byte mode. Keep the full copyable
+    // transfer code when the URL would exceed that limit.
+    const fits = new TextEncoder().encode(link).length <= 858;
+    if (box) {
+      box.hidden = !fits;
+      setHTML(box, fits ? studioQrSvg(link) : '');
+    }
     const ta = $('fs-code-in');
     if (ta) ta.value = code;
     const sum = $('fs-summary');
@@ -4372,23 +4495,52 @@ html[dir="ltr"] .dock button { font-size:clamp(10px,2.7vw,13px); overflow-wrap:a
       sum.textContent = (p.mode === 'simple' ? 'مبسّط' : 'متقدّم') + ' · ' +
         (p.safe ? 'وضع آمن' : 'وضع عادي') + ' · ' + p.lang.toUpperCase() + ' · ' + p.theme +
         ' · شيوخ مخفيون: ' + toAr((p.hiddenScholars || []).length);
+      if (!fits) sum.textContent += ' · ' + tr('البيانات أكبر من سعة QR. انسخ الكود أو الرابط.', 'Too large for QR. Copy the code or link.');
     }
   }
   async function renderFamilySync() {
+    const session = tvSession(), request = ++fsRequest;
+    fsScholarHidden = [];
     paintFamilySync();
-    const tv = activeTv();
-    if (!tv || !hasPin(tv)) return;
-    try {
-      if (!studio) await loadStudio();
-      const prog = await api('/api/scholars/progress', 'GET', undefined, tv, 6000).catch(() => null);
-      if (prog && prog.prefs && Array.isArray(prog.prefs.hidden)) fsScholarHidden = prog.prefs.hidden;
-    } catch (_) {}
+    if (!session.tv || !hasPin(session.tv)) return;
+    const [, prog] = await Promise.all([
+      studio || loadStudio().catch(() => null),
+      api('/api/scholars/progress', 'GET', undefined, session.tv, 6000).catch(() => null)
+    ]);
+    if (!isCurrent(session) || request !== fsRequest) return;
+    if (prog && prog.prefs && Array.isArray(prog.prefs.hidden)) fsScholarHidden = prog.prefs.hidden;
     paintFamilySync();
   }
 
   /* ── v6.3 Nilesat Islamic & Family Channel Preset Pack controller ── */
   let npCustomPreset = null;
-  let npLastPreview = null;
+  let npLastPreview = null, npBackupRev = 0, npPreviewRev = 0;
+  function npShowBackups(backups, preferred) {
+    const select = $('np-backup');
+    if (!select) return;
+    const previous = preferred || select.value;
+    select.textContent = '';
+    for (const b of Array.isArray(backups) ? backups : []) {
+      if (!b || !/^\d{13}-[a-f0-9]{6,8}$/.test(b.backupId) || !Number.isFinite(b.createdAt)) continue;
+      const label = new Date(b.createdAt).toLocaleString(remoteLang) + ' · ' + b.backupId.split('-')[1];
+      select.add(new Option(label, b.backupId, false, previous === b.backupId));
+    }
+    select.disabled = $('btn-np-restore').disabled = !select.options.length;
+    if (select.disabled) select.add(new Option(tr('لا توجد نسخ محفوظة', 'No backups yet'), ''));
+  }
+  async function npLoadBackups() {
+    const session = tvSession(), request = ++npBackupRev;
+    if (!session.tv || !hasPin(session.tv)) return;
+    try {
+      const result = await api('/api/channels/presets', 'GET', undefined, session.tv, 8000);
+      if (isCurrent(session) && request === npBackupRev) npShowBackups(result.backups);
+    } catch (_) {
+      if (isCurrent(session) && request === npBackupRev && $('np-backup')) {
+        npShowBackups([]);
+        $('np-backup').options[0].text = tr('تعذّر تحميل النسخ', 'Could not load backups');
+      }
+    }
+  }
   function npOptions() {
     return {
       preferHD: !!($('np-hd') && $('np-hd').checked),
@@ -4401,13 +4553,17 @@ html[dir="ltr"] .dock button { font-size:clamp(10px,2.7vw,13px); overflow-wrap:a
     const tv = activeTv(), session = tvSession();
     if (!tv) return toast('لم يتم الاتصال بالتلفاز بعد', true);
     const st = $('np-status');
+    const request = ++npPreviewRev;
+    npLastPreview = null;
+    $('btn-np-apply').disabled = true;
     if (st) st.textContent = 'جارٍ مطابقة القالب مع قنوات التلفاز…';
     try {
       const body = { options: npOptions() };
       if (npCustomPreset) body.customPreset = npCustomPreset; else body.presetId = 'nilesat-family';
       const data = await api('/api/channels/presets/preview', 'POST', body, tv, 12000);
-      if (!isCurrent(session)) return;
+      if (!isCurrent(session) || request !== npPreviewRev) return;
       npLastPreview = data;
+      $('btn-np-apply').disabled = !data.matched.length;
       const listEl = $('np-list'), sumEl = $('np-summary'), resEl = $('np-res');
       if (sumEl) {
         sumEl.textContent = 'تمت مطابقة ' + toAr(data.matched.length) + ' قناة من أصل ' + toAr(data.totalScanned) +
@@ -4417,12 +4573,12 @@ html[dir="ltr"] .dock button { font-size:clamp(10px,2.7vw,13px); overflow-wrap:a
       if (listEl) {
         const rowsHtml = data.matched.map(m =>
           '<div class="np-row"><span><b>' + esc(m.nameAr) + '</b> <small style="color:var(--muted)">(' + esc(m.matchedName) + ')</small></span>' +
-          '<span class="np-badge">' + esc(m.groupNameAr) + (m.matchedNumber ? ' · #' + esc(toAr(m.matchedNumber)) : '') + (m.isHD ? ' · HD' : '') + '</span></div>'
+          '<span class="np-badge">' + esc(m.groupNameAr) + (m.matchedNumber ? ' · #' + esc(channelNum(m.matchedNumber)) : '') + (m.isHD ? ' · HD' : '') + '</span></div>'
         ).join('');
         setHTML(listEl, rowsHtml || '<div class="empty">لم تُطابق أي قناة — تأكد من مسح قنوات نايل سات على التلفاز أولاً.</div>');
       }
       if (resEl) resEl.hidden = false;
-      if (st) st.textContent = 'المعاينة جاهزة (لم يُغيّر أي إعداد بعد). اضغط «تطبيق الترتيب مع نسخة احتياطية» للحفظ.';
+      if (st) st.textContent = !data.matched.length ? tr('لا توجد قنوات مطابقة.', 'No matching channels.') : 'المعاينة جاهزة (لم يُغيّر أي إعداد بعد). اضغط «تطبيق الترتيب مع نسخة احتياطية» للحفظ.';
     } catch (err) {
       if (isCurrent(session)) {
         if (st) st.textContent = 'تعذّرت المعاينة: ' + (err.message || '');
@@ -4433,6 +4589,7 @@ html[dir="ltr"] .dock button { font-size:clamp(10px,2.7vw,13px); overflow-wrap:a
   async function npApply() {
     const tv = activeTv(), session = tvSession();
     if (!tv) return toast('لم يتم الاتصال بالتلفاز بعد', true);
+    if (!npLastPreview || !npLastPreview.matched.length) return;
     const ok = await askConfirm('تطبيق قالب نايل سات', 'سيُحفظ تلقائياً نسخة احتياطية من قائمة قنواتك الحالية قبل تطبيق الترتيب الإسلامي والعائلي. متابعة؟', 'تطبيق', false);
     if (!ok || !isCurrent(session)) return;
     const st = $('np-status');
@@ -4442,6 +4599,7 @@ html[dir="ltr"] .dock button { font-size:clamp(10px,2.7vw,13px); overflow-wrap:a
       if (npCustomPreset) body.customPreset = npCustomPreset; else body.presetId = 'nilesat-family';
       const r = await api('/api/channels/presets/apply', 'POST', body, tv, 15000);
       if (!isCurrent(session)) return;
+      npBackupRev++; npShowBackups(r.backups, r.backupId);
       if (st) st.textContent = 'تم التطبيق (' + toAr(r.appliedCount) + ' قناة) · النسخة الاحتياطية: ' + r.backupId;
       toast('تم تطبيق قالب نايل سات وحفظ نسخة احتياطية ✓');
       loadStudio().catch(() => {});
@@ -4455,10 +4613,12 @@ html[dir="ltr"] .dock button { font-size:clamp(10px,2.7vw,13px); overflow-wrap:a
   async function npRestore() {
     const tv = activeTv(), session = tvSession();
     if (!tv) return toast('لم يتم الاتصال بالتلفاز بعد', true);
-    const ok = await askConfirm('استعادة النسخة السابقة', 'استعادة قائمة القنوات وإعدادات الإخفاء إلى ما قبل تطبيق القالب؟', 'استعادة', true);
+    const select = $('np-backup'), backupId = select && select.value;
+    if (!backupId) return;
+    const ok = await askConfirm('استعادة النسخة المحددة', select.options[select.selectedIndex].text + ' · استعادة قائمة القنوات وإعدادات الإخفاء؟', 'استعادة', true);
     if (!ok || !isCurrent(session)) return;
     try {
-      const r = await api('/api/channels/presets/restore', 'POST', {}, tv, 12000);
+      const r = await api('/api/channels/presets/restore', 'POST', { backupId }, session.tv, 12000);
       if (!isCurrent(session)) return;
       const st = $('np-status');
       if (st) st.textContent = 'تمت استعادة النسخة الاحتياطية: ' + r.restoredFrom;
@@ -4487,11 +4647,13 @@ html[dir="ltr"] .dock button { font-size:clamp(10px,2.7vw,13px); overflow-wrap:a
     } catch (err) { toast('تعذّر التصدير: ' + (err.message || ''), true); }
   }
   async function npImportFile(input) {
+    const session = tvSession();
     const file = input && input.files && input.files[0];
     if (!file) return;
     try {
       if (file.size > 512 * 1024) throw new Error('حجم الملف كبير جداً');
       const parsed = JSON.parse(await file.text());
+      if (!isCurrent(session)) return;
       if (!parsed || !Array.isArray(parsed.channels) || !parsed.channels.length) throw new Error('ملف قالب JSON غير صالح');
       npCustomPreset = parsed;
       toast('تم استيراد «' + (parsed.nameAr || parsed.id || 'قالب مخصص') + '» — جارٍ المعاينة…');
@@ -4600,14 +4762,19 @@ html[dir="ltr"] .dock button { font-size:clamp(10px,2.7vw,13px); overflow-wrap:a
         '<button type="button" class="btn btn-soft" id="btn-sh-test-wh">اختبار Webhook</button>' +
       '</div>';
   }
+  let smartHomeRequest = 0;
   async function loadSmartHome() {
+    const request = ++smartHomeRequest, session = tvSession();
+    $('btn-sh-save').disabled = true;
     try {
-      const r = await api('/api/smarthome', 'GET', undefined, activeTv(), 8000);
+      const r = await api('/api/smarthome', 'GET', undefined, session.tv, 8000);
+      if (!isCurrent(session) || request !== smartHomeRequest) return;
+      $('btn-sh-save').disabled = false;
       const c = (r && r.config) || {}, st = (r && r.status) || {};
       $('sh-mqtt-en').checked = !!c.enabled;
       $('sh-mqtt-host').value = c.host || '';
       $('sh-mqtt-port').value = c.port || 1883;
-      $('sh-mqtt-topic').value = c.baseTopic || 'islamic_tv';
+      $('sh-mqtt-topic').value = c.baseTopic || '';
       $('sh-mqtt-user').value = c.username || '';
       $('sh-mqtt-pass').value = '';
       $('sh-mqtt-pass').placeholder = c.hasPassword ? '•••••••• (محفوظ — اتركه فارغاً للإبقاء)' : 'Password (optional)';
@@ -4621,19 +4788,25 @@ html[dir="ltr"] .dock button { font-size:clamp(10px,2.7vw,13px); overflow-wrap:a
       parts.push('Webhook: ' + (st.webhookEnabled ? (st.lastWebhookStatus ? ('آخر رد ' + st.lastWebhookStatus) : 'مفعّل') : 'متوقف'));
       setHTML($('sh-status'), '<span>' + esc(parts.join(' · ')) + '</span>');
     } catch (e) {
-      setHTML($('sh-status'), '<span>تعذّر تحميل إعدادات المنزل الذكي</span>');
+      if (isCurrent(session) && request === smartHomeRequest) setHTML($('sh-status'), '<span>تعذّر تحميل إعدادات المنزل الذكي</span>');
     }
   }
   function renderSmartHome() {
     const saveBtn = $('btn-sh-save'), tMqtt = $('btn-sh-test-mqtt'), tWh = $('btn-sh-test-wh');
     if (saveBtn && !saveBtn._bound) {
       saveBtn._bound = true;
+      for (const [field, secret] of [['sh-mqtt-host','sh-mqtt-pass'], ['sh-mqtt-port','sh-mqtt-pass'], ['sh-wh-url','sh-wh-tok']]) {
+        $(field).addEventListener('input', () => {
+          $(secret).value = '';
+          $(secret).placeholder = tr('أدخل بيانات اعتماد جديدة للعنوان الجديد', 'Enter new credentials for the new address');
+        });
+      }
       saveBtn.addEventListener('click', async () => {
         const patch = {
           enabled: $('sh-mqtt-en').checked,
           host: $('sh-mqtt-host').value.trim(),
           port: Number($('sh-mqtt-port').value) || 1883,
-          baseTopic: $('sh-mqtt-topic').value.trim() || 'islamic_tv',
+          baseTopic: $('sh-mqtt-topic').value.trim(),
           username: $('sh-mqtt-user').value.trim(),
           webhookEnabled: $('sh-wh-en').checked
         };
@@ -4677,7 +4850,7 @@ html[dir="ltr"] .dock button { font-size:clamp(10px,2.7vw,13px); overflow-wrap:a
     return '<p style="color:var(--muted);margin:0 0 14px;line-height:1.8;font-size:13.5px">أدخل رمز الاقتران المكوّن من أربعة أرقام من شاشة «<span id="pin-tv"></span>» أو من إعدادات التلفاز.</p>' +
       '<label class="lbl" for="pair-room">اسم الغرفة</label><input class="field" id="pair-room" maxlength="32" placeholder="اسم الغرفة (اختياري)">' +
       '<input class="pin-in" id="pin-in" inputmode="numeric" maxlength="4" autocomplete="one-time-code" placeholder="····">' +
-      '<p id="pin-status" style="text-align:center;color:var(--faint);font-size:12.5px;margin:12px 0 14px">يُحفظ تلقائيًا على هذا الهاتف حتى لو تغيّر IP التلفاز</p>' +
+      '<p id="pin-status" style="text-align:center;color:var(--faint);font-size:12.5px;margin:12px 0 14px">يُحفظ لهذا العنوان فقط. أعد الاقتران عند تغيير عنوان التلفاز.</p>' +
       '<button class="btn btn-ghost wide" type="button" id="btn-show-pin-tv">إظهار الرمز على شاشة التلفاز مرة أخرى</button>';
   }
   let promptRev = 0;
@@ -4754,6 +4927,10 @@ html[dir="ltr"] .dock button { font-size:clamp(10px,2.7vw,13px); overflow-wrap:a
     const tv = findTv(id);
     if (!tv || (fleet.activeId === id && !force)) return;
     activeTvGen++;
+    fsScholarHidden = []; fsRequest++;
+    npCustomPreset = npLastPreview = null;
+    npBackupRev++; npPreviewRev++;
+    for (const key of ['sh-mqtt-pass', 'sh-wh-url', 'sh-wh-tok']) if ($(key)) $(key).value = '';
     if ($('quiet-start')) { delete $('quiet-start').dataset.editing; delete $('quiet-end').dataset.editing; }
     disarmPower(); stopHold();
     clearTimeout(tpTimer); tpTimer = null; tpBusy = false; tpInFlightPromise = null; tpId = null; accX = accY = 0; tp.classList.remove('touching');
@@ -5151,7 +5328,7 @@ html[dir="ltr"] .dock button { font-size:clamp(10px,2.7vw,13px); overflow-wrap:a
       }).catch(err => toast(err.message,true));
       stEl.textContent = 'تم الاقتران بنجاح'; stEl.style.color = 'var(--ok)';
       haptic('medium');
-      loadStudio().catch(() => {}); openEvents();
+      loadStudio().catch(() => {}); openEvents(); discoverPeers().then(pingAll);
       setTimeout(() => { if (isCurrent(session) && inputRev === pinInputRev && openId === 'pin') closeSheet(); }, 700);
     }).catch(err => {
       if (!isCurrent(session) || inputRev !== pinInputRev) return;
@@ -5250,16 +5427,27 @@ html[dir="ltr"] .dock button { font-size:clamp(10px,2.7vw,13px); overflow-wrap:a
 
   async function restorePinByDeviceId(tv) {
     const session = tvSession();
-    delete tv.deviceId;
+    const previousId = tv.deviceId;
     try {
       const h = await api('/api/health', 'GET', undefined, session.tv, 3000);
       if (!isCurrent(session) || !h.deviceId) return '';
-      tv.deviceId = String(h.deviceId);
+      const id = String(h.deviceId);
+      const bound = lsGet('itv.pairedBase.' + id);
+      if ((previousId && previousId !== id) || (bound && bound !== session.base) || lsGet('itv.repair.' + session.base)) {
+        invalidatePairing(tv);
+        lsSet('itv.repair.' + session.base, '1');
+        saveFleet();
+        return '';
+      }
+      tv.deviceId = id;
+      if (tv.requiresPairing) return '';
       if (h.roomName && (tv.name === 'هذا التلفاز' || tv.name === 'تلفاز')) tv.name = String(h.roomName).slice(0, 32);
       const ab = window.AndroidBridge;
-      if (ab && typeof ab.getSavedPin === 'function') {
-        const restored = String(ab.getSavedPin(tv.deviceId) || '');
-        if (/^\d{4}$/.test(restored)) return restored;
+      if (ab && (bound === session.base || (!bound && isOriginTv(tv) && hasPin(tv)))) {
+        const restored = String((typeof ab.getSavedPinForHost === 'function'
+          ? ab.getSavedPinForHost(session.base, id)
+          : isOriginTv(tv) && typeof ab.getSavedPin === 'function' && ab.getSavedPin(id)) || '');
+        if (/^\d{4}$/.test(restored) && (bound === session.base || restored === pinOf(tv))) return restored;
       }
     } catch (err) {
       if (err.network && !hasPin(tv)) throw err;

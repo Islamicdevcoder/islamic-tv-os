@@ -206,7 +206,7 @@
   }
 
   function isAudioFile(f) {
-    if (!f) return false;
+    if (!f || !AE || AE.isBlockedAudio([f.name, f.webkitRelativePath])) return false;
     var name = String(f.name || '');
     if (/^\./.test(name)) return false; // macOS "._001.mp3" resource forks and hidden files
     if (f.type && /^audio\//i.test(f.type)) return true;
@@ -234,7 +234,7 @@
     return LQ.byKey && LQ.byKey[k] || null;
   }
   function urlOf(tr) {
-    if (!tr) return '';
+    if (!tr || !AE || AE.isBlockedAudio([tr.name, tr.folder, tr.url, tr.id])) return '';
     if (tr.url) return tr.url;
     if (tr.file && window.URL && typeof URL.createObjectURL === 'function') {
       tr.url = URL.createObjectURL(tr.file);
@@ -314,6 +314,7 @@
   }
 
   function addTrack(tr, path) {
+    if (!AE || AE.isBlockedAudio([path, tr.name, tr.id, tr.url])) return;
     var parts = String(path || '').split(/[\\/]/).filter(Boolean);
     tr.folder = parts.slice(-2, -1)[0] || '';
     // Avoid persisting raw file paths in listening history. This fingerprint only detects changed media.
@@ -423,7 +424,7 @@
         if (!arr) return null;
         var out = [];
         arr.forEach(function (it) {
-          if (!it) return;
+          if (!it || !AE || AE.isBlockedAudio(it)) return;
           var name = String(it.name || it.file || it.path || '').replace(/^.*[\\/]/, '');
           var id = it.id != null ? String(it.id) : '';
           var u = String(it.url || it.href || '');

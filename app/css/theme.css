@@ -135,7 +135,10 @@ img { display: block; }
 
 .room {
   position: absolute;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   display: none;
   contain: layout style;
 }
@@ -448,7 +451,10 @@ i[data-icon] svg .f { fill: currentColor; stroke: none; }
 /* ── Modals ────────────────────────────────────────────────────────── */
 .modal {
   position: absolute;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   z-index: 80;
   display: none;
   place-items: center;
@@ -460,7 +466,10 @@ i[data-icon] svg .f { fill: currentColor; stroke: none; }
 }
 .modal-scrim {
   position: absolute;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   background: radial-gradient(ellipse at 50% 40%, rgba(8, 16, 30, .72), rgba(3, 7, 14, .92));
 }
 .modal-card {
@@ -486,7 +495,10 @@ i[data-icon] svg .f { fill: currentColor; stroke: none; }
 .modal-card::before {
   content: '';
   position: absolute;
-  inset: 10px;
+  top: 10px;
+  right: 10px;
+  bottom: 10px;
+  left: 10px;
   border-radius: 16px;
   border: 1px solid rgba(212, 175, 55, .12);
   pointer-events: none;

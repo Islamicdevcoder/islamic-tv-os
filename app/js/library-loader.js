@@ -71,7 +71,9 @@
 
   const inline = (typeof window !== 'undefined' && window.IslamicLibrary &&
     Array.isArray(window.IslamicLibrary.ENTRIES)) ? window.IslamicLibrary : null;
-  const inlineEntries = inline ? inline.ENTRIES.map((e) => {
+  const inlineEntries = inline ? inline.ENTRIES.filter((e) =>
+    e && nonEmpty(e.id) && nonEmpty(e.bookId) && nonEmpty(e.ayah || e.text)
+  ).map((e) => {
     const intro = e.intro;
     if (!intro || intro === LEGACY_PROPHET || intro === LEGACY_DHIKR || intro === INTROS.ar[kindFromLegacy(e)] ||
         intro === 'قال رسول الله ﷺ: يقول الله تعالى :') return e;
@@ -201,6 +203,39 @@
     });
   }
 
+  function nonEmpty(value) {
+    return typeof value === 'string' && value.trim().length > 0;
+  }
+
+  function validateManifest(m) {
+    const ids = new Set();
+    if (!m || !Array.isArray(m.books) || !m.books.length) throw new Error('Empty manifest');
+    m.books.forEach((b) => {
+      if (!b || !nonEmpty(b.id) || ids.has(b.id) || !nonEmpty(b.file) ||
+          (b.count !== undefined && (!Number.isInteger(b.count) || b.count < 1))) {
+        throw new Error('Bad manifest book');
+      }
+      ids.add(b.id);
+    });
+    return m;
+  }
+
+  function validateBook(list, meta) {
+    if (!Array.isArray(list) || !list.length || (meta.count !== undefined && list.length !== meta.count)) {
+      throw new Error('Bad book count for ' + meta.id);
+    }
+    const ids = new Set();
+    list.forEach((e) => {
+      if (!e || e.bookId !== meta.id || !nonEmpty(e.id) || ids.has(e.id) ||
+          KINDS.indexOf(e.kind) < 0 || !nonEmpty(e.text) || !nonEmpty(e.source) || !nonEmpty(e.benefit) ||
+          (e.topics !== undefined && (!Array.isArray(e.topics) || !e.topics.every(nonEmpty))) ||
+          (e.legacyIds !== undefined && (!Array.isArray(e.legacyIds) || !e.legacyIds.every(nonEmpty)))) {
+        throw new Error('Bad entry in ' + meta.id);
+      }
+      ids.add(e.id);
+    });
+  }
+
   /* ── public API ── */
   function init() {
     if (manifestPromise) return manifestPromise;
@@ -208,8 +243,8 @@
       (location.protocol === 'chrome-extension:' || location.protocol === 'moz-extension:');
     const primary = isExt ? 'catalog.json' : 'manifest.json';
     const secondary = isExt ? 'manifest.json' : 'catalog.json';
-    manifestPromise = getJSON(base + primary).catch(() => getJSON(base + secondary)).then((m) => {
-      if (!m || !Array.isArray(m.books)) throw new Error('Bad manifest');
+    const fetchManifest = (file) => getJSON(base + file).then(validateManifest);
+    manifestPromise = fetchManifest(primary).catch(() => fetchManifest(secondary)).then((m) => {
       manifest = m;
       dataSource = 'json';
       // books the JSON library does not ship but the inline library has (e.g. custom builds)
@@ -243,7 +278,7 @@
       if (!meta) return null;
       if (!meta.file) return inlineBook(bookId);
       return getJSON(base + meta.file).then((list) => {
-        if (!Array.isArray(list) || (!list.length && meta.count > 0)) throw new Error('Bad book ' + bookId);
+        validateBook(list, meta);
         list.forEach((e) => { if (e.intro) e.customIntro = e.intro; });
         return list;
       }).catch(() => inlineBook(bookId));

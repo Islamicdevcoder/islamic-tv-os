@@ -34,19 +34,37 @@ public final class QuranMediaService extends PlaybackService {
     private static volatile String snapshot = "{\"type\":\"stopped\",\"state\":\"stopped\",\"playing\":false,\"sessionId\":\"\",\"positionMs\":0,\"durationMs\":0}";
     private static QuranMediaService active; // Accessed only on the main looper.
     private static int pendingLoads;
+    // Main-looper only, including bridge calls posted by MainActivity. Every new
+    // request supersedes older queued updates, even before onCreate runs.
+    private static long proxyGen;
+    private static String requestedProxy;
+    private static final long BUFFER_TIMEOUT_MS = 60_000L;
     private MediaSession session;
     private String currentSessionId = "";
     private final ArrayDeque<String> fallbackUrls = new ArrayDeque<>();
     private String state = "stopped", url = "", title = "", subtitle = "", proxyKind = "";
-    private boolean canSkip, ready, started, resumeAfterFocus, playWhenReady, stalled;
+    private boolean canSeek, canSkip, ready, started, resumeAfterFocus, playWhenReady, stalled;
     private boolean proxyMode, interruptionActive, resumeAfterInterruption;
+    private boolean focusSuspended, userPaused, watchdogArmed;
     private long position, duration;
+    private final Runnable bufferingTimeout = () -> {
+        watchdogArmed = false;
+        if (!"buffering".equals(state)) return;
+        if (proxyMode) proxyRemotePause("buffer-timeout", false);
+        else {
+            fallbackUrls.clear();
+            failed();
+        }
+    };
     private PowerManager.WakeLock proxyWakeLock;
     private AudioManager.AudioPlaybackCallback playbackCallback;
     private final Runnable expire = this::stop;
     private final Runnable resumeFromInterruption = () -> {
-        if (!proxyMode || !resumeAfterInterruption || interruptionActive) return;
-        resumeAfterInterruption = false;
+        if (!proxyMode || !resumeAfterInterruption || userPaused || focusSuspended || interruptionActive) return;
+        if (inCall()) {
+            handler.postDelayed(this::checkResume, 1000L);
+            return;
+        }
         proxyRemotePlay("focus-gain");
     };
     private final Runnable tick = new Runnable() {
@@ -59,8 +77,12 @@ public final class QuranMediaService extends PlaybackService {
 
     static String getState() { return snapshot; }
 
+    static boolean acceptsProxyEvent(String id, boolean stopped) {
+        return requestedProxy == null ? stopped && pendingLoads == 0 : requestedProxy.equals(id);
+    }
+
     static void play(Context context, String urlsJson, String title, String subtitle, boolean canSkip,
-                     long startMs, String sessionId) {
+                     long startMs, String sessionId, boolean seekable) {
         ArrayList<String> urls = new ArrayList<>();
         try {
             JSONArray sources = new JSONArray(urlsJson);
@@ -72,9 +94,10 @@ public final class QuranMediaService extends PlaybackService {
             Intent intent = new Intent(context, QuranMediaService.class).setAction(LOAD)
                     .putStringArrayListExtra("urls", urls).putExtra("sessionId", sessionId)
                     .putExtra("title", title).putExtra("subtitle", subtitle)
-                    .putExtra("canSkip", canSkip).putExtra("startMs", startMs);
+                    .putExtra("canSkip", canSkip).putExtra("canSeek", seekable).putExtra("startMs", startMs);
             context.startForegroundService(intent);
             pendingLoads++;
+            invalidateProxy();
         } catch (JSONException | RuntimeException refused) {
             snapshot = "{\"type\":\"error\",\"state\":\"error\",\"playing\":false,\"positionMs\":0,\"durationMs\":0,\"url\":"
                     + JSONObject.quote(urls.isEmpty() ? "" : urls.get(0)) + ",\"sessionId\":"
@@ -89,46 +112,54 @@ public final class QuranMediaService extends PlaybackService {
         return clean.length() > max ? clean.substring(0, max) : clean;
     }
 
-    static void updateProxy(Context context, String stateJson) {
-        if (stateJson == null || stateJson.isEmpty()) return;
-        try {
-            JSONObject obj = new JSONObject(stateJson);
-            boolean isActive = obj.optBoolean("active", false);
-            String sessionId = clamp(obj.optString("sessionId", ""), 96);
-            if (!isActive) {
-                stopProxy(context, sessionId);
-                return;
-            }
-            String kind = clamp(obj.optString("kind", "scholar"), 24);
-            String title = clamp(obj.optString("title", ""), 160);
-            String subtitle = clamp(obj.optString("subtitle", ""), 160);
-            boolean playing = obj.optBoolean("playing", false);
-            boolean buffering = obj.optBoolean("buffering", false);
-            boolean canSkip = obj.optBoolean("canSkip", false);
-            long posMs = Math.max(0L, obj.optLong("positionMs", 0L));
-            long durMs = Math.max(0L, obj.optLong("durationMs", 0L));
-            if (active != null && pendingLoads == 0) {
-                active.applyProxyState(sessionId, kind, title, subtitle, playing, buffering, canSkip, posMs, durMs);
-                return;
-            }
-            Intent intent = new Intent(context, QuranMediaService.class).setAction(PROXY_UPDATE)
-                    .putExtra("sessionId", sessionId).putExtra("kind", kind)
-                    .putExtra("title", title).putExtra("subtitle", subtitle)
-                    .putExtra("playing", playing).putExtra("buffering", buffering)
-                    .putExtra("canSkip", canSkip).putExtra("positionMs", posMs).putExtra("durationMs", durMs);
-            context.startForegroundService(intent);
-        } catch (JSONException | RuntimeException ignored) {}
+    private static void invalidateProxy() {
+        ++proxyGen;
+        requestedProxy = null;
     }
 
-    static void stopProxy(Context context, String sessionId) {
-        if (active != null && active.proxyMode) {
-            if (sessionId == null || sessionId.isEmpty() || sessionId.equals(active.currentSessionId)) {
-                active.stopProxyInternal(false);
-            }
+    static boolean updateProxy(Context context, String stateJson) {
+        try {
+            JSONObject state = new JSONObject(stateJson);
+            String id = clamp(state.optString("sessionId"), 96);
+            if (!state.optBoolean("active")) return stopProxy(context, id);
+            if (id.isEmpty()) return false;
+            Intent intent = new Intent(context, QuranMediaService.class).setAction(PROXY_UPDATE)
+                    .putExtra("proxyGen", proxyGen + 1).putExtra("sessionId", id).putExtra("json", stateJson);
+            boolean direct = active != null && pendingLoads == 0 && active.proxyMode;
+            if (!direct) context.startForegroundService(intent);
+            ++proxyGen;
+            requestedProxy = id;
+            if (direct) active.applyProxyState(id, state);
+            return true;
+        } catch (JSONException | RuntimeException refused) { return false; }
+    }
+
+    static boolean stopProxy(Context context, String sessionId) {
+        if (requestedProxy == null) return true;
+        String id = clamp(sessionId, 96);
+        if (!id.isEmpty() && !id.equals(requestedProxy)) return false;
+        invalidateProxy();
+        Intent stop = new Intent(context, QuranMediaService.class).setAction(PROXY_STOP)
+                .putExtra("proxyGen", proxyGen);
+        // Tear down a live proxy synchronously (including during Activity destruction).
+        // If its start is still in transit, queue STOP behind the now-stale update.
+        if (active != null && active.proxyMode) active.handleProxyStop(stop);
+        else {
+            try { context.startService(stop); }
+            catch (RuntimeException restricted) { /* The generation check also rejects the update. */ }
         }
+        return true;
+    }
+
+    private void handleProxyStop(Intent intent) {
+        if (intent.getLongExtra("proxyGen", -1) == proxyGen && proxyMode) stopProxyInternal(false);
     }
 
     static void command(Context context, String command, long position) {
+        if ("stop".equals(command) && requestedProxy != null && pendingLoads == 0) {
+            stopProxy(context, "");
+            return;
+        }
         // A rapid pause, seek or stop can arrive before Android delivers LOAD.
         // Queue behind it instead of controlling the old player or losing the tap.
         if (pendingLoads > 0) {
@@ -169,13 +200,32 @@ public final class QuranMediaService extends PlaybackService {
                 || usage == AudioAttributes.USAGE_ALARM;
     }
 
+    private boolean inCall() {
+        AudioManager audio = getSystemService(AudioManager.class);
+        return audio == null || audio.getMode() != AudioManager.MODE_NORMAL;
+    }
+
+    private void checkResume() {
+        handler.removeCallbacks(resumeFromInterruption);
+        if (resumeAfterInterruption && !userPaused && !focusSuspended && !interruptionActive) {
+            handler.postDelayed(resumeFromInterruption, 550L);
+        }
+    }
+
+    private void interruptProxy() {
+        if (playWhenReady && !userPaused) {
+            resumeAfterInterruption = true;
+            proxyRemotePause("focus-transient", true);
+        }
+    }
+
     private void registerPlaybackMonitor() {
         if (playbackCallback != null) return;
         AudioManager audio = getSystemService(AudioManager.class);
         if (audio == null) return;
         playbackCallback = new AudioManager.AudioPlaybackCallback() {
             @Override public void onPlaybackConfigChanged(List<AudioPlaybackConfiguration> configs) {
-                if (!proxyMode) return;
+                if (!proxyMode || playbackCallback != this) return;
                 boolean interrupting = false;
                 if (configs != null) {
                     for (AudioPlaybackConfiguration cfg : configs) {
@@ -188,16 +238,10 @@ public final class QuranMediaService extends PlaybackService {
                 }
                 if (interrupting && !interruptionActive) {
                     interruptionActive = true;
-                    if (playWhenReady) {
-                        resumeAfterInterruption = true;
-                        proxyRemotePause("focus-transient", true);
-                    }
+                    interruptProxy();
                 } else if (!interrupting && interruptionActive) {
                     interruptionActive = false;
-                    if (resumeAfterInterruption) {
-                        handler.removeCallbacks(resumeFromInterruption);
-                        handler.postDelayed(resumeFromInterruption, 550L);
-                    }
+                    checkResume();
                 }
             }
         };
@@ -207,7 +251,7 @@ public final class QuranMediaService extends PlaybackService {
 
     private void unregisterPlaybackMonitor() {
         handler.removeCallbacks(resumeFromInterruption);
-        interruptionActive = false;
+        interruptionActive = focusSuspended = userPaused = false;
         resumeAfterInterruption = false;
         if (playbackCallback != null) {
             AudioManager audio = getSystemService(AudioManager.class);
@@ -219,7 +263,7 @@ public final class QuranMediaService extends PlaybackService {
         }
     }
 
-    private void acquireProxyWakeLock() {
+    private void acquireProxyWakeLock(boolean buffering) {
         try {
             if (proxyWakeLock == null) {
                 PowerManager pm = getSystemService(PowerManager.class);
@@ -227,7 +271,7 @@ public final class QuranMediaService extends PlaybackService {
                 proxyWakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "IslamicTV:BackgroundAudio");
                 proxyWakeLock.setReferenceCounted(false);
             }
-            proxyWakeLock.acquire(4 * 60 * 60_000L);
+            proxyWakeLock.acquire(buffering ? BUFFER_TIMEOUT_MS : 4 * 60 * 60_000L);
         } catch (RuntimeException ignored) {}
     }
 
@@ -269,21 +313,24 @@ public final class QuranMediaService extends PlaybackService {
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
         String action = intent == null ? null : intent.getAction();
-        if (PROXY_UPDATE.equals(action)) {
-            applyProxyState(
-                    stringExtra(intent, "sessionId"),
-                    stringExtra(intent, "kind"),
-                    stringExtra(intent, "title"),
-                    stringExtra(intent, "subtitle"),
-                    intent.getBooleanExtra("playing", false),
-                    intent.getBooleanExtra("buffering", false),
-                    intent.getBooleanExtra("canSkip", false),
-                    intent.getLongExtra("positionMs", 0L),
-                    intent.getLongExtra("durationMs", 0L));
-            return START_NOT_STICKY;
-        }
-        if (PROXY_STOP.equals(action)) {
-            stopProxyInternal(false);
+        if (PROXY_UPDATE.equals(action) || PROXY_STOP.equals(action)) {
+            if (PROXY_STOP.equals(action)) {
+                handleProxyStop(intent);
+            } else if (intent.getLongExtra("proxyGen", -1) == proxyGen
+                    && stringExtra(intent, "sessionId").equals(requestedProxy)) {
+                try { applyProxyState(requestedProxy, new JSONObject(stringExtra(intent, "json"))); }
+                catch (JSONException | RuntimeException invalid) {
+                    invalidateProxy();
+                    if (proxyMode) stopProxyInternal(true);
+                }
+            }
+            if (!proxyMode && player == null && pendingLoads == 0 && requestedProxy == null) {
+                // A cancelled startForegroundService still owes Android a prompt
+                // foreground transition. Never leave a stale start or lock behind.
+                if (PROXY_UPDATE.equals(action)) startForeground(ID, controls());
+                stopForeground(STOP_FOREGROUND_REMOVE);
+                stopSelfResult(startId);
+            }
             return START_NOT_STICKY;
         }
         if (intent == null || !LOAD.equals(action)) {
@@ -297,6 +344,7 @@ public final class QuranMediaService extends PlaybackService {
         }
         if (pendingLoads > 0) pendingLoads--;
         handler.removeCallbacksAndMessages(null);
+        watchdogArmed = false;
         proxyMode = false;
         proxyKind = "";
         releaseProxyWakeLock();
@@ -310,6 +358,7 @@ public final class QuranMediaService extends PlaybackService {
         title = stringExtra(intent, "title");
         subtitle = stringExtra(intent, "subtitle");
         canSkip = intent.getBooleanExtra("canSkip", false);
+        canSeek = intent.getBooleanExtra("canSeek", false);
         position = Math.max(0, intent.getLongExtra("startMs", 0));
         try {
             session.setActive(true);
@@ -335,35 +384,57 @@ public final class QuranMediaService extends PlaybackService {
         return value == null ? "" : value;
     }
 
-    private void applyProxyState(String sessionId, String kind, String nextTitle, String nextSubtitle,
-                                 boolean playing, boolean buffering, boolean skipAllowed,
-                                 long posMs, long durMs) {
-        if (!proxyMode) {
+    private void applyProxyState(String id, JSONObject info) {
+        boolean fresh = !proxyMode || !id.equals(currentSessionId);
+        if (fresh) {
             handler.removeCallbacksAndMessages(null);
+            watchdogArmed = false;
+            unregisterPlaybackMonitor();
+            releaseProxyWakeLock();
             releasePlayer();
             fallbackUrls.clear();
             ready = started = stalled = false;
             url = "";
         }
         proxyMode = true;
-        proxyKind = kind == null || kind.isEmpty() ? "scholar" : kind;
-        currentSessionId = sessionId == null ? "" : sessionId;
-        title = (nextTitle == null || nextTitle.isEmpty()) ? "Islamic TV OS" : nextTitle;
-        subtitle = (nextSubtitle == null || nextSubtitle.isEmpty()) ? "Islamic TV OS" : nextSubtitle;
-        canSkip = skipAllowed;
-        position = Math.max(0L, posMs);
-        duration = Math.max(0L, durMs);
-        playWhenReady = playing || buffering;
-        if (playing) {
-            resumeAfterInterruption = false;
-            handler.removeCallbacks(resumeFromInterruption);
+        currentSessionId = id;
+        proxyKind = clamp(info.optString("kind", "scholar"), 24);
+        title = clamp(info.optString("title"), 160);
+        subtitle = clamp(info.optString("subtitle"), 160);
+        if (title.isEmpty()) title = "Islamic TV OS";
+        if (subtitle.isEmpty()) subtitle = "Islamic TV OS";
+        canSkip = info.optBoolean("canSkip");
+        canSeek = info.optBoolean("canSeek", true) && ("scholar".equals(proxyKind)
+                || "local".equals(proxyKind) || "surah".equals(proxyKind));
+        position = Math.max(0L, info.optLong("positionMs"));
+        duration = Math.max(0L, info.optLong("durationMs"));
+        boolean playing = info.optBoolean("playing"), buffering = info.optBoolean("buffering");
+        // A transient pause acknowledgement is not a user pause. Explicit pause
+        // intent always cancels auto-resume, even between loss and gain.
+        boolean explicitPause = info.optBoolean("userPaused", false);
+        playWhenReady = !explicitPause && (playing || buffering);
+        if (explicitPause || (!playWhenReady && !resumeAfterInterruption)) {
+            userPaused = true;
+            cancelProxyResume();
+        } else if (playWhenReady) {
+            userPaused = false;
         }
-        if (playing || buffering) acquireProxyWakeLock();
-        else releaseProxyWakeLock();
         registerPlaybackMonitor();
         session.setActive(true);
         metadata();
-        updateProxyState(playing ? "playing" : (buffering ? "buffering" : "paused"));
+        if (playWhenReady && (focusSuspended || interruptionActive || inCall())) {
+            interruptProxy();
+            checkResume();
+            return;
+        }
+        if (playWhenReady) resumeAfterInterruption = false;
+        updateProxyState(playWhenReady ? (buffering ? "buffering" : "playing") : "paused");
+    }
+
+    private void cancelProxyResume() {
+        resumeAfterInterruption = focusSuspended = false;
+        handler.removeCallbacks(resumeFromInterruption);
+        abandonFocus();
     }
 
     private void publishProxyCommand(String type, String reason, long posMs) {
@@ -381,35 +452,46 @@ public final class QuranMediaService extends PlaybackService {
 
     private void proxyRemotePlay(String reason) {
         if (!proxyMode) return;
-        resumeAfterInterruption = false;
+        if (focusSuspended || interruptionActive || inCall()) return;
+        userPaused = resumeAfterInterruption = false;
         handler.removeCallbacks(resumeFromInterruption);
         playWhenReady = true;
-        acquireProxyWakeLock();
         updateProxyState("buffering");
-        publishProxyCommand("remote-play", reason, position);
+        if (playWhenReady) publishProxyCommand("remote-play", reason, position);
     }
 
-    private void proxyRemotePause(String reason, boolean keepResumeFlag) {
+    private void proxyRemotePause(String reason, boolean transientLoss) {
         if (!proxyMode) return;
-        if (!keepResumeFlag) {
-            resumeAfterInterruption = false;
-            handler.removeCallbacks(resumeFromInterruption);
+        if (!transientLoss) {
+            userPaused = true;
+            cancelProxyResume();
         }
         playWhenReady = false;
-        releaseProxyWakeLock();
         updateProxyState("paused");
         publishProxyCommand("remote-pause", reason, position);
     }
 
+    private void watchBuffering(String next) {
+        if (!"buffering".equals(next)) {
+            handler.removeCallbacks(bufferingTimeout);
+            watchdogArmed = false;
+        } else if (!watchdogArmed) {
+            watchdogArmed = true;
+            handler.postDelayed(bufferingTimeout, BUFFER_TIMEOUT_MS);
+        }
+    }
+
     private void proxyRemoteSeek(long ms) {
-        if (!proxyMode) return;
-        position = Math.max(0L, ms);
+        if (!proxyMode || !canSeek || duration <= 0) return;
+        position = Math.max(0L, Math.min(ms, duration));
         publishProxyCommand("remote-seek", "user", position);
     }
 
     private void updateProxyState(String next) {
         handler.removeCallbacks(tick);
         handler.removeCallbacks(expire);
+        boolean enteringBuffer = "buffering".equals(next) && !watchdogArmed;
+        watchBuffering(next);
         state = next;
         try {
             snapshot = new JSONObject().put("type", state).put("state", state)
@@ -417,24 +499,34 @@ public final class QuranMediaService extends PlaybackService {
                     .put("sessionId", currentSessionId)
                     .put("playing", "playing".equals(state)).put("positionMs", position)
                     .put("durationMs", duration).put("title", title).put("subtitle", subtitle)
-                    .put("canSkip", canSkip).toString();
+                    .put("canSeek", canSeek).put("canSkip", canSkip).toString();
         } catch (JSONException ignored) {}
         int code = "playing".equals(state) ? PlaybackState.STATE_PLAYING :
                 "paused".equals(state) ? PlaybackState.STATE_PAUSED :
                 "buffering".equals(state) ? PlaybackState.STATE_BUFFERING : PlaybackState.STATE_STOPPED;
         long actions = PlaybackState.ACTION_PLAY | PlaybackState.ACTION_PAUSE
                 | PlaybackState.ACTION_PLAY_PAUSE | PlaybackState.ACTION_STOP;
-        if (duration > 0) actions |= PlaybackState.ACTION_SEEK_TO;
+        if (canSeek && duration > 0) actions |= PlaybackState.ACTION_SEEK_TO;
         if (canSkip) actions |= PlaybackState.ACTION_SKIP_TO_PREVIOUS | PlaybackState.ACTION_SKIP_TO_NEXT;
         session.setPlaybackState(new PlaybackState.Builder().setActions(actions)
                 .setState(code, position, code == PlaybackState.STATE_PLAYING ? 1f : 0f, SystemClock.elapsedRealtime()).build());
         if (code == PlaybackState.STATE_STOPPED) return;
         startForeground(ID, controls());
+        if (playWhenReady) {
+            // Android 15 requires a foreground service before requesting focus.
+            if (!requestFocus(AudioManager.AUDIOFOCUS_GAIN)) {
+                proxyRemotePause("focus-denied", false);
+                return;
+            }
+            // Repeated metadata updates must not extend the buffering deadline.
+            if (enteringBuffer || code == PlaybackState.STATE_PLAYING) acquireProxyWakeLock(enteringBuffer);
+        } else releaseProxyWakeLock();
         if (code == PlaybackState.STATE_PAUSED) handler.postDelayed(expire, 10 * 60_000L);
     }
 
     private void stopProxyInternal(boolean notifyJs) {
         boolean wasProxy = proxyMode;
+        if (currentSessionId.equals(requestedProxy)) invalidateProxy();
         if (notifyJs && wasProxy) publishProxyCommand("remote-stop", "user", position);
         proxyMode = false;
         proxyKind = "";
@@ -519,7 +611,7 @@ public final class QuranMediaService extends PlaybackService {
     }
 
     private void seek(long ms) {
-        if (player == null) return;
+        if (!canSeek || player == null) return;
         if (!ready) { position = Math.max(0, ms); return; }
         if (duration <= 0) return;
         try { player.seekTo(Math.max(0, Math.min(ms, duration)), MediaPlayer.SEEK_CLOSEST); }
@@ -527,6 +619,18 @@ public final class QuranMediaService extends PlaybackService {
     }
 
     @Override void focusChanged(int change) {
+        if (proxyMode) {
+            if (change == AudioManager.AUDIOFOCUS_GAIN) {
+                focusSuspended = false;
+                checkResume();
+            } else if (change == AudioManager.AUDIOFOCUS_LOSS) {
+                proxyRemotePause("focus-loss", false);
+            } else if (change < 0) {
+                focusSuspended = true;
+                interruptProxy();
+            }
+            return;
+        }
         if (change == AudioManager.AUDIOFOCUS_GAIN) {
             if (resumeAfterFocus) resume();
         } else if (change == AudioManager.AUDIOFOCUS_LOSS) pause(false);
@@ -562,7 +666,7 @@ public final class QuranMediaService extends PlaybackService {
             JSONObject event = new JSONObject().put("type", state).put("state", state)
                     .put("sessionId", currentSessionId)
                     .put("playing", "playing".equals(state)).put("positionMs", position).put("durationMs", duration)
-                    .put("url", url).put("title", title).put("subtitle", subtitle).put("canSkip", canSkip);
+                    .put("url", url).put("title", title).put("subtitle", subtitle).put("canSeek", canSeek).put("canSkip", canSkip);
             snapshot = event.toString();
             broadcast(this, event.put("type", type).toString());
         } catch (JSONException ignored) { /* All fields are strings, integers and booleans. */ }
@@ -571,6 +675,7 @@ public final class QuranMediaService extends PlaybackService {
     private void update(String next) {
         handler.removeCallbacks(tick);
         handler.removeCallbacks(expire);
+        watchBuffering(next);
         state = next;
         publish(state);
         int code = "playing".equals(state) ? PlaybackState.STATE_PLAYING :
@@ -579,7 +684,7 @@ public final class QuranMediaService extends PlaybackService {
                 "error".equals(state) ? PlaybackState.STATE_ERROR : PlaybackState.STATE_STOPPED;
         long actions = PlaybackState.ACTION_PLAY | PlaybackState.ACTION_PAUSE
                 | PlaybackState.ACTION_PLAY_PAUSE | PlaybackState.ACTION_STOP;
-        if (duration > 0) actions |= PlaybackState.ACTION_SEEK_TO;
+        if (canSeek && duration > 0) actions |= PlaybackState.ACTION_SEEK_TO;
         if (canSkip) actions |= PlaybackState.ACTION_SKIP_TO_PREVIOUS | PlaybackState.ACTION_SKIP_TO_NEXT;
         session.setPlaybackState(new PlaybackState.Builder().setActions(actions)
                 .setState(code, position, code == PlaybackState.STATE_PLAYING ? 1f : 0f, SystemClock.elapsedRealtime()).build());
@@ -620,9 +725,8 @@ public final class QuranMediaService extends PlaybackService {
     @Override public void onDestroy() {
         if (active == this) active = null;
         if (proxyMode) {
+            if (currentSessionId.equals(requestedProxy)) invalidateProxy();
             proxyMode = false;
-            releaseProxyWakeLock();
-            unregisterPlaybackMonitor();
         } else if (player != null) {
             state = "stopped";
             publish(state);

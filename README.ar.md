@@ -54,7 +54,7 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 - **أذان وتلاوة في الخلفية على هاتف أندرويد.** جدولة أصلية عبر `AlarmManager` للأذان والشاشة مقفلة، وخدمة `MediaSession` لاستمرار التلاوة والإذاعات مع أزرار شاشة القفل والبلوتوث، وفتح التطبيق مباشرة على الواجهة الإسلامية عند التشغيل البارد.
 - **أذان أذكى وأهدأ على تلفاز LG.** التحقق من الصوت قبل تعديل مستوى التلفاز وعدم مسح التعديل اليدوي، وعزل صوت البث وHDMI ويوتيوب أثناء الأذان، وسياسة صوت مستقلة للفجر، وإطفاء تلقائي موثّق بعد الأذان يتوقف فوراً عند أي ضغطة ريموت.
 - **تحسينات عميقة للمصحف والأذكار والأمان العائلي.** مظهر مصحف تلقائي حسب وقت اليوم، وختمة حقيقية بعدد الصفحات المقروءة فعلاً، وفصل البسملة في 112 سورة بمصحف الهاتف، وحزم تفسير أوفلاين، وتصفير أذكار ما بعد الصلاة لكل صلاة على حدة، وحماية صارمة برمز PIN، ومزامنة آمنة للتلفزيونات تستثني أذان غرفة النوم افتراضياً مع معاينة ودمج وتراجع.
-- **توافق أنظف عبر كل المنصات.** إخفاء تطبيقات وقنوات LG غير الحقيقية على Android TV، وحفظ MAC وتعريب Tray في تطبيق الكمبيوتر، وإزالة حواف التمدّد في إضافة المتصفح، وتغطية كاملة لـ 992 مفتاح ترجمة عبر 15 لغة.
+- **توافق أنظف عبر كل المنصات.** إخفاء تطبيقات وقنوات LG غير الحقيقية على Android TV، وحفظ MAC وتعريب Tray في تطبيق الكمبيوتر، وإزالة حواف التمدّد في إضافة المتصفح، وترجمة كاملة للواجهة بـ 15 لغة.
 
 ### ما الذي يعمل دون إنترنت؟
 
@@ -91,7 +91,7 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 
 | الجهاز | التنزيل | ملاحظات |
 |---|---|---|
-| **Windows 10 و 11 (64 بت)** | [`.exe` أو `.msi`](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest) · [WinGet](docs/stores/winget/README.md) | أيقونة في شريط المهام تعرض الصلاة القادمة، وأذان في الخلفية، وتشغيل مع النظام، ووضع ملء الشاشة الهادئ (`F11`). ملفات حزمة WinGet للإصدار 6.2.0 (`Islamicdevcoder.IslamicTVOS`) جاهزة في `dist/store-kit/winget/manifests/i/Islamicdevcoder/IslamicTVOS/6.2.0` (`winget install Islamicdevcoder.IslamicTVOS` بعد اعتمادها في `winget-pkgs`). |
+| **Windows 10 و 11 (64 بت)** | [`.exe` أو `.msi`](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest) · [WinGet](docs/stores/winget/README.md) | أيقونة في شريط المهام تعرض الصلاة القادمة، وأذان في الخلفية، وتشغيل مع النظام، ووضع ملء الشاشة الهادئ (`F11`). لإعداد الحزمة، راجع [أداة توليد ملفات الحزمة](tools/gen_winget_manifest.py) و[دليل WinGet](docs/stores/winget/README.md). بعد اعتمادها، يمكنك التثبيت بالأمر `winget install Islamicdevcoder.IslamicTVOS`. |
 | **macOS ‏(Apple Silicon)** | [`.dmg`](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest) أو Homebrew | `brew install --cask islamicdevcoder/tap/islamic-tv-os` |
 | **Linux ‏(64 بت)** | [`.AppImage` أو `.deb`](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest) | نسخة AppImage محمولة، أو حزمة deb لتوزيعتَي Debian و Ubuntu. |
 | **خلفية حيّة لسطح المكتب** | [`islamic-tv-wallpaper.zip`](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/islamic-tv-wallpaper.zip) | لبرنامج [Lively Wallpaper](https://www.rocksdanister.com/lively/) أو Wallpaper Engine، مع تبديل فوري للسمة واللغة والمدينة. |
@@ -187,7 +187,7 @@ python tools/setup.py
 
 ### للناشرين ومجهّزي الحزم
 
-لا تطلب إضافات التبويب الجديد في Chrome و Edge و Firefox أي أذونات (`permissions: []`). راجع [قائمة التحقق للنشر](docs/stores/PUBLISHING_CHECKLIST.md) و[سياسة الخصوصية](docs/stores/PRIVACY_POLICY.md) وملفات التوزيع عبر [WinGet](docs/stores/winget/README.md) و[Homebrew](docs/stores/homebrew/README.md) و[webOS Homebrew](docs/stores/webosbrew/README.md) و[Obtainium](docs/stores/obtainium/README.md) و[IzzyOnDroid](docs/stores/izzyondroid/README.md).
+لا تطلب إضافات التبويب الجديد في Chrome و Edge و Firefox أي أذونات إلزامية (`permissions: []`). وتُصرّح إضافة Firefox بمشاركة الموقع اختياريًا لعرض الطقس. راجع [قائمة التحقق للنشر](docs/stores/PUBLISHING_CHECKLIST.md) و[سياسة الخصوصية](docs/stores/PRIVACY_POLICY.md) وملفات التوزيع عبر [WinGet](docs/stores/winget/README.md) و[Homebrew](docs/stores/homebrew/README.md) و[webOS Homebrew](docs/stores/webosbrew/README.md) و[Obtainium](docs/stores/obtainium/README.md) و[IzzyOnDroid](docs/stores/izzyondroid/README.md).
 
 ## الخصوصية والحقوق
 

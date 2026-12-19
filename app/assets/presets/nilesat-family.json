@@ -31,7 +31,7 @@
       "group": "quran-sunnah",
       "nameAr": "قناة القرآن الكريم السعودية HD",
       "nameEn": "KSA Quran HD",
-      "aliases": ["SAUDI CH For Quran", "SAUDI Quran", "Saudi Quran Kareem", "Quran HD", "KSA Quran", "Makkah Quran", "القرآن الكريم السعودية", "السعودية قرآن كريم", "قناة القرآن الكريم"],
+      "aliases": ["SAUDI CH For Quran", "SAUDI Quran", "Saudi Quran Kareem", "KSA Quran HD", "KSA Quran", "Makkah Quran", "القرآن الكريم السعودية", "السعودية قرآن كريم", "قناة القرآن الكريم السعودية"],
       "preferHD": true,
       "art": "assets/img/cards/art-makkah.webp"
     },
@@ -41,7 +41,7 @@
       "group": "quran-sunnah",
       "nameAr": "قناة السنة النبوية HD",
       "nameEn": "KSA Sunnah HD",
-      "aliases": ["SAUDI CH For Sunnah", "SAUDI Sunnah", "Saudi Sunna", "Sunnah HD", "KSA Sunnah", "Madinah Sunnah", "السنة النبوية", "السعودية السنة النبوية", "قناة السنة النبوية"],
+      "aliases": ["SAUDI CH For Sunnah", "SAUDI Sunnah", "Saudi Sunna", "KSA Sunnah HD", "KSA Sunnah", "Madinah Sunnah", "السنة النبوية", "السعودية السنة النبوية", "قناة السنة النبوية"],
       "preferHD": true,
       "art": "assets/img/cards/art-madinah.webp"
     },
@@ -307,7 +307,7 @@
       "group": "news-docs",
       "nameAr": "الجزيرة الوثائقية",
       "nameEn": "Al Jazeera Documentary",
-      "aliases": ["Al Jazeera Documentary", "Aljazeera Doc", "AJ Documentary", "الجزيرة الوثائقية"],
+      "aliases": ["Al Jazeera Documentary", "Aljazeera Documentary", "Al Jazeera Doc", "Aljazeera Doc", "AJ Documentary", "الجزيرة الوثائقية"],
       "preferHD": true,
       "art": "assets/img/cards/art-library.webp"
     },

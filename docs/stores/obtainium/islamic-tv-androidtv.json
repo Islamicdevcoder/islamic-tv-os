@@ -3,5 +3,6 @@
   "url": "https://github.com/Islamicdevcoder/islamic-tv-os",
   "author": "Islamicdevcoder",
   "name": "Islamic TV OS for Android TV",
-  "additionalSettings": "{\"apkFilterRegEx\":\"^Islamic-TV-AndroidTV\\\\.apk$\",\"includePrereleases\":false}"
+  "preferredApkIndex": 0,
+  "additionalSettings": "{\"includePrereleases\":false,\"fallbackToOlderReleases\":true,\"apkFilterRegEx\":\"^Islamic-TV-AndroidTV\\\\.apk$\",\"autoApkFilterByArch\":false,\"versionDetection\":true}"
 }

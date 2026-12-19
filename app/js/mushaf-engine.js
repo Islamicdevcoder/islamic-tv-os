@@ -274,6 +274,10 @@
     }
     pendingSpreadPage = null;
     state.pendingTarget = null;
+    if (state.pageError) {
+      if (state.error === state.pageError) state.error = null;
+      state.pageError = null;
+    }
   }
 
   function clearRetryTimer() {
@@ -369,9 +373,7 @@
       const wasLoading = state.loading;
       cancelPendingSpread();
       state.loading = false;
-      state.pageError = null;
       state.error = null;
-      state.pendingTarget = null;
       if (pick) {
         const rows = verses();
         select(pick(rows) || rows[0]);
@@ -410,7 +412,7 @@
       pendingSpreadPage = null;
       Object.assign(state, {
         rightPage:right, leftPage:left, rightData:null, leftData:null, activeAyah:null,
-        surahLabel:'', juzNumber:data.JUZ_PAGES.filter(p => p <= n).length, loading:true, error:null, pageError:null, pendingTarget:right
+        surahLabel:'', juzNumber:data.JUZ_PAGES.filter(p => p <= n).length, loading:true, error:null, pageError:null, pendingTarget:n
       });
       notify();
     }
@@ -439,10 +441,22 @@
       state.loading = false;
       state.pageError = err.message;
       state.error = err.message;
-      state.pendingTarget = null;
+      // A normal turn leaves the previous pages visible. Retry needs the requested page.
+      state.pendingTarget = n;
       notify();
       return false;
     }
+  }
+
+  function syncPageMode() {
+    // fitStage updates the root class after resize, including visual viewport changes.
+    if (!navigation || isSinglePage() === (state.leftPage === null)) return;
+    const ref = state.activeAyah;
+    const target = (ref && ref.page) || state.pendingTarget || state.rightPage;
+    cancelPendingSpread();
+    spread(target, {
+      pick: rows => ref && rows.find(v => v.surah === ref.surah && v.ayah === ref.ayah)
+    });
   }
 
   async function goToPage(n) {
@@ -1545,22 +1559,30 @@
     if (!loadTimer) loadTimer = setTimeout(() => { loadTimer = null; if (loadMode === 'loading') showLoadState('error'); }, LOAD_TIMEOUT_MS);
   }
   function retrySpread() {
-    const right = state.pendingTarget || state.rightPage || state.savedPage || 1;
+    const target = state.pendingTarget || state.rightPage || state.savedPage || 1;
+    const single = isSinglePage();
+    const right = single || target % 2 ? target : target - 1;
+    cancelPendingSpread();
     pages.delete(right);
-    if (!isSinglePage()) pages.delete(right + 1);
+    if (!single) pages.delete(right + 1);
     if (!isPhoneTextRenderer()) {
       document.querySelectorAll('#book .page img').forEach(img => {
         const src = img.getAttribute('src');
         if (src && !img.classList.contains('is-ready')) { img.dataset.fb = ''; img.src = src; }   // restart a failed image load
       });
     }
-    state.pageError = null;
     state.error = null;
     loadMode = '';
     syncLoadState();
-    return spread(right, { force: true }).then(ok => { syncLoadState(); return ok; });
+    return spread(target, { force: true }).then(ok => { syncLoadState(); return ok; });
   }
   function initLoadStateUi() {
+    if (typeof MutationObserver === 'function') {
+      const modeObserver = new MutationObserver(syncPageMode);
+      modeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+    } else if (window.addEventListener) {
+      window.addEventListener('resize', () => setTimeout(syncPageMode, 0));
+    }
     const room = document.getElementById('room-mushaf'), book = document.getElementById('book');
     if (!room || !book || typeof MutationObserver !== 'function') return;
     listeners.add(syncLoadState);

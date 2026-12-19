@@ -229,7 +229,8 @@
   const HAS_TAURI = !!(window.__TAURI__ || window.__TAURI_INTERNALS__);
   function openExternal(url) {
     if (!url || !/^https?:\/\//i.test(String(url))) return false;
-    if (hasBridge('openExternalUrl')) return !!window.TvBridge.openExternalUrl(url);
+    if (hasBridge('openExternalUrl')) return window.TvBridge.openExternalUrl(url);
+    if (HAS_TAURI) return false;
     try { const t = window.open(url, '_blank', 'noopener'); if (t) t.opener = null; return !!t; } catch (_) { return false; }
   }
 
@@ -239,7 +240,7 @@
   }
   function storeSet(key, value) {
     if (hasBridge('storageSet')) return bridge('storageSet', key, value);
-    try { localStorage.setItem('itv.' + key, JSON.stringify(value)); } catch (e) { /* private mode */ }
+    try { localStorage.setItem('itv.' + key, JSON.stringify(value)); } catch (e) { return Promise.resolve(false); }
     return Promise.resolve(true);
   }
 
@@ -264,7 +265,7 @@
   const DEFAULTS = {
     cityId: 'cairo', customLoc: null, method: '', madhab: '', adjust: [0, 0, 0, 0, 0, 0], hijriAdjust: 0, tzAdjustHr: 0,
     digits: 'ar', clock24: false, mushafReciter: '', audioReciter: '', pinnedHadith: '', autoContinue: true,
-    theme: 'royal-navy', lang: 'ar', uiMode: 'advanced', largePrint: false, books: ALL_BOOK_IDS.slice(),
+    theme: 'royal-navy', lang: 'ar', uiMode: 'advanced', hiddenTabs: [], hiddenBooks: [], largePrint: false, books: ALL_BOOK_IDS.slice(),
     iqama: Object.assign({}, DEFAULT_IQAMA),
     adhan: JSON.parse(JSON.stringify(DEFAULT_ADHAN)),
     khatmah: { doneJuz: [], lastPage: 1 },
@@ -308,6 +309,8 @@
       invalidateFocusCache();
     }
   }
+  const familyTabs = ['youtube', 'channels', 'audio', 'mushaf', 'adhkar', 'qibla', 'library'];
+  let legacyProtectionLocked = false;
   function normalizeSettings(raw) {
     const s = Object.assign(JSON.parse(JSON.stringify(DEFAULTS)), raw && typeof raw === 'object' ? raw : {});
     if (!Array.isArray(s.adjust) || s.adjust.length !== 6) s.adjust = [0, 0, 0, 0, 0, 0];
@@ -339,6 +342,8 @@
       s.books = cleanBooks.length ? cleanBooks : ALL_BOOK_IDS.slice();
     }
     s.booksRev = 5;
+    s.hiddenTabs = familyTabs.filter(id => Array.isArray(s.hiddenTabs) && s.hiddenTabs.indexOf(id) >= 0);
+    s.hiddenBooks = ALL_BOOK_IDS.filter(id => s.books.indexOf(id) < 0);
     s.cardPalette = ['auto', 'parchment', 'night'].indexOf(s.cardPalette) >= 0 ? s.cardPalette : 'auto';
     s.readingIntervalSec = [15, 30, 45, 60, 90, 120].indexOf(s.readingIntervalSec | 0) >= 0 ? (s.readingIntervalSec | 0) : 45;
     s.favoriteIds = Array.isArray(s.favoriteIds)
@@ -380,7 +385,8 @@
     delete s.safePin;
     s.safePinHash = /^[a-f0-9]{32}\.[a-f0-9]{64}$/.test(s.safePinHash || '') ? s.safePinHash : '';
     s.safePinSet = !!(capabilities().isRootedLg && s.safePinSet === true);
-    s.safeMode = !!(s.safeMode && (s.safePinSet || s.safePinHash));
+    // A missing or unmigrated credential must never silently remove protection.
+    s.safeMode = legacyProtectionLocked || !!s.safeMode;
     s.wizardDone = !!s.wizardDone;
     s.fastBits = Number.isFinite(Number(s.fastBits)) ? (Number(s.fastBits) & 127) : 127;
     const rm = (s.ramadan && typeof s.ramadan === 'object') ? s.ramadan : {};
@@ -428,8 +434,18 @@
     delete out.safePinSet;
     return out;
   }
-  const saveSettings = (skipMirror) => {
-    if (!settingsAuthoritative) return Promise.resolve(false);
+  const saveSettings = (skipMirror, candidate) => {
+    if (!settingsAuthoritative || legacyProtectionLocked) return Promise.resolve(false);
+    // Publish sensitive changes to other windows only after the authoritative write succeeds.
+    if (candidate) {
+      candidate._revision = Date.now() + '-' + Math.random().toString(36).slice(2);
+      return storeSet('settings', candidate).then(ok => {
+        if (ok !== true) return false;
+        try { localStorage.setItem('itv.settings.fast', JSON.stringify(candidate)); } catch (_) {}
+        return true;
+      });
+    }
+    S.hiddenBooks = ALL_BOOK_IDS.filter(id => S.books.indexOf(id) < 0);
     try {
       if (settingsBaseline && !capabilities().isRootedLg) {
         const sibling = JSON.parse(localStorage.getItem('itv.settings.fast') || 'null');
@@ -517,10 +533,13 @@
     if (!I18N) return;
     I18N.setLang(langCode || 'ar');
     applyI18n(opts);
-    const lObj = I18N.LANGS && I18N.LANGS.find((l) => l.code === S.lang);
-    if (lObj && lObj.digits === 'fa') S.digits = 'fa';
-    else if (S.lang !== 'ar' && S.lang !== 'ur') S.digits = 'latn';
-    else if (langCode === 'ar') S.digits = 'ar';
+    S.digits = languageDigits(langCode);
+  }
+  function languageDigits(langCode) {
+    const locale = I18N && I18N.LANGS && I18N.LANGS.find(l => l.code === langCode);
+    if (locale && locale.digits === 'fa') return 'fa';
+    if (langCode === 'ur') return S.digits;
+    return langCode === 'ar' ? 'ar' : 'latn';
   }
   function ensureDomI18n(root) {
     const lang = S.lang || 'ar';
@@ -570,7 +589,14 @@
     const b = $('#safe-badge');
     if (b) b.hidden = !S.safeMode;
   }
+  function hiddenRoom(name) {
+    return name !== 'home' && S.hiddenTabs.indexOf(name) >= 0;
+  }
   function applyUiMode(mode) {
+    if (hiddenRoom(activeRoom)) showRoom('home');
+    if (hiddenRoom('adhkar') && AU.tab === 'adhkar') ACTIONS.audioTab('listen');
+    if (window.FamilySync) window.FamilySync.applyHiddenTabsStyle(S.hiddenTabs);
+    invalidateFocusCache();
     const m = mode === 'simple' ? 'simple' : 'advanced';
     const changed = stage.dataset.ui !== m;
     stage.dataset.ui = m;
@@ -596,6 +622,7 @@
     applyCardPalette();
   }
   let lastCustomSig = null;
+  let guideOrder = [], skippedNumbers = new Set();
   function applyCustomPayload(res) {
     if (!res || res.ok === false) return;
     const sig = JSON.stringify([res.customizeUrl, res.lanIp, res.pin, res.roomName, res.custom]);
@@ -617,10 +644,22 @@
 
     const hidCh = new Set(Array.isArray(c.hiddenChannels) ? c.hiddenChannels : []);
     const extCh = Array.isArray(c.customChannels) ? c.customChannels : [];
-    DATA.channels = BASE_DATA.channels.filter((x) => !hidCh.has(x.id)).concat(extCh);
+    guideOrder = Array.isArray(c.channelGuideOrder) ? c.channelGuideOrder.filter(Boolean) : [];
+    skippedNumbers = new Set((Array.isArray(c.skippedChannelNumbers) ? c.skippedChannelNumbers : []).map(String));
+    const ranks = new Map(), overrides = new Map();
+    guideOrder.forEach((row, i) => {
+      const id = row.builtinId || row.id;
+      ranks.set(id, i);
+      if (row.number) overrides.set(id, String(row.number));
+    });
+    DATA.channels = BASE_DATA.channels.filter(x => !hidCh.has(x.id)).concat(extCh)
+      .map((ch, i) => ({ ch: overrides.has(ch.id) ? Object.assign({}, ch, { channelNumber: overrides.get(ch.id) }) : ch,
+        rank: ranks.has(ch.id) ? ranks.get(ch.id) : guideOrder.length + i }))
+      .filter(row => !skippedNumbers.has(String(row.ch.channelNumber)))
+      .sort((a, b) => a.rank - b.rank).map(row => row.ch);
 
     const hidRad = new Set(Array.isArray(c.hiddenRadios) ? c.hiddenRadios : []);
-    const extRad = Array.isArray(c.customRadios) ? c.customRadios : [];
+    const extRad = Array.isArray(c.customRadios) && AE ? c.customRadios.filter(r => r && !AE.isBlockedAudio(r)) : [];
     DATA.radios = BASE_DATA.radios.filter((x) => !hidRad.has(x.id)).concat(extRad);
     updateNdQuickLaunch();
 
@@ -740,10 +779,10 @@
     const now = Date.now();
     lastPrayerSyncDay = todayKey(now);
     const daysAhead = nativeAlarms() ? 15 : 3;
-    const list = P.buildPrayerSchedule(prayerParams(), clock, now, 65000, daysAhead)
+    const list = P.buildPrayerSchedule(prayerParams(), clock, now, nativeAlarms() ? 900000 : 65000, daysAhead)
       .map(p => ({ key: p.key, name: rowName(p.key, p.timeMs), timeMs: Math.trunc(p.timeMs) }));
     if (nativeAlarms()) {
-      const items = list.filter(p => p.timeMs > now && p.timeMs <= now + 14 * 86400000 && prayerMode(p.key, p.timeMs) === 'audio')
+      const items = list.filter(p => p.timeMs >= now - 900000 && p.timeMs <= now + 14 * 86400000 && prayerMode(p.key, p.timeMs) === 'audio')
         .slice(0, 75)
         .map(p => {
           const audioId = adhanSound(p.key);
@@ -794,8 +833,9 @@
     if (!c) return '—';
     return isRtlLang() ? (c.ar + (c.countryAr ? ' · ' + c.countryAr : '')) : ((c.en || c.ar) + (c.countryEn ? ' · ' + c.countryEn : ''));
   };
+  function displayWall(ms) { return clock.wall(ms + (S.tzAdjustHr | 0) * 3600000); }
   function hm(ms) {
-    const w = clock.wall(ms + (S.tzAdjustHr | 0) * 3600000);
+    const w = displayWall(ms);
     let h = w.getUTCHours();
     const m = w.getUTCMinutes();
     let suf = '';
@@ -1128,7 +1168,7 @@
   let lastClockMin = null, lastSecText = '';
   function updateClocks(now) {
     if (!clock) return;
-    const w = clock.wall(now);
+    const w = displayWall(now);
     const h = w.getUTCHours(), m = w.getUTCMinutes(), s = w.getUTCSeconds();
     setHand(elHandS, 'hand-s', s * 6);
     const secText = ':' + N(pad(s));
@@ -1266,7 +1306,19 @@
     bannerVisible = false;
     if (ND.open && !paused) scheduleTick();
   }
-  let lastAdhanFiredKey = '';
+  const firedStorage = 'islamic-tv.lastAdhan';
+  let lastAdhanFiredKey = '', claimingAdhan = '';
+  function alreadyFired(id) {
+    if (id === lastAdhanFiredKey) return true;
+    try {
+      const saved = JSON.parse(localStorage.getItem(firedStorage));
+      return !!saved && saved.occurrenceId === id && Date.now() - saved.timestamp < 900000;
+    } catch (_) { return false; }
+  }
+  function markFired(occurrenceId) {
+    lastAdhanFiredKey = occurrenceId;
+    try { localStorage.setItem(firedStorage, JSON.stringify({ occurrenceId, timestamp: Date.now() })); } catch (_) {}
+  }
   let PREVIEW_RAMADAN = false, PREVIEW_EID = false;
   /** v5.3: Ramadan Mode outside Ramadan — the ?ramadan=1 preview link or the Settings "Preview / Enable" switch. */
   const isRamadanPreview = () => !!(PREVIEW_RAMADAN || (S.ramadan && S.ramadan.preview));
@@ -1309,7 +1361,7 @@
     }
     const base = reachableCompanionBase();
     const urls = [STANDALONE_ADHAN_URLS[id] || STANDALONE_ADHAN_URLS.makkah];
-    if (base) urls.unshift(base + '/api/adhan/audio/' + encodeURIComponent(id));
+    if (base && preview) urls.unshift(base + '/api/adhan/audio/' + encodeURIComponent(id));
     if (!preview && id !== 'eid') {
       window.dispatchEvent(new CustomEvent('islamic:adhan', { detail: { id, label } }));
       toast(label);
@@ -1379,14 +1431,18 @@
   let postAdhanTimer = null;
   function beginAdhan(key, occurrenceId, source) {
     if (!occurrenceId || finishedAdhans.has(occurrenceId) || (pendingPostAdhan && pendingPostAdhan.id === occurrenceId)) return false;
+    markFired(occurrenceId);
     pauseReadingAuto();
     clearTimeout(postAdhanTimer);
     $('#post-adhan-dua').hidden = true;
     cancelPendingPostAdhan();
     companionPreview = false;
     previewGeneration++;
-    ae('suspendForAdhan', { companionAdhan: source === 'companion' });
+    ae('suspendForAdhan', { companionAdhan: source === 'companion' || capabilities().isRootedLg });
     pendingPostAdhan = { key, id: occurrenceId, source, timer: null };
+    if (source === 'companion') {
+      pendingPostAdhan.timer = setTimeout(() => finishInterruption({ occurrenceId, type: 'adhan-timeout' }, source), 600000);
+    }
     return true;
   }
   function showPostAdhanDua(id) {
@@ -1405,15 +1461,64 @@
   window.addEventListener('itv:adhan-ended', () => {
     if (pendingPostAdhan && pendingPostAdhan.source !== 'companion') showPostAdhanDua(pendingPostAdhan.id);
   });
-  function checkAdhanTrigger(ps, now) {
+  function finishInterruption(ev, source) {
+    const pending = pendingPostAdhan;
+    if (!ev || ev.preview || !pending || pending.source !== source ||
+        (ev.occurrenceId && ev.occurrenceId !== pending.id)) return;
+    const failed = ev.failed || ev.cancelled || ev.canceled || ev.timeout ||
+      /^(failed|cancelled|canceled|timeout|error)$/.test(ev.outcome || ev.status || ev.reason);
+    if ((ev.type === 'adhan-ended' || ev.adhanEnded) && ev.completed !== false && !failed) {
+      showPostAdhanDua(pending.id);
+      return;
+    }
+    finishedAdhans.add(pending.id);
+    if (finishedAdhans.size > 32) finishedAdhans.delete(finishedAdhans.values().next().value);
+    cancelPendingPostAdhan();
+    ae('resumeAfterAdhan');
+  }
+  function companionFired(ev) {
+    if (!ev || ev.preview || !ev.occurrenceId || finishedAdhans.has(ev.occurrenceId)) return;
+    if (pendingPostAdhan && pendingPostAdhan.id === ev.occurrenceId && pendingPostAdhan.source === 'local') {
+      // A late acknowledgement after a lost response wins over the page fallback.
+      cancelPendingPostAdhan();
+      ae('stopAllPlayback', { keepSuspended: true, companionAdhan: true });
+    }
+    if (beginAdhan(ev.prayer, ev.occurrenceId, 'companion') && ev.mode === 'visual') {
+      clearTimeout(pendingPostAdhan.timer);
+      pendingPostAdhan.timer = setTimeout(() => showPostAdhanDua(ev.occurrenceId), 15000);
+    }
+  }
+  async function checkAdhanTrigger(ps, now) {
     if (!settingsAuthoritative || S.locationPending || !ps || !ps.prev || !PRAYER_KEYS[ps.prev.key]) return;
     const key = ps.prev.key, timeMs = ps.prev.t;
     if (!P.isPrayerDue({ key, timeMs }, now, 65000)) return;
     const occKey = key + ':' + timeMs;
     const mode = prayerMode(key, timeMs);
-    if (mode === 'off' || occKey === lastAdhanFiredKey) return;
-    lastAdhanFiredKey = occKey;
-    if (capabilities().isRootedLg && hasBridge('hasNativeAudio') && window.TvBridge.hasNativeAudio()) return;
+    if (mode === 'off' || alreadyFired(occKey) || claimingAdhan === occKey) return;
+    if (capabilities().isRootedLg && hasBridge('playAdhan')) {
+      claimingAdhan = occKey;
+      try {
+        const result = await bridge('playAdhan', adhanSound(key));
+        if (alreadyFired(occKey)) return;
+        if (result && result.ok && !result.simulated && !result.notDue && !result.standby &&
+            (!result.occurrenceId || result.occurrenceId === occKey)) {
+          if (result.alreadyFired || result.cancelled) { markFired(occKey); return; }
+          if (result.occurrenceId || result.visual || result.muted) {
+            companionFired({ prayer: key, occurrenceId: occKey, mode: result.visual || result.muted ? 'visual' : mode });
+            return;
+          }
+        }
+        // A dropped response does not prove failure. Check active and completed sessions.
+        const status = await bridge('adhanStatus');
+        if (alreadyFired(occKey)) return;
+        if (status && status.active && !status.active.preview && status.active.occurrenceId === occKey) {
+          companionFired(status.active);
+          return;
+        }
+        if (status && status.lastEnded && status.lastEnded.occurrenceId === occKey) { markFired(occKey); return; }
+      } finally { claimingAdhan = ''; }
+      if (alreadyFired(occKey) || prayerMode(key, timeMs) !== mode || !P.isPrayerDue({ key, timeMs }, Date.now(), 65000)) return;
+    }
     const native = nativeAlarms() && mode === 'audio';
     if (!beginAdhan(key, occKey, native ? 'phone' : 'local')) return;
     const id = adhanSound(key), label = T('timeForPrayer', { name: rowName(key, now) });
@@ -1509,7 +1614,7 @@
     return P.getReligiousHijriDate(now, daySchedule(now).T0, S.hijriAdjust, clock);
   }
   function hijriText(now) {
-    const h = hijriOf(now), wd = clock.wall(now).getUTCDay();
+    const h = hijriOf(now), wd = displayWall(now).getUTCDay();
     const wdName = (I18N && I18N.weekday) ? I18N.weekday(wd) : WEEKDAYS[wd];
     const moName = (I18N && I18N.hijriMonth) ? I18N.hijriMonth(h.month) : HIJRI_MONTHS[h.month];
     const era = TT('hijriEra', isRtlLang() ? 'هـ' : ' AH');
@@ -1552,7 +1657,7 @@
   }
   let lastHijriStr = '', lastGregStr = '', lastSunnahHtml = '', lastBindTimeHtml = '', lastBindNextTxt = '';
   function renderDates(now) {
-    const w = clock.wall(now), wd = w.getUTCDay();
+    const w = displayWall(now), wd = w.getUTCDay();
     const hStr = hijriText(now);
     if (hStr !== lastHijriStr) { lastHijriStr = hStr; $('#hijri-date').textContent = hStr; }
     const gStr = gregText(w, false);
@@ -1709,6 +1814,43 @@
     const mode = (document.documentElement.dataset && document.documentElement.dataset.mode) || '';
     return proto === 'chrome-extension:' || proto === 'moz-extension:' || mode === 'newtab';
   }
+  function getFirefoxPermissionsApi() {
+    const proto = (typeof location !== 'undefined' && location.protocol) || '';
+    if (proto !== 'moz-extension:') return null;
+    if (typeof browser === 'undefined' || !browser || !browser.permissions) return null;
+    return browser.permissions;
+  }
+  function hasFirefoxLocationConsent() {
+    const perms = getFirefoxPermissionsApi();
+    if (!perms || typeof perms.getAll !== 'function') return Promise.resolve(true);
+    try {
+      return Promise.resolve(perms.getAll()).then((all) => {
+        if (!all || !Array.isArray(all.data_collection)) return true;
+        return all.data_collection.indexOf('locationInfo') !== -1;
+      }, () => true);
+    } catch (_) {
+      return Promise.resolve(true);
+    }
+  }
+  function requestFirefoxLocationConsent() {
+    const perms = getFirefoxPermissionsApi();
+    if (!perms || typeof perms.request !== 'function') return Promise.resolve(true);
+    try {
+      return Promise.resolve(perms.request({ data_collection: ['locationInfo'] })).then(
+        (granted) => !!granted,
+        (err) => (err && err.name === 'TypeError') ? true : false
+      );
+    } catch (err) {
+      return Promise.resolve(!!(err && err.name === 'TypeError'));
+    }
+  }
+  function revokeFirefoxLocationConsent() {
+    const perms = getFirefoxPermissionsApi();
+    if (!perms || typeof perms.remove !== 'function') return;
+    try {
+      Promise.resolve(perms.remove({ data_collection: ['locationInfo'] })).catch(() => {});
+    } catch (_) {}
+  }
   function refreshWeather(forceOptIn) {
     const box = $('#weather');
     if ((document.documentElement.dataset && document.documentElement.dataset.offline === '1') ||
@@ -1722,15 +1864,40 @@
       return;
     }
     const cityId = S.cityId;
-    bridge('fetchWeather', city.lat, city.lng).then((r) => {
+    const lat = city.lat;
+    const lng = city.lng;
+    const runFetch = () => {
       if (S.cityId !== cityId) return;
-      const box = $('#weather');
-      if (!r || r.ok === false || r.tempC == null || isNaN(+r.tempC)) { box.hidden = true; return; }
-      box.hidden = false;
-      $('#weather-temp').textContent = N(Math.round(+r.tempC)) + '°';
-      $('#weather-cond').textContent = r.conditionAr || '';
-      setIcon($('#weather-icon'), weatherIcon(r.icon, r.conditionAr));
-    });
+      if (isExtensionEnv() && !S.weatherOptIn && !forceOptIn) {
+        if (box) box.hidden = true;
+        return;
+      }
+      bridge('fetchWeather', lat, lng).then((r) => {
+        if (S.cityId !== cityId) return;
+        const b = $('#weather');
+        if (!r || r.ok === false || r.tempC == null || isNaN(+r.tempC)) { if (b) b.hidden = true; return; }
+        if (b) b.hidden = false;
+        $('#weather-temp').textContent = N(Math.round(+r.tempC)) + '°';
+        $('#weather-cond').textContent = r.conditionAr || '';
+        setIcon($('#weather-icon'), weatherIcon(r.icon, r.conditionAr));
+      });
+    };
+    if (getFirefoxPermissionsApi()) {
+      hasFirefoxLocationConsent().then((ok) => {
+        if (!ok) {
+          if (S.weatherOptIn) {
+            S.weatherOptIn = false;
+            saveSettings();
+            if (topModal() === $('#settings-modal')) renderSettings();
+          }
+          if (box) box.hidden = true;
+          return;
+        }
+        runFetch();
+      });
+      return;
+    }
+    runFetch();
   }
 
   /* ══════════════════════════════════════════════════════════ parchment showcase + v5 library pool */
@@ -2731,7 +2898,7 @@
   const ROOM_ALIAS = { scholars: 'youtube', sheikhs: 'youtube' };
   function showRoom(name, opts) {
     if (ROOM_ALIAS[name]) name = ROOM_ALIAS[name];
-    if (name === 'channels' && S.uiMode === 'simple') name = 'home';
+    if (hiddenRoom(name) || (name === 'channels' && S.uiMode === 'simple')) name = 'home';
     const next = $('#room-' + name);
     if (!next) return;
     opts = opts || {};
@@ -2776,14 +2943,16 @@
     closeNightDim();
     closeDhikrFocus();
     exitCursor();
-    const rooms = S.uiMode === 'simple' ? ['home', 'mushaf', 'youtube', 'audio'] : DOCK_ROOMS;
+    const rooms = DOCK_ROOMS.filter(id => !hiddenRoom(id) && (id !== 'channels' || S.uiMode !== 'simple'));
     const idx = rooms.indexOf(activeRoom);
     const next = rooms[(idx >= 0 ? idx + 1 : 0) % rooms.length];
     showRoom(next);
     toast(T(next) || DOCK_ROOM_LABELS[next] || next);
   }
 
+  function familyOpen() { return !!(window.FamilySync && window.FamilySync.isOpen()); }
   function handleAppBack() {
+    if (familyOpen()) { window.FamilySync.closeModal(); return true; }
     if (DM.blackFallback) { hideBlackFallback(); DM.step = 0; bridge('setDisplayMode', 0); return true; }
     if (bannerVisible) { dismissPrayerBanner(); return true; }
     if (topModal()) { closeModal(); return true; }
@@ -2834,7 +3003,7 @@
     try { return new URLSearchParams(location.search || '').get('wallpaper') === '1' || document.documentElement.dataset.mode === 'wallpaper'; } catch (e) { return true; }
   })();
   function backLayerOpen() {
-    return !!(topModal() || MJ.open || DF.open || ND.open || activeRoom !== 'home');
+    return !!(familyOpen() || topModal() || MJ.open || DF.open || ND.open || activeRoom !== 'home');
   }
   function syncHistory() {
     if (HIST_OFF || HIST.timer || !window.history || typeof history.pushState !== 'function') return;
@@ -2958,6 +3127,16 @@
     }
     const st = audioState();
     const mode = st && st.active ? st.mode : null;
+    if (cmd === 'play' || cmd === 'pause') {
+      const playing = !!(st && (st.playing || st.loading));
+      if (playing === (cmd === 'play')) return;
+      if (mode === 'scholar' && window.ScholarLibraries) {
+        window.ScholarLibraries[cmd === 'play' ? 'resumePlayer' : 'pausePlayer']();
+        return;
+      }
+      if (mode && mode !== 'mushaf') { ae('togglePlay', cmd); return; }
+      cmd = 'toggle';
+    }
     if (cmd === 'toggle') {
       if (mode === 'scholar' && window.ScholarLibraries && typeof window.ScholarLibraries.togglePlay === 'function') { window.ScholarLibraries.togglePlay(); return; }
       if (mode === 'mushaf' && ME) { me('togglePlay'); return; }
@@ -2968,7 +3147,8 @@
     if (cmd === 'stop') {
       if (pendingPostAdhan && pendingPostAdhan.source === 'phone' && window.IslamicAndroid.stopNativeAdhan) {
         window.IslamicAndroid.stopNativeAdhan();
-        cancelPendingPostAdhan();
+        finishInterruption({ type: 'adhan-cancelled' }, 'phone');
+        return;
       }
       if (mode === 'scholar' && window.ScholarLibraries && typeof window.ScholarLibraries.stopPlayer === 'function') { window.ScholarLibraries.stopPlayer(); return; }
       if (!mode) ae('stop');
@@ -4006,10 +4186,7 @@
       try {
         if (!external && (caps.isRootedLg || caps.isNonRootedLg || caps.isAndroidPhone || caps.isAndroidTv)) {
           opened = await bridge('openYouTube', id);
-        } else if (window.__TAURI__ && window.__TAURI__.core) {
-          const result = await window.__TAURI__.core.invoke('open_external_url', { url });
-          opened = result !== false;
-        } else if (window.IslamicAndroid || IS_TV) opened = openExternal(url);
+        } else if (HAS_TAURI || window.IslamicAndroid || IS_TV) opened = await openExternal(url);
         else {
           // noopener returns null even on success. Detach the opener before navigating.
           const child = window.open('about:blank', '_blank');
@@ -4539,8 +4716,15 @@
       });
       const tvList = CH.list.filter((c) => !c.radio);
       if (tvList.length) bridge('syncTvChannels', tvList);
+      // Keep the complete tuner inventory for Studio, then apply the household guide locally.
+      const rank = new Map();
+      guideOrder.forEach((row, i) => { if (row.number) rank.set(String(row.number), i); });
+      CH.list = CH.list.filter(c => !skippedNumbers.has(String(c.number)))
+        .map((c, i) => ({ c, rank: rank.has(String(c.number)) ? rank.get(String(c.number)) : guideOrder.length + i }))
+        .sort((a, b) => a.rank - b.rank).map(row => row.c);
+      const visibleTv = CH.list.filter(c => !c.radio);
       DATA.channels.forEach((ch) => {
-        const m = matchSatChannel(tvList, ch.satKeywords || [ch.name], ch.channelNumber);
+        const m = matchSatChannel(visibleTv, ch.satKeywords || [ch.name], ch.channelNumber);
         CH.sat[ch.id] = m && m.id != null ? m : null;
       });
       $('#sat-count').textContent = CH.list.length ? N(CH.list.length) + ' قناة مضبوطة على التلفاز' : 'تعذّر قراءة قنوات الدش (الخدمة المرافقة غير متصلة)';
@@ -4642,9 +4826,10 @@
     if (!t) return;
     guardSafeMode(() => {
       if (capabilities().isAndroidTv) {
-        if (AE) AE.stopAllPlayback();
-        if (!window.AndroidTV.launchApp(t.id)) toast(T('tstOpenFail', { name: t.title }));
-        return;
+        return bridge('openApp', t.id).then(ok => {
+          if (!ok) toast(T('tstOpenFail', { name: t.title }));
+          else if (AE) AE.stopAllPlayback();
+        });
       }
       if (t.kind === 'lg') return bridge('openLgHome');
       toast(T('tstOpening', { name: t.title }));
@@ -4699,7 +4884,7 @@
     if (!blackFallbackEl) {
       blackFallbackEl = document.createElement('div');
       blackFallbackEl.id = 'screen-off-fallback';
-      blackFallbackEl.style.cssText = 'position:absolute;inset:0;z-index:200;background:#000;cursor:none;';
+      blackFallbackEl.style.cssText = 'position:absolute;top:0;right:0;bottom:0;left:0;z-index:200;background:#000;cursor:none;';
       stage.appendChild(blackFallbackEl);
     }
     blackFallbackEl.hidden = false;
@@ -4838,7 +5023,7 @@
       }
       return;
     }
-    if (arg === 'sleep-adhkar') {
+    if (arg === 'sleep-adhkar' && !hiddenRoom('adhkar')) {
       openDhikrFocus('sleep', { dim: true });
     }
   }
@@ -4918,21 +5103,36 @@
     if (S.safePinSet) return companionPost('/api/parent/verify', {}, code);
     return !!S.safePinHash && await hashPin(code, S.safePinHash) === S.safePinHash;
   }
-  async function setProtection(enabled, code, previous) {
+  async function setProtection(enabled, code, previous, family) {
+    const next = family || cloneSettings(S);
     if (capabilities().isRootedLg) {
-      const body = Object.assign(companionSettings(), { safeMode: enabled });
+      const body = Object.assign({}, next, { safeMode: enabled });
+      delete body.safePinHash;
+      delete body.safePinSet;
       if (code) body.safePin = code;
       if (!await companionPost('/api/settings', body, previous)) throw new Error('Settings rejected');
-      S.safePinSet = true;
-      S.safePinHash = '';
-    } else if (code) S.safePinHash = await hashPin(code);
-    if (enabled && !S.safePinSet && !S.safePinHash) return;
-    S.safeMode = enabled;
-    await saveSettings(true);
-    updateSafeBadge();
+      next.safePinSet = true;
+      next.safePinHash = '';
+    } else if (code) next.safePinHash = await hashPin(code);
+    if (enabled && !next.safePinSet && !next.safePinHash) throw new Error('Missing PIN');
+    next.safeMode = enabled;
+    if (!await saveSettings(true, next)) {
+      if (enabled && capabilities().isRootedLg) {
+        S.safeMode = S.safePinSet = true;
+        updateSafeBadge();
+        closeSettingsIfOpen();
+      }
+      throw new Error('Settings write failed');
+    }
+    if (!family) {
+      S = next;
+      rememberSettings();
+      updateSafeBadge();
+    }
     if (enabled) closeSettingsIfOpen();
     if (topModal() === $('#settings-modal')) renderSettings();
-    toast(T(enabled ? 'tstSafeOn' : 'tstSafeOff'));
+    if (!family) toast(T(enabled ? 'tstSafeOn' : 'tstSafeOff'));
+    return true;
   }
   async function handlePinKey(arg) {
     if (PIN.busy || topModal() !== $('#pin-modal')) return;
@@ -4965,9 +5165,9 @@
       const fn = PIN.onOk, previous = PIN.previous;
       PIN.onCancel = null;
       closeModal();
-      if (setting) await setProtection(true, code, previous);
+      if (setting && !fn) await setProtection(true, code, previous);
       else if (fn) {
-        if (S.safePinSet) setBridgePin(code);
+        if (!setting && S.safePinSet) setBridgePin(code);
         try { await fn(code); }
         finally { if (topModal() !== $('#settings-modal')) setBridgePin(''); }
       }
@@ -5424,7 +5624,7 @@
         els.qibla.hidden = !qHtml;
       }
     }
-    const w = clock.wall(now + (S.tzAdjustHr | 0) * 3600000);
+    const w = displayWall(now);
     const minKey = Math.floor(now / 60000);
     const dateSig = minKey + '|' + S.lang + '|' + S.digits + '|' + (S.hijriAdjust | 0) + '|' + (S.tzAdjustHr | 0);
     if (dateSig !== MJ_CACHE.dateSig) {
@@ -5786,7 +5986,7 @@
         ramadanRow +
         setRow(T('adhanLabel') || 'صوت الأذان وتكبيرات العيد', '', adhanControls, true, 'set-adhan') + adhanPolicyRows() +
         setRow(T('safeModeLabel') || 'حماية الأطفال (Safe Mode)', '', safeControls, true, 'set-safe') +
-        (window.FamilySync ? setRow(T('familySyncLabel') || (S.lang === 'ar' ? 'تخصيص العائلة والمزامنة (QR / كود)' : 'Family Customization & QR Sync'), '', setBtn('openFamilySync', '', T('familySyncBtn') || (S.lang === 'ar' ? 'تخصيص العائلة' : 'Family Sync'), 'sliders'), true, 'set-family-sync') : '') +
+        (window.FamilySync ? setRow(T('familySyncLabel'), '', setBtn('openFamilySync', '', T('familySyncBtn'), 'sliders'), true, 'set-family-sync') : '') +
         setRow(T('cardPaletteLabel') || 'لون بطاقة القراءة', TT('readingTitle', 'وضع القراءة المتأمّلة'), paletteBtns, true, 'set-card-palette') +
         setRow((T('openWizardBtn') || 'معالج الإعداد السريع') + ' · v' + APP_VERSION, '', setBtn('openWizard', '', T('openWizardBtn') || 'معالج الإعداد السريع', 'sparkles') + otaUpdateBtn, true) +
         '</div>';
@@ -5805,7 +6005,7 @@
           setBtn('openTvStudio', '', HAS_TAURI ? T('tvRemoteBtn') : T('openTvStudio'), 'tv'), true, 'set-tvstudio')) +
         setRow(T('adhanLabel') || 'صوت الأذان وتكبيرات العيد', T('adhanHint') || 'تشغيل الأذان عند دخول وقت الصلاة', adhanControls, true, 'set-adhan') + adhanPolicyRows() +
         setRow(T('safeModeLabel') || 'حماية الأطفال (Safe Mode)', T('safeModeHint') || 'يطلب رمز PIN قبل فتح التطبيقات الخارجية أو الإعدادات', safeControls, true, 'set-safe') +
-        (window.FamilySync ? setRow(T('familySyncLabel') || (S.lang === 'ar' ? 'تخصيص العائلة والمزامنة المحلية (QR / كود)' : 'Family Customization & Local Sync (QR / Code)'), T('familySyncHint') || (S.lang === 'ar' ? 'إخفاء الشيوخ والوضع الآمن ونقل الإعدادات بدون روت' : 'Hide scholars, set Safe Mode, and sync via QR/code without root'), setBtn('openFamilySync', '', T('familySyncBtn') || (S.lang === 'ar' ? 'فتح تخصيص العائلة' : 'Open Family Sync'), 'sliders'), true, 'set-family-sync') : '') +
+        (window.FamilySync ? setRow(T('familySyncLabel'), T('familySyncHint'), setBtn('openFamilySync', '', T('familySyncBtn'), 'sliders'), true, 'set-family-sync') : '') +
         (isStandalone ? '' : setRow(T('offlineMushafLabel') || 'المصحف دون إنترنت', T('offlineMushafHint') || 'نزّل صفحات المصحف لاستخدامها دون إنترنت', offlineHtml, true, 'set-offline')) +
         setRow(T('iqamaLabel') || 'دقائق الإقامة بعد الأذان', T('iqamaHint') || 'الدقائق بين الأذان والإقامة', iqamaHtml, true, 'set-iqama') +
         setRow(T('cityLabel') || 'المدينة', esc(T('cityHint')), cityBtn) +
@@ -6224,6 +6424,7 @@
     ytOpen: (id) => openVideo(id),
 
     audioTab: (tab) => {
+      if (tab === 'adhkar' && hiddenRoom('adhkar')) tab = 'listen';
       AU.tab = tab;
       syncHistory();
       invalidateFocusCache();
@@ -6426,12 +6627,23 @@
       updatePowerConfig({ afterAdhanOff: mins + 'm' }, T('pwTstStay', { n: N(mins) }));
     },
     toggleWeatherOptIn: () => {
-      S.weatherOptIn = !S.weatherOptIn;
-      saveSettings();
-      if (S.weatherOptIn) refreshWeather(true);
-      else { const box = $('#weather'); if (box) box.hidden = true; }
-      if (topModal() === $('#settings-modal')) renderSettings();
-      toast(S.weatherOptIn ? T('onCheck') : T('offState'));
+      const wantOn = !S.weatherOptIn;
+      const applyWeatherOptIn = (on) => {
+        S.weatherOptIn = !!on;
+        saveSettings();
+        if (S.weatherOptIn) refreshWeather(true);
+        else { const box = $('#weather'); if (box) box.hidden = true; }
+        if (topModal() === $('#settings-modal')) renderSettings();
+        toast(S.weatherOptIn ? T('onCheck') : T('offState'));
+      };
+      if (wantOn && getFirefoxPermissionsApi()) {
+        requestFirefoxLocationConsent().then((granted) => {
+          applyWeatherOptIn(granted);
+        });
+        return;
+      }
+      if (!wantOn && getFirefoxPermissionsApi()) revokeFirefoxLocationConsent();
+      applyWeatherOptIn(wantOn);
     },
     checkAppUpdate: () => {
       if (window.AndroidTvOta && typeof window.AndroidTvOta.checkNow === 'function') {
@@ -6526,6 +6738,10 @@
     if (capabilities().isRootedLg && hasBridge('reportActivity')) window.TvBridge.reportActivity();
   }
   function onKey(e) {
+    if (familyOpen()) {
+      window.FamilySync.onKey(e);
+      return;
+    }
     reportActivityDirect();
     if (!e.defaultPrevented && e.key === '?' && ACTIONS.dtKeyboardHelp && !topModal() && !e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey &&
         !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && !e.target.isContentEditable) {
@@ -6599,7 +6815,9 @@
           else if (activeRoom === 'home') cycleCard(1);
           break;
         case 406: closeAllModals(); closeDhikrFocus(); closeNightDim(); showRoom('mushaf'); break;
-        case 415: case 19: case 10252: case 179: transport('toggle'); break;
+        case 415: transport('play'); break;
+        case 19: transport('pause'); break;
+        case 10252: case 179: transport('toggle'); break;
         case 413: transport('stop'); break;
         case 176: case 417: transport('next'); break;
         case 177: case 412: transport('prev'); break;
@@ -6839,9 +7057,14 @@
       // The companion verifies the parent before accepting a remote unlock.
       const backup = await bridge('getSettingsBackup');
       if (backup && backup.safePinSet && backup.settings && backup.settings.safeMode === desired) {
-        S.safePinSet = true;
-        S.safeMode = desired;
-        await saveSettings(true);
+        const next = Object.assign({}, S, { safeMode: desired, safePinSet: true });
+        if (!await saveSettings(true, next)) {
+          if (desired) { S.safeMode = S.safePinSet = true; updateSafeBadge(); closeSettingsIfOpen(); }
+          toast(T('pinUnavailable'));
+          return;
+        }
+        S = next;
+        rememberSettings();
         updateSafeBadge();
         if (desired) closeSettingsIfOpen();
         return;
@@ -6862,16 +7085,14 @@
     window.addEventListener('storage', siblingSettings);
     const b = window.TvBridge;
     if (b && b.onAdhanEnded) b.onAdhanEnded(ev => {
-      if (ev && ev.completed === true && !ev.preview) showPostAdhanDua(ev.occurrenceId);
+      finishInterruption(ev, 'companion');
     });
     if (capabilities().isAndroidPhone || window.IslamicAndroid) {
       window.__onNativeMediaEvent = function (ev) {
         if (typeof ev === 'string') { try { ev = JSON.parse(ev); } catch (_) { return; } }
         if (ev && ev.type === 'prev') ev.type = 'previous';
-        if (ev && ev.type === 'adhan-ended') {
-          if (!ev.preview && (!pendingPostAdhan || pendingPostAdhan.source === 'phone')) {
-            showPostAdhanDua(ev.occurrenceId || (pendingPostAdhan && pendingPostAdhan.id));
-          }
+        if (ev && /^adhan-(ended|failed|cancelled|canceled|timeout)$/.test(ev.type)) {
+          finishInterruption(ev, 'phone');
           return;
         }
         if (ev && ev.source === 'proxy') {
@@ -6883,6 +7104,10 @@
         }
         if (AE && AE.syncNativeMediaState) AE.syncNativeMediaState(ev);
       };
+      const phone = window.IslamicAndroid || window.AndroidRemote;
+      if (phone && phone.nativeMediaGetState && AE && AE.restoreNativeMediaState) {
+        try { AE.restoreNativeMediaState(phone.nativeMediaGetState(), DATA.radios); } catch (_) {}
+      }
       window.addEventListener('focus', () => {
         pushPrayerScheduleToCompanion();
         if (topModal() === $('#settings-modal')) renderSettings();
@@ -6922,10 +7147,7 @@
           } else if (ev.type === 'scholars-progress') {
             syncScholarSeries();
           } else if (ev.type === 'adhan-fired') {
-            if (!ev.preview && beginAdhan(ev.prayer, ev.occurrenceId, 'companion') && ev.mode === 'visual') {
-              // No audio session exists for a visual-only occurrence.
-              pendingPostAdhan.timer = setTimeout(() => showPostAdhanDua(ev.occurrenceId), 15000);
-            }
+            companionFired(ev);
           } else if (ev.type === 'auto-wake') {
             const session = ev.session || ev;
             if (session.nightDim === true && !ND.open) openNightDimLocal();
@@ -6967,7 +7189,7 @@
             } else if (act === 'sleep-after-track') {
               if (AE && typeof AE.setSleepEndOfSurah === 'function') AE.setSleepEndOfSurah(true);
               updateSleepUi();
-            } else if (act === 'open-qibla') {
+            } else if (act === 'open-qibla' && !hiddenRoom('qibla')) {
               closeAllModals(); closeNightDim(); closeDhikrFocus();
               if (MJ.open) closeMasjid();
               if (window.IslamicQibla && typeof window.IslamicQibla.open === 'function') window.IslamicQibla.open();
@@ -7137,7 +7359,7 @@
     else if (hash === 'masjid') openMasjid();
     else if (hash === 'khatmah') openKhatmah();
     else if (hash === 'reading') openReading();
-    else if (hash === 'qibla' && ACTIONS.openQibla) ACTIONS.openQibla(); // lane4: qibla-screen.js
+    else if (hash === 'qibla' && !hiddenRoom('qibla') && ACTIONS.openQibla) ACTIONS.openQibla(); // lane4: qibla-screen.js
   }
   function boot() {
     hydrateIcons($('#room-home'));
@@ -7230,12 +7452,19 @@
         raw.safeMode = !!mirrored.safeMode;
       }
       if (raw && /^\d{4}$/.test(raw.safePin || '')) {
-        if (!raw.safePinSet) {
-          try { raw.safePinHash = await hashPin(String(raw.safePin)); }
-          catch (_) { toast(T('pinUnavailable')); }
+        const candidate = Object.assign({}, raw);
+        delete candidate.safePin;
+        try {
+          if (!raw.safePinSet) candidate.safePinHash = await hashPin(String(raw.safePin));
+          if (await storeSet('settings', candidate) !== true) throw new Error('PIN migration write failed');
+          Object.assign(raw, candidate);
+          delete raw.safePin;
+          migrated = true;
+        } catch (_) {
+          // Leave the original record intact for a retry on next boot.
+          legacyProtectionLocked = true;
+          toast(T('pinUnavailable'));
         }
-        delete raw.safePin;
-        migrated = true;
       }
       return { raw, isFirstRun: !raw, restoredFromBackup: migrated || !!(!saved && mirrored) };
     });
@@ -7263,7 +7492,7 @@
         settingsAuthoritative = true;
         rememberSettings();
         try {
-          if (S.wizardDone) localStorage.setItem('itv.settings.fast', JSON.stringify(S));
+          if (S.wizardDone && !legacyProtectionLocked) localStorage.setItem('itv.settings.fast', JSON.stringify(S));
           else localStorage.removeItem('itv.settings.fast');
         } catch (_) {}
       }
@@ -7376,7 +7605,7 @@
         settingsAuthoritative = true;
         rememberSettings();
         try {
-          if (S.wizardDone) localStorage.setItem('itv.settings.fast', JSON.stringify(S));
+          if (S.wizardDone && !legacyProtectionLocked) localStorage.setItem('itv.settings.fast', JSON.stringify(S));
           else localStorage.removeItem('itv.settings.fast');
         } catch (_) {}
         if (restoredFromBackup) saveSettings();
@@ -7422,7 +7651,58 @@
     }
   }
 
+  function getFamilySnapshot() {
+    const libs = window.ScholarLibraries;
+    return {
+      mode: S.uiMode, safe: S.safeMode ? 1 : 0, lang: S.lang, theme: S.theme, cityId: S.cityId,
+      hiddenTabs: S.hiddenTabs.slice(), hiddenBooks: ALL_BOOK_IDS.filter(id => S.books.indexOf(id) < 0),
+      hiddenScholars: libs && libs.prefs ? libs.prefs().hidden : [],
+      adhanEnabled: S.adhan.enabled ? 1 : 0, iqama: Object.assign({}, S.iqama)
+    };
+  }
+  function applyFamilySync(raw) {
+    if (!settingsAuthoritative || !raw || !window.FamilySync || legacyProtectionLocked) return Promise.resolve(false);
+    const cfg = window.FamilySync.sanitizeConfig(raw);
+    const books = ALL_BOOK_IDS.filter(id => cfg.hiddenBooks.indexOf(id) < 0);
+    if (!books.length || !supportedLang(raw.lang) || !VALID_THEMES.has(raw.theme) ||
+        !P || !P.CITIES.some(c => c.id === raw.cityId) || !['simple', 'advanced'].includes(raw.mode)) {
+      toast(T('fs.invalid'));
+      return Promise.resolve(false);
+    }
+    const protectionChange = !!cfg.safe !== S.safeMode;
+    const enabling = !!cfg.safe && !S.safeMode;
+    const setting = enabling && !S.safePinSet && !S.safePinHash;
+    const commit = async pin => {
+      const next = normalizeSettings(Object.assign({}, S, {
+        uiMode: cfg.mode, lang: cfg.lang, theme: cfg.theme, cityId: cfg.cityId,
+        customLoc: cfg.cityId === S.cityId ? S.customLoc : null, locationPending: false,
+        hiddenTabs: cfg.hiddenTabs, books, iqama: cfg.iqama,
+        cardFilter: cfg.hiddenBooks.indexOf(S.cardFilter) >= 0 ? '' : S.cardFilter,
+        adhan: Object.assign({}, S.adhan, { enabled: !!cfg.adhanEnabled })
+      }));
+      if (next.lang !== S.lang) next.digits = languageDigits(next.lang);
+      if (!!cfg.safe !== S.safeMode) {
+        await setProtection(!!cfg.safe, setting ? pin : '', setting ? '' : pin, next);
+      } else if (!await saveSettings(true, next)) {
+        toast(T('pcSaveError'));
+        return false;
+      }
+      applyRemoteSettingsPatch(next, null, { storage: true, silent: true });
+      rememberSettings();
+      if (window.ScholarLibraries) window.ScholarLibraries.setHidden(cfg.hiddenScholars);
+      if (capabilities().isRootedLg && !protectionChange) bridge('saveSettingsBackup', companionSettings());
+      return true;
+    };
+    if (!enabling) return guardSafeMode(commit, T('safeModeLabel'));
+    return new Promise(resolve => {
+      openPinModal(setting ? 'set' : 'verify', T(setting ? 'pinSetPrompt' : 'safeModeLabel'), pin =>
+        commit(pin).then(resolve, () => { toast(T('pinUnavailable')); resolve(false); }));
+      PIN.onCancel = () => resolve(false);
+    });
+  }
+
   window.__ISLAMIC_APP__ = {
+    getFamilySnapshot, applyFamilySync, whenFamilyReady: whenBootAndSettingsReady,
     setTheme: (id) => {
       if (!VALID_THEMES.has(id)) return;
       whenSettingsReady(() => {
@@ -7524,7 +7804,7 @@
       /** Hijri date {day, month (0 = Muharram), year} of the local calendar day of ms (+ plusDays), Settings' ±days applied. */
       hijri: (ms, plusDays) => {
         if (!P || !clock) return null;
-        const w = clock.wall(ms);
+        const w = displayWall(ms);
         return P.hijriOf(w.getUTCFullYear(), w.getUTCMonth(), w.getUTCDate() + (S.hijriAdjust | 0) + (plusDays | 0));
       },
       /** Today's times (T0), tomorrow's (T1) and yesterday's (Tm) as UTC ms: Fajr, Sunrise, Dhuhr, Asr, Maghrib, Isha. */
@@ -7569,6 +7849,7 @@
       focused: () => Focus.cur || null,
       isUsable: (el) => isUsable(el),
       focusDefault: () => setFocus(defaultFocus(), { noScroll: true }),
+      syncHistory,
       registerBack: (fn) => { if (typeof fn === 'function') EXT.back.push(fn); },
       registerFocus: (fn) => { if (typeof fn === 'function') EXT.focus.push(fn); },
       openModal: (el) => { if (el) openModal(el); },

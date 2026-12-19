@@ -6,7 +6,7 @@
       "author": "Islamicdevcoder",
       "name": "Islamic TV OS",
       "preferredApkIndex": 0,
-      "additionalSettings": "{\"includePrereleases\":false,\"fallbackToOlderReleases\":true,\"apkFilterRegEx\":\"Islamic-TV-Remote\\\\.apk$\",\"autoApkFilterByArch\":false,\"versionDetection\":true}"
+      "additionalSettings": "{\"includePrereleases\":false,\"fallbackToOlderReleases\":true,\"apkFilterRegEx\":\"^Islamic-TV-Remote\\\\.apk$\",\"autoApkFilterByArch\":false,\"versionDetection\":true}"
     }
   ]
 }

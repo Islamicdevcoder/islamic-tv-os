@@ -62,16 +62,25 @@ html[data-theme="andalus-sand"] #stage.is-mobile-portrait {
 
 #stage.is-mobile-portrait :is(.home-bg, .mushaf-bg, .room-bg) {
   position: fixed;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   z-index: -1;
 }
 
 #stage.is-mobile-portrait [data-focusable].is-focused {
-  box-shadow: none !important;
   transform: none !important;
 }
 
+#stage.is-mobile-portrait [data-focusable].is-focused:not(:focus-visible),
+#stage.is-mobile-portrait :is(button, [data-focusable]):focus:not(:focus-visible) {
+  box-shadow: none !important;
+  outline: none !important;
+}
+
 #stage.is-mobile-portrait :is(button, [data-focusable]):focus-visible {
+  box-shadow: var(--halo) !important;
   outline: 2px solid currentColor !important;
   outline-offset: -3px;
 }
@@ -90,7 +99,10 @@ html[data-theme="andalus-sand"] #stage.is-mobile-portrait {
 #stage.is-mobile-portrait .topbar,
 #stage.is-mobile-portrait .home-stage {
   position: relative;
-  inset: auto;
+  top: auto;
+  right: auto;
+  bottom: auto;
+  left: auto;
   width: 100%;
   max-width: 540px;
   margin-inline: auto;
@@ -226,7 +238,10 @@ html[dir="ltr"] #stage.is-mobile-portrait .tb-hijri { font-size: 15px; }
   overflow: hidden;
   clip-path: inset(50%);
   padding: 0;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
 }
 
 #stage.is-mobile-portrait .tb-pills:has(.kahf-pill:not([hidden])):has(.eid-pill:not([hidden])) {
@@ -271,7 +286,10 @@ html[dir="ltr"] #stage.is-mobile-portrait .tb-hijri { font-size: 15px; }
 #stage.is-mobile-portrait .mihrab::before {
   content: '';
   position: absolute;
-  inset: 6px 18px auto;
+  top: 6px;
+  right: 18px;
+  bottom: auto;
+  left: 18px;
   height: 32px;
   border-top: 1px solid var(--gold-line);
   border-radius: 50% 50% 0 0;
@@ -281,7 +299,10 @@ html[dir="ltr"] #stage.is-mobile-portrait .tb-hijri { font-size: 15px; }
 #stage.is-mobile-portrait .mihrab::after {
   content: '';
   position: absolute;
-  inset: 4px auto auto 50%;
+  top: 4px;
+  right: auto;
+  bottom: auto;
+  left: 50%;
   width: 5px;
   height: 5px;
   transform: translateX(-50%) rotate(45deg);
@@ -296,7 +317,10 @@ html[dir="ltr"] #stage.is-mobile-portrait .tb-hijri { font-size: 15px; }
 
 #stage.is-mobile-portrait .mihrab-content {
   position: relative;
-  inset: auto;
+  top: auto;
+  right: auto;
+  bottom: auto;
+  left: auto;
   padding: 0;
   display: grid;
   grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
@@ -357,7 +381,7 @@ html[dir="ltr"] #stage.is-mobile-portrait .tb-hijri { font-size: 15px; }
 
 #stage.is-mobile-portrait .nr-label { font-size: 12px; line-height: 1.45; text-wrap: balance; }
 #stage.is-mobile-portrait .nr-count { font-size: 20px; line-height: 1.2; }
-#stage.is-mobile-portrait .nr-progress { inset: auto 16% 7px; }
+#stage.is-mobile-portrait .nr-progress { top: auto; right: 16%; bottom: 7px; left: 16%; }
 
 #stage.is-mobile-portrait .prayer-list {
   grid-column: 1 / -1;
@@ -453,7 +477,10 @@ html:not([data-theme="makkah-kiswah"]) #stage.is-mobile-portrait:not([data-card-
 #stage.is-mobile-portrait #room-home #showcase-card::before {
   content: '';
   position: absolute;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   border-radius: inherit;
   background:
     repeating-linear-gradient(45deg, currentColor 0 1px, transparent 1px 18px),
@@ -464,7 +491,10 @@ html:not([data-theme="makkah-kiswah"]) #stage.is-mobile-portrait:not([data-card-
 }
 
 #stage.is-mobile-portrait #room-home #showcase-card::after {
-  inset: 5px;
+  top: 5px;
+  right: 5px;
+  bottom: 5px;
+  left: 5px;
   border-radius: 17px;
   border: 1px solid var(--pc-bronze);
   opacity: .29;
@@ -474,7 +504,10 @@ html:not([data-theme="makkah-kiswah"]) #stage.is-mobile-portrait:not([data-card-
 #stage.is-mobile-portrait #room-home .pc-badge,
 #stage.is-mobile-portrait #room-home .pc-pinned {
   position: relative;
-  inset: auto;
+  top: auto;
+  right: auto;
+  bottom: auto;
+  left: auto;
   height: auto;
   min-height: 26px;
   max-width: 100%;
@@ -491,7 +524,10 @@ html:not([data-theme="makkah-kiswah"]) #stage.is-mobile-portrait:not([data-card-
 #stage.is-mobile-portrait #room-home .pc-body {
   contain: none !important;
   position: relative !important;
-  inset: auto !important;
+  top: auto !important;
+  right: auto !important;
+  bottom: auto !important;
+  left: auto !important;
   width: 100%;
   overflow: visible;
   overflow-wrap: anywhere;
@@ -537,7 +573,10 @@ html[data-fs="large"] #stage.is-mobile-portrait #room-home :is(.pc-meaning, .pc-
 
 #stage.is-mobile-portrait #room-home .pc-controls {
   position: relative;
-  inset: auto;
+  top: auto;
+  right: auto;
+  bottom: auto;
+  left: auto;
   margin: 6px auto 0;
   padding: 3px 5px;
   gap: clamp(4px, 1.6vw, 10px);

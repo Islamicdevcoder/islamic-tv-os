@@ -377,7 +377,34 @@ const serverFiles = ['companion.js', 'customize.html', 'smarthome.js', 'ota.js']
 const scholarFiles = ['index.json', 'huwayni.json'];
 const mobile = 'mobile-assets';
 const scholars = 'scholars';
-const treeDirs = new Set([mobile, scholars]);
+const presets = 'presets';
+const treeDirs = new Set([mobile, scholars, presets]);
+
+function stagePresets(source, incoming) {
+  const files = fs.readdirSync(source).filter(name => /^[a-z0-9-]{2,50}\.json$/.test(name));
+  if (!files.includes('nilesat-family.json')) throw new Error('Missing Nilesat family preset');
+  const dest = path.join(incoming, presets);
+  fs.mkdirSync(dest);
+  for (const name of files) {
+    const file = path.join(source, name);
+    const stat = fs.lstatSync(file);
+    if (!stat.isFile() || stat.size > 512 * 1024) throw new Error('Invalid preset file ' + name);
+    const bytes = fs.readFileSync(file);
+    const pack = JSON.parse(bytes.toString('utf8'));
+    const ids = new Set();
+    if (!pack || pack.schemaVersion !== 1 || pack.id !== name.slice(0, -5) ||
+        !Array.isArray(pack.channels) || !pack.channels.length || pack.channels.length > 300)
+      throw new Error('Invalid preset ' + name);
+    for (const ch of pack.channels) {
+      if (!ch || typeof ch.id !== 'string' || !/^[a-z0-9-]{2,60}$/i.test(ch.id) || ids.has(ch.id) ||
+          ![ch.nameAr, ch.nameEn].some(v => typeof v === 'string' && v.trim()) ||
+          !Array.isArray(ch.aliases) || !ch.aliases.some(v => typeof v === 'string' && v.trim()))
+        throw new Error('Invalid channel in ' + name);
+      ids.add(ch.id);
+    }
+    fs.writeFileSync(path.join(dest, name), bytes, { mode: 0o600 });
+  }
+}
 
 async function prepare(stage, bundle, apk, version) {
   const incoming = path.join(stage, 'new');
@@ -400,6 +427,7 @@ async function prepare(stage, bundle, apk, version) {
   const appFile = name => path.join(stage, 'app', name);
   for (const name of sharedScripts)
     fs.copyFileSync(appFile('js/' + name), path.join(incoming, name));
+  stagePresets(appFile('assets/presets'), incoming);
   const scholarSrcDir = appFile('assets/library/scholars');
   for (const name of scholarFiles) {
     const src = path.join(scholarSrcDir, name);

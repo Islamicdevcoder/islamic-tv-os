@@ -21,10 +21,13 @@ import javax.crypto.spec.GCMParameterSpec;
 final class PinVault {
     private static final String LEGACY = "device_pins";
     private static final String PREFIX = "device_pin_gcm_";
+    private static final String HOST = "device_pin_host_";
     private static final String PROVIDER = "AndroidKeyStore";
     private static final String ALIAS = "com.islamic.tv.remote.pins.v1";
     private final SharedPreferences prefs;
     private final Map<String, String> session = new HashMap<>();
+
+    private final Map<String, String> sessionHosts = new HashMap<>();
 
     PinVault(SharedPreferences prefs) { this.prefs = prefs; }
 
@@ -95,7 +98,16 @@ final class PinVault {
         }
     }
 
-    synchronized String get(String deviceId) {
+    // The health endpoint alone cannot establish a pairing. Credentials created
+    // before host binding must be confirmed once by the user on that TV.
+    synchronized String getForHost(String base, String deviceId) {
+        if (base == null || !validId(deviceId)) return "";
+        String id = deviceId.toLowerCase(Locale.ROOT);
+        String host = sessionHosts.containsKey(id) ? sessionHosts.get(id) : prefs.getString(HOST + id, "");
+        return base.equals(host) ? get(id) : "";
+    }
+
+    private synchronized String get(String deviceId) {
         if (!validId(deviceId)) return "";
         String id = deviceId.toLowerCase(Locale.ROOT);
         migrate();
@@ -119,14 +131,16 @@ final class PinVault {
         }
     }
 
-    synchronized void save(String deviceId, String pin) {
-        if (!validId(deviceId) || pin == null || !pin.matches("[0-9]{4}")) return;
+    synchronized void saveForHost(String base, String deviceId, String pin) {
+        if (base == null || !validId(deviceId) || pin == null || !pin.matches("[0-9]{4}")) return;
         String id = deviceId.toLowerCase(Locale.ROOT);
         migrate();
         try {
-            prefs.edit().putString(PREFIX + id, encrypt(id, pin)).apply();
+            prefs.edit().putString(PREFIX + id, encrypt(id, pin)).putString(HOST + id, base).apply();
             session.remove(id);
+            sessionHosts.remove(id);
         } catch (Exception unavailable) {
+            sessionHosts.put(id, base);
             session.put(id, pin);
         }
     }

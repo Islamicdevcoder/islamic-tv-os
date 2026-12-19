@@ -119,6 +119,11 @@ def main():
         f"com.islamic.tv.sanctuary_{version}_all.ipk",
     )
     match("docs/stores/PUBLISHING_CHECKLIST.md", r"\bv(\d+\.\d+\.\d+)\b")
+    for locale in ("en-US", "ar"):
+        for filename in ("title.txt", "short_description.txt", "full_description.txt"):
+            path = ROOT / "fastlane/metadata/android" / locale / filename
+            if not path.is_file() or not path.read_text(encoding="utf-8").strip():
+                errors.append(f"{path.relative_to(ROOT).as_posix()}: missing or empty Android metadata")
     for base in ("docs/stores/izzyondroid", "docs/stores/izzyondroid/androidtv"):
         for locale in ("en-US", "ar"):
             changelog = ROOT / base / "fastlane/metadata/android" / locale / "changelogs" / f"{code}.txt"

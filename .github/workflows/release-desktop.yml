@@ -69,7 +69,7 @@ jobs:
         run: |
           python -m pip install pillow
           python tools/build_extension.py
-          python tools/build_wallpaper.py
+          python tools/build_wallpaper.py --reuse-standalone
           (cd dist/standalone && zip -qr ../islamic-tv-standalone.zip .)
           for archive in dist/islamic-tv-{extension-chrome,extension-firefox,wallpaper,standalone}.zip; do
             python -m zipfile -t "$archive"
@@ -112,6 +112,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       signed: ${{ steps.keys.outputs.signed }}
+      signing_cert: ${{ steps.sign.outputs.signing_cert }}
     steps:
       - name: Select production signing or existing release APKs
         id: keys
@@ -149,6 +150,7 @@ jobs:
           python -m pip install pillow
           python tools/build_standalone.py
       - name: Build and sign both APKs
+        id: sign
         if: steps.keys.outputs.signed == 'true'
         env:
           ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
@@ -161,12 +163,16 @@ jobs:
           trap 'rm -f "$ANDROID_KEYSTORE_PATH"' EXIT
           printf '%s' "$ANDROID_KEYSTORE_B64" | base64 --decode > "$ANDROID_KEYSTORE_PATH"
           unset ANDROID_KEYSTORE_B64
+          keytool -exportcert -keystore "$ANDROID_KEYSTORE_PATH" -alias "$ANDROID_KEY_ALIAS" \
+            -storepass:env ANDROID_KEYSTORE_PASS -file "$RUNNER_TEMP/signing.der"
+          echo "signing_cert=$(sha256sum "$RUNNER_TEMP/signing.der" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
           python tools/build_android_apk.py
           python tools/build_android_tv.py
       - name: Verify APK signatures, signing identity, versions and sizes
         if: steps.keys.outputs.signed == 'true'
         env:
           APK_DIR: dist
+          ANDROID_SIGNING_CERT_SHA256: ${{ vars.ANDROID_SIGNING_CERT_SHA256 || steps.sign.outputs.signing_cert }}
         run: &verify-apks |
           python -I - <<'PY'
           import json, os, pathlib, re, subprocess
@@ -179,7 +185,9 @@ jobs:
               raise SystemExit('Android release tag does not match desktop version')
           major, minor, patch = map(int, version.split('.'))
           expected_code = major * 10000 + minor * 100 + patch
-          certificates = set()
+          expected_cert = os.environ['ANDROID_SIGNING_CERT_SHA256'].strip().replace(':', '').lower()
+          if not re.fullmatch(r'[0-9a-f]{64}', expected_cert):
+              raise SystemExit('Set ANDROID_SIGNING_CERT_SHA256 to the production certificate SHA-256')
           for target, package, limit in (
               ('Remote', 'com.islamic.tv.remote', 10),
               ('AndroidTV', 'com.islamic.tv.sanctuary', 15),
@@ -200,7 +208,8 @@ jobs:
               if len(fingerprints) != 1:
                   print(report)
                   raise SystemExit(f'{target} must have exactly one signing certificate (found {len(fingerprints)})')
-              certificates.add(fingerprints.pop())
+              if fingerprints != {expected_cert}:
+                  raise SystemExit(f'{target} is not signed with the production Android certificate')
               line = subprocess.check_output([tools / 'aapt2', 'dump', 'badging', apk], text=True).splitlines()[0]
               fields = dict(re.findall(r"(\w+)='([^']*)'", line))
               code = int(fields.get('versionCode', '0'))
@@ -208,8 +217,6 @@ jobs:
                       or code < 60000 or code != expected_code):
                   raise SystemExit('Unexpected APK identity or version for ' + target)
               print(f'{target} v{version} ({code}), {size:,} bytes, v2 and v3 verified')
-          if len(certificates) != 1:
-              raise SystemExit('Phone and TV signing certificates differ')
           PY
       - uses: actions/upload-artifact@v4
         if: steps.keys.outputs.signed == 'true'
@@ -267,7 +274,10 @@ jobs:
           workspaces: desktop-app/src-tauri -> target
       - name: Install Tauri CLI
         working-directory: desktop-app
-        run: npm install
+        run: npm ci
+      - name: Test desktop shell
+        working-directory: desktop-app/src-tauri
+        run: cargo test --locked
       - name: Build native installers
         working-directory: desktop-app
         run: npx tauri build --target ${{ matrix.target }} --bundles "${{ matrix.bundles }}"
@@ -300,7 +310,7 @@ jobs:
     if: ${{ !cancelled() && (needs.verify.result == 'success' || (github.event_name == 'workflow_dispatch' && inputs.macos_only && needs.verify.result == 'skipped')) }}
     runs-on: macos-15-intel
     timeout-minutes: 45
-    continue-on-error: true
+    continue-on-error: ${{ !inputs.macos_only }}
     outputs:
       artifact: ${{ steps.upload.outputs.artifact-id }}
     steps:
@@ -328,7 +338,10 @@ jobs:
           workspaces: desktop-app/src-tauri -> target
       - name: Install Tauri CLI
         working-directory: desktop-app
-        run: npm install
+        run: npm ci
+      - name: Test desktop shell
+        working-directory: desktop-app/src-tauri
+        run: cargo test --locked
       - name: Build native installers
         working-directory: desktop-app
         run: npx tauri build --target aarch64-apple-darwin --bundles "app,dmg"
@@ -409,7 +422,8 @@ jobs:
             const recovered = []
             for (const asset of existing) {
               const {name} = asset
-              if (metadata.includes(name) || asset.state !== 'uploaded') continue
+              // Detached signatures belong to the old checksum file, never the new payload.
+              if (metadata.includes(name) || name === 'SHA256SUMS.txt.minisig' || asset.state !== 'uploaded') continue
               if (!/^[A-Za-z0-9_][A-Za-z0-9._+-]*$/.test(name)) throw Error('Unsafe release asset name')
               if (fs.existsSync('packages/' + name) || (!late && name === 'islamic-tv.zip')) continue
               const android = ['Islamic-TV-Remote.apk', 'Islamic-TV-AndroidTV.apk'].includes(name)
@@ -430,8 +444,10 @@ jobs:
       - name: Recheck signed and recovered APKs before publication
         env:
           APK_DIR: packages
+          # Preuploaded APKs and macOS-only runs require the production repository pin.
+          ANDROID_SIGNING_CERT_SHA256: ${{ vars.ANDROID_SIGNING_CERT_SHA256 || needs.build-android.outputs.signing_cert }}
         run: *verify-apks
-      - run: python -m pip install cryptography
+      - run: python -m pip install cryptography==51.0.1
       - name: Validate assets and build TV bundle, checksums and OTA manifest
         id: bundle
         env:
@@ -543,7 +559,18 @@ jobs:
             const metadata = ['SHA256SUMS.txt', 'update-manifest.json', 'update-manifest.json.sig']
             const recovered = new Set(JSON.parse(process.env.RECOVERED || '[]'))
             const publish = names.filter(name => !metadata.includes(name) && !recovered.has(name))
+            const signature = old.find(a => a.name === 'SHA256SUMS.txt.minisig')
+            const sums = old.find(a => a.name === 'SHA256SUMS.txt' && a.state === 'uploaded')
+            let minisign = false
+            if (signature && sums && signature.state === 'uploaded') {
+              const previous = await api.getReleaseAsset({
+                ...repo, asset_id: sums.id, headers: {accept: 'application/octet-stream'}
+              })
+              minisign = Buffer.from(previous.data).equals(fs.readFileSync('packages/SHA256SUMS.txt'))
+            }
             for (const name of [...publish, ...metadata.filter(n => names.includes(n))]) {
+              if (name === 'SHA256SUMS.txt' && signature && !minisign)
+                await api.deleteReleaseAsset({...repo, asset_id: signature.id})
               if (late && name !== dmg && !metadata.includes(name)) continue
               const prior = old.find(a => a.name === name)
               if (prior) await api.deleteReleaseAsset({...repo, asset_id: prior.id})
@@ -579,7 +606,6 @@ jobs:
             const whatsNew = section.trim().replace(/^### /gm, '#### ') ||
               'See the [changelog](' + source + '/blob/' + tag + '/CHANGELOG.md) for this release.'
             const signed = names.includes('update-manifest.json.sig')
-            const minisign = names.includes('SHA256SUMS.txt.minisig')
             const lines = [
               '<!-- itv:downloads -->',
               '<p align="center"><img src="https://raw.githubusercontent.com/Islamicdevcoder/islamic-tv-os/main/docs/hero-banner.webp" alt="Islamic TV OS on a TV, a laptop and a phone" width="100%"></p>',
@@ -642,7 +668,7 @@ jobs:
 
   # Reuse the same validation and signing steps if the DMG finishes after publication.
   attach-macos:
-    needs: [attach-to-release, build-macos]
+    needs: [attach-to-release, build-macos, build-android]
     if: >-
       !cancelled() && needs.build-macos.outputs.artifact != '' &&
       ((inputs.macos_only && inputs.release_tag != '') ||
@@ -711,7 +737,7 @@ jobs:
         with:
           name: web-packages
       - name: Install cryptography for service account JWT
-        run: python3 -m pip install cryptography
+        run: python3 -m pip install cryptography==51.0.1
       - name: Upload and submit to Chrome Web Store v2
         env:
           CWS_SERVICE_ACCOUNT_JSON: ${{ secrets.CWS_SERVICE_ACCOUNT_JSON }}
@@ -863,7 +889,8 @@ jobs:
           node-version: "22"
       - run: |
           unzip -q islamic-tv-extension-firefox.zip -d extension
-          npm install --no-save --ignore-scripts web-ext@8
+          npm install --no-save --ignore-scripts web-ext@10.10.0
+          ./node_modules/.bin/web-ext lint --source-dir=extension
       - name: Submit listed extension to AMO
         env:
           WEB_EXT_API_KEY: ${{ secrets.AMO_JWT_ISSUER }}

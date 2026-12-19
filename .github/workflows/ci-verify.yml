@@ -78,6 +78,14 @@ jobs:
               r'(?:[A-Z]:[\\/]Users[\\/]|(?<!\w)/(?:Users|home)/)[\w.-]+[\\/]|'
               r'\b(?!00:00:00:00:00:00)(?:[\da-f]{2}:){5}[\da-f]{2}\b', re.I)
           private_ip = re.compile(r'\b(?:192\.168|10\.\d{1,3}|172\.(?:1[6-9]|2\d|3[01]))\.\d{1,3}\.\d{1,3}\b')
+          # Scope each sample to its file and exact token. Never skip the rest of a line.
+          sample = '192.168.1.'
+          examples = {
+              'android-app/src/com/islamic/tv/remote/MainActivity.java': [f"placeholder='{sample}100'"],
+              'docs/HOME_ASSISTANT.md': [f'for example `{sample}30`', f'for example `http://{sample}30:8123/api/webhook/REPLACE_WITH_RANDOM_WEBHOOK_ID`'],
+              'server/customize.html': [f'placeholder="{sample}100"', f"مثل {sample}100'", f'placeholder="Broker Host (e.g. {sample}50)"'],
+              'tools/deploy.py': [f' or "http://{sample}100:8080"'],
+          }
           paths = subprocess.check_output(['git', 'ls-files', '-z']).decode().split('\0')
           errors = 0
           for name in filter(None, paths):
@@ -94,12 +102,12 @@ jobs:
               if b'\0' in data:
                   continue
               for number, line in enumerate(data.decode('utf-8', 'replace').splitlines(), 1):
-                  # The app ships sample LAN addresses in input hints, documentation and setup defaults.
-                  example = any(hint in line for hint in ('placeholder=', 'for example', 'مثل ', 'sock.connect(', 'GLASSHOUSE ='))
+                  for token in examples.get(name, ()):
+                      line = line.replace(token, '', 1)
                   # Only exempt the literal AA through FF example in the desktop MAC hints.
                   if name == 'app/js/desktop-modes.js' and 'macIn.placeholder =' in line:
                       line = line.replace(':'.join(c * 2 for c in 'ABCDEF'), '')
-                  if sensitive.search(line) or audio.search(line) or (not example and private_ip.search(line)):
+                  if sensitive.search(line) or audio.search(line) or private_ip.search(line):
                       print(f'Privacy or audio policy violation in {p} at line {number}')
                       errors += 1
           if errors:
@@ -110,8 +118,8 @@ jobs:
       - name: Build standalone, browser extensions and wallpaper
         run: |
           python tools/build_standalone.py
-          python tools/build_extension.py
-          python tools/build_wallpaper.py
+          python tools/build_extension.py --reuse-standalone
+          python tools/build_wallpaper.py --reuse-standalone
           node --check dist/standalone/sw.js
       - name: Verify standalone, extension and wallpaper assets
         run: |
@@ -155,6 +163,9 @@ jobs:
                   assert manifest['manifest_version'] == 3 and manifest['permissions'] == []
                   assert not manifest.get('host_permissions') and not manifest.get('optional_permissions')
                   assert not manifest.get('optional_host_permissions')
+                  if target == 'extension-firefox':
+                      gecko = manifest['browser_specific_settings']['gecko']
+                      assert gecko['data_collection_permissions'] == {'required': ['none'], 'optional': ['locationInfo']}
                   assert manifest['default_locale'] == 'en'
                   assert manifest['homepage_url'] == 'https://islamicdevcoder.github.io/islamic-tv-os/get.html'
                   assert manifest['name'] == '__MSG_extName__' and manifest['description'] == '__MSG_extDesc__'

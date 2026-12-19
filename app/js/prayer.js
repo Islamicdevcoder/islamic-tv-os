@@ -575,7 +575,11 @@
    */
   function hijriOf(y, m, d) {
     try {
-      if (hijriFmt === undefined) hijriFmt = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura', { timeZone: 'UTC', day: 'numeric', month: 'numeric', year: 'numeric' });
+      if (hijriFmt === undefined) {
+        var fmt = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura', { timeZone: 'UTC', day: 'numeric', month: 'numeric', year: 'numeric' });
+        // Small ICU builds may silently substitute the Gregorian calendar.
+        hijriFmt = /^islamic/.test(fmt.resolvedOptions().calendar) ? fmt : null;
+      }
       if (hijriFmt) {
         var o = {};
         hijriFmt.formatToParts(new Date(Date.UTC(y, m, d, 12))).forEach(function (p) { o[p.type] = parseInt(p.value, 10); });

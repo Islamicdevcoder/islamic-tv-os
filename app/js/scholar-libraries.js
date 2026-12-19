@@ -1933,7 +1933,7 @@
   }
 
   /* ─────────────────────────────────────────────── in-app scholar audio/video player (non-TV) */
-  var YT_API_STATE = { loaded: false, loading: false, queue: [] };
+  var YT_API_STATE = { loaded: false, loading: false, queue: [], timer: null };
   var SP = {
     active: false, minimized: false, audioOnly: false,
     sid: '', vid: '', listId: '', idx: -1,
@@ -1942,18 +1942,18 @@
     positionSec: 0, durationSec: 0,
     sessionId: '', playToken: 0, endedToken: -1,
     yt: null, ytReady: false, pendingVid: '', pendingStart: 0,
-    el: null, tickTimer: null, apiTimer: null,
+    el: null, tickTimer: null, playIntent: false, startedToken: -1,
     lastProxySig: '', lastMetaSig: '', lastPosAt: 0
   };
   var SP_SEQ = 0;
 
   function canUseInAppPlayer() {
-    if (isTv() || isOfflineOrWallpaper()) return false;
+    if (isTv() || isOfflineOrWallpaper() || isExtensionOrNewTab() || window.__TAURI__ || window.__TAURI_INTERNALS__) return false;
     var b = window.TvBridge;
     if (b && typeof b.getPlatformCapabilities === 'function') {
       try {
         var caps = b.getPlatformCapabilities();
-        if (caps && (caps.isRootedLg || caps.isNonRootedLg || caps.isAndroidTv || caps.isWallpaper)) return false;
+        if (caps && (caps.isRootedLg || caps.isNonRootedLg || caps.isAndroidTv || caps.isWallpaper || caps.isExtension)) return false;
       } catch (_) {}
     }
     return true;
@@ -2137,10 +2137,15 @@
     }
     YT_API_STATE.queue.push(cb);
     if (YT_API_STATE.loading) return;
+    YT_API_STATE.loaded = false;
     YT_API_STATE.loading = true;
     var prevReady = window.onYouTubeIframeAPIReady;
+    var done = false;
     var finish = function (ok) {
-      if (SP.apiTimer) { clearTimeout(SP.apiTimer); SP.apiTimer = null; }
+      if (done) return;
+      done = true;
+      window.onYouTubeIframeAPIReady = prevReady;
+      if (YT_API_STATE.timer) { clearTimeout(YT_API_STATE.timer); YT_API_STATE.timer = null; }
       YT_API_STATE.loading = false;
       YT_API_STATE.loaded = !!ok;
       var list = YT_API_STATE.queue.slice();
@@ -2153,9 +2158,7 @@
       if (typeof prevReady === 'function') { try { prevReady(); } catch (_) {} }
       finish(true);
     };
-    SP.apiTimer = setTimeout(function () {
-      if (!YT_API_STATE.loaded) finish(false);
-    }, 12000);
+    YT_API_STATE.timer = setTimeout(function () { finish(false); }, 12000);
     try {
       var s = document.createElement('script');
       s.src = 'https://www.youtube.com/iframe_api';
@@ -2249,7 +2252,7 @@
     var subEl = document.getElementById('slp-sub');
     if (subEl) subEl.textContent = [SP.scholarName, SP.listTitle].filter(Boolean).join(' · ');
     var noteEl = document.getElementById('slp-cover-note');
-    if (noteEl) noteEl.textContent = ar ? 'الاستماع في الخلفية مفعّل — يستمر الصوت عند قفل الشاشة' : 'Background listening active — audio continues when locked';
+    if (noteEl) noteEl.textContent = ar ? 'قد يتوقف الصوت عند قفل الشاشة حسب المتصفح' : 'Playback may pause when you lock the screen, depending on your browser.';
     var modeBtn = document.getElementById('slp-mode');
     if (modeBtn) {
       modeBtn.setAttribute('aria-pressed', SP.audioOnly ? 'true' : 'false');
@@ -2265,7 +2268,7 @@
     var canSkip = spCanSkip();
     if (prevBtn) { prevBtn.disabled = !canSkip; prevBtn.textContent = ar ? 'السابق' : 'Prev'; }
     if (nextBtn) { nextBtn.disabled = !canSkip; nextBtn.textContent = ar ? 'التالي' : 'Next'; }
-    if (playBtn) playBtn.textContent = SP.playing ? (ar ? 'إيقاف مؤقت' : 'Pause') : (ar ? 'تشغيل' : 'Play');
+    if (playBtn) playBtn.textContent = SP.playIntent && !SP.error ? (ar ? 'إيقاف مؤقت' : 'Pause') : (ar ? 'تشغيل' : 'Play');
     var autoBtn = document.getElementById('slp-auto');
     if (autoBtn) {
       var ac = isAutoContinueOn();
@@ -2290,9 +2293,10 @@
       }
     } catch (_) {}
   }
-  function handleScholarEnded(token) {
-    if (!SP.active || token !== SP.playToken || token === SP.endedToken) return;
+  function handleScholarEnded(token, videoId) {
+    if (!SP.active || SP.vid !== videoId || !SP.playIntent || token !== SP.startedToken || token !== SP.playToken || token === SP.endedToken) return;
     SP.endedToken = token;
+    SP.playIntent = false;
     var sid = SP.sid, vid = SP.vid;
     var l = spList();
     if (sid && VALID_VID.test(vid)) {
@@ -2317,13 +2321,13 @@
   }
   function mountYtPlayer(vid, startSec, token) {
     ensurePlayerDom();
-    if (SP.yt && SP.ytReady && typeof SP.yt.loadVideoById === 'function') {
+    // A fresh iframe binds every callback to one episode, including late ENDED events.
+    function current(ev) {
+      if (!SP.active || token !== SP.playToken || vid !== SP.vid || !ev || ev.target !== SP.yt) return false;
       try {
-        if (startSec > 0) SP.yt.loadVideoById({ videoId: vid, startSeconds: Math.floor(startSec) });
-        else SP.yt.loadVideoById(vid);
-        spConfigureIframe();
-        return;
-      } catch (_) {}
+        var data = ev.target.getVideoData && ev.target.getVideoData();
+        return !data || !data.video_id || data.video_id === vid;
+      } catch (_) { return false; }
     }
     SP.pendingVid = vid;
     SP.pendingStart = startSec || 0;
@@ -2345,7 +2349,7 @@
       }
       var wrap = document.getElementById('slp-frame-wrap');
       if (wrap) wrap.innerHTML = '<div id="slp-yt-host"></div>';
-      var vars = { autoplay: 1, playsinline: 1, rel: 0, modestbranding: 1, enablejsapi: 1, iv_load_policy: 3 };
+      var vars = { autoplay: 0, playsinline: 1, rel: 0, modestbranding: 1, enablejsapi: 1, iv_load_policy: 3 };
       if (SP.pendingStart > 0) vars.start = Math.floor(SP.pendingStart);
       try {
         if (window.location && /^https?:$/i.test(window.location.protocol) && window.location.origin) {
@@ -2360,15 +2364,21 @@
           playerVars: vars,
           events: {
             onReady: function (ev) {
-              if (!SP.active) return;
+              if (!current(ev)) return;
               SP.ytReady = true;
               spConfigureIframe();
-              try { ev.target.playVideo(); } catch (_) {}
+              try { if (SP.playIntent) ev.target.playVideo(); else ev.target.pauseVideo(); } catch (_) {}
             },
             onStateChange: function (ev) {
-              if (!SP.active || !ev) return;
+              if (!current(ev) || token === SP.endedToken) return;
               var st = ev.data;
               if (st === 1) {
+                if (!SP.playIntent) { spPause(); return; }
+                if (SP.startedToken !== token) {
+                  SP.startedToken = token;
+                  if (SP.listId) confirmEpisodeStarted(SP.sid, SP.listId, vid);
+                  else recordLast(SP.sid, vid, '');
+                }
                 SP.playing = true;
                 SP.loading = false;
                 SP.error = '';
@@ -2382,19 +2392,21 @@
                 spSyncExternalState(false);
                 spPushPositionState(true);
               } else if (st === 2) {
+                SP.playIntent = false;
                 SP.playing = false;
                 SP.loading = false;
                 spSyncExternalState(false);
-              } else if (st === 3 || st === -1) {
+              } else if (SP.playIntent && (st === 3 || st === -1)) {
                 SP.playing = false;
                 SP.loading = true;
                 spSyncExternalState(false);
               } else if (st === 0) {
-                handleScholarEnded(SP.playToken);
+                handleScholarEnded(token, vid);
               }
             },
             onError: function (ev) {
-              if (!SP.active) return;
+              if (!current(ev)) return;
+              SP.playIntent = false;
               var code = ev && ev.data;
               SP.playing = false;
               SP.loading = false;
@@ -2424,6 +2436,8 @@
     if (window.AudioEngine && typeof window.AudioEngine.claimPlayback === 'function') {
       try { window.AudioEngine.claimPlayback(); } catch (_) {}
     }
+    spStopTick();
+    SP.playIntent = true;
     SP.active = true;
     SP.sid = sid;
     SP.vid = vid;
@@ -2442,32 +2456,39 @@
     SP.endedToken = -1;
     if (!SP.sessionId) SP.sessionId = 'sp:' + now() + ':' + (++SP_SEQ);
     SP.lastProxySig = '';
-    if (SP.listId) confirmEpisodeStarted(sid, SP.listId, vid);
-    else recordLast(sid, vid, '');
     spSyncExternalState(false);
     mountYtPlayer(vid, SP.positionSec, SP.playToken);
   }
   function startScholarPlayer(sid, vid, listId, startSec) {
     SP.minimized = false;
-    var go = function () { loadEpisodeInPlayer(sid, vid, listId, startSec || 0); };
+    var request = ++SP_SEQ;
+    var go = function () { if (request === SP_SEQ) loadEpisodeInPlayer(sid, vid, listId, startSec || 0); };
     var st = catState(sid);
     if (st && st.data) go();
     else ensureCatalog(sid).then(go, go);
   }
   function spPause() {
+    SP_SEQ++;
     if (!SP.active) return;
+    SP.playIntent = false;
     SP.playing = false;
     SP.loading = false;
     try { if (SP.yt && SP.ytReady && typeof SP.yt.pauseVideo === 'function') SP.yt.pauseVideo(); } catch (_) {}
     spSyncExternalState(false);
   }
   function spResume() {
-    if (!SP.active) return;
+    if (!SP.active || (SP.playIntent && !SP.error)) return;
+    if (window.AudioEngine && window.AudioEngine.claimPlayback) window.AudioEngine.claimPlayback();
+    SP.playIntent = true;
+    if (SP.endedToken === SP.playToken || SP.error) {
+      loadEpisodeInPlayer(SP.sid, SP.vid, SP.listId, SP.error ? SP.positionSec : 0);
+      return;
+    }
     SP.loading = true;
     SP.error = '';
     try {
       if (SP.yt && SP.ytReady && typeof SP.yt.playVideo === 'function') SP.yt.playVideo();
-      else mountYtPlayer(SP.vid, SP.positionSec, SP.playToken);
+      else if (!SP.yt) mountYtPlayer(SP.vid, SP.positionSec, ++SP.playToken);
     } catch (_) {}
     spSyncExternalState(false);
   }
@@ -2514,11 +2535,12 @@
     return true;
   }
   function stopScholarPlayer(opts) {
+    SP_SEQ++;
     opts = opts || {};
     var wasActive = SP.active;
     var prevSession = SP.sessionId;
     spStopTick();
-    if (SP.apiTimer) { clearTimeout(SP.apiTimer); SP.apiTimer = null; }
+    SP.playIntent = false;
     SP.active = false;
     SP.minimized = false;
     SP.playing = false;
@@ -2573,10 +2595,16 @@
   }
   function getScholarPlaybackSnapshot() {
     if (!SP.active || !SP.sid || !SP.vid) return null;
+    try {
+      if (SP.yt && SP.ytReady && SP.yt.getCurrentTime) {
+        var position = Number(SP.yt.getCurrentTime());
+        if (isFinite(position) && position >= 0) SP.positionSec = position;
+      }
+    } catch (_) {}
     return { sid: SP.sid, vid: SP.vid, listId: SP.listId, positionSec: SP.positionSec, audioOnly: SP.audioOnly, minimized: SP.minimized };
   }
   function resumeScholarFromSnapshot(snap) {
-    if (!snap || !snap.sid || !SYNC_VID.test(snap.vid || '')) return false;
+    if (!canUseInAppPlayer() || !snap || !snap.sid || !SYNC_VID.test(snap.vid || '')) return false;
     SP.audioOnly = !!snap.audioOnly;
     SP.minimized = !!snap.minimized;
     loadEpisodeInPlayer(snap.sid, snap.vid, snap.listId || '', snap.positionSec || 0);
@@ -2926,6 +2954,15 @@
       });
     },
     setHidden: function (sid, on) {
+      // Keep the Studio single-item API and persist a family import in one update.
+      if (Array.isArray(sid)) {
+        H.prefs.hidden = sid.filter(function (id, i) {
+          return typeof id === 'string' && VALID_SID.test(id) && sid.indexOf(id) === i;
+        }).slice(0, 80);
+        H.prefs.pinned = H.prefs.pinned.filter(function (id) { return !isHidden(id); });
+        prefsChanged('', true);
+        return true;
+      }
       if (!H.byId[sid]) return false;
       var i = H.prefs.hidden.indexOf(sid);
       if (on && i < 0) { H.prefs.hidden.push(sid); var p = H.prefs.pinned.indexOf(sid); if (p >= 0) H.prefs.pinned.splice(p, 1); }
@@ -2945,6 +2982,8 @@
     },
     getRadioStations: getRadioStations,
     isPlaying: function () { return !!SP.active; },
+    pausePlayer: spPause,
+    resumePlayer: spResume,
     togglePlay: toggleScholarPlay,
     stepEpisode: stepScholarEpisode,
     openPlayer: openScholarPlayer,

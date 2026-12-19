@@ -11,7 +11,7 @@ use tauri::{
     image::Image,
     menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
-    webview::PageLoadEvent,
+    webview::{NewWindowResponse, PageLoadEvent},
     AppHandle, Emitter, Manager, State, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
     WindowEvent, Wry,
 };
@@ -239,7 +239,14 @@ fn cache_discovery(app: &AppHandle, found: &mut [DiscoveredTv]) -> Result<(), St
     let mut list: Vec<SavedTv> = read_config(app, SAVED_TVS)?;
     for tv in found {
         let mac = normalize_mac(&tv.mac).unwrap_or_default();
-        tv.mac = remember_tv(&mut list, tv.ip.clone(), &tv.name, mac).mac;
+        // A scan (or wake) can complete after removal. Only refresh existing
+        // entries here. The main window saves newly accepted TVs via save_tv_mac.
+        if list
+            .iter()
+            .any(|saved| saved.host == tv.ip || (!mac.is_empty() && saved.mac == mac))
+        {
+            tv.mac = remember_tv(&mut list, tv.ip.clone(), &tv.name, mac).mac;
+        }
     }
     write_config(app, SAVED_TVS, &list)
 }
@@ -251,6 +258,18 @@ fn get_saved_tvs(window: WebviewWindow, app: AppHandle) -> Result<Vec<SavedTv>, 
     }
     let _guard = TV_FILE.lock().map_err(|_| "TV cache unavailable")?;
     read_config(&app, SAVED_TVS)
+}
+
+#[tauri::command]
+fn forget_saved_tv(window: WebviewWindow, app: AppHandle, host: String) -> Result<(), String> {
+    if window.label() != "main" {
+        return Err("forbidden".into());
+    }
+    let host = private_host(&host)?.to_string();
+    let _guard = TV_FILE.lock().map_err(|_| "TV cache unavailable")?;
+    let mut list: Vec<SavedTv> = read_config(&app, SAVED_TVS)?;
+    list.retain(|tv| tv.host != host);
+    write_config(&app, SAVED_TVS, &list)
 }
 
 #[tauri::command]
@@ -544,8 +563,8 @@ mod tests {
 
     #[test]
     fn saved_tv_survives_missing_mac_restart_and_changed_lease() {
-        let mac = normalize_mac("02ab01020304").unwrap();
         let parts = ["02", "AB", "01", "02", "03", "04"];
+        let mac = normalize_mac(&parts.concat()).unwrap();
         assert_eq!(mac, parts.join(":"));
         assert_eq!(normalize_mac(&parts.join("-").to_lowercase()).unwrap(), mac);
         for invalid in [["00"; 6], ["FF"; 6]] {
@@ -599,11 +618,48 @@ mod tests {
         for invalid in [
             "",
             "02-ab",
-            "02-ab-01-02-03:04",
+            &format!("{}:04", parts[..5].join("-")),
             "02-ab-01-02-03-gg",
-            "02-ab-01-02-03-04-05",
+            &format!("{}-05", parts.join("-")),
         ] {
             assert!(wake_packet(invalid).is_err());
+        }
+    }
+
+    #[test]
+    fn studio_only_accepts_the_selected_companion_origin() {
+        let host = Ipv4Addr::new(10, 0, 0, 2);
+        let companion = super::Url::parse(&format!("http://{host}:8085/customize")).unwrap();
+        let allowed = |path: &str| {
+            super::studio_navigation_allowed(&companion, &companion.join(path).unwrap())
+        };
+        assert!(allowed("/settings?tab=home#status"));
+        assert!(!allowed("http://localhost:8085/"));
+        assert!(!allowed("https://example.com/"));
+        assert!(!allowed(&format!("https://{host}:8085/")));
+        assert!(!allowed(&format!("http://{host}:8086/")));
+        assert!(!allowed(&format!("http://{}:8085/", Ipv4Addr::new(10, 0, 0, 3))));
+        assert!(!allowed(&format!("http://user@{host}:8085/")));
+        assert!(!allowed(&format!("blob:http://{host}:8085/id")));
+    }
+
+    #[test]
+    fn broadcast_uses_interface_prefix_and_local_subnet_only() {
+        let local = Ipv4Addr::new(10, 0, 2, 4);
+        let tv = Ipv4Addr::new(10, 0, 2, 8);
+        let directed = super::subnet_broadcast(local, 23, Some(tv));
+        assert_eq!(directed, Some(Ipv4Addr::new(10, 0, 3, 255)));
+        assert!(super::valid_broadcast(directed.unwrap(), directed));
+        assert!(super::valid_broadcast(Ipv4Addr::BROADCAST, None));
+        assert!(!super::valid_broadcast(tv, directed));
+        assert!(!super::valid_broadcast(Ipv4Addr::new(10, 0, 2, 255), directed));
+        assert_eq!(
+            super::subnet_broadcast(local, 26, Some(tv)),
+            Some(Ipv4Addr::new(10, 0, 2, 63))
+        );
+        assert_eq!(super::subnet_broadcast(local, 30, Some(tv)), None);
+        for prefix in [0, 31, 32, 33] {
+            assert_eq!(super::subnet_broadcast(local, prefix, None), None);
         }
     }
 
@@ -647,15 +703,93 @@ struct WakeStatus {
     error: Option<String>,
 }
 
-fn send_wake(mac: &str, broadcast_ip: Option<String>) -> Result<(), String> {
+// Read the prefix for the route-selected interface. A guessed /24 can
+// deliver a magic packet to a unicast host on networks with a wider mask.
+#[cfg(target_os = "windows")]
+fn interface_prefix(local: Ipv4Addr) -> Option<u8> {
+    use std::os::windows::process::CommandExt;
+    let output = Command::new("powershell.exe")
+        .args(["-NoProfile", "-NonInteractive", "-Command"])
+        .arg(format!("(Get-NetIPAddress -AddressFamily IPv4 -IPAddress '{local}').PrefixLength"))
+        .creation_flags(0x08000000) // CREATE_NO_WINDOW
+        .output()
+        .ok()?;
+    if !output.status.success() {
+        return None;
+    }
+    String::from_utf8(output.stdout).ok()?.trim().parse().ok()
+}
+
+#[cfg(target_os = "macos")]
+fn interface_prefix(local: Ipv4Addr) -> Option<u8> {
+    let output = Command::new("/sbin/ifconfig").arg("-a").output().ok()?;
+    let text = String::from_utf8(output.stdout).ok()?;
+    text.lines().find_map(|line| {
+        let mut fields = line.split_whitespace();
+        if fields.next()? != "inet" || fields.next()?.parse::<Ipv4Addr>().ok()? != local
+            || fields.next()? != "netmask" {
+            return None;
+        }
+        let mask = u32::from_str_radix(fields.next()?.strip_prefix("0x")?, 16).ok()?;
+        Some(mask.leading_ones() as u8)
+    })
+}
+
+#[cfg(not(any(target_os = "windows", target_os = "macos")))]
+fn interface_prefix(local: Ipv4Addr) -> Option<u8> {
+    let output = Command::new("ip").args(["-o", "-4", "addr", "show"]).output().ok()?;
+    let text = String::from_utf8(output.stdout).ok()?;
+    text.lines().find_map(|line| {
+        let (ip, prefix) = line.split_whitespace().nth(3)?.split_once('/')?;
+        if ip.parse::<Ipv4Addr>().ok()? != local {
+            return None;
+        }
+        prefix.parse().ok()
+    })
+}
+
+fn subnet_broadcast(local: Ipv4Addr, prefix: u8, host: Option<Ipv4Addr>) -> Option<Ipv4Addr> {
+    if !local.is_private() || !(1..=30).contains(&prefix) {
+        return None;
+    }
+    let mask = u32::MAX << (32 - prefix);
+    let network = u32::from(local) & mask;
+    if host.is_some_and(|ip| u32::from(ip) & mask != network) {
+        return None;
+    }
+    let broadcast = Ipv4Addr::from(network | !mask);
+    broadcast.is_private().then_some(broadcast)
+}
+
+fn wake_broadcast(host: Option<Ipv4Addr>) -> Option<Ipv4Addr> {
+    let local = if let Some(ip) = host {
+        let socket = UdpSocket::bind((Ipv4Addr::UNSPECIFIED, 0)).ok()?;
+        socket.connect((ip, 9)).ok()?;
+        match socket.local_addr().ok()?.ip() {
+            IpAddr::V4(local) => local,
+            _ => return None,
+        }
+    } else {
+        detect_local_ipv4()?
+    };
+    subnet_broadcast(local, interface_prefix(local)?, host)
+}
+
+fn valid_broadcast(ip: Ipv4Addr, directed: Option<Ipv4Addr>) -> bool {
+    ip == Ipv4Addr::BROADCAST || Some(ip) == directed
+}
+
+fn send_wake(mac: &str, host: Option<Ipv4Addr>, broadcast_ip: Option<String>) -> Result<(), String> {
     let packet = wake_packet(mac)?;
     let mut targets = vec![(Ipv4Addr::BROADCAST, 9u16), (Ipv4Addr::BROADCAST, 7)];
+    let directed = wake_broadcast(host);
     if let Some(address) = broadcast_ip {
-        let ip = address
-            .parse::<Ipv4Addr>()
-            .ok()
-            .filter(Ipv4Addr::is_private)
-            .ok_or("Enter a private IPv4 broadcast address")?;
+        let ip = address.parse::<Ipv4Addr>().map_err(|_| "Invalid broadcast address")?;
+        if !valid_broadcast(ip, directed) {
+            return Err("Use the local subnet broadcast or the limited broadcast".into());
+        }
+    }
+    if let Some(ip) = directed {
         targets.push((ip, 9));
     }
     let socket = UdpSocket::bind((Ipv4Addr::UNSPECIFIED, 0)).map_err(|e| e.to_string())?;
@@ -703,7 +837,7 @@ fn wake_and_wait(
     let mac = mac.ok_or("No saved MAC address. Discover the TV while it is on.")?;
     let Some(ip) = host else {
         // Preserve legacy MAC-only calls without claiming the TV responded.
-        send_wake(&mac, broadcast_ip)?;
+        send_wake(&mac, None, broadcast_ip)?;
         return Err("Wake signal sent, but no TV host was available to verify it".into());
     };
     let mut sent = false;
@@ -725,7 +859,7 @@ fn wake_and_wait(
             });
         }
         if !sent {
-            send_wake(&mac, broadcast_ip.clone())?;
+            send_wake(&mac, Some(ip), broadcast_ip.clone())?;
             sent = true;
         }
         let left = deadline.saturating_duration_since(Instant::now());
@@ -763,6 +897,13 @@ async fn wake_tv(
     }))
 }
 
+fn studio_navigation_allowed(companion: &Url, next: &Url) -> bool {
+    next.scheme() == "http"
+        && next.origin() == companion.origin()
+        && next.username().is_empty()
+        && next.password().is_none()
+}
+
 #[tauri::command]
 async fn open_tv_studio(
     app: AppHandle,
@@ -788,7 +929,9 @@ async fn open_tv_studio(
         .unwrap_or_else(|| format!("LG TV Studio — {parsed_ip}"));
     let url = Url::parse(&format!("http://{parsed_ip}:8085/customize"))
         .map_err(|e| e.to_string())?;
-    if let Some(existing) = app.get_webview_window("tv-studio") {
+    // A window's navigation policy stays bound to its TV for its entire lifetime.
+    let label = format!("tv-studio-{}", u32::from(parsed_ip));
+    if let Some(existing) = app.get_webview_window(&label) {
         existing.navigate(url).map_err(|e| e.to_string())?;
         existing.set_title(&win_title).map_err(|e| e.to_string())?;
         existing.show().map_err(|e| e.to_string())?;
@@ -796,7 +939,10 @@ async fn open_tv_studio(
         existing.set_focus().map_err(|e| e.to_string())?;
         return Ok(true);
     }
-    WebviewWindowBuilder::new(&app, "tv-studio", WebviewUrl::External(url))
+    let companion = url.clone();
+    WebviewWindowBuilder::new(&app, label, WebviewUrl::External(url))
+        .on_navigation(move |next| studio_navigation_allowed(&companion, next))
+        .on_new_window(|_, _| NewWindowResponse::Deny)
         .title(win_title)
         .inner_size(1120.0, 760.0)
         .min_inner_size(360.0, 620.0)
@@ -1111,6 +1257,7 @@ pub fn run() {
             discover_tvs,
             discover_lan_tvs,
             get_saved_tvs,
+            forget_saved_tv,
             save_tv_mac,
             wake_tv,
             open_tv_studio,
