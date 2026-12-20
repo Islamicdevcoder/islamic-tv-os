@@ -92,6 +92,18 @@ class Smoke(CDP):
         self.send("Emulation.setDeviceMetricsOverride", dict(width=1920, height=1080, mobile=False, deviceScaleFactor=1))
         self.send("Fetch.enable", {"patterns": [{"urlPattern": "https://*"}]})
         self.send("Page.addScriptToEvaluateOnNewDocument", {"source": """
+          (() => {
+            // Pin a deterministic mid-morning Cairo clock (10:00 EET) so CI never flakes during live Adhan/Iqama banner windows.
+            const OrigDate = Date;
+            const baseMs = OrigDate.UTC(2026, 5, 15, 7, 0, 0);
+            const t0 = performance.now();
+            const fixedNow = () => Math.floor(baseMs + (performance.now() - t0));
+            class MockDate extends OrigDate {
+              constructor(...args) { super(...(args.length ? args : [MockDate.now()])); }
+              static now() { return fixedNow(); }
+            }
+            window.Date = MockDate;
+          })();
           window.q = s => document.querySelector(s);
           window.all = s => Array.from(document.querySelectorAll(s));
           window.opened = [];
@@ -218,6 +230,18 @@ class Smoke(CDP):
         self.send("Emulation.setTouchEmulationEnabled", dict(enabled=True, maxTouchPoints=5))
         self.send("Fetch.enable", {"patterns": [{"urlPattern": "https://*"}]})
         self.send("Page.addScriptToEvaluateOnNewDocument", {"source": """
+          (() => {
+            // Pin a deterministic mid-morning Cairo clock (10:00 EET) so CI never flakes during live Adhan/Iqama banner windows.
+            const OrigDate = Date;
+            const baseMs = OrigDate.UTC(2026, 5, 15, 7, 0, 0);
+            const t0 = performance.now();
+            const fixedNow = () => Math.floor(baseMs + (performance.now() - t0));
+            class MockDate extends OrigDate {
+              constructor(...args) { super(...(args.length ? args : [MockDate.now()])); }
+              static now() { return fixedNow(); }
+            }
+            window.Date = MockDate;
+          })();
           window.q = s => document.querySelector(s);
           window.all = s => Array.from(document.querySelectorAll(s));
           window.players = new Set();
