@@ -1,6 +1,6 @@
 {
   "id": "org.islamictv.launcher",
-  "version": "6.3.0",
+  "version": "6.3.1",
   "vendor": "Islamic TV",
   "type": "web",
   "main": "index.html",

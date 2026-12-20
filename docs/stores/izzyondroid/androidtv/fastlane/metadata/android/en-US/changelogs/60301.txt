@@ -1,0 +1,2 @@
+Islamic TV OS (Android TV) v6.3.1
+- Refreshed verified weekly scholar playlists and synchronized core power & lifecycle hardening from v6.3.1.

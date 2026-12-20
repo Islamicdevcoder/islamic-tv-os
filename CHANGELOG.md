@@ -4,6 +4,14 @@ All notable changes to **Islamic TV OS** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [6.3.1] - 2026-12-20
+
+### Fixed
+- **Rock-Solid LG webOS Auto-Wake & Post-Adhan Standby (`server/companion.js`, `app/js/app.js`, `app/js/tv-bridge.js`):** Separated system Home lifecycle events (`webOSRelaunch` → `goHomeFromSystem`) from genuine user input, and guarded `POST /api/display/mode` so unmarked loopback display resets can never cancel a timer-owned auto-wake session or undo an in-flight dim while preserving genuine remote, click, foreground-app, and Studio vetoes.
+- **Automatic Guarded Launcher Revision Reload (`tools/deploy.py`, `server/ota.js`, `server/companion.js`, `app/js/app.js`):** Stamped matching content revisions in deploy and OTA bundles so Quick Start+ LG TVs verify the live launcher revision over SSE and perform one safe, loop-guarded Home reload instead of staying stuck on stale JavaScript in `WebAppMgr` RAM.
+- **Clearer Idle-Off Controls & Power Telemetry (`server/customize.html`, `server/companion.js`, `tools/qa_power.js`):** Distinguished disabled idle, screen-only shutdown, and full standby in TV Studio, added source-labelled activity cancellation logs and serialized brightness restoration, and added a 23-scenario offline power regression suite (`tools/qa_power.js`).
+- **Refreshed Scholar Playlists:** Included the weekly verified scholar playlist refresh.
+
 ## [6.3.0] - 2026-12-19
 
 ### Added

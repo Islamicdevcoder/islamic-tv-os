@@ -24,7 +24,7 @@ from build_standalone import ensure_standalone, offline_exclusions
 ROOT = Path(__file__).resolve().parent.parent
 STANDALONE_DIR = ROOT / "dist" / "standalone"
 ICON_SRC = ROOT / "server" / "mobile-assets" / "app-icon-512.png"
-VERSION = "6.3.0"
+VERSION = "6.3.1"
 
 SKIP_FILES = {"get.html", "appinfo.json", "manifest.webmanifest", "sw.js", ".nojekyll", "README-STANDALONE.md"}
 

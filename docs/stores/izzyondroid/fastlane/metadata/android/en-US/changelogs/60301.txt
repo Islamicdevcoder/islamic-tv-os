@@ -1,0 +1,5 @@
+Islamic TV OS v6.3.1
+- Reliable LG TV auto-standby after Adhan: system Home relaunch and unmarked display resets never cancel timer-owned auto-wake.
+- Automatic guarded launcher revision reload on deploy/OTA so Quick Start+ LG TVs never run stale Home scripts.
+- Clearer Studio idle-off controls (Disabled / Screen Off / Standby) and source-labelled power telemetry.
+- Refreshed weekly verified scholar playlists.
