@@ -3882,10 +3882,11 @@ html[dir="ltr"] .dock button { font-size:clamp(10px,2.7vw,13px); overflow-wrap:a
     const cfg = remote.power;
     const bl = String(cfg.nightBacklight == null ? 'auto' : cfg.nightBacklight);
     const idle = String(cfg.idleDimMin || 0);
+    const idleAction = cfg.idleAction || (idle === '0' ? 'off' : 'screen_off');
     function choices(attr, options, current, unit) {
       if (!options.includes(current)) options.push(current);
       return '<div class="seg">' + options.map(v => {
-        const label = v === 'auto' ? 'ذكي' : (attr === 'idle' && v === '0' ? 'إيقاف' : toAr(v) + unit);
+        const label = v === 'auto' ? 'ذكي' : toAr(v) + unit;
         return '<button type="button" data-' + attr + '="' + esc(v) + '" class="' + (v === current ? 'on' : '') + '">' + esc(label) + '</button>';
       }).join('') + '</div>';
     }
@@ -3898,16 +3899,19 @@ html[dir="ltr"] .dock button { font-size:clamp(10px,2.7vw,13px); overflow-wrap:a
       choices('bl', ['auto', '0', '5', '10'], bl, '٪') +
       '<p class="power-note">عند تفعيل الوضع الليلي على الشاشة الرئيسية، يضبط الخيار الذكي الإضاءة على ٠٪ من السادسة مساءً حتى السادسة صباحًا، وعلى ١٠٪ بقية اليوم.</p>' +
       '<span class="lbl">توفير الطاقة بعد الخمول</span>' +
-      choices('idle', ['0', '5', '15', '30'], idle, ' د') +
-      '<p class="power-note">بعد المدة المحددة دون نشاط أو صوت ' +
-      (cfg.idleAction === 'standby' ? 'ينتقل التلفاز إلى وضع الاستعداد.' : 'تنطفئ الشاشة.') + '</p>' +
+      '<div class="seg">' + [['off','معطّل'],['screen_off','إطفاء الشاشة'],['standby','وضع الاستعداد']].map(v =>
+        '<button type="button" data-idle-action="' + v[0] + '" class="' + (idleAction === v[0] ? 'on' : '') + '">' + v[1] + '</button>').join('') + '</div>' +
+      (idleAction === 'off' ? '<p class="power-note">لا يوجد مؤقّت للخمول. إغلاق التلفاز بعد الأذان مستقل عن هذا الخيار.</p>' :
+        choices('idle', ['5', '15', '30', '60'], idle, ' د') +
+        '<p class="power-note">بعد المدة المحددة على الشاشة الرئيسية دون نشاط أو صوت ' +
+        (idleAction === 'standby' ? 'ينتقل التلفاز إلى وضع الاستعداد.' : 'تنطفئ الشاشة.') + '</p>') +
       '<span class="lbl">الاستيقاظ</span><div class="list">' + swRow('sun', 'الاستيقاظ لوقت الصلاة', 'تشتغل الشاشة تلقائيًا قبيل الأذان', 'data-wake', !!cfg.prayerWake) + '</div>' +
       swRow('moon','تعتيم الفجر','بدء الاستيقاظ بإضاءة خافتة','data-fajr-dim',cfg.fajrNightDim !== false) +
       swRow('bell','منبه السحور','خلال رمضان','data-suhoor',!!(remote.settings.ramadan || {}).suhoor) + alarmInfo +
       '<span class="lbl">قبل الأذان بـ</span>' +
       choices('wakeb', ['5', '10', '15', '20'], String(cfg.wakeBeforeMin || 5), ' د') +
       '<span class="lbl">الإغلاق من وقت الصلاة</span><div class="seg">' +
-      [['immediate','فوراً بعد الأذان'],['5m','٥ د'],['iqama','بعد الإقامة'],['20m','٢٠ د'],['30m','٣٠ د'],['45m','٤٥ د']].map(v => '<button type="button" data-wakeoff="' + v[0] + '" class="' + ((cfg.afterAdhanOff || '5m') === v[0] ? 'on' : '') + '">' + v[1] + '</button>').join('') +
+      [['immediate','بعد الأذان بـ٢٠ ثانية'],['5m','٥ د'],['iqama','بعد الإقامة'],['20m','٢٠ د'],['30m','٣٠ د'],['45m','٤٥ د']].map(v => '<button type="button" data-wakeoff="' + v[0] + '" class="' + ((cfg.afterAdhanOff || '5m') === v[0] ? 'on' : '') + '">' + v[1] + '</button>').join('') +
       '</div><p class="power-note">إذا استيقظ التلفاز تلقائيًا للصلاة ولم يستخدمه أحد، يُغلق تلقائيًا بعد المدة المختارة ويعيد ضبط المؤقّت للصلاة التالية.</p>');
   }
 
@@ -5189,7 +5193,13 @@ html[dir="ltr"] .dock button { font-size:clamp(10px,2.7vw,13px); overflow-wrap:a
     const alarmAction = t.closest('[data-alarm-action]');
     if (alarmAction) return api('/api/power/suhoor','POST',{ action:alarmAction.dataset.alarmAction, occurrenceId:alarmAction.dataset.alarmId })
       .then(loadPower).catch(err => toast(err.message,true));
-    const idle = t.closest('[data-idle]'); if (idle) return setPower({ idleDimMin: Number(idle.dataset.idle) });
+    const idleMode = t.closest('[data-idle-action]');
+    if (idleMode) {
+      const idleAction = idleMode.dataset.idleAction;
+      return setPower({ idleAction, idleDimMin: idleAction === 'off' ? 0 : remote.power.idleMinutes || 15 });
+    }
+    const idle = t.closest('[data-idle]');
+    if (idle) return setPower({ idleMinutes: Number(idle.dataset.idle), idleDimMin: Number(idle.dataset.idle) });
     const bl = t.closest('[data-bl]'); if (bl) return setPower({ nightBacklight: bl.dataset.bl === 'auto' ? 'auto' : Number(bl.dataset.bl) });
     const wb = t.closest('[data-wakeb]'); if (wb) return setPower({ wakeBeforeMin: Number(wb.dataset.wakeb) || 5 });
     const wo = t.closest('[data-wakeoff]'); if (wo) return setPower({ afterAdhanOff: wo.dataset.wakeoff });

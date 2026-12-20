@@ -703,13 +703,16 @@
   const PW = {
     nightBacklight: 'auto', // 'auto' | 0 | 5 | 10
     idleAction: 'off',      // 'off' | 'screen_off' | 'standby'
-    idleMinutes: 15,        // 15 | 30 | 60
+    idleMinutes: 15,        // 5 | 15 | 30 | 60
     prayerWake: false, fajrNightDim: true, afterAdhanOff: '5m',
-    wakeBeforeMin: 15,      // 10 | 15 | 20
+    wakeBeforeMin: 5,       // 5 | 10 | 15 | 20
     stayAfterMin: 30,       // 20 | 30 | 45
     nextWake: null
   };
   let lastPrayerSyncDay = '';
+  function afterAdhanLabel() {
+    return T('adhanLabel') + ' + ' + N(20) + ' ' + T('secUnit');
+  }
   function applyPowerResponse(res) {
     if (!res || res.ok === false) return false;
     const cfg = (res.config && typeof res.config === 'object') ? res.config : res;
@@ -721,7 +724,7 @@
     if (cfg.prayerWake !== undefined) PW.prayerWake = !!cfg.prayerWake;
     if (cfg.fajrNightDim !== undefined) PW.fajrNightDim = !!cfg.fajrNightDim;
     if (cfg.afterAdhanOff) PW.afterAdhanOff = cfg.afterAdhanOff;
-    if (cfg.wakeBeforeMin !== undefined) PW.wakeBeforeMin = Number(cfg.wakeBeforeMin) || 15;
+    if (cfg.wakeBeforeMin !== undefined) PW.wakeBeforeMin = Number(cfg.wakeBeforeMin) || 5;
     if (cfg.stayAfterMin !== undefined) PW.stayAfterMin = Number(cfg.stayAfterMin) || 30;
     if ('nextWake' in res) PW.nextWake = res.nextWake || null;
     else if ('nextWake' in cfg) PW.nextWake = cfg.nextWake || null;
@@ -4993,6 +4996,7 @@
     bridge('setDisplayMode', 1);
   }
   function closeNightDim() {
+    if (!ND.open && DM.step === 0) return;
     closeNightDimLocal();
     DM.step = 0;
     DM.surface = 'home';
@@ -5844,7 +5848,7 @@
       ['standby', T('pwStandby', { n: N(1) }), PW.idleAction === 'standby']
     ].map((p) => setBtn('setPowerIdle', p[0], p[1], null, p[2])).join('');
     const powerIdleMinRow = PW.idleAction !== 'off'
-      ? setRow(esc(T('pwIdleLabel')), '', [15, 30, 60].map((m) => setBtn('setPowerIdleMin', String(m), N(m) + minU, null, PW.idleMinutes === m)).join(''), false, 'set-power-idle-min')
+      ? setRow(esc(T('pwIdleLabel')), '', [5, 15, 30, 60].map((m) => setBtn('setPowerIdleMin', String(m), N(m) + minU, null, PW.idleMinutes === m)).join(''), false, 'set-power-idle-min')
       : '';
     const nextWakeStr = PW.prayerWake ? formatNextWake(PW.nextWake) : '';
     const wakeHint = PW.prayerWake
@@ -5853,8 +5857,9 @@
     const powerWakeRows =
       setRow(esc(T('pwWindowsLabel', { n: N(5) })), esc(wakeHint), setBtn('setPowerWake', '', PW.prayerWake ? T('pwWindowsOn') : T('offState'), 'power', PW.prayerWake), true, 'set-power-wake') +
       (PW.prayerWake
-        ? (setRow(esc(T('pwBeforeLabel')), '', [10, 15, 20].map((m) => setBtn('setPowerBefore', String(m), N(m) + minU, null, PW.wakeBeforeMin === m)).join(''), false, 'set-power-before') +
-           setRow(esc(T('pwStayLabel')), '', [5, 10, 15, 20, 30, 45].map(m => setBtn('setPowerStay', String(m), N(m) + minU, null, PW.afterAdhanOff === m + 'm')).join('') +
+        ? (setRow(esc(T('pwBeforeLabel')), '', [5, 10, 15, 20].map((m) => setBtn('setPowerBefore', String(m), N(m) + minU, null, PW.wakeBeforeMin === m)).join(''), false, 'set-power-before') +
+           setRow(esc(T('pwStayLabel')), '', setBtn('setPowerStay', 'immediate', afterAdhanLabel(), null, PW.afterAdhanOff === 'immediate') +
+             [5, 10, 15, 20, 30, 45].map(m => setBtn('setPowerStay', String(m), N(m) + minU, null, PW.afterAdhanOff === m + 'm')).join('') +
              setBtn('afterIqama', '', T('iqamaNow') + ' + ' + N(2) + minU, null, PW.afterAdhanOff === 'iqama'), true, 'set-power-stay') +
            setRow(esc(rowName('fajr', Date.now())), '', setBtn('fajrDim', '', T('nightDim'), 'moon', PW.fajrNightDim)))
         : '');
@@ -6623,6 +6628,7 @@
       updatePowerConfig({ wakeBeforeMin: mins }, T('pwTstBefore', { n: N(mins) }));
     },
     setPowerStay: (arg) => {
+      if (arg === 'immediate') return updatePowerConfig({ afterAdhanOff: 'immediate' }, afterAdhanLabel());
       const mins = parseInt(arg, 10) || 30;
       updatePowerConfig({ afterAdhanOff: mins + 'm' }, T('pwTstStay', { n: N(mins) }));
     },
@@ -6734,15 +6740,15 @@
   }
   let pointerEnabled = false, lastPtrX = -1, lastPtrY = -1, lastRepeatAt = 0;
   const ND_IDLE_PASSTHROUGH = [461, 27, 8, 403, 404, 37, 39, 412, 413, 415, 417, 19, 10252, 179];
-  function reportActivityDirect() {
-    if (capabilities().isRootedLg && hasBridge('reportActivity')) window.TvBridge.reportActivity();
+  function reportActivityDirect(e, source) {
+    if (e.isTrusted && capabilities().isRootedLg && hasBridge('reportActivity')) window.TvBridge.reportActivity(source);
   }
   function onKey(e) {
+    if (e.keyCode || (e.key && e.key !== 'Unidentified')) reportActivityDirect(e, 'launcher-key');
     if (familyOpen()) {
       window.FamilySync.onKey(e);
       return;
     }
-    reportActivityDirect();
     if (!e.defaultPrevented && e.key === '?' && ACTIONS.dtKeyboardHelp && !topModal() && !e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey &&
         !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && !e.target.isContentEditable) {
       e.preventDefault(); ACTIONS.dtKeyboardHelp(); return;
@@ -6864,6 +6870,7 @@
         } finally { authorizedControl = null; }
       });
     }
+    stage.addEventListener('click', (e) => reportActivityDirect(e, 'launcher-click'), true);
     stage.addEventListener('click', guardStudioControl, true);
     stage.addEventListener('submit', guardStudioControl, true);
     stage.addEventListener('mouseover', (e) => {
@@ -6901,7 +6908,6 @@
       if (ND.open && !DF.open) wakeNightDim();
       if (activeRoom === 'mushaf' && !ND.open) wakeMushafZen();
       if (RM.open) wakeReadingControls();
-      reportActivityDirect();
       if (bannerVisible && e.target.closest && e.target.closest('#prayer-banner')) {
         dismissPrayerBanner();
         return;
@@ -6995,7 +7001,9 @@
   function goHomeFromSystem() {
     closeAllModals();
     closeDhikrFocus();
-    closeNightDim();
+    // Glasshouse forwards webOSRelaunch for timer boots and programmatic Home launches.
+    // On LG the companion owns the display step. A relaunch is navigation only.
+    if (!capabilities().isRootedLg) closeNightDim();
     exitCursor();
     clearMushafZen();
     showRoom('home');
@@ -7162,7 +7170,7 @@
             }
             applyRemoteSettingsPatch(ev.patch, ev.rev);
           } else if (ev.type === 'remote-cmd') {
-            reportActivityDirect();
+            // Studio input was counted when accepted. An SSE replay is not new input.
             const act = ev.action, pl = ev.payload || {};
             if (act === 'room') {
               closeAllModals(); closeNightDim(); closeDhikrFocus();

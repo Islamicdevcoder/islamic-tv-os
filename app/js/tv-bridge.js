@@ -621,14 +621,14 @@
     }).catch(() => {});
   }
   let _lastActivityReportMs = 0;
-  function reportActivity() {
+  function reportActivity(source) {
     const now = Date.now();
-    if (now - _lastActivityReportMs < 15000) return;
+    if (source !== 'launcher-launch' && now >= _lastActivityReportMs && now - _lastActivityReportMs < 500) return;
     _lastActivityReportMs = now;
     companionFetch(base + '/api/power/activity', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: '{}'
+      body: JSON.stringify({ source })
     }).catch(() => {});
   }
 
@@ -795,6 +795,7 @@
   probeCompanion();
 
   function stopBeforeLeave() {
+    if (getPlatformCapabilities().isRootedLg) reportActivity('launcher-launch');
     if (window.AudioEngine && typeof window.AudioEngine.stop === 'function') {
       try { window.AudioEngine.stop(); } catch (_) {}
     } else if (hasNativeAudio()) {

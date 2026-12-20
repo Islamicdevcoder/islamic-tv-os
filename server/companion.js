@@ -1067,8 +1067,10 @@ const FgApp = (() => {
     proc = child;
     const parse = createJsonStreamParser(msg => {
       if (proc !== child || !msg || msg.returnValue === false || typeof msg.appId !== 'string') return;
+      const previous = appId;
       appId = msg.appId;
       freshMs = Date.now();
+      if (previous && appId && previous !== appId) PowerSaverCtrl.foregroundChanged(previous, appId);
     });
     if (child.stdout) child.stdout.on('data', parse);
     const gone = () => {
@@ -2143,7 +2145,7 @@ const DisplayCtrl = (() => {
     if (target !== 0 && target !== 1 && target !== 2) {
       return Promise.reject(Object.assign(new Error('Invalid display step'), { status: 400 }));
     }
-    if (!(opts && opts.internal)) PowerSaverCtrl.markActivity();
+    if (!(opts && opts.internal)) PowerSaverCtrl.markActivity('display-mode');
     return enqueue(async () => {
       try {
         if (target !== 2 && (state.powerState === 'Screen Off' || state.step === 2)) {
@@ -2167,6 +2169,7 @@ const DisplayCtrl = (() => {
           }
         } else if (target === 2) {
           await delay(260);
+          if (opts && opts.stillIdle && !opts.stillIdle()) return getStatus();
           await screen(false);
           state.powerState = 'Screen Off';
           commitStep(2, state.surface);
@@ -2269,13 +2272,15 @@ const DisplayCtrl = (() => {
       commitStep(2, state.surface);
     } else if (prev === 'Screen Off' && next === 'Active') {
       state.lastWakeMs = Date.now();
+      PowerSaverCtrl.noteWake();
       if (state.step === 2) {
-        setStep(0).catch(() => {});
+        setStep(0, { internal: true }).catch(() => {});
       } else {
         enqueue(() => state.step !== 1 && restoreFromJournal()).catch(() => {});
       }
     } else if (isStandbyState(prev) && next === 'Active') {
       state.lastWakeMs = Date.now();
+      PowerSaverCtrl.noteWake();
       ScreenSaverVeto.enable();
       PowerSaverCtrl.checkPrayerWakeOnBoot().then(matched => {
         if (!matched) {
@@ -2318,7 +2323,10 @@ const DisplayCtrl = (() => {
   }
 
   function restoreBacklight() {
-    return enqueue(() => restoreFromJournal());
+    return enqueue(async () => {
+      await restoreFromJournal();
+      if (state.step === 1) commitStep(0, 'home');
+    });
   }
 
   return { setStep, cycleAppsKey, getStatus, applyNightBacklight, restoreBacklight, startWatchers, shutdown };
@@ -2354,7 +2362,7 @@ const PowerSaverCtrl = (() => {
   let checkingBoot = true;
   try { armedWake = readStored('auto-wake.json', null); } catch (_) {}
   try { alarm = readStored('suhoor.json', {}) || {}; } catch (_) {}
-  let lastBootCheckMs = 0;
+  let lastBootCheckMs = 0, pendingReason = false;
   let standbyInFlight = false;
   let idleTimer = null;
   let bootWakeTimer = null;
@@ -2402,8 +2410,12 @@ const PowerSaverCtrl = (() => {
       } else if (strict) fail(400, 'Invalid idleDimMin');
     } else if (Object.prototype.hasOwnProperty.call(raw, 'idleMinutes')) {
       const n = Number(raw.idleMinutes);
-      if (Number.isInteger(n) && n >= 1 && n <= 240) out.idleMinutes = n;
-      else if (strict) fail(400, 'Invalid idleMinutes');
+      if (Number.isInteger(n) && n >= 1 && n <= 240) {
+        out.idleMinutes = n;
+        // An explicit timed power-off request means standby. Old saved configs
+        // always included the remembered duration, even when idle was disabled.
+        if (strict && raw.idleAction === 'off') out.idleAction = 'standby';
+      } else if (strict) fail(400, 'Invalid idleMinutes');
     }
     if (typeof raw.fajrNightDim === 'boolean') out.fajrNightDim = raw.fajrNightDim;
     if (Object.prototype.hasOwnProperty.call(raw, 'prayerWake')) {
@@ -2568,15 +2580,23 @@ const PowerSaverCtrl = (() => {
       lunaCall(FG_URI, {}).catch(() => null),
       lunaCall('luna://com.webos.service.tvpower/power/getPowerState', {}).catch(() => null)
     ]);
-    return gen === activityGen && fg && fg.returnValue !== false && fg.appId === 'com.webos.app.home' &&
-      power && power.returnValue !== false && (power.state === 'Active' || power.state === 'Screen Off');
+    if (gen !== activityGen) return false;
+    if (!fg || fg.returnValue === false || !fg.appId || !power || power.returnValue === false) {
+      console.warn('[power] standby skipped (source=probe-failed)');
+      return false;
+    }
+    if (fg.appId !== 'com.webos.app.home' || (power.state !== 'Active' && power.state !== 'Screen Off')) {
+      if (autoWakeSession) console.log('[power] standby skipped (source=foreground-or-power)');
+      return false;
+    }
+    return true;
   }
 
-  async function goStandby(gen = activityGen) {
+  async function goStandby(gen = activityGen, stillIdle) {
     if (standbyInFlight) return;
     standbyInFlight = true;
     try {
-      if (!await safeToStandby(gen) || gen !== activityGen) return;
+      if (!await safeToStandby(gen) || gen !== activityGen || (stillIdle && !stillIdle())) return;
       console.log('[power] entering safe standby');
       TvMedia.handleStop();
       await AdhanCtrl.restoreVolume().catch(() => {});
@@ -2590,7 +2610,7 @@ const PowerSaverCtrl = (() => {
       if (hasLuna) {
         let res = null;
         try {
-          if (!await safeToStandby(gen) || gen !== activityGen) return;
+          if (!await safeToStandby(gen) || gen !== activityGen || (stillIdle && !stillIdle())) return;
           res = await lunaCall('luna://com.webos.service.tvpower/power/powerOff', { reason: 'remoteKey' });
         } catch (err) {
           console.warn('[power] powerOff remoteKey failed:', err && err.message);
@@ -2598,8 +2618,9 @@ const PowerSaverCtrl = (() => {
         if (!res || res.returnValue !== true) {
           await delay(600);
           try {
-            if (!await safeToStandby(gen) || gen !== activityGen) return;
-            await lunaCall('luna://com.webos.service.tvpower/power/powerOff', { reason: 'localKey' });
+            if (!await safeToStandby(gen) || gen !== activityGen || (stillIdle && !stillIdle())) return;
+            res = await lunaCall('luna://com.webos.service.tvpower/power/powerOff', { reason: 'localKey' });
+            if (!res || res.returnValue !== true) console.warn('[power] powerOff rejected');
           } catch (err) {
             console.warn('[power] powerOff localKey failed:', err && err.message);
           }
@@ -2627,9 +2648,21 @@ const PowerSaverCtrl = (() => {
       if (autoWakeSession !== s) return;
       const left = s.shutdownAt - Date.now();
       if (left > 0) { postAdhanStandbyTimer = setTimeout(expire, left); if (postAdhanStandbyTimer.unref) postAdhanStandbyTimer.unref(); return; }
-      const gen = activityGen;
-      clearAutoWake();
-      goStandby(gen).catch(err => console.warn('[power] standby:', err.message));
+      // A long Adhan may still be playing at the six-minute fallback.
+      const audio = TvMedia.status().state;
+      if (s.afterAdhanOff === 'immediate' && audio.isAdhan && (audio.loading || audio.playing) &&
+          Date.now() < s.prayerTimeMs + 10 * 60000) {
+        s.shutdownAt = Date.now() + 5000;
+        return armStandbyTimer(s);
+      }
+      // Keep ownership through both safety probes, including the localKey retry.
+      goStandby().catch(err => console.warn('[power] standby:', err.message)).finally(() => {
+        if (autoWakeSession !== s) return;
+        clearAutoWake();
+        if (s.nightDim && DisplayCtrl.getStatus().step === 1) {
+          DisplayCtrl.restoreBacklight().catch(err => console.warn('[display] standby cleanup:', err.message));
+        }
+      });
     };
     postAdhanStandbyTimer = setTimeout(expire, Math.max(0, s.shutdownAt - Date.now()));
     if (postAdhanStandbyTimer.unref) postAdhanStandbyTimer.unref();
@@ -2648,41 +2681,63 @@ const PowerSaverCtrl = (() => {
   function onAdhanEnded(occurrenceId) {
     const s = autoWakeSession;
     if (!s || s.prayerKey === 'suhoor') return;
-    if (occurrenceId && s.occurrenceId && occurrenceId !== s.occurrenceId) return;
-    if (s.afterAdhanOff !== 'immediate') return;
-    const graceMs = 20000;
-    s.shutdownAt = Math.min(s.shutdownAt || Infinity, Date.now() + graceMs);
+    if (occurrenceId !== s.occurrenceId || s.adhanEnded || s.afterAdhanOff !== 'immediate') return;
+    s.adhanEnded = true;
+    s.shutdownAt = Date.now() + 20000;
     console.log('[power] Adhan finished during auto-wake (' + s.prayerKey + ') — entering standby in ' + Math.round((s.shutdownAt - Date.now()) / 1000) + 's');
     armStandbyTimer(s);
     TvMedia.emitEvent({ type: 'auto-wake', session: s });
   }
 
-  function markActivity() {
+  function noteWake() {
+    // Sleep is not idle time. A power transition alone is not a manual veto.
+    activityGen++;
+    lastActivityMs = Date.now();
+  }
+
+  function foregroundChanged(previous, current) {
+    if (DisplayCtrl.getStatus().powerState !== 'Active') return;
+    if (previous === 'com.webos.app.home' && current !== 'com.webos.app.screensaver') {
+      markActivity('foreground-app');
+    } else if (current === 'com.webos.app.home' && previous !== 'com.webos.app.screensaver') {
+      lastActivityMs = Date.now();
+    }
+  }
+
+  function markActivity(source) {
     activityGen++;
     lastManualInputAt = lastActivityMs = Date.now();
     if (autoWakeSession) {
+      const dimmed = autoWakeSession.nightDim;
       clearAutoWake();
-      console.log('[power] auto-wake session cancelled by activity');
+      console.log('[power] auto-wake session cancelled by activity (source=' + source + ')');
+      // Queue behind even an in-flight dim, without lighting a sleeping panel.
+      if (dimmed) DisplayCtrl.restoreBacklight().catch(err => console.warn('[display] activity restore failed:', err.message));
     }
   }
 
   async function checkPrayerWakeOnBoot() {
     const s = armedWake, now = Date.now(), activity = activityGen;
-    if (!hasLuna || !s || !s.armed || autoWakeSession || now - lastBootCheckMs < 1500 ||
+    if (!hasLuna || !s || !s.armed || autoWakeSession || DisplayCtrl.getStatus().powerState !== 'Active' ||
+        now - lastBootCheckMs < 1500 ||
         s.armedAt >= s.wakeAt || now < s.wakeAt - 90000 || now - s.wakeAt > 300000 ||
         s.occurrenceId !== s.prayerKey + ':' + s.prayerTimeMs) return false;
     const manualCutoff = checkingBoot ? bootStartedAt : Math.max(lastStandbyAt, s.wakeAt - 90000);
-    if (lastManualInputAt > manualCutoff) return false;
+    if (lastManualInputAt && lastManualInputAt >= manualCutoff) return false;
     const expected = Math.floor((s.prayerTimeMs - (s.prayerKey === 'suhoor' ? 0 : cfg.wakeBeforeMin * 60000)) / 60000) * 60000;
     if (s.wakeAt !== expected) return false;
     const candidates = s.prayerKey === 'suhoor' ? suhoor : cfg.prayerWake ? prayers : [];
     if (!candidates.some(p => p.key === s.prayerKey && p.timeMs === s.prayerTimeMs)) return false;
     lastBootCheckMs = now;
+    pendingReason = true;
     const res = await lunaCall('luna://com.webos.service.tvpower/power/getPowerOnReason', {}).catch(() => null);
     const reason = String(res && (res.reason || res.powerOnReason || res.powerOnType) || '').replace(/[\s_-]/g, '');
-    if (!/^(?:timer|ontimer|timeron|wakeuptimer|rtcalarm|rtc|rtctimer|powerontimer)$/i.test(reason) ||
+    pendingReason = !reason || res.returnValue === false;
+    if (pendingReason || !/^(?:timer|ontimer|timeron|wakeuptimer|rtcalarm|rtc|rtctimer|powerontimer)$/i.test(reason) ||
         activity !== activityGen || s !== armedWake) {
-      console.log('[power] wake check skipped for ' + s.prayerKey + ' (reason=' + (reason || 'none') + ')');
+      const why = activity !== activityGen ? 'activity' : s !== armedWake ? 'timer-changed' :
+        pendingReason ? 'unavailable' : 'non-timer';
+      console.log('[power] wake check skipped for ' + s.prayerKey + ' (reason=' + why + ')');
       return false;
     }
     await persist('auto-wake.json', 'null');
@@ -2693,7 +2748,11 @@ const PowerSaverCtrl = (() => {
     console.log('[power] auto-wake verified for ' + s.prayerKey + ' (reason=' + reason + ', afterAdhanOff=' + s.afterAdhanOff + ')');
     if (s.nightDim) await DisplayCtrl.setStep(1, { internal: true }).catch(() => {});
     if (autoWakeSession === s) {
-      lunaCall('luna://com.webos.applicationManager/launch', { id: 'com.webos.app.home' }).catch(() => {});
+      const fg = await lunaCall(FG_URI, {}).catch(() => null);
+      if (autoWakeSession !== s) return true;
+      if (!fg || fg.appId !== 'com.webos.app.home') {
+        lunaCall('luna://com.webos.applicationManager/launch', { id: 'com.webos.app.home' }).catch(() => {});
+      }
       TvMedia.emitEvent({ type: 'auto-wake', session: s });
     }
     return true;
@@ -2733,7 +2792,7 @@ const PowerSaverCtrl = (() => {
     const snooze = body.action === 'snooze' ? Date.now() + 300000 : 0;
     if (snooze && snooze >= p.fajrMs - 10 * 60000) fail(409, 'Snooze would reach Imsak');
     // Cancel even if the matching shutdown has already started awaiting Luna.
-    if (snooze && (!autoWakeSession || autoWakeSession.occurrenceId === p.occurrenceId)) markActivity();
+    if (snooze && (!autoWakeSession || autoWakeSession.occurrenceId === p.occurrenceId)) markActivity('suhoor-snooze');
     clearTimeout(alarmStop);
     if (alarmToken !== null && TvMedia.status().state.token === alarmToken) TvMedia.handleStop();
     alarmToken = null;
@@ -2755,11 +2814,11 @@ const PowerSaverCtrl = (() => {
   function updateConfig(body) {
     return enqueueConfigOp(async () => {
       const patch = sanitizeConfigPatch(body, true);
+      if (Object.keys(patch).some(key => patch[key] !== cfg[key])) markActivity('power-config');
       const hadWake = !!cfg.prayerWake;
       const next = Object.assign({}, cfg, patch);
       await persist('power-config.json', JSON.stringify(next));
       cfg = next;
-      if (hadWake && !cfg.prayerWake && autoWakeSession && autoWakeSession.prayerKey !== 'suhoor') clearAutoWake();
       await armNextPrayerWake({ forceDisarm: hadWake && !cfg.prayerWake });
       const dm = DisplayCtrl.getStatus();
       if (dm.step === 1 && dm.surface === 'home') {
@@ -2832,31 +2891,42 @@ const PowerSaverCtrl = (() => {
         if ((cfg.prayerWake || nextAlarm()) && (!nextWake || !nextWake.armed || now > nextWake.wakeMs + 6 * 60000)) {
           armNextPrayerWake().catch(() => {});
         }
-        const dm = DisplayCtrl.getStatus();
-        const audioState = TvMedia.status().state;
-        if (autoWakeSession || audioState.playing || audioState.loading || !hasLuna ||
-            dm.step === 2 || cfg.idleAction === 'off' || now - lastActivityMs < cfg.idleMinutes * 60000) return;
-        FgApp.get().then(fg => {
-          if (!fg || fg.appId !== 'com.webos.app.home' || lastActivityMs > now || autoWakeSession) return;
-          const state = TvMedia.status().state;
-          if (state.playing || state.loading) return;
-          lastActivityMs = Date.now();
-          if (cfg.idleAction === 'standby') return goStandby();
-          return DisplayCtrl.setStep(2, { internal: true });
-        }).catch(() => {});
+        const gen = activityGen;
+        const stillIdle = () => {
+          const dm = DisplayCtrl.getStatus(), audio = TvMedia.status().state;
+          return gen === activityGen && !autoWakeSession && !audio.playing && !audio.loading &&
+            dm.powerState === 'Active' && dm.step !== 2 && cfg.idleAction !== 'off' &&
+            Date.now() - lastActivityMs >= cfg.idleMinutes * 60000;
+        };
+        if (!hasLuna || standbyInFlight || !stillIdle()) return;
+        // Failed probes don't buy another full idle period. Retry on the next tick.
+        if (cfg.idleAction === 'standby') {
+          goStandby(gen, stillIdle).catch(err => console.warn('[power] idle standby:', err.message));
+        } else {
+          lunaCall(FG_URI, {}).then(fg => {
+            if (!fg || fg.returnValue === false || fg.appId !== 'com.webos.app.home' || !stillIdle()) return;
+            return DisplayCtrl.setStep(2, { internal: true, stillIdle });
+          }).catch(() => {});
+        }
       }, 30000);
       if (idleTimer.unref) idleTimer.unref();
     }
     if (!bootWakeTimer) {
-      bootWakeTimer = setTimeout(() => {
+      // Cold boots can expose the power reason late, just like Quick Start+.
+      // Do not overwrite the armed occurrence before the second check.
+      const verify = async retry => {
+        const matched = await checkPrayerWakeOnBoot().catch(() => false);
+        if (!bootWakeTimer) return;
+        if (!matched && !retry && armedWake && pendingReason) {
+          bootWakeTimer = setTimeout(() => verify(true), 2500);
+          if (bootWakeTimer.unref) bootWakeTimer.unref();
+          return;
+        }
         bootWakeTimer = null;
-        checkPrayerWakeOnBoot()
-          .catch(() => {})
-          .then(() => {
-            checkingBoot = false;
-            return armNextPrayerWake().catch(() => {});
-          });
-      }, 4000);
+        checkingBoot = false;
+        armNextPrayerWake().catch(() => {});
+      };
+      bootWakeTimer = setTimeout(() => verify(false), 4000);
       if (bootWakeTimer.unref) bootWakeTimer.unref();
     }
   }
@@ -2876,7 +2946,7 @@ const PowerSaverCtrl = (() => {
     disarmOnTimer,
     armNextPrayerWake,
     goStandby,
-    noteStandby,
+    noteStandby, noteWake, foregroundChanged,
     clearAutoWake,
     onAdhanEnded,
     controlAlarm, bindAlarmAudio,
@@ -2916,7 +2986,7 @@ const SleepCtrl = (() => {
     trackToken = null;
     TvMedia.emitEvent(Object.assign({ type: 'sleep-update' }, status()));
     TvMedia.handleStop();
-    DisplayCtrl.setStep(2).catch(() => {});
+    DisplayCtrl.setStep(2, { internal: true }).catch(() => {});
     TvMedia.emitEvent({ type: 'sleep-ended', ts: Date.now() });
     return true;
   }
@@ -2946,7 +3016,7 @@ const SleepCtrl = (() => {
       endsAt = 0;
       console.log('[sleep] timer expired -> stopping audio & turning off screen');
       TvMedia.handleStop();
-      DisplayCtrl.setStep(2).catch(() => {});
+      DisplayCtrl.setStep(2, { internal: true }).catch(() => {});
       TvMedia.emitEvent({ type: 'sleep-ended', ts: Date.now() });
     }, mins * 60000);
     if (timer.unref) timer.unref();
@@ -5722,7 +5792,7 @@ const AdhanCtrl = (() => {
   function play(id, prayer, req) {
     requireParent(req);
     if (active.size || (session && !session.preview && !session.completed)) fail(409, 'Scheduled Adhan is active');
-    if (req) PowerSaverCtrl.markActivity();
+    if (req) PowerSaverCtrl.markActivity('adhan-preview');
     prayer = prayer || (id === 'fajr' ? 'fajr' : 'preview');
     const a = RemoteCtrl.settings().adhan || {};
     return playback({ preview: true, key: 'preview:' + Date.now(), prayer,
@@ -5994,7 +6064,7 @@ function watchRemoteKeys() {
           if (partial.length > 8192) partial = partial.slice(-8192);
           for (let i = 0; i < lines.length; i++) {
             if (ANY_BUTTON_RE.test(lines[i])) {
-              PowerSaverCtrl.markActivity();
+              PowerSaverCtrl.markActivity('remote-key');
               if (ALEXA_RE.test(lines[i])) triggerAlexa();
               else if (APPS_RE.test(lines[i])) triggerApps();
             }
@@ -6604,7 +6674,7 @@ const RemoteCtrl = (() => {
   async function action(body, req) {
     authorizeAction(req, body);
     const act = body && body.action;
-    if (act !== 'adhan-test') PowerSaverCtrl.markActivity();
+    if (act !== 'adhan-test') PowerSaverCtrl.markActivity(act === 'launch' ? 'studio-launch' : 'studio-command');
     if (act === 'safe-mode') {
       const enabled = (body.payload || body).enabled;
       await SettingsMirrorCtrl.save({ safeMode: enabled }, req, true);
@@ -6724,7 +6794,7 @@ const RemoteCtrl = (() => {
     }
   }
   async function update(body) {
-    PowerSaverCtrl.markActivity();
+    PowerSaverCtrl.markActivity('studio-settings');
     const patch = 'patch' in body ? cleanPatch(body.patch) : {};
     if ('power' in body) await PowerSaverCtrl.updateConfig(objectBody(body.power));
     if (Object.keys(patch).length) await enqueue(patch);
@@ -7277,7 +7347,7 @@ const server = http.createServer(async (req,res) => {
         else if (route === '/api/remote/settings') result = await RemoteCtrl.update(body);
         else if (route === '/api/remote/action') result = await RemoteCtrl.action(body, req);
         else if (route === '/api/remote/next-room') {
-          PowerSaverCtrl.markActivity();
+          PowerSaverCtrl.markActivity('studio-next-room');
           result = await TvMedia.sendCommand('next-room');
         }
         else fail(404, 'Route not found');
@@ -7409,7 +7479,7 @@ const server = http.createServer(async (req,res) => {
     }
     else if (req.method === 'POST' && route === '/api/audio/play') {
       const body = await readBody(req);
-      if (!body.suhoorOccurrenceId) PowerSaverCtrl.markActivity();
+      if (!body.suhoorOccurrenceId) PowerSaverCtrl.markActivity('audio-play');
       if (body && typeof body.url === 'string' && CustomCtrl.isPrivateUrl(body.url)) body.url = '';
       if (body && Array.isArray(body.urls)) {
         body.urls = body.urls.filter(u => typeof u === 'string' && !CustomCtrl.isPrivateUrl(u));
@@ -7443,7 +7513,10 @@ const server = http.createServer(async (req,res) => {
       result = await PowerSaverCtrl.updatePrayers(await readBody(req));
     }
     else if (req.method === 'POST' && route === '/api/power/activity') {
-      PowerSaverCtrl.markActivity();
+      const { source } = objectBody(await readBody(req, 512));
+      // Previous launchers sent {} for keys and clicks. Never log arbitrary request text.
+      if (source === undefined) PowerSaverCtrl.markActivity('legacy-launcher');
+      else if (['launcher-key', 'launcher-click', 'launcher-launch'].includes(source)) PowerSaverCtrl.markActivity(source);
       result = { ok: true };
     }
     else if (req.method === 'POST' && route === '/api/custom') {
@@ -7492,6 +7565,7 @@ const server = http.createServer(async (req,res) => {
       if (!hasLuna) {
         result = { ok: false, simulated: true };
       } else {
+        PowerSaverCtrl.markActivity('youtube-launch');
         TvMedia.handleStop();
         const r = await lunaCall('luna://com.webos.applicationManager/launch', {
           id: 'youtube.leanback.v4',
