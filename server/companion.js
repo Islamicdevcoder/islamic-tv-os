@@ -1260,8 +1260,32 @@ const TvMedia = (() => {
   };
   const FG_WHITELIST = new Set(['com.webos.app.home', 'com.webos.app.screensaver', 'com.webos.app.notificationcenter', '']);
 
+  // Glasshouse swaps apps/own after upload. Deploy restarts us before that
+  // swap, OTA after it. Recheck on the existing heartbeat as well as reconnect.
+  async function checkLauncher(client) {
+    if (!hasLuna || !client.isLauncher || !client.launcherRev) return;
+    const rev = await fsp.readFile('/var/lib/tvweb/home-launcher/apps/own/launcher-rev.txt', 'utf8');
+    if (!/^[a-f0-9]{20}$/.test(rev) || client.launcherRev === rev) return;
+    function idleHome() {
+      const dm = DisplayCtrl.getStatus();
+      return sseClients.has(client) && dm.powerState === 'Active' && dm.step === 0 &&
+        !cur.playing && !cur.loading && !cur.paused && !PowerSaverCtrl.wakeBusy();
+    }
+    if (!idleHome()) return;
+    // Never launch, close or activate Home. Fail closed on either stale/failed probe.
+    const [power, fg] = await Promise.all([
+      lunaCall('luna://com.webos.service.tvpower/power/getPowerState', {}),
+      lunaCall(FG_URI, {})
+    ]);
+    if (!power || power.returnValue === false || power.state !== 'Active' ||
+        !fg || fg.returnValue === false || fg.appId !== 'com.webos.app.home' || !idleHome()) return;
+    writeEvent(client, eventLine({ type: 'reload-launcher', launcherRev: rev }, true));
+  }
+
   const pingTimer = setInterval(() => {
-    for (const client of sseClients) writeEvent(client, ': ping\n\n');
+    for (const client of sseClients) {
+      if (writeEvent(client, ': ping\n\n')) checkLauncher(client).catch(() => {});
+    }
   }, 25000);
   if (pingTimer.unref) pingTimer.unref();
 
@@ -1839,7 +1863,7 @@ const TvMedia = (() => {
     };
   }
 
-  function handleEvents(req, res, role) {
+  function handleEvents(req, res, role, launcherRev) {
     res.trusted = CustomCtrl.isLoopbackReq(req);
     res.isLauncher = role === 'launcher' && res.trusted;
     if (sseClients.size >= MAX_SSE_CLIENTS) {
@@ -1880,6 +1904,13 @@ const TvMedia = (() => {
       }
     }
     sseClients.add(res);
+    if (res.isLauncher) {
+      // A page delivered by a pre-stamp OTA can still support the protocol.
+      // Legacy pages omit the parameter and rely on Glasshouse's own heartbeat.
+      res.launcherRev = launcherRev === '' ? 'unstamped' : /^[a-f0-9]{20}$/.test(launcherRev) ? launcherRev : '';
+      console.log('[launcher] connected rev=' + (res.launcherRev || 'legacy'));
+      checkLauncher(res).catch(() => {});
+    }
   }
 
   function shutdown() {
@@ -2144,6 +2175,16 @@ const DisplayCtrl = (() => {
     const target = Number(targetStep);
     if (target !== 0 && target !== 1 && target !== 2) {
       return Promise.reject(Object.assign(new Error('Invalid display step'), { status: 400 }));
+    }
+    // Old Home pages POST a reset on webOSRelaunch. Drop it before both
+    // markActivity and enqueue: an in-flight timer dim still reports step 0,
+    // and a queued restore would undo it even without cancelling the timer.
+    if (target === 0 && opts && opts.implicitLauncher) {
+      if (PowerSaverCtrl.hasAutoWake()) {
+        console.log('[display] ignored implicit Home reset during auto-wake (step=' + state.step + ')');
+        return Promise.resolve(getStatus());
+      }
+      if (state.step === 0) return Promise.resolve(getStatus());
     }
     if (!(opts && opts.internal)) PowerSaverCtrl.markActivity('display-mode');
     return enqueue(async () => {
@@ -2951,6 +2992,9 @@ const PowerSaverCtrl = (() => {
     onAdhanEnded,
     controlAlarm, bindAlarmAudio,
     markActivity,
+    hasAutoWake: () => !!autoWakeSession,
+    wakeBusy: () => checkingBoot || !!autoWakeSession || standbyInFlight || alarm.endsAt > Date.now() ||
+      (pendingReason && Date.now() - lastBootCheckMs < 10000),
     checkPrayerWakeOnBoot,
     getConfig,
     updateConfig,
@@ -7292,7 +7336,10 @@ const server = http.createServer(async (req,res) => {
         if (!(CustomCtrl.isLoopbackReq(req) && route === '/api/power/prayers')) requireParent(req);
       }
     }
-    if (req.method === 'GET' && route === '/api/audio/events') return TvMedia.handleEvents(req, res, target.searchParams.get('role') || target.searchParams.get('client'));
+    if (req.method === 'GET' && route === '/api/audio/events') {
+      return TvMedia.handleEvents(req, res, target.searchParams.get('role') || target.searchParams.get('client'),
+        target.searchParams.get('launcherRev'));
+    }
     if (route === '/api/scholars/catalog' && req.method === 'GET') {
       result = await ScholarCatalog(target.searchParams.get('id'));
     } else if (route === '/api/heweny/progress' || route === '/api/scholars/progress') {
@@ -7494,10 +7541,12 @@ const server = http.createServer(async (req,res) => {
     else if (req.method === 'POST' && route === '/api/audio/resume') result = await TvMedia.handleResume();
     else if (req.method === 'POST' && route === '/api/audio/stop') result = TvMedia.handleStop();
     else if (req.method === 'POST' && route === '/api/display/mode') {
-      const body = await readBody(req);
-      const step = Number(body && body.step);
+      const body = objectBody(await readBody(req));
+      const step = Number(body.step);
       if (step !== 0 && step !== 1 && step !== 2) fail(400, 'Invalid display step');
-      result = await DisplayCtrl.setStep(step);
+      result = await DisplayCtrl.setStep(step, {
+        implicitLauncher: CustomCtrl.isLoopbackReq(req) && body.user !== true
+      });
     }
     else if (req.method === 'POST' && route === '/api/sleep/set') {
       const body = await readBody(req);

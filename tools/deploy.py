@@ -1,8 +1,10 @@
 """Package the launcher, install the TV companion and optionally select Custom Home."""
 import argparse
+import hashlib
 import io
 import json
 import os
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -146,16 +148,31 @@ fi
 def package(destination):
     app = ROOT / "app"
     manifest = json.loads((app / "appinfo.json").read_text(encoding="utf-8"))
-    if not (app / manifest["main"]).is_file():
+    if manifest["main"] != "index.html" or not (app / "index.html").is_file():
         raise ValueError("Missing launcher entry point")
     with tempfile.NamedTemporaryFile(dir=destination.parent, delete=False) as temp:
         temp_path = Path(temp.name)
     try:
         with ZipFile(temp_path, "w", ZIP_DEFLATED) as archive:
-            for item in sorted(app.rglob("*")):
-                if item.is_file() and not item.is_symlink():
-                    archive.write(item, item.relative_to(app).as_posix())
+            # Same content stamp as OTA, including same-version hotfixes. Glasshouse
+            # swaps the extracted directory only after a successful upload.
+            digest = hashlib.sha256()
+            files = sorted((item.relative_to(app).as_posix(), item) for item in app.rglob("*")
+                           if item.is_file() and not item.is_symlink())
+            for name, item in files:
+                data = item.read_bytes()
+                digest.update(name.encode("utf-8") + b"\0" + hashlib.sha256(data).digest())
+                if name == "index.html":
+                    index = data
+                else:
+                    archive.writestr(name, data)
+            rev = digest.hexdigest()[:20]
+            html = index.decode("utf-8").replace("<html ", f'<html data-launcher-rev="{rev}" ', 1)
+            html = re.sub(r'(src="js/[^"]+\.js|href="css/[^"]+\.css)"', rf'\1?v={rev}"', html)
+            archive.writestr("index.html", html)
+            archive.writestr("launcher-rev.txt", rev)
         os.replace(temp_path, destination)
+        return rev
     finally:
         if temp_path.exists():
             temp_path.unlink()
@@ -237,7 +254,7 @@ def main():
     parser.add_argument("--ssh-host", default=DEFAULT_SSH_HOST, help="SSH host alias for the same TV (or set TV_SSH_HOST / .deploy.local.json)")
     args = parser.parse_args()
     destination = ROOT / "islamic-tv.zip"
-    package(destination)
+    rev = package(destination)
     with urlopen(args.glasshouse.rstrip("/") + "/api/apps/install/status", timeout=60) as response:
         status = json.load(response)
     if not isinstance(status.get("sideload"), bool):
@@ -257,7 +274,7 @@ def main():
     if args.activate:
         post(args.glasshouse, "/api/home/launcher", b'{"choose":"own"}')
         post(args.glasshouse, "/api/home/enable", b'{}')
-    print(f"Uploaded {destination.name} and verified the TV companion on port 8085.")
+    print(f"Uploaded {destination.name} (launcher rev={rev}) and verified the TV companion on port 8085.")
     if args.activate:
         print("Glasshouse Custom Home activated.")
 

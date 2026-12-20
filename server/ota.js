@@ -462,7 +462,21 @@ async function prepare(stage, bundle, apk, version) {
     }
   }
   function* files() {
-    for (const name of launcher) yield [name, fs.readFileSync(appFile(name))];
+    // Keep in sync with tools/deploy.py. Stamp the uploaded files together so
+    // the companion never advertises an uninstalled or failed update.
+    const digest = crypto.createHash('sha256');
+    let index;
+    for (const name of launcher.sort()) {
+      const data = fs.readFileSync(appFile(name));
+      digest.update(name).update('\0').update(crypto.createHash('sha256').update(data).digest());
+      if (name === 'index.html') index = data;
+      else yield [name, data];
+    }
+    const rev = digest.digest('hex').slice(0, 20);
+    const html = index.toString('utf8').replace('<html ', '<html data-launcher-rev="' + rev + '" ')
+      .replace(/(src="js\/[^"]+\.js|href="css\/[^"]+\.css)"/g, '$1?v=' + rev + '"');
+    yield ['index.html', Buffer.from(html)];
+    yield ['launcher-rev.txt', Buffer.from(rev)];
   }
   return { names, zip: writeZip(files()) };
 }

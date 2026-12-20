@@ -55,6 +55,8 @@ function rig({ wake = true, mode = 'immediate', reason = 'onTimer', saved = {}, 
     if (!files.has(file)) throw Object.assign(Error('missing'), { code: 'ENOENT' });
     return files.get(file);
   };
+  const page = { family: true, posts: [], reloads: 0, rev: 'a'.repeat(20), audio: {} };
+  const storage = new Map();
   const listeners = {}, listen = (type, fn) => { (listeners[type] ||= []).push(fn); };
   const context = vm.createContext({
     Date: class extends Date { constructor(...args) { super(...(args.length ? args : [now])); } static now() { return now; } },
@@ -91,16 +93,24 @@ function rig({ wake = true, mode = 'immediate', reason = 'onTimer', saved = {}, 
     session: { occurrenceId, prayerKey: key }, lastEnded: null,
     authorizeAction() {}, stripSecrets: v => v, objectBody: v => v, BLOCKED_AUDIO_RE: /never-match/,
     capabilities: () => ({ isRootedLg: true }), hasBridge: () => true, window: { addEventListener: listen }, base: '',
-    stage: { addEventListener: listen, classList: { toggle() {} } }, document: { hidden: false, addEventListener: listen },
+    stage: { addEventListener: listen, classList: { toggle() {} } },
+    document: { hidden: false, addEventListener: listen, documentElement: { dataset: { launcherRev: page.rev } },
+      body: { classList: { contains: () => false } } },
+    $: () => ({ classList: { contains: () => false } }), DIRS: {},
+    sessionStorage: { getItem: k => storage.get(k), setItem: (k, v) => storage.set(k, v) },
+    location: { reload() { page.reloads++; } }, audioState: () => page.audio, topModal: () => page.modal,
+    CustomCtrl: { isLoopbackReq: req => !req.external }, page, MJ: {},
+    EventSource: class { constructor(url) { page.stream = this; this.url = url; } },
     paused: false, HAS_TAURI: false, tickTimer: null, lastTickMinute: null, lastClockMin: null, AE: null, ME: null,
     RM: {}, DF: {}, activeRoom: 'home', wakeNightDim() {}, stopCardTimer() {}, startCardTimer() {}, scheduleTick() {},
-    invalidatePrayerCache() {}, siblingSettings() {}, hideBlackFallback() {}, openNightDimLocal() {}, familyOpen: () => true,
+    invalidateFocusCache() {}, invalidatePrayerCache() {}, siblingSettings() {}, hideBlackFallback() {}, familyOpen: () => page.family,
     listeners,
     getPlatformCapabilities: () => ({ isRootedLg: true }), hasNativeAudio: () => false,
-    ND: { open: true }, DM: { step: 1 }, closeNightDimLocal() {}, closeDhikrFocus() {}, closeAllModals() {},
+    ND: { open: false }, DM: { step: 0 }, closeDhikrFocus() {}, closeAllModals() {},
     exitCursor() {}, clearMushafZen() {}, showRoom() {}, readBody: async req => req
   });
   const activity = section(server, "route === '/api/power/activity') {", 'result = { ok: true };').split('\n').slice(1).join('\n');
+  const display = section(server, "route === '/api/display/mode') {", "\n    }").split('\n').slice(1).join('\n');
   const controllers = section(server, 'const DisplayCtrl =', '// Companion-side Sleep Timer')
     .replace('return { setStep, cycleAppsKey,', 'return { acceptPowerState, setStep, cycleAppsKey,');
   const hooks = [
@@ -108,8 +118,12 @@ function rig({ wake = true, mode = 'immediate', reason = 'onTimer', saved = {}, 
     section(server, '  function completed() {', '  function noteVolume('),
     section(server, '  async function action(body, req)', '  async function update(body)'),
     section(app, '  let pointerEnabled =', '  function applyRemoteSettingsPatch'),
-    section(app, '  function bindLifecycle()', '  const supportedLang ='),
-    section(app, '  function closeNightDim()', '  function goScreenOff()'),
+    section(app, '  function reloadLauncher(', '  const supportedLang ='),
+    section(app, '  function closeNightDim(user)', '  function goScreenOff()'),
+    section(bridge, '  function setDisplayMode(', '  function getDisplayStatus('),
+    'function openNightDimLocal() { ND.open = true; } function closeNightDimLocal() { ND.open = false; }',
+    'async function postDisplay(req) { let result; ' + display + ' return result; }',
+    'function api(url, method, body) { page.posts.push(body); return postDisplay(body); }',
     section(bridge, '  let _lastActivityReportMs', '  let _audioTokenSeq'),
     section(bridge, '  function stopBeforeLeave()', '  window.TvBridge ='),
     'async function request(req) { ' + activity + ' }',
@@ -117,14 +131,16 @@ function rig({ wake = true, mode = 'immediate', reason = 'onTimer', saved = {}, 
     'window.TvBridge = { reportActivity, onHome(fn) { listeners.home = fn; }, onNativeAudioEvent(fn) { listeners.sse = fn; } };',
     'bindLifecycle(); bindPointer();',
     'function companionFetch(url, opts) { return request(JSON.parse(opts.body)); }',
-    'function bridge(name, step) { return DisplayCtrl.setStep(step); }',
-    '({ p: PowerSaverCtrl, d: DisplayCtrl, request, action, completed, goHomeFromSystem, onKey, stopBeforeLeave })'
+    'function bridge(name, step, user) { return setDisplayMode(step, user); }',
+    '({ p: PowerSaverCtrl, d: DisplayCtrl, request, action, completed, goHomeFromSystem, onKey, stopBeforeLeave,',
+    '   postDisplay, ND, DM })'
   ];
   const api = vm.runInContext(hooks.join('\n'), context);
   const power = state => { tv.power = state; api.d.acceptPowerState({ state }); };
   const active = () => api.p.getConfig().autoWakeSession;
   api.p.start();
   return { ...api, advance, active, tv, calls, logs, off, screens, audio, power, occurrenceId, listeners,
+    page, context, files,
     stored: () => JSON.parse(get('power-config.json')), document: context.document };
 }
 
@@ -178,6 +194,191 @@ test('warm Home relaunch while dimming and cold Home after boot both preserve ti
     assert.equal(r.p.getConfig().nextWake.key, 'dhuhr');
     assert.ok(!r.logs.join(' ').includes('private-data'));
   }
+});
+
+test('Dhuhr ignores stale local resets before verification, during journaling and after dimming', async () => {
+  const r = rig({ key: 'dhuhr' });
+  await r.postDisplay({ step: 0 });
+  let duringDim;
+  r.tv.hook = op => {
+    if (op === 'getSystemSettings' && r.active() && !duringDim) {
+      assert.equal(r.d.getStatus().step, 0);
+      duringDim = r.postDisplay({ step: 0 });
+    }
+  };
+  await r.advance(4000);
+  assert.ok(duringDim);
+  await duringDim;
+  for (const user of [undefined, false, 'true']) await r.postDisplay({ step: 0, user });
+  assert.ok(r.active(), r.logs.join('\n'));
+  assert.equal(r.tv.backlight, 0);
+  assert.equal(r.d.getStatus().step, 1);
+  assert.ok(r.logs.some(line => line.includes('ignored implicit Home reset during auto-wake (step=0)')));
+  assert.deepEqual(r.screens, []);
+  r.completed();
+  await r.advance(20250);
+  assert.deepEqual(r.off, ['remoteKey']);
+  assert.equal(r.tv.backlight, 100);
+});
+
+test('auto-wake SSE then Home relaunch preserves local dim without posting display changes', async () => {
+  const r = await boot();
+  r.listeners.sse({ type: 'auto-wake', session: r.active() });
+  r.listeners.home();
+  assert.equal(r.ND.open, true);
+  assert.equal(r.DM.step, 1);
+  r.listeners.sse({ type: 'display-mode', step: 0, surface: 'home' });
+  r.listeners.home();
+  assert.equal(r.ND.open, false);
+  assert.equal(r.DM.step, 0);
+  assert.deepEqual(r.page.posts, []);
+});
+
+test('explicit display exits and Studio restore dim or Screen Off and veto shutdown', async () => {
+  for (const input of ['launcher', 'studio', 'external', 'screen']) {
+    const r = await boot();
+    if (input === 'launcher') {
+      r.listeners.sse({ type: 'auto-wake', session: r.active() });
+      r.page.family = false;
+      r.onKey({ keyCode: 403, isTrusted: true, preventDefault() {} });
+      assert.equal(r.page.posts[0].user, true);
+    } else if (input === 'studio') await r.action({ action: 'display', step: 0 });
+    else if (input === 'external') await r.postDisplay({ step: 0, external: true });
+    else {
+      r.power('Screen Off');
+      await r.postDisplay({ step: 0, user: true });
+      assert.deepEqual(r.screens, [true]);
+    }
+    await flush();
+    assert.equal(r.active(), null);
+    assert.equal(r.tv.backlight, 100);
+    assert.equal(r.d.getStatus().step, 0);
+    r.completed();
+    await r.advance(10 * minute);
+    assert.deepEqual(r.off, []);
+  }
+});
+
+test('explicit reset while timer dim is pending still cancels and legacy manual exits still work', async () => {
+  const r = rig();
+  r.tv.hook = op => {
+    if (op === 'getSystemSettings' && r.active()) r.postDisplay({ step: 0, user: true });
+  };
+  await r.advance(4000);
+  assert.equal(r.active(), null);
+  assert.equal(r.tv.backlight, 100);
+  assert.ok(r.logs.some(line => line.includes('cancelled by activity (source=display-mode)')));
+  await r.postDisplay({ step: 1 });
+  assert.equal(r.tv.backlight, 0);
+  await r.postDisplay({ step: 0 });
+  assert.equal(r.tv.backlight, 100);
+});
+
+// Wire the real SSE handshake, heartbeat and bridge dispatch together without a socket.
+function connectLauncher(r) {
+  const { page, context } = r;
+  page.family = false;
+  context.cur = r.audio;
+  context.RemoteCtrl.pendingEvent = () => null;
+  const handle = vm.runInContext([
+    section(server, '  const MAX_SSE_CLIENTS =', '  async function sendCommand('),
+    section(server, '  async function checkLauncher(', '  function logAudio('),
+    section(server, '  function eventLine(', '  function emitAudio('),
+    section(server, '  function handleEvents(req, res, role,', '  function shutdown()'),
+    'function currentStateEvent() { return null; }',
+    'let _audioES, _audioReconnectTimer;',
+    'function adhanTerminal() { return false; }',
+    section(bridge, '  let _audioTokenSeq', '  function enqueueAudio('),
+    'hasNativeAudio = () => true; onNativeAudioEvent(listeners.sse); handleEvents'
+  ].join('\n'), context);
+  const query = new URL(page.stream.url, 'http://localhost').searchParams;
+  assert.equal(query.get('launcherRev'), page.rev);
+  const events = [];
+  handle({}, {
+    on() {}, writeHead() {}, write(line) {
+      if (line.startsWith('data: ')) {
+        const data = line.slice(6);
+        events.push(JSON.parse(data));
+        page.stream.onmessage({ data });
+      }
+      return true;
+    }
+  }, query.get('client'), query.get('launcherRev'));
+  return events;
+}
+
+const marker = '/var/lib/tvweb/home-launcher/apps/own/launcher-rev.txt';
+test('launcher retries after upload, skips matching builds and reloads at most once per revision', async () => {
+  const r = rig({ wake: false });
+  await r.advance(7000);
+  r.files.set(marker, r.page.rev);
+  const events = connectLauncher(r);
+  await r.advance(25000);
+  assert.equal(events.some(e => e.type === 'reload-launcher'), false);
+  r.files.set(marker, 'b'.repeat(20));
+  r.page.audio.playing = true;
+  await r.advance(25000);
+  assert.equal(r.page.reloads, 0);
+  assert.equal(events.at(-1).type, 'reload-launcher');
+  r.page.audio.playing = false;
+  r.page.modal = true;
+  await r.advance(25000);
+  r.page.modal = false;
+  r.document.hidden = true;
+  await r.advance(25000);
+  assert.equal(r.page.reloads, 0);
+  r.document.hidden = false;
+  await r.advance(75000);
+  assert.equal(r.page.reloads, 1);
+  r.files.set(marker, 'c'.repeat(20));
+  await r.advance(25000);
+  assert.equal(r.page.reloads, 2);
+  for (const launcherRev of [r.page.rev, 'b'.repeat(20), 'invalid']) {
+    r.listeners.sse({ type: 'reload-launcher', launcherRev });
+  }
+  assert.equal(r.page.reloads, 2);
+});
+
+test('OTA revision already installed when Home reconnects triggers one safe reload', async () => {
+  const r = rig({ wake: false });
+  await r.advance(7000);
+  r.files.set(marker, 'd'.repeat(20));
+  connectLauncher(r);
+  await flush();
+  assert.equal(r.page.reloads, 1);
+  await r.advance(25000);
+  assert.equal(r.page.reloads, 1);
+});
+
+test('launcher refresh fails closed during standby, other apps, audio, timer wake or lost storage', async () => {
+  const r = rig({ wake: false });
+  await r.advance(7000);
+  r.files.set(marker, 'c'.repeat(20));
+  r.tv.power = 'Active Standby';
+  const events = connectLauncher(r);
+  await flush();
+  r.tv.power = 'Active';
+  r.tv.fg = 'external';
+  await r.advance(25000);
+  r.tv.fg = home;
+  r.tv.failProbe = true;
+  await r.advance(25000);
+  r.tv.failProbe = false;
+  r.audio.playing = true;
+  await r.advance(25000);
+  assert.equal(events.some(e => e.type === 'reload-launcher'), false);
+  assert.equal(r.calls.includes('launch'), false);
+  assert.deepEqual(r.screens, []);
+  r.audio.playing = false;
+  r.context.sessionStorage.setItem = () => { throw Error('unavailable'); };
+  await r.advance(25000);
+  assert.equal(events.at(-1).type, 'reload-launcher');
+  assert.equal(r.page.reloads, 0);
+  const wake = await boot();
+  wake.files.set(marker, 'c'.repeat(20));
+  const waking = connectLauncher(wake);
+  await wake.advance(25000);
+  assert.equal(waking.some(e => e.type === 'reload-launcher'), false);
 });
 
 for (const [source, input] of [

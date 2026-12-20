@@ -2832,7 +2832,7 @@
     updateHint();
   }
 
-  function activate(el) {
+  function activate(el, user) {
     if (!el) return;
     invalidateFocusCache();
     el.classList.add('is-pressed');
@@ -2841,7 +2841,7 @@
     const fn = ACTIONS[act];
     if (fn && ['slCustomize', 'slRestore', 'openHomeTv', 'openTvStudio', 'dtOpenTv', 'tvpManual', 'tvpOpen', 'tvpWake'].indexOf(act) >= 0) {
       guardSafeMode(() => fn(el.dataset.arg, el));
-    } else if (fn) fn(el.dataset.arg, el);
+    } else if (fn) fn(el.dataset.arg, el, user);
     else if (el.matches(NATIVE_FOCUS)) el.click();
   }
 
@@ -2954,24 +2954,24 @@
   }
 
   function familyOpen() { return !!(window.FamilySync && window.FamilySync.isOpen()); }
-  function handleAppBack() {
+  function handleAppBack(user) {
     if (familyOpen()) { window.FamilySync.closeModal(); return true; }
-    if (DM.blackFallback) { hideBlackFallback(); DM.step = 0; bridge('setDisplayMode', 0); return true; }
+    if (DM.blackFallback) { hideBlackFallback(); DM.step = 0; bridge('setDisplayMode', 0, user); return true; }
     if (bannerVisible) { dismissPrayerBanner(); return true; }
     if (topModal()) { closeModal(); return true; }
     if (RM.open) { closeReading(); return true; }
     if (window.RamadanMode && typeof window.RamadanMode.handleBack === 'function' && window.RamadanMode.handleBack()) return true;
     if (MJ.open) { closeMasjid(); return true; }
     if (DF.open) { closeDhikrFocus(); return true; }
-    if (ND.open) { closeNightDim(); return true; }
+    if (ND.open) { closeNightDim(user); return true; }
     if (activeRoom === 'mushaf' && M.cursor >= 0) { exitCursor(); return true; }
     if (activeRoom === 'mushaf' && M.tafsirOpen) { toggleTafsir(false); return true; }
     if (extBack()) return true;
     if (activeRoom !== 'home') { showRoom('home'); return true; }
     return false;
   }
-  function goBack() {
-    if (!handleAppBack()) setFocus(defaultFocus());
+  function goBack(user) {
+    if (!handleAppBack(user)) setFocus(defaultFocus());
   }
   window.__ISLAMIC_BACK__ = handleAppBack;
 
@@ -4995,12 +4995,12 @@
     DM.surface = 'home';
     bridge('setDisplayMode', 1);
   }
-  function closeNightDim() {
+  function closeNightDim(user) {
     if (!ND.open && DM.step === 0) return;
     closeNightDimLocal();
     DM.step = 0;
     DM.surface = 'home';
-    bridge('setDisplayMode', 0);
+    bridge('setDisplayMode', 0, user);
   }
   function goScreenOff() {
     toast(T('tstScreenOff'), 3200);
@@ -6202,8 +6202,8 @@
         }).then((ok) => { if (!ok) toast(T('tstLiveTvFail')); });
       }, T('safeVerifyLiveTv'));
     },
-    nightDim: () => (ND.open ? closeNightDim() : openNightDim()),
-    nightDimExit: () => closeNightDim(),
+    nightDim: (arg, el, user) => (ND.open ? closeNightDim(user) : openNightDim()),
+    nightDimExit: (arg, el, user) => closeNightDim(user),
     ndPrev: () => transport('prev'),
     ndNext: () => transport('next'),
     ndToggle: () => transport('toggle'),
@@ -6774,7 +6774,7 @@
     if (DM.blackFallback) {
       hideBlackFallback();
       DM.step = 0;
-      bridge('setDisplayMode', 0);
+      bridge('setDisplayMode', 0, e.isTrusted);
       e.preventDefault();
       return;
     }
@@ -6809,18 +6809,18 @@
             if (act === 'df-prev' || act === 'df-next' || act === 'df-close' || act === 'dfPrev' || act === 'dfNext' || act === 'dfClose') activate(Focus.cur);
             else dhikrFocusTap();
           } else if (activeRoom === 'mushaf' && Focus.cur === bookEl() && M.cursor >= 0 && !topModal() && !ND.open) playCursor();
-          else if (Focus.cur && isUsable(Focus.cur)) activate(Focus.cur);
+          else if (Focus.cur && isUsable(Focus.cur)) activate(Focus.cur, e.isTrusted);
           else setFocus(defaultFocus());
           break;
-        case 461: case 27: case 8: goBack(); break;
-        case 403: if (ND.open) closeNightDim(); else openNightDim(); break;
+        case 461: case 27: case 8: goBack(e.isTrusted); break;
+        case 403: if (ND.open) closeNightDim(e.isTrusted); else openNightDim(); break;
         case 404: goScreenOff(); break;
         case 405:
           if (topModal() || ND.open || DF.open) break;
           if (activeRoom === 'mushaf') toggleTafsir();
           else if (activeRoom === 'home') cycleCard(1);
           break;
-        case 406: closeAllModals(); closeDhikrFocus(); closeNightDim(); showRoom('mushaf'); break;
+        case 406: closeAllModals(); closeDhikrFocus(); closeNightDim(e.isTrusted); showRoom('mushaf'); break;
         case 415: transport('play'); break;
         case 19: transport('pause'); break;
         case 10252: case 179: transport('toggle'); break;
@@ -6902,7 +6902,7 @@
       if (DM.blackFallback) {
         hideBlackFallback();
         DM.step = 0;
-        bridge('setDisplayMode', 0);
+        bridge('setDisplayMode', 0, e.isTrusted);
         return;
       }
       if (ND.open && !DF.open) wakeNightDim();
@@ -6930,7 +6930,7 @@
       if (!el || !inLayer(el)) return;
       if (el === bookEl() || el.hasAttribute('data-scrollbox')) { setFocus(el, { noScroll: true }); return; }
       setFocus(el, { noScroll: true });
-      activate(el);
+      activate(el, e.isTrusted);
     });
     stage.addEventListener('mousemove', (e) => {
       const x = e.clientX, y = e.clientY;
@@ -7089,6 +7089,23 @@
       else if (item.type === 'safe-mode') applyRemoteSafeMode(item.enabled);
     }
   }
+  function reloadLauncher(rev) {
+    // The companion retries on its SSE heartbeat while the revisions differ.
+    // Recheck local UI state in case the page was covered while the event travelled.
+    if (!capabilities().isRootedLg || !/^[a-f0-9]{20}$/.test(rev) ||
+        rev === document.documentElement.dataset.launcherRev || document.hidden || paused ||
+        activeRoom !== 'home' || topModal() || familyOpen() || RM.open || MJ.open || DF.open ||
+        ND.open || DM.step !== 0 || DM.blackFallback) return;
+    const audio = audioState();
+    if (audio && (audio.playing || audio.loading || audio.active)) return;
+    try {
+      const key = 'itv.launcherReload.' + rev;
+      if (sessionStorage.getItem(key)) return;
+      sessionStorage.setItem(key, '1');
+      location.reload();
+    } catch (_) { /* Without a persistent loop guard leave refresh to Glasshouse. */ }
+  }
+
   function bindLifecycle() {
     window.addEventListener('storage', siblingSettings);
     const b = window.TvBridge;
@@ -7127,7 +7144,9 @@
       try {
         b.onNativeAudioEvent((ev) => {
           if (!ev) return;
-          if (ev.type === 'next-room') {
+          if (ev.type === 'reload-launcher') {
+            reloadLauncher(ev.launcherRev);
+          } else if (ev.type === 'next-room') {
             cycleDockRoom();
           } else if (ev.type === 'display-mode') {
             const step = Number(ev.step) || 0;
@@ -7158,7 +7177,11 @@
             companionFired(ev);
           } else if (ev.type === 'auto-wake') {
             const session = ev.session || ev;
-            if (session.nightDim === true && !ND.open) openNightDimLocal();
+            if (session.nightDim === true && DM.step !== 2) {
+              DM.step = 1;
+              DM.surface = 'home';
+              openNightDimLocal();
+            }
           } else if (ev.type === 'suhoor-alarm') {
             showSuhoorControls(ev.alarm);
           } else if (ev.type === 'suhoor-ended') {

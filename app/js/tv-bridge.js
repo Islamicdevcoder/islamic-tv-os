@@ -532,8 +532,8 @@
   const panel = async state => {
     try { return (await api('/api/screen/'+state,'POST')).ok; } catch (_) { return false; }
   };
-  function setDisplayMode(step) {
-    return api('/api/display/mode', 'POST', { step: Number(step) || 0 });
+  function setDisplayMode(step, user) {
+    return api('/api/display/mode', 'POST', { step: Number(step) || 0, user: user === true });
   }
   function getDisplayStatus() {
     return api('/api/display/status');
@@ -688,7 +688,8 @@
     if (!hasNativeAudio() || _audioES || !_audioListeners.size || typeof EventSource === 'undefined') return;
     if (_audioReconnectTimer) { clearTimeout(_audioReconnectTimer); _audioReconnectTimer = null; }
     try {
-      const es = new EventSource(base + '/api/audio/events?client=launcher');
+      const rev = document.documentElement.dataset.launcherRev || '';
+      const es = new EventSource(base + '/api/audio/events?client=launcher&launcherRev=' + encodeURIComponent(rev));
       _audioES = es;
       es.onopen = () => {
         _audioReconnectMs = 2500;
@@ -700,7 +701,7 @@
         }
       };
       es.onmessage = ev => {
-        if (!ev || !ev.data) return;
+        if (_audioES !== es || !ev || !ev.data) return;
         let parsed;
         try { parsed = JSON.parse(ev.data); } catch (_) { return; }
         emitToListeners(parsed);
