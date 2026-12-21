@@ -97,7 +97,7 @@ test('Host header: rebinding names get 403, loopback, IP literals and LAN names 
   await ready;
   for (const host of ['evil.example.com', 'lgwebostv.attacker.com:' + PORT, 'rebind.127.0.0.1.nip.io'])
     assert.equal((await request('/api/health', { host })).status, 403, host);
-  for (const host of ['localhost:' + PORT, '127.0.0.1:' + PORT, '[::1]:' + PORT, '192.168.1.50:8085',
+  for (const host of ['localhost:' + PORT, '127.0.0.1:' + PORT, '[::1]:' + PORT, '203.0.113.50:8085',
     'lgwebostv', 'tv.lan:8085', 'LGwebOSTV.local', os.hostname()])
     assert.equal((await request('/api/health', { host })).status, 200, host);
   // The loopback launcher still bypasses the pairing PIN.
