@@ -452,6 +452,8 @@
     const out = Object.assign({}, S);
     delete out.safePinHash;
     delete out.safePinSet;
+    // Tells the companion this page stamps Adhan changes (pages from before it did not).
+    out.adhanStampAware = true;
     return out;
   }
   const saveSettings = (skipMirror, candidate) => {
@@ -7073,7 +7075,10 @@
       // A remote bookmark is not evidence that the earlier pages were read.
       merged.khatmah = { doneJuz: S.khatmah.doneJuz, lastPage: p.khatmah.lastPage || S.khatmah.lastPage || 1 };
     }
-    if (p.adhan && S.adhan) {
+    if (p.adhan && S.adhan && !fromStorage && adhanStamp(p.adhan) < adhanStamp(S.adhan)) {
+      // A newer choice was made on this TV after the remote patch was sent.
+      merged.adhan = S.adhan;
+    } else if (p.adhan && S.adhan) {
       merged.adhan = Object.assign({}, S.adhan, p.adhan);
       merged.adhan.prayers = Object.assign({}, S.adhan.prayers, p.adhan.prayers);
       merged.adhan.perPrayer = Object.assign({}, S.adhan.perPrayer, p.adhan.perPrayer);
@@ -7103,8 +7108,13 @@
       // An acknowledged patch is dropped by the companion. If the settings mirror did not
       // take the change (write failed or skipped) the patch would be lost, so keep it pending.
       const ack = () => bridge('reportRemote', { ackRev: rev, room: activeRoom });
+      // A failed mirror write is retried a few times instead of waiting for the next reconnect.
+      const confirm = (write, tries) => write.then(res => {
+        if (res && res.ok) { ack(); return; }
+        if (tries > 0) setTimeout(() => confirm(bridge('saveSettingsBackup', companionSettings()), tries - 1), 5000);
+      });
       if (!capabilities().isRootedLg || fromStorage) ack();
-      else if (lastMirrorSave !== mirrorBefore) lastMirrorSave.then(res => { if (res && res.ok) ack(); });
+      else if (lastMirrorSave !== mirrorBefore) confirm(lastMirrorSave, 3);
     }
     if (!silent) toast(T('mobileRemoteTitle') || 'تم التحديث من الهاتف ✓');
   }
@@ -7560,7 +7570,9 @@
           toast(T('pinUnavailable'));
         }
       }
-      return { raw, isFirstRun: !raw, restoredFromBackup: migrated || reconciled || !!(!saved && mirrored) };
+      // Refill an empty companion mirror: without it the companion has no Adhan choice and arms no wake.
+      const refill = !!(rooted && saved && backup && backup.ok && !backup.settings);
+      return { raw, isFirstRun: !raw, restoredFromBackup: migrated || reconciled || refill || !!(!saved && mirrored) };
     });
 
     // First launch on every installed surface (LG TV, Android TV, Desktop, Extension, PWA, phone, web); the instant

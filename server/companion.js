@@ -153,12 +153,14 @@ const CompanionLog = (() => {
     return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' +
       pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
   }
+  let inFlight = '';
   function take() {
     const text = buffer.join('');
     buffer = [];
     const bytes = Buffer.byteLength(text);
     if (size + bytes > MAX_BYTES) {
-      try { fs.renameSync(file, file + '.1'); } catch (_) {}
+      try { fs.renameSync(file, file + '.1'); }
+      catch (_) { try { fs.truncateSync(file, 0); } catch (__) {} }  // never grow past the cap
       size = 0;
     }
     size += bytes;
@@ -168,8 +170,10 @@ const CompanionLog = (() => {
     timer = null;
     if (flushing || !buffer.length) return;
     flushing = true;
-    fs.appendFile(file, take(), { mode: 0o600 }, () => {
+    inFlight = take();
+    fs.appendFile(file, inFlight, { mode: 0o600 }, () => {
       flushing = false;
+      inFlight = '';
       if (buffer.length) schedule();
     });
   }
@@ -178,9 +182,12 @@ const CompanionLog = (() => {
     timer = setTimeout(flush, 250);
     if (timer.unref) timer.unref();
   }
+  // On exit an async append may never land: write it again (a duplicate beats a lost line).
   function flushSync() {
-    if (!ready || !buffer.length) return;
-    try { fs.appendFileSync(file, take(), { mode: 0o600 }); } catch (_) {}
+    if (!ready || (!buffer.length && !inFlight)) return;
+    const text = inFlight + (buffer.length ? take() : '');
+    inFlight = '';
+    try { fs.appendFileSync(file, text, { mode: 0o600 }); } catch (_) {}
   }
   for (const level of ['log', 'info', 'warn', 'error']) {
     const original = console[level].bind(console);
@@ -2202,8 +2209,18 @@ const DisplayCtrl = (() => {
   function userLow(value) {
     return !!(lastGood && lastGood.user && lastGood.value === value);
   }
-  function suspicious(value) {
-    return !userLow(value) && (value < MIN_RESTORE || value <= PowerSaverCtrl.resolveNightBacklight());
+  function lowRead(value) {
+    return value < MIN_RESTORE || value <= PowerSaverCtrl.resolveNightBacklight();
+  }
+  // A low read is doubted only where the evidence points: shortly after a wake or power
+  // change (an On-Timer wake read 0), or when it is the level we wrote for a dim that was
+  // never restored. Anywhere else a low value is the user's own picture setting.
+  const WAKE_WINDOW_MS = 60000, startedAt = Date.now();
+  let lastDimValue = null;
+  function doubtful(value) {
+    if (!lowRead(value) || userLow(value)) return false;
+    return Date.now() - Math.max(state.lastWakeMs, startedAt) < WAKE_WINDOW_MS ||
+      (lastDimValue !== null && value === lastDimValue);
   }
   function safeOriginal() {
     return lastGood && lastGood.value >= MIN_RESTORE ? lastGood.value : FALLBACK_BACKLIGHT;
@@ -2215,16 +2232,24 @@ const DisplayCtrl = (() => {
     fsp.stat(journalPath).then(() => {}, () => rememberGood(value, false));
   }
 
-  // Read the value to journal. Retry a suspiciously low read once the panel settles.
+  // Read the value to journal. Only a doubtful first read is retried once the panel settles;
+  // if it stays low it is marked bogus and the last good value is journaled instead.
   async function readOriginal() {
     let info = await readBacklight();
-    for (let attempt = 0; attempt < 2 && suspicious(Number(info.value)); attempt++) {
+    const first = Math.round(Number(info.value));
+    if (doubtful(first)) {
       try { await fsp.stat(journalPath); return info; } catch (_) {}
-      console.log('[display] backlight read ' + info.value + ' looks wrong; retrying');
-      await delay(1500);
-      info = await readBacklight();
+      for (let attempt = 0; attempt < 2 && lowRead(Math.round(Number(info.value))); attempt++) {
+        console.log('[display] backlight read ' + info.value + ' looks wrong; retrying');
+        await delay(1500);
+        info = await readBacklight();
+      }
+      const value = Math.round(Number(info.value));
+      if (lowRead(value) && !userLow(value)) return Object.assign({}, info, { bogus: true });
     }
-    if (!suspicious(Number(info.value))) rememberGood(info.value, false);
+    const value = Math.round(Number(info.value));
+    // A low value outside a wake is the user's own setting: keep it as good.
+    try { await fsp.stat(journalPath); } catch (_) { rememberGood(value, lowRead(value)); }
     return info;
   }
 
@@ -2232,7 +2257,7 @@ const DisplayCtrl = (() => {
     if (!info || !validBacklight(info.value)) throw new Error('Invalid original backlight');
     try { await fsp.stat(journalPath); return false; } catch (_) {}
     let value = Math.round(Number(info.value));
-    if (suspicious(value)) {
+    if (info.bogus) {
       const replacement = safeOriginal();
       console.warn('[display] refusing to journal backlight=' + value + ' as original; using ' + replacement);
       value = replacement;
@@ -2240,6 +2265,7 @@ const DisplayCtrl = (() => {
     const payload = JSON.stringify({
       value,
       dimension: info.dimension || null,
+      trusted: !info.bogus,
       savedAt: Date.now()
     });
     const tmp = journalPath + '.' + process.pid + '.tmp';
@@ -2265,12 +2291,14 @@ const DisplayCtrl = (() => {
     const j = JSON.parse(raw);
     if (!j || !validBacklight(j.value)) throw new Error('Invalid backlight journal');
     let value = Math.round(j.value);
-    if (value < MIN_RESTORE && !userLow(value)) {
+    // Journals from before this release carry no trust mark; a low value there is not restored.
+    if (value < MIN_RESTORE && j.trusted !== true && !userLow(value)) {
       const replacement = safeOriginal();
       console.warn('[display] journal held backlight=' + value + '; restoring ' + replacement + ' instead');
       value = replacement;
     }
     await writeBacklight(value, j.dimension || null);
+    lastDimValue = null;
     await fsp.unlink(journalPath);
     console.log('[display] restored backlight=' + value + ' from journal');
     return true;
@@ -2340,6 +2368,7 @@ const DisplayCtrl = (() => {
           const info = await readOriginal();
           await saveJournalIfNeeded(info);
           await writeBacklight(home ? nightBl : Math.min(5, nightBl), info.dimension);
+          lastDimValue = home ? nightBl : Math.min(5, nightBl);
           commitStep(1, home ? 'home' : 'external');
           if (home) ScreenSaverVeto.enable();
           else if (hasLuna) {
@@ -2493,7 +2522,9 @@ const DisplayCtrl = (() => {
       try {
         const info = await readOriginal();
         await saveJournalIfNeeded(info);
-        await writeBacklight(PowerSaverCtrl.resolveNightBacklight(), info.dimension);
+        const nightBl = PowerSaverCtrl.resolveNightBacklight();
+        await writeBacklight(nightBl, info.dimension);
+        lastDimValue = nightBl;
         return true;
       } catch (err) {
         console.warn('[display] apply night backlight:', err.message);
@@ -2549,6 +2580,7 @@ const PowerSaverCtrl = (() => {
   let postAdhanStandbyTimer = null;
   let timerQueue = Promise.resolve();
   let powerConfigQueue = Promise.resolve();
+  let disarmPending = false;
 
   function enqueueConfigOp(fn) {
     const p = powerConfigQueue.then(fn, fn);
@@ -2717,8 +2749,16 @@ const PowerSaverCtrl = (() => {
         wakeAt: Math.floor((p.timeMs - (p.key === 'suhoor' ? 0 : cfg.wakeBeforeMin * 60000)) / 60000) * 60000
       })).filter(p => p.wakeAt > now).sort((a,b) => a.wakeAt - b.wakeAt)[0];
       if (!chosen) {
-        if (forceDisarm || nextWake || armedWake) {
-          await disarmOnTimer();
+        if (forceDisarm || nextWake || armedWake || disarmPending) {
+          try {
+            await disarmOnTimer();
+          } catch (err) {
+            // Keep the armed record so a wake is still verified (and ends in standby); retry on the next tick.
+            disarmPending = true;
+            console.warn('[power] disarm On Timer failed:', err && err.message);
+            return null;
+          }
+          disarmPending = false;
           await persist('auto-wake.json', 'null');
         }
         armedWake = nextWake = null;
@@ -3075,7 +3115,7 @@ const PowerSaverCtrl = (() => {
     if (!idleTimer) {
       idleTimer = setInterval(() => {
         const now = Date.now();
-        if ((cfg.prayerWake || nextAlarm()) && (!nextWake || !nextWake.armed || now > nextWake.wakeMs + 6 * 60000)) {
+        if (disarmPending || ((cfg.prayerWake || nextAlarm()) && (!nextWake || !nextWake.armed || now > nextWake.wakeMs + 6 * 60000))) {
           armNextPrayerWake().catch(() => {});
         }
         const gen = activityGen;
@@ -6002,7 +6042,9 @@ const AdhanCtrl = (() => {
   function announces(key, timeMs) {
     if (!prayers.has(key)) return false;
     const a = RemoteCtrl.settings().adhan;
-    return !!a && a.enabled === true && modeFor(a, key, timeMs) !== 'off';
+    if (!a || a.enabled !== true) return false;
+    // Waking for nothing is the safer failure than missing an Adhan (quiet hours need the city clock).
+    try { return modeFor(a, key, timeMs) !== 'off'; } catch (_) { return true; }
   }
   function duePrayer(legacyId) {
     const a = RemoteCtrl.settings().adhan;
@@ -6253,6 +6295,9 @@ const SettingsMirrorCtrl = (() => {
     const pin = body.safePin;
     if (pin && !validParentPin(pin)) fail(400, 'Expected four-digit PIN');
     if (modeOnly) body = Object.assign({}, strippedSettings, { safeMode: body.safeMode });
+    // Front-ends from this release mark their saves. A page loaded before the upgrade
+    // cannot stamp an Adhan change, so its changes count as made now.
+    const aware = !!modeOnly || body.adhanStampAware === true;
     const old = rawSettings || {};
     const samePin = !!pin && await verify(pin);
     if (hasPin() && ((protectedMode() && body.safeMode === false) || (pin && !samePin))) await requireParent(req, true);
@@ -6262,20 +6307,39 @@ const SettingsMirrorCtrl = (() => {
     if (body.safeMode === undefined) body.safeMode = !!old.safeMode;
     if (typeof body.safeMode !== 'boolean') fail(400, 'Invalid Safe Mode');
     if (body.safeMode && !body.safePinHash) parentError('PARENT_PIN_MISSING', 'Set a four-digit parent PIN on the TV first.');
+    delete body.adhanStampAware;
     // A loopback page replaces the whole record. A stale page, or one that fell back to
     // defaults, must not silently change the Adhan choice: that needs a newer stamp.
     const before = RemoteCtrl.settings().adhan || old.adhan;
-    let keptAdhan = null;
-    if (body.adhan && before && adhanIntent(body.adhan) !== adhanIntent(before) &&
-        adhanStamp(body.adhan) <= Math.max(adhanStamp(before), adhanStamp(old.adhan))) {
-      console.warn('[settings] kept adhan ' + adhanIntent(before) + '; ignored stale ' + adhanIntent(body.adhan) +
-        ' from the TV launcher (stamp ' + adhanStamp(body.adhan) + ' <= ' + Math.max(adhanStamp(before), adhanStamp(old.adhan)) + ')');
-      keptAdhan = before;
-      body.adhan = Object.assign({}, before);
+    const known = Math.max(adhanStamp(before), adhanStamp(old.adhan));
+    let keptAdhan = false, supersede = 0;
+    if (body.adhan && before && adhanIntent(body.adhan) !== adhanIntent(before)) {
+      if (adhanStamp(body.adhan) > known) {
+        supersede = adhanStamp(body.adhan);
+      } else if (!aware) {
+        console.log('[settings] accepted unstamped adhan ' + adhanIntent(body.adhan) + ' from a launcher page loaded before the upgrade');
+        body.adhan = Object.assign({}, body.adhan, { updatedAt: Math.max(Date.now(), known + 1) });
+        supersede = body.adhan.updatedAt;
+      } else if (RemoteCtrl.pendingAdhan()) {
+        console.log('[settings] kept adhan ' + adhanIntent(before) + ' from a remote patch the launcher has not applied yet' +
+          ' (launcher sent ' + adhanIntent(body.adhan) + ')');
+        body.adhan = Object.assign({}, before);
+      } else {
+        console.warn('[settings] kept adhan ' + adhanIntent(before) + '; ignored stale ' + adhanIntent(body.adhan) +
+          ' from the TV launcher (stamp ' + adhanStamp(body.adhan) + ' <= ' + known + ')');
+        keptAdhan = true;
+        body.adhan = Object.assign({}, before);
+      }
     } else if (!body.adhan && old.adhan) {
       body.adhan = Object.assign({}, old.adhan);
     }
-    if (body.adhan) body.adhan = normalizeAdhan(body.adhan, old.adhan);
+    if (body.adhan) {
+      // A same-choice save never lowers the stamp (the front-end sends 0 when it has none).
+      const stamp = Math.max(adhanStamp(body.adhan), known);
+      body.adhan = normalizeAdhan(body.adhan, old.adhan);
+      if (stamp) body.adhan.updatedAt = stamp;
+      else delete body.adhan.updatedAt;
+    }
     if (body.scholarProgress) {
       const progress = objectBody(body.scholarProgress);
       await ScholarProgress.mergeProgress({ scholars: objectBody(progress.scholars) });
@@ -6287,12 +6351,14 @@ const SettingsMirrorCtrl = (() => {
     const parsed = JSON.parse(raw);
     rawSettings = parsed;
     strippedSettings = stripSecrets(parsed);
+    // A newer choice made at the TV replaces an older remote patch that is still pending.
+    if (supersede) await RemoteCtrl.supersedePendingAdhan(supersede);
     PowerSaverCtrl.refreshPrayers();
     AdhanCtrl.scheduleInstant();
     if (logAdhanChange(before, RemoteCtrl.settings().adhan, 'tv-launcher')) PowerSaverCtrl.adhanChanged();
     // Bring the launcher back in line with the kept choice (no rev: nothing to acknowledge).
-    if (keptAdhan) TvMedia.emitEvent({ type: 'settings-updated', patch: { adhan: keptAdhan }, silent: true });
-    return { ok: true, adhanKept: !!keptAdhan };
+    if (keptAdhan) TvMedia.emitEvent({ type: 'settings-updated', patch: { adhan: parsed.adhan }, silent: true });
+    return { ok: true, adhanKept: keptAdhan };
   }
 
   return { load, loadStripped, save, hasPin, verify, protected: protectedMode };
@@ -6755,6 +6821,21 @@ const RemoteCtrl = (() => {
       config.adhan = Object.assign({}, config.adhan, { silenceUntilMorning: 0 });
     return config;
   }
+  function pendingAdhan() { return pending.patch.adhan || null; }
+  function supersedePendingAdhan(stamp) {
+    return enqueuePendingOp(async () => {
+      const adhan = pending.patch.adhan;
+      if (!adhan || adhanStamp(adhan) >= stamp) return false;
+      const patch = Object.assign({}, pending.patch);
+      delete patch.adhan;
+      const next = Object.assign({}, pending, { patch });
+      await persist('remote-pending.json', JSON.stringify(next));
+      pending = next;
+      console.log('[settings] dropped remote adhan patch ' + adhanIntent(adhan) + ' (rev ' + pending.rev +
+        ', stamp ' + adhanStamp(adhan) + '): a newer choice was made on the TV');
+      return true;
+    });
+  }
   function pendingEvent() {
     const patch = Object.assign({}, pending.patch);
     for (const key of pending.removed || []) patch[key] = null;
@@ -7167,6 +7248,11 @@ const RemoteCtrl = (() => {
         groups[k] = Object.assign(transferableCustom(CustomCtrl.get()), { scholarPrefs: Object.fromEntries(prefNames.map(n => [n, prefs[n] || []])) });
       } else if (Object.prototype.hasOwnProperty.call(keys,k)) groups[k] = subset(cfg, keys[k]);
     }
+    // The stamp is this TV's edit time, not a setting: the receiving TV stamps its own.
+    if (groups[5] && groups[5].adhan) {
+      groups[5].adhan = Object.assign({}, groups[5].adhan);
+      delete groups[5].adhan.updatedAt;
+    }
     return { ok: true, syncVersion: 2, from: { id: fleet.id, roomName: fleet.roomName }, groups };
   }
   function combine(local, incoming) {
@@ -7218,6 +7304,10 @@ const RemoteCtrl = (() => {
       for (const k of applied) {
         const src = objectBody(incoming[k]);
         const fields = k === '3' ? transferableCustom(src) : subset(src, keys[k]);
+        if (k === '5' && fields.adhan && typeof fields.adhan === 'object') {
+          fields.adhan = Object.assign({}, fields.adhan);
+          delete fields.adhan.updatedAt;
+        }
         const dst = local[k];
         groups[k] = replace ? Object.assign({}, dst, fields) : mergeGroup(dst, fields);
         if (k === '3' && fields.scholarPrefs && !replace)
@@ -7248,7 +7338,7 @@ const RemoteCtrl = (() => {
       pointerSock = null;
     }
   }
-  return { getRoomName: () => fleet.roomName, peers, updatePeers, settings, pendingEvent, report, state, browserSurahActive, action, update, exportSync, importSync, wake: (b) => sendWakeOnLan(b.mac, b.ip), prewarmPointer, shutdown };
+  return { getRoomName: () => fleet.roomName, peers, updatePeers, settings, pendingEvent, pendingAdhan, supersedePendingAdhan, report, state, browserSurahActive, action, update, exportSync, importSync, wake: (b) => sendWakeOnLan(b.mac, b.ip), prewarmPointer, shutdown };
 })();
 
 const mobileAssetCache = new Map();
