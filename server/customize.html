@@ -3475,18 +3475,41 @@ html[dir="ltr"] .dock button { font-size:clamp(10px,2.7vw,13px); overflow-wrap:a
     if (out.adhan && out.adhan !== 'on' && out.adhan !== 'off') delete out.adhan;
     return out;
   }
+  const THEME_EN = { 'royal-navy': 'Royal Navy', 'madinah-emerald': 'Madinah Emerald', 'makkah-kiswah': 'Makkah Kiswah', 'andalus-sand': 'Andalus Sand', 'damascus-teal': 'Damascus Teal' };
+  /** The active TV's real settings are here: an authenticated state read succeeded and the TV is reachable. */
+  function intentLive(tv, needAdhan) {
+    return activeTv() === tv && remote.loaded && !remote.offline && openId !== 'pin' &&
+      !!remote.settings && (!needAdhan || (remote.settings.adhan && typeof remote.settings.adhan === 'object'));
+  }
+  /* Waits for intentLive(): 15 s, or up to 2 min while the PIN sheet is open (the user is pairing). Never confirms or
+     sends anything built from defaults. */
+  function waitIntentLive(tv, needAdhan) {
+    return new Promise(resolve => {
+      const t0 = Date.now();
+      (function poll() {
+        if (intentLive(tv, needAdhan)) { resolve(true); return; }
+        const limit = openId === 'pin' ? 120000 : 15000;
+        if (activeTv() !== tv || Date.now() - t0 > limit) { resolve(false); return; }
+        setTimeout(poll, 300);
+      })();
+    });
+  }
   async function runIntent(it) {
     if (it.tab) { showTab(it.tab); intentTab = it.tab; }
     if ((!it.theme && !it.adhan) || intentBusy) return;
     intentBusy = true;
+    const tv = activeTv();
+    const dropped = () => toast(tr('لم يتصل التلفاز بعد، فلم يتغيّر شيء. حاول مرة أخرى بعد اتصاله.', 'The TV is not connected yet, so nothing was changed. Try again once it is connected.'), true);
     try {
-      const tvName = (activeTv() || {}).name || tr('التلفاز', 'the TV');
+      if (!tv || !await waitIntentLive(tv, !!it.adhan)) { dropped(); return; }
+      const tvName = tv.name || tr('التلفاز', 'the TV');
       if (it.theme) {
         const th = THEMES.find(t => t.id === it.theme);
-        const label = it.theme.replace(/-/g, ' ');
+        const label = THEME_EN[it.theme] || it.theme;
         if (await askConfirm(tr('تطبيق سمة الهاتف', 'Apply the phone theme'),
           tr('ستتغيّر سمة «' + tvName + '» إلى «' + th.label + '». تبقى سمة الهاتف كما هي.', 'The theme on "' + tvName + '" will change to ' + label + '. The phone keeps its own theme.'),
           tr('تطبيق على التلفاز', 'Apply to TV'))) {
+          if (!intentLive(tv, false)) { dropped(); return; }
           themeHold = { id: it.theme, until: Date.now() + 6000 };
           applyMobileTheme(it.theme);
           setPatch({ theme: it.theme });
@@ -3497,7 +3520,9 @@ html[dir="ltr"] .dock button { font-size:clamp(10px,2.7vw,13px); overflow-wrap:a
           on ? tr('سيرفع «' + tvName + '» الأذان في أوقات الصلاة.', '"' + tvName + '" will play the adhan at prayer times.')
              : tr('لن يرفع «' + tvName + '» الأذان حتى تعيد تشغيله.', '"' + tvName + '" will not play the adhan until you turn it back on.'),
           on ? tr('تشغيل', 'Turn on') : tr('إيقاف', 'Turn off'), !on)) {
-          const a = adhanCfg(); a.enabled = on; setPatch({ adhan: a });
+          // Re-check after the confirm, then flip only `enabled` on the adhan object the TV itself reported.
+          if (!intentLive(tv, true)) { dropped(); return; }
+          setPatch({ adhan: Object.assign({}, remote.settings.adhan, { enabled: on }) });
         }
       }
     } finally { intentBusy = false; }

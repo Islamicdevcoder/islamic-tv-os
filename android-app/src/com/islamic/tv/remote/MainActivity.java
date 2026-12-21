@@ -31,6 +31,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.provider.Settings;
 import android.util.Base64;
 import android.view.HapticFeedbackConstants;
@@ -120,6 +121,10 @@ public class MainActivity extends Activity {
     private SanctuaryWebView sanctuary;
     private LinearLayout modes;
     private String pendingTvIntent;
+    private long pendingTvIntentAt;
+    // v6.4: 1 = the loaded Studio has its own "back to the app" button and takes intents, -1 = an older TV page,
+    // 0 = not known yet (loading, pairing or offline screen). The native mode bar stays until it is 1.
+    private int studioCaps;
     private TextView homeTab, tvTab;
     private boolean tvMode;
     private boolean studioStarted;
@@ -446,7 +451,7 @@ public class MainActivity extends Activity {
                         pageFinished = true;
                         optimisticAttempt = false;
                         cancelLoadWatchdog();
-                        deliverTvIntent();
+                        probeStudio(gen);
                     }
                 });
             }
@@ -589,8 +594,10 @@ public class MainActivity extends Activity {
     }
 
     private void updateModeBar() {
-        // v6.4: the phone shell has its own TV chip and TV card, and the Studio has a back-to-app button.
-        modes.setVisibility(View.GONE);
+        // v6.4: the phone shell has its own TV chip and TV card. In TV mode the bar stays (pairing, offline and
+        // loading screens, older TV pages) until the loaded Studio reports its own back-to-app button.
+        boolean studioBack = studioCaps == 1 && pageFinished && trustedPage();
+        modes.setVisibility(tvMode && !studioBack ? View.VISIBLE : View.GONE);
         boolean light = tvMode ? prefs.getBoolean(KEY_THEME_LIGHT, false) : sanctuaryLight;
         int trackBg;
         if (light) {
@@ -888,6 +895,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void openTvMode(String key) {
             if (!authorized(key)) return;
             mainHandler.post(() -> {
+                pendingTvIntent = null; // a plain open never carries an older, undelivered intent
                 if (!tvMode && !isDestroyed() && !isFinishing() && onSanctuaryPage()) MainActivity.this.openTvMode();
             });
         }
@@ -900,6 +908,7 @@ public class MainActivity extends Activity {
             mainHandler.post(() -> {
                 if (isDestroyed() || isFinishing() || !onSanctuaryPage()) return;
                 pendingTvIntent = fragment;
+                pendingTvIntentAt = SystemClock.elapsedRealtime();
                 if (!tvMode) MainActivity.this.openTvMode();
                 deliverTvIntent();
             });
@@ -965,6 +974,7 @@ public class MainActivity extends Activity {
 
     private void showMode(boolean tv) {
         tvMode = tv;
+        if (!tv) pendingTvIntent = null; // leaving TV mode drops a job the TV never received
         updateModeBar();
         cancelGps();
         webView.setVisibility(tv ? View.VISIBLE : View.GONE);
@@ -1057,6 +1067,9 @@ public class MainActivity extends Activity {
             mainFrameError = true;
             pageLoaded = false;
             pageFinished = false;
+            pendingTvIntent = null;
+            studioCaps = 0;
+            updateModeBar();
             cancelLoadWatchdog();
             if (optimisticAttempt) {
                 optimisticAttempt = false;
@@ -1104,10 +1117,30 @@ public class MainActivity extends Activity {
         return false;
     }
 
+    /** Asks the loaded Studio whether it is new enough (v6.4 intents and its own back button), then delivers. */
+    private void probeStudio(final int gen) {
+        studioCaps = 0;
+        if (!trustedPage()) { updateModeBar(); return; }
+        webView.evaluateJavascript("!!(window.__itvIntent)", value -> {
+            if (gen != activeLoadGen || isDestroyed() || isFinishing()) return;
+            studioCaps = "true".equals(value) ? 1 : -1;
+            updateModeBar();
+            deliverTvIntent();
+        });
+    }
+
     private void deliverTvIntent() {
         final String fragment = pendingTvIntent;
-        if (fragment == null || !tvMode || !pageFinished || !trustedPage()) return;
+        if (fragment == null || !tvMode || !pageFinished || !trustedPage() || studioCaps == 0) return;
         pendingTvIntent = null;
+        // A job older than a minute (the TV took too long to answer) is dropped, never applied by surprise.
+        if (SystemClock.elapsedRealtime() - pendingTvIntentAt > 60_000L) return;
+        if (studioCaps < 0) {
+            boolean rtl = modes.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL;
+            Toast.makeText(this, rtl ? "حدّث تطبيق التلفاز لتطبيق هذا من الهاتف" : "Update the TV app to apply this from the phone",
+                    Toast.LENGTH_LONG).show();
+            return;
+        }
         webView.evaluateJavascript("if(window.__itvIntent)window.__itvIntent('" + fragment + "');", null);
     }
 
@@ -1180,6 +1213,8 @@ public class MainActivity extends Activity {
             pageLoaded = false;
             pageFinished = false;
             mainFrameError = false;
+            studioCaps = 0;
+            updateModeBar();
             optimisticAttempt = fallbackToScan;
             long timeoutMs = fallbackToScan ? 5000L : 8000L;
             loadWatchdog = () -> {
@@ -1255,6 +1290,8 @@ public class MainActivity extends Activity {
     }
 
     private void showOfflineDiscoveryScreen(int gen, String msg) {
+        studioCaps = 0; // pairing / offline screen: the native bar is the way back to the phone app
+        updateModeBar();
         String saved = prefs.getString(KEY_HOST, "");
         String savedIp = saved.replace("http://", "").replace("https://", "").replace(":8085", "");
         String wakes = wakeButtons();
