@@ -116,8 +116,11 @@ function getNetIdentity() {
   return netIdCache;
 }
 
-let cacheDir = process.platform === 'win32' ? path.join(__dirname, '..', '.cache') : '/tmp/islamic-tv-cache';
-if (process.platform !== 'win32') {
+// ITV_STATE_DIR keeps all state in one folder (used by tools/qa_companion_auth.js on a temporary directory).
+const STATE_DIR_OVERRIDE = process.env.ITV_STATE_DIR ? path.resolve(process.env.ITV_STATE_DIR) : '';
+let cacheDir = STATE_DIR_OVERRIDE ? path.join(STATE_DIR_OVERRIDE, 'cache')
+  : process.platform === 'win32' ? path.join(__dirname, '..', '.cache') : '/tmp/islamic-tv-cache';
+if (!STATE_DIR_OVERRIDE && process.platform !== 'win32') {
   try {
     fs.mkdirSync('/var/lib/islamic-tv/cache', { recursive: true });
     cacheDir = '/var/lib/islamic-tv/cache';
@@ -125,7 +128,9 @@ if (process.platform !== 'win32') {
     cacheDir = '/tmp/islamic-tv-cache';
   }
 }
-const storageDir = process.platform !== 'win32' && fs.existsSync('/var/lib/islamic-tv') ? '/var/lib/islamic-tv' : cacheDir;
+const storageDir = STATE_DIR_OVERRIDE ? STATE_DIR_OVERRIDE
+  : process.platform !== 'win32' && fs.existsSync('/var/lib/islamic-tv') ? '/var/lib/islamic-tv' : cacheDir;
+if (STATE_DIR_OVERRIDE) { try { fs.mkdirSync(cacheDir, { recursive: true }); } catch (_) {} }
 
 function readStored(name, fallback) {
   try { return JSON.parse(fs.readFileSync(path.join(storageDir, name), 'utf8')); }
@@ -3459,6 +3464,84 @@ function scrambledChannel(ch) {
   return [ch.scrambled, ch.isScrambled, ch.encrypted, ch.isEncrypted, ch.isScramble].some(channelFlag);
 }
 
+// Brute-force guard shared by the pairing PIN and the parent PIN. Per-IP exponential back-off, plus a global
+// freeze across every source address so IP aliasing cannot multiply the guess rate. Loopback (the TV itself)
+// never counts toward or waits on the global freeze. Repeating one wrong value (a stale saved PIN) is not a new guess.
+const PinGuard = (() => {
+  const envMs = (name, def) => { const v = Number(process.env[name]); return Number.isFinite(v) && v > 0 ? v : def; };
+  const GLOBAL_LIMIT = 10;
+  const GLOBAL_WINDOW_MS = envMs('ITV_PIN_GLOBAL_WINDOW_MS', 15 * 60000);
+  const FREEZE_MS = envMs('ITV_PIN_FREEZE_MS', 15 * 60000);
+  const BACKOFF_BASE_MS = envMs('ITV_PIN_BACKOFF_MS', 2000);
+  const BACKOFF_MAX_MS = 15 * 60000;
+  const FREE_FAILS = 2;
+  const FORGET_MS = 60 * 60000;
+  const peers = new Map();
+  let globalFails = [];
+  let frozenUntil = 0;
+  let lastFrozenLog = 0;
+
+  function tooMany(ms, message) {
+    throw Object.assign(new Error(message), { status: 429, retryAfter: Math.max(1, Math.ceil(ms / 1000)) });
+  }
+  function prune(now) {
+    globalFails = globalFails.filter(t => t > now - GLOBAL_WINDOW_MS);
+    if (peers.size <= 256) return;
+    for (const [key, e] of peers) if (e.until <= now && e.last <= now - FORGET_MS) peers.delete(key);
+    for (const [key, e] of peers) { if (peers.size <= 512) break; if (e.until <= now) peers.delete(key); }
+  }
+  function gate(kind, ip, local) {
+    const now = Date.now();
+    if (!local && frozenUntil > now) {
+      if (now - lastFrozenLog > 60000) {
+        lastFrozenLog = now;
+        console.warn('[pin] rejected ' + kind + ' PIN check from ' + ip + ': PIN checks frozen for ' + Math.ceil((frozenUntil - now) / 1000) + 's');
+      }
+      tooMany(frozenUntil - now, 'PIN checks are paused after too many wrong attempts');
+    }
+    const e = peers.get(kind + '|' + ip);
+    if (e && e.until > now) tooMany(e.until - now, 'Too many wrong PIN attempts');
+  }
+  function failed(kind, ip, local, value) {
+    const now = Date.now();
+    const key = kind + '|' + ip;
+    const e = peers.get(key) || { fails: 0, until: 0, last: 0, seen: new Set() };
+    peers.delete(key);
+    peers.set(key, e);
+    e.last = now;
+    const fp = crypto.createHash('sha256').update(kind + '\0' + String(value)).digest('hex').slice(0, 16);
+    if (e.seen.has(fp)) return;
+    e.seen.add(fp);
+    if (e.seen.size > 64) e.seen.delete(e.seen.values().next().value);
+    e.fails++;
+    if (e.fails > FREE_FAILS) e.until = now + Math.min(BACKOFF_MAX_MS, BACKOFF_BASE_MS * 2 ** Math.min(20, e.fails - FREE_FAILS - 1));
+    if (local) return;
+    prune(now);
+    globalFails.push(now);
+    if (globalFails.length >= GLOBAL_LIMIT && frozenUntil <= now) freeze(now);
+  }
+  function freeze(now) {
+    frozenUntil = now + FREEZE_MS;
+    globalFails = [];
+    lastFrozenLog = now;
+    console.warn('[pin] ' + GLOBAL_LIMIT + ' wrong PINs within ' + Math.round(GLOBAL_WINDOW_MS / 60000) +
+      ' min from the network: all PIN checks frozen for ' + Math.round(FREEZE_MS / 1000) + 's');
+    if (hasLuna) {
+      lunaCall('luna://com.webos.notification/createToast', {
+        message: 'تم إيقاف الاقتران مؤقتاً بعد محاولات رمز خاطئة متكررة من الشبكة'
+      }).catch(() => null);
+    }
+  }
+  function succeeded(kind, ip) { peers.delete(kind + '|' + ip); }
+  function frozen() { return Math.max(0, frozenUntil - Date.now()); }
+  return { gate, failed, succeeded, frozen, tooMany };
+})();
+
+function safeEqualStr(a, b) {
+  const h = v => crypto.createHash('sha256').update(String(v)).digest();
+  return crypto.timingSafeEqual(h(a), h(b));
+}
+
 const CustomCtrl = (() => {
   const customPath = path.join(storageDir, 'user-custom.json');
   const pinPath = path.join(storageDir, 'studio-pin.txt');
@@ -3552,10 +3635,15 @@ const CustomCtrl = (() => {
     for (const [key, times] of wrongPins) {
       if (times[times.length - 1] <= cutoff) wrongPins.delete(key);
     }
+    PinGuard.gate('pair', ip, false);
     const attempts = (wrongPins.get(ip) || []).filter(t => t > cutoff);
-    if (attempts.length >= 6) fail(429, 'Too many wrong PIN attempts');
-    if (provided !== studioPin) wrongPins.set(ip, attempts.concat(Date.now()));
-    if (provided !== studioPin) fail(401, 'رمز الاقتران (PIN) غير صحيح — انظر الإعدادات في التلفاز');
+    if (attempts.length >= 6) PinGuard.tooMany(attempts[0] - cutoff, 'Too many wrong PIN attempts');
+    if (!safeEqualStr(provided, studioPin)) {
+      wrongPins.set(ip, attempts.concat(Date.now()));
+      PinGuard.failed('pair', ip, false, provided);
+      fail(401, 'رمز الاقتران (PIN) غير صحيح — انظر الإعدادات في التلفاز');
+    }
+    PinGuard.succeeded('pair', ip);
   }
 
   function cleanStr(v, maxLen) {
@@ -4366,7 +4454,7 @@ const ScholarProgress = (() => {
     // Older multi-scholar clients can send three large watched maps together (~318 KiB).
     // New clients also batch their updates for the previous 256 KiB limit.
     const body = req.method === 'POST' ? objectBody(await readBody(req, (legacy ? 256 : 512) * 1024)) : null;
-    if (body && body.prefs !== undefined) requireParent(req);
+    if (body && body.prefs !== undefined) await requireParent(req);
     return transact(body, legacy, scope);
   }
   function transact(body, legacy, scope) {
@@ -5833,8 +5921,8 @@ const AdhanCtrl = (() => {
       } catch (err) { await release(); throw err; }
     });
   }
-  function play(id, prayer, req) {
-    requireParent(req);
+  async function play(id, prayer, req) {
+    await requireParent(req);
     if (active.size || (session && !session.preview && !session.completed)) fail(409, 'Scheduled Adhan is active');
     if (req) PowerSaverCtrl.markActivity('adhan-preview');
     prayer = prayer || (id === 'fajr' ? 'fajr' : 'preview');
@@ -5918,32 +6006,46 @@ function encodePin(pin) {
   const salt = crypto.randomBytes(16).toString('hex');
   return salt + '.' + crypto.scryptSync(pin, salt, 32).toString('hex');
 }
+// Async scrypt runs on the libuv pool, so a flood of parent-PIN guesses cannot stall the event loop.
 function pinMatches(pin, hash) {
-  if (!validParentPin(pin) || !hash) return false;
+  if (!validParentPin(pin) || !hash) return Promise.resolve(false);
   const [salt, digest] = hash.split('.');
-  return crypto.timingSafeEqual(crypto.scryptSync(pin, salt, 32), Buffer.from(digest, 'hex'));
+  return new Promise((resolve, reject) => crypto.scrypt(pin, salt, 32, (err, key) => err ? reject(err)
+    : resolve(crypto.timingSafeEqual(key, Buffer.from(digest, 'hex')))));
 }
 function parentError(code, message) { throw Object.assign(new Error(message), { status: 403, code }); }
-function requireParent(req, force) {
+const parentBusy = new Set();
+async function requireParent(req, force) {
   if (!force && !SettingsMirrorCtrl.protected()) return;
   if (!SettingsMirrorCtrl.hasPin()) parentError('PARENT_PIN_MISSING', 'Set a four-digit parent PIN on the TV first.');
   const pin = req && req.headers['x-parent-pin'];
   if (!pin) parentError('PARENT_PIN_REQUIRED', 'Parent PIN required');
   const ip = req.socket.remoteAddress;
-  const times = (parentAttempts.get(ip) || []).filter(t => t > Date.now() - 60000);
-  if (times.length >= 5) fail(429, 'Too many parent PIN attempts');
-  if (!SettingsMirrorCtrl.verify(pin)) {
+  const local = CustomCtrl.isLoopbackReq(req);
+  PinGuard.gate('parent', ip, local);
+  const cutoff = Date.now() - 60000;
+  const times = (parentAttempts.get(ip) || []).filter(t => t > cutoff);
+  if (times.length >= 5) PinGuard.tooMany(times[0] - cutoff, 'Too many parent PIN attempts');
+  // One scrypt at a time per address and two overall: parallel guesses cannot outrun the failure count.
+  if (parentBusy.has(ip) || parentBusy.size >= 2) PinGuard.tooMany(1000, 'Parent PIN check busy');
+  parentBusy.add(ip);
+  let ok = false;
+  try { ok = await SettingsMirrorCtrl.verify(pin); }
+  finally { parentBusy.delete(ip); }
+  if (!ok) {
     parentAttempts.set(ip, times.concat(Date.now()));
+    PinGuard.failed('parent', ip, local, pin);
     parentError('PARENT_PIN_INVALID', 'Incorrect parent PIN');
   }
   parentAttempts.delete(ip);
+  PinGuard.succeeded('parent', ip);
 }
-function authorizeAction(req, body) {
+async function authorizeAction(req, body) {
   const a = body.action, p = body.payload || body;
   if (a === 'safe-mode') {
     if (!SettingsMirrorCtrl.hasPin()) parentError('PARENT_PIN_MISSING', 'Set a four-digit parent PIN on the TV first.');
     if (typeof p.enabled !== 'boolean') fail(400, 'Specify Safe Mode state');
-    if (!p.enabled) requireParent(req, true);
+    if (!p.enabled) await requireParent(req, true);
     return;
   }
   if (!SettingsMirrorCtrl.protected()) return;
@@ -5951,7 +6053,7 @@ function authorizeAction(req, body) {
   if (['open-channel', 'launch', 'ime-text', 'pointer'].includes(a) ||
       (a === 'room' && /^(?:youtube|hdmi|settings|studio)/i.test(p.room || '')) ||
       (a === 'key' && !/^(?:VOLUMEUP|VOLUMEDOWN|MUTE|PLAY|PAUSE|STOP|BACK|UP|DOWN|LEFT|RIGHT|ENTER)$/i.test(String(p.name || p.key).trim())))
-    requireParent(req);
+    await requireParent(req);
 }
 
 // Companion-Side Settings Mirror (survives launcher reinstalls).
@@ -5988,7 +6090,7 @@ const SettingsMirrorCtrl = (() => {
 
   function hasPin() { return !!(rawSettings && rawSettings.safePinHash); }
   function protectedMode() { return !!(rawSettings && rawSettings.safeMode); }
-  function verify(pin) { return hasPin() && pinMatches(pin, rawSettings.safePinHash); }
+  async function verify(pin) { return hasPin() && pinMatches(pin, rawSettings.safePinHash); }
   let queue = Promise.resolve();
   function save(body, req, modeOnly) {
     const job = queue.then(() => write(body, req, modeOnly));
@@ -6001,10 +6103,11 @@ const SettingsMirrorCtrl = (() => {
     if (pin && !validParentPin(pin)) fail(400, 'Expected four-digit PIN');
     if (modeOnly) body = Object.assign({}, strippedSettings, { safeMode: body.safeMode });
     const old = rawSettings || {};
-    if (hasPin() && ((protectedMode() && body.safeMode === false) || (pin && !verify(pin)))) requireParent(req, true);
+    const samePin = !!pin && await verify(pin);
+    if (hasPin() && ((protectedMode() && body.safeMode === false) || (pin && !samePin))) await requireParent(req, true);
     body = stripSecrets(body);
     if (hasPin()) body.safePinHash = old.safePinHash;
-    if (pin && !verify(pin)) body.safePinHash = encodePin(pin);
+    if (pin && !samePin) body.safePinHash = encodePin(pin);
     if (body.safeMode === undefined) body.safeMode = !!old.safeMode;
     if (typeof body.safeMode !== 'boolean') fail(400, 'Invalid Safe Mode');
     if (body.safeMode && !body.safePinHash) parentError('PARENT_PIN_MISSING', 'Set a four-digit parent PIN on the TV first.');
@@ -6716,7 +6819,7 @@ const RemoteCtrl = (() => {
     return { ok: true, type };
   }
   async function action(body, req) {
-    authorizeAction(req, body);
+    await authorizeAction(req, body);
     const act = body && body.action;
     if (act !== 'adhan-test') PowerSaverCtrl.markActivity(act === 'launch' ? 'studio-launch' : 'studio-command');
     if (act === 'safe-mode') {
@@ -7312,6 +7415,26 @@ function allowedOrigin(origin, local, localAddress) {
   } catch (_) { return false; }
 }
 
+// Anti-DNS-rebinding: a browser tricked into resolving an attacker's public name to this TV still sends that name
+// as Host. Every real client addresses the companion by IP literal (phone app, studio QR link, desktop app, fleet
+// peers) or by loopback (launcher, Glasshouse). Names that only the home network can resolve (single-label, the
+// TV's own hostname, .local/.lan/.home and similar) are also kept, since no outside DNS can answer for them.
+const LAN_DNS_SUFFIX_RE = /\.(?:local|lan|home|internal|intranet|localdomain|home\.arpa)$/;
+function allowedHost(raw) {
+  if (raw === undefined) return true; // HTTP/1.0 tools; every browser sends Host.
+  const value = String(raw).trim().toLowerCase();
+  const v6 = value.match(/^\[([0-9a-f:.]+)\](?::\d{1,5})?$/);
+  if (v6) return net.isIPv6(v6[1]);
+  if (net.isIPv6(value)) return true;
+  const host = value.replace(/:\d{1,5}$/, '').replace(/\.$/, '');
+  if (!host || !/^[a-z0-9.-]+$/.test(host)) return false;
+  if (net.isIPv4(host) || host === 'localhost' || host.endsWith('.localhost')) return true;
+  const own = String(os.hostname() || '').toLowerCase().replace(/\.$/, '');
+  if (own && host === own) return true;
+  if (!host.includes('.')) return true;
+  return LAN_DNS_SUFFIX_RE.test(host);
+}
+
 const server = http.createServer(async (req,res) => {
   res.setHeader('Vary', 'Origin');
   res.setHeader('Access-Control-Allow-Methods','GET,POST,OPTIONS');
@@ -7319,6 +7442,7 @@ const server = http.createServer(async (req,res) => {
   res.setHeader('Access-Control-Max-Age','7200');
   res.setHeader('Content-Type','application/json; charset=utf-8');
   try {
+    if (!allowedHost(req.headers.host)) fail(403, 'Forbidden host');
     const origin = req.headers.origin;
     if (!allowedOrigin(origin, CustomCtrl.isLoopbackReq(req), req.socket.localAddress)) fail(403, 'Forbidden origin');
     if (origin) res.setHeader('Access-Control-Allow-Origin', origin);
@@ -7333,7 +7457,7 @@ const server = http.createServer(async (req,res) => {
       }
       if (/^\/api\/(?:custom(?:$|\/resolve-youtube)|remote\/settings|fleet\/(?:sync|peers)|tv\/channels\/|channels\/presets\/|power\/(?:config|prayers)|youtube\/open|smarthome|system\/ota)/.test(route)) {
         CustomCtrl.requirePin(req);
-        if (!(CustomCtrl.isLoopbackReq(req) && route === '/api/power/prayers')) requireParent(req);
+        if (!(CustomCtrl.isLoopbackReq(req) && route === '/api/power/prayers')) await requireParent(req);
       }
     }
     if (req.method === 'GET' && route === '/api/audio/events') {
@@ -7600,7 +7724,7 @@ const server = http.createServer(async (req,res) => {
     }
     else if (req.method === 'POST' && route === '/api/parent/verify') {
       CustomCtrl.requirePin(req);
-      requireParent(req, true);
+      await requireParent(req, true);
       result = { ok: true };
     }
     else if (req.method === 'POST' && route === '/api/settings') {
@@ -7806,12 +7930,13 @@ const server = http.createServer(async (req,res) => {
     return await sendJson(req, res, result);
   } catch (err) {
     res.statusCode = err.status || 502;
+    if (err.retryAfter) res.setHeader('Retry-After', String(err.retryAfter));
     res.end(JSON.stringify({ ok:false, error:err.message, code:err.status ? err.code : undefined, field:err.field, index:err.index }));
   }
 });
 server.keepAliveTimeout = 120000;
 server.headersTimeout = 125000;
-server.listen(Number(process.env.PORT || 8085), '0.0.0.0', () => {
+server.listen(Number(process.env.PORT || 8085), process.env.ITV_BIND_HOST || '0.0.0.0', () => {
   console.log('Islamic TV companion on port ' + server.address().port);
   FgApp.start();
   VolSub.start();

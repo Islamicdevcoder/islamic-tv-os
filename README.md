@@ -85,7 +85,7 @@ The easiest way is the **[device picker](https://islamicdevcoder.github.io/islam
 
 | Device | Download | Notes |
 |---|---|---|
-| **Windows 10 & 11 (64-bit)** | [`.exe` or `.msi`](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest) · [WinGet](docs/stores/winget/README.md) | System tray with the next prayer, background Adhan, launch at startup and `F11` ambient mode. Use the [manifest generator](tools/gen_winget_manifest.py) and the [WinGet guide](docs/stores/winget/README.md) to prepare the package. Once approved, install with `winget install Islamicdevcoder.IslamicTVOS`. |
+| **Windows 10 & 11 (64-bit)** | [`.exe` or `.msi`](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest) | System tray with the next prayer, background Adhan, launch at startup and `F11` ambient mode. WinGet is coming soon: the package is waiting for Microsoft's review. |
 | **macOS (Apple Silicon)** | [`.dmg`](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest) or Homebrew | `brew install --cask islamicdevcoder/tap/islamic-tv-os` |
 | **Linux (64-bit)** | [`.AppImage` or `.deb`](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest) | Portable AppImage, or a deb package for Debian and Ubuntu. |
 | **Live Wallpaper** | [`islamic-tv-wallpaper.zip`](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/islamic-tv-wallpaper.zip) | For [Lively Wallpaper](https://www.rocksdanister.com/lively/) or Wallpaper Engine. Live theme, language and city controls. |
@@ -96,7 +96,7 @@ The easiest way is the **[device picker](https://islamicdevcoder.github.io/islam
 |---|---|---|
 | **Chrome · Brave · Opera** | [Chrome Web Store](https://chromewebstore.google.com/detail/fckijnloohonggkipfeedfcclibfapma) | A calm New Tab with zero permissions. Google may show its standard Enhanced Safe Browsing notice for new publishers. Choose **Continue to install**. |
 | **Microsoft Edge** | [Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/meellfgjfakonbkdioggenanbgbdkonc) | The same New Tab from Microsoft’s store. |
-| **Firefox** | [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/islamic-tv-os/) · [`islamic-tv-extension-firefox.zip`](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/islamic-tv-extension-firefox.zip) | Install directly from Mozilla Add-ons, or sideload the signed ZIP. |
+| **Firefox** | Firefox Add-ons (in review) · [`islamic-tv-extension-firefox.zip`](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/islamic-tv-extension-firefox.zip) | The Mozilla Add-ons listing is still in review. Until it is approved, the ZIP can be loaded temporarily from `about:debugging` (it is removed when Firefox restarts). |
 | **Any browser** | [Instant Browser Mode](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=en) | Click **Install App** in Chrome or Edge to pin it as a desktop app. Prayer times and the 10 books then work offline. Preview the [New Tab](https://islamicdevcoder.github.io/islamic-tv-os/?newtab=1&lang=en) and [Wallpaper](https://islamicdevcoder.github.io/islamic-tv-os/?wallpaper=1&lang=en) modes. |
 
 ### My Phone

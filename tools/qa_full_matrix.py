@@ -1,7 +1,7 @@
 ﻿#!/usr/bin/env python3
 """Islamic TV OS visual QA. Requires Chrome and websocket-client.
-Lists accept commas or spaces. Full scans cover 900 views. CI covers 96 offline
-views across both layouts, languages and a light and dark theme. Explicit filters
+Lists accept commas or spaces. Full scans cover 970 views. CI covers 124 offline
+views across both layouts (plus phone landscape on LAND_ROOMS), languages and a light and dark theme. Explicit filters
 override the corresponding preset dimensions. Offline runs use a local image
 fixture for valid YouTube thumbnail URLs, never for app assets or malformed URLs.
 Exit 2 = incomplete capture, 1 = selected --fail-on checks tripped, 0 = complete.
@@ -34,7 +34,10 @@ CI_ROOMS = ['home', 'mushaf', 'tafsir', 'scholars', 'scholar', 'episodes', 'audi
 CI_THEMES = ['royal-navy', 'andalus-sand']
 
 THEMES = ['royal-navy', 'madinah-emerald', 'makkah-kiswah', 'andalus-sand', 'damascus-teal']
-SIZES = {'tv': (1920, 1080), 'phone': (390, 844)}
+SIZES = {'tv': (1920, 1080), 'phone': (390, 844), 'phone-land': (844, 390)}
+# opus-003 / fable-003: a touch phone turned sideways keeps the phone layout. Captured on these rooms unless
+# --viewports names it; the layout check fails the capture if the scaled TV stage is used.
+LAND_ROOMS = ['home', 'mushaf', 'scholars', 'audio', 'channels', 'settings', 'wizard']
 VIEWS = {}
 
 
@@ -449,17 +452,18 @@ def capture(c, out, origin, job, colors):
     row = dict(room=room, theme=theme, lang=lang, viewport=viewport, url=url, issues=[], image=None)
     c.reset()
     try:
-        c.call('Emulation.setDeviceMetricsOverride', width=w, height=h, mobile=viewport=='phone', deviceScaleFactor=1)
-        c.call('Emulation.setTouchEmulationEnabled', enabled=viewport=='phone')
+        phone = viewport.startswith('phone')
+        c.call('Emulation.setDeviceMetricsOverride', width=w, height=h, mobile=phone, deviceScaleFactor=1)
+        c.call('Emulation.setTouchEmulationEnabled', enabled=phone)
         c.call('Page.navigate', url=origin+url)
         c.wait(f'location.href==={json.dumps(origin+url)} && window.__ISLAMIC_APP__?.v53.ready() && document.readyState!=="loading"', seconds=15)
         state = c.js(f'({SETUP})({json.dumps(spec)})')
         row['state'] = state
         if state['missing'] or not state['inViewport']:
             row['error'] = state['missing'] or 'Target out of view: '+spec['target']
-        if (state['theme'], state['lang'], state['viewport'], state['mobile']) != (theme, lang, [w,h], viewport=='phone'):
+        if (state['theme'], state['lang'], state['viewport'], state['mobile']) != (theme, lang, [w,h], phone):
             raise RuntimeError('Wrong layout: '+str(state))
-        scan = c.js(f'({AUDIT})({json.dumps(spec["target"])},{json.dumps(colors)},{json.dumps(viewport=="phone")})')
+        scan = c.js(f'({AUDIT})({json.dumps(spec["target"])},{json.dumps(colors)},{json.dumps(phone)})')
         row['counts'] = scan['counts']
         for issue in scan['issues']:
             if issue['kind'] != 'unnamed' or c.unnamed(issue.pop('candidate')):
@@ -648,8 +652,9 @@ def main():
     if not chrome:
         p.error('Set CHROME to a Chrome/Chromium executable')
     rooms = choose(args.rooms, VIEWS, p)
-    jobs = list(itertools.product(rooms, choose(args.themes, THEMES, p), choose(args.langs, ['ar','en'], p),
-                                  choose(args.viewports, SIZES, p)))
+    jobs = [job for job in itertools.product(rooms, choose(args.themes, THEMES, p), choose(args.langs, ['ar','en'], p),
+                                             choose(args.viewports, SIZES, p))
+            if job[3] != 'phone-land' or args.viewports or job[0] in LAND_ROOMS]
     count = min(len(jobs), max(1, args.jobs))
     results, lock, stop = {}, threading.Lock(), threading.Event()
     colors = navy_colors()

@@ -114,8 +114,8 @@ class Smoke(CDP):
           window.state = () => AudioEngine.getState();
           window.silent = () => [...players].every(el => el.paused);
         """})
-        self.send("Page.navigate", {"url": origin + "/?demo=1&lang=en#scholars"})
         ready = "window.__ISLAMIC_APP__?.v53.ready()"
+        self.send("Page.navigate", {"url": origin + "/?demo=1&lang=en#scholars"})
         self.check(ready)
         self.click('[data-action="slOpen"][data-arg="huwayni"]')
         self.check("q('.hlib-card') && q('#sl-lib-scroll').scrollTop === 0")
@@ -223,6 +223,25 @@ class Smoke(CDP):
         self.check("q('.pc-tvcard button.is-focused')")
         print("PASS D-pad reaches the LG TV link band")
 
+        # fable-001 / opus-005: on TV Home, ArrowDown from any quick-link card reaches the dock within 3 presses
+        # (the focused card's 4px lift must not make same-row cards count as "below").
+        for lang in ("ar", "en"):
+            self.send("Page.navigate", {"url": origin + f"/?demo=1&lang={lang}&theme=royal-navy"})
+            self.check(ready + " && all('#quick-launch .ql-card').length > 1")
+            self.check("!q('#stage').classList.contains('is-mobile-portrait')")
+            for i in range(self.eval("all('#quick-launch .ql-card').length")):
+                self.eval(f"__ISLAMIC_APP__.v54.setFocus(all('#quick-launch .ql-card')[{i}])")
+                time.sleep(.45)  # let the focus lift finish, as on a TV where presses are seconds apart
+                for _ in range(3):
+                    self.key("ArrowDown", 40)
+                    time.sleep(.3)
+                    if self.eval("Boolean(q('#quick-launch .ql-card.is-focused'))"):
+                        raise AssertionError(f"ArrowDown from quick-link card {i} ({lang}) stayed in the card row")
+                    if self.eval("Boolean(q('[data-zone=\"dock\"].is-focused'))"):
+                        break
+                self.check("q('[data-zone=\"dock\"].is-focused')", timeout=2)
+        print("PASS TV Home D-pad Down from every quick-link card reaches the dock")
+
     def exercise_phone_portrait(self, origin):
         self.send("Page.enable")
         self.send("Runtime.enable")
@@ -255,12 +274,16 @@ class Smoke(CDP):
         self.check(ready)
         self.check("""q('#stage')?.classList.contains('is-mobile-portrait') &&
             document.documentElement.scrollWidth <= window.innerWidth""")
+        # fable-010: no D-pad ring on a touch phone until a key is pressed.
+        self.check("!q('.is-focused')")
 
         # Toggle #tb-more-btn open and closed without horizontal overflow.
         self.click("#tb-more-btn")
         self.check("""q('#room-home .tb-pills')?.classList.contains('tb-open') &&
             q('#tb-more-btn')?.getAttribute('aria-expanded') === 'true' &&
             document.documentElement.scrollWidth <= window.innerWidth""")
+        # fable-002: the TV-preview toggle is not offered on a touch phone.
+        self.check("!q('#mobile-tv-toggle')?.isConnected")
         self.click("#tb-more-btn")
         self.check("""!q('#room-home .tb-pills')?.classList.contains('tb-open') &&
             q('#tb-more-btn')?.getAttribute('aria-expanded') === 'false'""")
@@ -292,6 +315,37 @@ class Smoke(CDP):
         self.check("""document.documentElement.lang === 'en' && document.documentElement.dir === 'ltr' &&
             document.documentElement.scrollWidth <= window.innerWidth""")
         print("PASS phone portrait (390x844) layout, #tb-more-btn, Scholars, Audio and language switch")
+
+        # opus-003 / fable-003: a coarse-pointer phone keeps the touch layout in landscape, whether it is
+        # rotated after boot or boots sideways, and never gets the scaled 1920x1080 stage.
+        phone = """q('#stage')?.classList.contains('is-mobile-portrait') &&
+            document.documentElement.hasAttribute('data-mobile-ux') &&
+            getComputedStyle(q('#stage')).transform === 'none' &&
+            matchMedia('(pointer: coarse)').matches &&
+            document.documentElement.scrollWidth <= window.innerWidth"""
+        self.send("Emulation.setDeviceMetricsOverride", dict(width=844, height=390, mobile=True, deviceScaleFactor=2))
+        self.check("innerWidth === 844 && " + phone)
+        self.send("Page.navigate", {"url": origin + "/?demo=1&lang=ar"})
+        self.check(ready + " && innerWidth === 844 && " + phone + " && !q('.is-focused')")
+        self.check("!q('#mobile-tv-toggle')?.isConnected")
+        # Any key brings the ring back. A synthetic Shift keeps focus and scroll still, so no thumbnail loads are
+        # left paused in the Fetch fixture when the browser closes.
+        self.eval("document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Shift', bubbles: true}))")
+        self.check("q('.is-focused')")
+        self.send("Emulation.setDeviceMetricsOverride", dict(width=390, height=844, mobile=True, deviceScaleFactor=2))
+        self.check("innerWidth === 390 && " + phone)
+        print("PASS phone landscape (844x390) keeps the touch layout, rotation both ways, no TV preview toggle")
+
+        # TV platforms never get the phone layout, even with touch at the Android TV WebView size (960x540).
+        init = self.send("Page.addScriptToEvaluateOnNewDocument", {"source":
+            "window.AndroidTV = {listInstalledApps: () => [], launchApp: () => false};"})
+        self.send("Emulation.setDeviceMetricsOverride", dict(width=960, height=540, mobile=True, deviceScaleFactor=1))
+        self.send("Page.navigate", {"url": origin + "/?demo=1&lang=en"})
+        self.check(ready + """ && innerWidth === 960 && !q('#stage').classList.contains('is-mobile-portrait') &&
+            !document.documentElement.hasAttribute('data-mobile-ux') && q('#stage').style.transform.includes('scale')""")
+        self.send("Page.removeScriptToEvaluateOnNewDocument", {"identifier": init["identifier"]})
+        self.send("Page.navigate", {"url": "about:blank"})
+        print("PASS Android TV bridge at 960x540 with touch keeps the TV stage")
 
 
 def main():

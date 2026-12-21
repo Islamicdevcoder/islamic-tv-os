@@ -14,8 +14,11 @@ const REPO = 'Islamicdevcoder/islamic-tv-os';
 const RELEASES = 'https://github.com/' + REPO + '/releases/';
 const CDN = new Set(['objects.githubusercontent.com', 'release-assets.githubusercontent.com']);
 const MANIFEST = 'update-manifest.json';
-// CI embeds the SPKI PEM in signed distributions. A local pin also works on older installations.
-const EMBEDDED_PUBLIC_KEY = '';
+// Ed25519 SPKI PEM that signs update-manifest.json. The release job refuses to publish unless
+// RELEASE_SIGNING_PRIVATE_KEY matches this pin, so every release from v6.3.2 on is verifiable.
+const EMBEDDED_PUBLIC_KEY = '-----BEGIN PUBLIC KEY-----\n' +
+  'MCowBQYDK2VwAyEAVQ4GbJaGYSOnkMrqkr1xLz+kBaILGPDsLP4UxD6ckTU=\n' +
+  '-----END PUBLIC KEY-----\n';
 const PUBLIC_KEY = process.env.ISLAMIC_TV_OTA_PUBLIC_KEY || EMBEDDED_PUBLIC_KEY;
 const LATEST = 'https://api.github.com/repos/' + REPO + '/releases/latest';
 const ZIP = 'islamic-tv.zip';

@@ -498,7 +498,8 @@ fn validate_external_url(url: &str) -> Result<(), String> {
     if url.chars().any(|c| {
         c.is_whitespace()
             || c.is_control()
-            || matches!(c, '"' | '\'' | '`' | '$' | '&' | '|' | ';' | '<' | '>')
+            // '&' is allowed: query strings need it, and the URL is passed as one argv entry, never through a shell.
+            || matches!(c, '"' | '\'' | '`' | '$' | '|' | ';' | '<' | '>')
     }) {
         return Err("URL contains disallowed characters".into());
     }
@@ -671,6 +672,7 @@ mod tests {
         let local = Ipv4Addr::new(192, 168, 1, 20);
         assert!(validate_external_url("https://github.com/Islamicdevcoder/islamic-tv-os/releases").is_ok());
         assert!(validate_external_url("https://www.youtube.com/watch?v=dQw4w9WgXcQ").is_ok());
+        assert!(validate_external_url("https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PL123&index=2").is_ok());
         for bad in [
             "http://example.com",
             "file:///C:/Windows/System32/calc.exe",
@@ -685,7 +687,7 @@ mod tests {
             "https://[::ffff:127.0.0.1]/",
             &format!("https://[::ffff:{local}]/"),
             "https://[fe80::1]/",
-            "https://example.com/a&b=1",
+            "https://example.com/a$b",
             "https://example.com/a|calc",
             "https://example.com/a;calc",
             "https://example.com/a b",

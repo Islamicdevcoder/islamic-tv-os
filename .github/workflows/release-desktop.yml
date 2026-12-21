@@ -493,26 +493,27 @@ jobs:
                   with zipfile.ZipFile(pkg / name) as apk:
                       if not {'AndroidManifest.xml', 'classes.dex'} <= set(apk.namelist()) or apk.testzip():
                           raise SystemExit('Invalid APK: ' + name)
-          key = None
           secret = os.environ.pop('RELEASE_SIGNING_PRIVATE_KEY', '')
-          if secret:
-              key = serialization.load_pem_private_key(secret.replace('\\n', '\n').encode(), password=None)
-              if not isinstance(key, Ed25519PrivateKey):
-                  raise SystemExit('Expected Ed25519 PKCS#8 PEM')
-              pem = key.public_key().public_bytes(serialization.Encoding.PEM,
-                                                  serialization.PublicFormat.SubjectPublicKeyInfo).decode()
+          if not secret:
+              # TVs pin the key in server/ota.js and reject unsigned manifests, so never ship one.
+              raise SystemExit('RELEASE_SIGNING_PRIVATE_KEY is required to sign update-manifest.json')
+          key = serialization.load_pem_private_key(secret.replace('\\n', '\n').encode(), password=None)
+          if not isinstance(key, Ed25519PrivateKey):
+              raise SystemExit('Expected Ed25519 PKCS#8 PEM')
+          raw_public = key.public_key().public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw)
+          ota_source = pathlib.Path('server/ota.js').read_text(encoding='utf-8')
+          pinned = re.search(r"const EMBEDDED_PUBLIC_KEY = '-----BEGIN PUBLIC KEY-----\\n' \+\s*'([A-Za-z0-9+/=]+)\\n'", ota_source)
+          if not pinned:
+              raise SystemExit('Missing OTA public key pin in server/ota.js')
+          pinned_key = serialization.load_der_public_key(__import__('base64').b64decode(pinned.group(1)))
+          if pinned_key.public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw) != raw_public:
+              raise SystemExit('RELEASE_SIGNING_PRIVATE_KEY does not match the key pinned in server/ota.js')
           if not late:
               roots = 'app server screensaver tools docs README.md README.ar.md ARCHITECTURE.md AI_SETUP_PROMPT.md LICENSE LICENSES.md'
               tracked = subprocess.check_output(['git', 'ls-files', '-z', '--', *roots.split()]).decode().split('\0')
               with zipfile.ZipFile(pkg / 'islamic-tv.zip', 'w', zipfile.ZIP_DEFLATED) as bundle:
                   for name in filter(None, tracked):
-                      data = pathlib.Path(name).read_bytes()
-                      if key and name == 'server/ota.js':
-                          marker = b"const EMBEDDED_PUBLIC_KEY = '';"
-                          if data.count(marker) != 1:
-                              raise SystemExit('Missing OTA pin location')
-                          data = data.replace(marker, ('const EMBEDDED_PUBLIC_KEY = ' + json.dumps(pem) + ';').encode())
-                      bundle.writestr(name, data)
+                      bundle.writestr(name, pathlib.Path(name).read_bytes())
           if (pkg / 'islamic-tv.zip').stat().st_size > 25 * 1024 * 1024:
               raise SystemExit('TV update exceeds OTA size limit')
           files = {}
@@ -525,8 +526,7 @@ jobs:
                           generatedAt=datetime.datetime.now(datetime.timezone.utc).isoformat())
           data = (json.dumps(manifest, indent=2) + '\n').encode()
           (pkg / 'update-manifest.json').write_bytes(data)
-          if key:
-              (pkg / 'update-manifest.json.sig').write_bytes(key.sign(data))
+          (pkg / 'update-manifest.json.sig').write_bytes(key.sign(data))
           (pkg / 'SHA256SUMS.txt').write_text(''.join(f"{item['sha256']}  {name}\n" for name, item in files.items()))
           with open(os.environ['GITHUB_OUTPUT'], 'a') as out:
               print(f'version={version}', file=out)
@@ -630,7 +630,7 @@ jobs:
               ...table('My Browser', [
                 ['Chrome · Brave · Opera', '[Chrome Web Store](https://chromewebstore.google.com/detail/fckijnloohonggkipfeedfcclibfapma) · ' + link('ZIP', 'islamic-tv-extension-chrome.zip')],
                 ['Microsoft Edge', '[Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/meellfgjfakonbkdioggenanbgbdkonc)'],
-                ['Firefox', '[Firefox Add-ons](https://addons.mozilla.org/firefox/addon/islamic-tv-os/) · ' + link('ZIP', 'islamic-tv-extension-firefox.zip')],
+                ['Firefox', 'Firefox Add-ons (in review) · ' + link('ZIP for about:debugging', 'islamic-tv-extension-firefox.zip')],
                 ['Any browser', '[Open in browser](' + site + '?demo=1)' + web],
               ]),
               ...table('My Phone', [
@@ -665,6 +665,11 @@ jobs:
           echo "chrome=${{ secrets.CWS_PUBLISHER_ID != '' && secrets.CWS_EXTENSION_ID != '' && (secrets.CWS_SERVICE_ACCOUNT_JSON != '' || (secrets.CWS_REFRESH_TOKEN != '' && secrets.CWS_CLIENT_ID != '' && secrets.CWS_CLIENT_SECRET != '')) }}" >> "$GITHUB_OUTPUT"
           echo "edge=${{ secrets.EDGE_API_KEY != '' && secrets.EDGE_CLIENT_ID != '' && secrets.EDGE_PRODUCT_ID != '' }}" >> "$GITHUB_OUTPUT"
           echo "firefox=${{ secrets.AMO_JWT_ISSUER != '' && secrets.AMO_JWT_SECRET != '' }}" >> "$GITHUB_OUTPUT"
+          # A skipped store keeps serving the previous version, so surface it on the run page.
+          grep -E '^(winget|brew|chrome|edge|firefox)=false$' "$GITHUB_OUTPUT" | cut -d= -f1 | while read -r store; do
+            echo "::warning title=Store not updated::$store publishing skipped because its secrets are not configured; it still serves the previous version."
+            echo "- ⚠️ **$store** not updated: secrets missing" >> "$GITHUB_STEP_SUMMARY"
+          done
 
   # Reuse the same validation and signing steps if the DMG finishes after publication.
   attach-macos:

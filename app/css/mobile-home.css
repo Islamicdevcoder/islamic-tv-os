@@ -809,3 +809,34 @@ html[data-theme="andalus-sand"] #stage.is-mobile-portrait .sb-badge::before {
 html[data-theme="andalus-sand"] #stage.is-mobile-portrait .sb-badge i[data-icon] {
   color: var(--gold-pale);
 }
+
+/* Lane U fix3 (opus-003, fable-003): a phone turned sideways keeps the touch layout (preboot.js chooses it by
+   input and size). Landscape variant: the same phone components, prayer panel beside the reading card. */
+@media (orientation: landscape) {
+  #stage.is-mobile-portrait .topbar,
+  #stage.is-mobile-portrait .home-stage { max-width: 1040px; }
+  #stage.is-mobile-portrait .home-stage {
+    flex-direction: row;
+    align-items: flex-start;
+  }
+  #stage.is-mobile-portrait .home-stage > .mihrab {
+    flex: 0 0 min(46%, 440px);
+    width: auto;
+  }
+  #stage.is-mobile-portrait .home-stage > .showcase {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  #stage.is-mobile-portrait #dock {
+    height: 52px;
+    max-width: 640px;
+  }
+  #stage.is-mobile-portrait #dock .dock-tab {
+    flex-direction: row;
+    gap: 6px;
+  }
+  #stage.is-mobile-portrait:not(.nd-open):not(.is-booting)::after {
+    height: calc(72px + env(safe-area-inset-bottom, 0px));
+  }
+  #stage.is-mobile-portrait #toast { bottom: calc(62px + var(--mob-dock-bottom)); }
+}

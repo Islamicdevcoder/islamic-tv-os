@@ -1,5 +1,5 @@
 /* Authentic Islamic library cards for the TV ambient rotation.
- * Six classical collections (366 cards = one full year of daily rotation):
+ * Ten classical collections (851 cards, more than two years of daily rotation):
  * Quran verses with brief tafsir, and authentic (sahih/hasan) hadiths and adhkar.
  * Each entry has the HADITH_CARDS shape used in data.js
  * (id, badge, intro, text, narrator, source, benefit, category) plus bookId.

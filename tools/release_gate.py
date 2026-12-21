@@ -47,6 +47,7 @@ def main():
     scripts = sorted((ROOT / "app/js").rglob("*.js"))
     scripts.extend(ROOT / p for p in ("android-app/studio-storage.js", "android-app/phone.js", "android-app/pair.js", "android-tv-app/tv-input.js"))
     run("JavaScript syntax", *(["node", "--check", path] for path in scripts))
+    run("Companion auth", ["node", TOOLS / "qa_companion_auth.js"])
     run("Contrast", python("qa_contrast"), retry_startup=True)
     run("Theme literals", python("qa_theme_lint"))
     run("Translations", python("qa_i18n_coverage"))

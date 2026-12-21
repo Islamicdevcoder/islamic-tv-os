@@ -65,10 +65,11 @@
       const value = active ? short[i] : (window.IslamicI18n ? window.IslamicI18n.t(keys[i]) : original[i]);
       if (tab.textContent !== value) tab.textContent = value;
     });
-    const title = preview ? tr('mobileView', 'الوضع المحمول', 'Mobile View') : '16:9';
-    const name = preview ? title : tr('previewTvLayout', 'معاينة التلفاز 16:9', 'Preview TV layout 16:9');
+    // fable-002: the visible label says what the button does, not just "16:9".
+    const title = preview ? tr('mobileView', 'عرض الجوال', 'Mobile view') :
+      tr('previewTvLayout', 'معاينة واجهة التلفاز', 'Preview TV layout');
     if (toggle.textContent !== title) toggle.textContent = title;
-    if (toggle.getAttribute('aria-label') !== name) toggle.setAttribute('aria-label', name);
+    if (toggle.getAttribute('aria-label') !== title) toggle.setAttribute('aria-label', title);
     const moreName = tr('mushaf.more', 'المزيد', 'More');
     if (moreTb.getAttribute('aria-label') !== moreName) moreTb.setAttribute('aria-label', moreName);
   }
@@ -130,10 +131,21 @@
         performance.now() - lastTouch < 800) event.stopPropagation();
   }
 
+  // fable-002: the TV preview is a desktop and QA tool. Touch phones and the Android phone app never get it.
+  function canPreview() {
+    const layout = window.__ITV_LAYOUT__;
+    const coarse = layout ? layout.isCoarse() : matchMedia('(pointer: coarse)').matches;
+    return /(?:^|[?&])qa=/.test(location.search) || (!coarse && !window.IslamicAndroid);
+  }
+  // A touch layout in either orientation (preboot.js decides). Used to leave the preview when the window grows.
+  function touchViewport() {
+    const layout = window.__ITV_LAYOUT__;
+    return layout ? layout.isTouchLayout({ ignoreForce: true }) :
+      !!window.IslamicAndroid || (window.innerWidth < 900 && window.innerHeight > window.innerWidth);
+  }
+
   function syncLayout() {
-    const isPortraitViewport = !!window.IslamicAndroid || window.innerHeight > window.innerWidth;
-    const portrait = root.classList.contains('is-mobile-portrait') &&
-      !body.classList.contains('force-tv-view') && isPortraitViewport;
+    const portrait = root.classList.contains('is-mobile-portrait') && !body.classList.contains('force-tv-view');
     if (portrait !== active) {
       active = portrait;
       // A narrow native window or a resize straight to 1920x1080 can retain
@@ -156,7 +168,8 @@
         }
         pills.appendChild(moreTb);
         pills.classList.add('has-more');
-        pills.appendChild(toggle);
+        if (canPreview()) pills.appendChild(toggle);
+        else toggle.remove();
         const app = window.__ISLAMIC_APP__;
         if (app && app.v53 && typeof app.v53.hydrateIcons === 'function') app.v53.hydrateIcons(moreTb);
       } else {
@@ -185,10 +198,12 @@
     window.dispatchEvent(new Event('resize'));
   }
   toggle.addEventListener('click', togglePreview);
-  window.addEventListener('resize', () => {
-    if (preview && !window.IslamicAndroid && (window.innerWidth >= 900 || window.innerHeight <= window.innerWidth)) togglePreview();
+  const relayout = () => {
+    if (preview && !window.IslamicAndroid && !touchViewport()) togglePreview();
     else syncLayout();
-  });
+  };
+  window.addEventListener('resize', relayout);
+  window.addEventListener('orientationchange', relayout);
   new MutationObserver(syncLayout).observe(root, { attributes: true, attributeFilter: ['class', 'lang'] });
 
   // v6.1 · Phone Mushaf: the tool rail collapses to one row (Surah, Reciter, Tafsir); "More" reveals the rest.

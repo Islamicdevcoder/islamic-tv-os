@@ -904,7 +904,9 @@
     const forceTv = document.body.classList.contains('force-tv-view');
     const docMode = (document.documentElement.dataset && document.documentElement.dataset.mode) || '';
     const isAndroidPhone = !!window.IslamicAndroid && !forceTv;
-    const isMobilePortrait = isAndroidPhone || (
+    // preboot.js owns the choice: touch input and a short side under 900px, never on a TV platform.
+    const layout = window.__ITV_LAYOUT__;
+    const isMobilePortrait = layout ? layout.isTouchLayout() : isAndroidPhone || (
       isNonTv
       && !document.body.classList.contains('mode-wallpaper') && docMode !== 'wallpaper'
       && !document.body.classList.contains('mode-desktop') && docMode !== 'desktop'
@@ -2540,6 +2542,19 @@
 
   /* ══════════════════════════════════════════════════════════ focus engine (spatial D-pad) */
   const Focus = { cur: null, roomMem: {} };
+  // fable-010: in the phone layout the D-pad ring (.is-focused) shows only while the last input was a key press,
+  // so a tap or a deep link never leaves a gold ring that looks like a selection. Focus.cur is still tracked.
+  let keyInput = false;
+  const quietFocus = () => !keyInput && document.documentElement.classList.contains('is-mobile-portrait');
+  document.addEventListener('keydown', () => {
+    if (keyInput) return;
+    keyInput = true;
+    if (Focus.cur) Focus.cur.classList.add('is-focused');
+  }, true);
+  document.addEventListener('pointerdown', () => {
+    keyInput = false;
+    if (Focus.cur && quietFocus()) Focus.cur.classList.remove('is-focused');
+  }, true);
   const modalStack = [];
   const topModal = () => modalStack[modalStack.length - 1] || null;
   let activeRoom = 'home';
@@ -2705,7 +2720,7 @@
       document.activeElement.blur();
     }
     syncHistory();
-    el.classList.add('is-focused');
+    el.classList.toggle('is-focused', !quietFocus());
     const room = el.closest('.room');
     if (room) Focus.roomMem[room.dataset.room] = el;
     if (scrollOp) {
@@ -2732,7 +2747,10 @@
         overlap = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
         ortho = Math.abs(bcy - acy);
       } else {
-        const ok = dir === 'up' ? (bcy < acy - 1 && b.top < a.top - 1) : (bcy > acy + 1 && b.bottom > a.bottom + 1);
+        // fable-001 / opus-005: a candidate must clear the current item's centre. The focused card is lifted 4px and
+        // scaled (home.css), so same-row neighbours measure a few px lower and used to count as "below".
+        const ok = dir === 'up' ? (bcy < acy - 1 && b.top < a.top - 1 && b.bottom < acy) :
+          (bcy > acy + 1 && b.bottom > a.bottom + 1 && b.top > acy);
         if (!ok) continue;
         primary = dir === 'up' ? Math.max(0, a.top - b.bottom) : Math.max(0, b.top - a.bottom);
         overlap = Math.min(a.right, b.right) - Math.max(a.left, b.left);

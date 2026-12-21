@@ -91,7 +91,7 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 
 | الجهاز | التنزيل | ملاحظات |
 |---|---|---|
-| **Windows 10 و 11 (64 بت)** | [`.exe` أو `.msi`](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest) · [WinGet](docs/stores/winget/README.md) | أيقونة في شريط المهام تعرض الصلاة القادمة، وأذان في الخلفية، وتشغيل مع النظام، ووضع ملء الشاشة الهادئ (`F11`). لإعداد الحزمة، راجع [أداة توليد ملفات الحزمة](tools/gen_winget_manifest.py) و[دليل WinGet](docs/stores/winget/README.md). بعد اعتمادها، يمكنك التثبيت بالأمر `winget install Islamicdevcoder.IslamicTVOS`. |
+| **Windows 10 و 11 (64 بت)** | [`.exe` أو `.msi`](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest) | أيقونة في شريط المهام تعرض الصلاة القادمة، وأذان في الخلفية، وتشغيل مع النظام، ووضع ملء الشاشة الهادئ (`F11`). التثبيت عبر WinGet قريبًا، فالحزمة ما زالت قيد مراجعة Microsoft. |
 | **macOS ‏(Apple Silicon)** | [`.dmg`](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest) أو Homebrew | `brew install --cask islamicdevcoder/tap/islamic-tv-os` |
 | **Linux ‏(64 بت)** | [`.AppImage` أو `.deb`](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest) | نسخة AppImage محمولة، أو حزمة deb لتوزيعتَي Debian و Ubuntu. |
 | **خلفية حيّة لسطح المكتب** | [`islamic-tv-wallpaper.zip`](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/islamic-tv-wallpaper.zip) | لبرنامج [Lively Wallpaper](https://www.rocksdanister.com/lively/) أو Wallpaper Engine، مع تبديل فوري للسمة واللغة والمدينة. |
@@ -102,7 +102,7 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 |---|---|---|
 | **Chrome · Brave · Opera** | [متجر Chrome](https://chromewebstore.google.com/detail/fckijnloohonggkipfeedfcclibfapma) | تبويب جديد هادئ بلا أي صلاحيات. قد يعرض Google تنبيه «الحماية المحسّنة» المعتاد للناشرين الجدد، فاختر **متابعة التثبيت**. |
 | **Microsoft Edge** | [إضافات Edge](https://microsoftedge.microsoft.com/addons/detail/meellfgjfakonbkdioggenanbgbdkonc) | الإضافة نفسها من متجر Microsoft. |
-| **Firefox** | [إضافات Firefox](https://addons.mozilla.org/firefox/addon/islamic-tv-os/) · [`islamic-tv-extension-firefox.zip`](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/islamic-tv-extension-firefox.zip) | ثبّتها مباشرة من متجر إضافات Mozilla أو حمّل ملف ZIP. |
+| **Firefox** | إضافات Firefox (قيد المراجعة) · [`islamic-tv-extension-firefox.zip`](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/islamic-tv-extension-firefox.zip) | صفحة الإضافة في متجر Mozilla ما زالت قيد المراجعة. إلى أن تُعتمد، يمكن تحميل ملف ZIP مؤقتًا من `about:debugging`، ويُزال عند إعادة تشغيل Firefox. |
 | **أي متصفح** | [وضع المتصفح الفوري](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=ar) | اضغط **تثبيت التطبيق** في Chrome أو Edge لتثبيته تطبيقًا على الكمبيوتر تعمل فيه المواقيت والكتب العشرة دون إنترنت. وعاين [وضع التبويب الجديد](https://islamicdevcoder.github.io/islamic-tv-os/?newtab=1&lang=ar) و[وضع الخلفية الحية](https://islamicdevcoder.github.io/islamic-tv-os/?wallpaper=1&lang=ar). |
 
 ### هاتفي

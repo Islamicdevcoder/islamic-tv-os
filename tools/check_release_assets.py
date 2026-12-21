@@ -171,6 +171,13 @@ def main() -> int:
         else:
             require_asset(f"server/ota.js [{const_name}]", m.group(1))
 
+    # 6b. Signed OTA: the pinned key must be present and the release job must refuse to skip signing.
+    if not re.search(r"const EMBEDDED_PUBLIC_KEY = '-----BEGIN PUBLIC KEY-----\\n' \+\s*'[A-Za-z0-9+/=]{40,}\\n'", server_ota):
+        errors.append("server/ota.js: EMBEDDED_PUBLIC_KEY must pin the Ed25519 release key")
+    require_asset("OTA signature", "update-manifest.json.sig")
+    if "RELEASE_SIGNING_PRIVATE_KEY is required" not in read(".github/workflows/release-desktop.yml"):
+        errors.append("release-desktop.yml: the bundle step must fail when RELEASE_SIGNING_PRIVATE_KEY is missing")
+
     # 7. android-tv-app/src/com/islamic/tv/sanctuary/OtaRelease.java
     ota_java = read("android-tv-app/src/com/islamic/tv/sanctuary/OtaRelease.java")
     for const_name in ("APK", "SUMS"):
