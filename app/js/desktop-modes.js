@@ -1690,7 +1690,11 @@
     var host = clean.indexOf(':') >= 0 ? clean : (clean + ':8085');
     // v6.4 phone shell: an intent such as "tab=remote" opens the Studio on that tab (it asks before any change).
     var intent = tvPicker.intent || '';
+    // Only the picker opened for this intent (or the direct open) may use it: a dismissed picker's intent never
+    // rides along with a later, unrelated open.
+    if (intent && !tvPicker.intentNow && !(tvPicker.el && tvPicker.el.classList.contains('is-open'))) intent = '';
     tvPicker.intent = '';
+    tvPicker.intentNow = false;
     var url = 'http://' + host + '/customize' + (intent ? '#' + intent : '');
     var viaTab = function () { try { window.open(url, '_blank', 'noopener'); } catch (_) {} };
     if (hasTauri || window.__TAURI_INTERNALS__) {
@@ -1928,7 +1932,9 @@
         intent = String(intent || '');
         tvPicker.intent = /^[a-z0-9=&_-]{1,80}$/.test(intent) ? intent : 'tab=remote';
         var known = hasTauri ? '' : preferredTvIp();
+        tvPicker.intentNow = !!known;
         if (known && launchTvStudio(known, (savedTv(known) || {}).name)) return;
+        tvPicker.intentNow = false;
         openTvPicker(hasTauri);
       },
       tvpScan: function () { scanTvs(); },

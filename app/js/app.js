@@ -588,11 +588,23 @@
   function updateSafeBadge() {
     const b = $('#safe-badge');
     if (b) b.hidden = !S.safeMode;
+    notifyUiSync();
+  }
+  /** Tells the phone shell (the only listener) that Safe Mode, hidden sections or the UI mode changed. */
+  let uiSyncQueued = false;
+  function notifyUiSync() {
+    if (uiSyncQueued) return;
+    uiSyncQueued = true;
+    setTimeout(() => {
+      uiSyncQueued = false;
+      try { document.dispatchEvent(new Event('itv:ui-sync')); } catch (e) { /* very old WebView */ }
+    }, 0);
   }
   function hiddenRoom(name) {
     return name !== 'home' && S.hiddenTabs.indexOf(name) >= 0;
   }
   function applyUiMode(mode) {
+    notifyUiSync();
     if (hiddenRoom(activeRoom)) showRoom('home');
     if (hiddenRoom('adhkar') && AU.tab === 'adhkar') ACTIONS.audioTab('listen');
     if (window.FamilySync) window.FamilySync.applyHiddenTabsStyle(S.hiddenTabs);
@@ -7992,16 +8004,52 @@
       showRoom: (name) => showRoom(name),
       activeRoom: () => activeRoom,
       hiddenRoom: (name) => hiddenRoom(name) || (name === 'channels' && S.uiMode === 'simple'),
+      /** Family "hidden sections" only (mushaf, adhkar, youtube, audio, channels, qibla, library). */
+      familyHidden: (name) => hiddenRoom(name),
+      /** Safe Mode: runs fn after the parent PIN (or straight away when Safe Mode is off), once settings are loaded. */
+      guard: (fn, label) => guardSafeMode(fn, label || T('safeVerifySettings')),
+      /**
+       * What one prayer's adhan really does at `at`: `set` is the stored choice (audio | visual | off, with the master
+       * switch off counting as off) and `mode` is prayerMode() after the global on-screen mode, "silence until
+       * morning" and quiet hours. `why` names the global rule that keeps a set adhan silent.
+       */
+      adhanInfo: (key, at) => {
+        const a = S.adhan;
+        if (!PRAYER_KEYS[key]) return { set: 'off', mode: 'off', why: '' };
+        const set = !a.enabled || !a.prayers[key] ? 'off' : ((a.perPrayer || {})[key] || 'audio');
+        const mode = prayerMode(key, at);
+        let why = '';
+        if (set === 'audio' && mode !== 'audio') why = S.adhanMode === 'visual' ? 'visual' : a.silenceUntilMorning > at ? 'silence' : 'quiet';
+        return { set, mode, why };
+      },
+      /**
+       * One prayer's bell. With the master switch off every bell reads "off", so turning one on enables the master
+       * switch for that prayer only: the other prayers are switched off (their stored audio/visual policy is kept).
+       */
       setPrayerAdhan: (key, on) => {
         if (!PRAYER_KEYS[key]) return;
-        S.adhan.perPrayer[key] = on ? 'audio' : 'off';
-        S.adhan.prayers[key] = !!on;
-        if (on && !S.adhan.enabled) S.adhan.enabled = true;
+        const a = S.adhan;
+        if (on && !a.enabled) {
+          Object.keys(PRAYER_KEYS).forEach((k) => { if (k !== key) a.prayers[k] = false; });
+          a.enabled = true;
+        }
+        a.perPrayer[key] = on ? 'audio' : 'off';
+        a.prayers[key] = !!on;
         saveAdhanPolicy();
       },
+      /** Master switch. Turning it on with no prayer chosen turns all five on (sound), as on a first run. */
       setAdhanEnabled: (on) => {
-        S.adhan.enabled = !!on;
+        const a = S.adhan;
+        a.enabled = !!on;
+        if (on && !Object.keys(PRAYER_KEYS).some((k) => a.prayers[k] && (a.perPrayer[k] || 'audio') !== 'off')) {
+          Object.keys(PRAYER_KEYS).forEach((k) => { a.prayers[k] = true; a.perPrayer[k] = 'audio'; });
+        }
         saveAdhanPolicy();
+      },
+      /** Android exact-alarm access: true, false, or null where the platform has no such permission. */
+      exactAlarms: () => {
+        const ia = capabilities().isAndroidPhone && window.IslamicAndroid;
+        try { return ia && typeof ia.canScheduleExactAlarms === 'function' ? !!ia.canScheduleExactAlarms() : null; } catch (e) { return null; }
       },
       cards: (count) => {
         const n = Math.max(1, Math.min(count | 0 || 1, cards.length));

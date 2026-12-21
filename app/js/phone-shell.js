@@ -22,6 +22,24 @@
     return i ? i.t(key, vars) : key;
   }
   function N(v) { var a = app(); return a ? a.n(String(v)) : String(v); }
+  /* Grouped number in the reader's language (4,794 · 4.794 · 4 794), digits then follow the app's digit setting. */
+  function NF(n) {
+    try { return N(new Intl.NumberFormat(root.lang || 'en', { numberingSystem: 'latn', maximumFractionDigits: 0 }).format(n)); }
+    catch (e) { return N(String(n)); }
+  }
+  /*
+   * Counted strings. A translation may hold plural forms separated by "|" in CLDR order zero|one|two|few|many|other
+   * (Arabic needs all six: "دقيقة واحدة", "دقيقتين", "٣ دقائق", "١١ دقيقة"); strings without "|" are used as they are.
+   */
+  var PLURAL_CATS = ['zero', 'one', 'two', 'few', 'many', 'other'], pluralRules = {};
+  function TN(key, n, vars) {
+    var s = String(T(key, vars));
+    if (s.indexOf('|') < 0) return s;
+    var forms = s.split('|'), lang = root.lang || 'en', cat = 'other';
+    try { cat = (pluralRules[lang] = pluralRules[lang] || new Intl.PluralRules(lang)).select(n); } catch (e) { cat = 'other'; }
+    var f = forms[PLURAL_CATS.indexOf(cat)];
+    return f ? f : forms[forms.length - 1];
+  }
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
@@ -47,6 +65,7 @@
     more: '<circle cx="12" cy="5" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="19" r="1.6" fill="currentColor" stroke="none"/>',
     bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
     belloff: '<path d="M8.7 3.6A6 6 0 0 1 18 8c0 3.3.7 5.4 1.5 6.8M17 17H3s3-2 3-9c0-.5.1-1 .2-1.5"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/><path d="m2 2 20 20"/>',
+    bellmute: '<path d="M15.6 4.1A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-1.4-.9-2.3-3.6"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/><path d="m17.5 6 4 4M21.5 6l-4 4"/>',
     compass: '<circle cx="12" cy="12" r="10"/><path d="m16.24 7.76-2.12 6.36-6.36 2.12 2.12-6.36z"/>',
     chev: '<path d="m9 18 6-6-6-6"/>',
     chevdown: '<path d="m6 9 6 6 6-6"/>',
@@ -85,12 +104,14 @@
   }
 
   /* ── state ───────────────────────────────────────────────────────── */
+  /* `fam` lists the family "hidden sections" (family-sync.js) a tab depends on; the tab hides when all of them are
+     hidden. Live is radio ("audio") plus TV channels ("channels"). */
   var TABS = [
     { id: 'home', icon: 'home', label: 'pn.tabHome' },
-    { id: 'quran', icon: 'book', label: 'pn.tabQuran', room: 'mushaf' },
-    { id: 'adhkar', icon: 'beads', label: 'pn.tabAdhkar', room: 'audio' },
-    { id: 'scholars', icon: 'cap', label: 'pn.tabScholars', room: 'youtube' },
-    { id: 'live', icon: 'radio', label: 'pn.tabLive', room: 'audio' }
+    { id: 'quran', icon: 'book', label: 'pn.tabQuran', fam: ['mushaf'] },
+    { id: 'adhkar', icon: 'beads', label: 'pn.tabAdhkar', fam: ['adhkar'] },
+    { id: 'scholars', icon: 'cap', label: 'pn.tabScholars', fam: ['youtube'] },
+    { id: 'live', icon: 'radio', label: 'pn.tabLive', fam: ['audio', 'channels'] }
   ];
   var BELL_KEYS = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
   var SIMPLE_KEY = 'itv.phone.tabs';
@@ -98,8 +119,28 @@
   var ADHKAR_ART = { sabah: 'adhkar-sabah', masa: 'adhkar-masa', prayer: 'adhkar-prayer', sleep: 'adhkar-sleep' };
   var CATS = { 'الحرمين': 'haramain', 'إذاعات': 'stations', 'القراء': 'reciters', 'التفسير والسيرة': 'study' };
   var ST = { active: false, built: false, view: 'shell', tab: 'home', route: null, sheet: null, menu: false,
-    pendingRoute: null, liveSeg: 'radio', quranSeg: 'surah', lastSig: '' };
+    pendingRoute: null, liveSeg: 'radio', quranSeg: 'surah', lastSig: '', pinOk: false, opener: null };
   var el = {};
+
+  /* ── family hidden sections and Safe Mode ────────────────────────── */
+  function hidden(id) { var a = app(); return !!(a && a.familyHidden(id)); }
+  function tabHidden(t) { return !!t.fam && t.fam.every(hidden); }
+  function liveSegs() {
+    var s = [];
+    if (!hidden('audio')) s.push('radio');
+    if (!hidden('channels')) s.push('tv');
+    return s;
+  }
+  function safeOn() { var a = app(), st = a && a.state(); return !!(st && st.safeMode); }
+  /**
+   * Anything that changes settings asks for the parent PIN in Safe Mode, exactly like the app's Settings dialog.
+   * Inside the Settings route (entered with the PIN) it runs straight away. Always waits until settings are loaded.
+   */
+  function guarded(fn) {
+    var a = app();
+    if (ST.route === 'settings' && ST.pinOk) { fn(); return; }
+    a.guard(function () { fn(); return true; });
+  }
 
   function simpleTabs() {
     var list = null;
@@ -112,10 +153,7 @@
   function visibleTabs() {
     var a = app(), st = a && a.state();
     var chosen = st && st.uiMode === 'simple' ? simpleTabs() : TABS.map(function (t) { return t.id; });
-    return TABS.filter(function (t) {
-      if (chosen.indexOf(t.id) < 0) return false;
-      return !t.room || !a || !a.hiddenRoom(t.room);
-    });
+    return TABS.filter(function (t) { return chosen.indexOf(t.id) >= 0 && !tabHidden(t); });
   }
   function tabForRoom(room) {
     if (room === 'mushaf') return 'quran';
@@ -151,6 +189,7 @@
     renderCurrent();
     if (ST.pendingRoute) { var r = ST.pendingRoute; ST.pendingRoute = null; route(r); }
     startTicker();
+    startModalPoll();
   }
   function deactivate() {
     ST.active = false;
@@ -162,6 +201,7 @@
     if (el.pn) el.pn.hidden = true;
     stopSensor();
     stopTicker();
+    stopModalPoll();
   }
 
   function build() {
@@ -195,6 +235,7 @@
     pn.addEventListener('click', onClick);
     pn.addEventListener('input', onInput);
     el.scrim.addEventListener('click', function () { closeOverlays(); });
+    el.menu.addEventListener('keydown', onMenuKey);
     bindSheetDrag();
     var a = app();
     a.registerLayer(function () { return ST.active && !!(ST.sheet || ST.menu || ST.route || (ST.view === 'shell' && ST.tab !== 'home')); });
@@ -218,6 +259,7 @@
     } else {
       ST.view = 'room';
       ST.route = null;
+      ST.pinOk = false;
       ST.tab = tabForRoom(room);
       if (ST.sheet || ST.menu) closeOverlays(true);
     }
@@ -234,8 +276,11 @@
   function goTab(id) {
     var a = app();
     if (!a) return;
+    var tab = TABS.filter(function (t) { return t.id === id; })[0];
+    if (!tab || tabHidden(tab)) id = 'home';
     closeOverlays(true);
     ST.route = null;
+    ST.pinOk = false;
     if (id === 'scholars') {
       a.closeModals();
       if (a.activeRoom() !== 'youtube') a.showRoom('youtube');
@@ -249,35 +294,49 @@
     syncView();
     if (changed) window.scrollTo(0, 0);
   }
+  /* Settings always passes the Safe Mode PIN first (the app's guardSafeMode), like the Settings dialog on TV. */
   function route(name) {
     if (name === 'settings') {
       var a = app();
       closeOverlays(true);
-      a.closeModals();
-      if (a.activeRoom() !== 'home') a.showRoom('home');
-      ST.route = 'settings';
-      renderSettings();
-      syncView();
-      window.scrollTo(0, 0);
+      a.guard(function () {
+        if (!ST.active) return false;
+        a.closeModals();
+        if (a.activeRoom() !== 'home') a.showRoom('home');
+        ST.route = 'settings';
+        ST.pinOk = safeOn() ? 'pin' : 'open';
+        renderSettings();
+        syncView();
+        window.scrollTo(0, 0);
+        return true;
+      });
       return true;
     }
-    if (name === 'qibla') { openSheet('qibla'); return true; }
+    // A hidden Qibla stays closed, but the call counts as handled so the legacy screen does not open either.
+    if (name === 'qibla') { if (!hidden('qibla')) openSheet('qibla'); return true; }
     return false;
   }
   function closeRoute() {
     ST.route = null;
+    ST.pinOk = false;
     renderScreen(ST.tab);
     syncView();
     window.scrollTo(0, 0);
   }
 
   /* ── overlays: one sheet or the menu at a time ───────────────────── */
-  function openMenu() {
+  /* While the menu or a sheet is open the rest of the shell is inert, and focus goes back to the opener on close. */
+  function setInert(on) {
+    [el.screens, el.nav, el.mini].forEach(function (n) { if (n) n.toggleAttribute('inert', !!on); });
+  }
+  function openMenu(opener) {
     var a = app();
     a.closeModals();
     closeOverlays(true);
+    ST.opener = opener || document.activeElement;
     renderMenu();
     ST.menu = true;
+    setInert(true);
     el.menu.classList.add('open');
     el.scrim.classList.add('open');
     $$('[data-pn="menu"]', el.screens).forEach(function (b) { b.setAttribute('aria-expanded', 'true'); });
@@ -285,11 +344,14 @@
     if (first) first.focus({ preventScroll: true });
     a.syncHistory();
   }
-  function openSheet(id) {
+  function openSheet(id, opener) {
     var a = app();
     a.closeModals();
+    var back = opener || (ST.menu ? ST.opener : document.activeElement);
     closeOverlays(true);
+    ST.opener = back;
     ST.sheet = id;
+    setInert(true);
     el.sheet.innerHTML = '<div class="handle" aria-hidden="true"></div>' + sheetHtml(id);
     var h = $('h2', el.sheet);
     el.sheet.setAttribute('aria-label', h ? h.textContent : '');
@@ -312,8 +374,28 @@
     el.menu.classList.remove('open');
     el.scrim.classList.remove('open');
     $$('[data-pn="menu"][aria-expanded="true"]', el.screens).forEach(function (b) { b.setAttribute('aria-expanded', 'false'); });
+    setInert(false);
+    var opener = ST.opener;
+    ST.opener = null;
     var a = app();
-    if (had && a && !silent) a.syncHistory();
+    if (had && a && !silent) {
+      a.syncHistory();
+      var ae = document.activeElement;
+      if (opener && opener.isConnected && opener.offsetParent && (!ae || ae === body || !ae.isConnected || el.sheet.contains(ae) || el.menu.contains(ae))) {
+        try { opener.focus({ preventScroll: true }); } catch (e) { /* detached */ }
+      }
+    }
+  }
+  /* role=menu keys: Up/Down wrap, Home/End jump. */
+  function onMenuKey(e) {
+    if (!ST.menu) return;
+    var items = $$('[role="menuitem"]', el.menu);
+    var i = items.indexOf(document.activeElement), n = items.length;
+    if (!n) return;
+    var to = e.key === 'ArrowDown' ? (i + 1) % n : e.key === 'ArrowUp' ? (i - 1 + n) % n : e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : -1;
+    if (to < 0) return;
+    e.preventDefault();
+    items[to].focus();
   }
   function bindSheetDrag() {
     var y0 = null;
@@ -365,10 +447,15 @@
     intent = intent || 'tab=remote';
     if (intent !== 'tab=remote' && callFirst(ia, ['openTvIntent'], [intent])) return;
     if (callFirst(ia, ['openTvMode']) || callFirst(tr, ['openRemote', 'open', 'show']) || callFirst(ab, ['rescanLan'])) return;
+    // Browser: the TV Studio opener asks for the Safe Mode PIN, as the app's openTvStudio action always has.
     var a = app();
-    if (a.hasAction('openTvRemote')) a.act('openTvRemote', intent);
-    else if (a.hasAction('openTvStudio')) a.act('openTvStudio');
-    else toast(T('pn.tvUnavailable'));
+    var run = function () {
+      if (a.hasAction('openTvRemote')) a.act('openTvRemote', intent);
+      else if (a.hasAction('openTvStudio')) a.act('openTvStudio');
+      else toast(T('pn.tvUnavailable'));
+      return true;
+    };
+    if (ST.route === 'settings' && ST.pinOk) run(); else a.guard(run, T('pinHintEnter'));
   }
 
   /* The Android WebView keeps textZoom at 100 so older px layouts stay intact; the shell is sized in rem and
@@ -427,13 +514,29 @@
   function durText(ms) {
     if (ms < 60000) return T('pn.durLess');
     var mins = Math.ceil(ms / 60000), h = Math.floor(mins / 60), m = mins % 60;
-    if (!h) return T('pn.durM', { m: N(m) });
-    if (!m) return T('pn.durH', { h: N(h) });
-    return T('pn.durHM', { h: N(h), m: N(m) });
+    var M = TN('pn.durM', m, { m: N(m) }), H = TN('pn.durH', h, { h: N(h) });
+    if (!h) return M;
+    if (!m) return H;
+    // {H}/{M} are the counted pieces (Arabic joins them: "ساعتين و٥ دقائق"); other languages use {h}/{m}.
+    return T('pn.durHM', { h: N(h), m: N(m), H: H, M: M });
   }
-  function bellOn(st, key) {
-    var a = st.adhan;
-    return BELL_KEYS.indexOf(key) >= 0 && a.enabled && a.prayers[key] !== false && a.perPrayer[key] !== 'off';
+  /**
+   * A bell shows what the adhan really does at the prayer's next time (app.js prayerMode): "on" only when it will
+   * sound. "screen" = this prayer is set to on-screen only; "held" = set to sound, but the global on-screen mode,
+   * "silence until morning" or quiet hours keep it silent. Both read as not sounding (aria-checked false).
+   */
+  function bellInfo(st, key) {
+    if (BELL_KEYS.indexOf(key) < 0) return { on: false, state: 'off', why: '' };
+    var row = st.rows.filter(function (r) { return r.key === key; })[0];
+    var at = row ? (row.past ? row.ms + 86400000 : row.ms) : Date.now();
+    var info = app().adhanInfo(key, at);
+    var state = info.mode === 'audio' ? 'on' : info.set === 'visual' ? 'screen' : info.set === 'audio' ? 'held' : 'off';
+    // Tapping turns the adhan off when it is set to sound (even if silent right now), otherwise on.
+    return { on: state === 'on', state: state, why: info.why, next: info.set === 'audio' ? 'off' : 'on' };
+  }
+  function bellIcon(b) { return b.on ? 'bell' : b.state === 'off' ? 'belloff' : 'bellmute'; }
+  function bellLabel(b) {
+    return T(b.on ? 'pn.adhanOn' : b.state === 'screen' ? 'pn.bellScreen' : b.state === 'held' ? 'pn.bellHeld' : 'pn.adhanOff');
   }
   function countHtml(st) {
     if (st.isIqama) return esc(T('pn.iqamaIn', { t: durText(st.iqamaRemMs) }));
@@ -443,12 +546,12 @@
   function heroHtml(st) {
     var next = st.next, prev = st.prev;
     var bellable = BELL_KEYS.indexOf(next.key) >= 0;
-    var on = bellOn(st, next.key);
+    var b = bellInfo(st, next.key);
     var pct = Math.round(st.progress * 100);
     return '<div class="pn-hero">' +
       '<div class="hero-top"><span class="eyebrow">' + esc(T('pn.nextPrayer')) + '</span>' +
-        (bellable ? '<button type="button" class="pn-badge hero-bell" role="switch" data-pn="bell" data-arg="' + next.key + '" aria-checked="' + on + '">' +
-          ic(on ? 'bell' : 'belloff', 'sm') + '<span>' + esc(T(on ? 'pn.adhanOn' : 'pn.adhanOff')) + '</span></button>' : '') +
+        (bellable ? '<button type="button" class="pn-badge hero-bell is-' + b.state + '" role="switch" data-pn="bell" data-arg="' + next.key + '" data-next="' + b.next + '" aria-checked="' + b.on + '">' +
+          ic(bellIcon(b), 'sm') + '<span>' + esc(bellLabel(b)) + '</span></button>' : '') +
       '</div>' +
       '<div class="hero-main"><b class="hero-name">' + esc(next.name) + '</b><span class="hero-time num">' + esc(next.time) + (next.suf ? '<small>' + esc(next.suf) + '</small>' : '') + '</span></div>' +
       '<p class="hero-count" id="pn-count">' + countHtml(st) + '</p>' +
@@ -459,13 +562,13 @@
   }
   function prayersHtml(st) {
     return '<ul class="pn-list pn-card prayers">' + st.rows.map(function (r) {
-      var bellable = BELL_KEYS.indexOf(r.key) >= 0, on = bellOn(st, r.key);
+      var bellable = BELL_KEYS.indexOf(r.key) >= 0, b = bellable ? bellInfo(st, r.key) : null;
       var cls = 'prow' + (r.next ? ' is-next' : r.past ? ' is-past' : '') + (r.key === 'third' ? ' is-foot' : '');
       return '<li class="' + cls + '"><div class="pn-row">' +
         '<span class="p-ic">' + ic(PRAYER_ICONS[r.key] || 'sun') + '</span>' +
         '<span class="t"><b>' + esc(r.name) + '</b>' + (r.next ? '<em>' + esc(T('pn.upNext')) + '</em>' : '') + '</span>' +
         '<span class="p-time num">' + esc(r.time) + (r.suf ? '<small>' + esc(r.suf) + '</small>' : '') + '</span>' +
-        (bellable ? '<button type="button" class="pn-iconbtn bell" role="switch" data-pn="bell" data-arg="' + r.key + '" aria-checked="' + on + '" aria-label="' + esc(T('pn.adhanFor', { name: r.name })) + '">' + ic(on ? 'bell' : 'belloff') + '</button>'
+        (bellable ? '<button type="button" class="pn-iconbtn bell is-' + b.state + '" role="switch" data-pn="bell" data-arg="' + r.key + '" data-next="' + b.next + '" aria-checked="' + b.on + '" aria-label="' + esc(T('pn.adhanFor', { name: r.name }) + (b.state === 'screen' || b.state === 'held' ? ' · ' + bellLabel(b) : '')) + '">' + ic(bellIcon(b)) + '</button>'
           : '<span class="bell-gap" aria-hidden="true"></span>') +
         '</div></li>';
     }).join('') + '</ul>';
@@ -524,22 +627,23 @@
       '<section class="pn-section"><div class="pn-sechead"><h2>' + esc(T('pn.todayTimes')) + '</h2>' +
         '<span class="hint">' + esc(st.methodLabel) + '</span></div>' +
         '<div id="pn-prayers">' + prayersHtml(st) + '</div>' +
-        (st.nativeAlarms ? '' : '<p class="pn-note">' + esc(T('pn.adhanWebNote')) + '</p>') +
+        (st.nativeAlarms ? permWarn(st, false) : '<p class="pn-note">' + esc(T('pn.adhanWebNote')) + '</p>') +
       '</section>' +
       cardsHtml() +
       '<section class="pn-section"><div class="pn-sechead"><h2>' + esc(T('pn.shortcuts')) + '</h2></div><div class="quick">' +
-        qtile('qibla', 'compass', T('pn.qibla')) + qtile('khatmah', 'book', T('pn.khatmah')) +
-        qtile('tasbih', 'beads', T('pn.tasbih')) + qtile('night', 'moon', T('pn.night')) +
+        (hidden('qibla') ? '' : qtile('qibla', 'compass', T('pn.qibla'))) + qtile('khatmah', 'book', T('pn.khatmah')) +
+        (hidden('adhkar') ? '' : qtile('tasbih', 'beads', T('pn.tasbih'))) + qtile('night', 'moon', T('pn.night')) +
       '</div></section>' +
+      (hidden('mushaf') && hidden('audio') ? '' :
       '<section class="pn-section"><div class="pn-sechead"><h2>' + esc(T('pn.continue')) + '</h2></div><div class="pn-card pn-list">' +
-        '<button type="button" class="pn-row" data-pn="openPage" data-arg="' + lp + '"><span class="pn-lead-ic">' + ic('book') + '</span>' +
-          '<span class="t"><b>' + esc(surah ? surah.name : T('pn.tabQuran')) + '</b><span class="num">' + esc(T('pn.pageN', { n: N(lp) }) + ' · ' + T('pn.juzN', { n: N(juzAtPage(lp)) })) + '</span></span>' + ic('chev', 'chev flip') + '</button>' +
-        (radio
+        (hidden('mushaf') ? '' : '<button type="button" class="pn-row" data-pn="openPage" data-arg="' + lp + '"><span class="pn-lead-ic">' + ic('book') + '</span>' +
+          '<span class="t"><b>' + esc(surah ? surah.name : T('pn.tabQuran')) + '</b><span class="num">' + esc(T('pn.pageN', { n: N(lp) }) + ' · ' + T('pn.juzN', { n: N(juzAtPage(lp)) })) + '</span></span>' + ic('chev', 'chev flip') + '</button>') +
+        (hidden('audio') ? '' : radio
           ? '<button type="button" class="pn-row is-playing" data-pn="tab" data-arg="live">' + (art ? '<img class="pn-thumb" src="' + esc(art) + '" alt="" loading="lazy" decoding="async">' : '<span class="pn-lead-ic">' + ic('radio') + '</span>') +
             '<span class="t"><b>' + esc(au.title || '') + '</b><span class="live-l"><i class="dot-live" aria-hidden="true"></i>' + esc(T(au.playing ? 'pn.playing' : 'pn.paused')) + '</span></span>' + ic('chev', 'chev flip') + '</button>'
           : '<button type="button" class="pn-row" data-pn="tab" data-arg="live"><span class="pn-lead-ic">' + ic('radio') + '</span>' +
             '<span class="t"><b>' + esc(T('pn.radioTitle')) + '</b><span>' + esc(T('pn.radioSub')) + '</span></span>' + ic('chev', 'chev flip') + '</button>') +
-      '</div></section>';
+      '</div></section>');
     ST.lastSig = prayerSig(st);
     bindVerses();
   }
@@ -552,7 +656,8 @@
     }, { passive: true });
   }
   function prayerSig(st) {
-    return st.rows.map(function (r) { return r.key + r.time + r.next + r.past; }).join('|') + JSON.stringify(st.adhan) + st.lang + st.city + st.hijri;
+    return st.rows.map(function (r) { return r.key + r.time + r.next + r.past + (BELL_KEYS.indexOf(r.key) >= 0 ? bellInfo(st, r.key).state : ''); }).join('|') +
+      JSON.stringify(st.adhan) + st.lang + st.city + st.hijri;
   }
   var surahCache = null, surahLang = '';
   function surahList() {
@@ -587,7 +692,7 @@
         '<b class="f-title">' + esc(s ? s.name : '') + '</b>' +
         '<span class="f-meta num">' + esc(T('pn.pageN', { n: N(lp) }) + ' · ' + T('pn.juzN', { n: N(juzAtPage(lp)) })) + '</span>' +
         '<div class="f-actions"><button type="button" class="pn-btn primary" data-pn="openPage" data-arg="' + lp + '">' + ic('book') + '<span>' + esc(T('pn.openMushaf')) + '</span></button>' +
-          '<button type="button" class="pn-btn tonal" data-pn="listenSurah" data-arg="' + (s ? s.num : 1) + '">' + ic('headphones') + '<span>' + esc(T('pn.listen')) + '</span></button></div>' +
+          (hidden('audio') ? '' : '<button type="button" class="pn-btn tonal" data-pn="listenSurah" data-arg="' + (s ? s.num : 1) + '">' + ic('headphones') + '<span>' + esc(T('pn.listen')) + '</span></button>') + '</div>' +
       '</div></section>' +
       '<section class="pn-section"><div class="pn-card pn-list"><button type="button" class="pn-row" data-pn="khatmah">' +
         '<span class="pn-lead-ic">' + ic('users') + '</span>' +
@@ -605,7 +710,7 @@
       '<ul class="pn-list pn-card" id="pn-surahs">' + surahList().map(function (s) {
         return '<li data-q="' + esc((s.ar + ' ' + s.name + ' ' + s.num).toLowerCase()) + '"><button type="button" class="pn-row" data-pn="openSurah" data-arg="' + s.num + '">' +
           '<span class="snum"><b class="num">' + esc(N(s.num)) + '</b></span>' +
-          '<span class="t"><b class="sname">' + esc(s.name) + '</b><span>' + esc(T(s.medinan ? 'pn.medinan' : 'pn.meccan') + ' · ' + T('pn.ayahsN', { n: N(s.ayahs) }) + ' · ' + T('pn.pageShort', { n: N(s.page) })) + '</span></span>' +
+          '<span class="t"><b class="sname">' + esc(s.name) + '</b><span>' + esc(T(s.medinan ? 'pn.medinan' : 'pn.meccan') + ' · ' + TN('pn.ayahsN', s.ayahs, { n: N(s.ayahs) }) + ' · ' + T('pn.pageShort', { n: N(s.page) })) + '</span></span>' +
           '</button></li>';
       }).join('') + '</ul>';
   }
@@ -639,7 +744,7 @@
     scr.innerHTML = appbar(T('pn.adhkarTitle'), T('pn.adhkarSub')) +
       (g ? '<section class="pn-section first"><div class="pn-feature" style="--art:url(' + adhkarArt(g.id) + ')">' +
         '<span class="eyebrow">' + esc(sug.why) + '</span><b class="f-title">' + esc(g.title) + '</b>' +
-        '<span class="f-meta">' + esc(T('pn.dhikrN', { n: N(g.count) })) + '</span>' +
+        '<span class="f-meta">' + esc(TN('pn.dhikrN', g.count, { n: N(g.count) })) + '</span>' +
         '<div class="f-actions"><button type="button" class="pn-btn primary" data-pn="openAdhkar" data-arg="' + esc(g.id) + '">' + ic('play', 'sm') + '<span>' + esc(T('pn.startNow')) + '</span></button></div>' +
       '</div></section>' : '') +
       '<section class="pn-section"><div class="pn-sechead"><h2>' + esc(T('pn.groups')) + '</h2></div><ul class="pn-list pn-card">' +
@@ -647,7 +752,7 @@
         var complete = x.count > 0 && x.done >= x.count;
         return '<li><button type="button" class="pn-row" data-pn="openAdhkar" data-arg="' + esc(x.id) + '">' +
           '<img class="pn-thumb" src="' + adhkarArt(x.id) + '" alt="" loading="lazy" decoding="async">' +
-          '<span class="t"><b>' + esc(x.title) + '</b><span class="num">' + esc(complete ? T('pn.doneToday') : x.done ? T('pn.progressN', { d: N(x.done), n: N(x.count) }) : T('pn.dhikrN', { n: N(x.count) })) + '</span></span>' +
+          '<span class="t"><b>' + esc(x.title) + '</b><span class="num">' + esc(complete ? T('pn.doneToday') : x.done ? T('pn.progressN', { d: N(x.done), n: N(x.count) }) : TN('pn.dhikrN', x.count, { n: N(x.count) })) + '</span></span>' +
           (complete ? '<span class="pn-badge done">' + ic('check', 'sm') + '</span>' : '') +
           ic('chev', 'chev flip') + '</button></li>';
       }).join('') + '</ul></section>';
@@ -658,14 +763,18 @@
     var a = app();
     var scr = $('#pn-live');
     if (!scr) return;
-    var radios = a.radios(), chans = a.channels();
+    var segs = liveSegs();
+    if (segs.indexOf(ST.liveSeg) < 0) ST.liveSeg = segs[0] || 'radio';
     var seg = ST.liveSeg;
+    var radios = seg === 'radio' && segs.length ? a.radios() : [], chans = seg === 'tv' ? a.channels() : [];
     var html = appbar(T('pn.liveTitle'), T('pn.liveSub')) +
-      '<section class="pn-section first"><div class="pn-seg" role="tablist" aria-label="' + esc(T('pn.liveTitle')) + '">' +
+      (segs.length > 1 ? '<section class="pn-section first"><div class="pn-seg" role="tablist" aria-label="' + esc(T('pn.liveTitle')) + '">' +
         '<button type="button" role="tab" data-pn="liveSeg" data-arg="radio" aria-selected="' + (seg === 'radio') + '">' + esc(T('pn.radios')) + '</button>' +
         '<button type="button" role="tab" data-pn="liveSeg" data-arg="tv" aria-selected="' + (seg === 'tv') + '">' + esc(T('pn.channels')) + '</button>' +
-      '</div></section><section class="pn-section" id="pn-live-list">';
-    if (seg === 'radio') {
+      '</div></section>' : '') + '<section class="pn-section' + (segs.length > 1 ? '' : ' first') + '" id="pn-live-list">';
+    if (!segs.length) {
+      html += '';
+    } else if (seg === 'radio') {
       var groups = {}, order = [];
       radios.forEach(function (r) {
         var k = CATS[r.category] || 'other';
@@ -700,12 +809,39 @@
   }
 
   /* Settings route */
-  function sw(on, act, arg, label) {
-    return '<button type="button" class="pn-switch" role="switch" data-pn="' + act + '"' + (arg != null ? ' data-arg="' + esc(arg) + '"' : '') + ' aria-checked="' + !!on + '" aria-label="' + esc(label) + '"></button>';
+  function sw(on, act, arg, label, next) {
+    return '<button type="button" class="pn-switch" role="switch" data-pn="' + act + '"' + (arg != null ? ' data-arg="' + esc(arg) + '"' : '') +
+      (next ? ' data-next="' + next + '"' : '') + ' aria-checked="' + !!on + '" aria-label="' + esc(label) + '"></button>';
   }
   function navRow(act, arg, icon, label, sub, id) {
     return '<li><button type="button" class="pn-row"' + (id ? ' id="' + id + '"' : '') + ' data-pn="' + act + '"' + (arg ? ' data-arg="' + esc(arg) + '"' : '') + '>' +
       '<span class="pn-lead-ic">' + ic(icon) + '</span><span class="t"><b>' + esc(label) + '</b>' + (sub ? '<span>' + esc(sub) + '</span>' : '') + '</span>' + ic('chev', 'chev flip') + '</button></li>';
+  }
+  /* Android: notification and exact-alarm access as AdhanScheduler sees them (null = unknown / not needed). */
+  function alarmPerms() {
+    var out = { notify: null, exact: null };
+    try {
+      var raw = window.IslamicAndroid && typeof window.IslamicAndroid.getAdhanStatus === 'function' ? window.IslamicAndroid.getAdhanStatus() : '';
+      var s = raw ? JSON.parse(raw) : null;
+      if (s && typeof s.canPostNotifications === 'boolean') out.notify = s.canPostNotifications;
+      if (s && typeof s.canScheduleExactAlarms === 'boolean') out.exact = s.canScheduleExactAlarms;
+    } catch (e) { /* older app: no status */ }
+    if (out.exact === null) { var x = app().exactAlarms(); if (x !== null) out.exact = x; }
+    return out;
+  }
+  function anyBellOn(st) { return BELL_KEYS.some(function (k) { return bellInfo(st, k).state !== 'off'; }); }
+  /** A one-line warning when an adhan is on but Android will not deliver it on time (or at all). */
+  function permWarn(st, inSettings) {
+    if (!st.nativeAlarms || !anyBellOn(st)) return '';
+    var p = alarmPerms(), key = p.notify === false ? 'pn.notifyWarn' : p.exact === false ? 'pn.exactWarn' : '';
+    if (!key) return '';
+    var act = p.notify === false ? 'alarmNotify' : 'alarmAccess';
+    return '<p class="pn-note warn" role="note">' + esc(T(key)) + '</p>' +
+      (inSettings || !app().hasAction(act) ? '' : '<button type="button" class="pn-btn ghost sm" data-pn="act" data-arg="' + act + '">' + ic('check', 'sm') + '<span>' + esc(T(p.notify === false ? 'pn.permNotify' : 'pn.permAlarm')) + '</span></button>');
+  }
+  function permBtn(act, icon, label, ok) {
+    return '<button type="button" class="pn-btn ' + (ok ? 'tonal is-ok' : 'ghost') + ' sm" data-pn="act" data-arg="' + act + '">' +
+      ic(ok ? 'check' : icon, 'sm') + '<span>' + esc(label) + (ok ? ' · ' + esc(T('pn.allowed')) : '') + '</span></button>';
   }
   function swRow(icon, label, sub, switchHtml) {
     return '<li class="pn-row static"><span class="pn-lead-ic">' + ic(icon) + '</span><span class="t"><b>' + esc(label) + '</b>' + (sub ? '<span>' + esc(sub) + '</span>' : '') + '</span>' + switchHtml + '</li>';
@@ -720,6 +856,7 @@
     var nat = window.IslamicAndroid;
     var lang = (a.langs().filter(function (l) { return l.code === st.lang; })[0] || {}).name || st.lang;
     var native = !!st.nativeAlarms;
+    var perms = alarmPerms();
     var html = appbar(T('pn.settings'), '', { back: true }) +
       '<section class="pn-section first"><p class="pn-grp">' + esc(T('pn.secInterface')) + '</p><ul class="pn-list pn-card">' +
         '<li class="pn-row col"><span class="t"><b>' + esc(T('pn.uiMode')) + '</b><span>' + esc(T(simple ? 'pn.simpleSub' : 'pn.advancedSub')) + '</span></span>' +
@@ -753,13 +890,16 @@
         swRow('bell', T('pn.phoneAdhan'), T(native ? 'pn.phoneAdhanSub' : 'pn.phoneAdhanWebSub'), sw(ad.enabled, 'adhanAll', null, T('pn.phoneAdhan'))) +
         BELL_KEYS.map(function (k) {
           var row = st.rows.filter(function (r) { return r.key === k; })[0] || { name: k };
-          return swRow(PRAYER_ICONS[k], row.name, '', sw(bellOn(st, k), 'bell', k, T('pn.adhanFor', { name: row.name })));
+          var b = bellInfo(st, k);
+          b.sub = b.state === 'screen' || b.state === 'held' ? bellLabel(b) : '';
+          return swRow(PRAYER_ICONS[k], row.name, b.sub, sw(b.on, 'bell', k, T('pn.adhanFor', { name: row.name }) + (b.sub ? ' · ' + b.sub : ''), b.next));
         }).join('') +
         (native && nat
           ? '<li class="pn-row col"><span class="t"><b>' + esc(T('pn.adhanPerms')) + '</b><span>' + esc(T('pn.adhanPermsSub')) + '</span></span>' +
+            permWarn(st, true) +
             '<div class="pn-btnrow">' +
-              (a.hasAction('alarmNotify') ? '<button type="button" class="pn-btn ghost sm" data-pn="act" data-arg="alarmNotify">' + ic('bell', 'sm') + '<span>' + esc(T('pn.permNotify')) + '</span></button>' : '') +
-              (a.hasAction('alarmAccess') ? '<button type="button" class="pn-btn ghost sm" data-pn="act" data-arg="alarmAccess">' + ic('check', 'sm') + '<span>' + esc(T('pn.permAlarm')) + '</span></button>' : '') +
+              (a.hasAction('alarmNotify') ? permBtn('alarmNotify', 'bell', T('pn.permNotify'), perms.notify) : '') +
+              (a.hasAction('alarmAccess') && perms.exact !== null ? permBtn('alarmAccess', 'check', T('pn.permAlarm'), perms.exact) : '') +
               '<button type="button" class="pn-btn ghost sm" data-pn="act" data-arg="testAdhan">' + ic('play', 'sm') + '<span>' + esc(T('pn.testAdhan')) + '</span></button>' +
             '</div></li>'
           : '<li class="pn-row static note"><p class="pn-note">' + esc(T('pn.adhanWebNote')) + '</p></li>') +
@@ -775,9 +915,9 @@
       '</ul></section>' +
 
       '<section class="pn-section"><p class="pn-grp">' + esc(T('pn.secMore')) + '</p><ul class="pn-list pn-card">' +
-        navRow('act', 'openBooks', 'library', T('pn.bookSources')) +
+        (hidden('library') ? '' : navRow('act', 'openBooks', 'library', T('pn.bookSources'))) +
         navRow('khatmah', null, 'users', T('pn.khatmahFamily')) +
-        navRow('qibla', null, 'compass', T('pn.qiblaTitle')) +
+        (hidden('qibla') ? '' : navRow('qibla', null, 'compass', T('pn.qiblaTitle'))) +
         navRow('allSettings', null, 'gear', T('pn.allSettings'), T('pn.allSettingsSub'), 'pn-all-settings') +
       '</ul></section>';
     scr.innerHTML = html;
@@ -790,11 +930,11 @@
     }
     var a = app();
     el.menu.setAttribute('aria-label', T('pn.more'));
-    el.menu.innerHTML = item('settings', 'gear', T('pn.settings')) + item('qibla', 'compass', T('pn.qiblaTitle')) +
+    el.menu.innerHTML = item('settings', 'gear', T('pn.settings')) + (hidden('qibla') ? '' : item('qibla', 'compass', T('pn.qiblaTitle'))) +
       item('khatmah', 'users', T('pn.khatmahFamily')) + item('tv', 'remote', T('pn.tvControl')) +
       item('night', 'moon', T('pn.night')) +
       (a.hasAction('openMasjid') ? item('act', 'mosque', T('pn.masjid'), 'openMasjid') : '') +
-      item('act', 'library', T('pn.bookSources'), 'openBooks');
+      (hidden('library') ? '' : item('act', 'library', T('pn.bookSources'), 'openBooks'));
   }
 
   /* Mini player */
@@ -839,7 +979,8 @@
   }
 
   /* ── Qibla: live compass from the phone's sensor ─────────────────── */
-  var Q = { info: null, gps: null, heading: null, sensing: false, raf: 0, seenAbs: false, aligned: false, noSensorTimer: null, gpsBusy: false, gpsTimer: null };
+  var Q = { info: null, gps: null, heading: null, smooth: null, tilted: false, txt: null, lastBuzz: 0, permOk: false,
+    sensing: false, raf: 0, seenAbs: false, aligned: false, noSensorTimer: null, gpsBusy: false, gpsTimer: null };
   function qiblaInfo() { return Q.gps || app().qibla(); }
   function dirName(q) {
     var v = T('cmp' + q.idx);
@@ -874,7 +1015,7 @@
         '<p class="q-live off" id="pn-q-live" aria-live="polite"><i class="dot-live" aria-hidden="true"></i><span id="pn-q-live-t">' + esc(T('pn.qiblaStarting')) + '</span></p>' +
         '<button type="button" class="pn-btn tonal block" id="pn-q-enable" data-pn="qiblaEnable" hidden>' + ic('compass', 'sm') + '<span>' + esc(T('pn.qiblaEnable')) + '</span></button>') +
       '<div class="q-stats"><div><span>' + esc(T('pn.qiblaBearing')) + '</span><b class="num">' + esc(T('pn.fromNorth', { d: N(q.rounded) })) + '</b></div>' +
-        '<div><span>' + esc(T('pn.distance')) + '</span><b class="num">' + esc(T('pn.km', { n: N(Math.round(q.distanceKm).toLocaleString('en-US')) })) + '</b></div></div>' +
+        '<div><span>' + esc(T('pn.distance')) + '</span><b class="num">' + esc(T('pn.km', { n: NF(Math.round(q.distanceKm)) })) + '</b></div></div>' +
       (canGps && !Q.gps ? '<button type="button" class="pn-btn primary block" id="pn-q-gps" data-pn="qiblaGps"' + (Q.gpsBusy ? ' disabled' : '') + '>' + ic('gps', 'sm') + '<span>' + esc(T(Q.gpsBusy ? 'pn.locating' : 'pn.useGps')) + '</span></button>' : '') +
       '<p class="q-foot">' + esc(Q.gps ? T('pn.qiblaGps') : T('pn.qiblaFor', { city: q.city || '' })) + ' ' + esc(T('pn.qiblaCalibrate')) + '</p>' +
       '</div>';
@@ -883,6 +1024,9 @@
     var q = qiblaInfo();
     Q.info = q;
     Q.aligned = false;
+    Q.smooth = null;
+    Q.tilted = false;
+    Q.txt = { live: T('pn.qiblaLive'), aligned: T('pn.qiblaAligned'), flat: T('pn.qiblaFlat') };
     if (!q || q.nearMakkah) return;
     startSensor(false);
   }
@@ -896,7 +1040,16 @@
     if (typeof e.webkitCompassHeading === 'number' && isFinite(e.webkitCompassHeading)) h = e.webkitCompassHeading + screenAngle();
     else if (abs && typeof e.alpha === 'number' && isFinite(e.alpha)) { Q.seenAbs = true; h = (360 - e.alpha) + screenAngle(); }
     if (h == null) return;
-    Q.heading = ((h % 360) + 360) % 360;
+    h = ((h % 360) + 360) % 360;
+    // Low-pass on the circle so the rose does not jitter; a big jump (re-calibration) snaps straight through.
+    if (Q.smooth == null) Q.smooth = h;
+    else {
+      var d = ((h - Q.smooth + 540) % 360) - 180;
+      Q.smooth = (((Q.smooth + (Math.abs(d) > 60 ? d : d * 0.3)) % 360) + 360) % 360;
+    }
+    Q.heading = Q.smooth;
+    // The alpha-only heading is only right with the phone roughly flat; past ~55° of tilt ask for that.
+    if (typeof e.beta === 'number' && typeof e.gamma === 'number') Q.tilted = Math.abs(e.beta) > 55 || Math.abs(e.gamma) > 55;
     if (!Q.raf) Q.raf = requestAnimationFrame(paintHeading);
   }
   function setLive(text, on) {
@@ -911,38 +1064,47 @@
     clearTimeout(Q.noSensorTimer);
     rose.setAttribute('transform', 'rotate(' + (-Q.heading).toFixed(1) + ')');
     var diff = Math.abs(((Q.info.deg - Q.heading + 540) % 360) - 180);
-    var aligned = diff < 4;
+    // Hysteresis: lock on under 4°, let go only past 7°; one short buzz per lock, at most every 1.5 s.
+    var aligned = Q.aligned ? diff <= 7 : diff < 4;
+    if (Q.tilted) aligned = false;
     if (aligned !== Q.aligned) {
       Q.aligned = aligned;
       if (svg) svg.classList.toggle('aligned', aligned);
-      if (aligned) buzz(40);
+      var now = Date.now();
+      if (aligned && now - (Q.lastBuzz || 0) > 1500) { Q.lastBuzz = now; buzz(40); }
     }
-    setLive(T(aligned ? 'pn.qiblaAligned' : 'pn.qiblaLive'), true);
+    var tx = Q.txt || {};
+    setLive(Q.tilted ? tx.flat : aligned ? tx.aligned : tx.live, true);
     var en = document.getElementById('pn-q-enable');
     if (en) en.hidden = true;
   }
+  /**
+   * Listen straight away everywhere. Only when the platform has requestPermission (iOS, some Chromium builds) and
+   * no reading arrives within 1 s does the sheet offer "Enable compass"; the tap asks once and is remembered for
+   * the rest of the session (re-opening the sheet or switching to GPS does not ask again).
+   */
   function startSensor(fromTap) {
-    if (Q.sensing) return;
     if (!window.DeviceOrientationEvent) { noSensor(); return; }
-    var listen = function () {
-      Q.sensing = true;
-      window.addEventListener('deviceorientationabsolute', onOrient);
-      window.addEventListener('deviceorientation', onOrient);
-      clearTimeout(Q.noSensorTimer);
-      Q.noSensorTimer = setTimeout(noSensor, 2500);
-    };
     var req = window.DeviceOrientationEvent.requestPermission;
-    if (typeof req === 'function') {
-      // iOS asks only from a tap; the sheet shows an "Enable compass" button until then.
-      if (!fromTap) { showEnable(); return; }
+    if (fromTap && typeof req === 'function') {
       try {
         req.call(window.DeviceOrientationEvent).then(function (res) {
-          if (res === 'granted' && ST.sheet === 'qibla') listen(); else showEnable(true);
+          if (res === 'granted') { Q.permOk = true; if (ST.sheet === 'qibla') listen(); } else showEnable(true);
         }, function () { showEnable(true); });
       } catch (e) { showEnable(true); }
       return;
     }
     listen();
+  }
+  function listen() {
+    if (!Q.sensing) {
+      Q.sensing = true;
+      window.addEventListener('deviceorientationabsolute', onOrient);
+      window.addEventListener('deviceorientation', onOrient);
+    }
+    clearTimeout(Q.noSensorTimer);
+    var mayNeedTap = typeof window.DeviceOrientationEvent.requestPermission === 'function' && !Q.permOk;
+    Q.noSensorTimer = setTimeout(mayNeedTap ? function () { if (Q.heading == null) showEnable(); } : noSensor, mayNeedTap ? 1000 : 2500);
   }
   function showEnable(denied) {
     var en = document.getElementById('pn-q-enable');
@@ -957,6 +1119,7 @@
     clearTimeout(Q.noSensorTimer);
     if (Q.raf) { cancelAnimationFrame(Q.raf); Q.raf = 0; }
     Q.heading = null;
+    Q.smooth = null;
     if (!Q.sensing) return;
     Q.sensing = false;
     Q.seenAbs = false;
@@ -1013,35 +1176,37 @@
     if (!a) return;
     switch (act) {
       case 'tab': goTab(arg); break;
-      case 'menu': if (ST.menu) closeOverlays(); else openMenu(); break;
+      case 'menu': if (ST.menu) closeOverlays(); else openMenu(t); break;
       case 'close': closeOverlays(); break;
       case 'back': closeRoute(); break;
       case 'settings': route('settings'); break;
-      case 'qibla': openSheet('qibla'); break;
+      case 'qibla': route('qibla'); break;
       case 'khatmah': closeOverlays(true); a.act('openKhatmah'); break;
-      case 'tasbih': closeOverlays(true); a.openAdhkar('prayer'); break;
+      case 'tasbih': closeOverlays(true); if (!hidden('adhkar')) a.openAdhkar('prayer'); break;
       case 'night': closeOverlays(true); a.act('nightDim'); break;
-      case 'city': closeOverlays(true); a.act('setCity'); break;
+      case 'city': closeOverlays(true); guarded(function () { a.act('setCity'); }); break;
       case 'tv': openTv('tab=remote'); break;
-      case 'act': closeOverlays(true); a.act(arg); break;
-      case 'room': closeOverlays(true); a.showRoom(arg); break;
+      case 'act':
+        closeOverlays(true);
+        if (arg === 'openBooks' && hidden('library')) break;
+        if (arg === 'setMethod') guarded(function () { a.act(arg); }); else a.act(arg);
+        break;
+      case 'room': closeOverlays(true); if (!hidden(arg)) a.showRoom(arg); break;
       case 'allSettings': a.openFullSettings(); break;
       case 'bell': {
-        var on = t.getAttribute('aria-checked') !== 'true';
-        a.setPrayerAdhan(arg, on);
-        buzz(10);
-        // Android 13+: the first bell asks for notification permission (a no-op once granted).
-        if (on) callFirst(window.IslamicAndroid, ['requestNotificationPermission']);
-        var st = a.state(), row = st.rows.filter(function (r) { return r.key === arg; })[0];
-        toast(T(on ? (st.nativeAlarms ? 'pn.adhanWillSound' : 'pn.adhanWillSoundWeb') : 'pn.adhanSilenced', { name: row ? row.name : arg }));
-        refresh();
+        // "On" means the adhan will sound; a silent ("on screen only" / quiet hours) bell counts as off.
+        var key = arg, on = t.getAttribute('data-next') ? t.getAttribute('data-next') === 'on' : t.getAttribute('aria-checked') !== 'true';
+        guarded(function () { setBell(key, on); });
         break;
       }
       case 'adhanAll': {
         var all = t.getAttribute('aria-checked') !== 'true';
-        a.setAdhanEnabled(all);
-        if (all) callFirst(window.IslamicAndroid, ['requestNotificationPermission']);
-        refresh();
+        guarded(function () {
+          a.setAdhanEnabled(all);
+          if (all) callFirst(window.IslamicAndroid, ['requestNotificationPermission']);
+          toast(T(all ? 'pn.adhanAllOn' : 'pn.adhanAllOff'));
+          refresh();
+        });
         break;
       }
       case 'readCard': a.openCard(+arg); break;
@@ -1052,9 +1217,9 @@
       case 'listenSurah': a.act('audioQuick', String(+arg || 1)); setTimeout(refreshAudio, 250); break;
       case 'quranSeg': ST.quranSeg = arg; renderQuran(); break;
       case 'liveSeg': ST.liveSeg = arg; renderLive(); break;
-      case 'openAdhkar': a.openAdhkar(arg); break;
-      case 'radio': a.playRadio(+arg); setTimeout(refreshAudio, 250); break;
-      case 'channel': a.openChannel(+arg); break;
+      case 'openAdhkar': if (!hidden('adhkar')) a.openAdhkar(arg); break;
+      case 'radio': if (!hidden('audio')) { a.playRadio(+arg); setTimeout(refreshAudio, 250); } break;
+      case 'channel': if (!hidden('channels')) a.openChannel(+arg); break;
       case 'miniToggle': a.act('npToggle'); setTimeout(refreshAudio, 200); break;
       case 'miniStop': a.act('npStop'); setTimeout(refreshAudio, 200); break;
       case 'miniOpen': {
@@ -1062,17 +1227,31 @@
         if (au.mode === 'radio') goTab('live'); else a.act('npOpen');
         break;
       }
-      case 'uiMode': a.act('setUiMode', arg); setTimeout(refresh, 80); break;
-      case 'simpleTab': toggleSimpleTab(arg); break;
-      case 'langSheet': openSheet('lang'); break;
-      case 'lang': closeOverlays(true); a.act('setLang', arg); setTimeout(refresh, 30); break;
-      case 'theme': a.act('setTheme', arg); setTimeout(refresh, 30); break;
-      case 'largeText': a.act('toggleLargePrint'); setTimeout(refresh, 30); break;
-      case 'applyTv': openTv('tab=settings&theme=' + a.state().theme); break;
-      case 'tvAdhan': openTv('tab=settings&adhan=' + (arg === 'on' ? 'on' : 'off')); break;
+      case 'uiMode': guarded(function () { a.act('setUiMode', arg); setTimeout(refresh, 80); }); break;
+      case 'simpleTab': guarded(function () { toggleSimpleTab(arg); }); break;
+      case 'langSheet': openSheet('lang', t); break;
+      case 'lang': closeOverlays(true); guarded(function () { a.act('setLang', arg); setTimeout(refresh, 30); }); break;
+      case 'theme': guarded(function () { a.act('setTheme', arg); setTimeout(refresh, 30); }); break;
+      case 'largeText': guarded(function () { a.act('toggleLargePrint'); setTimeout(refresh, 30); }); break;
+      case 'applyTv': guarded(function () { openTv('tab=settings&theme=' + a.state().theme); }); break;
+      case 'tvAdhan': guarded(function () { openTv('tab=settings&adhan=' + (arg === 'on' ? 'on' : 'off')); }); break;
       case 'qiblaEnable': startSensor(true); break;
       case 'qiblaGps': requestGps(); break;
     }
+  }
+  /** One bell, with a toast that says what will really happen (sound, silent for now, or off). */
+  function setBell(key, on) {
+    var a = app();
+    a.setPrayerAdhan(key, on);
+    buzz(10);
+    // Android 13+: the first bell asks for notification permission (a no-op once granted).
+    if (on) callFirst(window.IslamicAndroid, ['requestNotificationPermission']);
+    var st = a.state(), row = st.rows.filter(function (r) { return r.key === key; })[0];
+    var name = row ? row.name : key, b = bellInfo(st, key);
+    if (!on) toast(T('pn.adhanSilenced', { name: name }));
+    else if (b.on) toast(T(st.nativeAlarms ? 'pn.adhanWillSound' : 'pn.adhanWillSoundWeb', { name: name }));
+    else toast(T('pn.adhanHeld', { name: name, why: T(b.why === 'visual' ? 'pn.whyVisual' : b.why === 'silence' ? 'pn.whySilence' : 'pn.whyQuiet') }));
+    refresh();
   }
   function onInput(e) {
     if (e.target.id !== 'pn-surah-q') return;
@@ -1100,6 +1279,20 @@
   }
 
   /* ── live updates ────────────────────────────────────────────────── */
+  // Choices made inside the app's own dialogs (city, method, Khatmah) show up when the dialog closes. The poll
+  // only runs while the shell is on.
+  var modalPoll = null, hadModal = false;
+  function startModalPoll() {
+    if (modalPoll) return;
+    hadModal = false;
+    modalPoll = setInterval(function () {
+      if (!ST.active) return;
+      var open = app().topModal();
+      if (hadModal && !open) refresh();
+      hadModal = open;
+    }, 400);
+  }
+  function stopModalPoll() { clearInterval(modalPoll); modalPoll = null; }
   var ticker = null;
   function startTicker() { if (!ticker) ticker = setInterval(tick, 1000); }
   function stopTicker() { clearInterval(ticker); ticker = null; }
@@ -1155,6 +1348,16 @@
   }
 
   /* ── wiring ──────────────────────────────────────────────────────── */
+  // The TV (webOS / Android TV) and the wallpaper never show the shell: install nothing there, not even observers.
+  var offPhone = false;
+  try {
+    var layout0 = window.__ITV_LAYOUT__;
+    offPhone = !!(layout0 && layout0.isTvPlatform()) || /(?:^|[?&])wallpaper=1/.test(location.search);
+  } catch (e) { offPhone = false; }
+  if (offPhone) {
+    window.PhoneShell = { active: function () { return false; }, route: function () { return false; }, tab: function () {}, openTv: function () {} };
+    return;
+  }
   new MutationObserver(function (list) {
     var layout = list.some(function (m) { return m.attributeName === 'data-mobile-ux'; });
     if (layout) sync();
@@ -1164,14 +1367,14 @@
   new MutationObserver(function () { if (ST.active) syncView(); }).observe(stage, { attributes: true, attributeFilter: ['data-room'] });
   var audioRoom = document.getElementById('room-audio');
   if (audioRoom) new MutationObserver(function () { if (ST.active && ST.view === 'room') syncView(); }).observe(audioRoom, { attributes: true, attributeFilter: ['data-tab'] });
-  // Choices made inside the app's own dialogs (city, method, Khatmah) show up when the dialog closes.
-  var hadModal = false;
-  setInterval(function () {
+  // Safe Mode, family hidden sections or the UI mode changed (family sync, the companion, the Settings dialog).
+  document.addEventListener('itv:ui-sync', function () {
     if (!ST.active) return;
-    var open = app().topModal();
-    if (hadModal && !open) refresh();
-    hadModal = open;
-  }, 400);
+    if (ST.route === 'settings' && safeOn() && ST.pinOk !== 'pin') { ST.route = null; ST.pinOk = false; }
+    if (ST.sheet === 'qibla' && hidden('qibla')) closeOverlays(true);
+    syncView();
+    refresh();
+  });
   document.addEventListener('visibilitychange', function () { if (!document.hidden && ST.active) { applyFontScale(); refresh(); } });
   document.addEventListener('keydown', function (e) {
     if (ST.active && e.key === 'Escape' && (ST.sheet || ST.menu)) { e.stopPropagation(); e.preventDefault(); closeOverlays(); }

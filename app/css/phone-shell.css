@@ -277,6 +277,7 @@ html.pn-on .pn-tvcard .go { flex: none; min-height: 2.75rem; padding: 0 .875rem;
 
 html.pn-on .pn-hero {
   position: relative; overflow: hidden; border-radius: var(--r-card); padding: var(--s-4); border: 1px solid var(--p-line); color: var(--p-text);
+  background: url('../assets/img/bg-night-dim.webp') 50% 100% / cover no-repeat, var(--navy-900); /* WebView < 111: no color-mix() */
   background: linear-gradient(180deg, color-mix(in srgb, var(--p-night) 15%, transparent) 0%, color-mix(in srgb, var(--p-night) 55%, transparent) 100%), url('../assets/img/bg-night-dim.webp') 50% 100% / cover no-repeat, var(--navy-900);
 }
 html.pn-on .pn-hero::after {
@@ -301,6 +302,7 @@ html.pn-on .pn-hero { --p-text: #F4F1E8; --p-text-2: rgba(244, 241, 232, .8); }
 html.pn-on[data-theme="andalus-sand"] .pn-hero {
   --p-accent-hi: #E5C56B; --p-accent: #D4AF37; --p-accent-wash: rgba(212, 175, 55, .14); --p-line: rgba(212, 175, 55, .35);
   --p-hair: rgba(255, 255, 255, .1); --p-accent-grad: linear-gradient(180deg, #F0D68A 0%, #D9B54A 46%, #B38A2C 100%); --p-pattern: url('../assets/img/patterns/girih-tile-gold.svg');
+  background: url('../assets/img/bg-night-dim.webp') 50% 100% / cover no-repeat, var(--p-night);
   background: linear-gradient(180deg, color-mix(in srgb, var(--p-night) 15%, transparent) 0%, color-mix(in srgb, var(--p-night) 55%, transparent) 100%), url('../assets/img/bg-night-dim.webp') 50% 100% / cover no-repeat, var(--p-night);
 }
 
@@ -311,6 +313,11 @@ html.pn-on .p-time { font: 700 1.125rem/1.1 var(--f-ui); min-width: 4.5rem; text
 html.pn-on .p-time small { font-size: .8125rem; font-weight: 600; color: var(--p-text-2); margin-inline-start: .25rem; }
 html.pn-on .prow .bell { color: var(--p-accent-hi); }
 html.pn-on .prow .bell[aria-checked="false"] { color: var(--p-text-3); }
+/* Set to sound but silent now (quiet hours, on-screen only): muted bell in the text colour, never the accent. */
+html.pn-on .prow .bell.is-screen, html.pn-on .prow .bell.is-held { color: var(--p-text-2); }
+html.pn-on .hero-top .pn-badge.is-screen, html.pn-on .hero-top .pn-badge.is-held { opacity: .85; }
+html.pn-on .pn-note.warn { color: var(--p-text); border-inline-start: 3px solid var(--p-accent); padding-inline-start: .625rem; }
+html.pn-on .pn-note.warn + .pn-btn { margin-top: .5rem; }
 html.pn-on .prow .bell-gap { width: var(--tap); flex: none; }
 html.pn-on .prow.is-past .t b, html.pn-on .prow.is-past .p-time { color: var(--p-text-2); font-weight: 600; }
 html.pn-on .prow.is-past .p-ic { color: var(--p-text-3); }
@@ -357,6 +364,7 @@ html.pn-on .pn-row.is-playing { background: var(--p-accent-wash); }
 html.pn-on .pn-feature {
   position: relative; overflow: hidden; border-radius: var(--r-card); border: 1px solid var(--p-line); padding: var(--s-4);
   display: flex; flex-direction: column; gap: .125rem; color: #F4F1E8;
+  background: var(--p-night);
   background: linear-gradient(0deg, color-mix(in srgb, var(--p-night) 92%, transparent) 10%, color-mix(in srgb, var(--p-night) 45%, transparent) 100%), var(--art) center / cover no-repeat, var(--p-night);
 }
 html.pn-on .pn-feature .eyebrow { color: #E5C56B; }
@@ -478,6 +486,8 @@ html.pn-on .pn-row .t span.num { unicode-bidi: plaintext; }
 html.pn-on #pn .pn-row svg.i.on { color: var(--p-accent-hi); }
 html.pn-on .pn-row .pn-badge.done { padding: 0 .4rem; }
 html.pn-on .sw-l { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+/* Long single words in some languages (Sonnenaufgang, Sable d'Andalousie) break at a hyphen, not mid-letter. */
+html.pn-on .sw-l, html.pn-on .prow .t b, html.pn-on .pn-row .t > span, html.pn-on .pn-row .t > b { -webkit-hyphens: auto; hyphens: auto; }
 html.pn-on .q-l { max-width: 100%; overflow-wrap: anywhere; }
 html.pn-on .pn-appbar h1.grow { flex: 1; min-width: 0; }
 html.pn-on .compass-wrap { padding: .5rem 0 0; }
@@ -509,6 +519,7 @@ html.pn-on .pn-row.col { container-type: inline-size; }
   html.pn-on .pn-row > .pn-thumb { width: 3rem; height: 3rem; }
   html.pn-on .snum { width: 2.25rem; height: 2.25rem; }
   html.pn-on .pn-row .t b.sname { font-size: 1.0625rem; }
+  html.pn-on .juz-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 @container (max-width: 14rem) {
   html.pn-on .prow .pn-row { flex-wrap: wrap; row-gap: 0; }
@@ -530,6 +541,25 @@ html.pn-on #toast { bottom: calc(var(--nav-h) + var(--sab) + 1rem) !important; }
   html.pn-on #pn-screens .pn-section { padding-inline: var(--gutter); margin-inline: auto; }
   html.pn-on .pn-sheet { inset-inline: max(0px, calc(50vw - 20rem)); }
   html.pn-on #dhikr-focus:not(.is-dim) .df-count { width: 6rem !important; height: 6rem !important; }
+}
+/* ── Largest system font on the narrowest phones (about 200% at 360 px, under 12 rem of width) ── */
+html.pn-on #pn-nav { container-type: inline-size; }
+@container (max-width: 13rem) {
+  /* Icons only; the label stays for screen readers. */
+  html.pn-on #pn-nav button > .lbl { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
+@container (max-width: 11.5rem) {
+  html.pn-on #pn .pn-seg { flex-wrap: wrap; border-radius: var(--r-card); }
+  html.pn-on #pn .pn-seg button { flex-basis: 100%; }
+  html.pn-on .swatches { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* ── Tablets and touch laptops (portrait or landscape, 600 px and wider): a centred phone-width column ── */
+@media (min-width: 600px) and (min-height: 501px) {
+  html.pn-on .pn-section, html.pn-on .pn-appbar { max-width: 40rem; margin-inline: auto; }
+  html.pn-on #pn-screens .pn-section { padding-inline: var(--gutter); }
+  html.pn-on .pn-sheet { inset-inline: max(0px, calc(50vw - 20rem)); }
+  html.pn-on #pn-menu { inset-inline-end: max(.5rem, calc(50vw - 20rem)); }
 }
 @media (prefers-reduced-motion: reduce) {
   html.pn-on .pn-sheet, html.pn-on #pn-menu, html.pn-on #pn-scrim, html.pn-on .dots i { transition: none !important; }
