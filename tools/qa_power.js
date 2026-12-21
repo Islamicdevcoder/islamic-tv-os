@@ -18,7 +18,7 @@ function section(source, begin, end) {
   return source.slice(start, stop);
 }
 
-function rig({ wake = true, mode = 'immediate', reason = 'onTimer', saved = {}, key = 'fajr' } = {}) {
+function rig({ wake = true, mode = 'immediate', reason = 'onTimer', saved = {}, key = 'fajr', extra = {} } = {}) {
   let now = Date.UTC(2026, 11, 20, 3, 8), id = 0;
   const timers = new Map();
   function schedule(fn, ms, repeat) {
@@ -47,10 +47,11 @@ function rig({ wake = true, mode = 'immediate', reason = 'onTimer', saved = {}, 
     ['prayers-schedule.json', JSON.stringify([{ key, name: key, timeMs: prayerTimeMs },
       { key: 'dhuhr', name: 'dhuhr', timeMs: now + 400 * minute }])],
     ['auto-wake.json', JSON.stringify(wake ? { occurrenceId, prayerKey: key, prayerTimeMs, armedAt: now - minute,
-      wakeAt: now, armed: true, nightDim: true, afterAdhanOff: mode } : null)]
+      wakeAt: now, armed: true, nightDim: true, afterAdhanOff: mode } : null)],
+    ...Object.entries(extra)
   ]);
   const audio = {}, logs = [], calls = [], off = [], screens = [];
-  const tv = { fg: home, power: 'Active', backlight: 100, reason };
+  const tv = { fg: home, power: 'Active', backlight: 100, reason, silent: new Set() };
   const get = file => {
     if (!files.has(file)) throw Object.assign(Error('missing'), { code: 'ENOENT' });
     return files.get(file);
@@ -89,7 +90,7 @@ function rig({ wake = true, mode = 'immediate', reason = 'onTimer', saved = {}, 
     ScreenSaverVeto: { enable() {}, disable() {} }, SleepCtrl: { set() {} },
     RemoteCtrl: { settings: () => ({ iqama: { fajr: 20 } }) },
     TvMedia: { status: () => ({ state: audio }), emitEvent() {}, handleStop() {} },
-    AdhanCtrl: { restoreVolume: async () => {} }, restoreVolume: async () => {},
+    AdhanCtrl: { restoreVolume: async () => {}, announces: key => !tv.silent.has(key) }, restoreVolume: async () => {},
     session: { occurrenceId, prayerKey: key }, lastEnded: null,
     authorizeAction() {}, stripSecrets: v => v, objectBody: v => v, BLOCKED_AUDIO_RE: /never-match/,
     capabilities: () => ({ isRootedLg: true }), hasBridge: () => true, window: { addEventListener: listen }, base: '',
@@ -539,4 +540,322 @@ test('screen-only idle checks for new input after the display queue delay', asyn
   await r.advance(2 * minute);
   assert.deepEqual(r.screens, [false]);
   assert.deepEqual(r.off, []);
+});
+
+const journal = '/var/lib/islamic-tv/display-journal.json', good = '/var/lib/islamic-tv/display-good-backlight.json';
+
+test('prayer auto-wake arms only for prayers whose Adhan will play or show, and re-arms on change', async () => {
+  const r = rig({ reason: 'remoteKey' });
+  const timer = [];
+  r.tv.hook = (op, payload) => { if (op === 'setSystemSettings' && payload.category === 'time') timer.push(JSON.parse(JSON.stringify(payload.settings))); };
+  r.tv.silent.add('dhuhr');
+  await r.advance(4000);
+  assert.equal(r.active(), null);
+  assert.equal(r.p.getConfig().nextWake, null);
+  assert.deepEqual(timer, [{ onTimerEnable: 'off' }]);
+  assert.equal(r.files.get('auto-wake.json'), 'null');
+  r.tv.silent.clear();
+  await r.p.adhanChanged();
+  assert.equal(r.p.getConfig().nextWake.key, 'dhuhr');
+  assert.deepEqual(timer.at(-1), { onTimerEnable: 'on' });
+  r.tv.silent.add('dhuhr');
+  await r.p.adhanChanged();
+  assert.equal(r.p.getConfig().nextWake, null);
+  assert.deepEqual(timer.at(-1), { onTimerEnable: 'off' });
+  await r.advance(5 * minute);
+  assert.deepEqual(timer.at(-1), { onTimerEnable: 'off' });
+});
+
+test('a zero backlight read right after an On-Timer wake is retried, never journaled', async () => {
+  const r = rig();
+  r.tv.backlight = 0;
+  let reads = 0;
+  r.tv.hook = op => { if (op === 'getSystemSettings' && ++reads === 2) r.tv.backlight = 100; };
+  await r.advance(4000);
+  await r.advance(2000);
+  assert.ok(r.active(), r.logs.join('\n'));
+  assert.equal(JSON.parse(r.files.get(journal)).value, 100);
+  assert.ok(r.logs.some(line => line.includes('backlight read 0 looks wrong; retrying')));
+  assert.equal(JSON.parse(r.files.get(good)).value, 100);
+  r.p.markActivity('remote-key');
+  await r.advance(1000);
+  assert.equal(r.tv.backlight, 100);
+});
+
+test('a backlight that stays at the night level journals the last good daytime value', async () => {
+  for (const [stored, expected] of [[{ value: 70, user: false }, 70], [null, 80]]) {
+    const r = rig({ extra: stored ? { [good]: JSON.stringify(stored) } : {} });
+    r.tv.backlight = 0;
+    await r.advance(10000);
+    assert.ok(r.active());
+    assert.equal(JSON.parse(r.files.get(journal)).value, expected);
+    assert.ok(r.logs.some(line => line.includes('refusing to journal backlight=0 as original; using ' + expected)));
+    r.p.markActivity('remote-key');
+    await r.advance(1000);
+    assert.equal(r.tv.backlight, expected);
+  }
+});
+
+test('an old journal holding 0 restores the last good backlight, not a black screen', async () => {
+  const r = rig({ wake: false, extra: { [journal]: JSON.stringify({ value: 0 }), [good]: JSON.stringify({ value: 65 }) } });
+  r.tv.backlight = 0;
+  await r.postDisplay({ step: 0, user: true });
+  assert.equal(r.tv.backlight, 65);
+  assert.equal(r.files.has(journal), false);
+  assert.ok(r.logs.some(line => line.includes('journal held backlight=0; restoring 65 instead')));
+});
+
+test('a low backlight the user chose in Studio is kept through night dim', async () => {
+  const r = rig({ wake: false });
+  await r.action({ action: 'backlight', value: 5 });
+  assert.equal(r.tv.backlight, 5);
+  await r.postDisplay({ step: 1 });
+  assert.equal(JSON.parse(r.files.get(journal)).value, 5);
+  await r.postDisplay({ step: 0 });
+  assert.equal(r.tv.backlight, 5);
+});
+
+// The settings mirror, remote patches and fleet sync, with an in-memory state dir.
+function settingsRig(mirror, pendingFile) {
+  const files = new Map([['app-settings.json', JSON.stringify(mirror)]]);
+  if (pendingFile) files.set('remote-pending.json', JSON.stringify(pendingFile));
+  const logs = [], events = [], rearms = [];
+  const missing = () => Object.assign(Error('missing'), { code: 'ENOENT' });
+  const context = vm.createContext({
+    Date, Buffer, JSON, console: { log: s => logs.push(s), warn: s => logs.push(s) },
+    path: path.posix, storageDir: '', crypto: require('node:crypto'),
+    fs: { readFileSync: name => { if (!files.has(name)) throw missing(); return files.get(name); } },
+    readStored: (name, fallback) => files.has(name) ? JSON.parse(files.get(name)) : fallback,
+    persist: async (name, value) => { files.set(name, value); },
+    stripSecrets: v => JSON.parse(JSON.stringify(v)), objectBody: v => v || {},
+    fail: (status, message) => { throw Object.assign(new Error(message), { status }); },
+    validParentPin: () => false, encodePin: () => '', pinMatches: async () => false,
+    requireParent: async () => {}, parentError() {}, BLOCKED_AUDIO_RE: /never-match/, qiblaFor: () => null,
+    ScholarProgress: { mergeProgress: async () => {}, preferences: async () => ({}) },
+    CustomCtrl: { localLanIp: () => '192.0.2.10', get: () => ({}), save: async () => {} },
+    getNetIdentity: () => ({ ip: '', mac: '' }),
+    PowerSaverCtrl: { refreshPrayers() {}, adhanChanged() { rearms.push(Date.now()); }, schedule: () => [],
+      markActivity() {}, getConfig: () => ({}) },
+    AdhanCtrl: { scheduleInstant() {} }, TvMedia: { emitEvent: e => events.push(e), launcherCount: () => 1 }
+  });
+  const api = vm.runInContext([
+    section(server, '// What the user chose:', 'const RemoteCtrl = (() => {'),
+    section(server, 'const SettingsMirrorCtrl = (() => {', 'function isValidThumb('),
+    section(server, 'const RemoteCtrl = (() => {', 'const mobileAssetCache'),
+    '({ M: SettingsMirrorCtrl, R: RemoteCtrl })'
+  ].join('\n'), context);
+  const stored = () => JSON.parse(files.get('app-settings.json'));
+  return { ...api, files, logs, events, rearms, stored };
+}
+const modes = mode => ({ fajr: mode, dhuhr: mode, asr: mode, maghrib: mode, isha: mode });
+const legacyOn = { wizardDone: true, theme: 'madinah-emerald', adhan: { enabled: true, muezzin: 'makkah', perPrayer: modes('audio') } };
+// A save from a launcher page of this release (it marks that it stamps Adhan changes).
+const tvSave = (t, body) => t.M.save(Object.assign({ adhanStampAware: true }, body));
+
+test('a stale or defaults launcher save cannot switch the Adhan off; a stamped user change can', async () => {
+  const t = settingsRig(legacyOn);
+  // What the launcher sends after falling back to DEFAULT_ADHAN, or from a page loaded before the change.
+  const res = await tvSave(t, { wizardDone: true, theme: 'royal-navy', adhan: { enabled: false, updatedAt: 0, perPrayer: modes('audio') } });
+  assert.equal(res.adhanKept, true);
+  assert.equal(t.stored().adhan.enabled, true);
+  assert.equal(t.stored().theme, 'royal-navy');
+  assert.equal('adhanStampAware' in t.stored(), false);
+  assert.deepEqual(t.events.map(e => [e.type, e.silent, e.patch.adhan.enabled]), [['settings-updated', true, true]]);
+  // The correction carries the normalised record, so an old-format mirror sends every prayer's mode.
+  assert.equal(t.events[0].patch.adhan.perPrayer.isha, 'audio');
+  assert.ok(t.logs.some(line => line.includes('kept adhan on:audio,audio,audio,audio,audio; ignored stale off:')));
+  assert.deepEqual(t.rearms, []);
+  // The user turns it off on the TV: the front-end stamps the change.
+  const at = Date.now();
+  await tvSave(t, { adhan: { enabled: false, perPrayer: modes('audio'), updatedAt: at } });
+  assert.equal(t.stored().adhan.enabled, false);
+  assert.ok(t.logs.some(line => line === '[settings] adhan on:audio,audio,audio,audio,audio -> off:audio,audio,audio,audio,audio (source=tv-launcher)'));
+  assert.equal(t.rearms.length, 1);
+  // A page holding an older stamp cannot switch it back, and a prayer-mode change follows the same rule.
+  await tvSave(t, { adhan: { enabled: true, perPrayer: modes('audio'), updatedAt: at - 1 } });
+  await tvSave(t, { adhan: { enabled: false, perPrayer: modes('off'), updatedAt: at } });
+  assert.equal(t.stored().adhan.enabled, false);
+  assert.equal(t.stored().adhan.perPrayer.fajr, 'audio');
+  // Volume and muezzin are not the on/off choice and still save from any page. A page that sends
+  // updatedAt 0 (no stamp of its own) does not reset the stored stamp.
+  await tvSave(t, { adhan: { enabled: false, perPrayer: modes('audio'), muezzin: 'egypt', volume: 20, updatedAt: 0 } });
+  assert.equal(t.stored().adhan.muezzin, 'egypt');
+  assert.equal(t.stored().adhan.updatedAt, at);
+  await tvSave(t, { adhan: { enabled: true, perPrayer: modes('audio'), updatedAt: at - 5000 } });
+  assert.equal(t.stored().adhan.enabled, false);
+});
+
+test('Studio Adhan patches are stamped, logged and survive a stale launcher save before the ack', async () => {
+  const t = settingsRig({ wizardDone: true, adhan: { enabled: false, perPrayer: modes('audio') } });
+  await t.R.update({ patch: { adhan: { enabled: true } } });
+  const pending = JSON.parse(t.files.get('remote-pending.json'));
+  assert.ok(pending.patch.adhan.updatedAt >= Date.now() - 5000);
+  assert.ok(t.logs.some(line => line.endsWith('-> on:audio,audio,audio,audio,audio (source=studio-or-phone)')));
+  assert.equal(t.rearms.length, 1);
+  const res = await tvSave(t, { wizardDone: true, adhan: { enabled: false, perPrayer: modes('audio') } });
+  assert.equal(t.stored().adhan.enabled, true);
+  // Not stale, just not applied yet: logged as such, and no correction event.
+  assert.equal(res.adhanKept, false);
+  assert.ok(t.logs.some(line => line.includes('from a remote patch the launcher has not applied yet')));
+  assert.equal(t.events.some(e => e.type === 'settings-updated' && e.silent), false);
+  await tvSave(t, { wizardDone: true, adhan: pending.patch.adhan });
+  await t.R.report({ ackRev: pending.rev });
+  assert.equal(t.R.settings().adhan.enabled, true);
+  assert.equal(t.rearms.length, 1);
+  assert.equal(t.logs.some(line => line.includes('source=launcher-ack')), false);
+});
+
+test('an unstamped pending patch from an older companion is still accepted from the launcher', async () => {
+  const t = settingsRig({ wizardDone: true, adhan: { enabled: false, perPrayer: modes('audio') } },
+    { rev: 1, patch: { adhan: { enabled: true, perPrayer: modes('audio') } } });
+  const res = await tvSave(t, { wizardDone: true, adhan: { enabled: true, perPrayer: modes('audio') } });
+  assert.equal(res.adhanKept, false);
+  assert.equal(t.stored().adhan.enabled, true);
+});
+
+test('fleet sync of the Adhan group is logged with its source and can be undone', async () => {
+  const t = settingsRig(legacyOn);
+  const body = { groups: { 5: { adhan: { enabled: false, perPrayer: modes('audio') } } }, includeAdhan: true };
+  const preview = await t.R.importSync(Object.assign({ preview: true }, body));
+  await t.R.importSync(Object.assign({ revision: preview.revision }, body));
+  assert.equal(t.R.settings().adhan.enabled, false);
+  assert.ok(t.logs.some(line => line.endsWith('(source=fleet-sync)')));
+  await t.R.importSync({ undo: true });
+  assert.equal(t.R.settings().adhan.enabled, true);
+  assert.ok(t.logs.some(line => line.endsWith('(source=fleet-undo)')));
+});
+
+test('the TV front-end stamps only a real change of the Adhan choice', () => {
+  const context = vm.createContext({ Date, settingsBaseline: null });
+  const stamp = vm.runInContext(section(app, '  function adhanStamp(a) {', '  function normalizeSettings(raw) {') +
+    '; (base, target) => { settingsBaseline = base; stampAdhanChange(target); return target.adhan.updatedAt; }', context);
+  const on = { enabled: true, perPrayer: modes('audio'), updatedAt: 0 };
+  assert.equal(stamp({ adhan: on }, { adhan: Object.assign({}, on, { volume: 30 }) }), 0);
+  assert.ok(stamp({ adhan: on }, { adhan: Object.assign({}, on, { enabled: false }) }) >= Date.now() - 5000);
+  assert.equal(stamp({ adhan: on }, { adhan: Object.assign({}, on, { enabled: false, updatedAt: 7e12 }) }), 7e12);
+  assert.ok(stamp({ adhan: Object.assign({}, on, { updatedAt: 8e12 }) }, { adhan: Object.assign({}, on, { perPrayer: modes('off'), updatedAt: 8e12 }) }) > 8e12);
+  assert.match(app, /updatedAt: adhanStamp\(ad\),/);
+});
+
+test('a newer Adhan choice made on the TV wins over an older remote patch still pending', async () => {
+  const t = settingsRig({ wizardDone: true, adhan: { enabled: true, perPrayer: modes('audio'), updatedAt: 1000 } });
+  await t.R.update({ patch: { adhan: { enabled: false } } });
+  const sent = JSON.parse(t.files.get('remote-pending.json')).patch.adhan.updatedAt;
+  assert.equal(t.R.settings().adhan.enabled, false);
+  // The launcher's save of that patch failed, so it was never acknowledged. The user turns it back on at the TV.
+  const res = await tvSave(t, { wizardDone: true, adhan: { enabled: true, perPrayer: modes('audio'), updatedAt: sent + 1 } });
+  assert.equal(res.adhanKept, false);
+  assert.equal(t.R.settings().adhan.enabled, true);
+  assert.equal(JSON.parse(t.files.get('remote-pending.json')).patch.adhan, undefined);
+  assert.equal(t.R.pendingEvent(), null);
+  assert.ok(t.logs.some(line => line.includes('dropped remote adhan patch off:') && line.includes('a newer choice was made on the TV')));
+  assert.ok(t.logs.some(line => line.endsWith('-> on:audio,audio,audio,audio,audio (source=tv-launcher)')));
+  assert.equal(t.rearms.length, 2);
+  // An older TV stamp does not drop a newer pending patch.
+  await t.R.update({ patch: { adhan: { enabled: false } } });
+  await tvSave(t, { wizardDone: true, adhan: { enabled: true, perPrayer: modes('audio'), updatedAt: sent + 1 } });
+  assert.equal(t.R.settings().adhan.enabled, false);
+});
+
+test('a launcher page loaded before the upgrade can still change the Adhan, and it is logged', async () => {
+  const t = settingsRig({ wizardDone: true, adhan: { enabled: false, perPrayer: modes('audio'), updatedAt: 5000 } });
+  // Old pages send no marker and no stamp.
+  const res = await t.M.save({ wizardDone: true, adhan: { enabled: true, perPrayer: modes('audio') } });
+  assert.equal(res.adhanKept, false);
+  assert.equal(t.stored().adhan.enabled, true);
+  assert.ok(t.stored().adhan.updatedAt > 5000);
+  assert.ok(t.logs.some(line => line.includes('accepted unstamped adhan on:audio,audio,audio,audio,audio from a launcher page loaded before the upgrade')));
+  assert.equal(t.rearms.length, 1);
+  assert.deepEqual(t.events, []);
+});
+
+test('fleet sync ignores the Adhan stamp when comparing and exporting', async () => {
+  const t = settingsRig({ wizardDone: true, adhan: { enabled: true, muezzin: 'makkah', fajrVolume: 12, perPrayer: modes('audio'),
+    prayers: { fajr: true, dhuhr: true, asr: true, maghrib: true, isha: true }, silenceUntilMorning: 0, updatedAt: 1000 } });
+  const exported = await t.R.exportSync('5');
+  assert.equal('updatedAt' in exported.groups[5].adhan, false);
+  const same = Object.assign({}, exported.groups[5].adhan, { updatedAt: 99999 });
+  const preview = await t.R.importSync({ preview: true, includeAdhan: true, groups: { 5: { adhan: same } } });
+  assert.deepEqual(JSON.parse(JSON.stringify(preview.diff)), { 5: [] });
+});
+
+test('a low backlight set in LG\'s own menu is kept when not just after a wake, without a retry delay', async () => {
+  for (const [saved, level] of [[{}, 8], [{ nightBacklight: 15 }, 15]]) {
+    const r = rig({ wake: false, saved });
+    await r.advance(2 * minute);
+    r.tv.backlight = level;
+    const before = r.calls.filter(op => op === 'getSystemSettings').length;
+    await r.postDisplay({ step: 1 });
+    assert.equal(r.calls.filter(op => op === 'getSystemSettings').length - before, 1);
+    const j = JSON.parse(r.files.get(journal));
+    assert.deepEqual([j.value, j.trusted], [level, true]);
+    assert.equal(r.logs.some(line => line.includes('looks wrong')), false);
+    await r.postDisplay({ step: 0 });
+    assert.equal(r.tv.backlight, level);
+    assert.deepEqual(JSON.parse(r.files.get(good)).value, level);
+  }
+});
+
+test('a low read just after a power-on is still doubted and retried', async () => {
+  const r = rig({ wake: false });
+  await r.advance(2 * minute);
+  r.power('Active Standby');
+  r.power('Active');
+  r.tv.backlight = 0;
+  let reads = 0;
+  r.tv.hook = op => { if (op === 'getSystemSettings' && ++reads === 2) r.tv.backlight = 90; };
+  const dim = r.postDisplay({ step: 1 });
+  await r.advance(2000);
+  await dim;
+  assert.equal(JSON.parse(r.files.get(journal)).value, 90);
+  assert.ok(r.logs.some(line => line.includes('backlight read 0 looks wrong; retrying')));
+});
+
+test('a failed On Timer disarm keeps the armed record and is retried', async () => {
+  const r = rig({ reason: 'remoteKey' });
+  r.tv.silent.add('dhuhr');
+  let fail = true;
+  r.tv.hook = (op, payload) => {
+    if (fail && op === 'setSystemSettings' && payload.category === 'time') throw new Error('luna busy');
+  };
+  await r.advance(4000);
+  assert.ok(r.logs.some(line => String(line).includes('disarm On Timer failed')), r.logs.join('\n'));
+  assert.notEqual(r.files.get('auto-wake.json'), 'null');
+  fail = false;
+  await r.advance(31000);
+  assert.equal(r.files.get('auto-wake.json'), 'null');
+});
+
+test('the persistent log never outgrows its cap and keeps the last lines on exit', () => {
+  const disk = new Map(), file = '/s/logs/companion.log';
+  let exit, tick, land, renameFails = false, truncated = 0;
+  const fsFake = {
+    mkdirSync() {},
+    statSync: f => { if (!disk.has(f)) throw Object.assign(Error('missing'), { code: 'ENOENT' }); return { size: disk.get(f).length }; },
+    renameSync: (a, b) => { if (renameFails) throw Error('EBUSY'); disk.set(b, disk.get(a) || ''); disk.delete(a); },
+    truncateSync: f => { truncated++; disk.set(f, ''); },
+    appendFile: (f, text, opts, cb) => { land = () => { disk.set(f, (disk.get(f) || '') + text); cb(); }; },
+    appendFileSync: (f, text) => disk.set(f, (disk.get(f) || '') + text)
+  };
+  const out = [];
+  const context = vm.createContext({ require, fs: fsFake, path: path.posix, storageDir: '/s', Buffer, Date,
+    process: { env: {}, on: (event, fn) => { exit = fn; } },
+    console: { log: s => out.push(s), info: s => out.push(s), warn: s => out.push(s), error: s => out.push(s) },
+    setTimeout: fn => { tick = fn; return { unref() {} }; } });
+  vm.runInContext(section(server, '// Every console line gets a local timestamp', 'function readStored('), context);
+  context.console.log('first %s', 'line');
+  assert.match(out[0], /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d first line$/);
+  tick();                 // the append is now in flight and never lands
+  context.console.warn('second');
+  exit();
+  assert.match(disk.get(file), / first line\n.* second\n$/);
+  land();                 // the abandoned append finally completes (a duplicate line at most)
+  // Rotation that cannot rename truncates instead of growing past the cap.
+  renameFails = true;
+  context.console.log('x'.repeat(200 * 1024));
+  tick(); land();
+  context.console.log('y'.repeat(100 * 1024));
+  tick(); land();
+  assert.equal(truncated, 1);
+  assert.ok(disk.get(file).length < 256 * 1024, String(disk.get(file).length));
 });

@@ -311,6 +311,25 @@
   }
   const familyTabs = ['youtube', 'channels', 'audio', 'mushaf', 'adhkar', 'qibla', 'library'];
   let legacyProtectionLocked = false;
+  // The Adhan choice (on/off and each prayer's mode) carries the time the user last changed it.
+  // The companion refuses an older or unstamped change, so a stale page or a defaults fallback
+  // can no longer switch the Adhan off behind the user's back.
+  function adhanStamp(a) {
+    const t = a && Number(a.updatedAt);
+    return Number.isSafeInteger(t) && t > 0 ? t : 0;
+  }
+  function adhanIntent(a) {
+    if (!a || typeof a !== 'object') return 'off:-';
+    const pp = a.perPrayer || {}, pr = a.prayers || {};
+    return (a.enabled === true ? 'on' : 'off') + ':' +
+      ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'].map(k => pp[k] || (pr[k] === false ? 'off' : 'audio')).join(',');
+  }
+  function stampAdhanChange(target) {
+    const before = settingsBaseline && settingsBaseline.adhan;
+    if (!target || !target.adhan || !before || adhanIntent(target.adhan) === adhanIntent(before)) return;
+    if (adhanStamp(target.adhan) > adhanStamp(before)) return;
+    target.adhan.updatedAt = Math.max(Date.now(), adhanStamp(before) + 1);
+  }
   function normalizeSettings(raw) {
     const s = Object.assign(JSON.parse(JSON.stringify(DEFAULTS)), raw && typeof raw === 'object' ? raw : {});
     if (!Array.isArray(s.adjust) || s.adjust.length !== 6) s.adjust = [0, 0, 0, 0, 0, 0];
@@ -362,6 +381,7 @@
     const ap = (ad.prayers && typeof ad.prayers === 'object') ? ad.prayers : {};
     s.adhan = {
       enabled: !!ad.enabled,
+      updatedAt: adhanStamp(ad),
       fajrVolume: ad.fajrVolume === 0 ? 0 : clamp(Math.round(Number(ad.fajrVolume) || 12), 8, 50),
       perPrayer: {},
       overrideSilent: ad.overrideSilent === true,
@@ -432,12 +452,15 @@
     const out = Object.assign({}, S);
     delete out.safePinHash;
     delete out.safePinSet;
+    // Tells the companion this page stamps Adhan changes (pages from before it did not).
+    out.adhanStampAware = true;
     return out;
   }
   const saveSettings = (skipMirror, candidate) => {
     if (!settingsAuthoritative || legacyProtectionLocked) return Promise.resolve(false);
     // Publish sensitive changes to other windows only after the authoritative write succeeds.
     if (candidate) {
+      stampAdhanChange(candidate);
       candidate._revision = Date.now() + '-' + Math.random().toString(36).slice(2);
       return storeSet('settings', candidate).then(ok => {
         if (ok !== true) return false;
@@ -453,13 +476,17 @@
           S = normalizeSettings(mergeSiblingSettings(sibling));
         }
       }
+    } catch (_) {}
+    stampAdhanChange(S);
+    try {
       S._revision = Date.now() + '-' + Math.random().toString(36).slice(2);
       localStorage.setItem('itv.settings.fast', JSON.stringify(S));
     } catch (_) {}
     rememberSettings();
-    if (!skipMirror && capabilities().isRootedLg) bridge('saveSettingsBackup', companionSettings());
+    if (!skipMirror && capabilities().isRootedLg) lastMirrorSave = bridge('saveSettingsBackup', companionSettings());
     return storeSet('settings', S);
   };
+  let lastMirrorSave = null;
   function siblingSettings(event) {
     if (event.key === 'itv.scholars.progress.v1' && event.newValue && window.ScholarLibraries) {
       try { window.ScholarLibraries.mergeProgress(JSON.parse(event.newValue)); } catch (_) {}
@@ -7055,6 +7082,7 @@
     const prevCity = S.cityId, prevTheme = S.theme, prevLang = S.lang;
     const prevBooks = activeBookIds().join(','), prevFilter = S.cardFilter || '', prevPalette = S.cardPalette;
     const fromStorage = !!(opts && opts.storage);
+    const mirrorBefore = lastMirrorSave;
     const merged = Object.assign({}, S, p);
     if (!fromStorage) {
       merged.safePinSet = S.safePinSet;
@@ -7070,7 +7098,10 @@
       // A remote bookmark is not evidence that the earlier pages were read.
       merged.khatmah = { doneJuz: S.khatmah.doneJuz, lastPage: p.khatmah.lastPage || S.khatmah.lastPage || 1 };
     }
-    if (p.adhan && S.adhan) {
+    if (p.adhan && S.adhan && !fromStorage && adhanStamp(p.adhan) < adhanStamp(S.adhan)) {
+      // A newer choice was made on this TV after the remote patch was sent.
+      merged.adhan = S.adhan;
+    } else if (p.adhan && S.adhan) {
       merged.adhan = Object.assign({}, S.adhan, p.adhan);
       merged.adhan.prayers = Object.assign({}, S.adhan.prayers, p.adhan.prayers);
       merged.adhan.perPrayer = Object.assign({}, S.adhan.perPrayer, p.adhan.perPrayer);
@@ -7096,7 +7127,18 @@
     applySettings({ cityChanged: S.cityId !== prevCity, prayerOnly: true, digitsChanged: true, storage: fromStorage });
     refitAll();
     if (topModal() === $('#settings-modal')) renderSettings();
-    if (rev) bridge('reportRemote', { ackRev: rev, room: activeRoom });
+    if (rev) {
+      // An acknowledged patch is dropped by the companion. If the settings mirror did not
+      // take the change (write failed or skipped) the patch would be lost, so keep it pending.
+      const ack = () => bridge('reportRemote', { ackRev: rev, room: activeRoom });
+      // A failed mirror write is retried a few times instead of waiting for the next reconnect.
+      const confirm = (write, tries) => write.then(res => {
+        if (res && res.ok) { ack(); return; }
+        if (tries > 0) setTimeout(() => confirm(bridge('saveSettingsBackup', companionSettings()), tries - 1), 5000);
+      });
+      if (!capabilities().isRootedLg || fromStorage) ack();
+      else if (lastMirrorSave !== mirrorBefore) confirm(lastMirrorSave, 3);
+    }
     if (!silent) toast(T('mobileRemoteTitle') || 'تم التحديث من الهاتف ✓');
   }
   async function applyRemoteSafeMode(enabled) {
@@ -7229,10 +7271,10 @@
             hideSuhoorControls();
           } else if (ev.type === 'settings-updated' && ev.patch && typeof ev.patch === 'object') {
             if (!settingsAuthoritative) {
-              pendingRemotePatches.push({ type: 'settings-updated', patch: ev.patch, rev: ev.rev });
+              pendingRemotePatches.push({ type: 'settings-updated', patch: ev.patch, rev: ev.rev, silent: ev.silent === true });
               return;
             }
-            applyRemoteSettingsPatch(ev.patch, ev.rev);
+            applyRemoteSettingsPatch(ev.patch, ev.rev, { silent: ev.silent === true });
           } else if (ev.type === 'remote-cmd') {
             // Studio input was counted when accepted. An SSE replay is not new input.
             const act = ev.action, pl = ev.payload || {};
@@ -7515,9 +7557,22 @@
 
     const resolveAuthoritativeSettings = () => settingsP.then(async saved => {
       const rooted = capabilities().isRootedLg;
-      const backup = rooted || !saved ? await bridge('getSettingsBackup') : null;
+      let backup = rooted || !saved ? await bridge('getSettingsBackup') : null;
+      // Glasshouse storage answers null on a timeout and the companion may still be starting.
+      // That is not a first run: retry before falling back to defaults (Adhan off).
+      for (let attempt = 0; rooted && !saved && !(backup && backup.ok) && attempt < 3; attempt++) {
+        await new Promise(resolve => setTimeout(resolve, 2000));
+        saved = await storeGet('settings', null).catch(() => null);
+        if (!saved) backup = await bridge('getSettingsBackup');
+      }
       const mirrored = backup && backup.ok && backup.settings;
       const raw = saved || mirrored || null;
+      let reconciled = false;
+      if (raw && saved && mirrored && mirrored.adhan && adhanStamp(mirrored.adhan) > adhanStamp(saved.adhan)) {
+        // The companion holds a newer Adhan choice (for example from Studio while Home was closed).
+        raw.adhan = Object.assign({}, mirrored.adhan);
+        reconciled = true;
+      }
       let migrated = false;
       if (raw && rooted && mirrored) {
         raw.safePinSet = !!backup.safePinSet;
@@ -7538,7 +7593,9 @@
           toast(T('pinUnavailable'));
         }
       }
-      return { raw, isFirstRun: !raw, restoredFromBackup: migrated || !!(!saved && mirrored) };
+      // Refill an empty companion mirror: without it the companion has no Adhan choice and arms no wake.
+      const refill = !!(rooted && saved && backup && backup.ok && !backup.settings);
+      return { raw, isFirstRun: !raw, restoredFromBackup: migrated || reconciled || refill || !!(!saved && mirrored) };
     });
 
     // First launch on every installed surface (LG TV, Android TV, Desktop, Extension, PWA, phone, web); the instant
