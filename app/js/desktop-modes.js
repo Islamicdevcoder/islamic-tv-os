@@ -1688,7 +1688,10 @@
     if (!clean) return false;
     rememberTv(clean, name, mac);
     var host = clean.indexOf(':') >= 0 ? clean : (clean + ':8085');
-    var url = 'http://' + host + '/customize';
+    // v6.4 phone shell: an intent such as "tab=remote" opens the Studio on that tab (it asks before any change).
+    var intent = tvPicker.intent || '';
+    tvPicker.intent = '';
+    var url = 'http://' + host + '/customize' + (intent ? '#' + intent : '');
     var viaTab = function () { try { window.open(url, '_blank', 'noopener'); } catch (_) {} };
     if (hasTauri || window.__TAURI_INTERNALS__) {
       invokeTauri('open_tv_studio', { ip: clean, title: name || ('LG TV (' + clean + ')') }).then(function (res) {
@@ -1919,7 +1922,15 @@
     var v53 = app && app.v53;
     if (!v53 || typeof v53.registerActions !== 'function') return;
     v53.registerActions({
-      openTvStudio: function () { openTvPicker(hasTauri); },
+      openTvStudio: function () { tvPicker.intent = ''; openTvPicker(hasTauri); },
+      // One tap from the phone shell: the remembered TV opens straight away, otherwise the picker asks once.
+      openTvRemote: function (intent) {
+        intent = String(intent || '');
+        tvPicker.intent = /^[a-z0-9=&_-]{1,80}$/.test(intent) ? intent : 'tab=remote';
+        var known = hasTauri ? '' : preferredTvIp();
+        if (known && launchTvStudio(known, (savedTv(known) || {}).name)) return;
+        openTvPicker(hasTauri);
+      },
       tvpScan: function () { scanTvs(); },
       tvpOpen: function (ip) {
         var tv = tvPicker.found.concat(loadSavedTvs()).filter(function (t) { return t.ip === ip; })[0];

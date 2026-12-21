@@ -119,6 +119,7 @@ public class MainActivity extends Activity {
     private WebView webView; // Live Studio and its built-in pairing page only.
     private SanctuaryWebView sanctuary;
     private LinearLayout modes;
+    private String pendingTvIntent;
     private TextView homeTab, tvTab;
     private boolean tvMode;
     private boolean studioStarted;
@@ -445,6 +446,7 @@ public class MainActivity extends Activity {
                         pageFinished = true;
                         optimisticAttempt = false;
                         cancelLoadWatchdog();
+                        deliverTvIntent();
                     }
                 });
             }
@@ -587,7 +589,8 @@ public class MainActivity extends Activity {
     }
 
     private void updateModeBar() {
-        modes.setVisibility(tvMode || !savedTvBases().isEmpty() ? View.VISIBLE : View.GONE);
+        // v6.4: the phone shell has its own TV chip and TV card, and the Studio has a back-to-app button.
+        modes.setVisibility(View.GONE);
         boolean light = tvMode ? prefs.getBoolean(KEY_THEME_LIGHT, false) : sanctuaryLight;
         int trackBg;
         if (light) {
@@ -889,6 +892,25 @@ public class MainActivity extends Activity {
             });
         }
 
+        /** v6.4 phone shell: open the TV Studio for one job ("tab=remote", "tab=settings&theme=royal-navy",
+         *  "tab=settings&adhan=on"). The Studio validates the fragment again and asks before any change. */
+        @JavascriptInterface public void openTvIntent(String key, String fragment) {
+            if (!authorized(key)) return;
+            if (fragment == null || !fragment.matches("[a-z0-9=&_-]{1,80}")) return;
+            mainHandler.post(() -> {
+                if (isDestroyed() || isFinishing() || !onSanctuaryPage()) return;
+                pendingTvIntent = fragment;
+                if (!tvMode) MainActivity.this.openTvMode();
+                deliverTvIntent();
+            });
+        }
+
+        /** The system font size, so the phone shell (sized in rem) can follow it while textZoom stays 100. */
+        @JavascriptInterface public float fontScale(String key) {
+            if (!authorized(key)) return 1f;
+            return getResources().getConfiguration().fontScale;
+        }
+
         @JavascriptInterface public void setSanctuaryAppearance(String key, String bgHex, boolean lightBars, String rtlStr, String homeLabel, String tvLabel) {
             if (!authorized(key)) return;
             if (bgHex == null || !bgHex.matches("#[0-9a-fA-F]{6}")) return;
@@ -1080,6 +1102,13 @@ public class MainActivity extends Activity {
             check.cancel(false);
         }
         return false;
+    }
+
+    private void deliverTvIntent() {
+        final String fragment = pendingTvIntent;
+        if (fragment == null || !tvMode || !pageFinished || !trustedPage()) return;
+        pendingTvIntent = null;
+        webView.evaluateJavascript("if(window.__itvIntent)window.__itvIntent('" + fragment + "');", null);
     }
 
     private void whenTrusted(Runnable task) {
@@ -1937,6 +1966,12 @@ public class MainActivity extends Activity {
     }
 
     private class AndroidBridge {
+        /** Studio "back to the app" button (v6.4). */
+        @JavascriptInterface
+        public void showPhoneApp() {
+            whenTrusted(() -> { if (tvMode && !isDestroyed() && !isFinishing()) showMode(false); });
+        }
+
         @JavascriptInterface
         public int getAppVersionCode() { ensureVersionResolved(); return resolvedVersionCode; }
 

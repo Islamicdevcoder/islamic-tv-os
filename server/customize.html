@@ -1227,6 +1227,7 @@ html[dir="ltr"] .dock button { font-size:clamp(10px,2.7vw,13px); overflow-wrap:a
 
 <div class="app" id="app">
   <header class="top">
+    <button class="icon-btn" type="button" id="btn-phone-app" hidden aria-label="العودة إلى التطبيق"><svg class="ic s flip"><use href="#i-back"/></svg></button>
     <div class="brand">
       <span class="mark"><svg class="ic"><use href="#i-star"/></svg></span>
       <div class="brand-t"><small>الواجهة الإسلامية</small><b>التحكم المنزلي</b></div>
@@ -3450,7 +3451,64 @@ html[dir="ltr"] .dock button { font-size:clamp(10px,2.7vw,13px); overflow-wrap:a
     h.addEventListener('pointerup', end); h.addEventListener('pointercancel', end);
   }
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && openId) closeSheet(); });
-  window.__tvBack = function () { if (openId) { closeSheet(); return true; } if (curTab !== 'home') { showTab('home'); return true; } return false; };
+  window.__tvBack = function () {
+    if (openId) { closeSheet(); return true; }
+    // Opened from the phone app for one job (v6.4): Back returns to the phone app instead of Studio home.
+    if (intentTab && curTab === intentTab) { intentTab = null; return false; }
+    if (curTab !== 'home') { showTab('home'); return true; }
+    return false;
+  };
+
+  /* ══════════ phone intents (v6.4) ══════════
+     The phone app opens this page with "#tab=remote", "#tab=settings&theme=<id>" or "#tab=settings&adhan=on|off"
+     (Android: window.__itvIntent(...) once the page is up). Theme and adhan changes always ask first and then go
+     through setPatch, so they use the same PIN and parent checks as a change made here by hand. */
+  let intentTab = null, intentBusy = false;
+  function parseIntent(frag) {
+    const out = {};
+    String(frag || '').replace(/^#/, '').split('&').forEach(kv => {
+      const m = /^(tab|theme|adhan)=([a-z0-9-]{1,40})$/.exec(kv);
+      if (m) out[m[1]] = m[2];
+    });
+    if (out.tab && !['home', 'remote', 'settings'].includes(out.tab)) delete out.tab;
+    if (out.theme && !THEMES.some(t => t.id === out.theme)) delete out.theme;
+    if (out.adhan && out.adhan !== 'on' && out.adhan !== 'off') delete out.adhan;
+    return out;
+  }
+  async function runIntent(it) {
+    if (it.tab) { showTab(it.tab); intentTab = it.tab; }
+    if ((!it.theme && !it.adhan) || intentBusy) return;
+    intentBusy = true;
+    try {
+      const tvName = (activeTv() || {}).name || tr('التلفاز', 'the TV');
+      if (it.theme) {
+        const th = THEMES.find(t => t.id === it.theme);
+        const label = it.theme.replace(/-/g, ' ');
+        if (await askConfirm(tr('تطبيق سمة الهاتف', 'Apply the phone theme'),
+          tr('ستتغيّر سمة «' + tvName + '» إلى «' + th.label + '». تبقى سمة الهاتف كما هي.', 'The theme on "' + tvName + '" will change to ' + label + '. The phone keeps its own theme.'),
+          tr('تطبيق على التلفاز', 'Apply to TV'))) {
+          themeHold = { id: it.theme, until: Date.now() + 6000 };
+          applyMobileTheme(it.theme);
+          setPatch({ theme: it.theme });
+        }
+      } else if (it.adhan) {
+        const on = it.adhan === 'on';
+        if (await askConfirm(on ? tr('تشغيل أذان التلفاز', 'Turn on the TV adhan') : tr('إيقاف أذان التلفاز', 'Turn off the TV adhan'),
+          on ? tr('سيرفع «' + tvName + '» الأذان في أوقات الصلاة.', '"' + tvName + '" will play the adhan at prayer times.')
+             : tr('لن يرفع «' + tvName + '» الأذان حتى تعيد تشغيله.', '"' + tvName + '" will not play the adhan until you turn it back on.'),
+          on ? tr('تشغيل', 'Turn on') : tr('إيقاف', 'Turn off'), !on)) {
+          const a = adhanCfg(); a.enabled = on; setPatch({ adhan: a });
+        }
+      }
+    } finally { intentBusy = false; }
+  }
+  let intentReady = false, intentQueue = null;
+  window.__itvIntent = function (frag) {
+    const it = parseIntent(frag);
+    if (!it.tab && !it.theme && !it.adhan) return false;
+    if (intentReady) runIntent(it); else intentQueue = it;
+    return true;
+  };
 
   // An ephemeral password field keeps parent approval separate from saved pairing credentials.
   let pinRequest = false;
@@ -5467,14 +5525,28 @@ html[dir="ltr"] .dock button { font-size:clamp(10px,2.7vw,13px); overflow-wrap:a
 
   /* ══════════ boot ══════════ */
   async function boot() {
+    const bootIntent = parseIntent(location.hash);
     initFleet();
     hydrateStateSnap(activeTv());
     useLanguage(remote.settings.lang);
     applyMobileTheme(remote.settings.theme || lsGet('itv.theme'), true);
     dirty.home = dirty.sync = dirty.settings = true;
-    showTab(lsGet('itv.tab') || 'home', true);
+    if (bootIntent.tab || bootIntent.theme || bootIntent.adhan) {
+      intentQueue = bootIntent;
+      try { history.replaceState(null, '', location.pathname + location.search); } catch (_) {}
+    }
+    showTab((intentQueue && intentQueue.tab) || lsGet('itv.tab') || 'home', true);
+    if (intentQueue && intentQueue.tab) intentTab = intentQueue.tab;
     renderFleet();
+    const backBtn = $('btn-phone-app'), ab = AB();
+    if (backBtn && ab && typeof ab.showPhoneApp === 'function') {
+      backBtn.hidden = false;
+      backBtn.setAttribute('aria-label', tr('العودة إلى التطبيق', 'Back to the app'));
+      backBtn.addEventListener('click', () => { intentTab = null; try { ab.showPhoneApp(); } catch (_) {} });
+    }
     await loadActive();
+    intentReady = true;
+    if (intentQueue) { const it = intentQueue; intentQueue = null; runIntent(it); }
     discoverPeers().then(pingAll);
     setInterval(() => { if (document.visibilityState === 'visible') pingAll(); }, 30000);
     setTimeout(() => checkOta(false), 1200);
