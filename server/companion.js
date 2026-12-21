@@ -3503,11 +3503,15 @@ const PinGuard = (() => {
     if (e && e.until > now) tooMany(e.until - now, 'Too many wrong PIN attempts');
   }
   function failed(kind, ip, local, value) {
+    // The TV's own screen (loopback) keeps only the older 5-a-minute window, so a child guessing at the TV
+    // cannot push the parent's correct PIN into a long back-off.
+    if (local) return;
     const now = Date.now();
     const key = kind + '|' + ip;
     const e = peers.get(key) || { fails: 0, until: 0, last: 0, seen: new Set() };
     peers.delete(key);
     peers.set(key, e);
+    if (e.last && now - e.last > FORGET_MS && e.until <= now) { e.fails = 0; e.seen.clear(); }
     e.last = now;
     const fp = crypto.createHash('sha256').update(kind + '\0' + String(value)).digest('hex').slice(0, 16);
     if (e.seen.has(fp)) return;
@@ -3515,7 +3519,6 @@ const PinGuard = (() => {
     if (e.seen.size > 64) e.seen.delete(e.seen.values().next().value);
     e.fails++;
     if (e.fails > FREE_FAILS) e.until = now + Math.min(BACKOFF_MAX_MS, BACKOFF_BASE_MS * 2 ** Math.min(20, e.fails - FREE_FAILS - 1));
-    if (local) return;
     prune(now);
     globalFails.push(now);
     if (globalFails.length >= GLOBAL_LIMIT && frozenUntil <= now) freeze(now);

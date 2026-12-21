@@ -92,7 +92,7 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 | الجهاز | التنزيل | ملاحظات |
 |---|---|---|
 | **Windows 10 و 11 (64 بت)** | [`.exe` أو `.msi`](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest) | أيقونة في شريط المهام تعرض الصلاة القادمة، وأذان في الخلفية، وتشغيل مع النظام، ووضع ملء الشاشة الهادئ (`F11`). التثبيت عبر WinGet قريبًا، فالحزمة ما زالت قيد مراجعة Microsoft. |
-| **macOS ‏(Apple Silicon)** | [`.dmg`](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest) أو Homebrew | `brew install --cask islamicdevcoder/tap/islamic-tv-os` |
+| **macOS ‏(Apple Silicon)** | [`.dmg`](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest) أو Homebrew | `brew install --cask islamicdevcoder/tap/islamic-tv-os`. قد يتأخر Homebrew عن أحدث إصدار؛ حمّل ملف `.dmg` للحصول على الأحدث. |
 | **Linux ‏(64 بت)** | [`.AppImage` أو `.deb`](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest) | نسخة AppImage محمولة، أو حزمة deb لتوزيعتَي Debian و Ubuntu. |
 | **خلفية حيّة لسطح المكتب** | [`islamic-tv-wallpaper.zip`](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/islamic-tv-wallpaper.zip) | لبرنامج [Lively Wallpaper](https://www.rocksdanister.com/lively/) أو Wallpaper Engine، مع تبديل فوري للسمة واللغة والمدينة. |
 
