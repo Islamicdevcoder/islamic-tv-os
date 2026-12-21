@@ -1,0 +1,435 @@
+#!/usr/bin/env python3
+"""Behaviour checks for the v6.4 phone shell and the TV Studio phone intents (release gate).
+
+  python tools/qa_phone_behaviour.py
+
+qa_phone_shell.py checks layout; this script checks what the controls *do*:
+
+  safe-mode   Safe Mode on: the phone Settings route (menu, #settings deep link, PhoneShell.route), the Home
+              bells and the city picker all ask for the parent PIN first; cancelling changes nothing; inside
+              Settings (after the PIN) theme and adhan changes work without asking again; leaving Settings
+              locks it again.
+  hidden      Family "hidden sections" are honoured: tabs, Home tiles and rows, Live segments, the ⋮ menu,
+              Settings rows and deep links (Qibla); a UI-mode change made elsewhere redraws the tab bar.
+  bells       Bell semantics: with the master switch off the first bell turns on that prayer only; an
+              "on screen only" prayer and a silenced ("until morning") prayer read as not sounding, with the
+              right label and an accurate toast; tapping a silenced bell turns that adhan off.
+  tv          On a TV platform (webOS user agent, 1920x1080) the shell installs nothing: no #pn, no
+              html.pn-on and no 400 ms poll.
+  studio      server/customize.html phone intents against a mock TV: nothing is confirmed or sent while the
+              TV's settings are not loaded (no PIN yet, TV unreachable); invalid intents do nothing; with the
+              TV loaded, "adhan=off" sends the TV's own adhan object with only `enabled` changed, and
+              "theme=<id>" sends only the theme.
+"""
+import argparse
+import functools
+import http.server
+import json
+from pathlib import Path
+import sys
+import threading
+import time
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import qa_full_matrix as qm  # noqa: E402
+from qa_layout_parity import FREEZE, chrome_path  # noqa: E402
+
+ROOT = Path(__file__).resolve().parent.parent
+PHONE_URL = '/index.html?demo=1&theme=royal-navy&lang=en&qa=phone'
+
+# Shared helpers injected into every phone check. Each check returns a list of failure strings.
+HELPERS = r"""
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+  const app = window.__ISLAMIC_APP__, A = app.phone, P = window.PhoneShell;
+  const fails = window.__qaFails = [];
+  const expect =(ok, msg) => { if (!ok) fails.push(msg); };
+  const shown = s => { const e = typeof s === 'string' ? $(s) : s; return !!(e && e.getClientRects().length); };
+  const pinOpen = () => !!$('#pin-modal.is-open');
+  const settingsOpen = () => !!$('#pn-settings') && !$('#pn-settings').hidden && document.documentElement.dataset.pnView === 'shell';
+  const esc = () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  async function until(fn, ms) { for (let t = 0; t < (ms || 3000); t += 50) { if (fn()) return true; await sleep(50); } return !!fn(); }
+  async function typePin(code) { for (const d of code) { A.act('pinKey', d); await sleep(40); } await until(() => !pinOpen(), 4000); await sleep(150); }
+  async function home() { esc(); await sleep(60); if (A.topModal()) { A.closeModals(); await sleep(120); } P.tab('home'); await sleep(200); }
+  const toastText = () => (($('#toast') || {}).textContent || '').trim();
+  const bell = key => $('#pn-prayers [data-pn="bell"][data-arg="' + key + '"]');
+  async function family(patch) {
+    const raw = Object.assign({}, app.getFamilySnapshot(), { safe: 0, hiddenTabs: [] }, patch);
+    const ok = await app.applyFamilySync(raw);
+    await sleep(350);
+    return ok;
+  }
+"""
+
+CHECKS = {
+    'safe-mode': r"""async () => {""" + HELPERS + r"""
+  await until(() => A.settingsReady(), 8000);
+  // Parent turns Safe Mode on (sets PIN 1357).
+  const p = family({ safe: 1 });
+  await until(pinOpen, 3000);
+  for (let i = 0; i < 3 && pinOpen(); i++) await typePin('1357');
+  await p; await sleep(300);
+  expect(A.state().safeMode, 'Safe Mode did not turn on');
+  await home();
+  // 1. Menu -> Settings asks for the PIN; cancelling keeps Settings closed.
+  $('#pn-home [data-pn="menu"]').click(); await sleep(200);
+  $('#pn-menu [data-pn="settings"]').click(); await until(pinOpen, 3000);
+  expect(pinOpen(), 'menu Settings opened without the parent PIN');
+  expect(!settingsOpen(), 'phone Settings shown behind the PIN prompt');
+  A.act('pinKey', 'cancel'); await sleep(250);
+  expect(!settingsOpen(), 'phone Settings opened after cancelling the PIN');
+  // 2. Deep links: #settings action and PhoneShell.route both ask.
+  A.act('settings'); await until(pinOpen, 3000);
+  expect(pinOpen(), '#settings action opened without the parent PIN');
+  A.act('pinKey', 'cancel'); await sleep(250);
+  P.route('settings'); await until(pinOpen, 3000);
+  expect(pinOpen(), 'PhoneShell.route(settings) opened without the parent PIN');
+  A.act('pinKey', 'cancel'); await sleep(250);
+  expect(!settingsOpen(), 'Settings open after cancelled deep links');
+  // 3. A Home bell asks; cancelling leaves the adhan unchanged.
+  await home();
+  const before = JSON.stringify(A.state().adhan);
+  bell('isha').click(); await until(pinOpen, 3000);
+  expect(pinOpen(), 'Home bell changed the adhan without the parent PIN');
+  A.act('pinKey', 'cancel'); await sleep(250);
+  expect(JSON.stringify(A.state().adhan) === before, 'adhan changed although the PIN was cancelled');
+  // 4. The location picker on Home asks too.
+  $('#pn-home [data-pn="city"]').click(); await until(pinOpen, 3000);
+  expect(pinOpen(), 'Home city picker opened without the parent PIN');
+  A.act('pinKey', 'cancel'); await sleep(250);
+  if (A.topModal()) { A.closeModals(); await sleep(150); }
+  // 5. A wrong PIN keeps Settings closed; the right one opens it.
+  P.route('settings'); await until(pinOpen, 3000);
+  for (const d of '0000') { A.act('pinKey', d); await sleep(40); }
+  await sleep(900);
+  expect(!settingsOpen(), 'a wrong PIN opened Settings');
+  if (pinOpen()) A.act('pinKey', 'cancel');
+  await sleep(250);
+  P.route('settings'); await until(pinOpen, 3000);
+  await typePin('1357');
+  await until(settingsOpen, 3000);
+  expect(settingsOpen(), 'the right PIN did not open Settings');
+  // 6. Inside Settings changes need no second PIN.
+  const theme0 = A.state().theme;
+  const target = theme0 === 'andalus-sand' ? 'royal-navy' : 'andalus-sand';
+  $('#pn-settings [data-pn="theme"][data-arg="' + target + '"]').click(); await sleep(350);
+  expect(!pinOpen(), 'theme change inside unlocked Settings asked for the PIN again');
+  expect(A.state().theme === target, 'theme did not change inside unlocked Settings');
+  const en0 = A.state().adhan.enabled;
+  $('#pn-settings [data-pn="adhanAll"]').click(); await sleep(300);
+  expect(A.state().adhan.enabled === !en0, 'master adhan switch did not work inside unlocked Settings');
+  // 7. Leaving Settings locks it again.
+  $('#pn-settings [data-pn="back"]').click(); await sleep(300);
+  P.route('settings'); await until(pinOpen, 3000);
+  expect(pinOpen(), 'Settings re-opened without the PIN after leaving it');
+  A.act('pinKey', 'cancel'); await sleep(200);
+  return fails;
+}""",
+
+    'hidden': r"""async () => {""" + HELPERS + r"""
+  await until(() => A.settingsReady(), 8000);
+  if (A.state().uiMode !== 'advanced') { A.act('setUiMode', 'advanced'); await sleep(200); }
+  const nav = () => $$('#pn-nav [data-pn="tab"]').map(b => b.dataset.arg);
+  await home();
+  expect(nav().join() === 'home,quran,adhkar,scholars,live', 'baseline tabs: ' + nav().join());
+  // adhkar + qibla + channels + library hidden.
+  expect(await family({ hiddenTabs: ['adhkar', 'qibla', 'channels', 'library'] }), 'applyFamilySync refused the test config');
+  await home();
+  expect(nav().join() === 'home,quran,scholars,live', 'tabs with adhkar hidden: ' + nav().join());
+  expect(!$('#pn-home .qtile[data-pn="qibla"]'), 'Qibla tile shown while qibla is hidden');
+  expect(!$('#pn-home .qtile[data-pn="tasbih"]'), 'Tasbih tile shown while adhkar is hidden');
+  P.tab('live'); await sleep(250);
+  expect(!$('#pn-live [data-pn="liveSeg"]'), 'Live segment switch shown with channels hidden');
+  expect($$('#pn-live [data-pn="channel"]').length === 0, 'TV channels listed while channels is hidden');
+  expect($$('#pn-live [data-pn="radio"]').length > 0, 'radio list missing while only channels is hidden');
+  await home();
+  $('#pn-home [data-pn="menu"]').click(); await sleep(200);
+  const menu = $$('#pn-menu [data-pn]').map(b => b.dataset.pn + (b.dataset.arg ? ':' + b.dataset.arg : ''));
+  expect(menu.indexOf('qibla') < 0, 'menu lists Qibla while hidden');
+  expect(menu.indexOf('act:openBooks') < 0, 'menu lists Book sources while library is hidden');
+  esc(); await sleep(150);
+  P.route('settings'); await until(settingsOpen, 3000);
+  expect(!$('#pn-settings [data-pn="qibla"]'), 'Settings lists Qibla while hidden');
+  expect(!$('#pn-settings [data-arg="openBooks"]'), 'Settings lists Book sources while library is hidden');
+  $('#pn-settings [data-pn="back"]').click(); await sleep(250);
+  // Deep links: Qibla stays closed, the legacy Qibla screen too; a hidden tab falls back to Home.
+  P.route('qibla'); await sleep(250);
+  expect(!$('#pn-sheet.open'), 'PhoneShell.route(qibla) opened while qibla is hidden');
+  A.act('openQibla'); await sleep(300);
+  expect(!$('#pn-sheet.open') && !A.topModal() && !shown('#qibla-screen.is-open'), 'openQibla action opened while qibla is hidden');
+  P.tab('adhkar'); await sleep(250);
+  expect(!$('#pn-adhkar') || $('#pn-adhkar').hidden, 'hidden Adhkar tab opened through PhoneShell.tab');
+  // radio + channels hidden: no Live tab.
+  await family({ hiddenTabs: ['audio', 'channels'] }); await home();
+  expect(nav().indexOf('live') < 0, 'Live tab shown with radio and channels hidden');
+  expect(!$('#pn-home [data-pn="tab"][data-arg="live"]'), 'Home radio row shown with radio hidden');
+  // channels only hidden -> Live stays (radio); radio only hidden -> Live shows channels only.
+  await family({ hiddenTabs: ['audio'] }); await home();
+  expect(nav().indexOf('live') >= 0, 'Live tab missing although channels are allowed');
+  P.tab('live'); await sleep(250);
+  expect($$('#pn-live [data-pn="radio"]').length === 0 && $$('#pn-live [data-pn="channel"]').length > 0, 'Live with radio hidden should list channels only');
+  // mushaf and youtube.
+  await family({ hiddenTabs: ['mushaf', 'youtube'] }); await home();
+  expect(nav().indexOf('quran') < 0 && nav().indexOf('scholars') < 0, 'Quran/Scholars tabs shown while hidden: ' + nav().join());
+  expect(!$('#pn-home [data-pn="openPage"]'), 'Home "continue reading" shown while the Mushaf is hidden');
+  // A UI-mode change made elsewhere redraws the tab bar (no manual refresh).
+  await family({ hiddenTabs: [] }); await home();
+  const adv = nav().length;
+  A.act('setUiMode', 'simple'); await sleep(300);
+  expect(nav().length !== adv, 'tab bar not redrawn after a UI-mode change from outside');
+  A.act('setUiMode', 'advanced'); await sleep(300);
+  return fails;
+}""",
+
+    'bells': r"""async () => {""" + HELPERS + r"""
+  await until(() => A.settingsReady(), 8000);
+  await home();
+  const keys = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
+  const checked = () => keys.filter(k => bell(k) && bell(k).getAttribute('aria-checked') === 'true');
+  // Master off, every prayer stored "on": the first bell turns on that prayer only.
+  A.setAdhanEnabled(false); await sleep(200); P.tab('home'); await sleep(200);
+  expect(checked().length === 0, 'bells read on while the master switch is off: ' + checked().join());
+  bell('maghrib').click(); await sleep(350);
+  expect(checked().join() === 'maghrib', 'first bell should turn on Maghrib only, got: ' + checked().join());
+  const ad = A.state().adhan;
+  expect(ad.enabled && ad.prayers.maghrib && keys.filter(k => k !== 'maghrib').every(k => !ad.prayers[k]), 'stored adhan after first bell: ' + JSON.stringify(ad.prayers));
+  expect(/Maghrib/.test(toastText()), 'toast does not name Maghrib: ' + toastText());
+  // A second bell adds just that prayer.
+  bell('isha').click(); await sleep(350);
+  expect(checked().join() === 'maghrib,isha', 'second bell: ' + checked().join());
+  // "On screen only" for Dhuhr: not sounding, labelled, and a tap makes it sound (and says so).
+  for (let i = 0; i < 3 && A.adhanInfo('dhuhr', Date.now()).set !== 'visual'; i++) { A.act('prayerPolicy', 'dhuhr'); await sleep(120); }
+  P.tab('home'); await sleep(250);
+  const d = bell('dhuhr');
+  expect(d && d.getAttribute('aria-checked') === 'false' && d.classList.contains('is-screen'), 'on-screen-only Dhuhr bell state: ' + (d && d.className + ' ' + d.getAttribute('aria-checked')));
+  expect(d && /On screen only/.test(d.getAttribute('aria-label') || ''), 'on-screen-only Dhuhr bell has no label');
+  d.click(); await sleep(350);
+  expect(bell('dhuhr').getAttribute('aria-checked') === 'true', 'tapping an on-screen-only bell did not make it sound');
+  expect(/will sound/.test(toastText()), 'toast after on-screen-only -> sound: ' + toastText());
+  // "Silence until morning": set bells read silent, never "on"; a tap turns that adhan off.
+  A.act('silenceMorning'); await sleep(250); P.tab('home'); await sleep(250);
+  expect(checked().length === 0, 'bells read on while silenced until morning: ' + checked().join());
+  const m = bell('maghrib');
+  expect(m && m.classList.contains('is-held'), 'silenced Maghrib bell is not marked held: ' + (m && m.className));
+  bell('asr').click(); await sleep(350);
+  expect(/silent now/i.test(toastText()), 'turning on Asr while silenced should say it is silent now: ' + toastText());
+  bell('maghrib').click(); await sleep(350);
+  expect(A.adhanInfo('maghrib', Date.now()).set === 'off', 'tapping a silenced bell should turn that adhan off');
+  expect(/off/i.test(toastText()), 'toast after turning a silenced bell off: ' + toastText());
+  A.act('silenceMorning'); await sleep(200);
+  // The hero badge follows the same rule as the row.
+  P.tab('home'); await sleep(250);
+  const hb = $('#pn-home .hero-bell'), nk = hb && hb.dataset.arg;
+  if (hb) expect(hb.getAttribute('aria-checked') === bell(nk).getAttribute('aria-checked'), 'hero bell and row bell disagree for ' + nk);
+  return fails;
+}""",
+}
+
+TV_INTERVALS = r"""(() => {
+  window.__iv = [];
+  const si = window.setInterval;
+  window.setInterval = function (fn, ms) { window.__iv.push(ms | 0); return si.apply(this, arguments); };
+})();"""
+
+
+class StudioHandler(http.server.SimpleHTTPRequestHandler):
+    """server/customize.html plus a tiny mock of the TV API. `mode` is set per scenario."""
+    mode = 'loaded'
+    posts = []
+    TV_ADHAN = {'enabled': True, 'muezzin': 'madinah', 'volume': 30, 'fajrVolume': 20, 'fajrSpecial': False,
+                'perPrayer': {'fajr': 'visual'}, 'prayers': {'fajr': True, 'dhuhr': True, 'asr': False, 'maghrib': True, 'isha': True},
+                'quietHours': {'start': '23:00', 'end': '05:00'}}
+
+    def log_message(self, *a):
+        pass
+
+    def _json(self, code, data):
+        body = json.dumps(data).encode()
+        self.send_response(code)
+        self.send_header('Content-Type', 'application/json')
+        self.send_header('Content-Length', str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_GET(self):
+        path = self.path.split('?')[0].split('#')[0]
+        if path == '/customize':
+            self.path = '/customize.html'
+        if path == '/api/health':
+            return self._json(200, {'ok': True, 'deviceId': 'qa-tv-1', 'roomName': 'QA TV'})
+        if path == '/api/remote/state':
+            if self.mode == 'unreachable':
+                return self._json(503, {'ok': False})
+            if self.headers.get('X-Studio-Pin') != '2468':
+                return self._json(401, {'ok': False, 'error': 'pin'})
+            return self._json(200, {'ok': True, 'tv': {'deviceId': 'qa-tv-1'},
+                                    'settings': {'theme': 'royal-navy', 'lang': 'en', 'adhan': self.TV_ADHAN}, 'power': {}})
+        if path.startswith('/api/'):
+            return self._json(200, {'ok': True})
+        return super().do_GET()
+
+    def do_POST(self):
+        n = int(self.headers.get('Content-Length') or 0)
+        raw = self.rfile.read(n).decode('utf-8', 'replace') if n else ''
+        path = self.path.split('?')[0]
+        if path == '/api/remote/settings':
+            StudioHandler.posts.append(json.loads(raw or '{}'))
+            return self._json(200, {'ok': True, 'rev': len(StudioHandler.posts) + 1})
+        return self._json(200, {'ok': True})
+
+
+def studio_checks(out):
+    fails = []
+    out.mkdir(parents=True, exist_ok=True)
+    srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(StudioHandler, directory=str(ROOT / 'server')))
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    origin = f'http://127.0.0.1:{srv.server_port}'
+    probe = r"""(() => { const ok = document.getElementById('cf-ok'); return { confirm: !!(ok && ok.getClientRects().length),
+      title: (document.getElementById('sh-confirm-t') || {}).textContent || '', body: ((document.getElementById('cf-body') || {}).textContent || '').slice(0, 200),
+      pinSheet: !!document.querySelector('#sh-pin.open, .sheet.open#sh-pin') || !document.getElementById('pin-notice').hidden }; })()"""
+    try:
+        with qm.browser(chrome_path(), out, offline=False) as c:
+            c.call('Emulation.setDeviceMetricsOverride', width=390, height=844, mobile=True, deviceScaleFactor=1)
+
+            def load(frag, pin, mode, wait):
+                StudioHandler.mode = mode
+                StudioHandler.posts = []
+                c.reset()
+                c.call('Page.navigate', url='about:blank')
+                c.call('Storage.clearDataForOrigin', origin=origin, storageTypes='all')
+                if pin:
+                    # Seed the browser-paired PIN for "this TV" before the Studio boots (once per load).
+                    seed = c.call('Page.addScriptToEvaluateOnNewDocument',
+                                  source="(() => { try { localStorage.setItem('islamic-tv-studio-pin', '%s'); } catch (e) {} })();" % pin)
+                c.call('Page.navigate', url=f'{origin}/customize#{frag}')
+                if pin:
+                    c.call('Page.removeScriptToEvaluateOnNewDocument', identifier=seed['identifier'])
+                time.sleep(wait)
+                return c.js(probe)
+
+            # 1. No PIN yet (pairing): the PIN sheet stays, no confirm, nothing sent.
+            r = load('tab=settings&adhan=off', '', 'loaded', 6)
+            if r['confirm']:
+                fails.append('studio: adhan intent asked to confirm before the TV was paired (no PIN)')
+            if StudioHandler.posts:
+                fails.append('studio: settings were posted before the TV was paired: %s' % StudioHandler.posts)
+            # 2. TV unreachable: after the wait the intent is dropped with a message, nothing sent.
+            r = load('tab=settings&adhan=off', '2468', 'unreachable', 18)
+            if r['confirm']:
+                fails.append('studio: adhan intent asked to confirm while the TV is unreachable')
+            if StudioHandler.posts:
+                fails.append('studio: settings were posted while the TV is unreachable: %s' % StudioHandler.posts)
+            toast = c.js("(() => [...document.querySelectorAll('.toast, #toast, [class*=toast]')].map(e => e.textContent.trim()).join(' | '))()") or ''
+            if 'not connected' not in toast and 'لم يتصل' not in toast:
+                fails.append('studio: no "TV not connected" message after dropping the intent (toast: %s)' % toast[:160])
+            # 3. Invalid intent: nothing asked, nothing sent.
+            r = load('tab=settings&theme=evil&adhan=maybe&x=1', '2468', 'loaded', 6)
+            if r['confirm'] or StudioHandler.posts:
+                fails.append('studio: an invalid intent opened a confirm or posted (%s)' % StudioHandler.posts)
+            # 4. Loaded TV: adhan=off sends the TV's own adhan object with only `enabled` changed.
+            r = load('tab=settings&adhan=off', '2468', 'loaded', 6)
+            if not r['confirm']:
+                fails.append('studio: adhan intent did not ask to confirm with the TV loaded (%s)' % r)
+            else:
+                c.js("(() => { document.getElementById('cf-ok').click(); return 1 })()")
+                time.sleep(2.5)
+                sent = [p.get('patch', {}).get('adhan') for p in StudioHandler.posts if 'adhan' in p.get('patch', {})]
+                want = dict(StudioHandler.TV_ADHAN, enabled=False)
+                if not sent:
+                    fails.append('studio: confirming the TV adhan sent nothing')
+                elif sent[0] != want:
+                    fails.append('studio: TV adhan post is not the TV adhan with enabled=false: %s' % json.dumps(sent[0]))
+            # 5. Loaded TV: theme intent sends only the theme, and the English text names the theme.
+            r = load('tab=settings&theme=andalus-sand', '2468', 'loaded', 6)
+            if not r['confirm']:
+                fails.append('studio: theme intent did not ask to confirm with the TV loaded')
+            else:
+                if 'Andalus Sand' not in r['body'] and 'الصحن' not in r['body']:
+                    fails.append('studio: theme confirm does not name the theme: %s' % r['body'][:120])
+                c.js("(() => { document.getElementById('cf-ok').click(); return 1 })()")
+                time.sleep(2.5)
+                patches = [p.get('patch', {}) for p in StudioHandler.posts]
+                if not patches or patches[0] != {'theme': 'andalus-sand'}:
+                    fails.append('studio: theme intent post should be {"theme": "andalus-sand"}, got %s' % patches)
+            for e in c.events:
+                if e['kind'] == 'exception':
+                    fails.append('studio: exception: %s' % e.get('text', '')[:200])
+    finally:
+        srv.shutdown()
+    return fails
+
+
+def run_async(c, script, seconds=150):
+    """Runs a long async check in the page and polls for its result (a single evaluate times out after 12 s)."""
+    c.js("(() => { window.__qaRes = null; (%s)().then(r => { window.__qaRes = r || []; }, e => { window.__qaRes = (window.__qaFails || []).concat(['error: ' + (e && e.stack || e)]); }); return 1; })()" % script)
+    c.wait('window.__qaRes !== null', seconds=seconds)
+    return c.js('window.__qaRes') or []
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument('--out', default='.qa/phone-behaviour', help='scratch folder for the Chrome profile')
+    ap.add_argument('--only', nargs='*', help='run only these checks: safe-mode hidden bells tv studio')
+    args = ap.parse_args()
+    out = Path(args.out).resolve()
+    out.mkdir(parents=True, exist_ok=True)
+    want = set(args.only or ['safe-mode', 'hidden', 'bells', 'tv', 'studio'])
+    problems, started = [], time.monotonic()
+    with qm.serve() as origin, qm.browser(chrome_path(), out, offline=True) as c:
+        c.call('Page.addScriptToEvaluateOnNewDocument', source=FREEZE)
+        for name, script in CHECKS.items():
+            if name not in want:
+                continue
+            c.reset()
+            c.call('Emulation.setDeviceMetricsOverride', width=390, height=844, mobile=True, deviceScaleFactor=1)
+            c.call('Emulation.setTouchEmulationEnabled', enabled=True, maxTouchPoints=5)
+            c.call('Page.navigate', url='about:blank')
+            # Each check starts from a fresh profile state (Safe Mode, family settings, adhan policy).
+            c.call('Storage.clearDataForOrigin', origin=origin, storageTypes='all')
+            c.call('Page.navigate', url=origin + PHONE_URL)
+            try:
+                c.wait('window.PhoneShell && PhoneShell.active() && !!document.querySelector("#pn-home .pn-hero")', seconds=25)
+                got = run_async(c, script)
+            except (TimeoutError, RuntimeError) as err:
+                got = ['did not run: %s' % err]
+            problems += ['%s: %s' % (name, g) for g in got]
+            problems += ['%s: %s: %s' % (name, e['kind'], e.get('text', '')[:200]) for e in c.events if e['kind'] == 'exception']
+            print('%-10s %s' % (name, 'ok' if not got else '%d problem(s)' % len(got)), flush=True)
+        if 'tv' in want:
+            c.reset()
+            c.call('Emulation.setUserAgentOverride', userAgent='Mozilla/5.0 (Web0S; Linux/SmartTV) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/108.0 Safari/537.36 WebAppManager')
+            c.call('Emulation.setDeviceMetricsOverride', width=1920, height=1080, mobile=False, deviceScaleFactor=1)
+            c.call('Emulation.setTouchEmulationEnabled', enabled=False)
+            c.call('Page.addScriptToEvaluateOnNewDocument', source=TV_INTERVALS)
+            c.call('Page.navigate', url='about:blank')
+            c.call('Page.navigate', url=origin + '/index.html?demo=1&theme=royal-navy&lang=ar')
+            try:
+                c.wait('!!(window.__ISLAMIC_APP__ && window.__ISLAMIC_APP__.phone && window.__ISLAMIC_APP__.phone.ready())', seconds=25)
+                time.sleep(1.5)
+                r = c.js("(() => ({ pn: !!document.getElementById('pn'), on: document.documentElement.classList.contains('pn-on'), iv: window.__iv || [], active: !!(window.PhoneShell && PhoneShell.active()) }))()")
+                got = []
+                if r['pn'] or r['on'] or r['active']:
+                    got.append('phone shell present on a TV platform: %s' % r)
+                if 400 in r['iv']:
+                    got.append('the 400 ms modal poll runs on a TV platform')
+            except (TimeoutError, RuntimeError) as err:
+                got = ['did not run: %s' % err]
+            problems += ['tv: %s' % g for g in got]
+            print('%-10s %s' % ('tv', 'ok' if not got else '%d problem(s)' % len(got)), flush=True)
+            c.call('Emulation.setUserAgentOverride', userAgent='')
+    if 'studio' in want:
+        got = studio_checks(out / 'studio')
+        problems += got
+        print('%-10s %s' % ('studio', 'ok' if not got else '%d problem(s)' % len(got)), flush=True)
+    print('Elapsed %.0fs' % (time.monotonic() - started))
+    if problems:
+        print('%d problems:' % len(problems))
+        for p in problems:
+            print('  ' + p)
+        return 1
+    print('Phone behaviour: PASS')
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

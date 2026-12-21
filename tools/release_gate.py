@@ -54,6 +54,7 @@ def main():
     run("Platform bridges", python("qa_platform_smoke"))
     run("End-to-end smoke", python("qa_e2e_smoke"))
     run("Phone shell", python("qa_phone_shell", "--out", (args.out / "phone-shell").resolve(), *([] if args.full else ["--quick"])))
+    run("Phone behaviour", python("qa_phone_behaviour", "--out", (args.out / "phone-behaviour").resolve()))
     run("Matrix " + preset, python("qa_full_matrix", "--preset", preset, "--offline",
         "--out", args.out.resolve(), "--fail-on",
         "console,exception,broken-image,missing-episode-thumbnail,missing-portrait,missing-thumbnail,blank-icon"))

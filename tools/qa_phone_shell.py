@@ -14,8 +14,10 @@ On each view it fails on:
   * a console error or uncaught exception,
   * a missing translation (a visible "pn." key).
 Runs cover all five themes (Arabic and English at 390x844), phone widths 360/390/412 and
-landscape 844x390, and text scaled to 130% and 160% (how the Android WebView applies the
-system font size once setTextZoom is no longer pinned).
+landscape 844x390, text scaled to 130%, 160% and 200% (the Android system font size reaches
+the shell as --pn-fs), and the other 13 languages at 360x740. --quick (CI) runs two themes
+in Arabic and English at 390x844. Behaviour (PIN, hidden sections, bells, Studio intents) is
+checked by qa_phone_behaviour.py.
 """
 import argparse
 import base64
@@ -29,6 +31,7 @@ import qa_full_matrix as qm  # noqa: E402
 from qa_layout_parity import FREEZE, chrome_path  # noqa: E402
 
 THEMES = ('royal-navy', 'madinah-emerald', 'makkah-kiswah', 'andalus-sand', 'damascus-teal')
+OTHER_LANGS = ('fr', 'tr', 'ur', 'id', 'bn', 'ms', 'ru', 'de', 'zh', 'es', 'fa', 'hi', 'sw')
 VIEWS = ('home', 'quran', 'quran-juz', 'adhkar', 'live', 'live-tv', 'settings', 'settings-simple',
          'menu', 'lang', 'qibla', 'scholars', 'mushaf')
 
@@ -98,8 +101,9 @@ AUDIT = r"""(view) => {
     const fs = parseFloat(getComputedStyle(e).fontSize);
     if (fs < 12.95) out.push(`text: ${name(e)} is ${fs}px`);
     // A word broken across lines: the text runs over more lines than it has words.
+    // Chinese and Japanese wrap between characters (no spaces), so the word count means nothing there.
     if (!e.classList.contains('vh')) for (const n of e.childNodes) {
-      if (n.nodeType !== 3 || !n.textContent.trim()) continue;
+      if (n.nodeType !== 3 || !n.textContent.trim() || /[぀-ヿ㐀-鿿豈-﫿]/.test(n.textContent)) continue;
       const range = document.createRange(); range.selectNodeContents(n);
       const lines = new Set([...range.getClientRects()].filter(r => r.width > 0).map(r => Math.round(r.top)));
       const words = n.textContent.trim().split(/[\s\-\u2010]+/).length;
@@ -123,6 +127,10 @@ def runs(quick):
     out = [(t, l, (390, 844), 100) for t in THEMES for l in ('ar', 'en')]
     out += [('royal-navy', l, vp, 100) for vp in ((360, 740), (412, 915), (844, 390)) for l in ('ar', 'en')]
     out += [(t, l, (360, 740), fs) for fs in (130, 160) for l in ('ar', 'en') for t in ('damascus-teal', 'andalus-sand')]
+    # Android allows up to 200% system font; the shell clamps --pn-fs at 2.
+    out += [('royal-navy', l, (360, 740), 200) for l in ('ar', 'en')]
+    # The other 13 languages at the narrowest phone width.
+    out += [('royal-navy', l, (360, 740), 100) for l in OTHER_LANGS]
     if quick:
         out = [r for r in out if r[3] == 100 and r[2] == (390, 844) and r[0] in ('royal-navy', 'andalus-sand')]
     return out
@@ -139,7 +147,7 @@ def main():
     shots = Path(args.shots).resolve() if args.shots else None
     if shots:
         (shots / 'extra').mkdir(parents=True, exist_ok=True)
-    problems, checked = [], 0
+    problems, notes, checked = [], [], 0
     started = time.monotonic()
     with qm.serve() as origin, qm.browser(chrome_path(), out, offline=True) as c:
         c.call('Page.addScriptToEvaluateOnNewDocument', source=FREEZE)
@@ -165,7 +173,12 @@ def main():
                     continue
                 checked += 1
                 for p in c.js(f'({AUDIT})({json.dumps(view)})') or []:
-                    problems.append(f'{tag} {view}: {p}')
+                    # At 200% on a 360 px phone (about 11 rem wide) a long name may wrap inside a word; that is
+                    # reported, not failed. Overflow, target, text-size and translation checks still fail there.
+                    if fs >= 200 and p.startswith('squeezed:'):
+                        notes.append(f'{tag} {view}: {p}')
+                    else:
+                        problems.append(f'{tag} {view}: {p}')
                 if shots:
                     data = base64.b64decode(c.call('Page.captureScreenshot', format='png')['data'])
                     main = fs == 100 and (w, h) == (390, 844)
@@ -175,6 +188,10 @@ def main():
                     problems.append(f'{tag}: {e["kind"]}: {e.get("text", "")[:300]}')
             print(f'{tag}: {len(VIEWS)} views', flush=True)
     print(f'Checked {checked} views in {time.monotonic() - started:.0f}s')
+    if notes:
+        print(f'{len(notes)} notes (200% text, not failures), e.g.:')
+        for p in notes[:8]:
+            print('  ' + p)
     if problems:
         seen = []
         for p in problems:
