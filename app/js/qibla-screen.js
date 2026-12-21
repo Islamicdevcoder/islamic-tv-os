@@ -284,6 +284,8 @@
   }
 
   function open() {
+    // The phone shell (phone-shell.js) shows its own live-compass sheet instead.
+    if (window.PhoneShell && window.PhoneShell.active() && window.PhoneShell.route('qibla')) return;
     var q = gpsOverride || API.qibla();
     if (!q) return;
     render(q);

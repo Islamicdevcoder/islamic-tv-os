@@ -2997,7 +2997,7 @@
    * v5.4/v5.5 room sub-views (scholar-libraries.js): a module can claim Back inside the active room (series detail ->
    * library grid -> room) and provide the room's default focus while its sub-view is open.
    */
-  const EXT = { back: [], focus: [] };
+  const EXT = { back: [], focus: [], layer: [] };
   function extBack() {
     for (let i = EXT.back.length - 1; i >= 0; i--) {
       try { if (EXT.back[i](activeRoom) === true) return true; } catch (e) { console.warn('[back handler]', e); }
@@ -3024,7 +3024,18 @@
     try { return new URLSearchParams(location.search || '').get('wallpaper') === '1' || document.documentElement.dataset.mode === 'wallpaper'; } catch (e) { return true; }
   })();
   function backLayerOpen() {
-    return !!(familyOpen() || topModal() || MJ.open || DF.open || ND.open || activeRoom !== 'home');
+    return !!(familyOpen() || topModal() || MJ.open || DF.open || ND.open || activeRoom !== 'home' || extLayerOpen());
+  }
+  /** v6.4 phone shell (phone-shell.js): its own sheets, tabs and Settings route also keep one Back entry. */
+  function extLayerOpen() {
+    for (let i = 0; i < EXT.layer.length; i++) {
+      try { if (EXT.layer[i]()) return true; } catch (e) { /* a broken provider never traps Back */ }
+    }
+    return false;
+  }
+  /** The phone shell can take over a route (Settings, Qibla) with its own screen. False everywhere else. */
+  function phoneRoute(name, arg) {
+    try { return !!(window.PhoneShell && typeof window.PhoneShell.route === 'function' && window.PhoneShell.route(name, arg)); } catch (e) { return false; }
   }
   function syncHistory() {
     if (HIST_OFF || HIST.timer || !window.history || typeof history.pushState !== 'function') return;
@@ -6236,7 +6247,7 @@
     'pb-dismiss': () => dismissPrayerBanner(),
     pbDismiss: () => dismissPrayerBanner(),
     screenOff: () => goScreenOff(),
-    settings: () => openSettings(),
+    settings: () => { if (!phoneRoute('settings')) openSettings(); },
     openWizard: () => guardSafeMode(openWizard),
     wizStep: (d) => stepWizard(d),
     wizSkip: () => { if (S.locationPending) { pickCity(); return; } S.wizardDone = true; S.wizardPending = false; saveSettings(); closeModal(); },
@@ -7398,7 +7409,7 @@
     if (ROOM_ENTER[hash]) showRoom(hash);
     else if (hash === 'adhkar') { showRoom('audio'); ACTIONS.audioTab('adhkar'); }
     else if (hash === 'night') openNightDim();
-    else if (hash === 'settings') openSettings();
+    else if (hash === 'settings') { if (!phoneRoute('settings')) openSettings(); }
     else if (hash === 'books') openBooksModal();
     else if (hash === 'wizard') guardSafeMode(openWizard);
     else if (hash === 'pin') whenSettingsReady(() => {
@@ -7904,6 +7915,7 @@
       syncHistory,
       registerBack: (fn) => { if (typeof fn === 'function') EXT.back.push(fn); },
       registerFocus: (fn) => { if (typeof fn === 'function') EXT.focus.push(fn); },
+      registerLayer: (fn) => { if (typeof fn === 'function') EXT.layer.push(fn); },
       openModal: (el) => { if (el) openModal(el); },
       closeModal: (el) => { if (!el || topModal() === el) closeModal(); },
       topModal: () => topModal(),
@@ -7928,6 +7940,112 @@
         toast(T('tstAudioStopped', null, 'تم إيقاف الصوت'));
       },
       audioState: () => audioState()
+    },
+    /**
+     * v6.4 phone-native shell (phone-shell.js). Read-mostly snapshots plus named commands; only the phone layout
+     * calls these, so the TV, desktop and wallpaper paths never run them.
+     */
+    phone: {
+      ready: () => !!(P && clock && bootRendered),
+      settingsReady: () => settingsAuthoritative,
+      t: (key, vars, fallback) => T(key, vars, fallback),
+      n: (v) => N(v),
+      state: () => {
+        if (!P || !clock) return null;
+        const now = Date.now();
+        const ps = cachedPrayerState(now).ps;
+        const fmt = (ms) => { const t = hm(ms); return { time: t.text, suf: t.suf }; };
+        const nameOf = (key) => (key === 'third' ? T('lastThirdNight', null, 'الثلث الأخير من الليل') : rowName(key, now));
+        const w = displayWall(now);
+        const a = S.adhan || {};
+        return {
+          now,
+          rows: ps.rows.map((r) => Object.assign({ key: r.key, name: nameOf(r.key), ms: r.t, next: r.next, past: r.past }, fmt(r.t))),
+          next: Object.assign({ key: ps.next.key, name: nameOf(ps.next.key), ms: ps.next.t }, fmt(ps.next.t)),
+          prev: Object.assign({ key: ps.prev.key, name: nameOf(ps.prev.key), ms: ps.prev.t }, fmt(ps.prev.t)),
+          progress: ps.progress, isIqama: !!ps.isIqama, iqamaRemMs: ps.iqamaRemMs || 0,
+          hijri: hijriText(now), greg: gregText(w, true), city: cityLabel(city),
+          cityName: city ? (isRtlLang() ? city.ar : (city.en || city.ar)) : '',
+          locationPending: !!S.locationPending,
+          adhan: { enabled: !!a.enabled, prayers: Object.assign({}, a.prayers), perPrayer: Object.assign({}, a.perPrayer), muezzin: a.muezzin },
+          nativeAlarms: nativeAlarms(),
+          theme: S.theme, lang: S.lang, uiMode: S.uiMode, hiddenTabs: S.hiddenTabs.slice(), largePrint: !!S.largePrint,
+          clock24: !!S.clock24, safeMode: !!S.safeMode,
+          khatmah: { lastPage: (S.khatmah && S.khatmah.lastPage) || 1, doneJuz: ((S.khatmah && S.khatmah.doneJuz) || []).slice() },
+          lastPage: (() => {
+            const ms = mushafState();
+            return (ms && ms.rightPage > 1) ? ms.rightPage : (ms && ms.savedPage > 1) ? ms.savedPage
+              : (savedMushafPrefs && savedMushafPrefs.page > 1 ? savedMushafPrefs.page : 0);
+          })(),
+          methodLabel: city ? (S.method ? methodName(S.method) : T('methodAuto', { name: methodName(city.method) })) : ''
+        };
+      },
+      themes: () => THEMES.map((t) => ({ id: t.id, name: themeLabel(t) })),
+      langs: () => (I18N && I18N.LANGS ? I18N.LANGS.map((l) => ({ code: l.code, name: l.nativeName || l.name })) : []),
+      qibla: () => { const q = qiblaData(); return q && city ? Object.assign({}, q, { lat: city.lat, lng: city.lng, city: cityLabel(city) }) : null; },
+      qiblaAt: (lat, lng) => { try { return P && typeof P.qiblaInfo === 'function' ? P.qiblaInfo(+lat, +lng) : null; } catch (e) { return null; } },
+      act: (name, arg) => { if (typeof ACTIONS[name] === 'function') { ACTIONS[name](arg); return true; } return false; },
+      hasAction: (name) => typeof ACTIONS[name] === 'function',
+      closeModals: () => { if (topModal()) closeAllModals(); },
+      topModal: () => !!topModal(),
+      openFullSettings: () => openSettings(),
+      showRoom: (name) => showRoom(name),
+      activeRoom: () => activeRoom,
+      hiddenRoom: (name) => hiddenRoom(name) || (name === 'channels' && S.uiMode === 'simple'),
+      setPrayerAdhan: (key, on) => {
+        if (!PRAYER_KEYS[key]) return;
+        S.adhan.perPrayer[key] = on ? 'audio' : 'off';
+        S.adhan.prayers[key] = !!on;
+        if (on && !S.adhan.enabled) S.adhan.enabled = true;
+        saveAdhanPolicy();
+      },
+      setAdhanEnabled: (on) => {
+        S.adhan.enabled = !!on;
+        saveAdhanPolicy();
+      },
+      cards: (count) => {
+        const n = Math.max(1, Math.min(count | 0 || 1, cards.length));
+        const out = [];
+        for (let k = 0; k < n; k++) {
+          const i = (cardIdx + k) % cards.length, c = cards[i];
+          if (c) out.push({ index: i, id: c.id, kind: c.kind, badge: badgeText(c), intro: introFor(c), text: c.text, source: c.source || '', benefit: c.benefit || '' });
+        }
+        return out;
+      },
+      openCard: (index) => {
+        if (!cards.length) return;
+        cardIdx = clamp(index | 0, 0, cards.length - 1);
+        renderCard(false);
+        openReading();
+      },
+      surahs: () => DATA.surahs.map((s) => ({ num: +s.num, name: surahName(s.num), ar: s.name, ayahs: s.ayahs, page: s.startPage, medinan: s.type === 'مدنية' })),
+      juzPages: () => DATA.juz.slice(),
+      openSurah: (n) => { closeAllModals(); showRoom('mushaf'); setTimeout(() => me('goToSurah', clamp(n | 0, 1, 114)), 80); },
+      openPage: (p) => { closeAllModals(); showRoom('mushaf'); setTimeout(() => me('goToPage', clamp(p | 0, 1, 604)), 80); },
+      adhkar: () => DATA.adhkar.map((g) => {
+        const counts = AU.counts[g.id] || {};
+        const done = g.items.filter((it, k) => (counts[k] | 0) >= Math.max(1, it.count | 0)).length;
+        return { id: g.id, title: dataText('adhkar', g, 'title', RAW.ADHKAR_GROUPS), subtitle: dataText('adhkar', g, 'subtitle', RAW.ADHKAR_GROUPS), count: g.items.length, done };
+      }),
+      openAdhkar: (id) => {
+        if (!DATA.adhkar.some((g) => g.id === id)) return;
+        closeAllModals();
+        AU.manualGroup = true;
+        AU.group = id;
+        openDhikrFocus(id);
+      },
+      radios: () => {
+        const st = audioState();
+        return DATA.radios.map((r, i) => ({ index: i, id: r.id, name: radioText(r, 'name'), subtitle: radioText(r, 'subtitle'), category: r.category || '', art: r.art || '', active: isRadioActive(r, st) }));
+      },
+      channels: () => DATA.channels.map((c, i) => ({ index: i, id: c.id, name: channelText(c, 'name'), subtitle: channelText(c, 'subtitle'), art: c.art || '',
+        web: !!(c.webUrl || c.fallbackStreamUrl || c.youtubeLiveId) })),
+      playRadio: (i) => ACTIONS.playRadio(i),
+      openChannel: (i) => openFav(i),
+      audio: () => audioState(),
+      registerBack: (fn) => { if (typeof fn === 'function') EXT.back.push(fn); },
+      registerLayer: (fn) => { if (typeof fn === 'function') EXT.layer.push(fn); },
+      syncHistory: () => syncHistory()
     }
   };
 
