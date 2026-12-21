@@ -277,44 +277,47 @@ class Smoke(CDP):
         # fable-010: no D-pad ring on a touch phone until a key is pressed.
         self.check("!q('.is-focused')")
 
-        # Toggle #tb-more-btn open and closed without horizontal overflow.
-        self.click("#tb-more-btn")
-        self.check("""q('#room-home .tb-pills')?.classList.contains('tb-open') &&
-            q('#tb-more-btn')?.getAttribute('aria-expanded') === 'true' &&
+        # v6.4 phone shell: the overflow menu opens and closes without horizontal overflow.
+        self.check("window.PhoneShell?.active() && !!q('#pn-home .pn-hero')")
+        self.click('#pn-home [data-pn="menu"]')
+        self.check("""q('#pn-menu')?.classList.contains('open') &&
+            q('#pn-home [data-pn="menu"]')?.getAttribute('aria-expanded') === 'true' &&
             document.documentElement.scrollWidth <= window.innerWidth""")
         # fable-002: the TV-preview toggle is not offered on a touch phone.
         self.check("!q('#mobile-tv-toggle')?.isConnected")
-        self.click("#tb-more-btn")
-        self.check("""!q('#room-home .tb-pills')?.classList.contains('tb-open') &&
-            q('#tb-more-btn')?.getAttribute('aria-expanded') === 'false'""")
+        self.click('#pn-scrim')
+        self.check("""!q('#pn-menu')?.classList.contains('open') &&
+            q('#pn-home [data-pn="menu"]')?.getAttribute('aria-expanded') === 'false'""")
 
-        # Scholars room renders cleanly on portrait mobile.
-        self.click('.dock-tab[data-arg="youtube"]')
+        # Scholars room renders cleanly on portrait mobile behind the bottom bar.
+        self.click('#pn-nav [data-arg="scholars"]')
         self.check("""q('#room-youtube.is-active') && q('.sl-card')?.offsetWidth > 0 &&
             document.documentElement.scrollWidth <= window.innerWidth""")
 
-        # Audio play and global stop work on portrait mobile.
-        stopped = "!state().active && !state().playing && !state().loading && silent() && q('#global-np').hidden"
-        self.click('.dock-tab[data-arg="audio"]')
-        self.check("q('#room-audio.is-active') && q('.radio-card')?.offsetWidth > 0")
-        self.click(".radio-card")
-        self.check("state().mode === 'radio' && state().playing && !silent() && !q('#global-np').hidden")
-        self.click("#gnp-stop")
+        # Radio play and stop from the Live tab and the mini player.
+        stopped = "!state().active && !state().playing && !state().loading && silent() && q('#pn-mini').hidden"
+        self.click('#pn-nav [data-arg="live"]')
+        self.check("q('#pn-live:not([hidden]) [data-pn=\"radio\"]')?.offsetWidth > 0")
+        self.click('#pn-live [data-pn="radio"]')
+        self.check("state().mode === 'radio' && state().playing && !silent() && !q('#pn-mini').hidden")
+        self.click('#pn-mini [data-pn="miniStop"]')
         self.check(stopped)
 
         # Language switch to Arabic RTL and back to English LTR keeps portrait layout overflow-free.
-        self.click('.dock-tab[data-arg="home"]')
-        self.check("q('#room-home.is-active')")
-        self.click('[data-action="settings"]')
-        self.click('[data-action="setLang"][data-arg="ar"]')
+        self.click('#pn-nav [data-arg="home"]')
+        self.check("q('#pn-home:not([hidden])')")
+        self.click('#pn-home [data-pn="menu"]')
+        self.click('#pn-menu [data-pn="settings"]')
+        self.click('#pn-settings [data-pn="langSheet"]')
+        self.click('#pn-sheet [data-pn="lang"][data-arg="ar"]')
         self.check("document.documentElement.lang === 'ar' && document.documentElement.dir === 'rtl'")
-        self.click('#settings-modal [data-action="closeModal"]')
+        self.click('#pn-settings [data-pn="back"]')
         self.check("""q('#stage')?.classList.contains('is-mobile-portrait') &&
             document.documentElement.scrollWidth <= window.innerWidth""")
         self.eval("__ISLAMIC_APP__.setLang('en')")
         self.check("""document.documentElement.lang === 'en' && document.documentElement.dir === 'ltr' &&
             document.documentElement.scrollWidth <= window.innerWidth""")
-        print("PASS phone portrait (390x844) layout, #tb-more-btn, Scholars, Audio and language switch")
+        print("PASS phone portrait (390x844) shell menu, Scholars, Live radio and language switch")
 
         # opus-003 / fable-003: a coarse-pointer phone keeps the touch layout in landscape, whether it is
         # rotated after boot or boots sideways, and never gets the scaled 1920x1080 stage.

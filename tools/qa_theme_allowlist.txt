@@ -402,3 +402,11 @@ app/css/v61-polish.css | html[data-fs="large"][data-theme="andalus-sand"] #stage
 app/css/v61-polish.css | html[data-fs="large"][data-theme="makkah-kiswah"] #stage[data-card-palette="parchment"] #room-home .pc-controls | rgba(40, 28, 10, .55)
 app/css/v61-polish.css | .room-generic > .room-bg::after | rgba(0, 0, 0, .85); rgba(0, 0, 0, .85)
 app/css/v61-polish.css | html[data-theme="andalus-sand"] .masjid-overlay | #1e150b
+
+# app/css/phone-shell.css (v6.4): theme picker swatches preview the other themes; the Kaaba marker is artwork.
+app/css/phone-shell.css | html.pn-on .sw-royal-navy | #13223a
+app/css/phone-shell.css | html.pn-on .sw-madinah-emerald | #0a2920
+app/css/phone-shell.css | html.pn-on .sw-makkah-kiswah | #121218
+app/css/phone-shell.css | html.pn-on .sw-andalus-sand | #875b16
+app/css/phone-shell.css | html.pn-on .sw-damascus-teal | #0d2938
+app/css/phone-shell.css | html.pn-on .k-cube | #0b0b0e

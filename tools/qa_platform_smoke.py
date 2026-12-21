@@ -124,32 +124,27 @@ def phone_sanctuary(c, origin=None):
                 c.wait(
                     "window.__PHONE_TEXT_MUSHAF__ === true && "
                     "window.__ISLAMIC_APP__?.v53.ready() && "
-                    "!!document.querySelector('#room-home .tb-pills') && "
-                    "!!document.querySelector('#tb-more-btn') && "
-                    "!!document.getElementById('phone-connect')"
+                    "!!(window.PhoneShell && PhoneShell.active())"
                 )
                 c.wait("""(() => {
                     const stage = document.getElementById('stage');
                     const rect = stage.getBoundingClientRect();
-                    const btn = document.getElementById('phone-connect');
+                    const btn = document.querySelector('#pn-home .pn-tvchip');
                     return stage.classList.contains('is-mobile-portrait') &&
                         getComputedStyle(stage).transform === 'none' &&
                         rect.width <= 390.5 &&
                         btn && btn.offsetWidth > 0 && btn.offsetHeight > 0;
                 })()""")
-                # Clicking #phone-connect invokes IslamicAndroid.openTvMode().
-                c.js("document.getElementById('phone-connect').click()")
+                # v6.4 phone shell: the app-bar TV chip and the Home TV card both open the native TV mode in one tap.
+                c.js("document.querySelector('#pn-home .pn-tvchip').click()")
                 c.wait("window.tvModeOpened === 1")
-                # #mobile-tv-toggle stays hidden even when .tb-open is expanded.
-                c.js("document.getElementById('tb-more-btn').click()")
+                c.js("document.querySelector('#pn-home .pn-tvcard').click()")
+                c.wait("window.tvModeOpened === 2")
+                # The legacy dock and TV-preview toggle stay out of the phone shell.
                 c.wait("""(() => {
-                    const pills = document.querySelector('#room-home .tb-pills');
-                    const toggle = document.getElementById('mobile-tv-toggle');
-                    return pills.classList.contains('tb-open') &&
-                        (!toggle || getComputedStyle(toggle).display === 'none');
+                    const hidden = el => !el || getComputedStyle(el).display === 'none';
+                    return hidden(document.getElementById('mobile-tv-toggle')) && hidden(document.getElementById('dock'));
                 })()""")
-                c.js("document.getElementById('tb-more-btn').click()")
-                c.wait("!document.querySelector('#room-home .tb-pills').classList.contains('tb-open')")
 
                 # Simulate hidden-to-visible WebView resize (0x0 -> 390x718) without losing portrait layout.
                 c.js("""(() => {
@@ -171,7 +166,7 @@ def phone_sanctuary(c, origin=None):
 
                 # 1. Mushaf: offline text page renders cleanly, single page (#page-left hidden, no range),
                 #    and .m-loadstate stays hidden after 1.5s.
-                c.js("document.querySelector('.dock-tab[data-arg=\"mushaf\"]').click()")
+                c.js("__ISLAMIC_APP__.phone.showRoom('mushaf')")
                 c.wait("""(() => {
                     const room = document.getElementById('room-mushaf');
                     const paper = document.querySelector('#room-mushaf .phone-page');
@@ -206,7 +201,7 @@ def phone_sanctuary(c, origin=None):
 
                 # 2. Channels: Local Content Studio + Phone LG TV hub visible, TV-only apps & satellite hidden,
                 #    and clicking the phone LG TV button invokes IslamicAndroid.openTvMode().
-                c.js("document.querySelector('.dock-tab[data-arg=\"channels\"]').click()")
+                c.js("__ISLAMIC_APP__.phone.showRoom('channels')")
                 c.wait("""(() => {
                     const room = document.getElementById('room-channels');
                     const hub = document.querySelector('#pc-hub-wrap, .pc-hub-wrap, .pc-hub');
@@ -234,7 +229,7 @@ def phone_sanctuary(c, origin=None):
                         not channels_state["appsHidden"] or not channels_state["satHidden"]):
                     raise RuntimeError(f"Phone Channels regression: {channels_state}")
                 c.js("document.querySelector('.pc-tvcard .pc-tv-primary .pc-btn').click()")
-                c.wait("window.tvModeOpened === 2")
+                c.wait("window.tvModeOpened === 3")
 
                 # 3. Soft keyboard resize (390x360, height < width): portrait mode must stay active.
                 c.call("Emulation.setDeviceMetricsOverride", width=390, height=360, mobile=True, deviceScaleFactor=2)

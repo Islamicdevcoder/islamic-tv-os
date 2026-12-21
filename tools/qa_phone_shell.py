@@ -1,0 +1,192 @@
+#!/usr/bin/env python3
+"""QA for the v6.4 phone-native shell (app/js/phone-shell.js, app/css/phone-shell.css).
+
+  python tools/qa_phone_shell.py                 # checks (release gate)
+  python tools/qa_phone_shell.py --shots DIR     # also saves screenshots of every view
+
+Loads the app as a touch phone (offline, frozen clock) and walks every shell view: Home, Quran
+(surahs and juz'), Adhkar, Live (radio and channels), Settings (simple mode too), the menu, the
+language sheet, the Qibla sheet, and the Scholars and Mushaf rooms behind the bottom bar.
+On each view it fails on:
+  * horizontal page overflow,
+  * a shell control smaller than 44x44 CSS px,
+  * shell text smaller than 13 CSS px,
+  * a console error or uncaught exception,
+  * a missing translation (a visible "pn." key).
+Runs cover all five themes (Arabic and English at 390x844), phone widths 360/390/412 and
+landscape 844x390, and text scaled to 130% and 160% (how the Android WebView applies the
+system font size once setTextZoom is no longer pinned).
+"""
+import argparse
+import base64
+import json
+from pathlib import Path
+import sys
+import time
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import qa_full_matrix as qm  # noqa: E402
+from qa_layout_parity import FREEZE, chrome_path  # noqa: E402
+
+THEMES = ('royal-navy', 'madinah-emerald', 'makkah-kiswah', 'andalus-sand', 'damascus-teal')
+VIEWS = ('home', 'quran', 'quran-juz', 'adhkar', 'live', 'live-tv', 'settings', 'settings-simple',
+         'menu', 'lang', 'qibla', 'scholars', 'mushaf')
+
+STEP = r"""async (view) => {
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const $ = s => document.querySelector(s);
+  async function get(sel) {
+    for (let i = 0; i < 120; i++) { const e = $(sel); if (e && e.getClientRects().length) return e; await sleep(50); }
+    throw Error('missing ' + sel);
+  }
+  const P = window.PhoneShell, A = window.__ISLAMIC_APP__.phone;
+  const esc = () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  const tab = async id => { if (A.activeRoom() !== 'home' || document.documentElement.dataset.pnView !== 'shell' || !$('#pn-' + id + ':not([hidden])')) P.tab(id); await sleep(120); };
+  if (!P || !P.active()) throw Error('phone shell not active');
+  esc(); await sleep(60);
+  if (A.topModal()) { A.closeModals(); await sleep(120); }
+  switch (view) {
+    case 'home': await tab('home'); await get('#pn-home .pn-hero'); break;
+    case 'quran': await tab('quran'); (await get('[data-pn="quranSeg"][data-arg="surah"]')).click(); await get('#pn-surahs'); break;
+    case 'quran-juz': await tab('quran'); (await get('[data-pn="quranSeg"][data-arg="juz"]')).click(); await get('.juz-grid'); break;
+    case 'adhkar': await tab('adhkar'); await get('#pn-adhkar .pn-feature'); break;
+    case 'live': await tab('live'); (await get('[data-pn="liveSeg"][data-arg="radio"]')).click(); await get('#pn-live-list .pn-row'); break;
+    case 'live-tv': await tab('live'); (await get('[data-pn="liveSeg"][data-arg="tv"]')).click(); await get('#pn-live-list .pn-row'); break;
+    case 'settings': if (A.state().uiMode !== 'advanced') { A.act('setUiMode', 'advanced'); await sleep(80); } P.route('settings'); await get('#pn-all-settings'); break;
+    case 'settings-simple': P.route('settings'); (await get('[data-pn="uiMode"][data-arg="simple"]')).click(); await sleep(200); await get('[data-pn="simpleTab"]'); break;
+    case 'menu': if (A.state().uiMode !== 'advanced') { A.act('setUiMode', 'advanced'); await sleep(80); } await tab('home'); (await get('#pn-home [data-pn="menu"]')).click(); await get('#pn-menu.open .pn-row'); break;
+    case 'lang': P.route('settings'); (await get('[data-pn="langSheet"]')).click(); await get('#pn-sheet.open [data-pn="lang"]'); break;
+    case 'qibla': await tab('home'); P.route('qibla'); await get('#pn-sheet.open .q-stats'); break;
+    case 'scholars': await tab('home'); (await get('#pn-nav [data-arg="scholars"]')).click(); await get('#room-youtube.is-active'); break;
+    case 'mushaf': await tab('quran'); (await get('#pn-quran [data-pn="openPage"]')).click(); await get('#room-mushaf.is-active'); await sleep(500); break;
+  }
+  window.scrollTo(0, 0);
+  const t = document.getElementById('toast'); if (t) t.classList.remove('is-on');
+  await document.fonts.ready;
+  await sleep(450);
+  await Promise.race([Promise.allSettled([...document.images].filter(i => i.getClientRects().length).map(i => i.decode())), sleep(1500)]);
+  await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+  return true;
+}"""
+
+AUDIT = r"""(view) => {
+  const out = [];
+  const W = innerWidth;
+  const doc = document.scrollingElement || document.documentElement;
+  if (doc.scrollWidth > W + 1) out.push(`overflow: page is ${doc.scrollWidth}px wide in a ${W}px viewport`);
+  const shown = e => e.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && e.getClientRects().length;
+  const name = e => (e.id ? '#' + e.id : '') + '.' + [...e.classList].join('.') + ' "' + (e.textContent || e.getAttribute('aria-label') || '').trim().slice(0, 30) + '"';
+  const scope = [...document.querySelectorAll('#pn > :not(#pn-screens), #pn-screens > .pn-screen:not([hidden])')];
+  const inScope = e => scope.some(s => s.contains(e));
+  // Horizontal scrollers (the verse carousel) may hold cards past the edge by design.
+  const scrollerOf = e => e.closest('.verse-track');
+  for (const e of document.querySelectorAll('#pn *')) {
+    if (!inScope(e) || !shown(e) || e.closest('svg') || scrollerOf(e)) continue;
+    const r = e.getBoundingClientRect();
+    if (r.width && (r.right > W + 1 || r.left < -1) && getComputedStyle(e).position !== 'fixed') out.push(`overflow: ${name(e)} spans ${Math.round(r.left)}..${Math.round(r.right)}`);
+  }
+  if (view === 'scholars' || view === 'mushaf') return out.concat(navCheck());
+  for (const e of document.querySelectorAll('#pn button, #pn a[href], #pn input, #pn [role="switch"], #pn [role="tab"], #pn [role="radio"]')) {
+    if (!inScope(e) || !shown(e)) continue;
+    const r = e.getBoundingClientRect();
+    if (r.width < 43.5 || r.height < 43.5) out.push(`target: ${name(e)} is ${Math.round(r.width)}x${Math.round(r.height)}`);
+  }
+  for (const e of document.querySelectorAll('#pn *')) {
+    if (!inScope(e) || e.closest('svg') || !shown(e)) continue;
+    const own = [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim());
+    if (!own) continue;
+    const fs = parseFloat(getComputedStyle(e).fontSize);
+    if (fs < 12.95) out.push(`text: ${name(e)} is ${fs}px`);
+    // A word broken across lines: the text runs over more lines than it has words.
+    if (!e.classList.contains('vh')) for (const n of e.childNodes) {
+      if (n.nodeType !== 3 || !n.textContent.trim()) continue;
+      const range = document.createRange(); range.selectNodeContents(n);
+      const lines = new Set([...range.getClientRects()].filter(r => r.width > 0).map(r => Math.round(r.top)));
+      const words = n.textContent.trim().split(/[\s\-\u2010]+/).length;
+      if (lines.size > words) out.push(`squeezed: ${name(e)} breaks ${words} word(s) over ${lines.size} lines`);
+    }
+    if (/\bpn\.[a-z]/i.test(e.textContent)) out.push(`i18n: untranslated key in ${name(e)}`);
+  }
+  return out;
+  function navCheck() {
+    const bad = [];
+    for (const e of document.querySelectorAll('#pn-nav button')) {
+      const r = e.getBoundingClientRect();
+      if (r.width < 43.5 || r.height < 43.5) bad.push(`target: nav ${name(e)} is ${Math.round(r.width)}x${Math.round(r.height)}`);
+    }
+    return bad;
+  }
+}"""
+
+
+def runs(quick):
+    out = [(t, l, (390, 844), 100) for t in THEMES for l in ('ar', 'en')]
+    out += [('royal-navy', l, vp, 100) for vp in ((360, 740), (412, 915), (844, 390)) for l in ('ar', 'en')]
+    out += [(t, l, (360, 740), fs) for fs in (130, 160) for l in ('ar', 'en') for t in ('damascus-teal', 'andalus-sand')]
+    if quick:
+        out = [r for r in out if r[3] == 100 and r[2] == (390, 844) and r[0] in ('royal-navy', 'andalus-sand')]
+    return out
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument('--shots', help='save a PNG of every view into this folder')
+    ap.add_argument('--quick', action='store_true', help='two themes at 390x844 only')
+    ap.add_argument('--out', default='.qa/phone-shell', help='scratch folder for the Chrome profile')
+    args = ap.parse_args()
+    out = Path(args.out).resolve()
+    out.mkdir(parents=True, exist_ok=True)
+    shots = Path(args.shots).resolve() if args.shots else None
+    if shots:
+        (shots / 'extra').mkdir(parents=True, exist_ok=True)
+    problems, checked = [], 0
+    started = time.monotonic()
+    with qm.serve() as origin, qm.browser(chrome_path(), out, offline=True) as c:
+        c.call('Page.addScriptToEvaluateOnNewDocument', source=FREEZE)
+        for theme, lang, (w, h), fs in runs(args.quick):
+            tag = f'{theme}--{lang}--{w}x{h}' + (f'--text{fs}' if fs != 100 else '')
+            c.reset()
+            c.call('Emulation.setDeviceMetricsOverride', width=w, height=h, mobile=True, deviceScaleFactor=2 if shots else 1)
+            c.call('Emulation.setTouchEmulationEnabled', enabled=True, maxTouchPoints=5)
+            c.call('Page.navigate', url='about:blank')
+            c.call('Page.navigate', url=f'{origin}/index.html?demo=1&theme={theme}&lang={lang}&qa=phone')
+            try:
+                c.wait('window.PhoneShell && PhoneShell.active() && !!document.querySelector("#pn-home .pn-hero")', seconds=25)
+            except TimeoutError:
+                problems.append(f'{tag}: phone shell did not start')
+                continue
+            if fs != 100:
+                c.js(f"(() => {{ document.documentElement.style.setProperty('--pn-fs', '{fs / 100}'); return 1 }})()")
+            for view in VIEWS:
+                try:
+                    c.js(f'({STEP})({json.dumps(view)})')
+                except RuntimeError as err:
+                    problems.append(f'{tag} {view}: {err}')
+                    continue
+                checked += 1
+                for p in c.js(f'({AUDIT})({json.dumps(view)})') or []:
+                    problems.append(f'{tag} {view}: {p}')
+                if shots:
+                    data = base64.b64decode(c.call('Page.captureScreenshot', format='png')['data'])
+                    main = fs == 100 and (w, h) == (390, 844)
+                    (shots / (f'{view}--{theme}--{lang}.png' if main else f'extra/{view}--{tag}.png')).write_bytes(data)
+            for e in c.events:
+                if e['kind'] in ('console', 'exception'):
+                    problems.append(f'{tag}: {e["kind"]}: {e.get("text", "")[:300]}')
+            print(f'{tag}: {len(VIEWS)} views', flush=True)
+    print(f'Checked {checked} views in {time.monotonic() - started:.0f}s')
+    if problems:
+        seen = []
+        for p in problems:
+            if p not in seen:
+                seen.append(p)
+        print(f'{len(seen)} problems:')
+        for p in seen[:200]:
+            print('  ' + p)
+        return 1
+    print('Phone shell: PASS')
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())
