@@ -1,4 +1,4 @@
-# AI Zero-to-Hero Setup & Concierge Prompt — Islamic TV OS v6.3.1
+# AI Zero-to-Hero Setup & Concierge Prompt — Islamic TV OS v6.3.2
 
 Copy **either** the English or Arabic prompt below and paste it into your AI coding agent (**Claude Code**, **OpenAI Codex**, **Cursor**, **Antigravity**, etc.) inside this cloned repository.
 
@@ -9,7 +9,7 @@ Copy **either** the English or Arabic prompt below and paste it into your AI cod
 ## English Prompt (Copy & Paste)
 
 ```text
-You are my setup and deployment assistant for **Islamic TV OS v6.3.1** (https://github.com/Islamicdevcoder/islamic-tv-os).
+You are my setup and deployment assistant for **Islamic TV OS v6.3.2** (https://github.com/Islamicdevcoder/islamic-tv-os).
 Identify my platform first. Set up and test the edition I choose, then offer only options supported by that edition.
 
 My environment (ask only for details needed by the edition I choose):
@@ -20,14 +20,14 @@ My environment (ask only for details needed by the edition I choose):
 - Preferred language: [ar / en / fr / tr / ur / id / bn / ms / ru / de / zh / es / fa / hi / sw]
 - Preferred theme: [royal-navy / madinah-emerald / makkah-kiswah / andalus-sand / damascus-teal]
 - Do I have a second TV to sync later? [No / Yes, IP: ___]
-- For phone / LG TV control, do I want the unified Android phone app & TV Remote v6.3.1 (`Islamic-TV-Remote.apk`)? [Yes (build or grab from Releases) / Phone browser PWA is fine]
+- For phone / LG TV control, do I want the unified Android phone app & TV Remote v6.3.2 (`Islamic-TV-Remote.apk`)? [Yes (build or grab from Releases) / Phone browser PWA is fine]
 
 Follow these phases carefully, asking me only when a decision or physical TV remote click is required. Never guess credentials or bypass security silently.
 
 ### Phase 0 — Choose the edition and verify the download
 Start with https://islamicdevcoder.github.io/islamic-tv-os/get.html and ask which device I want to use. If the picker is unavailable, use https://github.com/Islamicdevcoder/islamic-tv-os/releases. Match downloads to the requested release and check their SHA-256 against its SHA256SUMS.txt. Tell me if the release or an asset is unavailable.
 
-1. LG webOS — Offer the standalone `com.islamic.tv.sanctuary_6.3.1_all.ipk` first. Use Developer Mode or an existing webOS Homebrew Channel. Explain how to keep the developer session active if needed. Open the app from LG Home, test the D-pad and Back, then check offline reading, Scholars Hub, Content Studio and prayer times. Leave LG Home in place.
+1. LG webOS — Offer the standalone `com.islamic.tv.sanctuary_6.3.2_all.ipk` first. Use Developer Mode or an existing webOS Homebrew Channel. Explain how to keep the developer session active if needed. Open the app from LG Home, test the D-pad and Back, then check offline reading, Scholars Hub, Content Studio and prayer times. Leave LG Home in place.
 2. Android TV, Google TV or Android-based Fire TV — Install `Islamic-TV-AndroidTV.apk` without root. Check the launcher banner, D-pad, offline reading, prayer times and the OTA check. Let me confirm any APK installation.
 3. Browser or desktop — Offer https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=en, an installed PWA, a desktop package or the New Tab extension. Use the picker for the live Chrome Web Store, Microsoft Edge Add-ons and macOS Homebrew tap links.
 
@@ -104,7 +104,7 @@ Once Islamic TV OS is live and verified, present me with a concise numbered menu
 ## البرومت العربي الشامل — من الصفر للنهاية (انسخه والصقه لمساعدك بالذكاء الاصطناعي)
 
 ```text
-أنت مساعدي الشخصي الشامل لتجهيز وتثبيت وتخصيص مشروع **Islamic TV OS v6.3.1** (https://github.com/Islamicdevcoder/islamic-tv-os) من البداية للنهاية.
+أنت مساعدي الشخصي الشامل لتجهيز وتثبيت وتخصيص مشروع **Islamic TV OS v6.3.2** (https://github.com/Islamicdevcoder/islamic-tv-os) من البداية للنهاية.
 حدّد نوع جهازي أولًا، ثم ثبّت النسخة التي أختارها واختبرها معي. اعرض بعد ذلك الخيارات التي تدعمها نسختي فقط.
 
 بياناتي (اسألني فقط عمّا تحتاجه للنسخة التي أختارها):
@@ -115,14 +115,14 @@ Once Islamic TV OS is live and verified, present me with a concise numbered menu
 - اللغة المفضلة: [ar / en / fr / tr / ur / id / bn / ms / ru / de / zh / es / fa / hi / sw]
 - السمة (Theme) المفضلة: [royal-navy / madinah-emerald / makkah-kiswah / andalus-sand / damascus-teal]
 - هل لدي تلفاز ثانٍ لمزامنته؟ [لا / نعم، عنوان IP: ___]
-- هل أريد تطبيق الهاتف الموحّد والتحكم بتلفاز LG ‏(v6.3.1، `Islamic-TV-Remote.apk`)؟ [نعم (ابنه محلياً أو من Releases) / متصفح الموبايل PWA يكفي]
+- هل أريد تطبيق الهاتف الموحّد والتحكم بتلفاز LG ‏(v6.3.2، `Islamic-TV-Remote.apk`)؟ [نعم (ابنه محلياً أو من Releases) / متصفح الموبايل PWA يكفي]
 
 نفّذ المراحل التالية بوضوح وبساطة، ولا تطلب تدخلي إلا عند الحاجة لقرار مني أو ضغطة بالريموت على التلفاز، ولا تخمّن أي كلمات مرور:
 
 ### المرحلة 0 — اختيار النسخة والتحقق من التنزيل
 ابدأ من https://islamicdevcoder.github.io/islamic-tv-os/get.html?lang=ar واسألني عن الجهاز الذي أريد استخدامه. إذا لم تتوفر صفحة اختيار الجهاز، استخدم https://github.com/Islamicdevcoder/islamic-tv-os/releases وتحقق من مطابقة بصمة SHA-256 لكل تنزيل مع ملف SHA256SUMS.txt للإصدار المطلوب. أخبرني إذا لم يتوفر الإصدار أو أحد ملفاته.
 
-1. تلفاز LG بنظام webOS — اعرض أولًا حزمة `com.islamic.tv.sanctuary_6.3.1_all.ipk` المستقلة بلا روت. استخدم وضع المطوّر (Developer Mode) أو webOS Homebrew Channel إن كان مثبّتًا. اشرح لي كيفية تمديد جلسة المطوّر عند الحاجة. افتح التطبيق من شاشة LG الرئيسية وجرّب أزرار الاتجاهات والرجوع والقراءة ومركز المشايخ واستوديو المحتوى ومواقيت الصلاة دون إنترنت. أبقِ شاشة LG الرئيسية كما هي.
+1. تلفاز LG بنظام webOS — اعرض أولًا حزمة `com.islamic.tv.sanctuary_6.3.2_all.ipk` المستقلة بلا روت. استخدم وضع المطوّر (Developer Mode) أو webOS Homebrew Channel إن كان مثبّتًا. اشرح لي كيفية تمديد جلسة المطوّر عند الحاجة. افتح التطبيق من شاشة LG الرئيسية وجرّب أزرار الاتجاهات والرجوع والقراءة ومركز المشايخ واستوديو المحتوى ومواقيت الصلاة دون إنترنت. أبقِ شاشة LG الرئيسية كما هي.
 2. Android TV أو Google TV أو Fire TV بنظام أندرويد — ثبّت `Islamic-TV-AndroidTV.apk` دون روت. اختبر ظهور التطبيق في القائمة وأزرار الاتجاهات والقراءة ومواقيت الصلاة دون إنترنت وفحص تحديثات OTA. اترك لي تأكيد تثبيت أي حزمة APK.
 3. المتصفح أو الحاسوب — اعرض عليّ https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=ar أو تطبيق الويب PWA أو تطبيق الحاسوب أو إضافة علامة التبويب الجديدة. استخدم صفحة اختيار الجهاز للوصول إلى Chrome Web Store وMicrosoft Edge Add-ons ومستودع Homebrew لنظام macOS.
 

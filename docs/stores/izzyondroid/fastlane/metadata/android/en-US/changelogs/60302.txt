@@ -1,0 +1,4 @@
+Islamic TV OS v6.3.2
+- Safer TV pairing: repeated wrong PINs pause pairing and alert the TV.
+- Phone layout stays in landscape; no TV preview button or focus rings after taps.
+- Al-Rahma opens its official channel.

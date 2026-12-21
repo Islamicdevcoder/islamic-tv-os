@@ -1,0 +1,3 @@
+Islamic TV OS (Android TV) v6.3.2
+- Remote fix: Down from the Home shortcut cards reaches the bottom bar.
+- Al-Rahma opens its official channel.

@@ -17,7 +17,7 @@
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const pad = (n) => (n < 10 ? '0' : '') + n;
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-  const APP_VERSION = (document.documentElement && document.documentElement.getAttribute('data-app-version')) || '6.3.1';
+  const APP_VERSION = (document.documentElement && document.documentElement.getAttribute('data-app-version')) || '6.3.2';
   /** v5.3: tells local-quran.js / ramadan-mode.js what changed ('itv:room', 'itv:settings', …) without coupling. */
   function emitV53(name, detail) {
     try { window.dispatchEvent(new CustomEvent('itv:' + name, { detail: detail || {} })); } catch (_) {}
@@ -7835,6 +7835,9 @@
       registerActions: (map) => {
         if (!map || typeof map !== 'object') return;
         Object.keys(map).forEach((k) => { if (typeof map[k] === 'function' && !ACTIONS[k]) ACTIONS[k] = map[k]; });
+        // Settings rows depend on registered actions (for example openTvStudio from desktop-modes.js), so an
+        // already-open Settings panel must redraw once the deferred module registers.
+        if (topModal() === $('#settings-modal')) renderSettings();
       },
       t: (key, vars, fallback) => T(key, vars, fallback),
       n: (v) => N(v),

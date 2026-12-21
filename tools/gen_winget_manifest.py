@@ -88,12 +88,12 @@ def manifests(tag):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--tag", default="v6.3.1", help="Published stable tag, e.g. v6.3.1")
+    parser.add_argument("--tag", default="v6.3.2", help="Published stable tag, e.g. v6.3.2")
     parser.add_argument("--dry-run", action="store_true", help="Hash assets and print YAML without writing files")
     parser.add_argument("--output", type=Path, default=DEFAULT_OUT, help="Directory containing manifests/")
     args = parser.parse_args()
     if not re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+", args.tag):
-        parser.error("expected a stable release tag like v6.3.1")
+        parser.error("expected a stable release tag like v6.3.2")
     try:
         files = manifests(args.tag)
     except (OSError, KeyError, ValueError, urllib.error.URLError) as exc:

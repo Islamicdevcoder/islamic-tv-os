@@ -4,6 +4,21 @@ All notable changes to **Islamic TV OS** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [6.3.2] - 2026-12-21
+
+### Security
+- **Companion PIN brute-force protection (`server/companion.js`):** 10 wrong pairing or parent PINs from the network within 15 minutes freeze network PIN checks for 15 minutes with a TV notice; per-address exponential back-off; constant-time PIN comparison; asynchronous parent-PIN hashing. The TV's own screen keeps the 5-a-minute limit.
+- **DNS-rebinding guard:** the companion rejects requests whose `Host` is not an IP address, `localhost` or a local name.
+- **Signed OTA updates:** the Ed25519 release key is pinned in `server/ota.js`, and the release workflow refuses to publish without a matching signature (`update-manifest.json.sig`). Releases up to v6.3.1 were unsigned.
+
+### Fixed
+- **TV D-pad:** Down from the Home quick-link cards reaches the dock; same-row cards no longer count as below.
+- **Phone layout:** chosen by pointer type and screen size, so phones keep the phone layout in landscape and after rotation; TV platforms never get it. The 16:9 TV preview is hidden on touch phones, and focus rings show only after key presses.
+- **Channels:** Al-Rahma uses its official YouTube channel; satellite-only channels no longer open YouTube search on phones and desktop; typo in the Zad blurb.
+- **Desktop:** external links containing `&` open again.
+- **Settings:** the "Open TV Studio" row no longer goes missing when Settings opens before the desktop module loads.
+- **Docs and release:** Firefox marked as in review, WinGet as coming soon, Homebrew lag noted; skipped store jobs now warn on the release run.
+
 ## [6.3.1] - 2026-12-20
 
 ### Fixed
