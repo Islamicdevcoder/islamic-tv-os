@@ -132,6 +132,71 @@ const storageDir = STATE_DIR_OVERRIDE ? STATE_DIR_OVERRIDE
   : process.platform !== 'win32' && fs.existsSync('/var/lib/islamic-tv') ? '/var/lib/islamic-tv' : cacheDir;
 if (STATE_DIR_OVERRIDE) { try { fs.mkdirSync(cacheDir, { recursive: true }); } catch (_) {} }
 
+// Every console line gets a local timestamp and is also kept under the state dir
+// (two files of about 256 KB), because the /tmp log is lost on every reboot.
+const CompanionLog = (() => {
+  const util = require('util');
+  const MAX_BYTES = 256 * 1024;
+  const file = path.join(storageDir, 'logs', 'companion.log');
+  let ready = false, size = 0, buffer = [], flushing = false, timer = null;
+  if (process.env.ITV_LOG_FILE !== '0') {
+    try {
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      ready = true;
+      size = fs.statSync(file).size;
+    } catch (err) {
+      if (!err || err.code !== 'ENOENT') ready = false;
+    }
+  }
+  const pad = n => String(n).padStart(2, '0');
+  function stamp(d = new Date()) {
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' +
+      pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
+  }
+  function take() {
+    const text = buffer.join('');
+    buffer = [];
+    const bytes = Buffer.byteLength(text);
+    if (size + bytes > MAX_BYTES) {
+      try { fs.renameSync(file, file + '.1'); } catch (_) {}
+      size = 0;
+    }
+    size += bytes;
+    return text;
+  }
+  function flush() {
+    timer = null;
+    if (flushing || !buffer.length) return;
+    flushing = true;
+    fs.appendFile(file, take(), { mode: 0o600 }, () => {
+      flushing = false;
+      if (buffer.length) schedule();
+    });
+  }
+  function schedule() {
+    if (timer) return;
+    timer = setTimeout(flush, 250);
+    if (timer.unref) timer.unref();
+  }
+  function flushSync() {
+    if (!ready || !buffer.length) return;
+    try { fs.appendFileSync(file, take(), { mode: 0o600 }); } catch (_) {}
+  }
+  for (const level of ['log', 'info', 'warn', 'error']) {
+    const original = console[level].bind(console);
+    console[level] = (...args) => {
+      const line = stamp() + ' ' + util.format(...args);
+      original(line);
+      if (!ready) return;
+      buffer.push(line + '\n');
+      if (buffer.length > 4000) buffer.splice(0, buffer.length - 4000);
+      schedule();
+    };
+  }
+  process.on('exit', flushSync);
+  return { file, stamp, flushSync };
+})();
+
 function readStored(name, fallback) {
   try { return JSON.parse(fs.readFileSync(path.join(storageDir, name), 'utf8')); }
   catch (err) { if (err.code === 'ENOENT') return fallback; throw err; }
@@ -2106,11 +2171,74 @@ const DisplayCtrl = (() => {
     return Number.isFinite(value) && value >= 0 && value <= 100;
   }
 
+  // The last daytime backlight seen while the panel was not dimmed by us. A read at
+  // or below the night level (an On-Timer wake has reported 0) is never trusted as the
+  // value to restore. Only an explicit user choice may make a value below 10 good.
+  const MIN_RESTORE = 10, FALLBACK_BACKLIGHT = 80;
+  const goodPath = path.join(path.dirname(journalPath), 'display-good-backlight.json');
+  let lastGood = null;
+  try {
+    const saved = JSON.parse(fs.readFileSync(goodPath, 'utf8'));
+    if (saved && validBacklight(saved.value) && (saved.value >= MIN_RESTORE || saved.user === true)) lastGood = saved;
+  } catch (_) {}
+  let goodWrite = Promise.resolve();
+  function rememberGood(value, user) {
+    const v = Math.round(Number(value));
+    if (!validBacklight(v) || (v < MIN_RESTORE && !user)) return;
+    if (lastGood && lastGood.value === v && !!lastGood.user === !!user) return;
+    lastGood = { value: v, user: !!user, at: Date.now() };
+    const payload = JSON.stringify(lastGood);
+    goodWrite = goodWrite.then(async () => {
+      const tmp = goodPath + '.' + process.pid + '.tmp';
+      try {
+        await fsp.writeFile(tmp, payload, { mode: 0o600 });
+        await fsp.rename(tmp, goodPath);
+      } catch (err) {
+        await fsp.unlink(tmp).catch(() => {});
+      }
+    });
+    return goodWrite;
+  }
+  function userLow(value) {
+    return !!(lastGood && lastGood.user && lastGood.value === value);
+  }
+  function suspicious(value) {
+    return !userLow(value) && (value < MIN_RESTORE || value <= PowerSaverCtrl.resolveNightBacklight());
+  }
+  function safeOriginal() {
+    return lastGood && lastGood.value >= MIN_RESTORE ? lastGood.value : FALLBACK_BACKLIGHT;
+  }
+  // Observed with the panel at its normal level (not dimmed, no journal pending).
+  function noteBacklight(value, user) {
+    if (user) return rememberGood(value, true);
+    if (state.step !== 0 || state.powerState !== 'Active') return;
+    fsp.stat(journalPath).then(() => {}, () => rememberGood(value, false));
+  }
+
+  // Read the value to journal. Retry a suspiciously low read once the panel settles.
+  async function readOriginal() {
+    let info = await readBacklight();
+    for (let attempt = 0; attempt < 2 && suspicious(Number(info.value)); attempt++) {
+      try { await fsp.stat(journalPath); return info; } catch (_) {}
+      console.log('[display] backlight read ' + info.value + ' looks wrong; retrying');
+      await delay(1500);
+      info = await readBacklight();
+    }
+    if (!suspicious(Number(info.value))) rememberGood(info.value, false);
+    return info;
+  }
+
   async function saveJournalIfNeeded(info) {
     if (!info || !validBacklight(info.value)) throw new Error('Invalid original backlight');
     try { await fsp.stat(journalPath); return false; } catch (_) {}
+    let value = Math.round(Number(info.value));
+    if (suspicious(value)) {
+      const replacement = safeOriginal();
+      console.warn('[display] refusing to journal backlight=' + value + ' as original; using ' + replacement);
+      value = replacement;
+    }
     const payload = JSON.stringify({
-      value: info.value,
+      value,
       dimension: info.dimension || null,
       savedAt: Date.now()
     });
@@ -2118,7 +2246,7 @@ const DisplayCtrl = (() => {
     try {
       await fsp.writeFile(tmp, payload, { mode: 0o600 });
       await fsp.rename(tmp, journalPath);
-      console.log('[display] journaled backlight=' + info.value);
+      console.log('[display] journaled backlight=' + value);
       return true;
     } catch (err) {
       await fsp.unlink(tmp).catch(() => {});
@@ -2136,9 +2264,15 @@ const DisplayCtrl = (() => {
     }
     const j = JSON.parse(raw);
     if (!j || !validBacklight(j.value)) throw new Error('Invalid backlight journal');
-    await writeBacklight(j.value, j.dimension || null);
+    let value = Math.round(j.value);
+    if (value < MIN_RESTORE && !userLow(value)) {
+      const replacement = safeOriginal();
+      console.warn('[display] journal held backlight=' + value + '; restoring ' + replacement + ' instead');
+      value = replacement;
+    }
+    await writeBacklight(value, j.dimension || null);
     await fsp.unlink(journalPath);
-    console.log('[display] restored backlight=' + j.value + ' from journal');
+    console.log('[display] restored backlight=' + value + ' from journal');
     return true;
   }
 
@@ -2203,7 +2337,7 @@ const DisplayCtrl = (() => {
           const appId = fg && fg.appId;
           const home = !appId || appId === 'com.webos.app.home' || appId === 'com.webos.app.screensaver';
           const nightBl = PowerSaverCtrl.resolveNightBacklight();
-          const info = await readBacklight();
+          const info = await readOriginal();
           await saveJournalIfNeeded(info);
           await writeBacklight(home ? nightBl : Math.min(5, nightBl), info.dimension);
           commitStep(1, home ? 'home' : 'external');
@@ -2357,7 +2491,7 @@ const DisplayCtrl = (() => {
       if (state.step !== 1 || state.surface !== 'home') return false;
       if (!hasLuna) return true;
       try {
-        const info = await readBacklight();
+        const info = await readOriginal();
         await saveJournalIfNeeded(info);
         await writeBacklight(PowerSaverCtrl.resolveNightBacklight(), info.dimension);
         return true;
@@ -2375,7 +2509,7 @@ const DisplayCtrl = (() => {
     });
   }
 
-  return { setStep, cycleAppsKey, getStatus, applyNightBacklight, restoreBacklight, startWatchers, shutdown };
+  return { setStep, cycleAppsKey, getStatus, applyNightBacklight, restoreBacklight, startWatchers, shutdown, noteBacklight };
 })();
 
 // Power Optimization, Idle Auto-Off & Prayer-Window Auto-Wake (LG Hardware On Timer).
@@ -2576,7 +2710,9 @@ const PowerSaverCtrl = (() => {
       // Startup must consume the previously armed timer before replacing it.
       if (checkingBoot && armedWake) return nextWake;
       const now = Date.now();
-      const candidates = (cfg.prayerWake ? prayers : []).concat(nextAlarm() || []);
+      // Wake only for a prayer whose Adhan will play or show. Suhoor alarms stay independent.
+      const candidates = (cfg.prayerWake ? prayers.filter(p => AdhanCtrl.announces(p.key, p.timeMs)) : [])
+        .concat(nextAlarm() || []);
       const chosen = candidates.map(p => Object.assign({}, p, {
         wakeAt: Math.floor((p.timeMs - (p.key === 'suhoor' ? 0 : cfg.wakeBeforeMin * 60000)) / 60000) * 60000
       })).filter(p => p.wakeAt > now).sort((a,b) => a.wakeAt - b.wakeAt)[0];
@@ -2918,6 +3054,11 @@ const PowerSaverCtrl = (() => {
     armNextPrayerWake().catch(err => console.warn('[power] prayer wake:', err.message));
   }
 
+  // Adhan settings decide which prayers may wake the TV.
+  function adhanChanged() {
+    return armNextPrayerWake().catch(err => console.warn('[power] prayer wake:', err.message));
+  }
+
   async function updatePrayers(body) {
     // Older launchers send only today and tomorrow. Never shorten a calculated week.
     refreshPrayers(sanitizePrayers(body && body.prayers, true));
@@ -3005,6 +3146,7 @@ const PowerSaverCtrl = (() => {
     updateConfig,
     updatePrayers,
     refreshPrayers,
+    adhanChanged,
     schedule: () => prayers,
     start,
     shutdown
@@ -5856,6 +5998,12 @@ const AdhanCtrl = (() => {
     return 'audio';
   }
   function sound(a, key) { return key === 'fajr' && a.fajrSpecial !== false ? 'fajr' : a.muezzin || 'makkah'; }
+  // True when the Adhan for this occurrence will play or show (enabled and not 'off').
+  function announces(key, timeMs) {
+    if (!prayers.has(key)) return false;
+    const a = RemoteCtrl.settings().adhan;
+    return !!a && a.enabled === true && modeFor(a, key, timeMs) !== 'off';
+  }
   function duePrayer(legacyId) {
     const a = RemoteCtrl.settings().adhan;
     if (!a || a.enabled !== true) return null;
@@ -5998,7 +6146,7 @@ const AdhanCtrl = (() => {
     clearInterval(scheduler); clearTimeout(instant); clearTimeout(warm); scheduler = null;
     return cancel();
   }
-  return { catalog, ensureAudio, prefetch, play, launcherPlay, restoreVolume, cancel, completed, status,
+  return { catalog, ensureAudio, prefetch, play, launcherPlay, restoreVolume, cancel, completed, status, announces,
     startScheduler, stopScheduler, scheduleInstant, noteVolume };
 })();
 
@@ -6114,6 +6262,19 @@ const SettingsMirrorCtrl = (() => {
     if (body.safeMode === undefined) body.safeMode = !!old.safeMode;
     if (typeof body.safeMode !== 'boolean') fail(400, 'Invalid Safe Mode');
     if (body.safeMode && !body.safePinHash) parentError('PARENT_PIN_MISSING', 'Set a four-digit parent PIN on the TV first.');
+    // A loopback page replaces the whole record. A stale page, or one that fell back to
+    // defaults, must not silently change the Adhan choice: that needs a newer stamp.
+    const before = RemoteCtrl.settings().adhan || old.adhan;
+    let keptAdhan = null;
+    if (body.adhan && before && adhanIntent(body.adhan) !== adhanIntent(before) &&
+        adhanStamp(body.adhan) <= Math.max(adhanStamp(before), adhanStamp(old.adhan))) {
+      console.warn('[settings] kept adhan ' + adhanIntent(before) + '; ignored stale ' + adhanIntent(body.adhan) +
+        ' from the TV launcher (stamp ' + adhanStamp(body.adhan) + ' <= ' + Math.max(adhanStamp(before), adhanStamp(old.adhan)) + ')');
+      keptAdhan = before;
+      body.adhan = Object.assign({}, before);
+    } else if (!body.adhan && old.adhan) {
+      body.adhan = Object.assign({}, old.adhan);
+    }
     if (body.adhan) body.adhan = normalizeAdhan(body.adhan, old.adhan);
     if (body.scholarProgress) {
       const progress = objectBody(body.scholarProgress);
@@ -6128,7 +6289,10 @@ const SettingsMirrorCtrl = (() => {
     strippedSettings = stripSecrets(parsed);
     PowerSaverCtrl.refreshPrayers();
     AdhanCtrl.scheduleInstant();
-    return { ok: true };
+    if (logAdhanChange(before, RemoteCtrl.settings().adhan, 'tv-launcher')) PowerSaverCtrl.adhanChanged();
+    // Bring the launcher back in line with the kept choice (no rev: nothing to acknowledge).
+    if (keptAdhan) TvMedia.emitEvent({ type: 'settings-updated', patch: { adhan: keptAdhan }, silent: true });
+    return { ok: true, adhanKept: !!keptAdhan };
   }
 
   return { load, loadStripped, save, hasPin, verify, protected: protectedMode };
@@ -6419,6 +6583,24 @@ function prayerContext(cfg) {
   return { clock: PrayerLib.clockFor(city), pref };
 }
 
+// What the user chose: on/off plus each prayer's mode. Volume and muezzin are not intent.
+function adhanIntent(a) {
+  if (!a || typeof a !== 'object') return 'off:-';
+  const pp = a.perPrayer || {}, pr = a.prayers || {};
+  return (a.enabled === true ? 'on' : 'off') + ':' +
+    ['fajr','dhuhr','asr','maghrib','isha'].map(k => pp[k] || (pr[k] === false ? 'off' : 'audio')).join(',');
+}
+// When the user last changed the Adhan settings, stamped by the editor (TV, Studio, sync).
+function adhanStamp(a) {
+  const t = a && Number(a.updatedAt);
+  return Number.isSafeInteger(t) && t > 0 ? t : 0;
+}
+function logAdhanChange(before, after, source) {
+  const from = adhanIntent(before), to = adhanIntent(after);
+  if (from !== to) console.log('[settings] adhan ' + from + ' -> ' + to + ' (source=' + source + ')');
+  return from !== to;
+}
+
 function normalizeAdhan(raw, previous) {
   const a = Object.assign({}, previous, objectBody(raw));
   if (a.fajrVolume == null) a.fajrVolume = 12;
@@ -6580,7 +6762,10 @@ const RemoteCtrl = (() => {
   }
   function cleanPatch(patch) {
     patch = normalizeHijri(objectBody(patch));
-    if (patch.adhan) patch.adhan = normalizeAdhan(patch.adhan, settings().adhan);
+    if (patch.adhan) {
+      patch.adhan = normalizeAdhan(patch.adhan, settings().adhan);
+      patch.adhan.updatedAt = Date.now();
+    }
     if (patch.ramadan) {
       const rm = objectBody(patch.ramadan);
       if (typeof rm.suhoor !== 'boolean' || (rm.suhoorMin != null && (!Number.isInteger(rm.suhoorMin) ||
@@ -6591,8 +6776,9 @@ const RemoteCtrl = (() => {
     if (BLOCKED_AUDIO_RE.test(JSON.stringify(patch))) fail(400, 'Unsupported reciter');
     return stripSecrets(patch);
   }
-  function enqueue(patch, removed = []) {
+  function enqueue(patch, removed = [], source = 'studio-or-phone') {
     return enqueuePendingOp(async () => {
+      const before = settings().adhan;
       const next = { rev: pending.rev + 1, patch: Object.assign({}, pending.patch, patch) };
       const resets = new Set(pending.removed || []);
       for (const key of Object.keys(patch)) resets.delete(key);
@@ -6605,6 +6791,7 @@ const RemoteCtrl = (() => {
       pending = next;
       PowerSaverCtrl.refreshPrayers();
       AdhanCtrl.scheduleInstant();
+      if (logAdhanChange(before, settings().adhan, source)) PowerSaverCtrl.adhanChanged();
       TvMedia.emitEvent(pendingEvent());
     });
   }
@@ -6613,9 +6800,11 @@ const RemoteCtrl = (() => {
     if (Number.isSafeInteger(body.ackRev)) {
       await enqueuePendingOp(async () => {
         if (body.ackRev >= pending.rev && pendingEvent()) {
+          const before = settings().adhan;
           const next = { rev: pending.rev, patch: {} };
           await persist('remote-pending.json', JSON.stringify(next));
           pending = next;
+          if (logAdhanChange(before, settings().adhan, 'launcher-ack')) PowerSaverCtrl.adhanChanged();
         }
       });
     }
@@ -6669,6 +6858,7 @@ const RemoteCtrl = (() => {
         if (Number.isFinite(v)) {
           cachedBacklight = Math.max(0, Math.min(100, Math.round(v)));
           cachedBacklightAt = Date.now();
+          DisplayCtrl.noteBacklight(cachedBacklight);
         }
         return cachedBacklight;
       })
@@ -6886,6 +7076,7 @@ const RemoteCtrl = (() => {
         });
         if (!result || result.returnValue !== true) fail(502, 'TV rejected backlight change');
         cachedBacklight = val; cachedBacklightAt = Date.now();
+        DisplayCtrl.noteBacklight(val, true);
         return { ok: true, value: val };
       }
       case 'open-channel': {
@@ -6995,7 +7186,7 @@ const RemoteCtrl = (() => {
     }
     return next;
   }
-  async function applyGroups(groups, removed = []) {
+  async function applyGroups(groups, removed = [], source = 'fleet-sync') {
     const patch = {};
     for (const k of ['1','2','4','5']) if (groups[k]) Object.assign(patch, subset(groups[k], keys[k]));
     const clean = cleanPatch(patch);
@@ -7003,14 +7194,14 @@ const RemoteCtrl = (() => {
       if (groups[3].scholarPrefs) await ScholarProgress.preferences(groups[3].scholarPrefs);
       await CustomCtrl.save(groups[3]);
     }
-    if (Object.keys(clean).length || removed.length) await enqueue(clean, removed);
+    if (Object.keys(clean).length || removed.length) await enqueue(clean, removed, source);
   }
   function importSync(body) {
     return enqueueFleetOp(async () => {
       if (body.undo === true) {
         const saved = readStored(syncFile, null);
         if (!saved) fail(404, 'No sync to undo');
-        await applyGroups(saved.groups, saved.removed);
+        await applyGroups(saved.groups, saved.removed, 'fleet-undo');
         await persist(syncFile, 'null');
         return { ok: true, undone: true, applied: Object.keys(saved.groups) };
       }
@@ -7044,7 +7235,7 @@ const RemoteCtrl = (() => {
       if (body.revision !== revision) fail(409, 'Preview sync again before applying.');
       await persist(syncFile, JSON.stringify({ at: Date.now(), groups: local, removed }));
       try { await applyGroups(groups); }
-      catch (err) { await applyGroups(local, removed).catch(() => {}); throw err; }
+      catch (err) { await applyGroups(local, removed, 'fleet-rollback').catch(() => {}); throw err; }
       return { ok: true, applied, canUndo: true };
     });
   }
