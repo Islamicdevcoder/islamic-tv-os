@@ -308,7 +308,7 @@ jobs:
   build-macos:
     needs: verify
     if: ${{ !cancelled() && (needs.verify.result == 'success' || (github.event_name == 'workflow_dispatch' && inputs.macos_only && needs.verify.result == 'skipped')) }}
-    runs-on: macos-15-intel
+    runs-on: macos-15
     timeout-minutes: 45
     continue-on-error: ${{ !inputs.macos_only }}
     outputs:
