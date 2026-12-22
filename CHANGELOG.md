@@ -4,6 +4,25 @@ All notable changes to **Islamic TV OS** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [6.4.0] - 2026-12-22
+
+### Added
+- **Phone design (`app/js/phone-shell.js`, `app/css/phone-shell.css`):** touch phones get an app bar, five tabs (Home, Quran, Adhkar, Scholars, Live), bottom sheets and a Settings page, in all 15 languages. Home shows the next prayer, an Adhan bell for each prayer and a TV card. TVs, desktop and the wallpaper keep their layout.
+- **Qibla compass** on phones, with a city bearing by default and GPS only on request.
+- **One-tap TV hand-off:** the phone opens the TV Remote directly and can send the theme and the Adhan switch to the TV. Changes ask first and keep the TV's PIN and parent checks.
+- **Safe Mode on phones:** the parent PIN and the family's hidden sections apply across the new design.
+
+### Fixed (rooted LG TVs)
+- **Prayer wake:** LG's On Timer is read back after standby, every 20 minutes and before the wake, and repaired if it is wrong. If the TV still sleeps a minute after the wake time, the companion powers it on.
+- **Wakes only for announced prayers:** a prayer whose Adhan is off no longer wakes the TV.
+- **Standby after the Adhan:** key events the TV sends by itself no longer keep it on all night. Real remote buttons do, including the arrows, OK and channel keys, which were not recognised before. Changing the volume only delays standby by 15 minutes.
+- **Backlight:** a prayer wake that reads brightness 0 no longer leaves the screen dark.
+- **Adhan choice:** a stale launcher page or an older phone change can no longer turn the Adhan off.
+- **Logs** survive a TV restart (`logs/companion.log`).
+
+### Changed
+- `tools/qa_power.js` covers 78 power scenarios. The release gate also checks the phone design and the TV and desktop layouts.
+
 ## [6.3.2] - 2026-12-21
 
 ### Security

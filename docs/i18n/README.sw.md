@@ -4,9 +4,9 @@
 
 **Soma Qurani, angalia nyakati za swala na usikilize adhana kwenye skrini ya mwanzo ya televisheni janja ya LG yenye webOS. Unaweza kufuatilia aya zinaposomwa au kuzima skrini na kuendelea kusikiliza huku ukitumia simu ya Android kama rimoti.**
 
-[![Islamic TV OS v6.3.2](https://img.shields.io/badge/Islamic%20TV%20OS-v6.3.2-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
-[![Rimoti ya Android v6.3.2](https://img.shields.io/badge/Rimoti%20ya%20Android-v6.3.2-297342?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk)
-[![Android TV APK v6.3.2](https://img.shields.io/badge/Android%20TV%20APK-v6.3.2-08665B?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk)
+[![Islamic TV OS v6.4.0](https://img.shields.io/badge/Islamic%20TV%20OS-v6.4.0-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
+[![Rimoti ya Android v6.4.0](https://img.shields.io/badge/Rimoti%20ya%20Android-v6.4.0-297342?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk)
+[![Android TV APK v6.4.0](https://img.shields.io/badge/Android%20TV%20APK-v6.4.0-08665B?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk)
 [![Lugha 15](https://img.shields.io/badge/Lugha-15-264653?style=for-the-badge)](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=sw)
 [![Leseni MIT](https://img.shields.io/badge/Leseni-MIT-8C641F?style=for-the-badge)](../../LICENSE)
 
@@ -19,7 +19,7 @@
 
 macOS (Apple Silicon) · `brew install --cask islamicdevcoder/tap/islamic-tv-os`
 
-[Pakua kifurushi cha TV na Android Remote v6.3.2](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest) · [Maelekezo ya kuanza na msaidizi wa AI](../../AI_SETUP_PROMPT.md) · [Muundo wa mfumo](../../ARCHITECTURE.md) · [Leseni na vyanzo](../../LICENSES.md) · [Leseni ya MIT](../../LICENSE)
+[Pakua kifurushi cha TV na Android Remote v6.4.0](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest) · [Maelekezo ya kuanza na msaidizi wa AI](../../AI_SETUP_PROMPT.md) · [Muundo wa mfumo](../../ARCHITECTURE.md) · [Leseni na vyanzo](../../LICENSES.md) · [Leseni ya MIT](../../LICENSE)
 
 ## Tazama jinsi inavyofanya kazi kwa dakika 2 na sekunde 52, bila muziki
 
@@ -39,7 +39,7 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 
 | Njia | Unachohitaji | Unachoweza kufanya |
 | --- | --- | --- |
-| **Android TV / Google TV / Fire TV** | [APK v6.3.2](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk) · Huhitaji root | D-Pad · Leanback · OTA (SHA-256) |
+| **Android TV / Google TV / Fire TV** | [APK v6.4.0](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk) · Huhitaji root | D-Pad · Leanback · OTA (SHA-256) |
 | **Onyesho la moja kwa moja / PWA ya kompyuta bila intaneti** | Televisheni janja ya aina yoyote au kompyuta yenye kivinjari cha kisasa | Soma Msahafu wa Madina bila intaneti na ufiche maandishi unapohifadhi Qurani. Pia kuna tafsiri, maelezo ya aya, nyakati za swala, kadi za kusoma, ubao wa msikiti, adhkari na redio ya Qurani. |
 | **Programu asilia ya kompyuta** | Windows / macOS / Linux ([Tauri v2](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)) | Programu hii nyepesi hukaa kwenye eneo la arifa, hucheza adhana chinichini na hutuma arifa za mfumo wakati wa swala. Inaweza kuanza yenyewe unapowasha kompyuta. Bonyeza `F11` ili kuona mandhari tulivu kwenye skrini nzima. Ukipunguza dirisha, matumizi ya GPU hukaribia sifuri. |
 | **Kiendelezi cha kichupo kipya** | Chrome / Edge / Firefox (`islamic-tv-extension-*.zip`, Manifest V3, bila ruhusa zozote) | Kila kichupo kipya huonyesha nyakati za swala na masomo kwenye ukurasa tulivu, huku utafutaji ukibaki kwenye upau wa anwani wa asili wa kivinjari (hakuna ruhusa zinazohitajika). |
@@ -48,7 +48,7 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 | Toleo kamili la LG webOS | Televisheni inayooana na mfumo huu, yenye ruhusa za root, Homebrew Channel, SSH na Glasshouse | Badili skrini ya mwanzo, punguza mwanga wa skrini na usikie adhana hata unapotazama kupitia HDMI. |
 | Rimoti ya Android | Android 8.0 au toleo jipya zaidi na televisheni inayoendesha huduma ya Companion kwenye mtandao huo huo wa nyumbani | Rekebisha sauti, chagua ingizo la HDMI na ulandanishe mipangilio ya televisheni kadhaa. |
 
-## Mapya katika v6.3.2 · kinachofanya kazi bila intaneti
+## Mapya katika v6.4.0 · kinachofanya kazi bila intaneti
 
 - **Programu moja ya Android.** `Islamic-TV-Remote.apk` sasa ni programu kamili ya simu yako, na rimoti ya televisheni imo ndani yake.
 - **Lugha yako kila mahali.** Vidhibiti vya Msahafu, urambazaji wa maktaba za wanazuoni, majina ya vitabu na wasomaji, na jumbe za uchezaji zinapatikana kwa lugha 15. Qur'ani, hadithi na maandishi ya kusoma yanabaki kwa Kiarabu.
@@ -62,7 +62,7 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 - **Sauti za Qur’ani kutoka kwenye kifaa chako.** Chagua folda kwenye kompyuta, PWA au Android TV, au tumia hifadhi ya USB kwenye LG webOS yenye ruhusa za root. Sikiliza faili za MP3, M4A na OGG bila intaneti. Kichezaji hutambua sura kiotomatiki kwa namba `001`–`114` katika majina ya faili. Unaweza kuweka kipima muda cha kulala au kurudia kisomo ili kuhifadhi Qur’ani.
 - **Hali kamili ya Ramadhani.** Sauti ya kengele ya daku huongezeka taratibu. Wakati wa Magharibi kadi ya dua ya kufuturu hujitokeza yenyewe. Gusa mara moja kufungua juzuu ya Tarawihi ya usiku huu katika msahafu na ufuatilie kiasi unachosoma kila siku ili kuhitimisha Qur’ani kwa siku 30.
 - **Kibla na urahisi kwa wazee.** Ubao wa msikiti na rimoti huonyesha mwelekeo sahihi wa Kibla kwa digrii kutoka kaskazini. Hali rahisi huongeza ukubwa wa herufi na kupunguza miondoko kwenye skrini.
-- **Masasisho ya OTA yaliyothibitishwa.** Lebo moja ya toleo huanzisha utayarishaji wa kiotomatiki wa masasisho kwa Chrome Web Store, Microsoft Edge Add-ons, Firefox AMO, webOS Homebrew Channel (`manifest.json`), Android TV APK, Android Phone & Remote APK (v6.3.2), macOS Homebrew Tap na WinGet. Maombi ya kuchapisha kwenye Firefox AMO, webOS Homebrew na WinGet bado yanakaguliwa. Huenda kifaa kikakuomba uthibitishe usakinishaji.
+- **Masasisho ya OTA yaliyothibitishwa.** Lebo moja ya toleo huanzisha utayarishaji wa kiotomatiki wa masasisho kwa Chrome Web Store, Microsoft Edge Add-ons, Firefox AMO, webOS Homebrew Channel (`manifest.json`), Android TV APK, Android Phone & Remote APK (v6.4.0), macOS Homebrew Tap na WinGet. Maombi ya kuchapisha kwenye Firefox AMO, webOS Homebrew na WinGet bado yanakaguliwa. Huenda kifaa kikakuomba uthibitishe usakinishaji.
 - **Android TV, Google TV na Fire TV.** Sakinisha [`Islamic-TV-AndroidTV.apk`](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk) bila root. Fungua programu kupitia bango la Leanback na utumie vitufe vya mwelekeo (D-Pad) vya rimoti. Kadi zote 851 na hesabu za nyakati za sala zinapatikana bila intaneti. Mfumo wa OTA uliomo kwenye programu huthibitisha SHA-256 ya APK.
 - **Masasisho kwenye kila mfumo.** Baada ya usakinishaji wa kwanza, gusa mara moja katika Mobile Studio ili kusasisha skrini ya mwanzo ya Glasshouse kwenye LG, huduma saidizi na APK ya rimoti ikipatikana, bila kompyuta au SSH. TV hukagua SHA-256 na kurejesha toleo la awali la huduma kiotomatiki ikishindwa kuanza upya. Android Remote husasishwa kupitia mtandao wa nyumbani. Matoleo ya kompyuta na wavuti hukuarifu toleo jipya likipatikana. Service Worker husasisha PWA ya simu kiotomatiki.
 - **[Home Assistant](../HOME_ASSISTANT.md) na nyumba mahiri.** Huduma ya LG hutumia MQTT 3.1.1 kwa utambuzi wa kiotomatiki bila maktaba za ziada. Tumia webhooks za HTTP/HTTPS kuanzisha vitendo wakati wa adhana, mwanga unapopunguzwa usiku au skrini inapozimwa.

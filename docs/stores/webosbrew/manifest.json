@@ -1,13 +1,13 @@
 {
   "id": "com.islamic.tv.sanctuary",
-  "version": "6.3.2",
+  "version": "6.4.0",
   "type": "web",
   "title": "Islamic TV OS",
   "appDescription": "Prayer times, Quran reading and daily reminders for webOS.",
-  "iconUri": "https://raw.githubusercontent.com/Islamicdevcoder/islamic-tv-os/v6.3.2/server/mobile-assets/app-icon-512.png",
+  "iconUri": "https://raw.githubusercontent.com/Islamicdevcoder/islamic-tv-os/v6.4.0/server/mobile-assets/app-icon-512.png",
   "sourceUrl": "https://github.com/Islamicdevcoder/islamic-tv-os",
   "rootRequired": false,
-  "ipkUrl": "com.islamic.tv.sanctuary_6.3.2_all.ipk",
+  "ipkUrl": "com.islamic.tv.sanctuary_6.4.0_all.ipk",
   "ipkHash": {
     "sha256": "c796533085ce842a2473661622952bb389b1e9a08ebe0ee4f7fd844d585cd04f"
   }

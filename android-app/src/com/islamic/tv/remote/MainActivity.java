@@ -88,8 +88,8 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 public class MainActivity extends Activity {
-    private static final int APP_VERSION_CODE = 60302;
-    private static final String APP_VERSION_NAME = "6.3.2";
+    private static final int APP_VERSION_CODE = 60400;
+    private static final String APP_VERSION_NAME = "6.4.0";
     private int resolvedVersionCode = APP_VERSION_CODE;
     private String resolvedVersionName = APP_VERSION_NAME;
     private boolean versionResolved = false;

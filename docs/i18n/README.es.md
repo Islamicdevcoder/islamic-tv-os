@@ -4,9 +4,9 @@
 
 **El Corán, los horarios de oración y la llamada a la oración (adhan) en la pantalla de inicio de tu televisor LG con webOS. Puedes seguir la recitación en pantalla o apagarla y controlar el audio desde tu móvil Android.**
 
-[![Islamic TV OS v6.3.2](https://img.shields.io/badge/Islamic%20TV%20OS-v6.3.2-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
-[![Mando Android v6.3.2](https://img.shields.io/badge/Mando%20Android-v6.3.2-297342?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk)
-[![Android TV APK v6.3.2](https://img.shields.io/badge/Android%20TV%20APK-v6.3.2-08665B?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk)
+[![Islamic TV OS v6.4.0](https://img.shields.io/badge/Islamic%20TV%20OS-v6.4.0-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
+[![Mando Android v6.4.0](https://img.shields.io/badge/Mando%20Android-v6.4.0-297342?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk)
+[![Android TV APK v6.4.0](https://img.shields.io/badge/Android%20TV%20APK-v6.4.0-08665B?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk)
 [![Idiomas 15](https://img.shields.io/badge/Idiomas-15-264653?style=for-the-badge)](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=es)
 [![Licencia MIT](https://img.shields.io/badge/Licencia-MIT-8C641F?style=for-the-badge)](../../LICENSE)
 
@@ -19,7 +19,7 @@
 
 macOS (Apple Silicon) · `brew install --cask islamicdevcoder/tap/islamic-tv-os`
 
-[Paquete para TV y Android Remote v6.3.2](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest) · [Guía de configuración con IA](../../AI_SETUP_PROMPT.md) · [Arquitectura](../../ARCHITECTURE.md) · [Licencias y créditos](../../LICENSES.md) · [Licencia MIT](../../LICENSE)
+[Paquete para TV y Android Remote v6.4.0](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest) · [Guía de configuración con IA](../../AI_SETUP_PROMPT.md) · [Arquitectura](../../ARCHITECTURE.md) · [Licencias y créditos](../../LICENSES.md) · [Licencia MIT](../../LICENSE)
 
 ## Recorrido en vídeo de 2 min y 52 s · sin música
 
@@ -39,7 +39,7 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 
 | Modalidad | Qué necesitas | Qué puedes hacer |
 | --- | --- | --- |
-| **Android TV / Google TV / Fire TV** | [APK v6.3.2](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk) · Sin acceso root | D-Pad · Leanback · OTA (SHA-256) |
+| **Android TV / Google TV / Fire TV** | [APK v6.4.0](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk) · Sin acceso root | D-Pad · Leanback · OTA (SHA-256) |
 | **Demo en línea / PWA de escritorio sin conexión** | Cualquier Smart TV u ordenador con un navegador moderno | Consulta el mushaf de Medina sin conexión, oculta el texto para memorizarlo y accede al tafsir, las traducciones, los horarios de oración, las tarjetas de lectura, el panel de la mezquita, los adhkar y la radio coránica. |
 | **Aplicación nativa de escritorio** | Windows / macOS / Linux ([Tauri v2](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)) | Esta aplicación ligera se aloja en la bandeja del sistema, reproduce el adhan en segundo plano y envía notificaciones del sistema a la hora de rezar. Puede iniciarse al encender el equipo. `F11` activa el modo ambiente a pantalla completa. Minimizada, apenas usa la GPU. |
 | **Extensión para pestañas nuevas** | Chrome / Edge / Firefox (`islamic-tv-extension-*.zip`, Manifest V3, cero permisos) | Cada pestaña nueva muestra un panel despejado con horarios de oración y lecturas; la búsqueda permanece en la barra de direcciones nativa del navegador (no requiere permisos). |
@@ -48,7 +48,7 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 | Versión completa para LG webOS | Televisor compatible con acceso root, Homebrew Channel, SSH y Glasshouse | Sustituir la pantalla de inicio, escuchar el adhan incluso al usar HDMI y ajustar la retroiluminación. |
 | Mando para Android | Android 8.0 o posterior y el servicio Companion en un televisor de la misma red doméstica | Controlar el volumen, cambiar de entrada HDMI y sincronizar varios televisores. |
 
-## Novedades de v6.3.2 · qué funciona sin internet
+## Novedades de v6.4.0 · qué funciona sin internet
 
 - **Una sola app para Android.** `Islamic-TV-Remote.apk` es ahora la app completa para tu móvil, con el mando del televisor integrado.
 - **Tu idioma en todas partes.** Los controles del Mushaf, la navegación por las bibliotecas de los sabios, los nombres de libros y recitadores y los mensajes de reproducción están en 15 idiomas. El Corán, los hadices y los textos de lectura siguen en árabe.
@@ -62,7 +62,7 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 - **Audio local del Corán.** Elige una carpeta en el ordenador, la PWA o Android TV, o usa una memoria USB en LG webOS con root. Escucha archivos MP3, M4A y OGG sin conexión. El reproductor asigna cada archivo a su sura según la numeración `001`–`114` e incluye temporizador de apagado y repetición para memorizar (Hifz).
 - **Modo Ramadán completo.** La alarma del suhur sube de volumen poco a poco. Al llegar el Magrib aparece automáticamente la tarjeta con la súplica del iftar. Abre con un toque el yuz de esta noche para el tarawih en el Mushaf y sigue tu ritmo diario para completar la lectura en 30 días.
 - **Quibla y accesibilidad.** El panel de la mezquita y el mando muestran el rumbo exacto de la quibla en grados desde el norte. El modo sencillo amplía la letra y reduce las animaciones para las personas mayores.
-- **Actualizaciones OTA verificadas.** Una sola etiqueta de versión inicia la preparación automática de actualizaciones para Chrome Web Store, Microsoft Edge Add-ons, Firefox AMO, webOS Homebrew Channel (`manifest.json`), Android TV APK, Android Phone & Remote APK (v6.3.2), macOS Homebrew Tap y WinGet. Las solicitudes de Firefox AMO, webOS Homebrew y WinGet siguen en revisión. El dispositivo puede pedirte que confirmes la instalación.
+- **Actualizaciones OTA verificadas.** Una sola etiqueta de versión inicia la preparación automática de actualizaciones para Chrome Web Store, Microsoft Edge Add-ons, Firefox AMO, webOS Homebrew Channel (`manifest.json`), Android TV APK, Android Phone & Remote APK (v6.4.0), macOS Homebrew Tap y WinGet. Las solicitudes de Firefox AMO, webOS Homebrew y WinGet siguen en revisión. El dispositivo puede pedirte que confirmes la instalación.
 - **Android TV, Google TV y Fire TV.** Instala [`Islamic-TV-AndroidTV.apk`](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk) sin acceso root. Abre la aplicación desde el banner de Leanback y usa la cruceta del mando (D-Pad). Las 851 fichas y el cálculo de los horarios de oración funcionan sin conexión. El actualizador OTA integrado comprueba la suma SHA-256 del APK.
 - **Actualizaciones en todas las plataformas.** Tras la instalación inicial, con un toque en Mobile Studio actualizas el inicio de Glasshouse en LG, el servicio auxiliar y el APK del mando si está disponible, sin PC ni SSH. El televisor verifica las sumas SHA-256 y restaura el servicio automáticamente si falla el reinicio. Android Remote se actualiza por la red local. Las versiones de escritorio y web avisan de nuevas versiones. El service worker actualiza la PWA móvil automáticamente.
 - **[Home Assistant](../HOME_ASSISTANT.md) y domótica.** El servicio de LG admite el descubrimiento automático por MQTT 3.1.1 sin dependencias adicionales. Usa webhooks HTTP/HTTPS para activar automatizaciones con el adhan, la atenuación nocturna o el apagado de la pantalla.

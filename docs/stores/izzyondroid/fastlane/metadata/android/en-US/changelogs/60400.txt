@@ -1,0 +1,4 @@
+Islamic TV OS v6.4.0
+- New phone design: five tabs, a clear Home, simple Settings and a Qibla compass.
+- An Adhan bell for each prayer on Home.
+- Open the TV Remote in one tap; send your theme and Adhan switch to the TV.
