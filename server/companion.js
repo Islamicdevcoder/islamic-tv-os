@@ -2574,7 +2574,7 @@ const PowerSaverCtrl = (() => {
   try { armedWake = readStored('auto-wake.json', null); } catch (_) {}
   try { alarm = readStored('suhoor.json', {}) || {}; } catch (_) {}
   let lastBootCheckMs = 0, pendingReason = false;
-  let standbyInFlight = false;
+  let standbyInFlight = false, lastProbeFailed = false;
   let idleTimer = null;
   let bootWakeTimer = null;
   let postAdhanStandbyTimer = null;
@@ -2746,7 +2746,8 @@ const PowerSaverCtrl = (() => {
   // 3. Log every wake that did not come, with the TV's own setting.
   const TIMER_SETTLE_MS = 90 * 1000, TIMER_PERIODIC_MS = 20 * 60000, TIMER_PREWAKE_MS = 6 * 60000;
   const TIMER_WRITE_LEAD_MS = 4 * 60000, TIMER_MAX_REPAIRS = 3;
-  const RECOVER_AFTER_MS = 60 * 1000, RECOVER_UNTIL_MS = 4 * 60000, COMPANION_WAKE_GRACE_MS = 45 * 1000;
+  const RECOVER_AFTER_MS = 60 * 1000, RECOVER_UNTIL_MS = 4 * 60000, COMPANION_WAKE_GRACE_MS = 5 * 60000;
+  const SOFT_MAX_MS = 2 * 60 * 60000, OWN_WAKE_SETTLE_MS = 30 * 1000;
   let timerChecks = { settle: false, preWake: '', missed: '', repairs: {}, retryAt: 0, good: '', unknownLogged: false };
   let lastTimerCheckAt = 0, timerCheckInFlight = false, standbyEpisode = false, lastWakeAt = 0;
   let timerWriteSeq = 0, companionWake = null;
@@ -2773,10 +2774,16 @@ const PowerSaverCtrl = (() => {
     return t.onTimerEnable === 'on' && timerTargetOk(t, w) ? 'ok' : 'wrong';
   }
 
+  // Only enable, hour and minute decide. How LG reports weekday and app is unknown, so they are logged
+  // once (noteTimerExtras) rather than compared: a mismatch there must not re-write a good timer.
+  let timerExtrasLogged = false;
   function timerTargetOk(t, w) {
-    return Number(t.onTimerHour) === w.hour && Number(t.onTimerMinute) === w.minute &&
-      (t.onTimerWeekday === undefined || String(t.onTimerWeekday) === '0') &&
-      (t.onTimerAppId === undefined || t.onTimerAppId === 'com.webos.app.home');
+    return Number(t.onTimerHour) === w.hour && Number(t.onTimerMinute) === w.minute;
+  }
+  function noteTimerExtras(t) {
+    if (timerExtrasLogged || !t) return;
+    timerExtrasLogged = true;
+    console.log('[power] On Timer fields: weekday=' + JSON.stringify(t.onTimerWeekday) + ' app=' + JSON.stringify(t.onTimerAppId));
   }
 
   // A timer that is off only needs its time (if wrong) and "on": a failed write leaves it no worse.
@@ -2808,6 +2815,7 @@ const PowerSaverCtrl = (() => {
       const want = pad2(w.hour) + ':' + pad2(w.minute);
       const t = await readOnTimer();
       if (!timerOwned(w) || !inStandby()) return null;
+      noteTimerExtras(t);
       const state = classifyTimer(t, w);
       if (state === 'unknown') {
         if (!timerChecks.unknownLogged) {
@@ -2853,9 +2861,13 @@ const PowerSaverCtrl = (() => {
     if (!timerOwned(w) || !inStandby() || autoWakeSession) return;
     companionWake = { occurrenceId: w.occurrenceId, at: Date.now() };
     const res = await lunaCall('luna://com.webos.service.tvpower/power/powerOn', {}).catch(() => null);
-    if (!res || res.returnValue === false) {
-      console.warn('[power] power-on for the missed ' + w.key + ' wake was refused');
+    // A timeout is not a refusal: the TV may still be starting (the grace covers that).
+    if (res && res.returnValue === false) {
+      console.warn('[power] power-on for the missed ' + w.key + ' wake was refused; will retry');
       companionWake = null;
+      timerChecks.missed = '';
+    } else if (!res) {
+      console.warn('[power] power-on for the missed ' + w.key + ' wake did not answer; waiting for the TV');
     }
   }
 
@@ -2866,8 +2878,12 @@ const PowerSaverCtrl = (() => {
     if (timerOwned(w) && !autoWakeSession && inStandby() && now >= w.wakeMs + RECOVER_AFTER_MS &&
         now < w.wakeMs + RECOVER_UNTIL_MS && timerChecks.missed !== wakeKey(w)) {
       timerChecks.missed = wakeKey(w);
-      // The TV was on, or a person used it, around the wake time: not a missed wake.
-      if (lastWakeAt >= w.wakeMs - 90000 || lastManualInputAt >= w.wakeMs - 90000) return;
+      // The TV was on, was switched off, or was used around the wake time: not a missed wake.
+      const since = w.wakeMs - 90000;
+      if (lastWakeAt >= since || lastStandbyAt >= since || lastManualInputAt >= since || lastSoftInputAt >= since) {
+        console.log('[power] no wake recovery for ' + w.key + ': the TV was in use around the wake time');
+        return;
+      }
       timerCheckInFlight = true;
       recoverMissedWake(w).catch(() => {}).finally(() => { timerCheckInFlight = false; });
       return;
@@ -2927,7 +2943,9 @@ const PowerSaverCtrl = (() => {
         return nextWake;
       }
       // After a restart (LG reboots daily): the saved record matches and LG still holds that timer.
-      if (sameRecord && !nextWake && hasLuna) {
+      // Far from the wake, write it as before (both Dhuhr wakes of 22 Dec fired from timers written after
+      // the reboot); close to it, never toggle what LG may already have reserved.
+      if (sameRecord && !nextWake && hasLuna && chosenWakeMs - now < 10 * 60000) {
         const kept = { key: chosen.key, occurrenceId, nightDim, name: chosen.name, wakeMs: chosenWakeMs, hour, minute, armed: true };
         if (classifyTimer(await readOnTimer(), kept) === 'ok') {
           nextWake = kept;
@@ -2974,6 +2992,7 @@ const PowerSaverCtrl = (() => {
     ]);
     if (gen !== activityGen) return false;
     if (!fg || fg.returnValue === false || !fg.appId || !power || power.returnValue === false) {
+      lastProbeFailed = true;
       console.warn('[power] standby skipped (source=probe-failed)');
       return false;
     }
@@ -3053,18 +3072,36 @@ const PowerSaverCtrl = (() => {
       if (autoWakeSession !== s) return;
       const left = Math.max(s.shutdownAt, s.softUntil || 0) - Date.now();
       if (left > 0) { postAdhanStandbyTimer = setTimeout(expire, left); if (postAdhanStandbyTimer.unref) postAdhanStandbyTimer.unref(); return; }
-      // A long Adhan may still be playing at the six-minute fallback.
-      const audio = TvMedia.status().state;
-      if (s.afterAdhanOff === 'immediate' && audio.isAdhan && (audio.loading || audio.playing) &&
-          Date.now() < s.prayerTimeMs + 10 * 60000) {
-        s.shutdownAt = Date.now() + 5000;
+      const now = Date.now();
+      // The next prayer's wake is due (a long session or launcher input ran into it): stay on through its
+      // Adhan rather than sleep through it, then finish 6 min after that prayer.
+      const next = armedWake;
+      if (next && next.armed && next.occurrenceId !== s.occurrenceId && next.wakeAt - now < 2 * 60000 &&
+          now < next.prayerTimeMs + 6 * 60000) {
+        s.shutdownAt = next.prayerTimeMs + 6 * 60000;
+        s.followPrayerTimeMs = next.prayerTimeMs;
+        console.log('[power] staying on for the ' + next.prayerKey + ' Adhan before standby');
         return armStandbyTimer(s);
       }
+      // A long Adhan may still be playing at the six-minute fallback.
+      const audio = TvMedia.status().state;
+      if ((s.afterAdhanOff === 'immediate' || s.followPrayerTimeMs) && audio.isAdhan && (audio.loading || audio.playing) &&
+          now < Math.max(s.prayerTimeMs, s.followPrayerTimeMs || 0) + 10 * 60000) {
+        s.shutdownAt = now + 5000;
+        return armStandbyTimer(s);
+      }
+      lastProbeFailed = false;
       // Keep ownership through both safety probes, including the localKey retry.
       goStandby().catch(err => console.warn('[power] standby:', err.message)).finally(() => {
         if (autoWakeSession !== s) return;
         // Launcher input during the attempt: keep the session and try again when it stops.
         if ((s.softUntil || 0) > Date.now() && DisplayCtrl.getStatus().powerState === 'Active') return armStandbyTimer(s);
+        // A failed probe on a loaded TV is not a reason to stay on for good: try again a few times.
+        if (lastProbeFailed && (s.probeRetries || 0) < 3 && DisplayCtrl.getStatus().powerState === 'Active') {
+          s.probeRetries = (s.probeRetries || 0) + 1;
+          s.shutdownAt = Date.now() + 30000;
+          return armStandbyTimer(s);
+        }
         clearAutoWake();
         if (s.nightDim && DisplayCtrl.getStatus().step === 1) {
           DisplayCtrl.restoreBacklight().catch(err => console.warn('[display] standby cleanup:', err.message));
@@ -3105,6 +3142,14 @@ const PowerSaverCtrl = (() => {
 
   function foregroundChanged(previous, current) {
     if (DisplayCtrl.getStatus().powerState !== 'Active') return;
+    const s = autoWakeSession;
+    // After the companion's own power-on, LG may bring back the last app once: go Home, keep the session.
+    if (s && s.ownWakeAt && Date.now() - s.ownWakeAt < OWN_WAKE_SETTLE_MS && previous === 'com.webos.app.home' &&
+        current !== 'com.webos.app.home' && current !== 'com.webos.app.screensaver') {
+      console.log('[power] ' + current + ' came up after the recovery power-on; back to Home');
+      lunaCall('luna://com.webos.applicationManager/launch', { id: 'com.webos.app.home' }).catch(() => {});
+      return;
+    }
     if (previous === 'com.webos.app.home' && current !== 'com.webos.app.screensaver') {
       markActivity('foreground-app');
     } else if (current === 'com.webos.app.home' && previous !== 'com.webos.app.screensaver') {
@@ -3151,10 +3196,17 @@ const PowerSaverCtrl = (() => {
       const s = autoWakeSession;
       if (s) {
         if (!s.softUntil) {
+          s.softSince = now;
           console.log('[power] auto-wake kept on by launcher input (source=' + source + (key !== null ? ':' + key : '') +
             '); standby 15 min after the last input');
+          // Someone may be watching: undo the night dim, keep the session.
+          if (s.nightDim) DisplayCtrl.restoreBacklight().catch(err => console.warn('[display] soft input restore failed:', err.message));
         }
-        s.softUntil = now + SOFT_INPUT_MS;
+        if (now - (s.softSince || now) < SOFT_MAX_MS) s.softUntil = now + SOFT_INPUT_MS;
+        else if (!s.softCapped) {
+          s.softCapped = true;
+          console.log('[power] launcher input for 2 h without a button, click or app; letting the wake finish');
+        }
       }
       return;
     }
@@ -3188,7 +3240,11 @@ const PowerSaverCtrl = (() => {
     // The companion powered the TV on itself because the On Timer did not (recoverMissedWake).
     const ours = !!companionWake && companionWake.occurrenceId === s.occurrenceId && now - companionWake.at <= COMPANION_WAKE_GRACE_MS;
     let reason = 'companion';
-    if (!ours) {
+    if (ours) {
+      lunaCall('luna://com.webos.service.tvpower/power/getPowerOnReason', {}).then(res => {
+        console.log('[power] recovery power-on reported by LG as ' + JSON.stringify(res && (res.reason || res.powerOnReason || res.powerOnType) || null));
+      }).catch(() => {});
+    } else {
       pendingReason = true;
       const res = await lunaCall('luna://com.webos.service.tvpower/power/getPowerOnReason', {}).catch(() => null);
       reason = String(res && (res.reason || res.powerOnReason || res.powerOnType) || '').replace(/[\s_-]/g, '');
@@ -3206,7 +3262,8 @@ const PowerSaverCtrl = (() => {
     armedWake = null;
     companionWake = null;
     autoWakeSession = s;
-    if (lastSoftInputAt >= s.wakeAt - 90000) s.softUntil = lastSoftInputAt + SOFT_INPUT_MS;
+    if (ours) s.ownWakeAt = now;
+    if (lastSoftInputAt >= s.wakeAt - 90000) { s.softUntil = lastSoftInputAt + SOFT_INPUT_MS; s.softSince = lastSoftInputAt; }
     scheduleShutdown(s);
     console.log('[power] auto-wake verified for ' + s.prayerKey + ' (reason=' + reason + ', afterAdhanOff=' + s.afterAdhanOff + ')' +
       (s.softUntil ? '; launcher input seen, standby 15 min after the last' : ''));

@@ -456,7 +456,7 @@ test('non-timer power reasons, external foreground and failed probes never autho
     const r = await boot();
     Object.assign(r.tv, override);
     r.completed();
-    await r.advance(minute);
+    await r.advance(3 * minute);                   // a failed probe is retried 3 times, 30 s apart
     assert.deepEqual(r.off, []);
     assert.equal(r.tv.backlight, 100);
   }
@@ -981,13 +981,15 @@ test('no recovery when the TV was on or used around the wake, and none after the
   r.power('Active Standby');                       // and off again
   await r.advance(5 * minute);
   assert.equal(r.calls.includes('powerOn'), false, r.logs.join('\n'));
-  // A recovery power-on that LG refuses is logged and not retried.
+  // A recovery power-on that LG refuses is retried on the next ticks, only inside the window.
   const q = await toStandby();
   const v = q.p.getConfig().nextWake;
   const orig = q.context.lunaCall;
   q.context.lunaCall = async (uri, payload) => uri.endsWith('/powerOn') ? (orig(uri, payload), { returnValue: false }) : orig(uri, payload);
-  await q.advance(v.wakeMs - clock(q) + 5 * minute);
-  assert.ok(q.calls.filter(c => c === 'powerOn').length <= 1);
+  await q.advance(v.wakeMs - clock(q) + 30 * minute);
+  const tries = q.calls.filter(c => c === 'powerOn').length;
+  assert.ok(tries >= 2 && tries <= 6, String(tries));
+  assert.ok(q.logs.some(l => String(l).includes('was refused; will retry')));
 });
 
 test('a phantom key before the wake is verified does not keep the TV on, warm or cold', async () => {
@@ -1082,10 +1084,13 @@ test('outside an auto-wake every launcher key still resets the idle timer', asyn
 });
 
 test('after a restart the saved timer is kept without a write when LG still holds it', async () => {
-  const start = Date.UTC(2026, 11, 20, 3, 8), prayer = start + 400 * minute, wakeAt = prayer - 5 * minute;
+  // Close to the wake (under 10 min) a timer LG still holds is kept; far from it, it is written as before.
+  const start = Date.UTC(2026, 11, 20, 3, 8), prayer = start + 12 * minute, wakeAt = prayer - 5 * minute;
   const record = { occurrenceId: 'dhuhr:' + prayer, prayerKey: 'dhuhr', prayerTimeMs: prayer, armedAt: start - minute,
     wakeAt, armed: true, nightDim: true, afterAdhanOff: 'immediate' };
-  const r = rig({ reason: 'remoteKey', extra: { 'auto-wake.json': JSON.stringify(record) } });
+  const extra = { 'auto-wake.json': JSON.stringify(record),
+    'prayers-schedule.json': JSON.stringify([{ key: 'dhuhr', name: 'dhuhr', timeMs: prayer }, { key: 'asr', name: 'asr', timeMs: prayer + 180 * minute }]) };
+  const r = rig({ reason: 'remoteKey', extra });
   const d = new r.context.Date(wakeAt);
   r.tv.timer = { onTimerEnable: 'on', onTimerHour: String(d.getHours()), onTimerMinute: String(d.getMinutes()) };
   const writes = timerWrites(r);
@@ -1093,7 +1098,7 @@ test('after a restart the saved timer is kept without a write when LG still hold
   assert.deepEqual(writes, [], r.logs.join('\n'));
   assert.equal(logged(r, 'kept On Timer for dhuhr'), 1);
   // The same restart with the timer gone re-arms it.
-  const q = rig({ reason: 'remoteKey', extra: { 'auto-wake.json': JSON.stringify(record) } });
+  const q = rig({ reason: 'remoteKey', extra });
   const qw = timerWrites(q);
   await q.advance(5000);
   assert.deepEqual(qw.at(-1), { onTimerEnable: 'on' });
@@ -1138,4 +1143,115 @@ test('a launcher key during the power-off checks stops that power-off and keeps 
   assert.ok(r.active());
   await r.advance(15 * minute);
   assert.deepEqual(r.off, ['remoteKey']);
+});
+
+// ---- Review 5b (Opus): recovery and soft-input edge cases ----
+
+test('no recovery power-on after a person switches the TV off around the wake time', async () => {
+  for (const offAt of [-30 * 1000, 45 * 1000, 200 * 1000]) {
+    const r = await toStandby();
+    const w = r.p.getConfig().nextWake;
+    await r.advance(w.wakeMs - clock(r) - 30 * minute);
+    r.tv.reason = 'remoteKey';
+    r.power('Active');                             // watching TV for half an hour before the wake
+    await r.advance(w.wakeMs - clock(r) + offAt);
+    r.power('Active Standby');                     // switched off with the power button
+    await r.advance(6 * minute);
+    assert.equal(r.calls.includes('powerOn'), false, 'off at ' + offAt + '\n' + r.logs.join('\n'));
+  }
+});
+
+test('a slow recovery power-on still becomes a verified wake that ends in standby', async () => {
+  const r = await toStandby();
+  const w = r.p.getConfig().nextWake;
+  const orig = r.context.lunaCall;
+  r.context.lunaCall = async (uri, payload) => uri.endsWith('/powerOn') ? (orig(uri, payload), null) : orig(uri, payload);
+  await r.advance(w.wakeMs - clock(r) + 95 * 1000);
+  assert.ok(r.logs.some(l => String(l).includes('did not answer; waiting for the TV')), r.logs.join('\n'));
+  await r.advance(60 * 1000);                     // the TV comes up a minute later
+  r.tv.reason = 'remoteKey';
+  r.power('Active');
+  await r.advance(4000);
+  assert.equal(r.active() && r.active().prayerKey, 'dhuhr', r.logs.join('\n'));
+  r.p.onAdhanEnded(r.active().occurrenceId);
+  await r.advance(20250);
+  assert.deepEqual(r.off, ['remoteKey', 'remoteKey']);
+});
+
+test('an app LG brings back after the recovery power-on does not cancel the wake', async () => {
+  const r = await toStandby();
+  const w = r.p.getConfig().nextWake;
+  await r.advance(w.wakeMs - clock(r) + 95 * 1000);
+  r.tv.reason = 'remoteKey';
+  r.power('Active');
+  await r.advance(4000);
+  assert.ok(r.active());
+  r.p.foregroundChanged(home, 'youtube.leanback.v4');
+  assert.ok(r.active(), r.logs.join('\n'));
+  assert.ok(r.logs.some(l => String(l).includes('came up after the recovery power-on')));
+  await r.advance(40000);
+  r.p.foregroundChanged(home, 'youtube.leanback.v4');   // later, a person opening an app still cancels
+  assert.equal(r.active(), null);
+});
+
+test('launcher input that runs into the next prayer keeps the TV on through that Adhan', async () => {
+  const start = Date.UTC(2026, 11, 20, 3, 8);
+  const sched = [{ key: 'fajr', name: 'fajr', timeMs: start + 5 * minute }, { key: 'dhuhr', name: 'dhuhr', timeMs: start + 30 * minute },
+    { key: 'asr', name: 'asr', timeMs: start + 300 * minute }];
+  const r = rig({ extra: { 'prayers-schedule.json': JSON.stringify(sched) } });
+  await r.advance(4000);
+  assert.ok(r.active());
+  r.onKey({ isTrusted: true, keyCode: 13, preventDefault() {} });
+  r.completed();
+  await r.advance(12 * minute);
+  r.onKey({ isTrusted: true, keyCode: 38, preventDefault() {} });   // soft until about +27 min; Dhuhr wakes at +25
+  await r.advance(20 * minute);                                      // now about +32 min, Dhuhr at +30
+  assert.deepEqual(r.off, [], r.logs.join('\n'));
+  assert.ok(r.logs.some(l => String(l).includes('staying on for the dhuhr Adhan')));
+  await r.advance(6 * minute);                                       // Dhuhr + 6 min
+  assert.deepEqual(r.off, ['remoteKey']);
+  assert.equal(r.p.getConfig().nextWake.key, 'asr');
+});
+
+test('LG reporting weekday or app in another form never re-writes a good timer', async () => {
+  const r = await toStandby();
+  Object.assign(r.tv.timer, { onTimerWeekday: '', onTimerAppId: '' });
+  const writes = timerWrites(r);
+  await r.advance(2 * 60 * minute);
+  assert.deepEqual(writes, []);
+  assert.equal(logged(r, 'On Timer fields: weekday=""'), 1);
+});
+
+test('an ordinary launcher key restores the night-dimmed picture and keeps the session', async () => {
+  const r = await boot();
+  assert.equal(r.tv.backlight, 0);
+  r.onKey({ isTrusted: true, keyCode: 38, preventDefault() {} });
+  await r.advance(1000);
+  assert.ok(r.active());
+  assert.equal(r.tv.backlight, 100);
+  // A key the TV sends by itself leaves the dim alone.
+  const q = await boot();
+  q.onKey({ isTrusted: true, keyCode: 1537 });
+  await q.advance(1000);
+  assert.equal(q.tv.backlight, 0);
+});
+
+test('launcher input alone keeps an unattended wake on for at most about two hours', async () => {
+  const r = await boot();
+  r.completed();
+  for (let i = 0; i < 20 && !r.off.length; i++) {
+    r.onKey({ isTrusted: true, keyCode: 13, preventDefault() {} });
+    await r.advance(12 * minute);
+  }
+  assert.deepEqual(r.off, ['remoteKey'], r.logs.join('\n'));
+  assert.ok(r.logs.some(l => String(l).includes('launcher input for 2 h')));
+});
+
+test('one failed safety probe at the end of a wake is retried, not left on for good', async () => {
+  const r = await boot();
+  let fails = 1;
+  r.tv.hook = op => { if (op === 'fg' && r.active() && r.active().adhanEnded && fails > 0) { fails--; r.tv.failProbe = true; } else if (op === 'fg') r.tv.failProbe = false; };
+  r.completed();
+  await r.advance(2 * minute);
+  assert.deepEqual(r.off, ['remoteKey'], r.logs.join('\n'));
 });
