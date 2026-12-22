@@ -2736,6 +2736,92 @@ const PowerSaverCtrl = (() => {
     return setTimerSettings({ onTimerEnable: 'off' });
   }
 
+  // LG can lose an On Timer written while the TV is powering off (seen on a real TV: armed at 11:56
+  // during the power-off, never fired at 14:34). Read the timer back once standby settles, re-write it
+  // after Always Ready has taken over, check it again before the wake, and log a wake that never came.
+  const TIMER_SETTLE_MS = 90 * 1000, TIMER_REFRESH_MS = 6 * 60000, TIMER_PERIODIC_MS = 20 * 60000;
+  const TIMER_MIN_LEAD_MS = 3 * 60000; // LG reserves the wake about 60 s ahead. Never touch it that late.
+  let timerChecks = { settle: false, refresh: false, preWake: '', missed: '' }, lastTimerCheckAt = 0;
+  let timerCheckInFlight = false;
+
+  async function readOnTimer() {
+    const res = await lunaCall('luna://com.webos.service.settings/getSystemSettings',
+      { category: 'time', keys: ['onTimerEnable', 'onTimerHour', 'onTimerMinute'] }).catch(() => null);
+    const s = res && res.returnValue !== false && res.settings;
+    return s && typeof s === 'object' ? s : null;
+  }
+
+  function describeTimer(t) {
+    if (!t) return 'unreadable';
+    return String(t.onTimerEnable) + ' ' + pad2(Number(t.onTimerHour)) + ':' + pad2(Number(t.onTimerMinute));
+  }
+
+  function timerMatches(t, w) {
+    return !!t && t.onTimerEnable === 'on' && Number(t.onTimerHour) === w.hour && Number(t.onTimerMinute) === w.minute;
+  }
+
+  function inStandby() {
+    const ps = DisplayCtrl.getStatus().powerState;
+    return !!ps && ps !== 'Active' && ps !== 'Screen Off';
+  }
+
+  // refresh: re-write the timer even when it reads back correctly, so LG re-registers the wake.
+  function verifyOnTimer(why, refresh) {
+    lastTimerCheckAt = Date.now();
+    return enqueueTimerOp(async () => {
+      const w = nextWake;
+      if (!hasLuna || !w || !w.armed || !armedWake || armedWake.occurrenceId !== w.occurrenceId) return null;
+      if (w.wakeMs - Date.now() < TIMER_MIN_LEAD_MS) return null;
+      const want = pad2(w.hour) + ':' + pad2(w.minute);
+      const before = await readOnTimer();
+      if (w !== nextWake) return null;
+      const ok = timerMatches(before, w);
+      if (ok && !refresh) {
+        console.log('[power] On Timer checked (' + why + '): on ' + want + ' for ' + w.key);
+        return true;
+      }
+      if (!ok) console.warn('[power] On Timer wrong (' + why + '): expected on ' + want + ', TV has ' + describeTimer(before) + '; re-arming');
+      try {
+        await armOnTimer(w.hour, w.minute);
+      } catch (err) {
+        console.warn('[power] On Timer re-arm failed (' + why + '):', err && err.message);
+        return false;
+      }
+      const after = await readOnTimer();
+      const good = timerMatches(after, w);
+      if (good) console.log('[power] On Timer ' + (ok ? 'refreshed' : 're-armed') + ' (' + why + '): on ' + want + ' for ' + w.key);
+      else console.warn('[power] On Timer not confirmed after re-arm (' + why + '): TV has ' + describeTimer(after));
+      return good;
+    });
+  }
+
+  function checkOnTimerTick(now) {
+    if (!hasLuna || timerCheckInFlight) return;
+    const w = nextWake;
+    let job = null;
+    if (w && w.armed && armedWake && armedWake.occurrenceId === w.occurrenceId && !autoWakeSession &&
+        now >= w.wakeMs + 2 * 60000 && now < w.wakeMs + 6 * 60000 && timerChecks.missed !== w.occurrenceId && inStandby()) {
+      timerChecks.missed = w.occurrenceId;
+      timerCheckInFlight = true;
+      readOnTimer().then(t => {
+        console.warn('[power] On Timer did not wake the TV for ' + w.key + ' at ' + pad2(w.hour) + ':' + pad2(w.minute) +
+          ' (power=' + DisplayCtrl.getStatus().powerState + ', TV timer ' + describeTimer(t) + ')');
+      }).catch(() => {}).finally(() => { timerCheckInFlight = false; });
+      return;
+    }
+    if (!inStandby() || !lastStandbyAt) return;
+    const since = now - lastStandbyAt;
+    if (!timerChecks.settle && since >= TIMER_SETTLE_MS) { timerChecks.settle = true; job = ['standby settled', false]; }
+    else if (!timerChecks.refresh && since >= TIMER_REFRESH_MS) { timerChecks.refresh = true; job = ['after standby', true]; }
+    else if (w && w.armed && timerChecks.preWake !== w.occurrenceId && w.wakeMs - now <= 5 * 60000 && w.wakeMs - now >= TIMER_MIN_LEAD_MS) {
+      timerChecks.preWake = w.occurrenceId; job = ['before wake', false];
+    }
+    else if (now - lastTimerCheckAt >= TIMER_PERIODIC_MS) job = ['periodic', false];
+    if (!job) return;
+    timerCheckInFlight = true;
+    verifyOnTimer(job[0], job[1]).catch(() => {}).finally(() => { timerCheckInFlight = false; });
+  }
+
   function armNextPrayerWake(opts) {
     const forceDisarm = !!(opts && opts.forceDisarm);
     return enqueueTimerOp(async () => {
@@ -2765,6 +2851,14 @@ const PowerSaverCtrl = (() => {
         return null;
       }
       const chosenWakeMs = chosen.wakeAt;
+      // Already armed for this exact wake: don't re-write it (e.g. just before a power-off, when LG can
+      // drop the write). The standby checks read it back and repair it.
+      if (nextWake && nextWake.armed && armedWake && armedWake.armed && !disarmPending &&
+          nextWake.occurrenceId === chosen.key + ':' + chosen.timeMs && nextWake.wakeMs === chosenWakeMs &&
+          armedWake.occurrenceId === nextWake.occurrenceId && armedWake.afterAdhanOff === cfg.afterAdhanOff &&
+          armedWake.nightDim === (chosen.key !== 'fajr' || cfg.fajrNightDim)) {
+        return nextWake;
+      }
       const owned = { occurrenceId: chosen.key + ':' + chosen.timeMs, prayerKey: chosen.key,
         prayerTimeMs: chosen.timeMs, armedAt: now, wakeAt: chosenWakeMs, afterAdhanOff: cfg.afterAdhanOff,
         nightDim: chosen.key !== 'fajr' || cfg.fajrNightDim, armed: false };
@@ -2855,7 +2949,8 @@ const PowerSaverCtrl = (() => {
 
   function noteStandby() {
     activityGen++;
-    lastStandbyAt = Date.now();
+    lastStandbyAt = lastTimerCheckAt = Date.now();
+    timerChecks.settle = timerChecks.refresh = false;
   }
 
   function clearAutoWake() {
@@ -2926,13 +3021,31 @@ const PowerSaverCtrl = (() => {
     }
   }
 
-  function markActivity(source) {
+  // Remote buttons a person presses to use the launcher. Other key events reach the page without anyone
+  // touching the remote (pointer show/hide 1536/1537, IME 229, key 0, power and volume echoes) and must
+  // not keep the TV on after an unattended prayer wake. Seen on a real TV: cancelled at Asr, nobody there.
+  const HUMAN_LAUNCHER_KEYS = new Set([8, 13, 19, 27, 33, 34, 37, 38, 39, 40, 403, 404, 405, 406,
+    412, 413, 415, 417, 457, 458, 461, 10252]);
+  for (let k = 48; k <= 57; k++) HUMAN_LAUNCHER_KEYS.add(k);
+  for (let k = 96; k <= 105; k++) HUMAN_LAUNCHER_KEYS.add(k);
+  let ignoredKeyLog = '';
+
+  function markActivity(source, detail) {
+    const key = detail && Number.isInteger(detail.key) ? detail.key : null;
+    if (autoWakeSession && source === 'launcher-key' && key !== null && !HUMAN_LAUNCHER_KEYS.has(key)) {
+      const tag = autoWakeSession.occurrenceId + ':' + key;
+      if (ignoredKeyLog !== tag) {
+        ignoredKeyLog = tag;
+        console.log('[power] launcher key ' + key + ' ignored during auto-wake (not a remote button)');
+      }
+      return;
+    }
     activityGen++;
     lastManualInputAt = lastActivityMs = Date.now();
     if (autoWakeSession) {
       const dimmed = autoWakeSession.nightDim;
       clearAutoWake();
-      console.log('[power] auto-wake session cancelled by activity (source=' + source + ')');
+      console.log('[power] auto-wake session cancelled by activity (source=' + source + (key !== null ? ':' + key : '') + ')');
       // Queue behind even an in-flight dim, without lighting a sleeping panel.
       if (dimmed) DisplayCtrl.restoreBacklight().catch(err => console.warn('[display] activity restore failed:', err.message));
     }
@@ -3118,6 +3231,7 @@ const PowerSaverCtrl = (() => {
         if (disarmPending || ((cfg.prayerWake || nextAlarm()) && (!nextWake || !nextWake.armed || now > nextWake.wakeMs + 6 * 60000))) {
           armNextPrayerWake().catch(() => {});
         }
+        checkOnTimerTick(now);
         const gen = activityGen;
         const stillIdle = () => {
           const dm = DisplayCtrl.getStatus(), audio = TvMedia.status().state;
@@ -7970,10 +8084,13 @@ const server = http.createServer(async (req,res) => {
       result = await PowerSaverCtrl.updatePrayers(await readBody(req));
     }
     else if (req.method === 'POST' && route === '/api/power/activity') {
-      const { source } = objectBody(await readBody(req, 512));
+      const { source, key } = objectBody(await readBody(req, 512));
       // Previous launchers sent {} for keys and clicks. Never log arbitrary request text.
+      const keyCode = source === 'launcher-key' && Number.isInteger(key) && key >= 0 && key <= 65535 ? key : null;
       if (source === undefined) PowerSaverCtrl.markActivity('legacy-launcher');
-      else if (['launcher-key', 'launcher-click', 'launcher-launch'].includes(source)) PowerSaverCtrl.markActivity(source);
+      else if (['launcher-key', 'launcher-click', 'launcher-launch'].includes(source)) {
+        PowerSaverCtrl.markActivity(source, keyCode !== null ? { key: keyCode } : undefined);
+      }
       result = { ok: true };
     }
     else if (req.method === 'POST' && route === '/api/custom') {

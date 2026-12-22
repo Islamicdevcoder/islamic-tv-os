@@ -620,15 +620,20 @@
       body: JSON.stringify(settings || {})
     }).catch(() => {});
   }
-  let _lastActivityReportMs = 0;
-  function reportActivity(source) {
+  let _lastActivityReportMs = 0, _lastActivitySig = '';
+  function reportActivity(source, key) {
     const now = Date.now();
-    if (source !== 'launcher-launch' && now >= _lastActivityReportMs && now - _lastActivityReportMs < 500) return;
+    const code = Number.isInteger(key) ? key : undefined;
+    // Throttle repeats of the same input only, so a key the TV sends by itself never hides a real press.
+    const sig = source + ':' + (code === undefined ? '' : code);
+    if (source !== 'launcher-launch' && sig === _lastActivitySig && now >= _lastActivityReportMs &&
+        now - _lastActivityReportMs < 500) return;
     _lastActivityReportMs = now;
+    _lastActivitySig = sig;
     companionFetch(base + '/api/power/activity', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ source })
+      body: JSON.stringify(code === undefined ? { source } : { source, key: code })
     }).catch(() => {});
   }
 

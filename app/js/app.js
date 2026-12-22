@@ -6809,7 +6809,10 @@
   let pointerEnabled = false, lastPtrX = -1, lastPtrY = -1, lastRepeatAt = 0;
   const ND_IDLE_PASSTHROUGH = [461, 27, 8, 403, 404, 37, 39, 412, 413, 415, 417, 19, 10252, 179];
   function reportActivityDirect(e, source) {
-    if (e.isTrusted && capabilities().isRootedLg && hasBridge('reportActivity')) window.TvBridge.reportActivity(source);
+    // The key code lets the companion tell a remote button from a key event the TV sends by itself.
+    if (e.isTrusted && capabilities().isRootedLg && hasBridge('reportActivity')) {
+      window.TvBridge.reportActivity(source, source === 'launcher-key' ? (e.keyCode | 0) : undefined);
+    }
   }
   function onKey(e) {
     if (e.keyCode || (e.key && e.key !== 'Unidentified')) reportActivityDirect(e, 'launcher-key');

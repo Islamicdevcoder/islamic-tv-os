@@ -51,7 +51,8 @@ function rig({ wake = true, mode = 'immediate', reason = 'onTimer', saved = {}, 
     ...Object.entries(extra)
   ]);
   const audio = {}, logs = [], calls = [], off = [], screens = [];
-  const tv = { fg: home, power: 'Active', backlight: 100, reason, silent: new Set() };
+  const tv = { fg: home, power: 'Active', backlight: 100, reason, silent: new Set(),
+    timer: { onTimerEnable: 'off', onTimerHour: '0', onTimerMinute: '0' } };
   const get = file => {
     if (!files.has(file)) throw Object.assign(Error('missing'), { code: 'ENOENT' });
     return files.get(file);
@@ -80,8 +81,10 @@ function rig({ wake = true, mode = 'immediate', reason = 'onTimer', saved = {}, 
       if (tv.hook) tv.hook(op, payload);
       if (op === 'getPowerOnReason') return { reason: tv.reason };
       if (op === 'getPowerState') return { state: tv.power };
+      if (op === 'getSystemSettings' && payload.category === 'time') return tv.timerUnreadable ? null : { returnValue: true, settings: { ...tv.timer } };
       if (op === 'getSystemSettings') return { settings: { backlight: tv.backlight } };
       if (op === 'setSystemSettings' && payload.category === 'picture') tv.backlight = Number(payload.settings.backlight);
+      if (op === 'setSystemSettings' && payload.category === 'time') Object.assign(tv.timer, payload.settings);
       if (op === 'fg') return tv.failProbe ? null : { appId: tv.fg };
       if (op === 'powerOff') { off.push(payload.reason); return { returnValue: !tv.rejectOff }; }
       return { returnValue: true };
@@ -397,7 +400,8 @@ for (const [source, input] of [
   assert.equal(r.active(), null);
   assert.equal(r.tv.backlight, 100);
   assert.equal(r.d.getStatus().step, 0);
-  assert.ok(r.logs.some(line => line.includes('cancelled by activity (source=' + source + ')')));
+  const tag = source === 'launcher-key' ? source + ':13' : source;
+  assert.ok(r.logs.some(line => line.includes('cancelled by activity (source=' + tag + ')')), r.logs.join('\n'));
   r.completed();
   await r.advance(65 * minute);
   assert.deepEqual(r.off, []);
@@ -858,4 +862,128 @@ test('the persistent log never outgrows its cap and keeps the last lines on exit
   tick(); land();
   assert.equal(truncated, 1);
   assert.ok(disk.get(file).length < 256 * 1024, String(disk.get(file).length));
+});
+
+// ---- On Timer kept alive through standby, and key events the TV sends by itself ----
+
+const pickTimer = t => ({ onTimerEnable: t.onTimerEnable, onTimerHour: t.onTimerHour, onTimerMinute: t.onTimerMinute });
+const armedFor = r => { const w = r.p.getConfig().nextWake; return { onTimerEnable: 'on', onTimerHour: String(w.hour), onTimerMinute: String(w.minute) }; };
+async function toStandby() {
+  const r = await boot();
+  r.completed();
+  await r.advance(20250);
+  assert.deepEqual(r.off, ['remoteKey']);
+  r.power('Active Standby');
+  await flush();
+  assert.equal(r.p.getConfig().nextWake.key, 'dhuhr');
+  return r;
+}
+
+test('a timer LG dropped during the power-off is found and re-armed once standby settles', async () => {
+  const r = await toStandby();
+  const want = armedFor(r);
+  r.tv.timer = { onTimerEnable: 'off', onTimerHour: '0', onTimerMinute: '0' };   // LG lost the write
+  await r.advance(2 * minute);
+  assert.deepEqual(pickTimer(r.tv.timer), want, r.logs.join('\n'));
+  assert.ok(r.logs.some(l => String(l).includes('On Timer wrong (standby settled)')), r.logs.join('\n'));
+  assert.ok(r.logs.some(l => String(l).includes('On Timer re-armed (standby settled)')));
+});
+
+test('a correct timer is re-written once after Always Ready, then only read', async () => {
+  const r = await toStandby();
+  const writes = [];
+  r.tv.hook = (op, p) => { if (op === 'setSystemSettings' && p.category === 'time') writes.push(p.settings); };
+  await r.advance(2 * minute);
+  assert.deepEqual(writes, [], 'settle check reads only when the timer is right');
+  assert.ok(r.logs.some(l => String(l).includes('On Timer checked (standby settled)')));
+  await r.advance(5 * minute);
+  assert.equal(writes.length, 3, JSON.stringify(writes));            // off, hour/minute, on
+  assert.deepEqual(pickTimer(r.tv.timer), armedFor(r));
+  assert.ok(r.logs.some(l => String(l).includes('On Timer refreshed (after standby)')));
+  writes.length = 0;
+  await r.advance(60 * minute);
+  assert.deepEqual(writes, [], 'periodic checks never re-write a correct timer');
+  assert.ok(r.logs.some(l => String(l).includes('On Timer checked (periodic)')));
+});
+
+test('the timer is never touched in the last three minutes before the wake', async () => {
+  const r = await toStandby();
+  const w = r.p.getConfig().nextWake;
+  const writes = [];
+  r.tv.hook = (op, p) => { if (op === 'setSystemSettings' && p.category === 'time') writes.push({ at: r.context.Date.now(), ...p.settings }); };
+  r.tv.timer.onTimerEnable = 'off';
+  // Jump to just before the wake: the settle/refresh checks fall inside the no-touch window.
+  await r.advance(w.wakeMs - r.context.Date.now() - 2.5 * minute);
+  writes.length = 0;
+  r.p.noteStandby();
+  r.tv.timer.onTimerEnable = 'off';
+  await r.advance(2 * minute);
+  assert.deepEqual(writes, []);
+});
+
+test('a wake that never came is logged with the TV timer, once', async () => {
+  const r = await toStandby();
+  const w = r.p.getConfig().nextWake;
+  await r.advance(w.wakeMs + 2 * minute - r.context.Date.now() + 30000);
+  const hits = r.logs.filter(l => String(l).includes('On Timer did not wake the TV for dhuhr'));
+  assert.equal(hits.length, 1, r.logs.join('\n'));
+  assert.match(String(hits[0]), /power=Active Standby, TV timer on \d\d:\d\d/);
+  await r.advance(3 * minute);
+  assert.equal(r.logs.filter(l => String(l).includes('did not wake the TV')).length, 1);
+});
+
+test('going to standby does not re-write a timer that is already armed for the same wake', async () => {
+  const r = await boot();
+  const writes = [];
+  r.tv.hook = (op, p) => { if (op === 'setSystemSettings' && p.category === 'time') writes.push(p.settings); };
+  r.completed();
+  await r.advance(20250);
+  assert.deepEqual(r.off, ['remoteKey']);
+  assert.deepEqual(writes, [], JSON.stringify(writes));
+});
+
+test('key events the TV sends by itself never cancel an unattended wake; remote buttons do', async () => {
+  for (const code of [1536, 1537, 229, 409, 447, 448, 449]) {
+    const r = await boot();
+    r.onKey({ isTrusted: true, keyCode: code });
+    await flush();
+    assert.ok(r.active(), 'key ' + code + ' cancelled the session');
+    assert.ok(r.logs.some(l => String(l).includes('launcher key ' + code + ' ignored during auto-wake')));
+    r.completed();
+    await r.advance(20250);
+    assert.deepEqual(r.off, ['remoteKey'], 'key ' + code + ' kept the TV on');
+  }
+  for (const code of [13, 37, 461, 49, 403]) {
+    const r = await boot();
+    r.onKey({ isTrusted: true, keyCode: code, preventDefault() {} });
+    await flush();
+    assert.equal(r.active(), null, 'key ' + code + ' did not cancel');
+  }
+  // A launcher from before the upgrade sends no key code: still treated as a person.
+  const r = await boot();
+  await r.request({ source: 'launcher-key' });
+  assert.equal(r.active(), null);
+  // Junk key values are dropped, never logged.
+  const j = await boot();
+  await j.request({ source: 'launcher-key', key: 'x'.repeat(40) });
+  assert.equal(j.active(), null);
+  assert.ok(!j.logs.join(' ').includes('xxxx'));
+});
+
+test('a TV key event right before a real press does not swallow the press', async () => {
+  const r = await boot();
+  r.onKey({ isTrusted: true, keyCode: 1537 });
+  r.onKey({ isTrusted: true, keyCode: 13, preventDefault() {} });
+  await flush(); await flush();
+  assert.equal(r.active(), null, r.logs.join('\n'));
+});
+
+test('outside an auto-wake every launcher key still counts as activity for the idle timer', async () => {
+  const r = rig({ wake: false });
+  await r.advance(4000);
+  const before = r.p.getConfig();
+  r.onKey({ isTrusted: true, keyCode: 1537 });
+  await flush();
+  assert.equal(r.logs.some(l => String(l).includes('ignored during auto-wake')), false);
+  assert.ok(before);
 });
