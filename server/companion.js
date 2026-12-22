@@ -2912,11 +2912,15 @@ const PowerSaverCtrl = (() => {
     if (!c || autoWakeSession) return;
     const ps = DisplayCtrl.getStatus().powerState;
     if (ps === 'Active' && lastWakeAt >= c.at && now - lastWakeAt > 20000) {
+      // Someone is using it now, or we have tried for 10 min: leave it to them.
+      if (lastManualInputAt >= c.at || lastSoftInputAt >= c.at || (c.tries || 0) >= 20) { companionWake = null; return; }
+      if (!c.tries) console.warn('[power] recovery power-on could not be verified as the ' + c.occurrenceId.split(':')[0] + ' wake; back to standby');
+      c.tries = (c.tries || 0) + 1;
+      // Retried on each tick: a probe can fail, or another app can be in front for a moment.
+      goStandby(activityGen, null, { ignoreDue: true }).catch(err => console.warn('[power] standby:', err.message));
+    } else if (ps !== 'Active' && c.tries) {
       companionWake = null;
-      if (lastManualInputAt >= c.at || lastSoftInputAt >= c.at) return;
-      console.warn('[power] recovery power-on could not be verified as the ' + c.occurrenceId.split(':')[0] + ' wake; back to standby');
-      goStandby().catch(err => console.warn('[power] standby:', err.message));
-    } else if (now - c.at > COMPANION_WAKE_GRACE_MS) {
+    } else if (!c.tries && now - c.at > COMPANION_WAKE_GRACE_MS) {
       companionWake = null;
       console.warn('[power] recovery power-on did not bring the TV up');
     }
@@ -3064,13 +3068,13 @@ const PowerSaverCtrl = (() => {
     return true;
   }
 
-  async function goStandby(gen = activityGen, stillIdle) {
+  async function goStandby(gen = activityGen, stillIdle, opts) {
     if (standbyInFlight) return;
     standbyInFlight = true;
     try {
       // Never sleep through a prayer wake that is due now (idle standby, or a session that ran long).
       const due = armedWake, now = Date.now();
-      if (due && due.armed && (!autoWakeSession || due.occurrenceId !== autoWakeSession.occurrenceId) &&
+      if (!(opts && opts.ignoreDue) && due && due.armed && (!autoWakeSession || due.occurrenceId !== autoWakeSession.occurrenceId) &&
           due.wakeAt - now < 2 * 60000 && now < due.prayerTimeMs + 6 * 60000) {
         console.log('[power] standby skipped: the ' + due.prayerKey + ' wake is due');
         return;

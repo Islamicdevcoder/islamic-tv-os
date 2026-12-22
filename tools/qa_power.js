@@ -1365,3 +1365,19 @@ test('no recovery for a prayer silenced meanwhile, and none once the Adhan time 
   assert.ok(q.calls.includes('powerOn'), q.logs.join('\n'));
   assert.ok(q.logs.some(l => String(l).includes('no recovery: too late for the Adhan')), q.logs.join('\n'));
 });
+
+test('the back-to-standby fail-safe after an unverified own power-on retries past a busy moment', async () => {
+  const r = await toStandby();
+  const w = r.p.getConfig().nextWake;
+  await r.advance(w.wakeMs - clock(r) + 90 * 1000);
+  r.tv.silent.add('dhuhr');
+  await r.p.adhanChanged();
+  r.tv.reason = 'remoteKey';
+  r.tv.fg = 'com.webos.app.hdmi1';                 // LG resumed the last input for a moment
+  r.power('Active');
+  await r.advance(60 * 1000);
+  assert.deepEqual(r.off, ['remoteKey'], r.logs.join('\n'));
+  r.tv.fg = home;
+  await r.advance(60 * 1000);
+  assert.deepEqual(r.off, ['remoteKey', 'remoteKey'], r.logs.join('\n'));
+});
