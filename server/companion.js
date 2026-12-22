@@ -2831,14 +2831,17 @@ const PowerSaverCtrl = (() => {
     return '';
   }
 
-  function verifyOnTimer(why) {
+  // LG switches the one-shot timer off after it fires, which can undo an arm made in the first seconds of
+  // a wake (living room, 22 Dec: "TV has off 18:18"). beforeOff: check and repair while still Active, since
+  // a timer written later, in Always Ready, is stored but does not wake the TV (bedroom, 22 Dec).
+  function verifyOnTimer(why, beforeOff) {
     lastTimerCheckAt = Date.now();
     return enqueueTimerOp(async () => {
       const w = nextWake;
-      if (!hasLuna || !timerOwned(w) || !inStandby()) return null;
+      if (!hasLuna || !timerOwned(w) || (!beforeOff && !inStandby())) return null;
       const want = pad2(w.hour) + ':' + pad2(w.minute);
       const t = await readOnTimer();
-      if (!timerOwned(w) || !inStandby()) return null;
+      if (!timerOwned(w) || (!beforeOff && !inStandby())) return null;
       noteTimerExtras(t);
       const state = classifyTimer(t, w);
       if (state === 'unknown') {
@@ -2888,9 +2891,11 @@ const PowerSaverCtrl = (() => {
       (blocked ? '; no recovery: ' + blocked : '; powering on'));
     if (blocked) return;
     companionWake = { occurrenceId: w.occurrenceId, at: now };
-    const res = await lunaCall('luna://com.webos.service.tvpower/power/powerOn', {}).catch(() => null);
+    // LG rejects the call without a reason ("'reason' is needed, invalid param"): seen at Maghrib, 22 Dec.
+    const res = await lunaCall('luna://com.webos.service.tvpower/power/powerOn', { reason: 'remoteKey' }).catch(() => null);
     if (res && res.returnValue === false) {
-      console.warn('[power] power-on for the missed ' + w.key + ' wake was refused; will retry');
+      console.warn('[power] power-on for the missed ' + w.key + ' wake was refused; will retry (' +
+        String(res.errorText || res.errorCode || 'no error text').slice(0, 120) + ')');
       companionWake = null;
       timerChecks.missed = '';
       // The TV came on meanwhile, but not because of us: it is a person's, not an unattended wake.
@@ -3005,9 +3010,10 @@ const PowerSaverCtrl = (() => {
         return nextWake;
       }
       // After a restart (LG reboots daily): the saved record matches and LG still holds that timer.
-      // Far from the wake, write it as before (both Dhuhr wakes of 22 Dec fired from timers written after
-      // the reboot); close to it, never toggle what LG may already have reserved.
-      if (sameRecord && !nextWake && hasLuna && chosenWakeMs - now < 10 * 60000) {
+      // After an LG reboot, far from the wake, write it as before (both Dhuhr wakes of 22 Dec fired from such
+      // timers). Close to the wake, or when only the companion restarted, keep what LG holds: a re-write in
+      // Always Ready would replace a timer that works with one that does not.
+      if (sameRecord && !nextWake && hasLuna && (chosenWakeMs - now < 10 * 60000 || os.uptime() > 15 * 60)) {
         const kept = { key: chosen.key, occurrenceId, nightDim, name: chosen.name, wakeMs: chosenWakeMs, hour, minute, armed: true };
         const st = classifyTimer(await readOnTimer(), kept);
         if (st !== 'wrong') {
@@ -3089,6 +3095,7 @@ const PowerSaverCtrl = (() => {
       if (gen !== activityGen) return;
       if (cfg.prayerWake || nextAlarm()) {
         await armNextPrayerWake().catch(() => {});
+        await verifyOnTimer('before power-off', true).catch(() => {});
         await timerQueue;
         // A timer written in the last few seconds (by anyone) gets time to settle before the power-off.
         const settle = lastTimerWriteAt + 5000 - Date.now();
@@ -7567,7 +7574,7 @@ const RemoteCtrl = (() => {
       }
       case 'power-on': {
         if (!hasLuna) return { ok: true, simulated: true };
-        await lunaCall('luna://com.webos.service.tvpower/power/powerOn', {}).catch(() => {});
+        await lunaCall('luna://com.webos.service.tvpower/power/powerOn', { reason: 'remoteKey' }).catch(() => {});
         await lunaCall('luna://com.webos.service.tvpower/power/turnOnScreen', {}).catch(() => {});
         return { ok: true };
       }

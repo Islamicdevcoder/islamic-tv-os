@@ -51,7 +51,7 @@ function rig({ wake = true, mode = 'immediate', reason = 'onTimer', saved = {}, 
     ...Object.entries(extra)
   ]);
   const audio = {}, logs = [], calls = [], off = [], screens = [];
-  const tv = { fg: home, power: 'Active', backlight: 100, reason, silent: new Set(),
+  const tv = { uptime: 60, fg: home, power: 'Active', backlight: 100, reason, silent: new Set(),
     timer: { onTimerEnable: 'off', onTimerHour: '0', onTimerMinute: '0' } };
   const get = file => {
     if (!files.has(file)) throw Object.assign(Error('missing'), { code: 'ENOENT' });
@@ -65,7 +65,7 @@ function rig({ wake = true, mode = 'immediate', reason = 'onTimer', saved = {}, 
     setTimeout: (fn, ms) => schedule(fn, ms), setInterval: (fn, ms) => schedule(fn, ms, ms),
     clearTimeout: t => timers.delete(t), clearInterval: t => timers.delete(t),
     delay: ms => new Promise(resolve => schedule(resolve, ms)),
-    path: path.posix, process: { pid: 123 }, storageDir: '', cacheDir: '', hasLuna: true,
+    path: path.posix, os: { uptime: () => tv.uptime }, process: { pid: 123 }, storageDir: '', cacheDir: '', hasLuna: true,
     fs: { existsSync: name => files.has(name), readFileSync: get, mkdirSync() {} },
     fsp: { stat: async file => get(file), readFile: async file => get(file),
       writeFile: async (file, value) => files.set(file, value), unlink: async file => files.delete(file),
@@ -89,6 +89,8 @@ function rig({ wake = true, mode = 'immediate', reason = 'onTimer', saved = {}, 
         Object.assign(tv.timer, payload.settings);
       }
       if (op === 'fg') return tv.failProbe ? null : { appId: tv.fg };
+      // Real LG behaviour (22 Dec): powerOn without a reason is an invalid call.
+      if (op === 'powerOn' && !(payload && payload.reason)) return { returnValue: false, errorText: "'reason' is needed, invalid param" };
       if (op === 'powerOff') { off.push(payload.reason); return { returnValue: !tv.rejectOff }; }
       return { returnValue: true };
     },
@@ -905,12 +907,13 @@ test('a timer LG lost is repaired once standby settles, without ever writing "of
   assert.equal(logged(r, 'On Timer repaired (standby settled)'), 1);
 });
 
-test('a correct timer is only read in standby, never re-written, and "checked" is logged once', async () => {
+test('a correct timer is only read in standby, never re-written, and "checked" is logged once per phase', async () => {
   const r = await toStandby();
   const writes = timerWrites(r);
   await r.advance(6 * 60 * minute);
   assert.deepEqual(writes, []);
-  assert.equal(logged(r, 'On Timer checked'), 1, r.logs.join('\n'));
+  assert.equal(logged(r, 'On Timer checked (before power-off)'), 1, r.logs.join('\n'));
+  assert.equal(logged(r, 'On Timer checked'), 2, r.logs.join('\n'));      // and once in standby
 });
 
 test('an unreadable timer is never written, and that is logged once', async () => {
@@ -1219,7 +1222,7 @@ test('LG reporting weekday or app in another form never re-writes a good timer',
   const writes = timerWrites(r);
   await r.advance(2 * 60 * minute);
   assert.deepEqual(writes, []);
-  assert.equal(logged(r, 'On Timer fields: weekday=""'), 1);
+  assert.equal(logged(r, 'On Timer fields: weekday='), 1);
 });
 
 test('an ordinary launcher key restores the night-dimmed picture and keeps the session', async () => {
@@ -1380,4 +1383,50 @@ test('the back-to-standby fail-safe after an unverified own power-on retries pas
   r.tv.fg = home;
   await r.advance(60 * 1000);
   assert.deepEqual(r.off, ['remoteKey', 'remoteKey'], r.logs.join('\n'));
+});
+
+// ---- Maghrib, 22 Dec: what the real TVs did ----
+
+test('the recovery power-on carries the reason LG requires', async () => {
+  const r = await toStandby();
+  const w = r.p.getConfig().nextWake;
+  const sent = [];
+  r.tv.hook = (op, p) => { if (op === 'powerOn') sent.push(p && p.reason); };
+  await r.advance(w.wakeMs - clock(r) + 95 * 1000);
+  assert.deepEqual(sent, ['remoteKey'], r.logs.join('\n'));
+  assert.equal(logged(r, 'was refused'), 0);
+  assert.ok(!/power\/powerOn', \{\}/.test(server), 'no caller may omit the reason');
+});
+
+test('a timer LG switched off after firing is repaired before the power-off, then given time to settle', async () => {
+  const r = await boot();
+  const want = armedFor(r);
+  r.tv.timer.onTimerEnable = 'off';                // LG ends its one-shot timer just after our early arm
+  let wroteAt = 0, offAt = 0;
+  r.tv.hook = (op, p) => {
+    if (op === 'setSystemSettings' && p.category === 'time') wroteAt = clock(r);
+    if (op === 'powerOff' && !offAt) offAt = clock(r);
+  };
+  r.completed();
+  await r.advance(26 * 1000);
+  assert.deepEqual(r.off, ['remoteKey'], r.logs.join('\n'));
+  assert.deepEqual(pickTimer(r.tv.timer), want);
+  assert.equal(logged(r, 'On Timer repaired (before power-off)'), 1);
+  assert.ok(wroteAt && offAt - wroteAt >= 5000, String(offAt - wroteAt));
+});
+
+test('a companion restart keeps a working timer far from the wake; an LG reboot writes it again', async () => {
+  const start = Date.UTC(2026, 11, 20, 3, 8), prayer = start + 400 * minute, wakeAt = prayer - 5 * minute;
+  const record = { occurrenceId: 'dhuhr:' + prayer, prayerKey: 'dhuhr', prayerTimeMs: prayer, armedAt: start - minute,
+    wakeAt, armed: true, nightDim: true, afterAdhanOff: 'immediate' };
+  for (const [uptime, writesExpected] of [[6 * 3600, 0], [60, 3]]) {
+    const r = rig({ reason: 'remoteKey', extra: { 'auto-wake.json': JSON.stringify(record),
+      'prayers-schedule.json': JSON.stringify([{ key: 'dhuhr', name: 'dhuhr', timeMs: prayer }]) } });
+    r.tv.uptime = uptime;
+    const d = new r.context.Date(wakeAt);
+    r.tv.timer = { onTimerEnable: 'on', onTimerHour: String(d.getHours()), onTimerMinute: String(d.getMinutes()) };
+    const writes = timerWrites(r);
+    await r.advance(5000);
+    assert.equal(writes.length, writesExpected, 'uptime ' + uptime + '\n' + r.logs.join('\n'));
+  }
 });
