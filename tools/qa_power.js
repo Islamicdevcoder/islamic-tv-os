@@ -1167,7 +1167,7 @@ test('a slow recovery power-on still becomes a verified wake that ends in standb
   const orig = r.context.lunaCall;
   r.context.lunaCall = async (uri, payload) => uri.endsWith('/powerOn') ? (orig(uri, payload), null) : orig(uri, payload);
   await r.advance(w.wakeMs - clock(r) + 95 * 1000);
-  assert.ok(r.logs.some(l => String(l).includes('did not answer; waiting for the TV')), r.logs.join('\n'));
+  assert.ok(r.logs.some(l => String(l).includes('did not answer clearly; waiting for the TV')), r.logs.join('\n'));
   await r.advance(60 * 1000);                     // the TV comes up a minute later
   r.tv.reason = 'remoteKey';
   r.power('Active');
@@ -1254,4 +1254,114 @@ test('one failed safety probe at the end of a wake is retried, not left on for g
   r.completed();
   await r.advance(2 * minute);
   assert.deepEqual(r.off, ['remoteKey'], r.logs.join('\n'));
+});
+
+// ---- Review 5b (Astra) ----
+
+test('a launcher key during the last safety probe stops that power-off too', async () => {
+  const r = await boot();
+  let fgCalls = 0;
+  r.tv.hook = op => {
+    if (op === 'fg' && r.active() && r.active().adhanEnded && ++fgCalls === 2) r.onKey({ isTrusted: true, keyCode: 13, preventDefault() {} });
+  };
+  r.completed();
+  await r.advance(20250);
+  assert.deepEqual(r.off, [], r.logs.join('\n'));
+  assert.ok(r.active());
+  await r.advance(16 * minute);
+  assert.deepEqual(r.off, ['remoteKey']);
+});
+
+test('a refused recovery power-on drops a wake a person started meanwhile', async () => {
+  const r = await toStandby();
+  const w = r.p.getConfig().nextWake;
+  const orig = r.context.lunaCall;
+  r.context.lunaCall = async (uri, payload) => {
+    if (!uri.endsWith('/powerOn')) return orig(uri, payload);
+    orig(uri, payload);
+    return new Promise(resolve => r.context.setTimeout(() => resolve({ returnValue: false }), 3000));
+  };
+  await r.advance(w.wakeMs - clock(r) + 90 * 1000);
+  r.tv.reason = 'remoteKey';
+  r.power('Active');                               // a person, not our call
+  await r.advance(10000);
+  assert.equal(r.active(), null, r.logs.join('\n'));
+  assert.ok(r.logs.some(l => String(l).includes('switched on by someone else')));
+  await r.advance(30 * minute);
+  assert.deepEqual(r.off, ['remoteKey'], 'the person keeps the TV');
+});
+
+test('a recovery power-on that cannot be verified puts the TV back to standby', async () => {
+  const r = await toStandby();
+  const w = r.p.getConfig().nextWake;
+  await r.advance(w.wakeMs - clock(r) + 90 * 1000);
+  assert.ok(r.calls.includes('powerOn'));
+  r.tv.silent.add('dhuhr');
+  await r.p.adhanChanged();                        // the owner moves on while the TV starts
+  r.tv.reason = 'remoteKey';
+  r.power('Active');
+  await r.advance(60 * 1000);
+  assert.ok(r.logs.some(l => String(l).includes('could not be verified')), r.logs.join('\n'));
+  assert.deepEqual(r.off, ['remoteKey', 'remoteKey']);
+});
+
+test('an On Timer firing a few seconds early never re-arms the prayer it just woke for', async () => {
+  const start = Date.UTC(2026, 11, 20, 3, 8), prayer = start + 6 * minute;
+  const record = { occurrenceId: 'fajr:' + prayer, prayerKey: 'fajr', prayerTimeMs: prayer, armedAt: start - minute,
+    wakeAt: start + minute, armed: true, nightDim: true, afterAdhanOff: 'immediate' };
+  const sched = [{ key: 'fajr', name: 'fajr', timeMs: prayer }, { key: 'dhuhr', name: 'dhuhr', timeMs: start + 400 * minute }];
+  const r = rig({ extra: { 'auto-wake.json': JSON.stringify(record), 'prayers-schedule.json': JSON.stringify(sched) } });
+  await r.advance(4000);                           // verified at T-56 s
+  assert.ok(r.active(), r.logs.join('\n'));
+  assert.equal(r.logs.some(l => String(l).includes('armed On Timer for fajr')), false, r.logs.join('\n'));
+  assert.ok(r.logs.some(l => String(l).includes('armed On Timer for dhuhr')));
+});
+
+test('idle standby never sleeps through a prayer wake that is due', async () => {
+  const start = Date.UTC(2026, 11, 20, 3, 8);
+  const sched = [{ key: 'fajr', name: 'fajr', timeMs: start + 5 * minute }, { key: 'dhuhr', name: 'dhuhr', timeMs: start + 21 * minute }];
+  const r = rig({ reason: 'remoteKey', saved: { idleAction: 'standby', idleMinutes: 15 },
+    extra: { 'prayers-schedule.json': JSON.stringify(sched) } });
+  await r.advance(5000);
+  assert.equal(r.p.getConfig().nextWake.key, 'dhuhr', r.logs.join('\n'));
+  await r.advance(21 * minute);                    // idle since the start; Dhuhr wake at +16, Adhan at +21
+  assert.deepEqual(r.off, [], r.logs.join('\n'));
+  assert.ok(r.logs.some(l => String(l).includes('standby skipped: the dhuhr wake is due')));
+});
+
+test('a timer field that is null or empty is unknown, never read as 0', async () => {
+  const r = await toStandby();
+  const w = r.p.getConfig().nextWake;
+  r.tv.timer = { onTimerEnable: 'on', onTimerHour: String(w.hour), onTimerMinute: null };
+  const writes = timerWrites(r);
+  await r.advance(2 * 60 * minute);
+  assert.deepEqual(writes, []);
+  assert.equal(logged(r, 'On Timer unreadable'), 1);
+});
+
+test('changing only the after-Adhan choice updates the record without touching LG\'s timer', async () => {
+  const r = await toStandby();
+  const writes = timerWrites(r);
+  await r.p.updateConfig({ afterAdhanOff: '5m' });
+  await flush();
+  assert.deepEqual(writes, []);
+  assert.equal(JSON.parse(r.files.get('auto-wake.json')).afterAdhanOff, '5m');
+});
+
+test('no recovery for a prayer silenced meanwhile, and none once the Adhan time has passed', async () => {
+  const r = await toStandby();
+  const w = r.p.getConfig().nextWake;
+  await r.advance(w.wakeMs - clock(r) + 30 * 1000);
+  r.tv.silent.add('dhuhr');                        // changed, re-arm not yet run
+  await r.advance(60 * 1000);
+  assert.equal(r.calls.includes('powerOn'), false, r.logs.join('\n'));
+  // Short lead: LG refuses, retries stop once the Adhan is more than 30 s old.
+  const q = await toStandby();
+  await q.p.updateConfig({ wakeBeforeMin: 2 });
+  const v = q.p.getConfig().nextWake;
+  const orig = q.context.lunaCall;
+  q.context.lunaCall = async (uri, payload) => uri.endsWith('/powerOn') ? (orig(uri, payload), { returnValue: false }) : orig(uri, payload);
+  await q.advance(v.wakeMs - clock(q) + 4 * minute);
+  assert.ok(q.calls.includes('powerOn'), q.logs.join('\n'));
+  assert.ok(q.logs.some(l => String(l).includes('no recovery: too late for the Adhan')), q.logs.join('\n'));
 });

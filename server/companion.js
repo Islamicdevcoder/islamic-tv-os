@@ -2719,7 +2719,12 @@ const PowerSaverCtrl = (() => {
   async function setTimerSettings(settings) {
     if (!hasLuna) return { ok: true, simulated: true };
     timerWriteSeq++;
-    const result = await lunaCall('luna://com.webos.service.settings/setSystemSettings', { category: 'time', settings });
+    let result;
+    try {
+      result = await lunaCall('luna://com.webos.service.settings/setSystemSettings', { category: 'time', settings });
+    } finally {
+      lastTimerWriteAt = Date.now();
+    }
     if (!result || result.returnValue !== true) throw new Error('TV rejected prayer wake timer');
     return result;
   }
@@ -2750,7 +2755,7 @@ const PowerSaverCtrl = (() => {
   const SOFT_MAX_MS = 2 * 60 * 60000, OWN_WAKE_SETTLE_MS = 30 * 1000;
   let timerChecks = { settle: false, preWake: '', missed: '', repairs: {}, retryAt: 0, good: '', unknownLogged: false };
   let lastTimerCheckAt = 0, timerCheckInFlight = false, standbyEpisode = false, lastWakeAt = 0;
-  let timerWriteSeq = 0, companionWake = null;
+  let timerWriteSeq = 0, lastTimerWriteAt = 0, companionWake = null;
 
   async function readOnTimer() {
     const res = await lunaCall('luna://com.webos.service.settings/getSystemSettings', { category: 'time',
@@ -2767,10 +2772,14 @@ const PowerSaverCtrl = (() => {
   function wakeKey(w) { return w.occurrenceId + '@' + w.wakeMs; }
 
   // 'ok', 'wrong' or 'unknown' (missing or partial read: never a reason to write).
+  // Only a plain 0-23 / 0-59 number counts. null, '' or other forms are "unknown", never 0.
+  function timerNum(v, max) {
+    const n = typeof v === 'number' ? v : typeof v === 'string' && /^\s*\d{1,2}\s*$/.test(v) ? Number(v) : NaN;
+    return Number.isInteger(n) && n >= 0 && n <= max ? n : NaN;
+  }
   function classifyTimer(t, w) {
     if (!t || (t.onTimerEnable !== 'on' && t.onTimerEnable !== 'off') ||
-        t.onTimerHour === undefined || t.onTimerMinute === undefined ||
-        !Number.isFinite(Number(t.onTimerHour)) || !Number.isFinite(Number(t.onTimerMinute))) return 'unknown';
+        Number.isNaN(timerNum(t.onTimerHour, 23)) || Number.isNaN(timerNum(t.onTimerMinute, 59))) return 'unknown';
     return t.onTimerEnable === 'on' && timerTargetOk(t, w) ? 'ok' : 'wrong';
   }
 
@@ -2778,7 +2787,7 @@ const PowerSaverCtrl = (() => {
   // once (noteTimerExtras) rather than compared: a mismatch there must not re-write a good timer.
   let timerExtrasLogged = false;
   function timerTargetOk(t, w) {
-    return Number(t.onTimerHour) === w.hour && Number(t.onTimerMinute) === w.minute;
+    return timerNum(t.onTimerHour, 23) === w.hour && timerNum(t.onTimerMinute, 59) === w.minute;
   }
   function noteTimerExtras(t) {
     if (timerExtrasLogged || !t) return;
@@ -2802,9 +2811,24 @@ const PowerSaverCtrl = (() => {
     return ps === 'Active Standby' || ps === 'Suspend' || ps === 'Power Off' || ps === 'Always Ready' || ps === 'Standby';
   }
 
+  // Still the wake we armed, and still wanted by the current settings (a change may be queued behind us).
   function timerOwned(w) {
-    return !!w && w === nextWake && w.armed && !!armedWake && armedWake.armed && !disarmPending &&
-      armedWake.occurrenceId === w.occurrenceId && armedWake.wakeAt === w.wakeMs;
+    if (!w || w !== nextWake || !w.armed || !armedWake || !armedWake.armed || disarmPending ||
+        armedWake.occurrenceId !== w.occurrenceId || armedWake.wakeAt !== w.wakeMs) return false;
+    if (w.key === 'suhoor') { const a = nextAlarm(); return !!a && a.key + ':' + a.timeMs === w.occurrenceId; }
+    return !!cfg.prayerWake && AdhanCtrl.announces(w.key, armedWake.prayerTimeMs);
+  }
+
+  // Not a missed wake if the TV was on, switched off, or used around the wake time; and only while the
+  // Adhan can still be heard. Suhoor alarms are not recovered (their own alarm logic owns that time).
+  function recoveryBlocked(w, now) {
+    const since = w.wakeMs - 90000;
+    if (w.key === 'suhoor') return 'suhoor alarm';
+    if (lastWakeAt >= since || lastStandbyAt >= since || lastManualInputAt >= since || lastSoftInputAt >= since) {
+      return 'the TV was in use around the wake time';
+    }
+    if (now >= armedWake.prayerTimeMs + 30000) return 'too late for the Adhan';
+    return '';
   }
 
   function verifyOnTimer(why) {
@@ -2834,7 +2858,7 @@ const PowerSaverCtrl = (() => {
       timerChecks.good = '';
       const k = wakeKey(w), tries = timerChecks.repairs[k] || 0;
       if (tries >= TIMER_MAX_REPAIRS) return false;
-      if (w.wakeMs - Date.now() < TIMER_WRITE_LEAD_MS) {
+      if (w.wakeMs - Date.now() < TIMER_WRITE_LEAD_MS + 20000) {
         console.warn('[power] On Timer wrong (' + why + '): TV has ' + describeTimer(t) + ', too close to the wake to touch');
         timerChecks.repairs[k] = TIMER_MAX_REPAIRS;
         return false;
@@ -2849,41 +2873,64 @@ const PowerSaverCtrl = (() => {
         console.warn('[power] On Timer repair failed (' + why + '):', err && err.message);
       }
       if (good) console.log('[power] On Timer repaired (' + why + '): on ' + want + ' for ' + w.key);
-      else timerChecks.retryAt = Date.now() + 30000;
+      else timerChecks.retryAt = Date.now() + 25000;
       return good;
     });
   }
 
   async function recoverMissedWake(w) {
     const t = await readOnTimer();
+    const now = Date.now();
+    const blocked = !timerOwned(w) ? 'the wake changed' : !inStandby() ? 'the TV is on' : autoWakeSession ? 'a wake is running' :
+      recoveryBlocked(w, now);
     console.warn('[power] On Timer did not wake the TV for ' + w.key + ' at ' + pad2(w.hour) + ':' + pad2(w.minute) +
-      ' (power=' + DisplayCtrl.getStatus().powerState + ', TV timer ' + describeTimer(t) + '); powering on');
-    if (!timerOwned(w) || !inStandby() || autoWakeSession) return;
-    companionWake = { occurrenceId: w.occurrenceId, at: Date.now() };
+      ' (power=' + DisplayCtrl.getStatus().powerState + ', TV timer ' + describeTimer(t) + ')' +
+      (blocked ? '; no recovery: ' + blocked : '; powering on'));
+    if (blocked) return;
+    companionWake = { occurrenceId: w.occurrenceId, at: now };
     const res = await lunaCall('luna://com.webos.service.tvpower/power/powerOn', {}).catch(() => null);
-    // A timeout is not a refusal: the TV may still be starting (the grace covers that).
     if (res && res.returnValue === false) {
       console.warn('[power] power-on for the missed ' + w.key + ' wake was refused; will retry');
       companionWake = null;
       timerChecks.missed = '';
-    } else if (!res) {
-      console.warn('[power] power-on for the missed ' + w.key + ' wake did not answer; waiting for the TV');
+      // The TV came on meanwhile, but not because of us: it is a person's, not an unattended wake.
+      const s = autoWakeSession;
+      if (s && s.ownWakeAt && s.occurrenceId === w.occurrenceId) {
+        clearAutoWake();
+        console.log('[power] auto-wake for ' + w.key + ' dropped: the TV was switched on by someone else');
+        if (s.nightDim) DisplayCtrl.restoreBacklight().catch(() => {});
+      }
+    } else if (!res || res.returnValue !== true) {
+      console.warn('[power] power-on for the missed ' + w.key + ' wake did not answer clearly; waiting for the TV');
+    }
+  }
+
+  // Our own power-on that never became a verified wake (the wake changed, or no answer): do not leave the
+  // TV on. Expire a pending power-on that never brought the TV up.
+  function checkCompanionWake(now) {
+    const c = companionWake;
+    if (!c || autoWakeSession) return;
+    const ps = DisplayCtrl.getStatus().powerState;
+    if (ps === 'Active' && lastWakeAt >= c.at && now - lastWakeAt > 20000) {
+      companionWake = null;
+      if (lastManualInputAt >= c.at || lastSoftInputAt >= c.at) return;
+      console.warn('[power] recovery power-on could not be verified as the ' + c.occurrenceId.split(':')[0] + ' wake; back to standby');
+      goStandby().catch(err => console.warn('[power] standby:', err.message));
+    } else if (now - c.at > COMPANION_WAKE_GRACE_MS) {
+      companionWake = null;
+      console.warn('[power] recovery power-on did not bring the TV up');
     }
   }
 
   function checkOnTimerTick(now) {
-    if (!hasLuna || timerCheckInFlight) return;
+    if (!hasLuna) return;
+    checkCompanionWake(now);
+    if (timerCheckInFlight) return;
     const w = nextWake;
     let job = null;
     if (timerOwned(w) && !autoWakeSession && inStandby() && now >= w.wakeMs + RECOVER_AFTER_MS &&
         now < w.wakeMs + RECOVER_UNTIL_MS && timerChecks.missed !== wakeKey(w)) {
       timerChecks.missed = wakeKey(w);
-      // The TV was on, was switched off, or was used around the wake time: not a missed wake.
-      const since = w.wakeMs - 90000;
-      if (lastWakeAt >= since || lastStandbyAt >= since || lastManualInputAt >= since || lastSoftInputAt >= since) {
-        console.log('[power] no wake recovery for ' + w.key + ': the TV was in use around the wake time');
-        return;
-      }
       timerCheckInFlight = true;
       recoverMissedWake(w).catch(() => {}).finally(() => { timerCheckInFlight = false; });
       return;
@@ -2909,9 +2956,11 @@ const PowerSaverCtrl = (() => {
       // Wake only for a prayer whose Adhan will play or show. Suhoor alarms stay independent.
       const candidates = (cfg.prayerWake ? prayers.filter(p => AdhanCtrl.announces(p.key, p.timeMs)) : [])
         .concat(nextAlarm() || []);
+      // Never re-select the prayer that is waking the TV right now (LG can fire a few seconds early).
+      const current = autoWakeSession ? autoWakeSession.occurrenceId : '';
       const chosen = candidates.map(p => Object.assign({}, p, {
         wakeAt: Math.floor((p.timeMs - (p.key === 'suhoor' ? 0 : cfg.wakeBeforeMin * 60000)) / 60000) * 60000
-      })).filter(p => p.wakeAt > now).sort((a,b) => a.wakeAt - b.wakeAt)[0];
+      })).filter(p => p.wakeAt > now && p.key + ':' + p.timeMs !== current).sort((a,b) => a.wakeAt - b.wakeAt)[0];
       if (!chosen) {
         if (forceDisarm || nextWake || armedWake || disarmPending) {
           try {
@@ -2934,8 +2983,17 @@ const PowerSaverCtrl = (() => {
       const d = new Date(chosenWakeMs);
       const hour = d.getHours();
       const minute = d.getMinutes();
-      const sameRecord = !!armedWake && armedWake.armed && !disarmPending && armedWake.occurrenceId === occurrenceId &&
-        armedWake.wakeAt === chosenWakeMs && armedWake.afterAdhanOff === cfg.afterAdhanOff && armedWake.nightDim === nightDim;
+      const sameTimer = !!armedWake && armedWake.armed && !disarmPending && armedWake.occurrenceId === occurrenceId &&
+        armedWake.prayerKey === chosen.key && armedWake.prayerTimeMs === chosen.timeMs && armedWake.wakeAt === chosenWakeMs;
+      // Only the after-Adhan choice or Fajr dimming changed: update the record, leave LG's timer alone.
+      if (sameTimer && nextWake && nextWake.armed && nextWake.occurrenceId === occurrenceId && nextWake.hour === hour &&
+          nextWake.minute === minute && (armedWake.afterAdhanOff !== cfg.afterAdhanOff || armedWake.nightDim !== nightDim)) {
+        Object.assign(armedWake, { afterAdhanOff: cfg.afterAdhanOff, nightDim });
+        nextWake.nightDim = nightDim;
+        await persist('auto-wake.json', JSON.stringify(armedWake));
+        return nextWake;
+      }
+      const sameRecord = sameTimer && armedWake.afterAdhanOff === cfg.afterAdhanOff && armedWake.nightDim === nightDim;
       // Already armed for this exact wake: don't write it again (e.g. just before a power-off).
       // The standby checks read it back and repair it if LG lost it.
       if (sameRecord && nextWake && nextWake.armed && nextWake.occurrenceId === occurrenceId &&
@@ -2947,9 +3005,11 @@ const PowerSaverCtrl = (() => {
       // the reboot); close to it, never toggle what LG may already have reserved.
       if (sameRecord && !nextWake && hasLuna && chosenWakeMs - now < 10 * 60000) {
         const kept = { key: chosen.key, occurrenceId, nightDim, name: chosen.name, wakeMs: chosenWakeMs, hour, minute, armed: true };
-        if (classifyTimer(await readOnTimer(), kept) === 'ok') {
+        const st = classifyTimer(await readOnTimer(), kept);
+        if (st !== 'wrong') {
           nextWake = kept;
-          console.log('[power] kept On Timer for ' + chosen.name + ' at ' + pad2(hour) + ':' + pad2(minute) + ' (already set)');
+          console.log('[power] kept On Timer for ' + chosen.name + ' at ' + pad2(hour) + ':' + pad2(minute) +
+            (st === 'ok' ? ' (already set)' : ' (unreadable; not touched this close to the wake)'));
           return nextWake;
         }
       }
@@ -2991,6 +3051,7 @@ const PowerSaverCtrl = (() => {
       lunaCall('luna://com.webos.service.tvpower/power/getPowerState', {}).catch(() => null)
     ]);
     if (gen !== activityGen) return false;
+    if (autoWakeSession && (autoWakeSession.softUntil || 0) > Date.now()) return false;
     if (!fg || fg.returnValue === false || !fg.appId || !power || power.returnValue === false) {
       lastProbeFailed = true;
       console.warn('[power] standby skipped (source=probe-failed)');
@@ -3007,6 +3068,13 @@ const PowerSaverCtrl = (() => {
     if (standbyInFlight) return;
     standbyInFlight = true;
     try {
+      // Never sleep through a prayer wake that is due now (idle standby, or a session that ran long).
+      const due = armedWake, now = Date.now();
+      if (due && due.armed && (!autoWakeSession || due.occurrenceId !== autoWakeSession.occurrenceId) &&
+          due.wakeAt - now < 2 * 60000 && now < due.prayerTimeMs + 6 * 60000) {
+        console.log('[power] standby skipped: the ' + due.prayerKey + ' wake is due');
+        return;
+      }
       if (!await safeToStandby(gen) || gen !== activityGen || (stillIdle && !stillIdle())) return;
       console.log('[power] entering safe standby');
       TvMedia.handleStop();
@@ -3016,11 +3084,12 @@ const PowerSaverCtrl = (() => {
       await delay(250);
       if (gen !== activityGen) return;
       if (cfg.prayerWake || nextAlarm()) {
-        const seq = timerWriteSeq;
         await armNextPrayerWake().catch(() => {});
-        // A timer written just now gets a few seconds to settle before the power-off.
-        if (timerWriteSeq !== seq) {
-          await delay(5000);
+        await timerQueue;
+        // A timer written in the last few seconds (by anyone) gets time to settle before the power-off.
+        const settle = lastTimerWriteAt + 5000 - Date.now();
+        if (settle > 0) {
+          await delay(settle);
           if (gen !== activityGen) return;
         }
       }
