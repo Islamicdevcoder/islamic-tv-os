@@ -6808,10 +6808,12 @@
   }
   let pointerEnabled = false, lastPtrX = -1, lastPtrY = -1, lastRepeatAt = 0;
   const ND_IDLE_PASSTHROUGH = [461, 27, 8, 403, 404, 37, 39, 412, 413, 415, 417, 19, 10252, 179];
+  const KEY_NAME_CODES = { Enter: 13, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40, Backspace: 8,
+    Escape: 27, MediaPlayPause: 179, MediaStop: 178, MediaTrackNext: 176, MediaTrackPrevious: 177 };
   function reportActivityDirect(e, source) {
     // The key code lets the companion tell a remote button from a key event the TV sends by itself.
     if (e.isTrusted && capabilities().isRootedLg && hasBridge('reportActivity')) {
-      window.TvBridge.reportActivity(source, source === 'launcher-key' ? (e.keyCode | 0) : undefined);
+      window.TvBridge.reportActivity(source, source === 'launcher-key' ? (e.keyCode | 0) || KEY_NAME_CODES[e.key] || 0 : undefined);
     }
   }
   function onKey(e) {
@@ -6942,6 +6944,7 @@
       });
     }
     stage.addEventListener('click', (e) => reportActivityDirect(e, 'launcher-click'), true);
+    stage.addEventListener('wheel', (e) => { if (e.deltaY || e.deltaX) reportActivityDirect(e, 'launcher-wheel'); }, { capture: true, passive: true });
     stage.addEventListener('click', guardStudioControl, true);
     stage.addEventListener('submit', guardStudioControl, true);
     stage.addEventListener('mouseover', (e) => {
