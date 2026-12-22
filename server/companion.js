@@ -3257,7 +3257,8 @@ const PowerSaverCtrl = (() => {
   function markActivity(source, detail) {
     const now = Date.now();
     const key = detail && Number.isInteger(detail.key) ? detail.key : null;
-    if ((source === 'launcher-key' || source === 'launcher-wheel' || source === 'legacy-launcher') && wakeWindowOpen(now)) {
+    if ((source === 'launcher-key' || source === 'launcher-wheel' || source === 'legacy-launcher' || source === 'remote-volume') &&
+        wakeWindowOpen(now)) {
       lastActivityMs = now;
       if (source === 'launcher-key' && key !== null && !HUMAN_LAUNCHER_KEYS.has(key)) {
         const tag = autoWakeSession ? autoWakeSession.occurrenceId : armedWake.occurrenceId;
@@ -3270,8 +3271,8 @@ const PowerSaverCtrl = (() => {
       }
       // A launcher key alone cannot prove a person: HDMI-CEC devices and pages from before an upgrade
       // send ordinary codes. Keep the TV on while such input continues and finish the unattended wake
-      // 15 min after the last one. A physical button in LG's own log (remote-key), a click, an app, audio
-      // and the phone still cancel at once.
+      // 15 min after the last one. A physical button in LG's own log (remote-key, all but volume), a click,
+      // an app, audio and the phone still cancel at once.
       lastSoftInputAt = now;
       const s = autoWakeSession;
       if (s) {
@@ -6754,14 +6755,22 @@ function isValidThumb(buf) {
   return isJpeg || isWebp;
 }
 
+// One remote press in LG's own log. App, voice and settings buttons are logged as NL_BUTTON_CLICK;
+// arrows, OK, Back, digits, channel and volume as NL_NON_LIST_BUTTON_CLICK (seen on a webOS 25 TV).
+// The TV never wrote either line by itself at a prayer wake. Returns the button name, '' or null.
+function remoteButton(line) {
+  if (!/\bNL_(?:NON_LIST_)?BUTTON_CLICK\b/.test(line)) return null;
+  const m = /"button_type"\s*:\s*"([A-Z0-9_]{1,40})"/.exec(line);
+  return m ? m[1] : '';
+}
+// Turning the Adhan up or down is not a wish to keep the TV on all night.
+const remoteSource = button => /^KEY_(?:VOLUME(?:UP|DOWN)|MUTE)$/.test(button) ? 'remote-volume' : 'remote-key';
+
 let remoteWatchTimer = null;
 function watchRemoteKeys() {
   const logPath = '/var/log/messages';
   if (!hasLuna || !fs.existsSync(logPath)) return;
   const MAX_CHUNK = 64 * 1024;
-  const ANY_BUTTON_RE = /\bNL_BUTTON_CLICK\b/;
-  const ALEXA_RE = /NL_BUTTON_CLICK\b.*"button_type"\s*:\s*"KEY_ALEXAVOICE"/;
-  const APPS_RE = /NL_BUTTON_CLICK\b.*"button_type"\s*:\s*"KEY_APPS"/;
   let offset = 0;
   let ino = 0;
   let partial = '';
@@ -6826,11 +6835,11 @@ function watchRemoteKeys() {
           partial = lines.pop() || '';
           if (partial.length > 8192) partial = partial.slice(-8192);
           for (let i = 0; i < lines.length; i++) {
-            if (ANY_BUTTON_RE.test(lines[i])) {
-              PowerSaverCtrl.markActivity('remote-key');
-              if (ALEXA_RE.test(lines[i])) triggerAlexa();
-              else if (APPS_RE.test(lines[i])) triggerApps();
-            }
+            const button = remoteButton(lines[i]);
+            if (button === null) continue;
+            PowerSaverCtrl.markActivity(remoteSource(button));
+            if (button === 'KEY_ALEXAVOICE') triggerAlexa();
+            else if (button === 'KEY_APPS') triggerApps();
           }
         });
       });

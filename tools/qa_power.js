@@ -1430,3 +1430,39 @@ test('a companion restart keeps a working timer far from the wake; an LG reboot 
     assert.equal(writes.length, writesExpected, 'uptime ' + uptime + '\n' + r.logs.join('\n'));
   }
 });
+
+test("every remote button in LG's own log counts; volume only delays the standby", async () => {
+  const code = section(server, 'function remoteButton(line)', 'let remoteWatchTimer');
+  const { remoteButton, remoteSource } = vm.runInNewContext(code + ';({ remoteButton, remoteSource })');
+  const line = (tag, key) => '2026-12-22T19:17:57.352020Z [37155.161091518] user.info lginput2 [] lginput2 ' + tag +
+    ' {"remote_type":"LGE MR25GA","button_type":"' + key + '"} ';
+  // Real lines from a webOS 25 TV: arrows, OK and channels use the NON_LIST tag.
+  for (const key of ['KEY_OK', 'KEY_LEFT', 'KEY_CHANNELUP', 'KEY_PREVIOUS']) {
+    assert.equal(remoteButton(line('NL_NON_LIST_BUTTON_CLICK', key)), key);
+    assert.equal(remoteSource(key), 'remote-key');
+  }
+  assert.equal(remoteButton(line('NL_BUTTON_CLICK', 'KEY_APPS')), 'KEY_APPS');
+  assert.equal(remoteButton('lginput2 NL_BUTTON_CLICK {}'), '');
+  assert.equal(remoteSource(''), 'remote-key');
+  for (const other of ['', 'lginput2 NL_POINTER_MOVE {}', 'x XNL_BUTTON_CLICKED {"button_type":"KEY_OK"}']) assert.equal(remoteButton(other), null);
+  for (const key of ['KEY_VOLUMEUP', 'KEY_VOLUMEDOWN', 'KEY_MUTE']) assert.equal(remoteSource(key), 'remote-volume');
+
+  const ok = await boot();
+  ok.p.markActivity(remoteSource('KEY_OK'));
+  assert.equal(ok.active(), null);
+  const vol = await boot();
+  vol.p.markActivity(remoteSource('KEY_VOLUMEDOWN'));
+  assert.ok(vol.active());
+  vol.completed();
+  await vol.advance(14 * minute);
+  assert.deepEqual(vol.off, []);
+  await vol.advance(2 * minute);
+  assert.deepEqual(vol.off, ['remoteKey'], vol.logs.join('\n'));
+});
+
+test('the log watcher uses the same button parser', () => {
+  const watch = section(server, 'function watchRemoteKeys() {', 'function objectBody');
+  assert.match(watch, /const button = remoteButton\(lines\[i\]\)/);
+  assert.match(watch, /markActivity\(remoteSource\(button\)\)/);
+  assert.doesNotMatch(watch, /NL_BUTTON_CLICK/);
+});
