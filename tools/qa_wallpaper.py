@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Check the built live wallpaper (dist/wallpaper): it fills every monitor shape, never sits under the taskbar, every
-ayah and hadith fits, every language fits the header, and the settings and on-screen controls work.
+"""Check the built live wallpaper (dist/wallpaper) in both styles: it fills every monitor shape, never sits under the
+taskbar or the icon panels, every ayah and hadith fits, every language fits, and the settings sheet, the host's settings
+and the on-screen controls work and are remembered.
 
-  python tools/build_wallpaper.py && python tools/qa_wallpaper.py [--part layout|cards]
+  python tools/build_wallpaper.py && python tools/qa_wallpaper.py [--part layout|tv|settings|cards|tvcards]
 """
 import json
 import sys
@@ -38,6 +39,24 @@ const moon=document.querySelector('#wp [data-k=moon] path');
 if(moon&&+document.querySelector('#wp [data-k=moon]').style.opacity>.2){const o=moon.getBoundingClientRect();
 [['.wp-dates',d],['.wp-next',n],['.wp-clock',q('.wp-clock')]].forEach(([k,b])=>{if(o.left<b.right&&b.left<o.right&&o.top<b.bottom&&b.top<o.bottom)r.push('moon over '+k)})}
 return r})()""" % (TASKBAR, TASKBAR)
+TV = """(()=>{const r=[],q=s=>document.querySelector(s).getBoundingClientRect(),s=q('#stage'),W=innerWidth,H=innerHeight,bar=H-%d;
+if(getComputedStyle(document.querySelector('#stage')).visibility==='hidden')r.push('stage hidden');
+if(Math.abs(s.left)>1||Math.abs(s.top)>1||Math.abs(s.width-W)>1.5||Math.abs(s.height-H)>1.5)r.push('does not fill the window');
+let L=0,R=W;document.querySelectorAll('#wp .wp-side').forEach(p=>{const b=p.getBoundingClientRect(),t=p.querySelector('.wp-side-in');if(b.width<150)r.push('icon panel too narrow');
+if(b.bottom>bar)r.push('icon panel under the taskbar');if(t.scrollWidth>t.clientWidth+1)r.push('panel text cut');if(p.dataset.side==='left')L=b.right;else R=b.left});
+const m=q('#mihrab'),c=q('#showcase-card'),f=q('#mihrab-outer'),b=q('#pc-badge'),h=q('#hijri-date'),g=q('#greg-date'),l=q('.tb-loc');
+[['mihrab',m],['card',c],['ribbon',b],['Hijri date',h],['city',l],['date',g]].forEach(([k,x])=>{if(!x.width)r.push(k+' missing');if(x.left<L-1||x.right>R+1)r.push(k+' over an icon panel');if(x.bottom>bar)r.push(k+' under the taskbar')});
+const hit=(a,b)=>a.left<b.right-1&&b.left<a.right-1&&a.top<b.bottom-1&&b.top<a.bottom-1;
+if(hit(m,c))r.push('mihrab over the card');if(hit(h,g)||hit(g,l)||hit(h,l))r.push('header texts overlap');if(hit(h,m)||hit(c,h)||hit(c,l))r.push('header over the content');
+if(Math.abs(f.width-m.width)>6||Math.abs(f.height-m.height)>6)r.push('arch outline does not match its glass');
+document.querySelectorAll('#hijri-date,#greg-date,#loc-label').forEach(e=>{if(e.scrollWidth>e.clientWidth+1&&getComputedStyle(e).display!=='inline')r.push('cut: '+e.textContent)});
+document.querySelectorAll('#prayer-list .pr-row').forEach(e=>{const n=e.getBoundingClientRect();if(n.bottom>f.bottom-3)r.push('row on the frame');if(e.querySelector('.pr-label').getClientRects().length>1)r.push('two lines: '+e.textContent)});
+const body=document.querySelector('#pc-body').getBoundingClientRect();['#pc-intro','#pc-text','#pc-meaning','#pc-ref'].forEach(k=>{const e=document.querySelector(k);if(e.hidden||!e.textContent)return;const x=e.getBoundingClientRect();
+if(x.top<c.top||x.bottom>c.bottom||x.left<c.left||x.right>c.right)r.push(k+' outside the card')});return r})()""" % TASKBAR
+SHEET = """(()=>{const r=[],e=document.querySelector('#wp .wp-sheet'),b=e.getBoundingClientRect();if(e.hidden)return ['closed'];
+if(b.top<0||b.bottom>innerHeight-%d||b.left<0||b.right>innerWidth)r.push('sheet off screen');
+e.querySelectorAll('button,.wp-row>span,p,h2').forEach(n=>{const x=n.getBoundingClientRect();if(x.left<b.left-1||x.right>b.right+1||x.bottom>b.bottom+1)r.push('outside the sheet: '+n.textContent);if(n.scrollWidth>n.clientWidth+1)r.push('cut: '+n.textContent)});
+if(/undefined|Label\b/.test(e.textContent))r.push('missing text');return r})()""" % TASKBAR
 SIZES = [(1280, 800), (1366, 768), (1920, 1080), (1440, 960), (2560, 1080), (3840, 1080), (1080, 1920)]
 failures = []
 
@@ -62,6 +81,22 @@ def all_cards(c):
     check(r["seen"] > r["total"] * .85, f"only {r['seen']} of {r['total']} cards appeared")
     check(not r["bad"], f"cards that do not fit: {r['bad'][:5]}")
     check(r["least"] >= 18, f"scripture text shrinks to {r['least']:.1f}px")
+
+
+def tv_cards(c):
+    """Every card in the TV style: inside the parchment, and never too small to read (those are skipped)."""
+    c.js("""window.__tv=(async()=>{const seen=new Set(),bad=[];let least=99;const wait=ms=>new Promise(r=>requestAnimationFrame(()=>setTimeout(r,ms))),S=document.querySelector('#stage');
+      const total=parseInt(document.querySelector('#pc-count').textContent.split('/')[1].replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
+      for(let i=0;i<total;i++){__ISLAMIC_APP__.wallpaper.step(1);let last='';for(let k=0;k<40;k++){await wait(300);const t=document.querySelector('#pc-text').textContent;if(t===last)break;last=t}
+        seen.add(last);const px=parseFloat(getComputedStyle(document.querySelector('#pc-text')).fontSize)*S.getBoundingClientRect().width/S.offsetWidth;if(px<least)least=px;
+        const r=%s;if(r.length)bad.push(last.slice(0,40)+': '+r.join())}
+      window.__tvDone={total,seen:seen.size,bad,least}})();1""" % TV)
+    c.wait("!!window.__tvDone", seconds=110)
+    r = c.js("window.__tvDone")
+    print(f"TV style cards: {r['total']} shown, {r['seen']} different, smallest scripture text {r['least']:.1f}px")
+    check(r["seen"] > r["total"] * .7, f"only {r['seen']} of {r['total']} cards appeared")
+    check(not r["bad"], f"TV style cards that do not fit: {len(r['bad'])} {r['bad'][:4]}")
+    check(r["least"] >= 18, f"TV style scripture text shrinks to {r['least']:.1f}px")
 
 
 def finish(c):
@@ -93,7 +128,8 @@ def main():
         for name, value in (("language", 0), ("city", "cairo"), ("nightDim", False)):
             put(name, value)
         time.sleep(1)
-        for w, h in SIZES if part != "cards" else ():
+        want = lambda name: part in ("all", name)  # noqa: E731
+        for w, h in SIZES if want("layout") else ():
             for icons in range(4):
                 size(w, h)
                 put("icons", icons)
@@ -101,16 +137,46 @@ def main():
                 check(not (bad := c.js(MEASURE)), f"{w}x{h} icons={icons}: {bad}")
         put("icons", 0)
         size(1366, 768)
-        for lang in range(15) if part != "cards" else ():
+        for lang in range(15) if want("layout") else ():
             put("language", lang)
             time.sleep(.3)
             check(not (bad := c.js(MEASURE)), f"language {lang}: {bad}")
         put("language", 0)
+
+        if want("tv"):
+            put("style", 1)
+            for w, h in SIZES:
+                for icons in range(4):
+                    size(w, h)
+                    put("icons", icons)
+                    time.sleep(.2)
+                    check(not (bad := c.js(TV)), f"TV style {w}x{h} icons={icons}: {bad}")
+            put("icons", 0)
+            for w, h in ((1280, 800), (1080, 1920)):
+                size(w, h)
+                for lang in range(15):
+                    put("language", lang)
+                    time.sleep(.3)
+                    check(not (bad := c.js(TV)), f"TV style {w}x{h} language {lang}: {bad}")
+            put("language", 0)
+            size(1280, 800)
+            for theme in range(5):
+                put("theme", theme)
+                time.sleep(.3)
+                check(not (bad := c.js(TV)), f"TV style theme {theme}: {bad}")
+            put("theme", 0)
+            put("style", 0)
         time.sleep(.5)
 
-        if part != "layout":
+        if want("cards"):
             all_cards(c)
-        if part == "cards":
+        if want("tvcards"):
+            size(1280, 800)
+            put("style", 1)
+            time.sleep(.5)
+            tv_cards(c)
+            put("style", 0)
+        if not want("settings"):
             return finish(c)
 
         # Settings and controls
@@ -129,19 +195,52 @@ def main():
         put("nightDim", True)
         check(c.js("document.querySelector('#wp').classList.contains('is-dim')"), "night dim")
         put("nightDim", False)
-        put("style", 1)
-        time.sleep(.4)
-        for w, h in SIZES[:2] + SIZES[3:4]:
-            size(w, h)
-            time.sleep(.2)
-            bad = c.js("""(()=>{const s=document.querySelector('#stage').getBoundingClientRect(),r=[];if(getComputedStyle(document.querySelector('#stage')).visibility==='hidden')r.push('hidden');
-              if(Math.abs(s.height-innerHeight)>1.5||Math.abs(s.top)>1)r.push('bands above and below');
-              const f=document.querySelector('#mihrab-frame').getBoundingClientRect();const l=document.querySelector('.pr-row.is-third').getBoundingClientRect();
-              if(l.bottom>f.bottom-4)r.push('last row on the frame');return r})()""")
-            check(not bad, f"classic {w}x{h}: {bad}")
-        put("style", 0)
+
+        # The settings sheet: every choice works, fits in every language, and survives a reload with the host's old values.
+        press = lambda q: (c.js(f"document.querySelector({json.dumps('#wp ' + q)}).click();1"), time.sleep(.25))  # noqa: E731
+        press(".wp-gear")
+        for style in ("classic", "sky"):
+            press(f'[data-n=style][data-v={style}]')
+            for lang in range(15):
+                put("language", lang)
+                time.sleep(.2)
+                for w, h in ((1280, 800), (1366, 768)):
+                    size(w, h)
+                    time.sleep(.1)
+                    check(not (bad := c.js(SHEET)), f"settings {style} {w}x{h} language {lang}: {bad}")
+        put("language", 0)
         time.sleep(.3)
-        check(not c.js("document.querySelector('#wp').hidden"), "back to Live Sky")
+        press('[data-go=city]')
+        check(not (bad := c.js(SHEET)), f"countries: {bad}")
+        press('[data-page="1"]')
+        check(not (bad := c.js(SHEET)), f"countries, page 2: {bad}")
+        press('[data-page="-1"]')
+        press('[data-go="city:United Kingdom"]')
+        check(not (bad := c.js(SHEET)), f"cities: {bad}")
+        press('[data-v=london]')
+        for q in ('[data-n=style][data-v=classic]', '[data-v=royal-navy]', '[data-v=right]', '[data-n=panels][data-v="0"]', '[data-v=quran]', '[data-v="900"]', '[data-n=nightDim][data-v="1"]'):
+            press(q)
+        state = """(()=>{const a=__ISLAMIC_APP__.getState(),q=s=>document.querySelector(s);return [document.documentElement.classList.contains('wp-tv-on'),a.theme,a.cityId,a.lang,document.querySelectorAll('#wp .wp-side').length,
+          (q('#wp .wp-side')||{dataset:{}}).dataset.side,q('#wp').classList.contains('is-plain'),q('#wp').classList.contains('is-dim'),q('#wp [data-k=kind]').textContent]})()"""
+        chosen = [True, "royal-navy", "london", "ar", 1, "right", True, True, "القرآن"]
+        check(c.js(state) == chosen, f"choices not applied: {c.js(state)}")
+        c.call("Page.reload")
+        time.sleep(.3)
+        c.wait('!!(window.WallpaperSky && document.querySelector("#wp"))', seconds=20)
+        for name, value in (("style", 0), ("icons", 0), ("panels", True), ("show", 0), ("nightDim", False), ("theme", 0), ("language", 0), ("city", "cairo")):
+            put(name, value)
+        time.sleep(.8)
+        check(c.js(state) == chosen, f"choices lost after a restart: {c.js(state)}")
+        put("theme", 2)
+        time.sleep(.3)
+        check(c.js("__ISLAMIC_APP__.getState().theme") == "madinah-emerald", "a new choice in the host's own panel is ignored")
+        press(".wp-gear")
+        c.call("Input.dispatchMouseEvent", type="mousePressed", x=20, y=400, button="left", clickCount=1)
+        check(c.js("document.querySelector('#wp .wp-sheet').hidden"), "a click outside does not close the settings")
+        for name, value in (("style", 1), ("style", 0), ("icons", 1), ("icons", 0), ("show", 1), ("show", 0), ("nightDim", True), ("nightDim", False)):
+            put(name, value)
+        time.sleep(.4)
+        check(c.js("document.documentElement.classList.contains('wp-sky-on')") and not (bad := c.js(MEASURE)), "back to Live Sky")
 
         # The Ramadan countdown is the same at noon, after Maghrib and late in the evening, and drops by one a day.
         days = c.js("""(()=>{const D=Date,at=t=>{class X extends D{constructor(...a){if(a.length)super(...a);else super(t)}static now(){return t}}window.Date=X;

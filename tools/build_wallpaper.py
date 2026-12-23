@@ -46,7 +46,6 @@ def wallpaper_host_script():
   var languages = __LANGUAGES__;
   var lively = window.livelyPropertyListener;
   var engine = window.wallpaperPropertyListener;
-  var apply = engine.applyUserProperties;
 
   function language(value) {
     var code = /^\d+$/.test(String(value)) ? languages[Number(value)] : value;
@@ -74,22 +73,20 @@ def wallpaper_host_script():
     return match ? match.id : '';
   }
 
-  window.livelyPropertyListener = function (name, value) {
+  // Theme, language and city belong to the shared app; WallpaperSky keeps the rest and remembers on-screen choices.
+  window.WallpaperSky.base = function (name, value) {
     if (name === 'language' || name === 'lang') value = language(value);
     if (name === 'city') value = city(value);
-    if (window.WallpaperSky.set(name, value)) return;
     lively(name, value);
   };
+  window.livelyPropertyListener = function (name, value) {
+    window.WallpaperSky.lively = true;
+    window.WallpaperSky.host(name === 'lang' ? 'language' : name, value);
+  };
   engine.applyUserProperties = function (props) {
-    if (!props) return;
-    var resolved = Object.assign({}, props);
-    if (props.language) resolved.language = { value: language(props.language.value) };
-    if (props.city) resolved.city = { value: city(props.city.value) };
-    ['style', 'icons', 'panels', 'show', 'every'].forEach(function (name) {
-      if (props[name] && props[name].value !== undefined) window.WallpaperSky.set(name, props[name].value);
+    Object.keys(props || {}).forEach(function (name) {
+      if (props[name] && props[name].value !== undefined) window.WallpaperSky.host(name === 'nightdim' ? 'nightDim' : name, props[name].value);
     });
-    if (props.nightdim) { window.WallpaperSky.set('nightDim', props.nightdim.value); delete resolved.nightdim; }
-    apply.call(engine, resolved);
   };
 })();
 """.replace("__LANGUAGES__", json.dumps(list(LANGUAGES)))
@@ -171,18 +168,24 @@ def build(reuse_standalone=False):
             "type": "dropdown",
             "value": 0,
             "text": "Style",
-            "items": ["Live Sky (follows the prayer times)", "Classic (mihrab and card)"],
+            "items": ["Live Sky (follows the prayer times)", "TV style (mihrab and card)"],
         },
         "icons": {
             "type": "dropdown",
             "value": 0,
-            "text": "Icon panels, two columns each (Live Sky)",
+            "text": "Icon panels, two columns each",
             "items": ["Both sides", "Left side only", "Right side only", "None"],
         },
         "panels": {
             "type": "checkbox",
             "value": True,
             "text": "Moon, Ramadan countdown and dhikr inside the panels",
+        },
+        "sky": {
+            "type": "dropdown",
+            "value": 0,
+            "text": "Sky (Live Sky)",
+            "items": ["Follows the day", "Always night"],
         },
         "show": {
             "type": "dropdown",
@@ -199,7 +202,7 @@ def build(reuse_standalone=False):
         "theme": {
             "type": "dropdown",
             "value": 0,
-            "text": "Theme (Classic style)",
+            "text": "Theme (TV style)",
             "items": ["Damascus Teal", "Royal Navy", "Madinah Emerald", "Makkah Kiswah", "Andalus Sand"],
         },
         "language": {
@@ -233,15 +236,19 @@ def build(reuse_standalone=False):
                 "style": {
                     "order": 1, "text": "Style", "type": "combo", "value": "sky",
                     "options": [{"label": "Live Sky (follows the prayer times)", "value": "sky"},
-                                {"label": "Classic (mihrab and card)", "value": "classic"}],
+                                {"label": "TV style (mihrab and card)", "value": "classic"}],
                 },
                 "icons": {
-                    "order": 2, "text": "Icon panels, two columns each (Live Sky)", "type": "combo", "value": "both",
+                    "order": 2, "text": "Icon panels, two columns each", "type": "combo", "value": "both",
                     "options": [{"label": "Both sides", "value": "both"}, {"label": "Left side only", "value": "left"},
                                 {"label": "Right side only", "value": "right"}, {"label": "None", "value": "none"}],
                 },
                 "panels": {
                     "order": 9, "text": "Moon, Ramadan countdown and dhikr inside the panels", "type": "bool", "value": True,
+                },
+                "sky": {
+                    "order": 10, "text": "Sky (Live Sky)", "type": "combo", "value": "auto",
+                    "options": [{"label": "Follows the day", "value": "auto"}, {"label": "Always night", "value": "night"}],
                 },
                 "show": {
                     "order": 3, "text": "Show", "type": "combo", "value": "all",
@@ -256,7 +263,7 @@ def build(reuse_standalone=False):
                 },
                 "theme": {
                     "order": 5,
-                    "text": "Theme (Classic style)",
+                    "text": "Theme (TV style)",
                     "type": "combo",
                     "value": "damascus-teal",
                     "options": [

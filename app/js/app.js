@@ -921,7 +921,12 @@
 
   /* ══════════════════════════════════════════════════════════ stage scale */
   let SCALE = 1;
+  let wallpaperFit = null; // the live wallpaper's TV style lays the stage out between its two icon panels
   function fitStage() {
+    if (wallpaperFit && window.innerWidth && window.innerHeight) {
+      SCALE = wallpaperFit(stage, window.innerWidth, window.innerHeight);
+      return;
+    }
     invalidateFocusCache();
     const w = window.innerWidth, h = window.innerHeight;
     if (w === 0 || h === 0) return;
@@ -1146,7 +1151,7 @@
   }
   function buildMihrab() {
     const m = $('#mihrab');
-    const W = m.offsetWidth || 560, H = m.offsetHeight || 842, SH = 236;
+    const W = m.offsetWidth || 560, H = isWallpaperSurface ? 842 : m.offsetHeight || 842, SH = 236; // the wallpaper's height is fixed in desktop-modes.css, which applies after boot
     if (W === 560 && H === 842) return;
     $('#mihrab-glass').style.clipPath = "path('" + archPath(0, 0, W, H, SH, 18) + "')";
     $('#mihrab-frame').setAttribute('viewBox', '0 0 ' + W + ' ' + H);
@@ -7959,6 +7964,8 @@
         try { text = new Intl.NumberFormat(S.lang + '-u-nu-latn', { style: 'unit', unit: 'day', unitDisplay: 'long' }).format(days); } catch (_) {}
         return days && days < 400 ? { days, text: N(text), eid: inside ? T('eidFitr') : '' } : null;
       },
+      fit: (fn) => { wallpaperFit = fn || null; fitStage(); fitTopbar(); refitAll(); },
+      cities: () => (P && P.CITIES ? P.CITIES : []),
       step: (dir) => cycleCard(dir < 0 ? -1 : 1),
       hold: (on) => { wallpaperHold = !!on; startCardTimer(); },
       every: (sec) => { wallpaperEverySec = clamp(sec | 0, 15, 86400); startCardTimer(); },
