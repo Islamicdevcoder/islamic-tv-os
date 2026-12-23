@@ -87,6 +87,12 @@ body.mode-wallpaper .home-stage {
   gap: 44px;
 }
 
+/* The mihrab arch is drawn 842px tall. Stretching its column pushed the last row onto the gold frame. */
+body.mode-wallpaper .mihrab {
+  height: 842px;
+  align-self: center;
+}
+
 body.mode-wallpaper .showcase {
   justify-content: center;
 }

@@ -53,6 +53,8 @@ def main():
     run("Theme literals", python("qa_theme_lint"))
     run("Translations", python("qa_i18n_coverage"))
     run("Platform bridges", python("qa_platform_smoke"))
+    run("Wallpaper build", python("build_wallpaper"))
+    run("Live wallpaper", python("qa_wallpaper"))
     run("End-to-end smoke", python("qa_e2e_smoke"))
     run("Phone shell", python("qa_phone_shell", "--out", (args.out / "phone-shell").resolve(), *([] if args.full else ["--quick"])))
     run("Phone behaviour", python("qa_phone_behaviour", "--out", (args.out / "phone-behaviour").resolve()))

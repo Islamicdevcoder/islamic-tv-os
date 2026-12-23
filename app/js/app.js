@@ -982,11 +982,13 @@
       return;
     }
     stage.style.width = '1920px';
-    stage.style.height = '1080px';
     stage.style.removeProperty('--uw-pad');
     stage.classList.remove('is-ultrawide');
     SCALE = Math.min(w / 1920, h / 1080) || 1;
-    stage.style.transform = 'translate(' + (w - 1920 * SCALE) / 2 + 'px,' + (h - 1080 * SCALE) / 2 + 'px) scale(' + SCALE + ')';
+    // The live wallpaper fills 16:10, 3:2 and taller monitors: a letterboxed stage left a visible band above and below.
+    const stageH = isWallpaperSurface ? Math.max(1080, Math.round(h / SCALE)) : 1080;
+    stage.style.height = stageH + 'px';
+    stage.style.transform = 'translate(' + (w - 1920 * SCALE) / 2 + 'px,' + (h - stageH * SCALE) / 2 + 'px) scale(' + SCALE + ')';
     if (leftMobile) { try { refitAll(); } catch (_) {} }
   }
 
@@ -1960,7 +1962,8 @@
     dua: 'introDua', athar: 'introAthar', scholar_quote: 'introScholar'
   };
   const LEGACY_DHIKR_INTRO = 'من الأذكار والدعوات الصحيحة :';
-  const cardMs = () => clamp((S.readingIntervalSec | 0) || 45, 15, 120) * 1000;
+  let wallpaperEverySec = 0, wallpaperHold = false; // set only by the live wallpaper's own settings
+  const cardMs = () => (wallpaperEverySec || clamp((S.readingIntervalSec | 0) || 45, 15, 120)) * 1000;
   const TT = (key, fb) => { const v = T(key); return v && v !== key ? v : fb; };
   let cards = [], cardIdx = 0, cardTimer = null;
 
@@ -2357,7 +2360,7 @@
       cardTimer = setTimeout(() => cycleCard(1), dur);
       return;
     }
-    if (paused || top || activeRoom !== 'home' || isPinnedCard()) return;
+    if (paused || top || activeRoom !== 'home' || isPinnedCard() || wallpaperHold) return;
     const dur = cardMs();
     armTimerBar($('#pc-timer'), dur);
     cardTimer = setTimeout(() => cycleCard(1), dur);
@@ -7939,6 +7942,35 @@
     testAdhan: () => playAdhanAudio((S.adhan && S.adhan.muezzin) || 'makkah', T('tstAdhanTest'), true),
     toast: (msg) => toast(msg),
     getState: () => ({ theme: S.theme, lang: S.lang, cityId: S.cityId }),
+    /** Live wallpaper package only (tools/wallpaper/wallpaper-sky.js): raw times for the sky, and the card controls. */
+    wallpaper: {
+      prayer: () => {
+        if (!P || !clock) return null;
+        const ps = cachedPrayerState(Date.now()).ps;
+        return { times: ps.d.T0.slice(0, 6), progress: ps.progress, lat: city ? city.lat : 0 };
+      },
+      /** Days left to Ramadan 1, or during Ramadan to Eid al-Fitr, on the app's own Hijri calendar. */
+      ramadan: () => {
+        if (!P || !clock) return null;
+        const now = Date.now(), inside = hijriOf(now).month === 8, want = inside ? 9 : 8;
+        let days = 0;
+        while (days < 400 && hijriOf(now + days * 86400000).month !== want) days++;
+        let text = String(days);
+        try { text = new Intl.NumberFormat(S.lang + '-u-nu-latn', { style: 'unit', unit: 'day', unitDisplay: 'long' }).format(days); } catch (_) {}
+        return days && days < 400 ? { days, text: N(text), eid: inside ? T('eidFitr') : '' } : null;
+      },
+      step: (dir) => cycleCard(dir < 0 ? -1 : 1),
+      hold: (on) => { wallpaperHold = !!on; startCardTimer(); },
+      every: (sec) => { wallpaperEverySec = clamp(sec | 0, 15, 86400); startCardTimer(); },
+      show: (kind) => {
+        S.books = ALL_BOOK_IDS.filter((id) => kind === 'all' || (id === 'ayah') === (kind === 'quran'));
+        S.cardFilter = '';
+        saveSettings();
+        ensureBooksLoaded(S.books);
+        rebuildPool({ keepIndex: false, start: true });
+        startCardTimer();
+      }
+    },
     getBaseData: () => ({
       sheikhs: BASE_DATA.sheikhs.map((s) => ({ id: s.id, name: s.name, specialty: s.specialty || '', img: s.avatar || '', accent: s.accentColor || '' })),
       radios: BASE_DATA.radios.map((r) => ({ id: r.id, name: radioText(r, 'name'), subtitle: radioText(r, 'subtitle'), img: r.art || '' })),

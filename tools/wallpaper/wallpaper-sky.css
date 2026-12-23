@@ -1,0 +1,177 @@
+/* Islamic TV OS · Live wallpaper «Live Sky» layout.
+   Shipped only inside the wallpaper package (tools/build_wallpaper.py). Every length is a multiple of --u, which
+   wallpaper-sky.js derives from the window, so the page fills any monitor shape with no bars and no scaling blur. */
+
+html.wp-sky-on, html.wp-sky-on body { background: #050b18 !important; }
+html.wp-sky-on #stage { visibility: hidden !important; }
+#wp[hidden] { display: none; }
+
+#wp {
+  --u: 1px;
+  --ink: #FFFFFF;
+  --soft: rgba(255, 255, 255, .84);
+  --gold: #FFE2A0;
+  --edge: calc(96 * var(--u));
+  --pl: 0px; --pr: 0px;          /* widths of the two icon panels, set by wallpaper-sky.js */
+  --rise: calc(222 * var(--u)); /* keeps the text above the minarets */
+  position: fixed;
+  top: 0; right: 0; bottom: 0; left: 0;
+  overflow: hidden;
+  color: var(--ink);
+  font-family: var(--f-ui);
+  font-size: calc(24 * var(--u));
+  user-select: none;
+  cursor: default;
+}
+.wp-layer { position: absolute; top: 0; right: 0; bottom: 0; left: 0; width: 100%; height: 100%; }
+.wp-land { transition: none; }
+
+/* ── Icon panels: each is exactly two desktop-icon columns wide, with something calm inside while it is empty ── */
+.wp-side { position: absolute; top: 5px; bottom: calc(var(--task, 0px) + 5px); overflow: hidden; border-radius: calc(16 * var(--u)); }
+.wp-side[data-side="left"] { left: 4px; width: calc(var(--pl) - 4px); }
+.wp-side[data-side="right"] { right: 4px; width: calc(var(--pr) - 4px); }
+.wp-side > svg { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+.wp-side-in { position: absolute; left: 6%; right: 6%; bottom: calc(44 * var(--u)); text-align: center; text-shadow: 0 1px calc(8 * var(--u)) rgba(4, 10, 24, .7); }
+.wp-side-in b, .wp-side-in span, .wp-side-in small { display: block; }
+.wp-side-in span { font-size: calc(20 * var(--u)); color: var(--soft); line-height: 1.5; }
+.wp-side-in b { font-family: var(--f-classic); font-size: calc(33 * var(--u)); line-height: 1.45; color: var(--gold); text-wrap: balance; }
+.wp-side-in small { font-size: calc(17 * var(--u)); color: rgba(255, 255, 255, .74); line-height: 1.6; margin-top: calc(6 * var(--u)); }
+#wp.is-plain .wp-side-in { display: none; }
+
+/* ── Content frame: between the panels, and the taskbar is never covered ── */
+.wp-in {
+  position: absolute;
+  top: calc(52 * var(--u));
+  bottom: calc(var(--task, 0px) + 26 * var(--u));
+  left: calc(var(--pl) + 40 * var(--u));
+  right: calc(var(--pr) + 40 * var(--u));
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-row-gap: calc(18 * var(--u));
+}
+#wp[data-icons="right"] .wp-in, #wp[data-icons="none"] .wp-in { left: var(--edge); }
+#wp[data-icons="left"] .wp-in, #wp[data-icons="none"] .wp-in { right: var(--edge); }
+
+.wp-head { display: flex; align-items: center; justify-content: space-between; }
+.wp-now { display: flex; align-items: center; min-width: 0; }
+.wp-clock {
+  display: flex;
+  align-items: baseline;
+  flex: none;
+  font-weight: 700;
+  font-size: calc(104 * var(--u));
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 calc(2 * var(--u)) calc(18 * var(--u)) rgba(4, 10, 24, .45);
+}
+.wp-clock small { font-family: var(--f-classic); font-size: .34em; color: var(--gold); margin-inline-start: .3em; }
+.wp-dates {
+  min-width: 0;
+  padding-inline-start: calc(28 * var(--u));
+  margin-inline-start: calc(28 * var(--u));
+  border-inline-start: 1px solid rgba(255, 226, 160, .5);
+  text-shadow: 0 1px calc(10 * var(--u)) rgba(4, 10, 24, .5);
+}
+.wp-hijri { font-family: var(--f-classic); font-weight: 700; font-size: calc(35 * var(--u)); line-height: 1.35; color: var(--gold); white-space: nowrap; }
+.wp-greg { font-size: calc(22 * var(--u)); font-weight: 600; line-height: 1.5; color: var(--soft); white-space: nowrap; }
+.wp-badges { color: var(--gold); }
+.wp-badges:not(:empty)::before { content: '·'; margin: 0 .5em; }
+
+.wp-next { flex: none; text-align: center; min-width: calc(270 * var(--u)); text-shadow: 0 1px calc(10 * var(--u)) rgba(4, 10, 24, .5); }
+.wp-next-label { font-size: calc(23 * var(--u)); color: var(--soft); line-height: 1.4; }
+.wp-next-label b { color: var(--gold); }
+.wp-count { direction: ltr; font-size: calc(54 * var(--u)); font-weight: 700; line-height: 1.12; font-variant-numeric: tabular-nums; }
+.wp-bar { height: calc(4 * var(--u)); margin-top: calc(6 * var(--u)); border-radius: 9px; background: rgba(255, 255, 255, .22); overflow: hidden; }
+.wp-bar i { display: block; height: 100%; width: 0; border-radius: inherit; background: var(--gold); }
+.wp-next.is-soon .wp-count, .wp-next.is-soon .wp-next-label b { color: #FFC46B; }
+.wp-next.is-iqama .wp-count { color: #A6F5D0; }
+
+/* ── The ayah / hadith: no box, just a soft shade so it reads on every sky ── */
+.wp-main { position: relative; min-height: 0; padding-bottom: var(--rise); display: flex; align-items: center; justify-content: center; }
+.wp-card {
+  position: relative;
+  max-width: 100%;
+  max-height: 100%;
+  padding: 0 calc(40 * var(--u));
+  text-align: center;
+  transition: opacity .5s ease;
+}
+.wp-card::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  top: -26%; bottom: -26%; left: -10%; right: -10%;
+  background: radial-gradient(closest-side, rgba(5, 13, 30, .46), rgba(5, 13, 30, .26) 55%, rgba(5, 13, 30, 0));
+}
+.wp-card.is-out { opacity: 0; }
+.wp-intro { font-family: var(--f-classic); font-weight: 700; font-size: calc(31 * var(--f)); color: var(--gold); line-height: 1.5; }
+.wp-text { font-family: var(--f-quran); font-size: calc(60 * var(--f)); line-height: 1.8; margin: 0; text-wrap: balance; text-shadow: 0 calc(2 * var(--u)) calc(16 * var(--u)) rgba(4, 10, 24, .6); }
+.wp-text.is-hadith { font-family: var(--f-classic); font-size: calc(54 * var(--f)); line-height: 1.7; }
+.wp-text .orn { color: var(--gold); }
+.wp-mean { font-family: var(--f-classic); font-size: calc(30 * var(--f)); line-height: 1.65; margin: calc(12 * var(--f)) auto 0; max-width: 88%; color: rgba(255, 255, 255, .92); text-wrap: balance; text-shadow: 0 1px calc(10 * var(--u)) rgba(4, 10, 24, .6); }
+.wp-ref { font-size: calc(22 * var(--f)); font-weight: 600; color: #FFF0CC; margin-top: calc(12 * var(--f)); text-shadow: 0 1px calc(8 * var(--u)) rgba(4, 10, 24, .75); }
+.wp-mean:empty, .wp-ref:empty { display: none; }
+
+/* Long texts use the space over the skyline, which steps back behind them */
+#wp.is-long { --rise: calc(24 * var(--u)); }
+#wp.is-long .wp-land { opacity: .5; }
+#wp.is-long .wp-ctl { bottom: calc(-20 * var(--u)); }
+#wp.is-long .wp-card::before { background: radial-gradient(closest-side, rgba(5, 13, 30, .72), rgba(5, 13, 30, .5) 60%, rgba(5, 13, 30, 0)); }
+#wp.is-bare .wp-mean { display: none; }
+
+/* ── Quiet controls: appear only while the mouse is near the text ── */
+.wp-ctl {
+  position: absolute;
+  bottom: calc(var(--rise) - 58 * var(--u));
+  left: 50%;
+  display: flex;
+  align-items: center;
+  transform: translate(-50%, 0);
+  padding: calc(6 * var(--u));
+  border-radius: 99px;
+  background: rgba(6, 15, 32, .82);
+  border: 1px solid rgba(255, 226, 160, .34);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .25s ease;
+}
+#wp.is-awake .wp-ctl { opacity: 1; pointer-events: auto; }
+.wp-ctl button {
+  height: calc(54 * var(--u));
+  min-width: calc(54 * var(--u));
+  padding: 0 calc(12 * var(--u));
+  border: 0;
+  border-radius: 99px;
+  background: transparent;
+  color: var(--ink);
+  font: 700 calc(21 * var(--u))/1 var(--f-ui);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.wp-ctl button:hover { background: rgba(255, 226, 160, .2); color: var(--gold); }
+.wp-ctl button:active { background: rgba(255, 226, 160, .34); }
+.wp-ctl svg { width: calc(26 * var(--u)); height: calc(26 * var(--u)); fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+html[dir="ltr"] .wp-ctl .wp-flip { transform: scaleX(-1); }
+.wp-kind { border-inline-start: 1px solid rgba(255, 255, 255, .2) !important; border-radius: 0 99px 99px 0 !important; margin-inline-start: calc(6 * var(--u)); padding: 0 calc(22 * var(--u)) !important; }
+html[dir="rtl"] .wp-kind { border-radius: 99px 0 0 99px !important; }
+
+/* ── Prayer times on the dark skyline ── */
+.wp-strip { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); grid-column-gap: calc(8 * var(--u)); }
+.wp-strip li { text-align: center; padding: calc(12 * var(--u)) calc(4 * var(--u)) calc(11 * var(--u)); border-radius: calc(18 * var(--u)); line-height: 1.3; }
+.wp-strip b { display: block; font-size: calc(23 * var(--u)); font-weight: 600; color: var(--soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wp-strip span { display: inline-flex; align-items: baseline; font-size: calc(30 * var(--u)); font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.wp-strip small { font-family: var(--f-classic); font-size: .66em; margin-inline-start: .32em; color: var(--gold); }
+.wp-strip li.is-past { opacity: .74; }
+.wp-strip li.is-next { background: linear-gradient(180deg, #FFE6AC, #E3B95C); opacity: 1; }
+.wp-strip li.is-next b, .wp-strip li.is-next span, .wp-strip li.is-next small { color: #14203A; }
+.wp-strip li.is-next b { font-weight: 700; }
+
+/* ── Tall (portrait) monitors ── */
+#wp.is-tall .wp-head { flex-direction: column; }
+#wp.is-tall .wp-next { margin-top: calc(26 * var(--u)); }
+#wp.is-tall .wp-strip { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-row-gap: calc(6 * var(--u)); }
+
+/* ── Calm Night Dim ── */
+#wp.is-dim::after { content: ''; position: absolute; top: 0; right: 0; bottom: 0; left: 0; background: rgba(0, 0, 0, .58); pointer-events: none; }

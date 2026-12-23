@@ -23,6 +23,7 @@ from build_standalone import ensure_standalone, offline_exclusions
 ROOT = Path(__file__).resolve().parent.parent
 STANDALONE_DIR = ROOT / "dist" / "standalone"
 OUT_DIR = ROOT / "dist" / "wallpaper"
+LAYOUT_DIR = ROOT / "tools" / "wallpaper"
 ZIP_PATH = ROOT / "dist" / "islamic-tv-wallpaper.zip"
 PREVIEW_SRC = ROOT / "docs" / "gallery" / "01-home-sanctuary.webp"
 VERSION = "6.4.1"
@@ -76,6 +77,7 @@ def wallpaper_host_script():
   window.livelyPropertyListener = function (name, value) {
     if (name === 'language' || name === 'lang') value = language(value);
     if (name === 'city') value = city(value);
+    if (window.WallpaperSky.set(name, value)) return;
     lively(name, value);
   };
   engine.applyUserProperties = function (props) {
@@ -83,6 +85,10 @@ def wallpaper_host_script():
     var resolved = Object.assign({}, props);
     if (props.language) resolved.language = { value: language(props.language.value) };
     if (props.city) resolved.city = { value: city(props.city.value) };
+    ['style', 'icons', 'panels', 'show', 'every'].forEach(function (name) {
+      if (props[name] && props[name].value !== undefined) window.WallpaperSky.set(name, props[name].value);
+    });
+    if (props.nightdim) { window.WallpaperSky.set('nightDim', props.nightdim.value); delete resolved.nightdim; }
     apply.call(engine, resolved);
   };
 })();
@@ -117,10 +123,13 @@ def build(reuse_standalone=False):
   <meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob:; connect-src 'self' data: blob:; script-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'">""", 1)
     html, count = re.subn(
         r'(<script\b[^>]*\bsrc="js/desktop-modes\.js"[^>]*></script>)',
-        r'\1' + '\n  <script defer src="js/wallpaper-host.js"></script>', html, count=1,
+        r'\1' + '\n  <script defer src="js/wallpaper-sky.js"></script>\n  <script defer src="js/wallpaper-host.js"></script>', html, count=1,
     )
     if not count:
         raise ValueError("Missing wallpaper host listeners")
+    html = html.replace("</head>", '  <link rel="stylesheet" href="css/wallpaper-sky.css">\n</head>', 1)
+    shutil.copy2(LAYOUT_DIR / "wallpaper-sky.css", OUT_DIR / "css" / "wallpaper-sky.css")
+    shutil.copy2(LAYOUT_DIR / "wallpaper-sky.js", OUT_DIR / "js" / "wallpaper-sky.js")
     (OUT_DIR / "js" / "wallpaper-host.js").write_text(wallpaper_host_script(), encoding="utf-8")
     idx_path.write_text(html, encoding="utf-8")
     for excluded in (
@@ -158,10 +167,39 @@ def build(reuse_standalone=False):
 
     # Lively Wallpaper live right-click customization controls
     lively_props = {
+        "style": {
+            "type": "dropdown",
+            "value": 0,
+            "text": "Style",
+            "items": ["Live Sky (follows the prayer times)", "Classic (mihrab and card)"],
+        },
+        "icons": {
+            "type": "dropdown",
+            "value": 0,
+            "text": "Icon panels, two columns each (Live Sky)",
+            "items": ["Both sides", "Left side only", "Right side only", "None"],
+        },
+        "panels": {
+            "type": "checkbox",
+            "value": True,
+            "text": "Moon, Ramadan countdown and dhikr inside the panels",
+        },
+        "show": {
+            "type": "dropdown",
+            "value": 0,
+            "text": "Show",
+            "items": ["Quran, Hadith and Adhkar", "Quran only", "Hadith and Adhkar only"],
+        },
+        "every": {
+            "type": "dropdown",
+            "value": 1,
+            "text": "Change every",
+            "items": ["45 seconds", "2 minutes", "5 minutes", "15 minutes", "1 hour"],
+        },
         "theme": {
             "type": "dropdown",
             "value": 0,
-            "text": "Theme",
+            "text": "Theme (Classic style)",
             "items": ["Damascus Teal", "Royal Navy", "Madinah Emerald", "Makkah Kiswah", "Andalus Sand"],
         },
         "language": {
@@ -192,9 +230,33 @@ def build(reuse_standalone=False):
         "type": "web",
         "general": {
             "properties": {
+                "style": {
+                    "order": 1, "text": "Style", "type": "combo", "value": "sky",
+                    "options": [{"label": "Live Sky (follows the prayer times)", "value": "sky"},
+                                {"label": "Classic (mihrab and card)", "value": "classic"}],
+                },
+                "icons": {
+                    "order": 2, "text": "Icon panels, two columns each (Live Sky)", "type": "combo", "value": "both",
+                    "options": [{"label": "Both sides", "value": "both"}, {"label": "Left side only", "value": "left"},
+                                {"label": "Right side only", "value": "right"}, {"label": "None", "value": "none"}],
+                },
+                "panels": {
+                    "order": 9, "text": "Moon, Ramadan countdown and dhikr inside the panels", "type": "bool", "value": True,
+                },
+                "show": {
+                    "order": 3, "text": "Show", "type": "combo", "value": "all",
+                    "options": [{"label": "Quran, Hadith and Adhkar", "value": "all"}, {"label": "Quran only", "value": "quran"},
+                                {"label": "Hadith and Adhkar only", "value": "hadith"}],
+                },
+                "every": {
+                    "order": 4, "text": "Change every", "type": "combo", "value": "120",
+                    "options": [{"label": "45 seconds", "value": "45"}, {"label": "2 minutes", "value": "120"},
+                                {"label": "5 minutes", "value": "300"}, {"label": "15 minutes", "value": "900"},
+                                {"label": "1 hour", "value": "3600"}],
+                },
                 "theme": {
-                    "order": 1,
-                    "text": "Theme",
+                    "order": 5,
+                    "text": "Theme (Classic style)",
                     "type": "combo",
                     "value": "damascus-teal",
                     "options": [
@@ -206,20 +268,20 @@ def build(reuse_standalone=False):
                     ],
                 },
                 "language": {
-                    "order": 2,
+                    "order": 6,
                     "text": "Language",
                     "type": "combo",
                     "value": "auto",
                     "options": [{"label": label, "value": code} for code, label in LANGUAGES.items()],
                 },
                 "city": {
-                    "order": 3,
+                    "order": 7,
                     "text": "City (auto estimates from time zone, or enter your city)",
                     "type": "textinput",
                     "value": "auto",
                 },
                 "nightdim": {
-                    "order": 4,
+                    "order": 8,
                     "text": "Calm Night Dim",
                     "type": "bool",
                     "value": False,
