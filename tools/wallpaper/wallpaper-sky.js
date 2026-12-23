@@ -568,7 +568,7 @@
     sw: ['Mtindo', 'Anga Hai', 'Mtindo wa TV', 'Nafasi ya ikoni', 'Pande mbili', 'Kulia', 'Kushoto', 'Hakuna', 'Ndani ya fremu', 'Mwezi na dhikri', 'Tupu', 'Anga', 'Hufuata muda', 'Usiku daima', 'Badilisha kila', 'Mji', 'Otomatiki', 'Washa', 'Zima', 'Ili chaguo zibaki baada ya kuwasha upya, washa Disk cache kwenye mipangilio ya Lively.', 'Onyesha', 'Maudhui', 'Weka upya', 'Tayari', 'Rangi']
   };
   var NAMES = { ar: 'العربية', en: 'English', fr: 'Français', tr: 'Türkçe', ur: 'اردو', id: 'Indonesia', bn: 'বাংলা', ms: 'Melayu', ru: 'Русский', de: 'Deutsch', zh: '中文', es: 'Español', fa: 'فارسی', hi: 'हिन्दी', sw: 'Kiswahili' };
-  var THEMES = [['damascus-teal', '#184A58', 'themeDamascusTeal'], ['royal-navy', '#1A345C', 'themeRoyalNavy'], ['madinah-emerald', '#17694F', 'themeMadinahEmerald'], ['makkah-kiswah', '#16130c', 'themeMakkahKiswah'], ['andalus-sand', '#EADFC8', 'themeAndalusSand']];
+  var THEMES = [['damascus-teal', 'themeDamascusTeal'], ['royal-navy', 'themeRoyalNavy'], ['madinah-emerald', 'themeMadinahEmerald'], ['makkah-kiswah', 'themeMakkahKiswah'], ['andalus-sand', 'themeAndalusSand']]; // dot colours: wallpaper-sky.css
   var EVERY = [[45, 'second'], [120, 'minute'], [300, 'minute'], [900, 'minute'], [3600, 'hour']];
   var MARK = {
     look: '<path d="M12 3.2a8.8 8.8 0 1 0 0 17.6c1.5 0 2.1-1 1.7-2.2-.5-1.500.5-2.600 2-2.600h2.200c1.700 0 2.900-1.200 2.900-3.200 0-5.300-4-9.600-8.800-9.600z"/><path d="M7.600 12.200h.01M9.700 7.900h.01M14.500 7.700h.01"/>',
@@ -661,7 +661,7 @@
       var theme = THEMES.filter(function (t) { return t[0] === s.theme; })[0];
       body = '<div class="wp-styles">' + [['sky', w[1]], ['classic', w[2]]].map(function (i) { return chip('style', i[0], thumb(i[0]) + '<b>' + esc(i[1]) + '<i>' + mark('check') + '</i></b>', opts.style === i[0]); }).join('') + '</div><div class="wp-cols">' +
         group('look', T('themeLabel'),
-          (tv() ? field(w[24], '<div class="wp-seg wp-dots">' + THEMES.map(function (t) { return chip('theme', t[0], '<i style="background:' + t[1] + '"></i>', s.theme === t[0], ' title="' + esc(T(t[2])) + '" aria-label="' + esc(T(t[2])) + '"'); }).join('') + '</div>', theme && T(theme[2])) :
+          (tv() ? field(w[24], '<div class="wp-seg wp-dots">' + THEMES.map(function (t) { return chip('theme', t[0], '<i></i>', s.theme === t[0], ' title="' + esc(T(t[1])) + '" aria-label="' + esc(T(t[1])) + '"'); }).join('') + '</div>', theme && T(theme[1])) :
             field(w[11], seg('sky', opts.sky, [['auto', w[12], mark('auto')], ['night', w[13], mark('night')]]))) +
           field(w[3], seg('icons', opts.icons, [['both', w[4], room('both')], ['right', w[5], room('right')], ['left', w[6], room('left')], ['none', w[7], room('none')]])) +
           toggle('panels', opts.panels, 'panels', w[8], w[9], opts.icons === 'none') + toggle('nightDim', opts.dim, 'dim', T('nightDim'))) +

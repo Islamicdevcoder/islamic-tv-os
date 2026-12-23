@@ -61,6 +61,8 @@ SHEET = """(()=>{const r=[],e=document.querySelector('#wp .wp-sheet'),b=e.getBou
 if(b.top<0||b.bottom>innerHeight-%d||b.left<0||b.right>innerWidth)r.push('sheet off screen');
 e.querySelectorAll('button,p,h2,h3,.wp-line>span').forEach(n=>{const x=n.getBoundingClientRect();if(x.left<b.left-1||x.right>b.right+1||x.bottom>b.bottom+1)r.push('outside the sheet: '+n.textContent);if(n.scrollWidth>n.clientWidth+1)r.push('cut: '+n.textContent)});
 const R=[...e.querySelectorAll('.wp-seg')].filter(s=>new Set([...s.children].map(k=>Math.round(k.getBoundingClientRect().height))).size>1||s.getBoundingClientRect().height>[...s.children][0].getBoundingClientRect().height*1.4);if(R.length)r.push('uneven choices: '+R[0].textContent);
+const D=[...e.querySelectorAll('.wp-dots i')].map(i=>getComputedStyle(i).backgroundColor);if(D.includes('rgba(0, 0, 0, 0)')||new Set(D).size!==D.length)r.push('colour dots without their colours');
+if(/ style=/.test(e.innerHTML))r.push('inline style: blocked in the desktop app');
 if(/undefined|Label\b/.test(e.textContent))r.push('missing text');return r})()""" % TASKBAR
 SIZES = [(1280, 800), (1366, 768), (1920, 1080), (1440, 960), (2560, 1080), (3840, 1080), (1080, 1920)]
 failures = []

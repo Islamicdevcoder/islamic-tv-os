@@ -244,6 +244,11 @@ html[dir="ltr"] .wp-sheet .wp-flip { transform: scaleX(-1); }
 .wp-room .is-on { fill: currentColor; stroke: none; }
 .wp-dots button { padding: calc(4 * var(--u)) 0 !important; }
 .wp-dots i { display: block; width: calc(34 * var(--u)); height: calc(34 * var(--u)); border-radius: 50%; box-shadow: 0 0 0 calc(2 * var(--u)) rgba(255, 226, 160, .75), inset 0 calc(3 * var(--u)) calc(6 * var(--u)) rgba(255, 255, 255, .22); }
+.wp-dots [data-v="damascus-teal"] i { background: #184A58; } /* here, not inline: the desktop app's security policy blocks style attributes */
+.wp-dots [data-v="royal-navy"] i { background: #1A345C; }
+.wp-dots [data-v="madinah-emerald"] i { background: #17694F; }
+.wp-dots [data-v="makkah-kiswah"] i { background: #16130C; }
+.wp-dots [data-v="andalus-sand"] i { background: #EADFC8; }
 .wp-sheet .wp-dots button[aria-pressed="true"] { background: rgba(255, 226, 160, .14); box-shadow: none; }
 .wp-dots [aria-pressed="true"] i { box-shadow: 0 0 0 calc(3 * var(--u)) rgba(5, 11, 24, .9), 0 0 0 calc(6.5 * var(--u)) var(--gold); }
 
