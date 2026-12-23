@@ -129,7 +129,7 @@
     // The moon hangs in the empty stretch of the header; with no room there it moves below, beside the text.
     var a = el.dates.getBoundingClientRect(), b = el.next.getBoundingClientRect(), w = W / u;
     var from = Math.min(a.right, b.right) / u, to = Math.max(a.left, b.left) / u, x = (from + to) / 2, y = Math.min(150, H / u * .115);
-    if (wp.classList.contains('is-tall') || to - from < 110) { x = w * .88; y = Math.max(a.bottom, b.bottom) / u + 110; }
+    if (wp.classList.contains('is-tall') || to - from < 110) { x = (side('left') + (W - side('left') - side('right')) * .88) / u; y = Math.max(a.bottom, b.bottom) / u + 110; }
     var outer = right ? 1 : 0, inner = c > 0 ? 1 - outer : outer;
     var s = el.moon, home = opts.panels && $('.wp-side[data-hold="moon"] .wp-side-art', wp);
     el.moon.textContent = '';
@@ -137,7 +137,7 @@
       // Inside its panel the moon shows tonight's phase all day, softer in daylight.
       s = home; s.textContent = ''; x = s.clientWidth / u / 2; y = x * 1.95;
       el.moon.style.opacity = 0;
-      s.style.opacity = (.72 + .28 * night).toFixed(2);
+      s.style.opacity = (.9 + .1 * night).toFixed(2);
     } else {
       el.moon.style.opacity = Math.max(0, Math.min(1, (night - .15) * 1.6)).toFixed(2);
     }
@@ -165,6 +165,7 @@
     el.far.setAttribute('fill', mix(mix(c[1], c[2], .45), '#081226', .42));
     el.nearA.setAttribute('stop-color', mix(c[0], '#050b18', .62));
     el.nearB.setAttribute('stop-color', '#050b18');
+    Array.prototype.forEach.call(wp.querySelectorAll('.wp-pa,.wp-pb'), function (n) { n.setAttribute('stop-color', panelSky(c, n.getAttribute('class') === 'wp-pb' ? 1 : 0)); });
     drawMoon(now, p.lat || 0, night);
     paintPanels(now, p.times, night);
   }
@@ -177,12 +178,15 @@
   };
   var CELL = 75; // Windows' default icon pitch in CSS pixels, at every display scale
   function side(which) {
-    if (opts.icons !== 'both' && opts.icons !== which || (wp && wp.classList.contains('is-tall') && opts.icons === 'both' && which === 'right')) return 0;
-    var min = Math.max(CELL * 2 + 8, 200 * u);
+    if (opts.icons !== 'both' && opts.icons !== which) return 0;
+    var min = CELL * 2 + 8;
+    if (!wp.classList.contains('is-tall')) min = Math.max(min, 200 * u);
     // Icons sit on a grid that starts at the left edge, so the right panel also covers the grid's leftover pixels.
     return Math.round(which === 'left' ? min : Math.max(min, W - Math.floor(W / CELL) * CELL + CELL * 2 + 3));
   }
+  function panelSky(c, i) { return i ? mix(c[1], '#050d20', .6) : mix(c[0], '#061226', .45); }
   function drawPanels() {
+    var now = app.wallpaper.prayer(), sky = opts.sky === 'night' || !now ? SKY.night : skyAt(Date.now(), now.times);
     Array.prototype.forEach.call(wp.querySelectorAll('.wp-side'), function (n) { n.remove(); });
     ['left', 'right'].forEach(function (which) {
       var px = side(which);
@@ -202,13 +206,13 @@
       };
       var defs = svg('defs', {}, s), g = svg('linearGradient', { id: id + 'g', x1: 0, y1: 0, x2: 0, y2: 1 }, defs);
       var tint = tv() && (TINT[root.getAttribute('data-theme')] || TINT['damascus-teal']);
-      svg('stop', { offset: 0, 'stop-color': tint ? tint[0] : '#071630', 'stop-opacity': tint ? .86 : .5 }, g); svg('stop', { offset: 1, 'stop-color': tint ? tint[1] : '#050d20', 'stop-opacity': tint ? .92 : .66 }, g);
+      svg('stop', { offset: 0, 'class': 'wp-pa', 'stop-color': tint ? tint[0] : panelSky(sky, 0), 'stop-opacity': tint ? .86 : .62 }, g); svg('stop', { offset: 1, 'class': 'wp-pb', 'stop-color': tint ? tint[1] : panelSky(sky, 1), 'stop-opacity': tint ? .92 : .72 }, g);
       var p = svg('pattern', { id: id + 'p', width: 34, height: 34, patternUnits: 'userSpaceOnUse', patternTransform: 'translate(' + (cx - 17).toFixed(1) + ' 0)' }, defs);
       ['M17 3l4.1 9.9L31 17l-9.9 4.1L17 31l-4.1-9.9L3 17l9.9-4.1z', 'M7.1 7.1h19.8v19.8H7.1z', 'M0 17h3M31 17h3M17 0v3M17 31v3'].forEach(function (d) {
         svg('path', { d: d, fill: 'none', stroke: '#FFE2A0', 'stroke-width': .9 }, p);
       });
       svg('rect', { width: w, height: h, rx: 16, fill: 'url(#' + id + 'g)' }, s);
-      svg('path', { d: 'M0 0H' + w + 'V' + h + 'H0Z' + arch(0), fill: 'url(#' + id + 'p)', 'fill-rule': 'evenodd', opacity: .42 }, s);
+      svg('path', { d: 'M0 0H' + w + 'V' + h + 'H0Z' + arch(0), fill: 'url(#' + id + 'p)', 'fill-rule': 'evenodd', opacity: .3 }, s);
       svg('path', { d: arch(0), fill: tint ? tint[2] : '#0a1a36', 'fill-opacity': tint ? .6 : .34, stroke: '#FFE2A0', 'stroke-opacity': .62, 'stroke-width': 1.5 }, s);
       svg('path', { d: arch(6), fill: 'none', stroke: '#FFE2A0', 'stroke-opacity': .26, 'stroke-width': 1 }, s);
       svg('rect', { x: .75, y: .75, width: w - 1.5, height: h - 1.5, rx: 15.5, fill: 'none', stroke: '#FFE2A0', 'stroke-opacity': .34, 'stroke-width': 1.5 }, s);
@@ -259,13 +263,14 @@
     if (!W || !H) return;
     var tall = W / H < 1.1;
     wp.classList.toggle('is-tall', tall);
-    u = tall ? Math.min(W / 1080, H / 1500) : Math.min(W / 1920, H / 1080);
+    u = tall ? Math.min((W - side('left') - side('right')) / 860, H / 1500) : Math.min(W / 1920, H / 1080);
     wp.style.setProperty('--u', u + 'px');
     wp.style.setProperty('--task', taskbar() + 'px');
     wp.setAttribute('data-icons', opts.icons);
+    wp.style.setProperty('--ctl', tv() ? (TINT[root.getAttribute('data-theme')] || TINT['damascus-teal'])[1] : '#060f20');
     drawPanels();
     app.wallpaper.fit(tv() ? fitTv : null);
-    if (tv()) paintSky();
+    if (tv()) { fitTvCard(); paintSky(); }
     else { drawStars(); drawLand(); paintSky(); fitCard(); fitNames(); }
     placeControls();
   }
@@ -290,17 +295,29 @@
   /* The buttons sit under the text: over the skyline in Live Sky, on the card's lower edge in the TV style. */
   function placeControls() {
     var b = (tv() ? $('#showcase-card') : el.main).getBoundingClientRect();
-    var up = tv() ? 14 * u : wp.classList.contains('is-long') ? -20 * u : parseFloat(getComputedStyle(el.main).paddingBottom) - 58 * u;
+    var up = tv() ? 14 * u : wp.classList.contains('is-long') ? -14 * u : parseFloat(getComputedStyle(el.main).paddingBottom) - 58 * u;
     el.ctl.style.left = b.left + b.width / 2 + 'px';
     el.ctl.style.bottom = H - b.bottom + up + 'px';
-    el.sheet.style.left = (W + side('left') - side('right')) / 2 + 'px';
+    fitSheet();
+  }
+  function fitSheet() {
+    if (el.sheet.hidden) return;
+    var tall = wp.classList.contains('is-tall'), l = tall ? 0 : side('left'), r = tall ? 0 : side('right'), high = H - taskbar() - 28;
+    var s = Math.min(u * 1.25, (W - l - r - 32) / 1120);
+    for (var i = 0; i < 4; i++) {
+      el.sheet.style.setProperty('--u', s + 'px');
+      if (el.sheet.offsetHeight <= high) break;
+      s *= high / el.sheet.offsetHeight * .995;
+    }
+    el.sheet.style.left = (W + l - r) / 2 + 'px';
     el.sheet.style.top = (H - taskbar()) / 2 + 'px';
   }
   /* Long translated prayer names step down a little instead of being cut. */
   function fitNames() {
     Array.prototype.forEach.call(el.strip.querySelectorAll('b'), function (b) {
-      b.style.fontSize = '';
+      b.style.fontSize = b.style.whiteSpace = '';
       if (b.scrollWidth > b.clientWidth) b.style.fontSize = Math.max(14, 23 * b.clientWidth / b.scrollWidth - .4) * u + 'px';
+      if (b.scrollWidth > b.clientWidth) b.style.whiteSpace = 'normal';
     });
   }
   function fitCard() {
@@ -310,7 +327,7 @@
     for (var i = 0; i < steps.length; i++) {
       wp.classList.toggle('is-long', steps[i][0].indexOf('is-long') >= 0);
       wp.classList.toggle('is-bare', steps[i][0].indexOf('is-bare') >= 0);
-      var room = el.main.clientHeight - parseFloat(getComputedStyle(el.main).paddingBottom);
+      var room = el.main.clientHeight - parseFloat(getComputedStyle(el.main).paddingBottom) - (i ? 8 : 58) * u;
       for (var f = 1.5; f >= steps[i][1]; f -= .03) {
         el.card.style.setProperty('--f', (f * u) + 'px');
         el.card.style.setProperty('--g', (Math.min(f, 1.12) * u) + 'px');
@@ -359,12 +376,23 @@
     if (p) el.bar.style.width = (p.progress * 100).toFixed(1) + '%';
     paintSky();
   }
-  /* TV style: the app fits its own card; the wallpaper only moves past the few texts that end up too small to read. */
+  /* TV style: the app estimates its card's type size; between the panels a few long texts still came out taller than the
+     card, so they step down until every line shows. */
+  function fitTvCard() {
+    var body = $('#pc-body'), all = ['#pc-intro', '#pc-text', '#pc-meaning', '#pc-ref'].map(function (q) { return $(q, body); }).filter(function (n) { return n && !n.hidden && n.textContent; });
+    for (var i = 0; i < 16 && all.length; i++) {
+      var last = all[all.length - 1];
+      if (all[0].offsetTop >= 0 && last.offsetTop + last.offsetHeight <= body.clientHeight) return;
+      all.forEach(function (n) { n.style.fontSize = parseFloat(getComputedStyle(n).fontSize) * .96 + 'px'; });
+    }
+  }
   var tvKey = '';
   function syncTv() {
-    var t = $('#pc-text'), key = t.innerHTML;
-    if (key === tvKey) return;
-    tvKey = key;
+    var t = $('#pc-text'), was = tvKey.split('|')[0];
+    if (t.innerHTML + '|' + t.style.fontSize === tvKey) return;
+    fitTvCard();
+    tvKey = t.innerHTML + '|' + t.style.fontSize;
+    if (t.innerHTML === was) return;
     clearTimeout(cardTimer);
     cardTimer = setTimeout(function () {
       if (tv() && parseFloat(getComputedStyle(t).fontSize) * tvScale < 18 && skipped < 40) { skipped++; app.wallpaper.step(dir); return; }
@@ -452,7 +480,7 @@
       '<main class="wp-main" data-k="main"><article class="wp-card" data-k="card"><div class="wp-intro" data-k="intro"></div><blockquote class="wp-text" dir="rtl" lang="ar" data-k="text"></blockquote>' +
       '<p class="wp-mean" data-k="mean"></p><div class="wp-ref" data-k="ref"></div></article>' +
       '</main><ol class="wp-strip" data-k="strip"></ol></div><div class="wp-ctl" data-k="ctl"><button type="button" data-k="prev">' + ICON.prev + '</button><button type="button" data-k="hold"></button><button type="button" data-k="fwd">' + ICON.next + '</button><button type="button" class="wp-kind" data-k="kind"></button><button type="button" class="wp-gear" data-k="gear">' + ICON.gear + '</button></div>' +
-      '<section class="wp-sheet" data-k="sheet" role="dialog" hidden></section>';
+      '<section class="wp-sheet" data-k="sheet" role="dialog" aria-modal="true" tabindex="-1" hidden></section>';
     Array.prototype.forEach.call(wp.querySelectorAll('[data-k]'), function (n) { el[n.getAttribute('data-k')] = n; });
     document.body.appendChild(wp);
     el.prev.onclick = function () { dir = -1; app.wallpaper.step(-1); };
@@ -461,6 +489,13 @@
     el.kind.onclick = function () { choose('show', KINDS[(KINDS.indexOf(kind) + 1) % KINDS.length]); };
     el.gear.onclick = function () { openSheet(true); };
     el.sheet.onclick = pick;
+    document.addEventListener('keydown', function (e) {
+      if (el.sheet.hidden) return;
+      if (e.key === 'Escape') openSheet(false);
+      if (e.key !== 'Tab') return;
+      var b = el.sheet.querySelectorAll('button:not(:disabled)'), last = b[b.length - 1], at = document.activeElement;
+      if (e.shiftKey ? at === b[0] || at === el.sheet : at === last) { e.preventDefault(); (e.shiftKey ? last : b[0]).focus(); }
+    });
     document.addEventListener('mousedown', function (e) { if (!el.sheet.hidden && !el.sheet.contains(e.target)) openSheet(false); });
     document.addEventListener('mousemove', wake, { passive: true });
     window.addEventListener('resize', layout);
@@ -498,23 +533,23 @@
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
 
   // [layout, Live Sky, TV style, room for icons, both, right, left, none, inside the frames, moon & dhikr, empty, sky, follows the day,
-  //  always night, change every, city, automatic, on, off, Lively hint, show, content, reset, done]
+  //  always night, change every, city, automatic, on, off, Lively hint, show, content, reset, done, colours]
   var SET = {
-    ar: ['الشكل', 'السماء الحية', 'شكل التلفزيون', 'مساحة الأيقونات', 'يمين وشمال', 'يمين', 'شمال', 'بدون', 'داخل الإطار', 'القمر والذكر', 'فارغ', 'السماء', 'تتبع الوقت', 'ليل دائمًا', 'التغيير كل', 'المدينة', 'تلقائي', 'تشغيل', 'إيقاف', 'لحفظ اختياراتك بعد إعادة التشغيل: فعّل Disk cache من إعدادات Lively.', 'المعروض', 'المحتوى', 'الوضع الأصلي', 'تم'],
-    en: ['Style', 'Live Sky', 'TV style', 'Room for icons', 'Both sides', 'Right', 'Left', 'None', 'Inside the frame', 'Moon & dhikr', 'Empty', 'Sky', 'Follows the day', 'Always night', 'Change every', 'City', 'Automatic', 'On', 'Off', 'To keep your choices after a restart, turn on Disk cache in Lively’s settings.', 'Show', 'Content', 'Reset', 'Done'],
-    fr: ['Style', 'Ciel vivant', 'Style TV', 'Place des icônes', 'Deux côtés', 'Droite', 'Gauche', 'Aucune', 'Dans le cadre', 'Lune et dhikr', 'Vide', 'Ciel', 'Suit la journée', 'Toujours nuit', 'Changer toutes les', 'Ville', 'Automatique', 'Activé', 'Désactivé', 'Pour garder vos choix après un redémarrage, activez Disk cache dans les réglages de Lively.', 'Afficher', 'Contenu', 'Réinitialiser', 'Terminé'],
-    tr: ['Görünüm', 'Canlı Gökyüzü', 'TV görünümü', 'Simge alanı', 'İki yan', 'Sağ', 'Sol', 'Yok', 'Çerçevenin içi', 'Ay ve zikir', 'Boş', 'Gökyüzü', 'Günü izler', 'Hep gece', 'Değişim süresi', 'Şehir', 'Otomatik', 'Açık', 'Kapalı', 'Seçimlerin yeniden başlatmadan sonra kalması için Lively ayarlarında Disk cache’i açın.', 'Göster', 'İçerik', 'Sıfırla', 'Bitti'],
-    ur: ['انداز', 'زندہ آسمان', 'ٹی وی انداز', 'آئیکنز کی جگہ', 'دونوں طرف', 'دائیں', 'بائیں', 'کوئی نہیں', 'فریم کے اندر', 'چاند اور ذکر', 'خالی', 'آسمان', 'وقت کے مطابق', 'ہمیشہ رات', 'تبدیلی ہر', 'شہر', 'خودکار', 'آن', 'آف', 'دوبارہ شروع ہونے کے بعد انتخاب محفوظ رکھنے کے لیے Lively کی ترتیبات میں Disk cache آن کریں۔', 'دکھائیں', 'مواد', 'اصل حالت', 'مکمل'],
-    id: ['Gaya', 'Langit Hidup', 'Gaya TV', 'Ruang ikon', 'Dua sisi', 'Kanan', 'Kiri', 'Tidak ada', 'Isi bingkai', 'Bulan & zikir', 'Kosong', 'Langit', 'Ikuti waktu', 'Selalu malam', 'Ganti setiap', 'Kota', 'Otomatis', 'Aktif', 'Nonaktif', 'Agar pilihan tetap tersimpan setelah mulai ulang, aktifkan Disk cache di pengaturan Lively.', 'Tampilkan', 'Konten', 'Atur ulang', 'Selesai'],
-    bn: ['ধরন', 'জীবন্ত আকাশ', 'টিভি ধরন', 'আইকনের জায়গা', 'দুই পাশে', 'ডানে', 'বামে', 'নেই', 'ফ্রেমের ভেতরে', 'চাঁদ ও যিকির', 'খালি', 'আকাশ', 'সময় অনুযায়ী', 'সবসময় রাত', 'বদলাবে প্রতি', 'শহর', 'স্বয়ংক্রিয়', 'চালু', 'বন্ধ', 'রিস্টার্টের পরেও পছন্দ রাখতে Lively-এর সেটিংসে Disk cache চালু করুন।', 'দেখাবে', 'বিষয়বস্তু', 'রিসেট', 'সম্পন্ন'],
-    ms: ['Gaya', 'Langit Hidup', 'Gaya TV', 'Ruang ikon', 'Dua sisi', 'Kanan', 'Kiri', 'Tiada', 'Dalam bingkai', 'Bulan & zikir', 'Kosong', 'Langit', 'Ikut waktu', 'Sentiasa malam', 'Tukar setiap', 'Bandar', 'Automatik', 'Hidup', 'Mati', 'Untuk mengekalkan pilihan selepas mula semula, hidupkan Disk cache dalam tetapan Lively.', 'Papar', 'Kandungan', 'Set semula', 'Selesai'],
-    ru: ['Стиль', 'Живое небо', 'Стиль ТВ', 'Место для значков', 'С двух сторон', 'Справа', 'Слева', 'Нет', 'Внутри рамки', 'Луна и зикр', 'Пусто', 'Небо', 'По времени суток', 'Всегда ночь', 'Менять каждые', 'Город', 'Автоматически', 'Вкл.', 'Выкл.', 'Чтобы выбор сохранялся после перезапуска, включите Disk cache в настройках Lively.', 'Показывать', 'Содержимое', 'Сбросить', 'Готово'],
-    de: ['Stil', 'Lebendiger Himmel', 'TV-Stil', 'Platz für Symbole', 'Beide Seiten', 'Rechts', 'Links', 'Keiner', 'Im Rahmen', 'Mond & Dhikr', 'Leer', 'Himmel', 'Nach Tageszeit', 'Immer Nacht', 'Wechsel alle', 'Stadt', 'Automatisch', 'Ein', 'Aus', 'Damit die Auswahl nach einem Neustart bleibt, Disk cache in den Lively-Einstellungen einschalten.', 'Anzeigen', 'Inhalt', 'Zurücksetzen', 'Fertig'],
-    zh: ['样式', '实时天空', '电视样式', '图标区域', '两侧', '右侧', '左侧', '无', '边框内', '月亮与记念', '空白', '天空', '随时间变化', '始终夜晚', '更换间隔', '城市', '自动', '开', '关', '要在重启后保留选择，请在 Lively 设置中开启 Disk cache。', '显示内容', '内容', '重置', '完成'],
-    es: ['Estilo', 'Cielo vivo', 'Estilo TV', 'Espacio para iconos', 'Ambos lados', 'Derecha', 'Izquierda', 'Ninguno', 'Dentro del marco', 'Luna y dhikr', 'Vacío', 'Cielo', 'Sigue el día', 'Siempre noche', 'Cambiar cada', 'Ciudad', 'Automático', 'Sí', 'No', 'Para conservar tus opciones tras reiniciar, activa Disk cache en los ajustes de Lively.', 'Mostrar', 'Contenido', 'Restablecer', 'Listo'],
-    fa: ['سبک', 'آسمان زنده', 'سبک تلویزیون', 'جای آیکون‌ها', 'دو طرف', 'راست', 'چپ', 'هیچ', 'درون قاب', 'ماه و ذکر', 'خالی', 'آسمان', 'همراه زمان', 'همیشه شب', 'تغییر هر', 'شهر', 'خودکار', 'روشن', 'خاموش', 'برای ماندن انتخاب‌ها پس از راه‌اندازی دوباره، Disk cache را در تنظیمات Lively روشن کنید.', 'نمایش', 'محتوا', 'بازنشانی', 'تمام'],
-    hi: ['शैली', 'जीवंत आकाश', 'टीवी शैली', 'आइकन की जगह', 'दोनों ओर', 'दाएँ', 'बाएँ', 'नहीं', 'फ़्रेम के भीतर', 'चाँद और ज़िक्र', 'खाली', 'आकाश', 'समय के अनुसार', 'हमेशा रात', 'बदलें हर', 'शहर', 'स्वचालित', 'चालू', 'बंद', 'रीस्टार्ट के बाद भी पसंद बनी रहे, इसके लिए Lively की सेटिंग में Disk cache चालू करें।', 'दिखाएँ', 'सामग्री', 'रीसेट', 'हो गया'],
-    sw: ['Mtindo', 'Anga Hai', 'Mtindo wa TV', 'Nafasi ya ikoni', 'Pande mbili', 'Kulia', 'Kushoto', 'Hakuna', 'Ndani ya fremu', 'Mwezi na dhikri', 'Tupu', 'Anga', 'Hufuata muda', 'Usiku daima', 'Badilisha kila', 'Mji', 'Otomatiki', 'Washa', 'Zima', 'Ili chaguo zibaki baada ya kuwasha upya, washa Disk cache kwenye mipangilio ya Lively.', 'Onyesha', 'Maudhui', 'Weka upya', 'Tayari']
+    ar: ['الشكل', 'السماء الحية', 'شكل التلفزيون', 'مساحة الأيقونات', 'يمين وشمال', 'يمين', 'شمال', 'بدون', 'داخل الإطار', 'القمر والذكر', 'فارغ', 'السماء', 'تتبع الوقت', 'ليل دائمًا', 'التغيير كل', 'المدينة', 'تلقائي', 'تشغيل', 'إيقاف', 'لحفظ اختياراتك بعد إعادة التشغيل: فعّل Disk cache من إعدادات Lively.', 'المعروض', 'المحتوى', 'الوضع الأصلي', 'تم', 'الألوان'],
+    en: ['Style', 'Live Sky', 'TV style', 'Room for icons', 'Both sides', 'Right', 'Left', 'None', 'Inside the frame', 'Moon & dhikr', 'Empty', 'Sky', 'Follows the day', 'Always night', 'Change every', 'City', 'Automatic', 'On', 'Off', 'To keep your choices after a restart, turn on Disk cache in Lively’s settings.', 'Show', 'Content', 'Reset', 'Done', 'Colours'],
+    fr: ['Style', 'Ciel vivant', 'Style TV', 'Place des icônes', 'Deux côtés', 'Droite', 'Gauche', 'Aucune', 'Dans le cadre', 'Lune et dhikr', 'Vide', 'Ciel', 'Suit la journée', 'Toujours nuit', 'Changer toutes les', 'Ville', 'Automatique', 'Activé', 'Désactivé', 'Pour garder vos choix après un redémarrage, activez Disk cache dans les réglages de Lively.', 'Afficher', 'Contenu', 'Réinitialiser', 'Terminé', 'Couleurs'],
+    tr: ['Görünüm', 'Canlı Gökyüzü', 'TV görünümü', 'Simge alanı', 'İki yan', 'Sağ', 'Sol', 'Yok', 'Çerçevenin içi', 'Ay ve zikir', 'Boş', 'Gökyüzü', 'Günü izler', 'Hep gece', 'Değişim süresi', 'Şehir', 'Otomatik', 'Açık', 'Kapalı', 'Seçimlerin yeniden başlatmadan sonra kalması için Lively ayarlarında Disk cache’i açın.', 'Göster', 'İçerik', 'Sıfırla', 'Bitti', 'Renkler'],
+    ur: ['انداز', 'زندہ آسمان', 'ٹی وی انداز', 'آئیکنز کی جگہ', 'دونوں طرف', 'دائیں', 'بائیں', 'کوئی نہیں', 'فریم کے اندر', 'چاند اور ذکر', 'خالی', 'آسمان', 'وقت کے مطابق', 'ہمیشہ رات', 'تبدیلی ہر', 'شہر', 'خودکار', 'آن', 'آف', 'دوبارہ شروع ہونے کے بعد انتخاب محفوظ رکھنے کے لیے Lively کی ترتیبات میں Disk cache آن کریں۔', 'دکھائیں', 'مواد', 'اصل حالت', 'مکمل', 'رنگ'],
+    id: ['Gaya', 'Langit Hidup', 'Gaya TV', 'Ruang ikon', 'Dua sisi', 'Kanan', 'Kiri', 'Tidak ada', 'Isi bingkai', 'Bulan & zikir', 'Kosong', 'Langit', 'Ikuti waktu', 'Selalu malam', 'Ganti setiap', 'Kota', 'Otomatis', 'Aktif', 'Nonaktif', 'Agar pilihan tetap tersimpan setelah mulai ulang, aktifkan Disk cache di pengaturan Lively.', 'Tampilkan', 'Konten', 'Atur ulang', 'Selesai', 'Warna'],
+    bn: ['ধরন', 'জীবন্ত আকাশ', 'টিভি ধরন', 'আইকনের জায়গা', 'দুই পাশে', 'ডানে', 'বামে', 'নেই', 'ফ্রেমের ভেতরে', 'চাঁদ ও যিকির', 'খালি', 'আকাশ', 'সময় অনুযায়ী', 'সবসময় রাত', 'বদলাবে প্রতি', 'শহর', 'স্বয়ংক্রিয়', 'চালু', 'বন্ধ', 'রিস্টার্টের পরেও পছন্দ রাখতে Lively-এর সেটিংসে Disk cache চালু করুন।', 'দেখাবে', 'বিষয়বস্তু', 'রিসেট', 'সম্পন্ন', 'রং'],
+    ms: ['Gaya', 'Langit Hidup', 'Gaya TV', 'Ruang ikon', 'Dua sisi', 'Kanan', 'Kiri', 'Tiada', 'Dalam bingkai', 'Bulan & zikir', 'Kosong', 'Langit', 'Ikut waktu', 'Sentiasa malam', 'Tukar setiap', 'Bandar', 'Automatik', 'Hidup', 'Mati', 'Untuk mengekalkan pilihan selepas mula semula, hidupkan Disk cache dalam tetapan Lively.', 'Papar', 'Kandungan', 'Set semula', 'Selesai', 'Warna'],
+    ru: ['Стиль', 'Живое небо', 'Стиль ТВ', 'Место для значков', 'С двух сторон', 'Справа', 'Слева', 'Нет', 'Внутри рамки', 'Луна и зикр', 'Пусто', 'Небо', 'По времени суток', 'Всегда ночь', 'Менять каждые', 'Город', 'Автоматически', 'Вкл.', 'Выкл.', 'Чтобы выбор сохранялся после перезапуска, включите Disk cache в настройках Lively.', 'Показывать', 'Содержимое', 'Сбросить', 'Готово', 'Цвета'],
+    de: ['Stil', 'Lebendiger Himmel', 'TV-Stil', 'Platz für Symbole', 'Beide Seiten', 'Rechts', 'Links', 'Keiner', 'Im Rahmen', 'Mond & Dhikr', 'Leer', 'Himmel', 'Nach Tageszeit', 'Immer Nacht', 'Wechsel alle', 'Stadt', 'Automatisch', 'Ein', 'Aus', 'Damit die Auswahl nach einem Neustart bleibt, Disk cache in den Lively-Einstellungen einschalten.', 'Anzeigen', 'Inhalt', 'Zurücksetzen', 'Fertig', 'Farben'],
+    zh: ['样式', '实时天空', '电视样式', '图标区域', '两侧', '右侧', '左侧', '无', '边框内', '月亮与记念', '空白', '天空', '随时间变化', '始终夜晚', '更换间隔', '城市', '自动', '开', '关', '要在重启后保留选择，请在 Lively 设置中开启 Disk cache。', '显示内容', '内容', '重置', '完成', '颜色'],
+    es: ['Estilo', 'Cielo vivo', 'Estilo TV', 'Espacio para iconos', 'Ambos lados', 'Derecha', 'Izquierda', 'Ninguno', 'Dentro del marco', 'Luna y dhikr', 'Vacío', 'Cielo', 'Sigue el día', 'Siempre noche', 'Cambiar cada', 'Ciudad', 'Automático', 'Sí', 'No', 'Para conservar tus opciones tras reiniciar, activa Disk cache en los ajustes de Lively.', 'Mostrar', 'Contenido', 'Restablecer', 'Listo', 'Colores'],
+    fa: ['سبک', 'آسمان زنده', 'سبک تلویزیون', 'جای آیکون‌ها', 'دو طرف', 'راست', 'چپ', 'هیچ', 'درون قاب', 'ماه و ذکر', 'خالی', 'آسمان', 'همراه زمان', 'همیشه شب', 'تغییر هر', 'شهر', 'خودکار', 'روشن', 'خاموش', 'برای ماندن انتخاب‌ها پس از راه‌اندازی دوباره، Disk cache را در تنظیمات Lively روشن کنید.', 'نمایش', 'محتوا', 'بازنشانی', 'تمام', 'رنگ‌ها'],
+    hi: ['शैली', 'जीवंत आकाश', 'टीवी शैली', 'आइकन की जगह', 'दोनों ओर', 'दाएँ', 'बाएँ', 'नहीं', 'फ़्रेम के भीतर', 'चाँद और ज़िक्र', 'खाली', 'आकाश', 'समय के अनुसार', 'हमेशा रात', 'बदलें हर', 'शहर', 'स्वचालित', 'चालू', 'बंद', 'रीस्टार्ट के बाद भी पसंद बनी रहे, इसके लिए Lively की सेटिंग में Disk cache चालू करें।', 'दिखाएँ', 'सामग्री', 'रीसेट', 'हो गया', 'रंग'],
+    sw: ['Mtindo', 'Anga Hai', 'Mtindo wa TV', 'Nafasi ya ikoni', 'Pande mbili', 'Kulia', 'Kushoto', 'Hakuna', 'Ndani ya fremu', 'Mwezi na dhikri', 'Tupu', 'Anga', 'Hufuata muda', 'Usiku daima', 'Badilisha kila', 'Mji', 'Otomatiki', 'Washa', 'Zima', 'Ili chaguo zibaki baada ya kuwasha upya, washa Disk cache kwenye mipangilio ya Lively.', 'Onyesha', 'Maudhui', 'Weka upya', 'Tayari', 'Rangi']
   };
   var NAMES = { ar: 'العربية', en: 'English', fr: 'Français', tr: 'Türkçe', ur: 'اردو', id: 'Indonesia', bn: 'বাংলা', ms: 'Melayu', ru: 'Русский', de: 'Deutsch', zh: '中文', es: 'Español', fa: 'فارسی', hi: 'हिन्दी', sw: 'Kiswahili' };
   var THEMES = [['damascus-teal', '#184A58', 'themeDamascusTeal'], ['royal-navy', '#1A345C', 'themeRoyalNavy'], ['madinah-emerald', '#17694F', 'themeMadinahEmerald'], ['makkah-kiswah', '#16130c', 'themeMakkahKiswah'], ['andalus-sand', '#EADFC8', 'themeAndalusSand']];
@@ -542,19 +577,20 @@
       x = (a + b) / 2;
       d = '<defs><linearGradient id="wp-ts" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + sky[0] + '"/><stop offset=".55" stop-color="' + sky[1] + '"/><stop offset="1" stop-color="' + mix(sky[1], sky[2], .85) + '"/></linearGradient></defs><path fill="url(#wp-ts)" d="M0 0h520v206H0z"/>';
       for (i = 0; i < 34; i++) d += '<circle cx="' + (r() * W).toFixed(0) + '" cy="' + (r() * 120).toFixed(0) + '" r="' + (.6 + r()).toFixed(1) + '" fill="#fff" opacity="' + (sky[3] * (.35 + r() * .5)).toFixed(2) + '"/>';
-      d += '<path fill="' + mix(sky[0], '#050b18', .7) + '" d="' + houses(rng(5), W, 178, 4, 18, 34) + mosque(x, 178, .3) + '"/>' + line(x, 44, 210, 9, .95) + line(x, 62, 150, 9, .95) + line(x, 82, 96, 5, .6);
-      for (i = 0; i < 6; i++) d += '<rect x="' + (a + 6 + i * (b - a - 6) / 6) + '" y="186" width="' + ((b - a) / 6 - 12) + '" height="10" rx="4" fill="' + (i === 2 ? '#F0CE7E' : '#fff') + '" opacity="' + (i === 2 ? 1 : .22) + '"/>';
+      d += '<path fill="' + mix(sky[0], '#050b18', .7) + '" d="' + houses(rng(5), W, 168, 4, 18, 34) + mosque(x, 168, .27) + '"/>' + line(x, 32, 210, 9, .95) + line(x, 50, 150, 9, .95) + line(x, 68, 90, 5, .6);
+      for (i = 0; i < 6; i++) d += '<rect x="' + (a + 6 + i * (b - a - 6) / 6) + '" y="176" width="' + ((b - a) / 6 - 12) + '" height="9" rx="4" fill="' + (i === 2 ? '#F0CE7E' : '#fff') + '" opacity="' + (i === 2 ? 1 : .22) + '"/>';
     } else {
       var rtl = root.dir === 'rtl', mw = 118, m = rtl ? b - 8 - mw : a + 8, k = rtl ? a + 8 : m + mw + 14, kw = b - a - mw - 30;
       d = '<path fill="' + (light ? '#EFE6D4' : mix(tint[0], '#04090f', .35)) + '" d="M0 0h520v206H0z"/><rect x="' + k + '" y="30" width="' + kw + '" height="158" rx="9" fill="' + (light ? '#2e2519' : tint[2]) + '" stroke="#D9B66A" stroke-opacity=".7"/>' +
         '<path fill="' + (light ? '#2b2013' : tint[1]) + '" stroke="#E9C679" stroke-width="1.6" d="M' + m + ' 188V72q0-26 ' + mw / 2 + '-46 ' + mw / 2 + ' 20 ' + mw / 2 + ' 46v116z"/><circle cx="' + (m + mw / 2) + '" cy="66" r="15" fill="#F3E9CC" stroke="#C9A24A" stroke-width="2"/><path d="M' + (m + mw / 2) + ' 57v9l6 4" fill="none" stroke="#3a2c10" stroke-width="1.6"/>' +
         line(k + kw / 2, 78, kw * .6, 9, .95) + line(k + kw / 2, 97, kw * .44, 9, .95) + line(k + kw / 2, 120, kw * .34, 5, .6);
-      for (i = 0; i < 6; i++) d += i === 4 ? '<rect x="' + (m + 5) + '" y="158" width="' + (mw - 10) + '" height="14" rx="4" fill="#EBC873"/>' : line(m + mw / 2, 92 + i * 15.5, mw - 30, 4, .5);
+      for (i = 0; i < 4; i++) d += line(m + mw / 2, 94 + i * 15.5, mw - 30, 4, .5);
+      d += '<rect x="' + (m + 6) + '" y="158" width="' + (mw - 12) + '" height="16" rx="5" fill="#EBC873"/>';
     }
     [[l, 6], [rt, W - 62]].forEach(function (q) {
       if (!q[0]) return;
       var x0 = q[1], at = function (n) { return x0 + n; };
-      d += '<path fill="' + (kind === 'sky' ? '#071630' : tint[1]) + '" fill-opacity=".72" stroke="#FFE2A0" stroke-opacity=".7" stroke-width="1.300" d="M' + at(0) + ' 199V34q0-14 28-27 28 13 28 27v165z"/>';
+      d += '<path fill="' + (kind === 'sky' ? '#071630' : tint[1]) + '" fill-opacity=".72" stroke="#FFE2A0" stroke-opacity=".7" stroke-width="1.300" d="M' + at(0) + ' 230V46q0-14 28-27 28 13 28 27v184z"/>';
       for (i = 0; i < 8; i++) d += '<rect x="' + at(i % 2 ? 33 : 10) + '" y="' + (52 + (i >> 1) * 34) + '" width="13" height="13" rx="3.500" fill="#fff" opacity=".34"/>';
     });
     return '<svg class="wp-thumb" viewBox="0 0 520 206" preserveAspectRatio="xMidYMid slice" aria-hidden="true">' + d + '</svg>';
@@ -568,12 +604,12 @@
   function words() { return SET[(root.lang || 'ar').slice(0, 2)] || SET.en; }
   function span(e) {
     var n = e[1] === 'hour' ? 1 : e[1] === 'minute' ? e[0] / 60 : e[0];
-    try { return new Intl.NumberFormat(root.lang + '-u-nu-' + ($('#dig-time').textContent.match(/[٠-٩]/) ? 'arab' : 'latn'), { style: 'unit', unit: e[1], unitDisplay: 'short' }).format(n); } catch (_) { return n + ' ' + e[1]; }
+    try { return new Intl.NumberFormat(root.lang + '-u-nu-' + ($('#dig-time').textContent.match(/[٠-٩]/) ? 'arab' : /[۰-۹]/.test($('#dig-time').textContent) ? 'arabext' : 'latn'), { style: 'unit', unit: e[1], unitDisplay: root.lang === 'ar' ? 'long' : 'short' }).format(n); } catch (_) { return n + ' ' + e[1]; }
   }
   function chip(name, value, label, on, extra) {
     return '<button type="button" data-n="' + name + '" data-v="' + esc(value) + '" aria-pressed="' + !!on + '"' + (extra || '') + '>' + label + '</button>';
   }
-  function field(label, body) { return '<div class="wp-field"><div class="wp-label">' + esc(label) + '</div>' + body + '</div>'; }
+  function field(label, body, now) { return '<div class="wp-field"><div class="wp-label">' + esc(label) + (now ? ' <em>' + esc(now) + '</em>' : '') + '</div>' + body + '</div>'; }
   function seg(name, now, items) { return '<div class="wp-seg">' + items.map(function (i) { return chip(name, i[0], (i[2] || '') + '<span>' + esc(i[1]) + '</span>', String(now) === String(i[0])); }).join('') + '</div>'; }
   function toggle(name, on, icon, label, note) {
     return '<button type="button" class="wp-line" role="switch" aria-checked="' + !!on + '" data-n="' + name + '" data-v="' + (on ? 0 : 1) + '">' + mark(icon) + '<span>' + esc(label) + (note ? '<small>' + esc(note) + '</small>' : '') + '</span><i class="wp-switch"></i></button>';
@@ -590,7 +626,7 @@
   function drawSheet() {
     if (!wp || el.sheet.hidden) return;
     var w = words(), k = WORDS[(root.lang || 'ar').slice(0, 2)] || WORDS.en, s = app.getState(), ar = root.lang === 'ar', title = T('settings'), body;
-    var cities = app.wallpaper.cities(), here = cities.filter(function (c) { return c.id === s.cityId; })[0], auto = !opts.city || String(opts.city).toLowerCase() === 'auto';
+    var cities = app.wallpaper.cities(), here = cities.filter(function (c) { return c.id === s.cityId; })[0], zone = !api.zone || !!api.zone(), auto = zone && (!opts.city || String(opts.city).toLowerCase() === 'auto');
     var land = function (c) { return ar ? c.countryAr : c.countryEn; };
     if (view === 'language') {
       title = T('langLabel');
@@ -599,7 +635,7 @@
       title = T('pickCountryTitle');
       var lands = {};
       cities.forEach(function (c) { lands[c.countryEn] = land(c); });
-      body = grid([chip('city', 'auto', esc(w[16]), auto)].concat(Object.keys(lands).sort(function (a, b) { return lands[a].localeCompare(lands[b], root.lang); }).map(function (c) {
+      body = grid((zone ? [chip('city', 'auto', esc(w[16]), auto)] : []).concat(Object.keys(lands).sort(function (a, b) { return lands[a].localeCompare(lands[b], root.lang); }).map(function (c) {
         return '<button type="button" data-go="city:' + esc(c) + '" aria-pressed="' + !!(!auto && here && here.countryEn === c) + '">' + esc(lands[c]) + '</button>';
       })), 45);
     } else if (view.indexOf('city:') === 0) {
@@ -609,7 +645,7 @@
       var theme = THEMES.filter(function (t) { return t[0] === s.theme; })[0];
       body = '<div class="wp-styles">' + [['sky', w[1]], ['classic', w[2]]].map(function (i) { return chip('style', i[0], thumb(i[0]) + '<b>' + esc(i[1]) + '<i>' + mark('check') + '</i></b>', opts.style === i[0]); }).join('') + '</div><div class="wp-cols">' +
         group('look', T('themeLabel'),
-          (tv() ? field(theme ? T(theme[2]) : '', '<div class="wp-seg wp-dots">' + THEMES.map(function (t) { return chip('theme', t[0], '<i style="background:' + t[1] + '"></i>', s.theme === t[0], ' title="' + esc(T(t[2])) + '" aria-label="' + esc(T(t[2])) + '"'); }).join('') + '</div>') :
+          (tv() ? field(w[24], '<div class="wp-seg wp-dots">' + THEMES.map(function (t) { return chip('theme', t[0], '<i style="background:' + t[1] + '"></i>', s.theme === t[0], ' title="' + esc(T(t[2])) + '" aria-label="' + esc(T(t[2])) + '"'); }).join('') + '</div>', theme && T(theme[2])) :
             field(w[11], seg('sky', opts.sky, [['auto', w[12], mark('auto')], ['night', w[13], mark('night')]]))) +
           field(w[3], seg('icons', opts.icons, [['both', w[4], room('both')], ['right', w[5], room('right')], ['left', w[6], room('left')], ['none', w[7], room('none')]])) +
           toggle('panels', opts.panels, 'panels', w[8], w[9]) + toggle('nightDim', opts.dim, 'dim', T('nightDim'))) +
@@ -617,8 +653,7 @@
           field(w[20], seg('show', kind, KINDS.map(function (n, i) { return [n, k[i]]; }))) +
           field(w[14], seg('every', opts.every, EVERY.map(function (e) { return [e[0], span(e)]; }))) +
           go('city', 'city', w[15], (here ? (ar ? here.ar : here.en) : '') + (auto ? ' · ' + w[16] : '')) + go('language', 'language', T('langLabel'), NAMES[s.lang] || s.lang)) + '</div>' +
-        (api.lively && !kept ? '<p>' + esc(w[19]) + '</p>' : '') +
-        '<footer><button type="button" class="wp-reset" data-reset="1">' + esc(w[22]) + '</button><button type="button" class="wp-done" data-close="1">' + esc(w[23]) + '</button></footer>';
+        '<footer><button type="button" class="wp-reset" data-reset="1">' + esc(w[22]) + '</button><p>' + (api.lively && !kept ? esc(w[19]) : '') + '</p><button type="button" class="wp-done" data-close="1">' + esc(w[23]) + '</button></footer>';
     }
     var f = document.activeElement, back = el.sheet.contains(f) && f.getAttribute('data-n');
     if (back) back = '[data-n="' + back + '"]' + (f.getAttribute('role') === 'switch' ? '' : '[data-v="' + f.getAttribute('data-v') + '"]');
@@ -627,7 +662,8 @@
     el.sheet.innerHTML = '<header>' + (view ? '<button type="button" class="wp-round" data-go="' + (view.indexOf('city:') ? '' : 'city') + '" aria-label="' + esc(T('back')) + '">' + ICON.prev + '</button>' :
       '<svg class="wp-star" viewBox="0 0 48 48" aria-hidden="true"><path d="M11 11h26v26H11z"/><path d="M11 11h26v26H11z" transform="rotate(45 24 24)"/><circle cx="24" cy="24" r="5.500"/></svg>') +
       '<h2>' + esc(title) + '</h2><button type="button" class="wp-round" data-close="1" aria-label="' + esc(T('close')) + '">' + ICON.close + '</button></header>' + body;
-    if (back && (back = $(back, el.sheet))) back.focus();
+    fitSheet();
+    if (back && (back = $(back, el.sheet))) back.focus(); else el.sheet.focus();
   }
   var idle = 0;
   function openSheet(on) {
@@ -635,7 +671,7 @@
     el.sheet.hidden = !on;
     wp.classList.toggle('is-set', on);
     view = ''; page = 0;
-    drawSheet();
+    if (on) drawSheet(); else { wp.classList.remove('is-awake'); document.activeElement && document.activeElement.blur(); }
     if (on) idle = setTimeout(function () { openSheet(false); }, 90000);
   }
   function pick(e) {

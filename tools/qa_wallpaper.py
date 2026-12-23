@@ -3,7 +3,7 @@
 taskbar or the icon panels, every ayah and hadith fits, every language fits, and the settings sheet, the host's settings
 and the on-screen controls work and are remembered.
 
-  python tools/build_wallpaper.py && python tools/qa_wallpaper.py [--part layout|tv|settings|cards|tvcards]
+  python tools/build_wallpaper.py && python tools/qa_wallpaper.py [--part layout|tv|settings|cards|tvcards [--tall]]
 """
 import json
 import sys
@@ -26,6 +26,9 @@ MEASURE = """(()=>{const q=s=>document.querySelector('#wp '+s).getBoundingClient
 if(wp.width!==innerWidth||wp.height!==innerHeight||wp.top||wp.left)r.push('does not fill the window');
 const main=document.querySelector('#wp .wp-main'),m=q('.wp-main'),c=q('.wp-card'),free=m.bottom-parseFloat(getComputedStyle(main).paddingBottom);
 if(c.top<m.top-1||c.bottom>free+1||c.left<m.left-1||c.right>m.right+1)r.push('text does not fit');
+if(getComputedStyle(document.querySelector('#wp .wp-card')).isolation!=='isolate')r.push('the shade is under the sky');
+if(q('.wp-in').right<Math.max(q('.wp-head').right,q('.wp-strip').right,q('.wp-badges').right)-1)r.push('content wider than its column');
+if(document.querySelectorAll('#wp .wp-side').length!==[2,1,1,0][['both','left','right','none'].indexOf(document.querySelector('#wp').dataset.icons)])r.push('wrong number of icon panels');
 const head=q('.wp-head'),d=q('.wp-dates'),n=q('.wp-next'),s=q('.wp-strip');
 if(s.bottom>innerHeight-%d)r.push('prayer times under the taskbar');
 if(d.left<n.right&&n.left<d.right&&d.top<n.bottom&&n.top<d.bottom)r.push('dates over the countdown');
@@ -51,8 +54,8 @@ if(hit(m,c))r.push('mihrab over the card');if(hit(h,g)||hit(g,l)||hit(h,l))r.pus
 if(Math.abs(f.width-m.width)>6||Math.abs(f.height-m.height)>6)r.push('arch outline does not match its glass');
 document.querySelectorAll('#hijri-date,#greg-date,#loc-label').forEach(e=>{if(e.scrollWidth>e.clientWidth+1&&getComputedStyle(e).display!=='inline')r.push('cut: '+e.textContent)});
 document.querySelectorAll('#prayer-list .pr-row').forEach(e=>{const n=e.getBoundingClientRect();if(n.bottom>f.bottom-3)r.push('row on the frame');if(e.querySelector('.pr-label').getClientRects().length>1)r.push('two lines: '+e.textContent)});
-const body=document.querySelector('#pc-body').getBoundingClientRect();['#pc-intro','#pc-text','#pc-meaning','#pc-ref'].forEach(k=>{const e=document.querySelector(k);if(e.hidden||!e.textContent)return;const x=e.getBoundingClientRect();
-if(x.top<c.top||x.bottom>c.bottom||x.left<c.left||x.right>c.right)r.push(k+' outside the card')});return r})()""" % TASKBAR
+const pb=document.querySelector('#pc-body'),body=pb.getBoundingClientRect(),K=body.width/pb.offsetWidth;if(pb.scrollHeight>pb.clientHeight+2)r.push('card text clipped by '+(pb.scrollHeight-pb.clientHeight));['#pc-intro','#pc-text','#pc-meaning','#pc-ref'].forEach(k=>{const e=document.querySelector(k);if(e.hidden||!e.textContent)return;const x=e.getBoundingClientRect();
+if(x.top<body.top-1||x.bottom>body.bottom+1||x.left<c.left||x.right>c.right)r.push(k+' outside the card')});return r})()""" % TASKBAR
 SHEET = """(()=>{const r=[],e=document.querySelector('#wp .wp-sheet'),b=e.getBoundingClientRect();if(e.hidden)return ['closed'];
 if(b.top<0||b.bottom>innerHeight-%d||b.left<0||b.right>innerWidth)r.push('sheet off screen');
 e.querySelectorAll('button,p,h2,h3,.wp-line>span').forEach(n=>{const x=n.getBoundingClientRect();if(x.left<b.left-1||x.right>b.right+1||x.bottom>b.bottom+1)r.push('outside the sheet: '+n.textContent);if(n.scrollWidth>n.clientWidth+1)r.push('cut: '+n.textContent)});
@@ -85,7 +88,7 @@ def all_cards(c):
     check(r["least"] >= 24, f"scripture text shrinks to {r['least']:.1f}px")
 
 
-def tv_cards(c):
+def tv_cards(c, where):
     """Every card in the TV style: inside the parchment, and never too small to read (those are skipped)."""
     c.js("""window.__tv=(async()=>{const seen=new Set(),bad=[];let least=99;const wait=ms=>new Promise(r=>requestAnimationFrame(()=>setTimeout(r,ms))),S=document.querySelector('#stage');
       const total=parseInt(document.querySelector('#pc-count').textContent.split('/')[1].replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
@@ -95,7 +98,7 @@ def tv_cards(c):
       window.__tvDone={total,seen:seen.size,bad,least}})();1""" % TV)
     c.wait("!!window.__tvDone", seconds=110)
     r = c.js("window.__tvDone")
-    print(f"TV style cards: {r['total']} shown, {r['seen']} different, smallest scripture text {r['least']:.1f}px")
+    print(f"TV style cards {where}: {r['total']} shown, {r['seen']} different, smallest scripture text {r['least']:.1f}px")
     check(r["seen"] > r["total"] * .7, f"only {r['seen']} of {r['total']} cards appeared")
     check(not r["bad"], f"TV style cards that do not fit: {len(r['bad'])} {r['bad'][:4]}")
     check(r["least"] >= 18, f"TV style scripture text shrinks to {r['least']:.1f}px")
@@ -143,7 +146,14 @@ def main():
             put("language", lang)
             time.sleep(.3)
             check(not (bad := c.js(MEASURE)), f"language {lang}: {bad}")
+        for w, h in ((1080, 1920), (1024, 768)) if want("layout") else ():
+            size(w, h)
+            for lang in range(15):
+                put("language", lang)
+                time.sleep(.2)
+                check(not (bad := c.js(MEASURE)), f"{w}x{h} language {lang}: {bad}")
         put("language", 0)
+        size(1366, 768)
 
         if want("tv"):
             put("style", 1)
@@ -173,10 +183,12 @@ def main():
         if want("cards"):
             all_cards(c)
         if want("tvcards"):
-            size(1280, 800)
             put("style", 1)
-            time.sleep(.5)
-            tv_cards(c)
+            for w, h in ((1280, 800), (1080, 1920)) if part == "all" else ((1080, 1920),) if "--tall" in sys.argv else ((1280, 800),):
+                size(w, h)
+                time.sleep(.5)
+                c.js("window.__tvDone=0;1")
+                tv_cards(c, f"{w}x{h}")
             put("style", 0)
         if not want("settings"):
             return finish(c)
@@ -206,11 +218,24 @@ def main():
             for lang in range(15):
                 put("language", lang)
                 time.sleep(.2)
-                for w, h in ((1280, 800), (1366, 768)):
+                for w, h in ((1280, 800), (1366, 768), (1080, 1920)):
                     size(w, h)
                     time.sleep(.1)
                     check(not (bad := c.js(SHEET)), f"settings {style} {w}x{h} language {lang}: {bad}")
         put("language", 0)
+        for w, h in SIZES + [(1024, 768), (768, 1024)]:
+            size(w, h)
+            for icons in range(4):
+                put("icons", icons)
+                time.sleep(.1)
+                check(not (bad := c.js(SHEET)), f"settings {w}x{h} icons={icons}: {bad}")
+        put("icons", 0)
+        size(1280, 800)
+        for key, code in (("Tab", 9), ("Escape", 27)):
+            c.call("Input.dispatchKeyEvent", type="keyDown", key=key, code=key, windowsVirtualKeyCode=code)
+            check(c.js("document.querySelector('#wp .wp-sheet').contains(document.activeElement)") is (key == "Tab"), f"{key} in the settings")
+        check(c.js("document.querySelector('#wp .wp-sheet').hidden"), "Escape does not close the settings")
+        press(".wp-gear")
         time.sleep(.3)
         press('[data-go=city]')
         check(not (bad := c.js(SHEET)), f"countries: {bad}")

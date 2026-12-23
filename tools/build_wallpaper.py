@@ -79,6 +79,7 @@ def wallpaper_host_script():
     if (name === 'city') value = city(value);
     lively(name, value);
   };
+  window.WallpaperSky.zone = function () { return city('auto'); }; // '' when this PC's time zone has no listed city
   window.livelyPropertyListener = function (name, value) {
     window.WallpaperSky.lively = true;
     window.WallpaperSky.host(name === 'lang' ? 'language' : name, value);
