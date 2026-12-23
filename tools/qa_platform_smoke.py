@@ -77,12 +77,14 @@ def desktop(c, origin):
           ? new Promise(resolve=>window.finishScan=()=>resolve([])) : Promise.resolve(null)}};
         localStorage.setItem('itv.ota.cache', JSON.stringify({checkedAt:Date.now(),tag:'v%s'}));
     """ % version)
-    c.call("Page.navigate", url=origin + "/index.html?demo=1&lang=en#channels")
-    c.wait("window.finishScan && document.querySelectorAll('.pc-tvform input').length===3")
-    c.js("""window.fields = [...document.querySelectorAll('.pc-tvform input')];
+    c.call("Page.navigate", url=origin + "/index.html?demo=1&lang=en")
+    c.wait("window.finishScan && !!document.getElementById('dt-tv-btn')")
+    c.js("document.getElementById('dt-tv-btn').click()")
+    c.wait("document.querySelectorAll('.tvp-manual input').length===3")
+    c.js("""window.fields = [...document.querySelectorAll('.tvp-manual input')];
         fields.forEach((e,i)=>e.value=['Draft','127.0.','AA:BB'][i]);
         fields[2].focus(); fields[2].setSelectionRange(1,4); finishScan();""")
-    c.wait("!document.querySelector('.pc-scan.is-busy')")
+    c.wait("!document.querySelector('.tvp-scan-btn').disabled")
     c.wait("""document.activeElement===fields[2] && fields[2].selectionStart===1 &&
         fields[2].selectionEnd===4 && fields.map(e=>e.value).join('|')==='Draft|127.0.|AA:BB'""")
     c.js("window.__ISLAMIC_OTA__.checkNow()")

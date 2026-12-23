@@ -1827,6 +1827,9 @@
     // Desktop: a search that ends while someone types keeps the form they are in, caret and all.
     var draft = DT ? body.querySelector('.tvp-manual') : null;
     if (draft && draft.lang !== document.documentElement.lang) draft = null;
+    // An untouched form steps aside once the search has found a TV.
+    if (draft && !tvPicker.manual && (tvPicker.found.length || loadSavedTvs().length) && !draft.contains(document.activeElement) &&
+        Array.from(draft.querySelectorAll('input')).every(function (n) { return !n.value; })) draft = null;
     Array.from(body.children).forEach(function (n) { if (!draft || (n !== draft && n.id !== 'tvp-err')) n.remove(); });
 
     if (hasTauri) {
@@ -1854,7 +1857,7 @@
         var label = (tv.name || ('LG TV (' + tv.ip + ')')) + (tv.ip === pref ? '  ★' : '');
         var meta = tv.ip + (tv.version ? '  ·  v' + tv.version : '');
         var mac = cleanMac(tv.mac || ((savedTv(tv.ip) || {}).mac));
-        if (DT) { list.appendChild(tvRow(tv, label, meta + (mac ? '  ·  ' + mac : ''))); return; }
+        if (DT) { list.appendChild(tvRow(tv, label, meta)); return; }
         if (!(hasTauri && mac)) { list.appendChild(tvpButton('tvp-tv', 'tvpOpen', tv.ip, label, meta)); return; }
         var row = document.createElement('div');
         row.className = 'tvp-row';
@@ -1868,6 +1871,13 @@
     }
     // (v6.1) an empty list shows one input label below, not the same instruction twice
     if (DT) {
+      // With a TV in the list, typing an address is the exception: it waits behind one button.
+      if (rows.length && !draft && !tvPicker.manual) {
+        body.appendChild(tvpButton('set-btn tvp-add', 'tvpAdd', null, i18nText('pcs.Add another TV manually')));
+        var add53 = window.__ISLAMIC_APP__ && window.__ISLAMIC_APP__.v53;
+        if (add53) add53.invalidateFocus();
+        return;
+      }
       if (!draft) body.appendChild(tvForm());
       body.querySelector('.tvp-label').textContent = i18nText(rows.length ? 'pcs.Add another TV manually' : 'pcs.Enter your TV address');
       var app53 = window.__ISLAMIC_APP__ && window.__ISLAMIC_APP__.v53;
@@ -1961,6 +1971,10 @@
       badge.textContent = i18nText('pcs.On your network');
       open.insertBefore(badge, open.lastChild);
     }
+    var cue = document.createElement('span');
+    cue.className = 'tvp-cue';
+    cue.textContent = i18nText('pn.openRemote');
+    open.appendChild(cue);
     row.appendChild(open);
     if (hasTauri) {
       var wake = tvpButton('set-btn tvp-wake', 'tvpWake', tv.ip, i18nText('wakeTv'));
@@ -2029,6 +2043,7 @@
   }
   /** Wake needs the TV's MAC: without one, open the form on that TV with the caret in the missing field. */
   function askMac(ip) {
+    if (!document.getElementById('tvp-name')) { tvPicker.manual = true; renderTvPicker(); }
     var tv = savedTv(ip) || tvPicker.found.filter(function (t) { return t.ip === ip; })[0] || {};
     document.getElementById('tvp-name').value = tv.name || '';
     document.getElementById('tvp-ip').value = ip;
@@ -2085,7 +2100,7 @@
     var app = window.__ISLAMIC_APP__ && window.__ISLAMIC_APP__.v54;
     var m = ensureTvPicker();
     if (!app || !m) return;
-    if (DT) document.getElementById('tvp-body').textContent = ''; // a new visit starts with an empty form
+    if (DT) { document.getElementById('tvp-body').textContent = ''; tvPicker.manual = false; } // a new visit starts with an empty form
     renderTvPicker();
     app.openModal(m);
     if (autoScan && hasTauri && !tvPicker.found.length) scanTvs();
@@ -2117,6 +2132,11 @@
         var found = tvPicker.found.filter(function (t) { return t.ip === ip; })[0];
         if (DT && !cleanMac(found && found.mac) && !cleanMac((savedTv(ip) || {}).mac)) askMac(ip);
         else wakeTv(ip);
+      },
+      tvpAdd: function () {
+        tvPicker.manual = true;
+        renderTvPicker();
+        document.getElementById('tvp-name').focus();
       },
       tvpForget: function (ip) {
         var name = (savedTv(ip) || {}).name || ip;
