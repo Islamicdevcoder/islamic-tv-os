@@ -1,3 +1,5 @@
+mod wallpaper;
+
 use std::fs;
 use std::io::{ErrorKind, Read, Write};
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, TcpStream, UdpSocket};
@@ -71,6 +73,7 @@ struct TrayState {
     show: MenuItem<Wry>,
     fullscreen: MenuItem<Wry>,
     autostart: CheckMenuItem<Wry>,
+    wallpaper: MenuItem<Wry>,
     quit: MenuItem<Wry>,
 }
 
@@ -986,11 +989,11 @@ fn set_os_autostart(
     Ok(actual)
 }
 
-fn tray_labels(lang: &str) -> [&'static str; 5] {
+fn tray_labels(lang: &str) -> [&'static str; 6] {
     if lang == "ar" {
-        ["إظهار", "تبديل ملء الشاشة (F11)", "تشغيل عند بدء النظام", "خروج", "جارٍ تحديد الصلاة التالية…"]
+        ["إظهار", "تبديل ملء الشاشة (F11)", "تشغيل عند بدء النظام", "خروج", "جارٍ تحديد الصلاة التالية…", "إعدادات الخلفية"]
     } else {
-        ["Show", "Toggle Fullscreen (F11)", "Launch on Startup", "Quit", "Next prayer: syncing…"]
+        ["Show", "Toggle Fullscreen (F11)", "Launch on Startup", "Quit", "Next prayer: syncing…", "Wallpaper settings"]
     }
 }
 
@@ -1035,7 +1038,8 @@ fn change_prefs(
         *stored = next.clone();
         next
     };
-    let [show, fullscreen, startup, quit, syncing] = tray_labels(&prefs.lang);
+    let [show, fullscreen, startup, quit, syncing, wallpaper] = tray_labels(&prefs.lang);
+    state.wallpaper.set_text(wallpaper).map_err(|e| e.to_string())?;
     state.show.set_text(show).map_err(|e| e.to_string())?;
     state.fullscreen.set_text(fullscreen).map_err(|e| e.to_string())?;
     state.autostart.set_text(startup).map_err(|e| e.to_string())?;
@@ -1139,6 +1143,19 @@ fn handle_menu(app: &AppHandle, id: &str) -> Result<(), String> {
             let enabled = state.autostart.is_checked().map_err(|e| e.to_string())?;
             change_prefs(app, &state, None, Some(enabled), None)?;
         }
+        "wallpaper" => {
+            let prefs = current_prefs(&app.state::<TrayState>())?;
+            if !wallpaper::ready() {
+                let body = if prefs.lang == "ar" {
+                    "شغّل خلفية Islamic TV OS في برنامج Lively Wallpaper أولًا."
+                } else {
+                    "First show the Islamic TV OS wallpaper in Lively Wallpaper."
+                };
+                return app.notification().builder().title("Islamic TV OS").body(body).show().map_err(|e| e.to_string());
+            }
+            let (app, title) = (app.clone(), tray_labels(&prefs.lang)[5]);
+            tauri::async_runtime::spawn(async move { report(wallpaper::open(&app, title)) });
+        }
         "quit" => {
             QUITTING.store(true, Ordering::SeqCst);
             app.exit(0);
@@ -1157,7 +1174,8 @@ fn report(result: Result<(), String>) {
 fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
     let mut prefs: DesktopPrefs = read_config(app, PREFS).unwrap_or_default();
     prefs.autostart = app.autolaunch().is_enabled().unwrap_or(prefs.autostart);
-    let [show, fullscreen, startup, quit, syncing] = tray_labels(&prefs.lang);
+    let [show, fullscreen, startup, quit, syncing, wallpaper] = tray_labels(&prefs.lang);
+    let wallpaper = MenuItem::with_id(app, "wallpaper", wallpaper, true, None::<&str>)?;
     let next_prayer = MenuItem::with_id(app, "next_prayer", syncing, false, None::<&str>)?;
     let show = MenuItem::with_id(app, "show", show, true, None::<&str>)?;
     let fullscreen = MenuItem::with_id(app, "fullscreen", fullscreen, true, None::<&str>)?;
@@ -1182,12 +1200,16 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
             &quit,
         ],
     )?;
+    if cfg!(target_os = "windows") {
+        menu.insert(&wallpaper, 4)?; // Lively Wallpaper is a Windows app
+    }
     app.manage(TrayState {
         prefs: Mutex::new(prefs),
         next_prayer,
         show,
         fullscreen,
         autostart,
+        wallpaper,
         quit,
     });
     TrayIconBuilder::with_id(TRAY_ID)
@@ -1266,7 +1288,12 @@ pub fn run() {
             save_tv_mac,
             wake_tv,
             open_tv_studio,
-            open_external_url
+            open_external_url,
+            wallpaper::wallpaper_ready,
+            wallpaper::open_wallpaper_settings,
+            wallpaper::wallpaper_values,
+            wallpaper::set_wallpaper_value,
+            wallpaper::close_wallpaper_settings
         ])
         .build(tauri::generate_context!())
         .expect("Failed to build Islamic TV OS")

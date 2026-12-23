@@ -3,7 +3,7 @@
 taskbar or the icon panels, every ayah and hadith fits, every language fits, and the settings sheet, the host's settings
 and the on-screen controls work and are remembered.
 
-  python tools/build_wallpaper.py && python tools/qa_wallpaper.py [--part layout|tv|settings|cards|tvcards [--tall]]
+  python tools/build_wallpaper.py && python tools/qa_wallpaper.py [--part layout|tv|settings|window|cards|tvcards [--tall]]
 """
 import json
 import sys
@@ -105,6 +105,56 @@ def tv_cards(c, where):
     check(r["least"] >= 18, f"TV style scripture text shrinks to {r['least']:.1f}px")
 
 
+FAKE = """(()=>{let v=%s;const calls=window.__calls=[];window.__TAURI__={event:{listen:()=>Promise.resolve()},core:{invoke:(n,a)=>{calls.push([n,a]);
+if(n==='wallpaper_values')return Promise.resolve(JSON.parse(JSON.stringify(v)));if(window.__refuse)return Promise.reject('no');return Promise.resolve(null)}}}})()"""
+
+
+def window(c, origin):
+    """The desktop app's settings window: shows the running wallpaper's values and sends each choice in Lively's form."""
+    now = dict(style=1, icons=2, panels=True, sky=0, show=1, every=3, theme=1, language=0, city="london", nightDim=False)
+
+    def size(w, h):
+        c.call("Emulation.setDeviceMetricsOverride", width=w, height=h, mobile=False, deviceScaleFactor=1, screenWidth=1280, screenHeight=800)
+
+    def press(q):
+        c.js(f"document.querySelector({json.dumps('#wp ' + q)}).click();1")
+        time.sleep(.25)
+
+    size(1000, 750)
+    c.call("Page.addScriptToEvaluateOnNewDocument", source=FAKE % json.dumps(now))
+    c.call("Page.navigate", url=origin + "/wallpaper-settings.html")
+    c.wait('!!document.querySelector("#wp .wp-sheet footer")', seconds=20)
+    time.sleep(.5)
+    pressed = lambda: c.js("[...document.querySelectorAll('#wp .wp-sheet [aria-pressed=true]')].map(b=>b.dataset.n+'='+b.dataset.v)")  # noqa: E731
+    check(pressed() == ["style=classic", "theme=royal-navy", "icons=right", "show=quran", "every=900"], f"window does not show the wallpaper's values: {pressed()}")
+    c.js("__calls.length=0;1")
+    sent = lambda: c.js("__calls.filter(x=>x[0]==='set_wallpaper_value').map(x=>x[1].name+'='+x[1].value)")  # noqa: E731
+    for q in ("[data-v=sky]", "[data-v=night]", '[data-n=icons][data-v=none]', "[data-n=nightDim]", "[data-v=hadith]", '[data-v="45"]', "[data-go=language]", "[data-v=en]", "[data-go=city]", '[data-page="-1"]', '[data-go="city:Egypt"]', "[data-v=cairo]"):
+        press(q)
+    check(sent() == ["style=0", "sky=1", "icons=3", "nightDim=true", "show=2", "every=0", "language=1", "city=cairo"], f"window sends {sent()}")
+    c.js("__calls.length=0;1")
+    press("[data-reset]")
+    check(sorted(sent()) == sorted(["icons=0", "sky=0", "show=0", "every=1", "theme=0", "nightDim=false"]), f"reset sends {sent()}")
+    for style in ("classic", "sky"):
+        press(f"[data-v={style}]")
+        for lang in range(15):
+            c.js(f"WallpaperSky.host('language',{lang});1")
+            time.sleep(.2)
+            for w, h in ((1000, 750), (640, 480), (1280, 720)):
+                size(w, h)
+                time.sleep(.08)
+                bad = [b for b in c.js(SHEET.replace(f"innerHeight-{TASKBAR}", "innerHeight+1")) if "off screen" not in b or w != 640]
+                check(not bad, f"window {style} {w}x{h} language {lang}: {bad}")
+    c.js("WallpaperSky.host('language',0);window.__refuse=true;1")
+    size(1000, 750)
+    press("[data-v=classic]")
+    check(c.js("document.querySelector('#wp footer p').textContent.length") > 5, "a refused change is not reported")
+    c.js("window.__refuse=false;__calls.length=0;1")
+    press(".wp-done")
+    check(c.js("__calls.map(x=>x[0])") == ["close_wallpaper_settings"], "Done does not close the window")
+    check(not c.js("document.body.classList.contains('mode-desktop')"), "the window runs the desktop app's own controls")
+
+
 def finish(c):
     errors = [str(e.get("text"))[:200] for e in c.events if e["kind"] in ("console", "exception")]
     check(not errors, f"page errors: {errors[:3]}")
@@ -118,6 +168,13 @@ def main():
     built = ROOT / "dist" / "wallpaper"
     for rel, src in (("js/wallpaper-sky.js", "wallpaper-sky.js"), ("css/wallpaper-sky.css", "wallpaper-sky.css")):
         check((built / rel).read_bytes() == (ROOT / "tools" / "wallpaper" / src).read_bytes(), f"{rel} is stale, rebuild")
+    if part in ("all", "window"):
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp, serve_dir(ROOT / "dist" / "desktop") as origin, \
+                qm.browser(chrome_path(), Path(tmp), offline=True) as c:
+            c.reset()
+            window(c, origin)
+            if part == "window" or failures:
+                return finish(c)
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp, serve_dir(built) as origin, \
             qm.browser(chrome_path(), Path(tmp), offline=True) as c:
         def size(w, h):

@@ -300,8 +300,18 @@
     el.ctl.style.bottom = H - b.bottom + up + 'px';
     fitSheet();
   }
+  /* In its own window the sheet is the window. */
+  function fitWindow() {
+    var s = W / 1120;
+    for (var i = 0; i < 4; i++) {
+      el.sheet.style.setProperty('--u', s + 'px');
+      if (el.sheet.scrollHeight <= H) break;
+      s *= H / el.sheet.scrollHeight * .99;
+    }
+  }
   function fitSheet() {
     if (el.sheet.hidden) return;
+    if (api.remote) { fitWindow(); return; }
     var tall = wp.classList.contains('is-tall'), l = tall ? 0 : side('left'), r = tall ? 0 : side('right'), high = H - taskbar() - 28;
     var s = Math.min(u * 1.25, (W - l - r - 32) / 1120);
     for (var i = 0; i < 4; i++) {
@@ -496,7 +506,7 @@
       var b = el.sheet.querySelectorAll('button:not(:disabled)'), last = b[b.length - 1], at = document.activeElement;
       if (e.shiftKey ? at === b[0] || at === el.sheet : at === last) { e.preventDefault(); (e.shiftKey ? last : b[0]).focus(); }
     });
-    document.addEventListener('mousedown', function (e) { if (!el.sheet.hidden && !el.sheet.contains(e.target)) openSheet(false); });
+    document.addEventListener('mousedown', function (e) { if (!api.remote && !el.sheet.hidden && !el.sheet.contains(e.target)) openSheet(false); });
     document.addEventListener('mousemove', wake, { passive: true });
     window.addEventListener('resize', layout);
     new MutationObserver(sync).observe($('#room-home'), { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['class', 'hidden'] });
@@ -520,12 +530,18 @@
   try { var old = JSON.parse(localStorage.getItem(STORE)); if (old && old.host && old.own) { saved = old; kept = true; } } catch (_) {}
   function save() { try { localStorage.setItem(STORE, JSON.stringify(saved)); } catch (_) {} }
   function put1(name, value) { if (!set(name, value) && api.base) api.base(name, value); }
-  function choose(name, value) { saved.own[name] = value; save(); put1(name, value); drawSheet(); }
+  function choose(name, value) {
+    if (!api.remote) { saved.own[name] = value; save(); }
+    put1(name, value);
+    if (api.remote) { failed = false; api.remote.send(name, value).catch(function () { failed = true; drawSheet(); }); }
+    drawSheet();
+  }
+  var failed = false, settled = 0;
   function host(name, value) {
     var key = JSON.stringify(value);
-    var same = !(name in saved.host) || saved.host[name] === key; // the host repeats its values at every start
+    var same = !(name in saved.host) || saved.host[name] === key; // the host repeats its values at every start; later calls are the person's own
     saved.host[name] = key;
-    if (same && name in saved.own) { save(); return; }
+    if (same && name in saved.own && (!app || performance.now() < settled)) { save(); return; }
     delete saved.own[name]; save();
     put1(name, value); drawSheet();
   }
@@ -653,7 +669,7 @@
           field(w[20], seg('show', kind, KINDS.map(function (n, i) { return [n, k[i]]; }))) +
           field(w[14], seg('every', opts.every, EVERY.map(function (e) { return [e[0], span(e)]; }))) +
           go('city', 'city', w[15], (here ? (ar ? here.ar : here.en) : '') + (auto ? ' · ' + w[16] : '')) + go('language', 'language', T('langLabel'), NAMES[s.lang] || s.lang)) + '</div>' +
-        '<footer><button type="button" class="wp-reset" data-reset="1">' + esc(w[22]) + '</button><p>' + (api.lively && !kept ? esc(w[19]) : '') + '</p><button type="button" class="wp-done" data-close="1">' + esc(w[23]) + '</button></footer>';
+        '<footer><button type="button" class="wp-reset" data-reset="1">' + esc(w[22]) + '</button><p>' + (api.remote ? (failed ? esc(T('dtSaveError')) : '') : api.lively && !kept ? esc(w[19]) : '') + '</p><button type="button" class="wp-done" data-close="1">' + esc(w[23]) + '</button></footer>';
     }
     var f = document.activeElement, back = el.sheet.contains(f) && f.getAttribute('data-n');
     if (back) back = '[data-n="' + back + '"]' + (f.getAttribute('role') === 'switch' ? '' : '[data-v="' + f.getAttribute('data-v') + '"]');
@@ -666,21 +682,22 @@
     if (back && (back = $(back, el.sheet))) back.focus(); else el.sheet.focus();
   }
   var idle = 0;
+  function rest() { clearTimeout(idle); if (!api.remote) idle = setTimeout(function () { openSheet(false); }, 90000); }
   function openSheet(on) {
     clearTimeout(idle);
+    if (!on && api.remote) { api.remote.close(); return; }
     el.sheet.hidden = !on;
     wp.classList.toggle('is-set', on);
     view = ''; page = 0;
     if (on) drawSheet(); else { wp.classList.remove('is-awake'); document.activeElement && document.activeElement.blur(); }
-    if (on) idle = setTimeout(function () { openSheet(false); }, 90000);
+    if (on) rest();
   }
   function pick(e) {
     var b = e.target.closest('button');
-    clearTimeout(idle);
-    idle = setTimeout(function () { openSheet(false); }, 90000);
+    rest();
     if (!b) return;
     if (b.hasAttribute('data-close')) { openSheet(false); return; }
-    if (b.hasAttribute('data-reset')) { Object.keys(FIRST).forEach(function (n) { saved.own[n] = FIRST[n]; put1(n, FIRST[n]); }); save(); drawSheet(); return; }
+    if (b.hasAttribute('data-reset')) { Object.keys(FIRST).forEach(function (n) { choose(n, FIRST[n]); }); return; }
     if (b.hasAttribute('data-page')) { page += +b.getAttribute('data-page'); drawSheet(); return; }
     if (b.hasAttribute('data-go')) { view = b.getAttribute('data-go'); page = -1; drawSheet(); return; }
     var n = b.getAttribute('data-n'), v = b.getAttribute('data-v');
@@ -703,8 +720,17 @@
     return true;
   }
 
+  function showWindow() {
+    root.classList.add('wp-window');
+    api.remote.ready.catch(function () { failed = true; }).then(function () { layout(); openSheet(true); });
+  }
+
   /* Host settings arrive before or after boot; both orders end in the same place. */
-  var api = window.WallpaperSky = { host: host, set: set, skyAt: skyAt };
+  var api = window.WallpaperSky = {
+    host: host, set: set, skyAt: skyAt,
+    window: function (remote) { api.remote = remote; if (app) showWindow(); },
+    lists: { style: ['sky', 'classic'], icons: ['both', 'left', 'right', 'none'], sky: ['auto', 'night'], show: KINDS, every: EVERY.map(function (e) { return e[0]; }), theme: THEMES.map(function (t) { return t[0]; }), language: Object.keys(NAMES) }
+  };
   (function wait() {
     var a = window.__ISLAMIC_APP__;
     if (!a || !a.wallpaper || !a.wallpaper.prayer() || !$('#prayer-list .pr-row')) { setTimeout(wait, 60); return; }
@@ -712,6 +738,8 @@
     Object.keys(saved.own).forEach(function (n) { put1(n, saved.own[n]); });
     app.wallpaper.every(opts.every);
     if (kind !== 'all') app.wallpaper.show(kind);
+    settled = performance.now() + 4000;
     apply();
+    if (api.remote) showWindow();
   })();
 })();

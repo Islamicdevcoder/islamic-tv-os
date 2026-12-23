@@ -4,7 +4,7 @@
   "version": "6.4.1",
   "identifier": "org.islamicdevcoder.islamictvos",
   "build": {
-    "frontendDist": "../../dist/standalone"
+    "frontendDist": "../../dist/desktop"
   },
   "app": {
     "withGlobalTauri": true,

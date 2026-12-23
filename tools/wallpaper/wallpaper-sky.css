@@ -275,6 +275,13 @@ html[dir="ltr"] .wp-sheet .wp-flip { transform: scaleX(-1); }
 .wp-sheet .wp-pages button { width: calc(60 * var(--u)); height: calc(50 * var(--u)); margin: 0 calc(6 * var(--u)); display: flex; align-items: center; justify-content: center; border-radius: calc(14 * var(--u)); background: rgba(255, 255, 255, .08); }
 .wp-pages svg { width: calc(26 * var(--u)); height: calc(26 * var(--u)); }
 
+/* the sheet as a window of the desktop app */
+html.wp-window #stage, html.wp-window #wp > :not(.wp-sheet), html.wp-window #wp::before, html.wp-window #wp::after { display: none !important; }
+html.wp-window .wp-sheet { inset: 0; width: 100%; max-width: none; overflow-y: auto; transform: none; animation: none; border-radius: 0; box-shadow: none; display: flex; flex-direction: column; justify-content: center; }
+html.wp-window .wp-sheet[hidden] { display: none; }
+html.wp-window .wp-sheet > header > [data-close] { display: none; }
+html.wp-window .wp-grid { flex: none; }
+
 /* ── Prayer times on the dark skyline ── */
 .wp-strip { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); grid-column-gap: calc(8 * var(--u)); }
 .wp-strip li { text-align: center; padding: calc(12 * var(--u)) calc(4 * var(--u)) calc(11 * var(--u)); border-radius: calc(18 * var(--u)); line-height: 1.3; }

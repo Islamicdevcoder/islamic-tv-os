@@ -93,6 +93,27 @@ def wallpaper_host_script():
 """.replace("__LANGUAGES__", json.dumps(list(LANGUAGES)))
 
 
+def wallpaper_page(html, scripts=("wallpaper-sky.js", "wallpaper-host.js")):
+    """The app's page, turned into the wallpaper's."""
+    html = re.sub(r'\s*<link rel="manifest"[^>]*>\s*', "\n", html)
+    # Both hosts require an actual file path. data-mode is the app's file-safe
+    # equivalent of ?wallpaper=1, available even before the first script runs.
+    html, count = re.subn(r'<html\b', '<html data-mode="wallpaper" data-offline="1"', html, count=1)
+    if not count:
+        raise ValueError("Missing wallpaper root element")
+    tags = "".join(f'\n  <script defer src="js/{name}"></script>' for name in scripts)
+    html, count = re.subn(r'(<script\b[^>]*\bsrc="js/desktop-modes\.js"[^>]*></script>)', r'\1' + tags, html, count=1)
+    if not count:
+        raise ValueError("Missing wallpaper host listeners")
+    return html.replace("</head>", '  <link rel="stylesheet" href="css/wallpaper-sky.css">\n</head>', 1)
+
+
+def copy_layout(out):
+    shutil.copy2(LAYOUT_DIR / "wallpaper-sky.css", out / "css" / "wallpaper-sky.css")
+    shutil.copy2(LAYOUT_DIR / "wallpaper-sky.js", out / "js" / "wallpaper-sky.js")
+    (out / "js" / "wallpaper-host.js").write_text(wallpaper_host_script(), encoding="utf-8")
+
+
 def build(reuse_standalone=False):
     ensure_standalone(reuse_standalone)
     if OUT_DIR.exists():
@@ -108,27 +129,12 @@ def build(reuse_standalone=False):
         else:
             shutil.copy2(item, dst)
 
-    # Both hosts require an actual file path. data-mode is the app's file-safe
-    # equivalent of ?wallpaper=1, available even before the first script runs.
     idx_path = OUT_DIR / "index.html"
-    html = idx_path.read_text(encoding="utf-8")
-    html = re.sub(r'\s*<link rel="manifest"[^>]*>\s*', "\n", html)
-    html, count = re.subn(r'<html\b', '<html data-mode="wallpaper" data-offline="1"', html, count=1)
-    if not count:
-        raise ValueError("Missing wallpaper root element")
+    html = wallpaper_page(idx_path.read_text(encoding="utf-8"))
     # Strictly offline: wallpaper makes zero external network requests.
     html = html.replace("<head>", """<head>
   <meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob:; connect-src 'self' data: blob:; script-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'">""", 1)
-    html, count = re.subn(
-        r'(<script\b[^>]*\bsrc="js/desktop-modes\.js"[^>]*></script>)',
-        r'\1' + '\n  <script defer src="js/wallpaper-sky.js"></script>\n  <script defer src="js/wallpaper-host.js"></script>', html, count=1,
-    )
-    if not count:
-        raise ValueError("Missing wallpaper host listeners")
-    html = html.replace("</head>", '  <link rel="stylesheet" href="css/wallpaper-sky.css">\n</head>', 1)
-    shutil.copy2(LAYOUT_DIR / "wallpaper-sky.css", OUT_DIR / "css" / "wallpaper-sky.css")
-    shutil.copy2(LAYOUT_DIR / "wallpaper-sky.js", OUT_DIR / "js" / "wallpaper-sky.js")
-    (OUT_DIR / "js" / "wallpaper-host.js").write_text(wallpaper_host_script(), encoding="utf-8")
+    copy_layout(OUT_DIR)
     idx_path.write_text(html, encoding="utf-8")
     for excluded in (
         Path("assets/img/social-preview.png"),
