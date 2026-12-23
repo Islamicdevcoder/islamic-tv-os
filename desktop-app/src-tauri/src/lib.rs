@@ -1287,9 +1287,11 @@ pub fn run() {
         .setup(|app| {
             setup_tray(app.handle())?;
             let main = app.config().app.windows.first().cloned().ok_or("Main window missing")?;
-            create_window(|| WebviewWindowBuilder::from_config(app.handle(), &main)?.build())?;
+            let minimized = std::env::args_os().any(|arg| arg == "--minimized");
+            // Even a hidden window would take the keyboard from the program in use, for example at login.
+            create_window(|| WebviewWindowBuilder::from_config(app.handle(), &main)?.focused(!minimized).build())?;
             // The window starts invisible to avoid flashing on login.
-            if !std::env::args_os().any(|arg| arg == "--minimized") {
+            if !minimized {
                 show_main(app.handle())?;
             }
             if current_prefs(&app.state::<TrayState>())?.wallpaper {

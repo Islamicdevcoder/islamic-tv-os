@@ -257,6 +257,26 @@ def family(pid):
     return found
 
 
+class GuiThread(ctypes.Structure):
+    _fields_ = [("size", wt.DWORD), ("flags", wt.DWORD)] + [(n, wt.HWND) for n in ("active", "focus", "capture", "menu", "move", "caret")] + [("rect", wt.RECT)]
+
+
+def took_focus(pid):
+    """Windows of the program that made themselves active. (A hidden desktop has no foreground window to look at.)"""
+    found = []
+
+    @ctypes.WINFUNCTYPE(wt.BOOL, wt.HWND, wt.LPARAM)
+    def each(h, _):
+        if owner(h) == pid:
+            info = GuiThread(size=ctypes.sizeof(GuiThread))
+            if u.GetGUIThreadInfo(u.GetWindowThreadProcessId(h, None), ctypes.byref(info)):
+                # Inside the desktop the wallpaper shares Explorer's input queue, so Explorer's own window shows up too.
+                found.extend(cls(w) for w in (info.active, info.focus) if w and owner(w) == pid)
+        return True
+    u.EnumWindows(each, 0)
+    return sorted(set(found))
+
+
 def normal_use(app, shell, out):
     """Off by default; on, changed, covered by a game, off, restored at start, gone after a crash."""
     app.reset()
@@ -269,7 +289,6 @@ def normal_use(app, shell, out):
     main.js("dispatchEvent(new Event('focus'))")
     time.sleep(.5)
     lively = state["lively"]
-    front = u.GetForegroundWindow()
     t = time.time()
     state = invoke(main, "show_wallpaper", {"on": True})
     panes = shown()
@@ -280,7 +299,7 @@ def normal_use(app, shell, out):
     check((r.right - r.left, r.bottom - r.top) == (u.GetSystemMetrics(0), u.GetSystemMetrics(1)), f"fills the screen: {r.left},{r.top},{r.right},{r.bottom}")
     ex = u.GetWindowLongW(panes[0], -20)
     check(ex & 0x080000A0 == 0x080000A0 and not ex & 0x40000, f"no activation, no clicks, no taskbar button: 0x{ex:X}")
-    check(u.GetForegroundWindow() == front, "focus did not move")
+    check(not (took := took_focus(app.helpers()[0])), f"the wallpaper does not take the keyboard {took}")
     wall = app.page("wallpaper-live")
     look = "(()=>{const a=__ISLAMIC_APP__.getState();return [a.lang,a.cityId,document.documentElement.classList.contains('wp-tv-on'),document.visibilityState,!!document.querySelector('#wp .wp-strip li'),getComputedStyle(document.querySelector('#wp .wp-ctl')).display]})()"
     now = wall.js(look)
@@ -317,6 +336,7 @@ def normal_use(app, shell, out):
 
     app.start("--minimized")
     check(bool(shown()), "restored at start with --minimized")
+    check(not (took := took_focus(app.pid) + took_focus(app.helpers()[0])), f"a minimized start leaves the keyboard alone {took}")
     launch(app.exe, "--wallpaper-host")
     time.sleep(3)
     check(len(behind_icons()) == screens and len(app.helpers()) == 1, "started by hand, the wallpaper part ends by itself")

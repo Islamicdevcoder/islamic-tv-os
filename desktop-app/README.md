@@ -49,7 +49,9 @@ Local bundles appear under `src-tauri/target/release/bundle/`. Builds with an ex
 - Close the window to leave the app running in the tray. Click its icon, choose **Open Islamic TV OS**, or launch the app again to restore it. Choose **Quit** to exit.
 - Press **F11** or use **Fullscreen Ambient** in the tray menu to toggle fullscreen.
 - **Launch at Startup** registers the app with the OS and passes `--minimized` at login. The window stays hidden until opened.
-- On Windows, while [Lively Wallpaper](https://www.rocksdanister.com/lively/) shows the Islamic TV OS wallpaper, **Wallpaper settings** in the top bar or the tray menu changes its style, colours, icon room and content. Keep Lively’s **Wallpaper input** off, or it takes the mouse from the desktop icons.
+- On Windows the app can show the live wallpaper behind the desktop icons by itself: **Show the live wallpaper** in the wallpaper settings (top bar or tray menu), in Settings, or in the tray menu. It is off by default, needs no other program, never takes clicks from the icons, and rests while a full-screen program covers it or battery saver is on. It runs in its own small process (`--wallpaper-host`, see `src-tauri/src/backdrop.rs`) that ends with the app.
+- While only [Lively Wallpaper](https://www.rocksdanister.com/lively/) shows the Islamic TV OS wallpaper, the same settings window changes the one in Lively. Keep Lively’s **Wallpaper input** off, or it takes the mouse from the desktop icons.
+- `python tools/qa_native_wallpaper.py <test build> --id <its identifier> --part new|old|faults|crash|open` checks the real program on a hidden Windows desktop.
 - Allow notifications in the OS settings. Test Windows notifications with the installed app. Linux needs a StatusNotifier host for tray interaction.
 - Hiding keeps the WebView alive and tells the frontend to pause animations. System sleep and WebView timer throttling can delay prayer reminders.
 
@@ -67,7 +69,9 @@ The local main window uses `window.__TAURI__.core.invoke(command, args)`. Comman
 | `hide_to_tray` | None | No value |
 | `forget_saved_tv` | `{ host }` | Removes the saved LAN address and MAC, even when the TV is offline |
 | `open_tv_studio` | `{ ip, title? }` | Opens or focuses a Studio window restricted to that TV’s HTTP origin on port 8085 |
-| `wallpaper_ready` | None | Whether Lively shows this project’s wallpaper (Windows) |
+| `wallpaper_state` | None | `{ supported, on, lively, status }` of the live wallpaper |
+| `show_wallpaper` | `{ on }` | Turns the app’s own live wallpaper on or off (Windows) |
+| `wallpaper_home` | `{ language, city }` | The app’s language and city, for a wallpaper without settings yet |
 | `open_wallpaper_settings` | `{ title }` | Opens or focuses the wallpaper settings window |
 | `wake_tv` | `{ host, mac?, broadcastIp? }` | Returns wake and reachability status |
 
