@@ -18,13 +18,14 @@ import zipfile
 from pathlib import Path
 from PIL import Image
 
-from build_standalone import ensure_standalone, offline_exclusions
+from build_standalone import DIST_DIR, ensure_standalone, offline_exclusions
 
 ROOT = Path(__file__).resolve().parent.parent
-STANDALONE_DIR = ROOT / "dist" / "standalone"
-OUT_DIR = ROOT / "dist" / "wallpaper"
+DIST = Path(DIST_DIR)
+STANDALONE_DIR = DIST / "standalone"
+OUT_DIR = DIST / "wallpaper"
 LAYOUT_DIR = ROOT / "tools" / "wallpaper"
-ZIP_PATH = ROOT / "dist" / "islamic-tv-wallpaper.zip"
+ZIP_PATH = DIST / "islamic-tv-wallpaper.zip"
 PREVIEW_SRC = ROOT / "docs" / "gallery" / "01-home-sanctuary.webp"
 VERSION = "6.4.1"
 

@@ -6,12 +6,13 @@ Usage:
     python tools/build_desktop.py [--reuse-standalone]
 """
 import argparse
+import re
 import shutil
 
 from build_standalone import ensure_standalone
-from build_wallpaper import LAYOUT_DIR, ROOT, STANDALONE_DIR, copy_layout, wallpaper_page
+from build_wallpaper import DIST, LAYOUT_DIR, STANDALONE_DIR, copy_layout, wallpaper_page
 
-OUT_DIR = ROOT / "dist" / "desktop"
+OUT_DIR = DIST / "desktop"
 
 
 def build(reuse_standalone=False):
@@ -21,9 +22,17 @@ def build(reuse_standalone=False):
     shutil.copytree(STANDALONE_DIR, OUT_DIR)
     copy_layout(OUT_DIR)
     shutil.copy2(LAYOUT_DIR / "wallpaper-window.js", OUT_DIR / "js" / "wallpaper-window.js")
-    page = wallpaper_page((OUT_DIR / "index.html").read_text(encoding="utf-8"),
+    index = (OUT_DIR / "index.html").read_text(encoding="utf-8")
+    page = wallpaper_page(index,
                           ("wallpaper-sky.js", "wallpaper-host.js", "wallpaper-window.js"))
     (OUT_DIR / "wallpaper-settings.html").write_text(page, encoding="utf-8")
+    # The wallpaper button belongs to the desktop app alone, so no other platform downloads it.
+    shutil.copy2(LAYOUT_DIR / "desktop-wallpaper.js", OUT_DIR / "js" / "desktop-wallpaper.js")
+    index, count = re.subn(r'(<script\b[^>]*\bsrc="js/desktop-modes\.js"[^>]*></script>)',
+                           r'\1\n  <script defer src="js/desktop-wallpaper.js"></script>', index, count=1)
+    if not count:
+        raise ValueError("Missing desktop-modes.js")
+    (OUT_DIR / "index.html").write_text(index, encoding="utf-8")
     print(f"OK Desktop web files -> {OUT_DIR}")
 
 

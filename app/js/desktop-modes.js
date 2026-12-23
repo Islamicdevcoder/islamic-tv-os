@@ -208,12 +208,6 @@
       var trt = tr.querySelector('.tip');
       if (trt) trt.textContent = trayLabel;
     }
-    var wall = document.getElementById('dt-wall-btn');
-    if (wall) {
-      wall.title = i18nText('dtWallpaper', isAr ? 'إعدادات الخلفية' : 'Wallpaper settings');
-      wall.setAttribute('aria-label', wall.title);
-      wall.querySelector('.tip').textContent = wall.title;
-    }
     var tv = document.getElementById('dt-tv-btn');
     if (tv) {
       tv.setAttribute('aria-label', tvLabel);
@@ -351,29 +345,6 @@
     new MutationObserver(syncLang).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
   }
 
-  /** While Lively Wallpaper shows the live wallpaper (Windows), a button opens its settings in their own window. */
-  function offerWallpaperSettings(pills, before) {
-    if (!hasTauri) return;
-    invokeTauri('wallpaper_ready').then(function (ready) {
-      var btn = document.getElementById('dt-wall-btn');
-      if (!ready || btn) { if (btn) btn.hidden = !ready; return; }
-      btn = document.createElement('button');
-      btn.type = 'button';
-      btn.id = 'dt-wall-btn';
-      btn.className = 'pill-btn dt-pill';
-      btn.setAttribute('data-focusable', '');
-      btn.setAttribute('data-zone', 'header');
-      btn.setAttribute('data-action', 'dtWallpaper');
-      btn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"></rect><path d="M3 14l5-4.500 4 3.500 3-2.500 6 4.500M9 21h6M12 17v4"></path></svg><span class="tip"></span>';
-      pills.insertBefore(btn, before);
-      var open = function () { invokeTauri('open_wallpaper_settings', { title: i18nText('dtWallpaper', 'Wallpaper settings') }); };
-      var v53 = window.__ISLAMIC_APP__ && window.__ISLAMIC_APP__.v53;
-      if (v53 && v53.registerActions) v53.registerActions({ dtWallpaper: open }); else btn.addEventListener('click', open);
-      if (v53 && v53.invalidateFocus) v53.invalidateFocus();
-      syncDesktopPillLabels();
-    });
-  }
-
   function initDesktop() {
     var pills = document.querySelector('#room-home .tb-pills');
     if (pills && !document.getElementById('dt-tray-btn')) {
@@ -458,8 +429,6 @@
       }
       if (v53 && typeof v53.invalidateFocus === 'function') v53.invalidateFocus();
       syncDesktopPillLabels();
-      offerWallpaperSettings(pills, trayBtn);
-      window.addEventListener('focus', function () { offerWallpaperSettings(pills, trayBtn); });
 
       window.__ISLAMIC_DESKTOP__ = {
         toggleAutostart: function () {

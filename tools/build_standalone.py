@@ -21,8 +21,9 @@ from pathlib import Path
 import shutil
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-APP_DIR = os.path.join(ROOT, "app")
-OUT_DIR = os.path.join(ROOT, "dist", "standalone")
+APP_DIR = os.environ.get("ITV_APP") or os.path.join(ROOT, "app")
+DIST_DIR = os.environ.get("ITV_DIST") or os.path.join(ROOT, "dist")  # both can move, so two builds can run side by side
+OUT_DIR = os.path.join(DIST_DIR, "standalone")
 VERSION = "6.4.1"
 TITLE = f"Islamic TV OS v{VERSION}"
 DESCRIPTION = (

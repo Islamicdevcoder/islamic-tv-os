@@ -13,10 +13,12 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import qa_full_matrix as qm  # noqa: E402
+from build_standalone import DIST_DIR  # noqa: E402
 from qa_layout_parity import chrome_path  # noqa: E402
 from qa_platform_smoke import serve_dir  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
+DIST = Path(DIST_DIR)
 TASKBAR = 48
 # Shift the clock, report a taskbar, and run timers 20x faster so hundreds of cards can be measured.
 SETUP = """(()=>{const R=Date,o=R.parse('%s')-R.now();class D extends R{constructor(...a){if(a.length)super(...a);else super(R.now()+o)}
@@ -167,11 +169,11 @@ def finish(c):
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
     part = sys.argv[sys.argv.index("--part") + 1] if "--part" in sys.argv else "all"
-    built = ROOT / "dist" / "wallpaper"
+    built = DIST / "wallpaper"
     for rel, src in (("js/wallpaper-sky.js", "wallpaper-sky.js"), ("css/wallpaper-sky.css", "wallpaper-sky.css")):
         check((built / rel).read_bytes() == (ROOT / "tools" / "wallpaper" / src).read_bytes(), f"{rel} is stale, rebuild")
     if part in ("all", "window"):
-        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp, serve_dir(ROOT / "dist" / "desktop") as origin, \
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp, serve_dir(DIST / "desktop") as origin, \
                 qm.browser(chrome_path(), Path(tmp), offline=True) as c:
             c.reset()
             window(c, origin)
