@@ -1,5 +1,6 @@
-//! Settings of the Islamic TV OS live wallpaper while Lively Wallpaper shows it (Windows only).
-//! Values are read from the file Lively keeps for the wallpaper, and changed through Lively's own command line.
+//! Settings of the live wallpaper (Windows only), whether the app shows it itself (`backdrop.rs`) or Lively Wallpaper does.
+//! The app's own values are in its settings folder, in the same form as Lively's. Lively's are read from the file it keeps
+//! for the wallpaper, and changed through its own command line.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -7,13 +8,21 @@ use std::process::Command;
 use std::sync::Mutex;
 use std::time::{Duration, SystemTime};
 
-use serde_json::{Map, Value};
+use serde::Serialize;
+use serde_json::{json, Map, Value};
 use tauri::{webview::NewWindowResponse, AppHandle, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
 const LABEL: &str = "wallpaper-settings";
 const NAMES: [&str; 10] = [
     "style", "icons", "panels", "sky", "show", "every", "theme", "language", "city", "nightDim",
 ];
+const OWN: &str = "wallpaper-values.json";
+const LANGUAGES: [&str; 16] = [
+    "ar", "en", "fr", "tr", "ur", "id", "bn", "ms", "ru", "de", "zh", "es", "fa", "hi", "sw", "auto",
+];
+static OWN_FILE: Mutex<()> = Mutex::new(());
+static SWITCH: Mutex<()> = Mutex::new(()); // one on/off at a time
+static HOME: Mutex<Option<(String, String)>> = Mutex::new(None); // the app's own language and city
 static CHANGE: Mutex<Option<PathBuf>> = Mutex::new(None); // Lively's path; also keeps changes one at a time
 
 fn read_json(path: &Path) -> Option<Value> {
@@ -98,6 +107,98 @@ fn argument(all: &Value, name: &str, value: &Value) -> Result<String, String> {
     text.map(|t| format!("{name}={t}")).ok_or_else(|| "Invalid wallpaper setting".into())
 }
 
+/// The number of choices of each list, in the order of tools/build_wallpaper.py (checked by tools/qa_wallpaper.py).
+fn choices(name: &str) -> Option<u64> {
+    Some(match name {
+        "style" | "sky" => 2,
+        "show" => 3,
+        "icons" => 4,
+        "every" | "theme" => 5,
+        "language" => LANGUAGES.len() as u64,
+        _ => return None,
+    })
+}
+
+fn fits(name: &str, value: &Value) -> bool {
+    match (choices(name), name) {
+        (Some(count), _) => value.as_u64().is_some_and(|i| i < count),
+        (None, "panels" | "nightDim") => value.is_boolean(),
+        (None, "city") => value.as_str().is_some_and(|s| !s.trim().is_empty() && s.chars().count() <= 40 && !s.contains(char::is_control)),
+        _ => false,
+    }
+}
+
+/// The saved values that are valid; a first start uses the app's language and city.
+fn complete(saved: &Map<String, Value>, home: Option<&(String, String)>) -> Map<String, Value> {
+    let language = home.and_then(|(l, _)| LANGUAGES.iter().position(|k| k == l)).unwrap_or(LANGUAGES.len() - 1);
+    let city = home.map(|(_, c)| json!(c)).filter(|c| fits("city", c)).unwrap_or_else(|| json!("auto"));
+    let first = json!({ "style": 0, "icons": 0, "panels": true, "sky": 0, "show": 0, "every": 1, "theme": 0,
+        "language": language, "city": city, "nightDim": false });
+    NAMES
+        .iter()
+        .map(|n| (n.to_string(), saved.get(*n).filter(|v| fits(n, v)).unwrap_or(&first[*n]).clone()))
+        .collect()
+}
+
+fn own_values(app: &AppHandle) -> Map<String, Value> {
+    let saved: Map<String, Value> = crate::read_config(app, OWN).unwrap_or_default();
+    complete(&saved, HOME.lock().ok().and_then(|h| h.clone()).as_ref())
+}
+
+fn change_own(app: &AppHandle, changes: Map<String, Value>) -> Result<Map<String, Value>, String> {
+    let _guard = OWN_FILE.lock().map_err(|_| "Wallpaper settings unavailable")?;
+    let mut all = own_values(app);
+    all.extend(changes.into_iter().filter(|(n, v)| fits(n, v)));
+    crate::write_config(app, OWN, &all)?;
+    Ok(all)
+}
+
+#[cfg(target_os = "windows")]
+use crate::backdrop;
+#[cfg(not(target_os = "windows"))]
+mod backdrop {
+    pub fn status() -> String {
+        String::new()
+    }
+    pub fn start(_: String) {}
+    pub fn send(_: String) {}
+    pub fn stop() {}
+}
+
+fn shown(app: &AppHandle) -> bool {
+    crate::current_prefs(&app.state::<crate::TrayState>()).is_ok_and(|p| p.wallpaper)
+}
+
+fn text(values: Map<String, Value>) -> String {
+    Value::Object(values).to_string()
+}
+
+/// Turns the app's own wallpaper on or off. Must run off the main thread.
+pub fn show(app: &AppHandle, on: bool) -> Result<(), String> {
+    if !cfg!(target_os = "windows") {
+        return Err("The live wallpaper needs Windows".into());
+    }
+    let _guard = SWITCH.lock().map_err(|_| "Wallpaper settings unavailable")?;
+    if on && !shown(app) {
+        // Someone who comes from Lively keeps the wallpaper they already have.
+        change_own(app, current_file().and_then(|f| values(&f)).unwrap_or_default())?;
+    }
+    crate::save_wallpaper_shown(app, on)?;
+    if on {
+        backdrop::start(text(own_values(app)));
+    } else {
+        backdrop::stop();
+    }
+    Ok(())
+}
+
+/// At start, when it was left on.
+pub fn resume(app: &AppHandle) {
+    if cfg!(target_os = "windows") {
+        backdrop::start(text(own_values(app)));
+    }
+}
+
 fn hidden(program: impl AsRef<std::ffi::OsStr>) -> Command {
     #[allow(unused_mut)]
     let mut command = Command::new(program);
@@ -143,10 +244,6 @@ fn change(name: &str, value: &Value) -> Result<(), String> {
     Err("Lively Wallpaper did not accept the change".into())
 }
 
-pub fn ready() -> bool {
-    current_file().is_some()
-}
-
 /// Must run off the main thread: creating a window from a menu or a synchronous command deadlocks WebView2.
 pub fn open(app: &AppHandle, title: &str) -> Result<(), String> {
     if let Some(window) = app.get_webview_window(LABEL) {
@@ -155,23 +252,66 @@ pub fn open(app: &AppHandle, title: &str) -> Result<(), String> {
     }
     // The page runs the wallpaper's own code, so it keeps separate storage and never touches the main app's settings.
     let storage = app.path().app_local_data_dir().map_err(|e| e.to_string())?.join(LABEL);
-    WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App("wallpaper-settings.html".into()))
-        .data_directory(storage)
-        .incognito(true)
-        .on_new_window(|_, _| NewWindowResponse::Deny)
-        .title(title)
-        .inner_size(1000.0, 790.0)
-        .min_inner_size(640.0, 520.0)
-        .background_color(tauri::window::Color(8, 18, 38, 255))
-        .center()
-        .build()
-        .map(|_| ())
-        .map_err(|e| e.to_string())
+    crate::create_window(|| {
+        WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App("wallpaper-settings.html".into()))
+            .data_directory(storage.clone())
+            .incognito(true)
+            .on_new_window(|_, _| NewWindowResponse::Deny)
+            .title(title)
+            .inner_size(1000.0, 790.0)
+            .min_inner_size(640.0, 520.0)
+            .background_color(tauri::window::Color(8, 18, 38, 255))
+            .center()
+            .build()
+    })
+    .map(|_| ())
+}
+
+#[derive(Serialize)]
+pub struct WallpaperState {
+    supported: bool,
+    on: bool,
+    lively: bool,
+    status: String,
+}
+
+fn allowed(window: &WebviewWindow) -> Result<(), String> {
+    if ["main", LABEL].contains(&window.label()) { Ok(()) } else { Err("forbidden".into()) }
+}
+
+async fn off_main<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> Result<T, String> {
+    tauri::async_runtime::spawn_blocking(work).await.map_err(|e| e.to_string())
+}
+
+fn state(app: &AppHandle) -> WallpaperState {
+    WallpaperState {
+        supported: cfg!(target_os = "windows"),
+        on: shown(app),
+        lively: current_file().is_some(),
+        status: backdrop::status(),
+    }
 }
 
 #[tauri::command]
-pub fn wallpaper_ready(window: WebviewWindow) -> bool {
-    window.label() == "main" && ready()
+pub async fn wallpaper_state(window: WebviewWindow, app: AppHandle) -> Result<WallpaperState, String> {
+    allowed(&window)?;
+    off_main(move || state(&app)).await
+}
+
+#[tauri::command]
+pub async fn show_wallpaper(window: WebviewWindow, app: AppHandle, on: bool) -> Result<WallpaperState, String> {
+    allowed(&window)?;
+    off_main(move || show(&app, on).map(|_| state(&app))).await?
+}
+
+/// The app's language and city, for a wallpaper that has no settings yet.
+#[tauri::command]
+pub fn wallpaper_home(window: WebviewWindow, language: String, city: String) -> Result<(), String> {
+    if window.label() != "main" {
+        return Err("forbidden".into());
+    }
+    *HOME.lock().map_err(|_| "Wallpaper settings unavailable")? = Some((language, city));
+    Ok(())
 }
 
 #[tauri::command]
@@ -183,21 +323,34 @@ pub async fn open_wallpaper_settings(window: WebviewWindow, app: AppHandle, titl
 }
 
 #[tauri::command]
-pub fn wallpaper_values(window: WebviewWindow) -> Result<Map<String, Value>, String> {
+pub async fn wallpaper_values(window: WebviewWindow, app: AppHandle) -> Result<Map<String, Value>, String> {
     if window.label() != LABEL {
         return Err("forbidden".into());
     }
-    current_file().and_then(|f| values(&f)).ok_or_else(|| "The live wallpaper is not on screen".into())
+    off_main(move || {
+        let lively = if shown(&app) { None } else { current_file().and_then(|f| values(&f)) };
+        lively.unwrap_or_else(|| own_values(&app))
+    })
+    .await
 }
 
 #[tauri::command]
-pub async fn set_wallpaper_value(window: WebviewWindow, name: String, value: Value) -> Result<(), String> {
+pub async fn set_wallpaper_value(window: WebviewWindow, app: AppHandle, name: String, value: Value) -> Result<(), String> {
     if window.label() != LABEL {
         return Err("forbidden".into());
     }
-    tauri::async_runtime::spawn_blocking(move || change(&name, &value))
-        .await
-        .map_err(|e| e.to_string())?
+    off_main(move || {
+        if !shown(&app) && current_file().is_some() {
+            return change(&name, &value);
+        }
+        if !fits(&name, &value) {
+            return Err("Invalid wallpaper setting".into());
+        }
+        let all = change_own(&app, Map::from_iter([(name, value)]))?;
+        backdrop::send(text(all));
+        Ok(())
+    })
+    .await?
 }
 
 #[tauri::command]
@@ -239,6 +392,23 @@ mod tests {
         let read = values(&saved("b.b")).unwrap();
         assert_eq!(Value::Object(read), json!({ "style": 1, "city": "auto" }));
         fs::remove_dir_all(&local).unwrap();
+    }
+
+    #[test]
+    fn own_values_are_checked_and_start_from_the_app() {
+        let home = ("ar".to_string(), "cairo".to_string());
+        let first = complete(&Map::new(), Some(&home));
+        assert_eq!((&first["language"], &first["city"], &first["every"]), (&json!(0), &json!("cairo"), &json!(1)));
+        assert_eq!(first.len(), NAMES.len());
+        let unknown = complete(&Map::new(), None);
+        assert_eq!((&unknown["language"], &unknown["city"]), (&json!(15), &json!("auto")));
+        let saved = json!({ "style": 1, "icons": 9, "panels": "yes", "city": "6th of October", "language": 1, "evil": true });
+        let read = complete(saved.as_object().unwrap(), Some(&home));
+        assert_eq!((&read["style"], &read["icons"], &read["panels"]), (&json!(1), &json!(0), &json!(true)));
+        assert_eq!((&read["city"], &read["language"], read.get("evil")), (&json!("6th of October"), &json!(1), None));
+        for (name, value) in [("style", json!(2)), ("style", json!(-1)), ("theme", json!("0")), ("nightDim", json!(1)), ("city", json!("")), ("city", json!("a\nb")), ("city", json!("x".repeat(41))), ("evil", json!(true))] {
+            assert!(!fits(name, &value), "{name} {value}");
+        }
     }
 
     #[test]

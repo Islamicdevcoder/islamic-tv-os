@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Build the web files for the desktop app: `dist/desktop/` is the standalone app plus the live wallpaper's settings page.
+Build the web files for the desktop app: `dist/desktop/` is the standalone app plus the live wallpaper and its settings page.
 
 Usage:
     python tools/build_desktop.py [--reuse-standalone]
@@ -21,15 +21,16 @@ def build(reuse_standalone=False):
         shutil.rmtree(OUT_DIR)
     shutil.copytree(STANDALONE_DIR, OUT_DIR)
     copy_layout(OUT_DIR)
-    shutil.copy2(LAYOUT_DIR / "wallpaper-window.js", OUT_DIR / "js" / "wallpaper-window.js")
+    for name in ("wallpaper-words.js", "wallpaper-window.js", "wallpaper-live.js", "desktop-wallpaper.js"):
+        shutil.copy2(LAYOUT_DIR / name, OUT_DIR / "js" / name)
     index = (OUT_DIR / "index.html").read_text(encoding="utf-8")
-    page = wallpaper_page(index,
-                          ("wallpaper-sky.js", "wallpaper-host.js", "wallpaper-window.js"))
-    (OUT_DIR / "wallpaper-settings.html").write_text(page, encoding="utf-8")
+    for page, scripts in (("wallpaper-settings.html", ("wallpaper-words.js", "wallpaper-window.js")),
+                          ("wallpaper-live.html", ("wallpaper-live.js",))):
+        html = wallpaper_page(index, ("wallpaper-sky.js", "wallpaper-host.js") + scripts)
+        (OUT_DIR / page).write_text(html, encoding="utf-8")
     # The wallpaper button belongs to the desktop app alone, so no other platform downloads it.
-    shutil.copy2(LAYOUT_DIR / "desktop-wallpaper.js", OUT_DIR / "js" / "desktop-wallpaper.js")
     index, count = re.subn(r'(<script\b[^>]*\bsrc="js/desktop-modes\.js"[^>]*></script>)',
-                           r'\1\n  <script defer src="js/desktop-wallpaper.js"></script>', index, count=1)
+                           r'\1\n  <script defer src="js/wallpaper-words.js"></script>\n  <script defer src="js/desktop-wallpaper.js"></script>', index, count=1)
     if not count:
         raise ValueError("Missing desktop-modes.js")
     (OUT_DIR / "index.html").write_text(index, encoding="utf-8")

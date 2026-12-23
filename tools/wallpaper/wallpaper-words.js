@@ -1,0 +1,28 @@
+/* Islamic TV OS · Desktop app: the words of the live wallpaper's on/off switch, for the app's page and the settings window. */
+(function () {
+  'use strict';
+  // [switch, where it appears, Lively can be closed, Lively shows it now, battery saver, could not be shown]
+  var LIVE = {
+    ar: ['عرض الخلفية الحية', 'خلف أيقونات سطح المكتب', 'التطبيق يعرض الخلفية بنفسه الآن، ويمكنك إغلاق Lively.', 'يعرضها Lively الآن. فعّل هذا ليعرضها التطبيق بنفسه.', 'متوقفة مؤقتًا لأن وضع توفير الطاقة يعمل.', 'تعذّر عرض الخلفية. أوقفها ثم شغّلها مرة أخرى.'],
+    en: ['Show the live wallpaper', 'Behind the desktop icons', 'The app now shows the wallpaper itself. You can close Lively.', 'Lively shows it now. Turn this on to let the app show it itself.', 'Paused while battery saver is on.', 'The wallpaper could not be shown. Turn it off and on again.'],
+    fr: ['Afficher le fond d’écran animé', 'Derrière les icônes du bureau', 'L’application affiche maintenant le fond elle-même. Vous pouvez fermer Lively.', 'Lively l’affiche actuellement. Activez ceci pour que l’application l’affiche elle-même.', 'En pause pendant l’économie d’énergie.', 'Impossible d’afficher le fond. Désactivez-le puis réactivez-le.'],
+    tr: ['Canlı duvar kâğıdını göster', 'Masaüstü simgelerinin arkasında', 'Duvar kâğıdını artık uygulama gösteriyor. Lively’yi kapatabilirsiniz.', 'Şu anda Lively gösteriyor. Uygulamanın göstermesi için bunu açın.', 'Pil tasarrufu açıkken duraklatılır.', 'Duvar kâğıdı gösterilemedi. Kapatıp yeniden açın.'],
+    ur: ['لائیو وال پیپر دکھائیں', 'ڈیسک ٹاپ آئیکنز کے پیچھے', 'اب ایپ خود وال پیپر دکھا رہی ہے۔ آپ Lively بند کر سکتے ہیں۔', 'ابھی Lively دکھا رہا ہے۔ ایپ سے دکھانے کے لیے اسے آن کریں۔', 'بیٹری سیور آن ہونے تک رکا ہوا ہے۔', 'وال پیپر نہیں دکھایا جا سکا۔ بند کر کے دوبارہ آن کریں۔'],
+    id: ['Tampilkan wallpaper hidup', 'Di belakang ikon desktop', 'Aplikasi kini menampilkan wallpaper sendiri. Anda bisa menutup Lively.', 'Lively sedang menampilkannya. Aktifkan ini agar aplikasi menampilkannya sendiri.', 'Dijeda selama penghemat baterai aktif.', 'Wallpaper tidak dapat ditampilkan. Matikan lalu nyalakan lagi.'],
+    bn: ['লাইভ ওয়ালপেপার দেখান', 'ডেস্কটপ আইকনের পেছনে', 'এখন অ্যাপ নিজেই ওয়ালপেপার দেখাচ্ছে। Lively বন্ধ করতে পারেন।', 'এখন Lively দেখাচ্ছে। অ্যাপ দিয়ে দেখাতে এটি চালু করুন।', 'ব্যাটারি সেভার চালু থাকায় থেমে আছে।', 'ওয়ালপেপার দেখানো যায়নি। বন্ধ করে আবার চালু করুন।'],
+    ms: ['Paparkan kertas dinding hidup', 'Di belakang ikon desktop', 'Aplikasi kini memaparkan kertas dinding sendiri. Anda boleh menutup Lively.', 'Lively sedang memaparkannya. Hidupkan ini supaya aplikasi memaparkannya sendiri.', 'Dijeda semasa penjimat bateri dihidupkan.', 'Kertas dinding tidak dapat dipaparkan. Matikan dan hidupkan semula.'],
+    ru: ['Показывать живые обои', 'За значками рабочего стола', 'Теперь обои показывает само приложение. Lively можно закрыть.', 'Сейчас их показывает Lively. Включите, чтобы их показывало приложение.', 'Приостановлены в режиме экономии заряда.', 'Не удалось показать обои. Выключите и включите снова.'],
+    de: ['Live-Hintergrund anzeigen', 'Hinter den Desktopsymbolen', 'Die App zeigt den Hintergrund jetzt selbst. Sie können Lively schließen.', 'Lively zeigt ihn gerade. Einschalten, damit die App ihn selbst zeigt.', 'Pausiert, solange der Stromsparmodus an ist.', 'Der Hintergrund konnte nicht angezeigt werden. Bitte aus- und wieder einschalten.'],
+    zh: ['显示动态壁纸', '位于桌面图标后面', '现在由应用自己显示壁纸，您可以关闭 Lively。', '目前由 Lively 显示。开启后由应用自己显示。', '节电模式开启时暂停。', '无法显示壁纸。请关闭后重新开启。'],
+    es: ['Mostrar el fondo animado', 'Detrás de los iconos del escritorio', 'La aplicación ya muestra el fondo por sí misma. Puede cerrar Lively.', 'Ahora lo muestra Lively. Active esto para que lo muestre la aplicación.', 'En pausa mientras el ahorro de batería está activo.', 'No se pudo mostrar el fondo. Desactívelo y vuelva a activarlo.'],
+    fa: ['نمایش تصویر زمینهٔ زنده', 'پشت آیکون‌های دسکتاپ', 'اکنون خود برنامه تصویر زمینه را نشان می‌دهد. می‌توانید Lively را ببندید.', 'اکنون Lively آن را نشان می‌دهد. این را روشن کنید تا خود برنامه نشان دهد.', 'تا وقتی صرفه‌جویی باتری روشن است متوقف است.', 'نمایش تصویر زمینه ممکن نشد. خاموش و دوباره روشن کنید.'],
+    hi: ['लाइव वॉलपेपर दिखाएँ', 'डेस्कटॉप आइकन के पीछे', 'अब ऐप खुद वॉलपेपर दिखा रहा है। आप Lively बंद कर सकते हैं।', 'अभी Lively दिखा रहा है। ऐप से दिखाने के लिए इसे चालू करें।', 'बैटरी सेवर चालू होने तक रुका है।', 'वॉलपेपर नहीं दिखाया जा सका। बंद करके फिर चालू करें।'],
+    sw: ['Onyesha mandhari hai', 'Nyuma ya ikoni za kompyuta', 'Programu sasa inaonyesha mandhari yenyewe. Unaweza kufunga Lively.', 'Lively inaionyesha sasa. Washa hii ili programu iionyeshe yenyewe.', 'Imesitishwa wakati kiokoa betri kimewashwa.', 'Mandhari haikuweza kuonyeshwa. Izime kisha uiwashe tena.']
+  };
+  /** The switch's label and the one line under it, for the state the app reports. */
+  window.WallpaperLive = function (state) {
+    var w = LIVE[(document.documentElement.lang || 'ar').slice(0, 2)] || LIVE.en;
+    var note = !state.on ? (state.lively ? 3 : 1) : state.status === 'failed' ? 5 : state.status === 'saver' ? 4 : state.lively ? 2 : 1;
+    return { label: w[0], note: w[note] };
+  };
+})();

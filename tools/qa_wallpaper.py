@@ -3,9 +3,10 @@
 taskbar or the icon panels, every ayah and hadith fits, every language fits, and the settings sheet, the host's settings
 and the on-screen controls work and are remembered.
 
-  python tools/build_wallpaper.py && python tools/qa_wallpaper.py [--part layout|tv|settings|window|cards|tvcards [--tall]]
+  python tools/build_wallpaper.py && python tools/qa_wallpaper.py [--part layout|tv|settings|window|live|cards|tvcards [--tall]]
 """
 import json
+import re
 import sys
 import tempfile
 import time
@@ -109,8 +110,12 @@ def tv_cards(c, where):
     check(r["least"] >= 18, f"TV style scripture text shrinks to {r['least']:.1f}px")
 
 
-FAKE = """(()=>{let v=%s;const calls=window.__calls=[];window.__TAURI__={event:{listen:()=>Promise.resolve()},core:{invoke:(n,a)=>{calls.push([n,a]);
-if(n==='wallpaper_values')return Promise.resolve(JSON.parse(JSON.stringify(v)));if(window.__refuse)return Promise.reject('no');return Promise.resolve(null)}}}})()"""
+# The desktop app's side, as its pages see it. `__state` is what wallpaper_state reports.
+FAKE = """(()=>{let v=%s;const calls=window.__calls=[],copy=x=>JSON.parse(JSON.stringify(x));window.__state={supported:true,on:false,lively:true,status:''};
+window.__TAURI__={event:{listen:()=>Promise.resolve()},core:{invoke:(n,a)=>{if(n!=='wallpaper_state')calls.push([n,a]);
+if(n==='wallpaper_values')return Promise.resolve(copy(window.__own||v));if(n==='wallpaper_state')return Promise.resolve(copy(__state));if(window.__refuse)return Promise.reject('no');
+if(n==='show_wallpaper'){__state.on=a.on;__state.status=a.on?'starting':'';return Promise.resolve(copy(__state))}return Promise.resolve(null)}}}})()"""
+LANGS = ["ar", "en", "fr", "tr", "ur", "id", "bn", "ms", "ru", "de", "zh", "es", "fa", "hi", "sw"]
 
 
 def window(c, origin):
@@ -149,7 +154,42 @@ def window(c, origin):
                 time.sleep(.08)
                 bad = [b for b in c.js(SHEET.replace(f"innerHeight-{TASKBAR}", "innerHeight+1")) if "off screen" not in b or w != 640]
                 check(not bad, f"window {style} {w}x{h} language {lang}: {bad}")
-    c.js("WallpaperSky.host('language',0);window.__refuse=true;1")
+
+    # The on/off switch: tells who shows the wallpaper now, and that Lively can be closed once the app does it.
+    c.js("WallpaperSky.host('language',0);1")
+    size(1000, 750)
+    time.sleep(.3)
+    line = lambda: c.js("(()=>{const b=document.querySelector('#wp [data-n=live]');return [b.getAttribute('aria-checked'),b.querySelector('small').textContent]})()")  # noqa: E731
+    before = line()
+    check(before[0] == "false" and "Lively" in before[1], f"switch before: {before}")
+    c.js("__calls.length=0;window.__own=%s;1" % json.dumps(dict(now, style=0, city="cairo")))
+    press("[data-n=live]")
+    time.sleep(.3)
+    after = line()
+    check(after[0] == "true" and "Lively" in after[1] and after[1] != before[1], f"switch after: {after}")
+    check(c.js("__calls.map(x=>x[0]+(x[1]?x[1].on:''))") == ["show_wallpapertrue", "wallpaper_values"], f"switch calls {c.js('__calls')}")
+    check("style=sky" in pressed(), "the window keeps the other wallpaper's values")
+    notes = {}
+    for lang, code in enumerate(LANGS):
+        c.js(f"WallpaperSky.host('language',{lang});1")
+        time.sleep(.2)
+        notes[code] = c.js("""[[false,false,''],[false,true,''],[true,true,'shown'],[true,true,'saver'],[true,false,'failed'],[true,false,'shown']].map(s=>{
+          const t=WallpaperLive({on:s[0],lively:s[1],status:s[2]});return t.label+'|'+t.note})""")
+        for state in ("{on:false,lively:true,status:''}", "{on:true,lively:true,status:'shown'}", "{on:true,lively:false,status:'failed'}"):
+            c.js(f"Object.assign(__state,{state});window.__n=document.querySelector('#wp [data-n=live] small').textContent;1")
+            c.wait(f"document.querySelector('#wp [data-n=live] small').textContent===WallpaperLive(__state).note", seconds=6) if lang < 2 else None
+        if lang < 2:
+            for w, h in ((1000, 750), (640, 480)):
+                size(w, h)
+                time.sleep(.1)
+                bad = [b for b in c.js(SHEET.replace(f"innerHeight-{TASKBAR}", "innerHeight+1")) if "off screen" not in b or w != 640]
+                check(not bad, f"switch {w}x{h} {code}: {bad}")
+            size(1000, 750)
+    check(all(len(set(n)) == 5 and n[0] == n[5] for n in notes.values()), "switch texts repeat or are missing")
+    check(len({n[0] for n in notes.values()}) == 15, "the switch is not translated everywhere")
+    c.js("Object.assign(__state,{on:true,lively:false,status:'shown'});WallpaperSky.host('language',0);window.__refuse=true;1")
+    press("[data-n=live]")
+    check(c.js("document.querySelector('#wp footer p').textContent.length") > 5 and line()[0] == "true", "a refused switch is not reported")
     size(1000, 750)
     press("[data-v=classic]")
     check(c.js("document.querySelector('#wp footer p').textContent.length") > 5, "a refused change is not reported")
@@ -157,6 +197,68 @@ def window(c, origin):
     press(".wp-done")
     check(c.js("__calls.map(x=>x[0])") == ["close_wallpaper_settings"], "Done does not close the window")
     check(not c.js("document.body.classList.contains('mode-desktop')"), "the window runs the desktop app's own controls")
+
+
+def live(c, origin):
+    """The page behind the desktop icons, and the button and the switch in the app itself."""
+    rust = (ROOT / "desktop-app/src-tauri/src/wallpaper.rs").read_text(encoding="utf-8")
+    counts = {n: int(k) for names, k in re.findall(r'^\s+((?:"\w+"(?: \| )?)+) => (\d+),', rust, re.M) for n in re.findall(r"\w+", names)}
+    listed = re.findall(r'"(\w+)"', re.search(r"const LANGUAGES[^=]+= \[(.*?)\]", rust, re.S)[1])
+    lively = json.loads((DIST / "wallpaper" / "LivelyProperties.json").read_text(encoding="utf-8"))
+    check({n: len(p["items"]) for n, p in lively.items() if "items" in p} == dict(counts, language=len(listed)), f"desktop app and wallpaper disagree on the choices: {counts}")
+    check(listed == LANGS + ["auto"], "language order differs")
+
+    c.call("Emulation.setDeviceMetricsOverride", width=1280, height=800, mobile=False, deviceScaleFactor=1, screenWidth=1280, screenHeight=800)
+    c.call("Page.addScriptToEvaluateOnNewDocument", source=FAKE % "{}" + ";Object.defineProperty(Screen.prototype,'availHeight',{get(){return screen.height-(window.__bar||%d)}})" % TASKBAR)
+    c.call("Page.navigate", url=origin + "/wallpaper-live.html")
+    c.wait("!!(window.ItvWallpaper&&window.WallpaperSky)", seconds=20)
+    time.sleep(1.5)
+    check("backdrop_drawn" not in c.js("__calls.map(x=>x[0])"), "shown before it has its settings")
+    first = dict(style=0, icons=0, panels=True, sky=0, show=0, every=1, theme=0, language=0, city="cairo", nightDim=False)
+    c.js(f"ItvWallpaper({json.dumps(first)});1")
+    c.wait("__calls.some(x=>x[0]==='backdrop_drawn')", seconds=15)
+    check(c.js("(()=>{const k=document.querySelector('#wp .wp-card');return +getComputedStyle(k).opacity>.99&&document.querySelector('#wp .wp-text').textContent.length>5})()"), "shown before its first card")
+    check(not (bad := c.js(MEASURE)), f"live page: {bad}")
+    c.js("__calls.length=0;document.dispatchEvent(new MouseEvent('mousemove',{clientX:640,clientY:300}));1")
+    check(c.js("getComputedStyle(document.querySelector('#wp .wp-ctl')).display") == "none", "controls on the live wallpaper")
+    c.js("window.__bar=96;dispatchEvent(new Event('resize'));1")
+    check(c.js("getComputedStyle(document.querySelector('#wp')).getPropertyValue('--task').trim()") == "96px", "a taller taskbar is ignored")
+    c.js("window.__bar=0;dispatchEvent(new Event('resize'));1")
+    c.js(f"ItvWallpaper({json.dumps(dict(first, style=1, theme=1, language=1, city='london', icons=2))});1")
+    time.sleep(.8)
+    got = c.js("(()=>{const a=__ISLAMIC_APP__.getState();return [document.documentElement.classList.contains('wp-tv-on'),a.theme,a.lang,a.cityId,document.querySelector('#wp').dataset.icons]})()")
+    check(got == [True, "royal-navy", "en", "london", "right"], f"live changes: {got}")
+    check(not (bad := c.js(TV)), f"live page, TV style: {bad}")
+
+    c.call("Page.navigate", url=origin + "/index.html?desktop=1")
+    c.wait("!!document.querySelector('#dt-wall-btn')", seconds=20)
+    c.wait("__calls.some(x=>x[0]==='wallpaper_home')", seconds=5)
+    home = c.js("__calls.filter(x=>x[0]==='wallpaper_home')[0][1]")
+    check(home["language"] in LANGS and home["city"], f"home {home}")
+    c.js("document.querySelector('#dt-wall-btn').click();1")
+    check("open_wallpaper_settings" in c.js("__calls.map(x=>x[0])"), "the button does not open the settings")
+    # Settings draws #set-desktop itself, as often as it likes; the switch has to come back each time.
+    settings = "document.querySelector('[data-action=settings]').click();1"
+    c.js(settings)
+    c.wait("!!document.querySelector('#set-desktop #set-live-wallpaper')", seconds=5)
+    c.js("(()=>{const o=document.querySelector('#set-desktop'),n=o.cloneNode(true);n.querySelector('#set-live-wallpaper').remove();o.replaceWith(n)})();1")
+    time.sleep(.2)
+    check(c.js("document.querySelectorAll('#set-live-wallpaper').length") == 1, "the switch is gone after Settings redraws")
+    look = "(()=>{const b=document.querySelector('#set-live-wallpaper');return [b.getAttribute('aria-checked'),b.textContent,b.disabled,b.nextElementSibling.dataset.action]})()"
+    off = c.js(look)
+    c.js("__calls.length=0;document.querySelector('#set-live-wallpaper').click();1")
+    time.sleep(.3)
+    on = c.js(look)
+    check(off[0] == "false" and on[0] == "true" and off[1] != on[1] and not on[2] and on[3] == "dtKeyboardHelp", f"Settings switch {off} {on}")
+    check(c.js("__calls.filter(x=>x[0]==='show_wallpaper').map(x=>x[1].on)") == [True], "Settings switch call")
+    c.call("Page.addScriptToEvaluateOnNewDocument", source="window.__state.supported=false")
+    c.call("Page.navigate", url=origin + "/index.html?desktop=1&other=1")
+    c.wait("!!document.querySelector('#dt-tray-btn')", seconds=20)
+    time.sleep(1)
+    c.js(settings)
+    c.wait("!!document.querySelector('#set-desktop')", seconds=5)
+    time.sleep(.3)
+    check(not c.js("!!document.querySelector('#dt-wall-btn,#set-live-wallpaper')"), "shown where the app has no live wallpaper")
 
 
 def finish(c):
@@ -178,6 +280,13 @@ def main():
             c.reset()
             window(c, origin)
             if part == "window" or failures:
+                return finish(c)
+    if part in ("all", "live"):
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp, serve_dir(DIST / "desktop") as origin, \
+                qm.browser(chrome_path(), Path(tmp), offline=True) as c:
+            c.reset()
+            live(c, origin)
+            if part == "live" or failures:
                 return finish(c)
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp, serve_dir(built) as origin, \
             qm.browser(chrome_path(), Path(tmp), offline=True) as c:

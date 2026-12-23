@@ -26,6 +26,7 @@
     "windows": [
       {
         "label": "main",
+        "create": false,
         "title": "Islamic TV OS",
         "url": "index.html?desktop=1",
         "width": 1280,

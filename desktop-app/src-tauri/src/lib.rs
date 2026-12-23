@@ -1,3 +1,5 @@
+#[cfg(target_os = "windows")]
+mod backdrop;
 mod wallpaper;
 
 use std::fs;
@@ -54,6 +56,7 @@ struct DesktopPrefs {
     autostart: bool,
     lang: String,
     seen_close_hint: bool,
+    wallpaper: bool,
 }
 
 impl Default for DesktopPrefs {
@@ -63,6 +66,7 @@ impl Default for DesktopPrefs {
             autostart: false,
             lang: "en".into(),
             seen_close_hint: false,
+            wallpaper: false,
         }
     }
 }
@@ -74,7 +78,20 @@ struct TrayState {
     fullscreen: MenuItem<Wry>,
     autostart: CheckMenuItem<Wry>,
     wallpaper: MenuItem<Wry>,
+    wallpaper_shown: CheckMenuItem<Wry>,
     quit: MenuItem<Wry>,
+}
+
+/// WebView2 answers "in use" (0x800700AA) while the last browser process of the same storage is still closing, for
+/// example when the program restarts after an update. Without another try the whole program would end there.
+fn create_window(make: impl Fn() -> tauri::Result<WebviewWindow>) -> Result<WebviewWindow, String> {
+    for _ in 0..24 {
+        match make().map_err(|e| e.to_string()) {
+            Err(e) if e.contains("0x800700AA") => std::thread::sleep(Duration::from_millis(250)),
+            result => return result,
+        }
+    }
+    make().map_err(|e| e.to_string())
 }
 
 fn main_window(app: &AppHandle) -> Result<WebviewWindow, String> {
@@ -598,7 +615,7 @@ mod tests {
     #[test]
     fn desktop_contract_uses_camel_case_and_safe_defaults() {
         let prefs: DesktopPrefs = serde_json::from_str("{}").unwrap();
-        assert!(prefs.close_to_tray && !prefs.seen_close_hint);
+        assert!(prefs.close_to_tray && !prefs.seen_close_hint && !prefs.wallpaper);
         assert_ne!(tray_labels("ar"), tray_labels("en"));
         let json = serde_json::to_value(prefs).unwrap();
         assert_eq!(json["closeToTray"], true);
@@ -992,11 +1009,11 @@ fn set_os_autostart(
     Ok(actual)
 }
 
-fn tray_labels(lang: &str) -> [&'static str; 6] {
+fn tray_labels(lang: &str) -> [&'static str; 7] {
     if lang == "ar" {
-        ["إظهار", "تبديل ملء الشاشة (F11)", "تشغيل عند بدء النظام", "خروج", "جارٍ تحديد الصلاة التالية…", "إعدادات الخلفية"]
+        ["إظهار", "تبديل ملء الشاشة (F11)", "تشغيل عند بدء النظام", "خروج", "جارٍ تحديد الصلاة التالية…", "إعدادات الخلفية", "الخلفية الحية على سطح المكتب"]
     } else {
-        ["Show", "Toggle Fullscreen (F11)", "Launch on Startup", "Quit", "Next prayer: syncing…", "Wallpaper settings"]
+        ["Show", "Toggle Fullscreen (F11)", "Launch on Startup", "Quit", "Next prayer: syncing…", "Wallpaper settings", "Live wallpaper on the desktop"]
     }
 }
 
@@ -1041,8 +1058,9 @@ fn change_prefs(
         *stored = next.clone();
         next
     };
-    let [show, fullscreen, startup, quit, syncing, wallpaper] = tray_labels(&prefs.lang);
+    let [show, fullscreen, startup, quit, syncing, wallpaper, shown] = tray_labels(&prefs.lang);
     state.wallpaper.set_text(wallpaper).map_err(|e| e.to_string())?;
+    state.wallpaper_shown.set_text(shown).map_err(|e| e.to_string())?;
     state.show.set_text(show).map_err(|e| e.to_string())?;
     state.fullscreen.set_text(fullscreen).map_err(|e| e.to_string())?;
     state.autostart.set_text(startup).map_err(|e| e.to_string())?;
@@ -1053,6 +1071,22 @@ fn change_prefs(
     }
     app.emit_to("main", "desktop:prefs-changed", &prefs).map_err(|e| e.to_string())?;
     Ok(prefs)
+}
+
+/// Must run off the main thread: menu items and events go through it.
+fn save_wallpaper_shown(app: &AppHandle, on: bool) -> Result<(), String> {
+    let state = app.state::<TrayState>();
+    let saved = (|| {
+        let mut stored = state.prefs.lock().map_err(|_| "Desktop preferences unavailable")?;
+        let next = DesktopPrefs { wallpaper: on, ..stored.clone() };
+        write_config(app, PREFS, &next)?;
+        *stored = next.clone();
+        Ok::<_, String>(next)
+    })();
+    // Native check items toggle before the callback, so they are set even when saving failed.
+    let shown = current_prefs(&state)?.wallpaper;
+    state.wallpaper_shown.set_checked(shown).map_err(|e| e.to_string())?;
+    app.emit_to("main", "desktop:prefs-changed", &saved?).map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -1148,16 +1182,13 @@ fn handle_menu(app: &AppHandle, id: &str) -> Result<(), String> {
         }
         "wallpaper" => {
             let prefs = current_prefs(&app.state::<TrayState>())?;
-            if !wallpaper::ready() {
-                let body = if prefs.lang == "ar" {
-                    "شغّل خلفية Islamic TV OS في برنامج Lively Wallpaper أولًا."
-                } else {
-                    "First show the Islamic TV OS wallpaper in Lively Wallpaper."
-                };
-                return app.notification().builder().title("Islamic TV OS").body(body).show().map_err(|e| e.to_string());
-            }
             let (app, title) = (app.clone(), tray_labels(&prefs.lang)[5]);
             tauri::async_runtime::spawn(async move { report(wallpaper::open(&app, title)) });
+        }
+        "wallpaper_shown" => {
+            let on = !current_prefs(&app.state::<TrayState>())?.wallpaper;
+            let app = app.clone();
+            std::thread::spawn(move || report(wallpaper::show(&app, on)));
         }
         "quit" => {
             QUITTING.store(true, Ordering::SeqCst);
@@ -1177,7 +1208,9 @@ fn report(result: Result<(), String>) {
 fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
     let mut prefs: DesktopPrefs = read_config(app, PREFS).unwrap_or_default();
     prefs.autostart = app.autolaunch().is_enabled().unwrap_or(prefs.autostart);
-    let [show, fullscreen, startup, quit, syncing, wallpaper] = tray_labels(&prefs.lang);
+    let [show, fullscreen, startup, quit, syncing, wallpaper, shown] = tray_labels(&prefs.lang);
+    let wallpaper_shown =
+        CheckMenuItem::with_id(app, "wallpaper_shown", shown, true, prefs.wallpaper, None::<&str>)?;
     let wallpaper = MenuItem::with_id(app, "wallpaper", wallpaper, true, None::<&str>)?;
     let next_prayer = MenuItem::with_id(app, "next_prayer", syncing, false, None::<&str>)?;
     let show = MenuItem::with_id(app, "show", show, true, None::<&str>)?;
@@ -1204,7 +1237,7 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
         ],
     )?;
     if cfg!(target_os = "windows") {
-        menu.insert(&wallpaper, 4)?; // Lively Wallpaper is a Windows app
+        menu.insert_items(&[&wallpaper_shown, &wallpaper], 4)?;
     }
     app.manage(TrayState {
         prefs: Mutex::new(prefs),
@@ -1213,6 +1246,7 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
         fullscreen,
         autostart,
         wallpaper,
+        wallpaper_shown,
         quit,
     });
     TrayIconBuilder::with_id(TRAY_ID)
@@ -1236,6 +1270,11 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
 }
 
 pub fn run() {
+    let context = tauri::generate_context!();
+    #[cfg(target_os = "windows")]
+    if std::env::args_os().nth(1).is_some_and(|arg| arg == backdrop::FLAG) {
+        return backdrop::host(context);
+    }
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _, _| {
             report(show_main(app))
@@ -1247,9 +1286,14 @@ pub fn run() {
         ))
         .setup(|app| {
             setup_tray(app.handle())?;
+            let main = app.config().app.windows.first().cloned().ok_or("Main window missing")?;
+            create_window(|| WebviewWindowBuilder::from_config(app.handle(), &main)?.build())?;
             // The window starts invisible to avoid flashing on login.
             if !std::env::args_os().any(|arg| arg == "--minimized") {
                 show_main(app.handle())?;
+            }
+            if current_prefs(&app.state::<TrayState>())?.wallpaper {
+                wallpaper::resume(app.handle());
             }
             Ok(())
         })
@@ -1292,15 +1336,21 @@ pub fn run() {
             wake_tv,
             open_tv_studio,
             open_external_url,
-            wallpaper::wallpaper_ready,
+            wallpaper::wallpaper_state,
+            wallpaper::wallpaper_home,
+            wallpaper::show_wallpaper,
             wallpaper::open_wallpaper_settings,
             wallpaper::wallpaper_values,
             wallpaper::set_wallpaper_value,
             wallpaper::close_wallpaper_settings
         ])
-        .build(tauri::generate_context!())
+        .build(context)
         .expect("Failed to build Islamic TV OS")
         .run(|_app, _event| {
+            #[cfg(target_os = "windows")]
+            if let tauri::RunEvent::Exit = _event {
+                backdrop::stop();
+            }
             #[cfg(target_os = "macos")]
             if let tauri::RunEvent::Reopen { .. } = _event {
                 report(show_main(_app));

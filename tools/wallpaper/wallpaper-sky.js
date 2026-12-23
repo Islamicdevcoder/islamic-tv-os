@@ -578,6 +578,7 @@
     dim: '<path d="M19.500 14.200A7.800 7.800 0 0 1 9.800 4.500a7.800 7.800 0 1 0 9.700 9.700z"/>',
     panels: '<path d="M12 3v3M8 10.500c0-2.300 3-2.500 4-4.500 1 2 4 2.200 4 4.500zM8.300 10.500l-1.500 3.700L9 19h6l2.200-4.800-1.500-3.700M10.500 21.500h3"/>',
     auto: '<circle cx="12" cy="12" r="3.700"/><path d="M12 3.500v2M12 18.500v2M3.500 12h2M18.500 12h2M6 6l1.400 1.400M16.600 16.600L18 18M18 6l-1.400 1.400M7.400 16.600L6 18"/>',
+    screen: '<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M3 14l5-4.5 4 3.5 3-2.5 6 4.5M9 21h6M12 17v4"/>',
     check: '<path d="M5.500 12.500l4.300 4.300 8.700-9.300"/>'
   };
   MARK.night = MARK.dim;
@@ -658,8 +659,8 @@
       title = T('pickCityTitle');
       body = grid(cities.filter(function (c) { return c.countryEn === view.slice(5); }).map(function (c) { return chip('city', c.id, esc(ar ? c.ar : c.en), !auto && c.id === s.cityId); }), 45);
     } else {
-      var theme = THEMES.filter(function (t) { return t[0] === s.theme; })[0];
-      body = '<div class="wp-styles">' + [['sky', w[1]], ['classic', w[2]]].map(function (i) { return chip('style', i[0], thumb(i[0]) + '<b>' + esc(i[1]) + '<i>' + mark('check') + '</i></b>', opts.style === i[0]); }).join('') + '</div><div class="wp-cols">' +
+      var theme = THEMES.filter(function (t) { return t[0] === s.theme; })[0], live = api.remote && api.remote.live && api.remote.live();
+      body = (live ? toggle('live', live.on, 'screen', live.label, live.note, live.busy) : '') + '<div class="wp-styles">' + [['sky', w[1]], ['classic', w[2]]].map(function (i) { return chip('style', i[0], thumb(i[0]) + '<b>' + esc(i[1]) + '<i>' + mark('check') + '</i></b>', opts.style === i[0]); }).join('') + '</div><div class="wp-cols">' +
         group('look', T('themeLabel'),
           (tv() ? field(w[24], '<div class="wp-seg wp-dots">' + THEMES.map(function (t) { return chip('theme', t[0], '<i></i>', s.theme === t[0], ' title="' + esc(T(t[1])) + '" aria-label="' + esc(T(t[1])) + '"'); }).join('') + '</div>', theme && T(theme[1])) :
             field(w[11], seg('sky', opts.sky, [['auto', w[12], mark('auto')], ['night', w[13], mark('night')]]))) +
@@ -701,6 +702,12 @@
     if (b.hasAttribute('data-page')) { page += +b.getAttribute('data-page'); drawSheet(); return; }
     if (b.hasAttribute('data-go')) { view = b.getAttribute('data-go'); page = -1; drawSheet(); return; }
     var n = b.getAttribute('data-n'), v = b.getAttribute('data-v');
+    if (n === 'live') {
+      failed = false;
+      api.remote.show(v === '1').catch(function () { failed = true; }).then(drawSheet);
+      drawSheet();
+      return;
+    }
     if (n === 'panels' || n === 'nightDim') v = v === '1';
     if (n === 'every') v = +v;
     if (n === 'city' || n === 'language') { view = ''; page = 0; }
@@ -727,7 +734,7 @@
 
   /* Host settings arrive before or after boot; both orders end in the same place. */
   var api = window.WallpaperSky = {
-    host: host, set: set, skyAt: skyAt,
+    host: host, set: set, skyAt: skyAt, redraw: drawSheet,
     window: function (remote) { api.remote = remote; if (app) showWindow(); },
     lists: { style: ['sky', 'classic'], icons: ['both', 'left', 'right', 'none'], sky: ['auto', 'night'], show: KINDS, every: EVERY.map(function (e) { return e[0]; }), theme: THEMES.map(function (t) { return t[0]; }), language: Object.keys(NAMES) }
   };
