@@ -4175,6 +4175,18 @@ const CustomCtrl = (() => {
     pairKey = crypto.randomBytes(16).toString('hex');
     try { fs.writeFileSync(pairKeyPath, pairKey, { mode: 0o600 }); } catch (_) {}
   }
+  // Off unless the owner turns it on for this TV (Studio > TVs): phones on the home network pair without the question.
+  const pairAutoPath = path.join(storageDir, 'pair-auto.json');
+  let pairAuto = false;
+  try { pairAuto = JSON.parse(fs.readFileSync(pairAutoPath, 'utf8')).auto === true; } catch (_) {}
+  async function setPairAuto(body) {
+    if (typeof body.auto !== 'boolean') fail(400, 'auto must be true or false');
+    await persist('pair-auto.json', JSON.stringify({ auto: body.auto }));
+    pairAuto = body.auto;
+    console.log('[pair] pairing without asking is ' + (pairAuto ? 'on' : 'off'));
+    return { ok: true, auto: pairAuto };
+  }
+  const homeAddress = ip => /^(?:10\.|127\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.|f[cd]|fe[89ab])/i.test(ip);
   let pairReq = null;
   const pairDenied = new Map();
   const peerIp = req => String((req.socket && req.socket.remoteAddress) || '').replace(/^::ffff:/, '');
@@ -4187,6 +4199,11 @@ const CustomCtrl = (() => {
     if (isLoopbackReq(req)) fail(403, 'Ask from the phone');
     const ip = peerIp(req), now = Date.now();
     if (PinGuard.frozen()) PinGuard.tooMany(PinGuard.frozen(), 'Pairing is paused after too many wrong attempts');
+    if (pairAuto && homeAddress(ip)) {
+      console.log('[pair] ' + ip + ' paired without asking');
+      return { ok: true, awake: DisplayCtrl.getStatus().powerState === 'Active', state: 'approved', pin: studioPin, key: pairKey };
+    }
+    if (body.silent === true) return { ok: true, state: 'ask' }; // the phone only wanted to know whether it may skip the question
     for (const [k, until] of pairDenied) if (until <= now) pairDenied.delete(k);
     if (pairDenied.has(ip)) PinGuard.tooMany(pairDenied.get(ip) - now, 'The TV declined this phone');
     const waiting = pairReq && pairReq.state === 'pending' && pairReq.until > now;
@@ -4916,6 +4933,7 @@ const CustomCtrl = (() => {
     getStudioHtml,
     readStudioHtml,
     requirePin,
+    pairAuto: () => pairAuto, setPairAuto,
     requestPair, pairStatus, decidePair, provePair, pairKey: () => pairKey,
     showPinOnTv,
     getDeviceId: () => deviceId,
@@ -8247,6 +8265,8 @@ const server = http.createServer(async (req,res) => {
       else if (route === '/api/pair/status' && req.method === 'GET') result = CustomCtrl.pairStatus(req, target.searchParams.get('ticket'));
       else if (route === '/api/pair/decide' && req.method === 'POST') result = CustomCtrl.decidePair(req, objectBody(await readBody(req, 1024)));
       else if (route === '/api/pair/prove' && req.method === 'GET') result = CustomCtrl.provePair(req, target.searchParams.get('nonce'));
+      else if (route === '/api/pair/auto' && req.method === 'GET') { CustomCtrl.requirePin(req); result = { ok: true, auto: CustomCtrl.pairAuto() }; }
+      else if (route === '/api/pair/auto' && req.method === 'POST') { CustomCtrl.requirePin(req); await requireParent(req); result = await CustomCtrl.setPairAuto(objectBody(await readBody(req, 1024))); }
       else if (route === '/api/pair/key' && req.method === 'GET') { CustomCtrl.requirePin(req); result = { ok: true, key: CustomCtrl.pairKey() }; }
       else fail(404, 'Route not found');
     } else if (route === '/api/remote/pair-prompt' && req.method === 'POST') {

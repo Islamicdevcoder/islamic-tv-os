@@ -1865,7 +1865,7 @@ html[dir="ltr"] .dock button { font-size:clamp(10px,2.7vw,13px); overflow-wrap:a
   function saveFleet() {
     const stored = nativeRemote ? {
       activeId: fleet.activeId,
-      tvs: fleet.tvs.map(({ id, name, ip, port, mac }) => ({ id, name, ip, port, mac }))
+      tvs: fleet.tvs.map(({ id, name, ip, port, mac, okAt }) => ({ id, name, ip, port, mac, okAt }))
     } : fleet;
     lsSet(FLEET_KEY, JSON.stringify(stored));
     try {
@@ -1888,6 +1888,7 @@ html[dir="ltr"] .dock button { font-size:clamp(10px,2.7vw,13px); overflow-wrap:a
     };
     const mac = normMac(t.mac);
     if (mac) o.mac = mac;
+    if (Number.isSafeInteger(t.okAt)) o.okAt = t.okAt; // when this address last accepted our PIN
     return o;
   }
   /* remember the TV's MAC (for Wake-on-LAN) whenever /api/remote/state reports it */
@@ -2155,7 +2156,17 @@ html[dir="ltr"] .dock button { font-size:clamp(10px,2.7vw,13px); overflow-wrap:a
       const previousBase = absBase(activeTv());
       const self = res.self || res.me || null;
       if (self) mergeTv(Object.assign({}, self, { ip: o.ip, port: o.port }), { adoptId: true, overrideName: !!(self.roomName || self.name) });
-      (res.peers || res.tvs || []).forEach(p => { if (p && p.ip) mergeTv(p); });
+      // The TV remembers where it last saw the others. An address that accepted our PIN after that is the right one:
+      // keep it, and correct the TV.
+      const fixes = [];
+      (res.peers || res.tvs || []).forEach(p => {
+        if (!p || !p.ip) return;
+        const known = findTv(p.id);
+        if (known && known.okAt > (Number(p.updatedAt) || 0) && !sameHost(known, { ip: p.ip, port: p.port || 8085 }))
+          fixes.push(Object.assign({ id: known.id, name: known.name, ip: known.ip, port: known.port, updatedAt: known.okAt }, known.mac ? { mac: known.mac } : {}));
+        else mergeTv(p);
+      });
+      if (fixes.length) api('/api/fleet/peers', 'POST', { peers: fixes }, o, 5000).catch(() => {});
       saveFleet();
       if (previousBase !== absBase(activeTv())) switchTv(activeTv().id, true);
       else renderFleet();
@@ -2378,7 +2389,9 @@ html[dir="ltr"] .dock button { font-size:clamp(10px,2.7vw,13px); overflow-wrap:a
     lsDel('itv.repair.' + session.base);
     delete tv.requiresPairing;
     delete tv.rejectedPeer;
-    if (pin !== previous || tv.deviceId !== deviceId) {
+    const stale = Date.now() - (tv.okAt || 0) > 3600000;
+    if (stale) tv.okAt = Date.now();
+    if (stale || pin !== previous || tv.deviceId !== deviceId) {
       tv.pin = pin;
       tv.deviceId = deviceId;
       if (!nativeRemote && isOriginTv(tv)) lsSet(LEGACY_PIN_KEY, pin);
@@ -3418,7 +3431,7 @@ html[dir="ltr"] .dock button { font-size:clamp(10px,2.7vw,13px); overflow-wrap:a
     if (isNew) requestAnimationFrame(() => requestAnimationFrame(reveal));
     else requestAnimationFrame(reveal);
     if (id === 'power') loadPower();
-    if (id === 'tvs') lookForTvs();
+    if (id === 'tvs') { lookForTvs(); loadAutoPair(); }
     if (id === 'reading') refreshRemote().catch(() => {});
     setTimeout(() => { const p = el.querySelector('.sheet-panel'); if (p && !el.contains(document.activeElement)) p.focus({ preventScroll: true }); }, 60);
   }
@@ -3576,6 +3589,9 @@ html[dir="ltr"] .dock button { font-size:clamp(10px,2.7vw,13px); overflow-wrap:a
     const b = AB();
     return '<div class="list" id="tv-list"></div>' +
       (b && b.findTvs ? '<span class="lbl" id="near-lbl" hidden>' + tr('تلفازات أخرى على شبكتك', 'Other TVs on your network') + '</span><div class="list" id="near-list"></div>' : '') +
+      '<label class="row" id="auto-row" hidden style="margin-top:12px"><span class="row-t"><b>' + tr('ربط هواتف البيت تلقائيًا', 'Pair home phones automatically') + '</b><small style="white-space:normal">' +
+        tr('أي جهاز على شبكة الواي فاي يتحكم في هذا التلفاز بلا سؤال. اتركه مغلقًا إن كان ضيوفك يستخدمون شبكتك.', 'Any device on your Wi-Fi can control this TV without being asked. Leave it off if guests use your Wi-Fi.') +
+        '</small></span><span class="sw"><input type="checkbox" id="auto-pair"><span></span></span></label>' +
       '<span class="lbl" id="add-anchor">إضافة تلفاز</span>' +
       ((b && b.scanQr) || qrCanScan() ? '<button type="button" class="btn btn-gold wide" id="btn-scan">' + ic('qr', 's') + 'مسح QR من شاشة التلفاز</button><span class="lbl" style="text-align:center;color:var(--faint)">أو أدخل البيانات يدويًا</span>' : '') +
       '<div class="fgrid"><input class="field" id="add-name" placeholder="اسم الغرفة (اختياري) — مثل: تلفاز غرفة النوم">' +
@@ -3593,6 +3609,21 @@ html[dir="ltr"] .dock button { font-size:clamp(10px,2.7vw,13px); overflow-wrap:a
   }
   /* TVs the Android app finds on the Wi-Fi. A tap asks that TV for permission and adds it; no address, no code. */
   let nearTvs = {};
+  async function loadAutoPair() {
+    const row = $('auto-row'), box = $('auto-pair'), session = tvSession();
+    row.hidden = true;
+    if (!hasPin(activeTv())) return;
+    const r = await api('/api/pair/auto', 'GET', undefined, activeTv(), 4000).catch(() => null); // null: a TV before v6.4.1
+    if (!r || !isCurrent(session)) return;
+    box.checked = r.auto === true; row.hidden = false;
+    box.onchange = async () => {
+      const want = box.checked;
+      box.disabled = true;
+      try { await api('/api/pair/auto', 'POST', { auto: want }, activeTv(), 6000); }
+      catch (err) { box.checked = !want; toast(err.message, true); }
+      box.disabled = false;
+    };
+  }
   function lookForTvs() {
     const b = AB();
     if (b && typeof b.findTvs === 'function') { nearTvs = {}; renderNear(); try { b.findTvs(); } catch (_) {} }
@@ -3600,7 +3631,28 @@ html[dir="ltr"] .dock button { font-size:clamp(10px,2.7vw,13px); overflow-wrap:a
   window.__onTvFound = (tv) => {
     if (!tv || !/^\d{1,3}(\.\d{1,3}){3}$/.test(tv.ip || '')) return;
     nearTvs[tv.ip] = tv; renderNear();
+    if (!fleet.tvs.some(x => x.ip === tv.ip && (hasPin(x) || x === activeTv()))) joinQuietly(tv);
   };
+  async function probeNewTv(probe) {
+    const info = await api('/api/fleet/peers', 'GET', undefined, probe, 3000).catch(() => null);
+    const st = await api('/api/remote/state', 'GET', undefined, probe, 4000);
+    const self = info && (info.self || info.me);
+    probe.deviceId = pick(st, 'tv.deviceId', '');
+    if (self && self.id) probe.id = String(self.id);
+    const mac = normMac(pick(st, 'tv.mac', '') || (self && self.mac));
+    if (mac) probe.mac = mac;
+    if (!probe.name || probe.name === 'تلفاز') probe.name = String((self && (self.roomName || self.name)) || st.roomName || 'تلفاز').slice(0, 32);
+    return st;
+  }
+  async function joinQuietly(t) {
+    const r = await askTvToPair({ ip: t.ip, port: 8085 }, () => true, null, true);
+    if (r.state !== 'approved') return;
+    try {
+      const probe = cleanTv({ ip: t.ip, port: 8085, pin: r.pin, name: t.name }), st = await probeNewTv(probe);
+      const tv = adoptTv(probe, r.key);
+      if (tv) { tvStateCache[tv.id] = st; statusMap[tv.id] = classify(st); renderFleet(); if (openId === 'tvs') renderTvList(); }
+    } catch (_) { /* it stays in the list for a tap */ }
+  }
   function renderNear() {
     const box = $('near-list'); if (!box) return;
     const list = Object.keys(nearTvs).map(ip => nearTvs[ip]).filter(t => !fleet.tvs.some(x => (x.ip === t.ip || (t.id && x.deviceId === t.id)) && hasPin(x)));
@@ -3639,15 +3691,10 @@ html[dir="ltr"] .dock button { font-size:clamp(10px,2.7vw,13px); overflow-wrap:a
     const btn = $('btn-add'), lbl = btn.querySelector('span');
     btn.disabled = true; lbl.textContent = 'جارٍ الفحص…';
     const probe = cleanTv({ ip, port, pin, name: $('add-name').value.trim() || 'تلفاز' });
+    let checked = false;
     try {
-      const info = await api('/api/fleet/peers', 'GET', undefined, probe, 3000).catch(() => null);
-      const st = await api('/api/remote/state', 'GET', undefined, probe, 2500);
-      const self = info && (info.self || info.me);
-      probe.deviceId = pick(st, 'tv.deviceId', '');
-      if (self && self.id) probe.id = String(self.id);
-      const pmac = normMac(pick(st, 'tv.mac', '') || (self && self.mac));
-      if (pmac) probe.mac = pmac;
-      if (!$('add-name').value.trim()) probe.name = String((self && (self.roomName || self.name)) || st.roomName || 'تلفاز').slice(0, 32);
+      const st = await probeNewTv(probe);
+      checked = true;
       tvStateCache[probe.id] = st; statusMap[probe.id] = classify(st);
       if ($('add-name').value.trim()) {
         await api('/api/fleet/peers','POST',{ roomName:probe.name },probe,6000).catch(err => toast(err.message,true));
@@ -3660,7 +3707,7 @@ html[dir="ltr"] .dock button { font-size:clamp(10px,2.7vw,13px); overflow-wrap:a
       if (!yes) return;
     }
     btn.disabled = false; lbl.textContent = 'فحص وإضافة';
-    const added = mergeTv(probe, { overridePin: true, overrideName: true, adoptId: true });
+    const added = checked && probe.pin ? adoptTv(probe) : mergeTv(probe, { overridePin: true, overrideName: true, adoptId: true });
     saveFleet();
     ['add-name', 'add-ip', 'add-port', 'add-pin'].forEach(i => { $(i).value = ''; });
     closeSheet();
@@ -4984,20 +5031,22 @@ html[dir="ltr"] .dock button { font-size:clamp(10px,2.7vw,13px); overflow-wrap:a
   }
   /* One-tap pairing: the TV shows Allow / Don't allow and this page waits for the answer. Resolves to
      { state: approved | denied | expired | asleep | code | old | offline | busy, pin }. "old" is a TV without this feature. */
-  async function askTvToPair(tv, alive, onAsk) {
+  async function askTvToPair(tv, alive, onAsk, silent) {
     const ab = AB();
     let name = '';
     try { name = ab && typeof ab.deviceName === 'function' ? String(ab.deviceName() || '') : ''; } catch (_) {}
     if (!name) name = /iPhone|iPad/.test(navigator.userAgent) ? 'iPhone' : /Android/.test(navigator.userAgent) ? 'Android' : 'PC';
     let r, j;
     try {
-      r = await fetch(url('/api/pair/request', tv), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name }), redirect: 'error' });
+      r = await fetch(url('/api/pair/request', tv), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, silent: !!silent }), redirect: 'error' });
       j = await r.json();
     } catch (_) { return { state: 'offline' }; }
     if (r.status === 404 || r.status === 405) return { state: 'old' };
     if (r.status === 409) return { state: 'busy' };
     if (r.status === 429) return { state: 'denied' };
     if (!r.ok || !j) return { state: 'old' };
+    if (j.state === 'approved' && /^\d{4}$/.test(j.pin)) return { state: 'approved', pin: j.pin, key: j.key };
+    if (silent) return { state: 'ask' };
     if (!j.awake) return { state: 'asleep' };
     if (onAsk) onAsk(j.approve ? 'approve' : 'code');
     const end = Date.now() + (Number(j.expiresIn) || 60) * 1000;
@@ -5011,6 +5060,28 @@ html[dir="ltr"] .dock button { font-size:clamp(10px,2.7vw,13px); overflow-wrap:a
       } catch (_) { /* one lost poll is not an answer */ }
     }
     return { state: 'expired' };
+  }
+  /* The PIN of a TV whose owner allows home phones without the question, or ''. Shows nothing on the TV. */
+  async function quietPin(tv) { return (await askTvToPair(tv, () => true, null, true)).pin || ''; }
+  /* A TV that has just accepted this PIN at this address: remember both, whatever an older record says. */
+  function adoptTv(probe, key) {
+    const tv = mergeTv(probe, { overridePin: true, overrideName: true, adoptId: true });
+    if (!tv) return null;
+    delete tv.requiresPairing;
+    tv.pin = probe.pin; tv.okAt = Date.now();
+    if (probe.deviceId) {
+      tv.deviceId = probe.deviceId;
+      lsSet('itv.pairedBase.' + probe.deviceId, absBase(tv));
+      const ab = AB(), base = absBase(tv);
+      // The app accepts a PIN only for a TV in its saved list, which saveFleet() has just sent it.
+      setTimeout(() => { try {
+        if (ab && ab.saveDevicePinForHost) ab.saveDevicePinForHost(base, probe.deviceId, probe.pin);
+        if (ab && ab.saveDeviceKey && key) ab.saveDeviceKey(base, probe.deviceId, key);
+      } catch (_) {} }, 1200);
+    }
+    lsDel('itv.repair.' + absBase(tv));
+    saveFleet();
+    return tv;
   }
   const PAIR_TEXT = {
     asking: ['جارٍ طلب الإذن من التلفاز…', 'Asking the TV…', ''],
@@ -5168,17 +5239,22 @@ html[dir="ltr"] .dock button { font-size:clamp(10px,2.7vw,13px); overflow-wrap:a
     const inputRev = pinInputRev;
     restoringTv = tv;
     try {
-      const restored = await restorePinByDeviceId(tv);
+      let restored = await restorePinByDeviceId(tv);
       if (!isCurrent(session) || inputRev !== pinInputRev) return;
+      if (!restored && !hasPin(tv)) {
+        restored = await quietPin(tv);
+        if (!isCurrent(session) || inputRev !== pinInputRev) return;
+      }
       if (!restored && !hasPin(tv)) { needPin(); return; }
       let state;
       try {
         state = await refreshRemote(restored || pinOf(tv));
       } catch (err) {
         // A newly scanned browser PIN may supersede an old Android entry.
-        if (!err.auth || !isCurrent(session) || inputRev !== pinInputRev ||
-            !restored || !hasPin(tv) || restored === pinOf(tv)) throw err;
-        state = await refreshRemote(pinOf(tv));
+        if (!err.auth || !isCurrent(session) || inputRev !== pinInputRev) throw err;
+        const other = restored && hasPin(tv) && restored !== pinOf(tv) ? pinOf(tv) : await quietPin(tv); // or the TV's PIN changed
+        if (!other || !isCurrent(session) || inputRev !== pinInputRev) throw err;
+        state = await refreshRemote(other);
       }
       if (!state || !isCurrent(session)) return;
       if (curTab === 'content') loadStudio().catch(() => {});
@@ -5689,7 +5765,10 @@ html[dir="ltr"] .dock button { font-size:clamp(10px,2.7vw,13px); overflow-wrap:a
     await loadActive();
     intentReady = true;
     if (intentQueue) { const it = intentQueue; intentQueue = null; runIntent(it); }
-    discoverPeers().then(pingAll);
+    discoverPeers().then(pingAll).then(() => {
+      // A TV that moved or is new: look for it on the network.
+      if (hasPin(activeTv()) && (fleet.tvs.length < 2 || fleet.tvs.some(t => statusMap[t.id] === 'offline'))) lookForTvs();
+    });
     setInterval(() => { if (document.visibilityState === 'visible') pingAll(); }, 30000);
     setTimeout(() => checkOta(false), 1200);
   }

@@ -236,3 +236,22 @@ test('a TV proves itself with the pairing key, which needs the PIN; the proof co
   const h = (await request('/api/health', { from: lan(64) })).json;
   assert.equal(h.pair, 1); assert.equal(typeof h.name, 'string'); assert.ok(!JSON.stringify(h).includes(key));
 });
+
+test('pairing without asking is off by default, needs the PIN to change, and stays inside the home network', async () => {
+  const quiet = from => request('/api/pair/request', { from, method: 'POST', body: { name: 'A', silent: true } });
+  const off = await quiet(lan(70));
+  assert.deepEqual(off.json, { ok: true, state: 'ask' }, 'off: no PIN, no ticket, no dialog');
+  assert.equal((await request('/api/pair/auto', { from: lan(70), method: 'POST', body: { auto: true } })).status, 401);
+  assert.equal((await request('/api/pair/auto', { from: lan(70), pin: PAIR_PIN, method: 'POST', body: { auto: true } })).status, 403, 'Safe Mode needs the parent PIN');
+  assert.equal((await quiet(lan(70))).json.pin, undefined);
+  const on = await request('/api/pair/auto', { from: lan(70), pin: PAIR_PIN, parent: PARENT_PIN, method: 'POST', body: { auto: true } });
+  assert.deepEqual(on.json, { ok: true, auto: true });
+  const r = await quiet(lan(71));
+  assert.equal(r.json.state, 'approved'); assert.equal(r.json.pin, PAIR_PIN); assert.match(r.json.key, /^[a-f0-9]{32}$/);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(stateDir, 'pair-auto.json'), 'utf8')).auto, true, 'kept after a restart');
+  const src = fs.readFileSync(path.join(ROOT, 'server', 'companion.js'), 'utf8');
+  const home = eval('(' + /const homeAddress = (ip => [^;]+);/.exec(src)[1] + ')');
+  assert.ok(home('192.0.2.1') === false && home('172.32.0.1') === false && home('172.' + '20.0.1') && home('fe80::1'));
+  await request('/api/pair/auto', { from: lan(70), pin: PAIR_PIN, parent: PARENT_PIN, method: 'POST', body: { auto: false } });
+  assert.equal((await quiet(lan(71))).json.state, 'ask');
+});
