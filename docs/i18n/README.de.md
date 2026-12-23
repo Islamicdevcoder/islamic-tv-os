@@ -4,9 +4,9 @@
 
 **Islamic TV OS bringt den Koran, die Gebetszeiten und den Adhan auf den Startbildschirm deines LG Smart-TVs mit webOS. Mit dem Android-Handy kannst du die Rezitation auch aus einem anderen Zimmer steuern.**
 
-[![Islamic TV OS v6.4.0](https://img.shields.io/badge/Islamic%20TV%20OS-v6.4.0-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
-[![Android Fernbedienung v6.4.0](https://img.shields.io/badge/Android%20Fernbedienung-v6.4.0-297342?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk)
-[![Android TV APK v6.4.0](https://img.shields.io/badge/Android%20TV%20APK-v6.4.0-08665B?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk)
+[![Islamic TV OS v6.4.1](https://img.shields.io/badge/Islamic%20TV%20OS-v6.4.1-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
+[![Android Fernbedienung v6.4.1](https://img.shields.io/badge/Android%20Fernbedienung-v6.4.1-297342?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk)
+[![Android TV APK v6.4.1](https://img.shields.io/badge/Android%20TV%20APK-v6.4.1-08665B?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk)
 [![Sprachen 15](https://img.shields.io/badge/Sprachen-15-264653?style=for-the-badge)](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=de)
 [![Lizenz MIT](https://img.shields.io/badge/Lizenz-MIT-8C641F?style=for-the-badge)](../../LICENSE)
 
@@ -19,7 +19,7 @@
 
 macOS (Apple Silicon) · `brew install --cask islamicdevcoder/tap/islamic-tv-os`
 
-[TV-Paket und Android Remote v6.4.0](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest) · [Einrichtung mit KI-Assistent](../../AI_SETUP_PROMPT.md) · [Architektur](../../ARCHITECTURE.md) · [Lizenzen und Quellen](../../LICENSES.md) · [MIT-Lizenz](../../LICENSE)
+[TV-Paket und Android Remote v6.4.1](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest) · [Einrichtung mit KI-Assistent](../../AI_SETUP_PROMPT.md) · [Architektur](../../ARCHITECTURE.md) · [Lizenzen und Quellen](../../LICENSES.md) · [MIT-Lizenz](../../LICENSE)
 
 ## Videorundgang in 2 Minuten und 52 Sekunden · ohne Musik
 
@@ -39,7 +39,7 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 
 | Variante | Voraussetzungen | Funktionen |
 | --- | --- | --- |
-| **Android TV / Google TV / Fire TV** | [APK v6.4.0](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk) · Ohne Root-Zugriff | D-Pad · Leanback · OTA (SHA-256) |
+| **Android TV / Google TV / Fire TV** | [APK v6.4.1](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk) · Ohne Root-Zugriff | D-Pad · Leanback · OTA (SHA-256) |
 | **Live-Demo / Offline-PWA für den Desktop** | Beliebiger Smart-TV oder PC mit aktuellem Browser | Lies offline im Medina-Mushaf, blende den Text zum Auswendiglernen aus und nutze Tafsir, Übersetzungen, Gebetszeiten, Lesekarten, Gebetstafel, Adhkar und Koranradio. |
 | **Native Desktop-App** | Windows / macOS / Linux ([Tauri v2](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)) | Die schlanke App sitzt im Infobereich, spielt den Adhan im Hintergrund ab und sendet Systembenachrichtigungen zu den Gebetszeiten. Sie kann bei der Anmeldung starten. `F11` öffnet den Ambient-Modus im Vollbild. Minimiert beansprucht sie die GPU kaum. |
 | **Erweiterung für neue Tabs** | Chrome / Edge / Firefox (`islamic-tv-extension-*.zip`, Manifest V3, null Berechtigungen) | Jeder neue Tab zeigt eine ruhige Übersicht mit Gebetszeiten und Lesetexten; die Suche bleibt in der eigenen Adressleiste des Browsers (keine Berechtigungen erforderlich). |
@@ -48,7 +48,7 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 | Voller Funktionsumfang auf LG webOS | Kompatibler LG-Fernseher mit Root-Zugriff, Homebrew Channel, SSH und Glasshouse | Den Startbildschirm ersetzen, den Adhan auch bei HDMI-Wiedergabe hören und die Hintergrundbeleuchtung steuern. |
 | Android-Fernbedienung | Android ab Version 8.0 und der Companion-Dienst auf dem Fernseher im selben Heimnetz | Lautstärke regeln, HDMI-Eingänge wechseln und Einstellungen zwischen Fernsehern abgleichen. |
 
-## Neu in v6.4.0 · was ohne Internet funktioniert
+## Neu in v6.4.1 · was ohne Internet funktioniert
 
 - **Eine Android-App.** `Islamic-TV-Remote.apk` ist jetzt die vollständige App für dein Smartphone, mit eingebauter TV-Fernbedienung.
 - **Überall deine Sprache.** Mushaf-Steuerung, Navigation in den Gelehrten-Bibliotheken, Buch- und Rezitatorennamen sowie Wiedergabemeldungen gibt es in 15 Sprachen. Koran, Hadithe und Lesetexte bleiben auf Arabisch.
@@ -62,7 +62,7 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 - **Lokale Koranrezitationen.** Wähle am Computer, in der PWA oder auf Android TV einen Ordner aus. Auf LG webOS mit Root-Zugriff kannst du einen USB-Stick verwenden. Der Player ordnet MP3-, M4A- und OGG-Dateien anhand der Nummern `001`–`114` automatisch den Suren zu. Nutze offline den Einschlaftimer und die Wiederholung zum Auswendiglernen (Hifz).
 - **Ramadan-Modus.** Lass dich zum Suhur durch einen allmählich lauter werdenden Wecker wecken. Zum Maghrib erscheint automatisch die Karte mit dem Iftar-Bittgebet. Öffne mit einem Klick den heutigen Dschuz für das Tarawih-Gebet im Mushaf und verfolge dein tägliches Leseziel für eine Khatma in 30 Tagen.
 - **Qibla und Lesekomfort.** Gebetstafel und Fernbedienung zeigen die genaue Gebetsrichtung in Grad von Norden aus an. Der einfache Modus erleichtert älteren Menschen das Lesen durch größere Schrift und weniger Bewegung.
-- **Geprüfte OTA-Updates.** Ein Versions-Tag startet die automatische Vorbereitung der Updates für Chrome Web Store, Microsoft Edge Add-ons, Firefox AMO, webOS Homebrew Channel (`manifest.json`), Android TV APK, Android Phone & Remote APK (v6.4.0), macOS Homebrew Tap und WinGet. Die Freigabe für Firefox AMO, webOS Homebrew und WinGet steht noch aus. Je nach Gerät musst du die Installation bestätigen.
+- **Geprüfte OTA-Updates.** Ein Versions-Tag startet die automatische Vorbereitung der Updates für Chrome Web Store, Microsoft Edge Add-ons, Firefox AMO, webOS Homebrew Channel (`manifest.json`), Android TV APK, Android Phone & Remote APK (v6.4.1), macOS Homebrew Tap und WinGet. Die Freigabe für Firefox AMO, webOS Homebrew und WinGet steht noch aus. Je nach Gerät musst du die Installation bestätigen.
 - **Android TV, Google TV und Fire TV.** Installiere [`Islamic-TV-AndroidTV.apk`](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk) ohne Root-Zugriff. Öffne die App über das Leanback-Banner und navigiere mit dem Steuerkreuz (D-Pad). Alle 851 Lesekarten und die Gebetszeitberechnung funktionieren offline. Der integrierte OTA-Updater prüft die SHA-256-Prüfsumme der APK.
 - **Updates auf allen Geräten.** Nach der Ersteinrichtung aktualisierst du in Mobile Studio mit einem Tipp den Glasshouse-Startbildschirm auf LG, den Begleitdienst und die verfügbare Fernbedienungs-APK ohne PC oder SSH. Der Fernseher prüft die SHA-256-Werte und stellt den Dienst bei einem fehlgeschlagenen Neustart automatisch wieder her. Android Remote erhält Updates im Heimnetz. Desktop und Web melden neue Versionen. Der Service Worker aktualisiert die mobile PWA automatisch.
 - **[Home Assistant](../HOME_ASSISTANT.md) und Smart Home.** Der LG-Dienst unterstützt die automatische Erkennung über MQTT 3.1.1 ohne zusätzliche Abhängigkeiten. HTTP/HTTPS-Webhooks lösen beim Adhan, beim nächtlichen Dimmen oder beim Ausschalten des Bildschirms Automationen aus.

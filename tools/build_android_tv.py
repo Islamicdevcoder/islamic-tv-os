@@ -27,7 +27,7 @@ EXCLUDE = {"sw.js", "manifest.webmanifest", "appinfo.json", ".nojekyll", "README
            "desktop-modes.js", "mobile-ux.js", "pwa-install.js",
            "heweny-library.js", "heweny-library.json",
            "social-preview.png", "app-icon-512.png", "app-icon-192.png"}
-VERSION = "6.4.0"
+VERSION = "6.4.1"
 PACKAGE = "com.islamic.tv.sanctuary"
 
 # MainActivity also reads this asset for onPageStarted. Keep both entry points

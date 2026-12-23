@@ -1,0 +1,4 @@
+Islamic TV OS v6.4.1
+- Finds your TVs by itself: no IP address, no QR code.
+- Pair with one Allow on the TV, or automatically at home.
+- The familiar Home screen is back, with a TV button and an Adhan bell on each prayer.

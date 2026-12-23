@@ -4,6 +4,22 @@ All notable changes to **Islamic TV OS** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [6.4.1] - 2026-12-23
+
+### Added
+- **Automatic TV search (Android):** opening TV mode lists every TV on the home network by name, including TVs in standby. It searches the Wi-Fi or cable network even when a VPN is on.
+- **One-tap pairing:** the TV shows Allow / Don't allow and the phone that asked is paired. The PIN and the QR code still work.
+- **Pair home phones automatically:** an optional switch for each TV, off by default. With it on, any device on the home network can pair without a question.
+- **Moved TVs:** a paired TV that gets a new address proves itself with a key and stays paired.
+
+### Changed
+- **Phone Home:** the clock, countdown, prayer grid, reading card and picture tiles are back, with a TV button, the menu and an Adhan bell on each prayer. Home follows the Android font size.
+
+### Fixed
+- Quran and Adhkar cards on phones show their pictures. Surah stars, page numbers and group descriptions are back.
+- TVs in standby were missed by the search because they answer slowly.
+- An outdated address that one TV kept for another no longer removes the pairing.
+
 ## [6.4.0] - 2026-12-22
 
 ### Added
