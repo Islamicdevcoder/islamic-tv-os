@@ -1459,44 +1459,58 @@ html[data-theme="andalus-sand"] .studio-pin {
   --adhkar-scrim: linear-gradient(180deg, rgba(6, 12, 22, .80) 0%, rgba(6, 12, 22, .90) 100%);
   --adhkar-base: #050B15;
 }
+/* The desktop app gives the adhkar a room of their own (desktop-tabs.js). */
+#room-adhkar {
+  --adhkar-scrim: linear-gradient(180deg, rgba(var(--t-deep-rgb), .80) 0%, rgba(var(--t-deep-rgb), .90) 100%);
+  --adhkar-base: var(--navy-950);
+}
 html[data-theme="madinah-emerald"] #room-audio,
+html[data-theme="madinah-emerald"] #room-adhkar,
 html[data-theme="madinah-emerald"] #dhikr-focus {
   --adhkar-scrim: linear-gradient(180deg, rgba(var(--t-deep-rgb), .80) 0%, rgba(var(--t-deep-rgb), .90) 100%);
   --adhkar-base: var(--navy-950);
 }
 html[data-theme="makkah-kiswah"] #room-audio,
+html[data-theme="makkah-kiswah"] #room-adhkar,
 html[data-theme="makkah-kiswah"] #dhikr-focus {
   --adhkar-scrim: linear-gradient(180deg, rgba(var(--t-deep-rgb), .82) 0%, rgba(var(--t-deep-rgb), .92) 100%);
   --adhkar-base: var(--navy-950);
 }
 html[data-theme="damascus-teal"] #room-audio,
+html[data-theme="damascus-teal"] #room-adhkar,
 html[data-theme="damascus-teal"] #dhikr-focus {
   --adhkar-scrim: linear-gradient(180deg, rgba(var(--t-deep-rgb), .80) 0%, rgba(var(--t-deep-rgb), .90) 100%);
   --adhkar-base: var(--navy-950);
 }
 html[data-theme="andalus-sand"] #room-audio,
+html[data-theme="andalus-sand"] #room-adhkar,
 html[data-theme="andalus-sand"] #dhikr-focus {
   --adhkar-scrim: linear-gradient(180deg, rgba(250, 245, 236, .93) 0%, rgba(245, 239, 228, .97) 100%);
   --adhkar-base: #F3ECE0;
 }
 
 #room-audio[data-adhkar="sabah"]:not([data-tab="listen"]) .room-bg,
+#room-adhkar[data-adhkar="sabah"] .room-bg,
 #dhikr-focus[data-adhkar="sabah"]:not(.is-dim) .df-bg {
   background: var(--adhkar-scrim), url('../assets/img/adhkar-sabah.webp') center / cover no-repeat, var(--adhkar-base);
 }
 #room-audio[data-adhkar="masa"]:not([data-tab="listen"]) .room-bg,
+#room-adhkar[data-adhkar="masa"] .room-bg,
 #dhikr-focus[data-adhkar="masa"]:not(.is-dim) .df-bg {
   background: var(--adhkar-scrim), url('../assets/img/adhkar-masa.webp') center / cover no-repeat, var(--adhkar-base);
 }
 #room-audio[data-adhkar="prayer"]:not([data-tab="listen"]) .room-bg,
+#room-adhkar[data-adhkar="prayer"] .room-bg,
 #dhikr-focus[data-adhkar="prayer"]:not(.is-dim) .df-bg {
   background: var(--adhkar-scrim), url('../assets/img/adhkar-prayer.webp') center / cover no-repeat, var(--adhkar-base);
 }
 #room-audio[data-adhkar="sleep"]:not([data-tab="listen"]) .room-bg,
+#room-adhkar[data-adhkar="sleep"] .room-bg,
 #dhikr-focus[data-adhkar="sleep"]:not(.is-dim) .df-bg {
   background: var(--adhkar-scrim), url('../assets/img/adhkar-sleep.webp') center / cover no-repeat, var(--adhkar-base);
 }
 #room-audio[data-adhkar="hadith"]:not([data-tab="listen"]) .room-bg,
+#room-adhkar[data-adhkar="hadith"] .room-bg,
 #dhikr-focus[data-adhkar="hadith"]:not(.is-dim) .df-bg {
   background: var(--adhkar-scrim), url('../assets/img/adhkar-hadith.webp') center / cover no-repeat, var(--adhkar-base);
 }

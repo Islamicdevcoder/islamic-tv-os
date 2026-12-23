@@ -28,6 +28,8 @@
     home: '<path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5.5h4V20"/>',
     mushaf: '<path d="M12 6.5C10 5 7 4.4 3.5 5v13.2c3.5-.6 6.5 0 8.5 1.5 2-1.5 5-2.1 8.5-1.5V5C17 4.4 14 5 12 6.5Z"/><path d="M12 6.5v13.2"/>',
     youtube: '<rect x="2.8" y="5" width="18.4" height="14" rx="4"/><path class="f" d="M10 9.2v5.6l4.8-2.8Z"/>',
+    scholar: '<circle cx="12" cy="8" r="3.8"/><path d="M4.5 20.2c.8-4.2 3.7-6.2 7.5-6.2s6.7 2 7.5 6.2"/>',
+    live: '<circle cx="12" cy="12" r="2.2"/><path d="M7.8 16.2a6 6 0 0 1 0-8.4M16.2 7.8a6 6 0 0 1 0 8.4M5 19a10 10 0 0 1 0-14M19 5a10 10 0 0 1 0 14"/>',
     headphones: '<path d="M4 15.5V12a8 8 0 0 1 16 0v3.5"/><rect x="3.5" y="13.5" width="4" height="6.5" rx="1.6"/><rect x="16.5" y="13.5" width="4" height="6.5" rx="1.6"/>',
     tv: '<rect x="3" y="6.5" width="18" height="12" rx="2"/><path d="M8.5 3 12 6.5 15.5 3M8 21.5h8"/>',
     moon: '<path d="M19.5 14.6A7.8 7.8 0 0 1 9.4 4.5a7.8 7.8 0 1 0 10.1 10.1Z"/>',
@@ -227,6 +229,8 @@
     } catch (_) { return false; }
   }
   const HAS_TAURI = !!(window.__TAURI__ || window.__TAURI_INTERNALS__);
+  /** The desktop app's own tabs (desktop-tabs.js); null on every other platform. */
+  const DT = window.DesktopTabs || null;
   function openExternal(url) {
     if (!url || !/^https?:\/\//i.test(String(url))) return false;
     if (hasBridge('openExternalUrl')) return window.TvBridge.openExternalUrl(url);
@@ -528,7 +532,7 @@
       const ast = audioState();
       if (ast && ast.active) {
         const npOpenLbl = $('#np-open-label');
-        if (npOpenLbl) npOpenLbl.textContent = ast.mode === 'mushaf' ? T('mushaf') : ast.originRoom === 'scholars' ? T('sheikhsTitle') : T('recitationsWord');
+        if (npOpenLbl) npOpenLbl.textContent = npTab(ast) || (ast.mode === 'mushaf' ? T('mushaf') : ast.originRoom === 'scholars' ? T('sheikhsTitle') : T('recitationsWord'));
       }
     }
     if (P && clock) {
@@ -628,12 +632,16 @@
     }, 0);
   }
   function hiddenRoom(name) {
+    if (DT) return DT.closed(name);
     return name !== 'home' && S.hiddenTabs.indexOf(name) >= 0;
   }
+  /** Channels holds the TV's apps and inputs, so Simple Mode leaves it out; the desktop's Live tab has neither. */
+  function advancedOnly(name) { return name === 'channels' && S.uiMode === 'simple' && !DT; }
   function applyUiMode(mode) {
     notifyUiSync();
+    if (DT) DT.hide(S.hiddenTabs);
     if (hiddenRoom(activeRoom)) showRoom('home');
-    if (hiddenRoom('adhkar') && AU.tab === 'adhkar') ACTIONS.audioTab('listen');
+    if (!DT && hiddenRoom('adhkar') && AU.tab === 'adhkar') ACTIONS.audioTab('listen');
     if (window.FamilySync) window.FamilySync.applyHiddenTabsStyle(S.hiddenTabs);
     invalidateFocusCache();
     const m = mode === 'simple' ? 'simple' : 'advanced';
@@ -643,7 +651,7 @@
     if (document.body) document.body.classList.toggle('simple-mode', m === 'simple');
     if (changed) invalidateFocusCache();
     // v5.5: Simple Mode keeps the Scholars room (libraries only, no raw YouTube feed); Channels stays advanced-only.
-    if (m === 'simple' && activeRoom === 'channels') {
+    if (advancedOnly(activeRoom)) {
       showRoom('home');
     } else if (changed && activeRoom === 'youtube') {
       ROOM_ENTER.youtube();
@@ -2872,6 +2880,7 @@
     if (m && m.id === 'reading-modal') return $('#rm-canvas');
     // Wizard: the step's active choice; Settings: Close (never "Simple Mode" by position, one OK from switching modes)
     if (m && m.id === 'wizard-modal') return wizardFocusTarget();
+    if (m && m.id === 'content-modal') return firstUsable('.pc-tab.is-on', m) || firstUsable('.pc-unlock', m) || firstUsable('[data-focusable]', m);
     if (m && m.id === 'settings-modal') return firstUsable('.modal-head [data-action="closeModal"]', m) || firstUsable('.modal-body .is-on', m) || firstUsable('[data-focusable]', m);
     if (m) return firstUsable('.pk-item.is-selected', m) || firstUsable('.modal-body [data-focusable]', m) || firstUsable('[data-focusable]', m);
     if (MJ.open) return $('#mj-exit') || firstUsable('[data-focusable]', $('#masjid-overlay'));
@@ -2886,6 +2895,7 @@
     else if (activeRoom === 'mushaf') el = bookEl();
     else if (activeRoom === 'youtube') el = extFocus('youtube') || firstUsable('#yt-grid .yt-card') || firstUsable('#yt-filters .chip.is-on');
     else if (activeRoom === 'audio') el = firstUsable('#audio-tabs .seg-btn.is-on');
+    else if (activeRoom === 'adhkar') el = firstUsable('#adhkar-switch .chip.is-on');
     else if (activeRoom === 'channels') el = firstUsable('#ch-fav [data-focusable]') || firstUsable('.pc-studio .pc-tab.is-on', room) || firstUsable('[data-focusable]', room);
     return el || firstUsable('[data-focusable]', room) || $('#dock .dock-tab.is-active');
   }
@@ -2904,7 +2914,7 @@
     setTimeout(() => el.classList.remove('is-pressed'), 85);
     const act = el.dataset.action || el.dataset.act;
     const fn = ACTIONS[act];
-    if (fn && ['slCustomize', 'slRestore', 'openHomeTv', 'openTvStudio', 'dtOpenTv', 'tvpManual', 'tvpOpen', 'tvpWake'].indexOf(act) >= 0) {
+    if (fn && ['slCustomize', 'slRestore', 'openHomeTv', 'openTvStudio', 'dtOpenTv', 'tvpManual', 'tvpOpen', 'tvpWake', 'tvpForget'].indexOf(act) >= 0) {
       guardSafeMode(() => fn(el.dataset.arg, el));
     } else if (fn) fn(el.dataset.arg, el, user);
     else if (el.matches(NATIVE_FOCUS)) el.click();
@@ -2926,6 +2936,11 @@
     audio: () => enterAudio(),
     channels: () => enterChannels()
   };
+  if (DT) {
+    ROOM_ENTER.audio = () => { AU.tab = 'listen'; enterAudio(); };
+    ROOM_ENTER.adhkar = () => { AU.tab = 'adhkar'; enterAudio(); };
+    ROOM_ENTER.channels = () => { enterAudio(); enterChannels(); }; // the radios sit under the channels
+  }
   function reportRemoteNow(withCatalog) {
     if (!hasBridge('reportRemote')) return;
     const np = audioState();
@@ -2963,10 +2978,10 @@
     bridge('reportRemote', payload);
   }
   /** v5.5 room aliases: «scholars» is the Scholars room, whose DOM id stays room-youtube for saved state & deep links. */
-  const ROOM_ALIAS = { scholars: 'youtube', sheikhs: 'youtube' };
+  const ROOM_ALIAS = Object.assign({ scholars: 'youtube', sheikhs: 'youtube' }, DT ? { quran: 'mushaf', live: 'channels' } : {});
   function showRoom(name, opts) {
     if (ROOM_ALIAS[name]) name = ROOM_ALIAS[name];
-    if (hiddenRoom(name) || (name === 'channels' && S.uiMode === 'simple')) name = 'home';
+    if (hiddenRoom(name) || advancedOnly(name)) name = 'home';
     const next = $('#room-' + name);
     if (!next) return;
     opts = opts || {};
@@ -2984,7 +2999,9 @@
       }
       activeRoom = name;
       stage.dataset.room = name;
-      $$('.dock-tab').forEach((t) => t.classList.toggle('is-active', t.dataset.arg === name));
+      if (DT) DT.entered(name);
+      const tab = DT ? DT.tabOf(name) : name;
+      $$('.dock-tab').forEach((t) => t.classList.toggle('is-active', t.dataset.arg === tab));
       if (ROOM_ENTER[name]) ROOM_ENTER[name]();
       syncGlobalNowPlaying(audioState());
       reportRemoteNow(false);
@@ -3011,6 +3028,13 @@
     closeNightDim();
     closeDhikrFocus();
     exitCursor();
+    if (DT) {
+      const tabs = DT.ids.filter((id) => id === 'home' || DT.roomFor(id) !== 'home');
+      const to = tabs[(tabs.indexOf(DT.tabOf(activeRoom)) + 1) % tabs.length];
+      showRoom(DT.roomFor(to));
+      toast(T(DT.labelOf(to)));
+      return;
+    }
     const rooms = DOCK_ROOMS.filter(id => !hiddenRoom(id) && (id !== 'channels' || S.uiMode !== 'simple'));
     const idx = rooms.indexOf(activeRoom);
     const next = rooms[(idx >= 0 ? idx + 1 : 0) % rooms.length];
@@ -3349,6 +3373,14 @@
   function mediaOptions(options) {
     return Object.assign({ originRoom: 'audio', nativeMedia: !!(AE && AE.canDelegateNativeMedia && AE.canDelegateNativeMedia()) }, options);
   }
+  /** The room that holds what is playing. */
+  function npRoom(st) {
+    const room = st.mode === 'mushaf' ? 'mushaf' : st.originRoom;
+    if (room === 'scholars' || room === 'youtube' || room === 'mushaf') return room;
+    return DT && st.mode === 'radio' ? 'channels' : 'audio';
+  }
+  /** Desktop: the "open" button carries the name of the tab it goes to. */
+  const npTab = (st) => DT ? T(DT.labelOf(DT.tabOf(ROOM_ALIAS[npRoom(st)] || npRoom(st)))) : '';
   function startRadio(r, options) {
     ae('playRadio', r, mediaOptions(options || { queue: DATA.radios, originRoom: r.originRoom || 'audio' }));
     toast(() => T('tstRadio', { name: radioText(r, 'name') }));
@@ -3379,6 +3411,7 @@
     const failed = !!(st && st.mode === 'radio' && (st.error || st.retryAt || st.retryCount));
     if (resume.hidden === !!last || retry.hidden === failed) invalidateFocusCache();
     resume.hidden = !last;
+    if (DT && last) DT.placeResume(resume, last.source);
     if (last) $('span', resume).textContent = T('resumeListening') + ' · ' + (last.title || T('holyQuran'));
     retry.hidden = !failed;
     if (failed) $('span', retry).textContent = T('playFailed') + ' · ' + T('retryNow');
@@ -3410,7 +3443,7 @@
       setIcon($('#np-toggle-ic'), st.playing ? 'pause' : 'play');
       const mushaf = st.mode === 'mushaf';
       setIcon($('#np-open-ic'), mushaf ? 'mushaf' : 'headphones');
-      $('#np-open-label').textContent = mushaf ? T('mushaf', null, 'المصحف') : st.originRoom === 'scholars' ? T('sheikhsTitle') : T('npRecitations', null, 'التلاوات');
+      $('#np-open-label').textContent = npTab(st) || (mushaf ? T('mushaf', null, 'المصحف') : st.originRoom === 'scholars' ? T('sheikhsTitle') : T('npRecitations', null, 'التلاوات'));
     }
     if (wasActive !== active || (np && wasNpHidden !== np.hidden)) {
       invalidateFocusCache();
@@ -3484,6 +3517,11 @@
       qlTv.textContent = isStandalone
         ? TT('pcLiveSub', S.lang === 'ar' ? 'بث الحرمين · تخصيص المحتوى' : 'Haramain live · customize content')
         : TT('liveTvSub', 'قنوات الدش · أضف قنواتك من هاتفك');
+    }
+    if (DT) {
+      if (qlYt) qlYt.textContent = T('sl.libraries');
+      if (qlAu) qlAu.textContent = T('dt.adhkarSub');
+      if (qlTv) qlTv.textContent = T('dt.liveSub');
     }
     updateNdQuickLaunch();
   }
@@ -4051,7 +4089,7 @@
       const grid = $('#yt-grid');
       grid.classList.remove('is-loading');
       grid._sig = '';
-      grid.innerHTML = '<p class="room-note">' + esc(T('studioNoSheikhs', null, 'كل قنوات يوتيوب مخفية. أظهر قناة من استوديو المحتوى.')) + '</p>';
+      grid.innerHTML = noneShown('sheikhs') || '<p class="room-note">' + esc(T('studioNoSheikhs', null, 'كل قنوات يوتيوب مخفية. أظهر قناة من استوديو المحتوى.')) + '</p>';
       invalidateFocusCache();
       return;
     }
@@ -4361,6 +4399,10 @@
     if (AU.tab === 'adhkar') renderAdhkar();
     markCurrentRadio(audioState());
   }
+  /** Desktop: an emptied list says so and opens the page that fills it again. */
+  function noneShown(part) {
+    return DT ? '<div class="room-note dt-none"><p>' + esc(T('dt.noneShown')) + '</p>' + setBtn('dtContent', part, T('dt.content'), 'sliders') + '</div>' : '';
+  }
   function renderRadios() {
     $('#radio-grid').innerHTML = DATA.radios.length ? DATA.radios.map((r, i) =>
       '<button class="radio-card' + (r.art ? ' has-art' : '') + '" data-focusable data-zone="radios" data-action="playRadio" data-arg="' + i + '">' +
@@ -4369,7 +4411,7 @@
       (r.art ? '<img class="rc-art" alt="" loading="lazy" decoding="async" width="82" height="82" src="' + esc(r.art) + '">' : ic('radio')) +
       '<span class="eq"><i></i><i></i><i></i><i></i></span></span>' +
       '<span class="rc-text"><b>' + esc(radioText(r, 'name')) + '</b><small>' + esc(radioText(r, 'subtitle') || r.category || '') + '</small></span></button>').join('')
-      : '<p class="room-note">' + esc(T('studioNoRadios', null, 'كل الإذاعات مخفية. أظهر إذاعة من استوديو المحتوى.')) + '</p>';
+      : noneShown('radios') || '<p class="room-note">' + esc(T('studioNoRadios', null, 'كل الإذاعات مخفية. أظهر إذاعة من استوديو المحتوى.')) + '</p>';
     invalidateFocusCache();
   }
   function markCurrentRadio(st) {
@@ -4400,6 +4442,20 @@
         btns[i].textContent = surahName(+btns[i].dataset.arg);
         btns[i].classList.toggle('is-on', +btns[i].dataset.arg === AU.surah);
       }
+    }
+    // Desktop: the whole surah index is on the page, each one a press away.
+    const all = DT && $('#pl-all');
+    if (all) {
+      if (!all.children.length) {
+        all.innerHTML = DATA.surahs.map((s) => '<button class="pl-item" data-focusable data-zone="plq" data-action="audioQuick" data-arg="' + s.num + '"><small></small><b></b></button>').join('');
+      }
+      $$('.pl-item', all).forEach((b) => {
+        const n = +b.dataset.arg;
+        b.firstChild.textContent = N(n);
+        b.lastChild.textContent = surahName(n);
+        b.classList.toggle('is-on', n === AU.surah);
+      });
+      invalidateFocusCache();
     }
     syncSurahPlayBtn(audioState());
   }
@@ -4478,7 +4534,7 @@
     const g = adhkarGroups().find((x) => x.id === AU.group) || adhkarGroups()[0];
     if (!g) return;
     AU.group = g.id;
-    const ra = $('#room-audio');
+    const ra = $(DT ? '#room-adhkar' : '#room-audio');
     if (ra) ra.dataset.adhkar = g.id;
     $$('#adhkar-switch .chip').forEach((c) => c.classList.toggle('is-on', c.dataset.arg === g.id));
     requestAnimationFrame(() => {
@@ -4522,7 +4578,7 @@
       }).join('') || '<p class="room-note">لا توجد أذكار في هذا القسم بعد.</p>';
     }
     invalidateFocusCache();
-    if (hadFocus && activeRoom === 'audio') {
+    if (hadFocus && (activeRoom === 'audio' || activeRoom === 'adhkar')) {
       const again = focusArg != null ? $('#adhkar-grid [data-arg="' + focusArg + '"]') : null;
       setFocus(again || firstUsable('#adhkar-switch .chip.is-on'), { noScroll: !!again });
     }
@@ -4755,7 +4811,7 @@
     if (caps.isAndroidTv) title.textContent = 'Android TV';
     const satellite = $('#sat-grid');
     satellite.hidden = $('#sat-count').parentNode.hidden = $('.sat-tools').hidden = !caps.hasSatellite;
-    if (!caps.hasSatellite) {
+    if (!caps.hasSatellite && !DT) {
       $$('#room-channels [data-i18n="roomChannelsSub"], #room-channels [data-i18n="secFavChannelsSub"]').forEach(el => { el.hidden = true; });
     }
     if (caps.isNonRootedLg) {
@@ -4851,7 +4907,7 @@
       (ch.art ? '<img class="ch-art" alt="" loading="lazy" decoding="async" width="96" height="96" src="' + esc(ch.art) + '">' : esc(ch.logoText || String(ch.name || '').replace(/^قناة\s+/, '').split(/\s+/).slice(0, 2).join(' '))) +
       '</span>' +
       '<span class="ch-text"><b>' + esc(channelText(ch, 'name')) + '</b><small>' + esc(channelText(ch, 'subtitle')) + '</small>' + satStatus(ch) + '</span></button>').join('')
-      : '<p class="room-note">' + esc(T('studioNoChannels', null, 'كل القنوات مخفية. أظهر قناة من استوديو المحتوى.')) + '</p>';
+      : noneShown('channels') || '<p class="room-note">' + esc(T('studioNoChannels', null, 'كل القنوات مخفية. أظهر قناة من استوديو المحتوى.')) + '</p>';
     invalidateFocusCache();
     if (focusArg != null && activeRoom === 'channels') setFocus($('#ch-fav [data-arg="' + focusArg + '"]') || defaultFocus(), { noScroll: true });
   }
@@ -6114,7 +6170,9 @@
         setRow(T('cardPaletteLabel') || 'لون بطاقة القراءة', TT('readingTitle', 'وضع القراءة المتأمّلة'), paletteBtns, true, 'set-card-palette') +
         setRow(T('readingIntervalLabel') || 'مدة العرض', TT('readingPlay', 'تشغيل تلقائي'), intervalBtns, true, 'set-reading-interval') +
         (isStandalone ? '' : setRow(T('studioLabel') || 'تخصيص الشيوخ والقنوات والإذاعات من الهاتف', T('studioSub') || 'أضف مشايخك وقنواتك وإذاعاتك من هاتفك', studioHtml, true, 'set-studio')) +
-        (IS_TV || capabilities().isAndroidTv || capabilities().isNonRootedLg || !ACTIONS.openTvStudio ? '' : setRow(esc(T('openTvStudio')), esc(T('tvStudioHint')),
+        // Desktop: the TV link has one door, the TV button in the top bar.
+        (DT ? setRow(esc(T('dt.content')), esc(T('dt.contentHint')), setBtn('dtContent', '', T('dt.content'), 'sliders'), true, 'set-content') : '') +
+        (DT || IS_TV || capabilities().isAndroidTv || capabilities().isNonRootedLg || !ACTIONS.openTvStudio ? '' : setRow(esc(T('openTvStudio')), esc(T('tvStudioHint')),
           setBtn('openTvStudio', '', HAS_TAURI ? T('tvRemoteBtn') : T('openTvStudio'), 'tv'), true, 'set-tvstudio')) +
         setRow(T('adhanLabel') || 'صوت الأذان وتكبيرات العيد', T('adhanHint') || 'تشغيل الأذان عند دخول وقت الصلاة', adhanControls, true, 'set-adhan') + adhanPolicyRows() +
         setRow(T('safeModeLabel') || 'حماية الأطفال (Safe Mode)', T('safeModeHint') || 'يطلب رمز PIN قبل فتح التطبيقات الخارجية أو الإعدادات', safeControls, true, 'set-safe') +
@@ -6505,9 +6563,9 @@
         window.ScholarLibraries.openPlayer();
         return;
       }
-      const room = st.mode === 'mushaf' ? 'mushaf' : st.originRoom;
-      if (room === 'scholars' || room === 'youtube' || room === 'mushaf') { showRoom(room); return; }
-      showRoom('audio');
+      const room = npRoom(st);
+      showRoom(room);
+      if (room !== 'audio') return;
       ACTIONS.audioTab('listen');
       setFocus(defaultFocus());
     },
@@ -6536,7 +6594,17 @@
     ytFilter: (id) => loadYt(id),
     ytOpen: (id) => openVideo(id),
 
+    /** Desktop tabs: a dock tab opens its room; the Quran switch goes between the Mushaf and the recitations. */
+    dtTab: (id, el) => { if (DT) showRoom(DT.roomFor(id), { fromDock: !!(el && el.dataset.zone === 'dock') }); },
+    dtView: (room, el) => {
+      const from = activeRoom;
+      showRoom(room);
+      if (!el || el.dataset.zone !== 'dtseg') return;
+      if (from !== activeRoom) Focus.roomMem[from] = null; // coming back must not land on the button that leaves again
+      setFocus(room === 'mushaf' ? bookEl() : defaultFocus());
+    },
     audioTab: (tab) => {
+      if (DT) { if (activeRoom === 'audio' || activeRoom === 'adhkar') showRoom(tab === 'adhkar' ? 'adhkar' : 'audio'); return; }
       if (tab === 'adhkar' && hiddenRoom('adhkar')) tab = 'listen';
       AU.tab = tab;
       syncHistory();
@@ -7004,8 +7072,9 @@
       if (!btn || !inLayer(btn)) return;
       const row = btn.closest('.pc-item');
       const selector = btn.matches('.pc-pin') ? '.pc-pin' : '.pc-switch';
+      const page = btn.closest('.modal'); // the desktop app shows the Studio as a page of Settings
       setTimeout(() => {
-        if (btn.isConnected || activeRoom !== 'channels' || topModal()) return;
+        if (btn.isConnected || (page ? topModal() !== page : activeRoom !== 'channels' || topModal())) return;
         const replacement = row && $$('.pc-studio .pc-item').find((item) => item.dataset.q === row.dataset.q);
         const target = (replacement && $(selector, replacement)) || $('.pc-studio .pc-tab.is-on');
         if (isUsable(target) && inLayer(target) && !document.activeElement.matches('input')) setFocus(target);
@@ -8141,7 +8210,7 @@
       openFullSettings: () => openSettings(),
       showRoom: (name) => showRoom(name),
       activeRoom: () => activeRoom,
-      hiddenRoom: (name) => hiddenRoom(name) || (name === 'channels' && S.uiMode === 'simple'),
+      hiddenRoom: (name) => hiddenRoom(name) || advancedOnly(name),
       /** Family "hidden sections" only (mushaf, adhkar, youtube, audio, channels, qibla, library). */
       familyHidden: (name) => hiddenRoom(name),
       /** Safe Mode: runs fn after the parent PIN (or straight away when Safe Mode is off), once settings are loaded. */

@@ -1551,6 +1551,8 @@
     }
   }
   function openCustomize() {
+    // Desktop app: the same choices live on the content page of Settings (desktop-modes.js).
+    if (window.DesktopTabs && window.DesktopTabs.openContent) { window.DesktopTabs.openContent('libs'); return; }
     var a = v54(), m = ensureModal();
     if (!a || !m || !H.index) return;
     renderModal();

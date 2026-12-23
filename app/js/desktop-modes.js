@@ -26,6 +26,9 @@
   var isWallpaper = !isAndroidPhone && (caps.isWallpaper || (qp && qp.get('wallpaper') === '1') || docMode === 'wallpaper');
   var isDesktop = !isAndroidPhone && !isWallpaper && (caps.isDesktop || (qp && qp.get('desktop') === '1') || docMode === 'desktop' || hasTauri);
 
+  // The desktop app's own tabs (desktop-tabs.js); null on every other platform.
+  var DT = window.DesktopTabs || null;
+
   if (isNewTab) document.body.classList.add('mode-newtab');
   if (isWallpaper) document.body.classList.add('mode-wallpaper');
   if (isDesktop) document.body.classList.add('mode-desktop');
@@ -612,14 +615,16 @@
   function syncPcLabels() {
     if (isTvScreen()) return;
     var ql = document.getElementById('ql-livetv');
-    if (ql) {
+    if (ql && !DT) {
       setI18nKey(ql.querySelector('.ql-text b'), 'pcLiveTitle');
       setI18nKey(document.getElementById('ql-livetv-sub'), 'pcLiveSub');
     }
     var chRoom = document.getElementById('room-channels');
     if (chRoom) {
-      setI18nKey(chRoom.querySelector('.rh-title h1'), 'pcChTitle');
-      setI18nKey(chRoom.querySelector('.rh-title p'), 'pcChSub');
+      if (!DT) {
+        setI18nKey(chRoom.querySelector('.rh-title h1'), 'pcChTitle');
+        setI18nKey(chRoom.querySelector('.rh-title p'), 'pcChSub');
+      }
       var secs = chRoom.querySelectorAll('.sec-title');
       if (secs[0]) {
         setI18nKey(secs[0].querySelector('span'), 'pcStreams');
@@ -668,7 +673,7 @@
     // Standalone Live TV opens Channels. In Simple mode offer the Scholars hub in its place.
     var live = document.getElementById('ql-livetv');
     var scholars = document.querySelector('#quick-launch [data-arg="youtube"]');
-    if (live) live.setAttribute('data-adv', '');
+    if (live && !DT) live.setAttribute('data-adv', '');
     if (scholars) scholars.removeAttribute('data-adv');
 
     // Apply saved local PC customizations on boot without overwriting newer edits
@@ -715,6 +720,9 @@
     tvCard.className = 'pc-hub-card pc-tvcard';
     wrap.appendChild(studioCard);
     wrap.appendChild(tvCard);
+    // Desktop app: the Studio is a page of Settings, and the TV button's window does all the TV card did.
+    var page = DT ? contentPage() : null;
+    if (page) wrap.remove();
 
     // Authorize one Studio visit through the same PIN modal as Settings. Recheck on
     // edits too, including after a stream probe or a Safe Mode change in another tab.
@@ -743,7 +751,7 @@
           toastMsg(i18nText('pcSafetyChanged'));
           return;
         }
-        if (api.activeRoom() !== 'channels' || document.hidden) return;
+        if ((page ? !page.classList.contains('is-open') : api.activeRoom() !== 'channels') || document.hidden) return;
         authorized = true;
         renderStudio();
         api.setFocus(studioCard.querySelector('.pc-tab.is-on'));
@@ -758,8 +766,49 @@
     studioCard.addEventListener('click', guardEdit, true);
     studioCard.addEventListener('submit', guardEdit, true);
     window.addEventListener('itv:room', function (e) {
-      if (authorized && e.detail.room !== 'channels') lockStudio();
+      if (!page && authorized && e.detail.room !== 'channels') lockStudio();
     });
+    /** The Studio as its own page: opened from Settings, the Scholars page and emptied lists; Back returns there. */
+    function contentPage() {
+      var m = document.createElement('div'), settings = document.getElementById('settings-modal'), fromScholars = false;
+      m.id = 'content-modal';
+      m.className = 'modal';
+      m.setAttribute('aria-hidden', 'true');
+      m.innerHTML = '<div class="modal-scrim"></div>' +
+        '<div class="modal-card settings-card content-card" role="dialog" aria-modal="true" aria-labelledby="content-title">' +
+          '<header class="modal-head"><button type="button" class="m-icon-btn content-back" data-focusable data-zone="mhead" data-action="closeModal" data-i18n-aria="back"><i data-icon="back" class="flip-ltr"></i></button>' +
+          '<div><h2 id="content-title" data-i18n="dt.content"></h2><p id="content-sub"></p></div></header><div class="modal-body"></div></div>';
+      m.querySelector('.modal-body').appendChild(studioCard);
+      settings.parentNode.insertBefore(m, settings.nextSibling);
+      // Runs after the parent PIN, or from Settings, which asked for it already.
+      function open(tab) {
+        var api = window.__ISLAMIC_APP__.v54;
+        if (TABS.indexOf(tab) >= 0) ST.tab = tab;
+        ST.q = '';
+        ST.addOpen = false;
+        authorized = true;
+        fromScholars = api.activeRoom() === 'youtube' && !api.topModal();
+        renderStudio();
+        api.openModal(m);
+      }
+      new MutationObserver(function () {
+        if (m.getAttribute('aria-hidden') !== 'true' || !authorized) return;
+        lockStudio();
+        if (fromScholars) setTimeout(function () {
+          var api = window.__ISLAMIC_APP__.v54, back = document.querySelector('#slib [data-hk="customize"]');
+          if (back && api.activeRoom() === 'youtube' && !api.topModal()) api.setFocus(back); // the list was drawn again meanwhile
+        }, 60);
+      }).observe(m, { attributes: true, attributeFilter: ['aria-hidden'] });
+      DT.openContent = open;
+      window.__ISLAMIC_APP__.v53.registerActions({
+        dtContent: function (tab) {
+          var api = window.__ISLAMIC_APP__.v54;
+          if (api.topModal() === settings) open(tab);
+          else api.guardSafeMode(function () { open(tab); });
+        }
+      });
+      return m;
+    }
     document.addEventListener('visibilitychange', function () {
       if (authorized && document.hidden) lockStudio();
     });
@@ -863,7 +912,8 @@
         var intro = el('div', 'pc-hub-head');
         intro.appendChild(el('h3', '', L('استوديو المحتوى المحلي', 'Local Content Studio')));
         intro.appendChild(el('p', '', i18nText('pcParentPin')));
-        studioCard.appendChild(intro);
+        if (page) document.getElementById('content-sub').textContent = intro.lastChild.textContent;
+        else studioCard.appendChild(intro);
         var unlock = actionBtn('pc-btn pc-unlock', 'check', i18nText('pcUnlock'));
         unlock.addEventListener('click', unlockStudio);
         studioCard.appendChild(unlock);
@@ -882,14 +932,15 @@
       headText.appendChild(el('p', '', ST.tab === 'sheikhs'
         ? i18nText('pcBookmarkInfo')
         : i18nText('pcChoose')));
-      head.appendChild(headText);
+      if (page) document.getElementById('content-sub').textContent = headText.lastChild.textContent; // the page has its own title
+      else head.appendChild(headText);
       var counts = el('div', 'pc-counts');
       counts.innerHTML = '<span class="pc-count is-on"><i></i>' + L('ظاهر', 'Shown') + ' <b class="pc-count-n" data-k="on"></b></span>' +
         '<span class="pc-count is-off"><i></i>' + L('مخفي', 'Hidden') + ' <b class="pc-count-n" data-k="off"></b></span>';
       counts.querySelector('[data-k="on"]').textContent = String(shown);
       counts.querySelector('[data-k="off"]').textContent = String(hiddenN);
       head.appendChild(counts);
-      studioCard.appendChild(head);
+      if (!page) studioCard.appendChild(head);
 
       var tabs = el('div', 'pc-tabs pc-studio-tabs');
       tabs.setAttribute('role', 'tablist');
@@ -988,7 +1039,14 @@
         toastMsg(i18nText('pcCleared'));
       });
       recovery.appendChild(clear);
+      if (page && ST.tab === 'libs') {
+        // The Scholars page's own dialog could also drop every pin at once.
+        var reset = actionBtn('pc-btn-ghost', 'star', i18nText('sl.reset'));
+        reset.addEventListener('click', function () { window.__ISLAMIC_APP__.phone.act('slResetPrefs'); });
+        recovery.appendChild(reset);
+      }
       studioCard.appendChild(recovery);
+      if (page) recovery.insertBefore(counts, recovery.firstChild);
       applyFilter();
       if (scrollTop) list.scrollTop = scrollTop;
 
@@ -1250,7 +1308,10 @@
     function updateTvList() {
       renderTv();
       if (tvPicker.el && tvPicker.el.classList.contains('is-open') && !tvPicker.scanning &&
-          !tvPicker.el.contains(document.activeElement)) renderTvPicker();
+          (page || !tvPicker.el.contains(document.activeElement))) {
+        renderTvPicker();
+        if (page && document.activeElement.tagName !== 'INPUT') window.__ISLAMIC_APP__.v53.focusIfLost();
+      }
     }
     if (hasTauri) {
       window.addEventListener('itv:tvs-updated', updateTvList);
@@ -1281,6 +1342,7 @@
       wakeTv(tv.ip);
     }
     function renderTv() {
+      if (page) return;
       if (isAndroidPhone) {
         tvCard.innerHTML = '';
         var pHead = el('div', 'pc-hub-head');
@@ -1396,15 +1458,7 @@
           del.title = L('حذف', 'Remove');
           del.setAttribute('aria-label', del.title + ' — ' + (tv.name || tv.ip));
           del.addEventListener('click', function () {
-            saveSavedTvs(loadSavedTvs().filter(function (x) { return x.ip !== tv.ip; }));
-            if (hasTauri) {
-              markForgotten(tv.ip, true);
-              invokeTauri('forget_saved_tv', { host: tv.ip.split(':')[0] });
-            }
-            tvPicker.found = tvPicker.found.filter(function (t) { return t.ip !== tv.ip; });
-            if (preferredTvIp() === tv.ip) {
-              try { localStorage.removeItem(TV_IP_KEY); } catch (_) {}
-            }
+            forgetTv(tv.ip);
             renderTv();
             refreshHomeTvPill();
           });
@@ -1587,6 +1641,17 @@
     if (/^(?:(?:00:){5}00|(?:FF:){5}FF)$/.test(s)) return '';
     return /^([0-9A-F]{2}:){5}[0-9A-F]{2}$/.test(s) ? s : '';
   }
+  function forgetTv(ip) {
+    saveSavedTvs(loadSavedTvs().filter(function (x) { return x.ip !== ip; }));
+    if (hasTauri) {
+      markForgotten(ip, true);
+      invokeTauri('forget_saved_tv', { host: ip.split(':')[0] });
+    }
+    tvPicker.found = tvPicker.found.filter(function (t) { return t.ip !== ip; });
+    if (preferredTvIp() === ip) {
+      try { localStorage.removeItem(TV_IP_KEY); } catch (_) {}
+    }
+  }
   function savedTv(ip) { return loadSavedTvs().filter(function (x) { return x.ip === ip; })[0] || null; }
   function rememberTv(ip, name, mac) {
     try { localStorage.setItem(TV_IP_KEY, ip); } catch (_) {}
@@ -1759,7 +1824,10 @@
     sub.textContent = i18nText('tvStudioHint', 'Open your LG TV remote and studio from this device');
     close.setAttribute('aria-label', i18nText('tvClose', 'Close'));
     var body = document.getElementById('tvp-body');
-    body.innerHTML = '';
+    // Desktop: a search that ends while someone types keeps the form they are in, caret and all.
+    var draft = DT ? body.querySelector('.tvp-manual') : null;
+    if (draft && draft.lang !== document.documentElement.lang) draft = null;
+    Array.from(body.children).forEach(function (n) { if (!draft || (n !== draft && n.id !== 'tvp-err')) n.remove(); });
 
     if (hasTauri) {
       var scanRow = document.createElement('div');
@@ -1771,7 +1839,7 @@
       st.className = 'tvp-status';
       st.textContent = tvPicker.status;
       scanRow.appendChild(st);
-      body.appendChild(scanRow);
+      body.insertBefore(scanRow, draft);
     }
 
     var seen = {};
@@ -1786,6 +1854,7 @@
         var label = (tv.name || ('LG TV (' + tv.ip + ')')) + (tv.ip === pref ? '  ★' : '');
         var meta = tv.ip + (tv.version ? '  ·  v' + tv.version : '');
         var mac = cleanMac(tv.mac || ((savedTv(tv.ip) || {}).mac));
+        if (DT) { list.appendChild(tvRow(tv, label, meta + (mac ? '  ·  ' + mac : ''))); return; }
         if (!(hasTauri && mac)) { list.appendChild(tvpButton('tvp-tv', 'tvpOpen', tv.ip, label, meta)); return; }
         var row = document.createElement('div');
         row.className = 'tvp-row';
@@ -1795,9 +1864,16 @@
         row.appendChild(wake);
         list.appendChild(row);
       });
-      body.appendChild(list);
+      body.insertBefore(list, draft);
     }
     // (v6.1) an empty list shows one input label below, not the same instruction twice
+    if (DT) {
+      if (!draft) body.appendChild(tvForm());
+      body.querySelector('.tvp-label').textContent = i18nText(rows.length ? 'pcs.Add another TV manually' : 'pcs.Enter your TV address');
+      var app53 = window.__ISLAMIC_APP__ && window.__ISLAMIC_APP__.v53;
+      if (app53) app53.invalidateFocus();
+      return;
+    }
 
     var form = document.createElement('form');
     form.className = 'tvp-manual' + (hasTauri ? ' has-mac' : '');
@@ -1873,6 +1949,94 @@
     var v53 = window.__ISLAMIC_APP__ && window.__ISLAMIC_APP__.v53;
     if (v53 && typeof v53.invalidateFocus === 'function') v53.invalidateFocus();
   }
+  /* Desktop: this window is the only TV screen, so it also names, wakes and forgets TVs. */
+  function tvRow(tv, label, meta) {
+    var row = document.createElement('div');
+    row.className = 'tvp-row';
+    var open = tvpButton('tvp-tv', 'tvpOpen', tv.ip, label, meta);
+    open.title = i18nText('pcs.Open Remote & Studio');
+    if (tvPicker.found.some(function (t) { return t.ip === tv.ip; })) {
+      var badge = document.createElement('span');
+      badge.className = 'pcs-badge is-found';
+      badge.textContent = i18nText('pcs.On your network');
+      open.insertBefore(badge, open.lastChild);
+    }
+    row.appendChild(open);
+    if (hasTauri) {
+      var wake = tvpButton('set-btn tvp-wake', 'tvpWake', tv.ip, i18nText('wakeTv'));
+      setWakeState(wake, tv.ip);
+      row.appendChild(wake);
+    }
+    var del = tvpButton('set-btn tvp-forget', 'tvpForget', tv.ip, i18nText('pcs.Remove'));
+    del.setAttribute('aria-label', i18nText('pcs.Remove') + ' — ' + (tv.name || tv.ip));
+    row.appendChild(del);
+    return row;
+  }
+  function tvForm() {
+    var box = document.createDocumentFragment(), form = document.createElement('form'), lab = document.createElement('p');
+    form.className = 'tvp-manual tvp-full' + (hasTauri ? ' has-mac' : '');
+    form.lang = document.documentElement.lang;
+    lab.className = 'tvp-label';
+    form.appendChild(lab);
+    var go = tvpButton('set-btn is-on tvp-go', 'tvpManual', null, i18nText('pcs.Save & Open'));
+    var fields = [['tvp-name', i18nText('pcs.TV name (e.g. Living Room)')], ['tvp-ip', i18nText('pcs.TV IP address'), '192.168.1.x']];
+    // MAC: optional, lets the app wake a TV that is fully off (Wake-on-LAN).
+    if (hasTauri) fields.push(['tvp-mac', i18nText('tvMacLabel', 'TV MAC address (optional, for Wake TV)'), 'AA:BB:CC:DD:EE:FF']);
+    fields = fields.map(function (f) {
+      var box = document.createElement('label'), input = document.createElement('input');
+      box.className = 'tvp-field';
+      box.appendChild(document.createElement('span')).textContent = f[1];
+      input.id = f[0];
+      input.className = 'pc-input tvp-input';
+      if (f[2]) { input.placeholder = f[2]; input.dir = 'ltr'; }
+      input.autocomplete = 'off';
+      input.spellcheck = false;
+      input.setAttribute('data-focusable', '');
+      input.setAttribute('data-zone', 'tvp');
+      input.setAttribute('data-action', 'tvpFocusInput');
+      box.appendChild(input);
+      form.appendChild(box);
+      return input;
+    });
+    fields[1].inputMode = 'decimal';
+    // A saved address brings its name and MAC, so typing it again edits that TV.
+    fields[1].addEventListener('input', function () {
+      var known = savedTv(cleanTvIp(fields[1].value));
+      if (!known) return;
+      if (!fields[0].value) fields[0].value = known.name || '';
+      if (fields[2] && !fields[2].value) fields[2].value = known.mac || '';
+    });
+    fields.forEach(function (input, i) {
+      input.addEventListener('keydown', function (ev) {
+        var app = window.__ISLAMIC_APP__ && window.__ISLAMIC_APP__.v54;
+        if (ev.key === 'Enter') { ev.preventDefault(); submitManual(); return; }
+        if (['Escape', 'ArrowDown', 'ArrowUp'].indexOf(ev.key) < 0 || !app) return;
+        ev.preventDefault();
+        ev.stopPropagation();
+        input.blur();
+        app.setFocus(ev.key === 'ArrowDown' ? fields[i + 1] || go : ev.key === 'ArrowUp' && fields[i - 1] || input);
+      });
+    });
+    form.appendChild(go);
+    form.addEventListener('submit', function (ev) { ev.preventDefault(); submitManual(); });
+    box.appendChild(form);
+    var err = document.createElement('small');
+    err.className = 'tvp-err';
+    err.id = 'tvp-err';
+    err.setAttribute('role', 'status');
+    box.appendChild(err);
+    return box;
+  }
+  /** Wake needs the TV's MAC: without one, open the form on that TV with the caret in the missing field. */
+  function askMac(ip) {
+    var tv = savedTv(ip) || tvPicker.found.filter(function (t) { return t.ip === ip; })[0] || {};
+    document.getElementById('tvp-name').value = tv.name || '';
+    document.getElementById('tvp-ip').value = ip;
+    var mac = document.getElementById('tvp-mac');
+    mac.value = '';
+    mac.focus();
+    toastMsg(i18nText('pcs.Add the TV MAC address in the form below to enable Wake'));
+  }
   function submitManual() {
     var input = document.getElementById('tvp-ip');
     var err = document.getElementById('tvp-err');
@@ -1888,7 +2052,9 @@
       macEl.focus();
       return;
     }
-    launchTvStudio(ip, '', macEl ? macEl.value : '');
+    var nameEl = document.getElementById('tvp-name');
+    launchTvStudio(ip, nameEl ? nameEl.value.trim() : '', macEl ? macEl.value : '');
+    if (nameEl) toastMsg(i18nText('pcs.TV saved: ', 'TV saved: ') + savedTv(ip).name);
     closeTvPicker();
   }
   function closeTvPicker() {
@@ -1908,6 +2074,7 @@
         : i18nText('tvNoneFound', 'No TV found — enter its address manually');
       if (tvPicker.el && tvPicker.el.classList.contains('is-open')) {
         renderTvPicker();
+        if (DT && tvPicker.el.contains(document.activeElement) && document.activeElement.tagName === 'INPUT') return;
         var app = window.__ISLAMIC_APP__ && window.__ISLAMIC_APP__.v54;
         var first = tvPicker.el.querySelector('.tvp-tv') || document.getElementById('tvp-ip');
         if (app && first) app.setFocus(first);
@@ -1918,6 +2085,7 @@
     var app = window.__ISLAMIC_APP__ && window.__ISLAMIC_APP__.v54;
     var m = ensureTvPicker();
     if (!app || !m) return;
+    if (DT) document.getElementById('tvp-body').textContent = ''; // a new visit starts with an empty form
     renderTvPicker();
     app.openModal(m);
     if (autoScan && hasTauri && !tvPicker.found.length) scanTvs();
@@ -1945,7 +2113,18 @@
         if (launchTvStudio(ip, tv && tv.name, tv && tv.mac)) closeTvPicker();
       },
       tvpManual: function () { submitManual(); },
-      tvpWake: function (ip) { wakeTv(ip); },
+      tvpWake: function (ip) {
+        var found = tvPicker.found.filter(function (t) { return t.ip === ip; })[0];
+        if (DT && !cleanMac(found && found.mac) && !cleanMac((savedTv(ip) || {}).mac)) askMac(ip);
+        else wakeTv(ip);
+      },
+      tvpForget: function (ip) {
+        var name = (savedTv(ip) || {}).name || ip;
+        forgetTv(ip);
+        renderTvPicker();
+        toastMsg(i18nText('pcs.Removed: ', 'Removed: ') + name);
+        app.v53.focusIfLost();
+      },
       openHomeTv: function () { openHomeTv(); },
       tvpFocusInput: function (_, el) { if (el && typeof el.focus === 'function') el.focus(); }
     });

@@ -709,6 +709,72 @@ html[dir="ltr"] .tvp-scan .set-btn { margin-right: 18px; }
 html[data-theme="andalus-sand"] .tvp-err { color: #9A2A22; }
 html[data-theme="andalus-sand"] .tvp-input { background: rgba(255, 252, 245, .92); }
 
+/* ── Desktop app tabs (desktop-tabs.js): Quran switch, Live parts, content page, full TV window ── */
+.dt-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+body.mode-desktop .quick-launch,
+body.mode-desktop #stage[data-ui="simple"] .quick-launch { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+body.mode-desktop .dock-tab,
+body.mode-desktop .seg-btn,
+body.mode-desktop .ql-card { cursor: pointer; }
+body.mode-desktop #room-audio .rh-next:not(:empty) { display: block; }
+body.mode-desktop .rh-title p { white-space: normal; line-height: 1.35; }
+
+/* The switch fits the Mushaf's title strip, so the pages keep their size. */
+.m-topbar .dt-seg { padding: 4px; margin-inline-start: auto; }
+.m-topbar .dt-seg .seg-btn { height: 44px; padding: 0 24px; font-size: 21px; }
+/* The night and lamp pages are dark in every theme, the light one too. */
+#room-mushaf.m-night .dt-seg,
+#room-mushaf.m-lamp .dt-seg { background: rgba(var(--scrim-rgb), .9); }
+#room-mushaf.m-night .dt-seg .seg-btn:not(.is-focused),
+#room-mushaf.m-lamp .dt-seg .seg-btn:not(.is-focused) { color: #F4F1E8; }
+#room-mushaf.m-night .dt-seg .seg-btn.is-on:not(.is-focused),
+#room-mushaf.m-lamp .dt-seg .seg-btn.is-on:not(.is-focused) { color: #F0D68A; background: rgba(212, 175, 55, .2); }
+.dt-none { display: grid; justify-items: start; row-gap: 14px; padding: 0 6px; text-align: start; }
+
+.content-card { height: 980px; }
+.content-card .modal-head { justify-content: flex-start; background-image: none; }
+.content-card .modal-body { display: flex; padding: 22px 36px 30px; overflow: hidden; }
+#stage:not(.is-mobile-portrait) .content-card .pc-studio { flex: 1; min-width: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; grid-template-rows: auto; grid-auto-rows: auto; align-content: start; }
+.content-card .pc-studio::before { display: none; }
+#stage:not(.is-mobile-portrait) .content-card .pc-studio .pc-list { max-height: none; }
+.content-card .pc-recovery { align-items: center; }
+.content-card .pc-counts { padding: 0; margin: 4px; margin-inline-end: auto; }
+.content-card .pc-unlock { justify-self: start; }
+
+body.mode-desktop .tvp-card { width: 1180px; }
+body.mode-desktop .tvp-row { grid-template-columns: minmax(0, 1fr) auto auto; }
+body.mode-desktop .tvp-tv { grid-template-columns: auto 1fr; align-items: center; grid-column-gap: 14px; cursor: pointer; }
+body.mode-desktop .tvp-tv b { min-width: 0; overflow-wrap: anywhere; }
+body.mode-desktop .tvp-tv small { grid-column: 1 / -1; }
+body.mode-desktop .tvp-tv .pcs-badge { justify-self: start; font-size: 16px; }
+body.mode-desktop .tvp-forget { height: auto; min-height: 60px; }
+body.mode-desktop .tvp-full { grid-template-columns: repeat(2, minmax(0, 1fr)); padding-top: 18px; border-top: 1px solid var(--gold-line, rgba(212, 175, 55, .28)); }
+body.mode-desktop .tvp-full .tvp-go { align-self: end; justify-content: center; height: 56px; }
+.tvp-field { display: grid; row-gap: 6px; min-width: 0; font-size: 18px; color: var(--alabaster-70, rgba(244, 241, 232, .72)); }
+html[dir="rtl"] body.mode-desktop .tvp-tv small { text-align: right; }
+
+/* Recitations: the screen-off card is hidden on a computer, so two cards share the row; then the surah index. */
+body.mode-desktop .listen-row { grid-template-columns: 2.2fr 1fr; }
+.pl-all { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 14px; }
+.pl-item {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  min-height: 68px;
+  padding: 6px 18px;
+  border-radius: 16px;
+  text-align: start;
+  color: var(--alabaster);
+  background: var(--glass-soft);
+  border: 1px solid var(--gold-line);
+  cursor: pointer;
+}
+.pl-item small { flex: none; min-width: 46px; font-size: 19px; font-weight: 700; color: var(--gold-hi); }
+.pl-item b { min-width: 0; font-family: var(--f-classic); font-size: 25px; line-height: 1.3; overflow-wrap: anywhere; }
+.pl-item.is-on { border-color: var(--gold-hi); }
+.pl-item.is-focused { border-color: var(--gold-hi); box-shadow: var(--halo); }
+#dt-live-radio { padding-top: 26px; }
+
 #stage.is-mobile-portrait .tvp-card { width: auto; max-width: none; }
 #stage.is-mobile-portrait .tvp-tv { padding: 10px 14px; }
 #stage.is-mobile-portrait .tvp-tv b { font-size: 15px; }

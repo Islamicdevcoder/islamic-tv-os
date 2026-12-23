@@ -822,6 +822,8 @@
       var t = list[i];
       if (t === 'qibla') rules.push('#qibla-btn, #set-qibla, [data-action="openQibla"] { display:none !important; }');
       if (t === 'adhkar') rules.push('[data-action="audioTab"][data-arg="adhkar"], #nd-qs-sleep, [data-action="openAdhkar"] { display:none !important; }');
+      // Desktop: this room is the Live tab, which also holds the radios; desktop-tabs.js hides only its channels.
+      if (t === 'channels' && root.DesktopTabs) continue;
       rules.push('.room[data-room="' + t + '"], [data-action="room"][data-arg="' + t + '"], #nav-' + t + ' { display: none !important; }');
     }
     if (!el) {
@@ -1187,9 +1189,11 @@
       html += '<div class="fs-sec"><h3>' + escHtml(T('fs.sections')) + '</h3><div class="fs-grid">';
       for (i = 0; i < TAB_CATALOG.length; i++) {
         var tb = TAB_CATALOG[i];
+        // Desktop: name what each section hides there, since the tabs are grouped differently.
+        var tbKey = root.DesktopTabs && { audio: 'tabListen', channels: 'pn.channels', youtube: 'pn.tabScholars' }[tb.id] || tb.key;
         var tHid = indexOfStr(d.hiddenTabs, tb.id) >= 0;
         html += '<button type="button" class="fs-toggle' + (tHid ? ' is-off' : '') + '" data-fs-tabhide="' + escHtml(tb.id) + '">' +
-          '<span>' + escHtml(T(tb.key)) + '</span>' +
+          '<span>' + escHtml(T(tbKey)) + '</span>' +
           '<span class="fs-pill ' + (tHid ? 'off' : 'on') + '">' + escHtml(tHid ? T('pcs.Hidden') : T('pcs.Shown')) + '</span></button>';
       }
       html += '</div></div>';
