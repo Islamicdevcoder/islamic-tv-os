@@ -52,12 +52,12 @@ after(() => {
   try { fs.rmSync(stateDir, { recursive: true, force: true }); } catch (_) {}
 });
 
-function request(route, { from = '127.0.0.1', host, pin, parent, method = 'GET' } = {}) {
+function request(route, { from = '127.0.0.1', host, pin, parent, method = 'GET', body: payload } = {}) {
   return new Promise((resolve, reject) => {
     const headers = { Host: host || ('127.0.0.1:' + PORT) };
     if (pin) headers['X-Studio-Pin'] = pin;
     if (parent) headers['X-Parent-Pin'] = parent;
-    if (method === 'POST') { headers['Content-Type'] = 'application/json'; headers['Content-Length'] = 2; }
+    if (method === 'POST') { headers['Content-Type'] = 'application/json'; headers['Content-Length'] = Buffer.byteLength(JSON.stringify(payload || {})); }
     const req = http.request({ host: '127.0.0.1', port: PORT, localAddress: from, path: route, method, headers, agent: false }, res => {
       let body = '';
       res.setEncoding('utf8');
@@ -70,7 +70,7 @@ function request(route, { from = '127.0.0.1', host, pin, parent, method = 'GET' 
     });
     req.on('error', reject);
     req.setTimeout(8000, () => req.destroy(new Error('timeout ' + route)));
-    req.end(method === 'POST' ? '{}' : undefined);
+    req.end(method === 'POST' ? JSON.stringify(payload || {}) : undefined);
   });
 }
 const lan = n => '127.0.0.' + n;
@@ -160,4 +160,79 @@ test('global freeze across source addresses, then the correct PIN works again', 
   await sleep(FREEZE_MS + 200);
   assert.equal((await state(lan(42), PAIR_PIN)).status, 200, 'correct PIN works after the freeze ends');
   assert.equal((await state(fresh, PAIR_PIN)).status, 200);
+});
+
+// ── One-tap pairing ──
+function launcherEvents() {
+  // The launcher's own event stream, from the TV itself.
+  const seen = [];
+  return new Promise((resolve, reject) => {
+    const req = http.request({ host: '127.0.0.1', port: PORT, path: '/api/audio/events?client=launcher&launcherRev=' + 'a'.repeat(20), headers: { Host: '127.0.0.1:' + PORT }, agent: false }, res => {
+      let buf = '';
+      res.setEncoding('utf8');
+      res.on('data', c => {
+        buf += c;
+        for (let i; (i = buf.indexOf('\n\n')) >= 0; buf = buf.slice(i + 2)) {
+          const m = /^data: (.*)$/m.exec(buf.slice(0, i));
+          if (m) { try { seen.push(JSON.parse(m[1])); } catch (_) {} }
+        }
+      });
+      resolve({ seen, close: () => req.destroy(), wait: async act => { for (let t = 0; t < 40; t++) { const e = seen.filter(x => x.action === act).pop(); if (e) return e.payload; await sleep(50); } return null; } });
+    });
+    req.on('error', reject); req.end();
+  });
+}
+const ask = (from, name) => request('/api/pair/request', { from, method: 'POST', body: { name } });
+const answer = (from, ticket) => request('/api/pair/status?ticket=' + ticket, { from });
+const proofFor = (key, nonce, id, ip) => crypto.createHmac('sha256', key).update('itv-pair-1|' + nonce + '|' + id + '|' + ip).digest('hex');
+
+test('one-tap pairing: only the TV approves, only the phone that asked gets the PIN, once', async () => {
+  await ready; await sleep(FREEZE_MS + 200);
+  const tv = await launcherEvents();
+  try {
+    assert.equal((await ask('127.0.0.1', 'x')).status, 403, 'the TV cannot ask itself');
+    const a = await ask(lan(60), 'Galaxy <b>S24</b>');
+    assert.equal(a.status, 200); assert.equal(a.json.awake, true); assert.equal(a.json.approve, true);
+    assert.match(a.json.ticket, /^[a-f0-9]{32}$/);
+    const shown = await tv.wait('pair-request');
+    assert.ok(shown && shown.id !== a.json.ticket, 'the dialog must not carry the ticket');
+    assert.equal(shown.name, 'Galaxy bS24b');
+    assert.ok(!JSON.stringify(tv.seen).includes(PAIR_PIN), 'the PIN must not travel in events');
+    assert.equal((await answer(lan(60), a.json.ticket)).json.state, 'pending');
+    // Another phone cannot jump in, answer, or use the ticket.
+    assert.equal((await ask(lan(61), 'other')).status, 409);
+    assert.equal((await request('/api/pair/decide', { from: lan(60), method: 'POST', body: { id: shown.id, allow: true } })).status, 403);
+    assert.equal((await answer(lan(61), a.json.ticket)).json.state, 'expired');
+    assert.equal((await request('/api/pair/decide', { method: 'POST', body: { id: 'f'.repeat(16), allow: true } })).status, 410);
+    assert.equal((await request('/api/pair/decide', { method: 'POST', body: { id: shown.id, allow: true } })).status, 200);
+    assert.equal((await answer(lan(61), a.json.ticket)).json.pin, undefined, 'another address never gets the PIN');
+    const ok = await answer(lan(60), a.json.ticket);
+    assert.equal(ok.json.state, 'approved'); assert.equal(ok.json.pin, PAIR_PIN); assert.match(ok.json.key, /^[a-f0-9]{32}$/);
+    assert.equal((await answer(lan(60), a.json.ticket)).json.state, 'expired', 'handed over once');
+  } finally { tv.close(); }
+});
+
+test('one-tap pairing: a declined phone waits, the others do not', async () => {
+  const tv = await launcherEvents();
+  try {
+    const a = await ask(lan(62), 'A');
+    const shown = await tv.wait('pair-request');
+    await request('/api/pair/decide', { method: 'POST', body: { id: shown.id, allow: false } });
+    const r = await answer(lan(62), a.json.ticket);
+    assert.equal(r.json.state, 'denied'); assert.equal(r.json.pin, undefined);
+    assert.equal((await ask(lan(62), 'A')).status, 429);
+    assert.equal((await ask(lan(63), 'B')).status, 200);
+  } finally { tv.close(); }
+});
+
+test('a TV proves itself with the pairing key, which needs the PIN; the proof covers the address', async () => {
+  assert.equal((await request('/api/pair/key', { from: lan(64) })).status, 401);
+  const key = (await request('/api/pair/key', { from: lan(64), pin: PAIR_PIN })).json.key;
+  const nonce = crypto.randomBytes(16).toString('hex');
+  const p = (await request('/api/pair/prove?nonce=' + nonce, { from: lan(64) })).json;
+  assert.equal(p.proof, proofFor(key, nonce, p.deviceId, '127.0.0.1'));
+  assert.notEqual(p.proof, proofFor(key, nonce, p.deviceId, '192.0.2.9'), 'relayed from another address');
+  assert.equal((await request('/api/pair/prove?nonce=short', { from: lan(64) })).status, 400);
+  const h = (await request('/api/health', { from: lan(64) })).json;
+  assert.equal(h.pair, 1); assert.equal(typeof h.name, 'string'); assert.ok(!JSON.stringify(h).includes(key));
 });

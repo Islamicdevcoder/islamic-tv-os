@@ -1257,8 +1257,8 @@ html[dir="ltr"] .dock button { font-size:clamp(10px,2.7vw,13px); overflow-wrap:a
       </div>
       <div class="notice gold" id="pin-notice" hidden>
         <svg class="ic"><use href="#i-lock"/></svg>
-        <div><b>رمز الاقتران مطلوب</b><small>امسح رمز QR من التلفاز أو أدخل الرمز.</small></div>
-        <button class="btn btn-gold sm" type="button" data-sheet="pin">إدخال</button>
+        <div><b>هذا التلفاز غير مربوط بعد</b><small>سيظهر طلب الإذن على شاشة التلفاز.</small></div>
+        <button class="btn btn-gold sm" type="button" data-sheet="pin">ربط</button>
       </div>
 
       <article class="hero" id="hero">
@@ -1631,7 +1631,7 @@ html[dir="ltr"] .dock button { font-size:clamp(10px,2.7vw,13px); overflow-wrap:a
     'الواجهة الإسلامية|Islamic TV','التحكم المنزلي|Home controls','تبديل التلفاز|Switch TV','إضافة تلفاز|Add TV',
     'تحديث جديد للتطبيق متاح|App update available','إصدار أحدث جاهز للتثبيت|A new version is ready','تثبيت الآن|Install now',
     'التلفاز غير متصل|TV offline','قد يكون نائمًا — ستعمل الأوامر عند استيقاظه.|The TV may be asleep. Wake it to use the remote.',
-    'تشغيل التلفاز|Wake TV','إعادة|Retry','رمز الاقتران مطلوب|Pairing PIN required','امسح رمز QR من التلفاز أو أدخل الرمز.|Scan the TV QR code or enter the PIN.',
+    'تشغيل التلفاز|Wake TV','إعادة|Retry','هذا التلفاز غير مربوط بعد|This TV is not paired yet','ربط|Pair','ربط التلفاز|Pair the TV','مرة واحدة فقط لكل تلفاز|Once per TV','سيظهر طلب الإذن على شاشة التلفاز.|The TV will ask for permission.','رمز الاقتران مطلوب|Pairing PIN required','امسح رمز QR من التلفاز أو أدخل الرمز.|Scan the TV QR code or enter the PIN.',
     'إدخال|Enter','حالة الشاشة|Display status','عادي|Normal','إطفاء التلفاز|Power off TV','السكينة في بيتك|At home',
     'الواجهة الإسلامية جاهزة|Islamic TV is ready','اختر سورة أو افتح المصحف لتبدأ|Choose a Surah or open the Quran to begin',
     'إيقاف|Stop','تشغيل أو إيقاف مؤقت|Play or pause','اختيار سورة|Choose Surah','كتم الصوت|Mute','خفض الصوت|Volume down',
@@ -1871,7 +1871,7 @@ html[dir="ltr"] .dock button { font-size:clamp(10px,2.7vw,13px); overflow-wrap:a
     try {
       const b = AB();
       if (b && b.saveKnownTvs) {
-        const json = JSON.stringify(fleet.tvs.map(t => ({ name: t.name, ip: t.ip, mac: normMac(t.mac) })));
+        const json = JSON.stringify(fleet.tvs.map(t => ({ name: t.name, ip: t.ip, mac: normMac(t.mac), id: t.deviceId || '' })));
         if (json !== lastKnownTvsJson) { lastKnownTvsJson = json; b.saveKnownTvs(json); }
       }
     } catch (_) {} // Browser or older APK without offline wake support.
@@ -2391,6 +2391,7 @@ html[dir="ltr"] .dock button { font-size:clamp(10px,2.7vw,13px); overflow-wrap:a
         else if (ab && isOriginTv(tv) && typeof ab.saveDevicePin === 'function') ab.saveDevicePin(deviceId, pin);
       } catch (_) {}
     }
+    if (deviceId && isOriginTv(tv)) savePairKey(session, deviceId);
     tvStateCache[tv.id] = st;
     statusMap[tv.id] = classify(st);
     rememberMac(tv, st);
@@ -3378,7 +3379,7 @@ html[dir="ltr"] .dock button { font-size:clamp(10px,2.7vw,13px); overflow-wrap:a
     adhan:   { t: 'الأذان والإقامة', p: 'المؤذن وتنبيه كل صلاة', update: renderAdhanSheet },
     power:   { t: 'توفير الطاقة', p: 'إضاءة ليلية ذكية واستيقاظ للصلاة', update: renderPowerSheet },
     health:  { t: 'صحة التلفاز', p: 'الأداء والمحتوى المحفوظ والنسخ الاحتياطي', build: buildHealth, update: renderHealth },
-    pin:     { t: 'رمز الاقتران', p: 'أدخل الأرقام الأربعة الظاهرة على شاشة التلفاز', build: buildPin, update: renderPin },
+    pin:     { t: 'ربط التلفاز', p: 'مرة واحدة فقط لكل تلفاز', build: buildPin, update: renderPin },
     familysync: { t: 'مزامنة الأجهزة بدون روت (QR / كود)', p: 'امسح رمز QR أو انسخ الكود لتطبيق الإعدادات على Android TV أو LG بدون روت', build: buildFamilySync, update: renderFamilySync },
     share:   { t: 'مشاركة الأجهزة', p: 'رابط واحد يربط هاتفًا آخر بكل أجهزتك', build: buildShare, update: renderShare },
     tvota:   { t: 'تحديث نظام التلفاز (OTA)', p: 'تحقق وتحديث ذاتي موثّق بـ SHA-256 مباشرة على التلفاز', build: buildTvOta, update: renderTvOta },
@@ -3417,6 +3418,7 @@ html[dir="ltr"] .dock button { font-size:clamp(10px,2.7vw,13px); overflow-wrap:a
     if (isNew) requestAnimationFrame(() => requestAnimationFrame(reveal));
     else requestAnimationFrame(reveal);
     if (id === 'power') loadPower();
+    if (id === 'tvs') lookForTvs();
     if (id === 'reading') refreshRemote().catch(() => {});
     setTimeout(() => { const p = el.querySelector('.sheet-panel'); if (p && !el.contains(document.activeElement)) p.focus({ preventScroll: true }); }, 60);
   }
@@ -3427,6 +3429,7 @@ html[dir="ltr"] .dock button { font-size:clamp(10px,2.7vw,13px); overflow-wrap:a
     el.querySelector('.sheet-panel').style.transform = '';
     if (openId === 'confirm' && confirmResolve) { confirmResolve(false); confirmResolve = null; }
     if (openId === 'qr') stopQr();
+    if (openId === 'pin') { pairAskRev++; pairAsking = ''; }
     openId = null;
     document.body.classList.remove('locked');
     if (document.activeElement && el.contains(document.activeElement)) document.activeElement.blur();
@@ -3572,6 +3575,7 @@ html[dir="ltr"] .dock button { font-size:clamp(10px,2.7vw,13px); overflow-wrap:a
   function buildTvs() {
     const b = AB();
     return '<div class="list" id="tv-list"></div>' +
+      (b && b.findTvs ? '<span class="lbl" id="near-lbl" hidden>' + tr('تلفازات أخرى على شبكتك', 'Other TVs on your network') + '</span><div class="list" id="near-list"></div>' : '') +
       '<span class="lbl" id="add-anchor">إضافة تلفاز</span>' +
       ((b && b.scanQr) || qrCanScan() ? '<button type="button" class="btn btn-gold wide" id="btn-scan">' + ic('qr', 's') + 'مسح QR من شاشة التلفاز</button><span class="lbl" style="text-align:center;color:var(--faint)">أو أدخل البيانات يدويًا</span>' : '') +
       '<div class="fgrid"><input class="field" id="add-name" placeholder="اسم الغرفة (اختياري) — مثل: تلفاز غرفة النوم">' +
@@ -3580,11 +3584,47 @@ html[dir="ltr"] .dock button { font-size:clamp(10px,2.7vw,13px); overflow-wrap:a
       '<button type="button" class="btn btn-line wide" id="btn-add" style="margin-top:14px">' + ic('plus', 's') + '<span>فحص وإضافة</span></button>';
   }
   function renderTvList() {
+    renderNear();
     const act = activeTv();
     setHTML($('tv-list'), fleet.tvs.map(t => {
       const st = statusMap[t.id] || 'checking', on = act && act.id === t.id;
       return '<button type="button" class="row ' + (on ? 'on' : '') + '" data-switch="' + esc(t.id) + '"><span class="ic-tile">' + ic('tv') + '</span><span class="row-t"><b>' + esc(t.name) + '</b><small><span class="dot ' + st + '" style="display:inline-block;margin-left:6px"></span>' + esc(statusLabel(t, st)) + ' · <bdi dir="ltr">' + esc(t.ip) + '</bdi></small></span>' + (on ? ic('check', 'chk') : '') + '</button>';
     }).join('') || '<div class="empty">لا توجد أجهزة بعد</div>');
+  }
+  /* TVs the Android app finds on the Wi-Fi. A tap asks that TV for permission and adds it; no address, no code. */
+  let nearTvs = {};
+  function lookForTvs() {
+    const b = AB();
+    if (b && typeof b.findTvs === 'function') { nearTvs = {}; renderNear(); try { b.findTvs(); } catch (_) {} }
+  }
+  window.__onTvFound = (tv) => {
+    if (!tv || !/^\d{1,3}(\.\d{1,3}){3}$/.test(tv.ip || '')) return;
+    nearTvs[tv.ip] = tv; renderNear();
+  };
+  function renderNear() {
+    const box = $('near-list'); if (!box) return;
+    const list = Object.keys(nearTvs).map(ip => nearTvs[ip]).filter(t => !fleet.tvs.some(x => (x.ip === t.ip || (t.id && x.deviceId === t.id)) && hasPin(x)));
+    $('near-lbl').hidden = !list.length;
+    setHTML(box, list.map(t => '<button type="button" class="row" data-near="' + esc(t.ip) + '"><span class="ic-tile">' + ic('tv') + '</span><span class="row-t"><b>' + esc(t.name || tr('تلفاز', 'TV')) + '</b><small>' +
+      esc(t.note || (t.awake === false ? tr('مطفأ', 'Off') : tr('اضغط للربط', 'Tap to pair'))) + '</small></span>' + ic('plus', 'chk') + '</button>').join(''));
+  }
+  async function pairNear(ip) {
+    const t = nearTvs[ip];
+    if (!t || t.busy) return;
+    const note = k => { t.note = k ? tr(PAIR_TEXT[k][0], PAIR_TEXT[k][1]) : ''; renderNear(); };
+    t.busy = true; note('asking');
+    const res = await askTvToPair({ id: 'near-' + ip, ip, port: 8085 }, () => openId === 'tvs', note);
+    t.busy = false;
+    if (openId !== 'tvs') return;
+    if (res.state !== 'approved') {
+      if (res.state !== 'old') return note(res.state);
+      note('');
+      $('add-ip').value = ip; $('add-port').value = '8085'; $('add-name').value = t.name || '';
+      triggerPinOnTv({ ip, port: 8085 }, false); $('add-pin').focus();
+      return;
+    }
+    $('add-ip').value = ip; $('add-port').value = '8085'; $('add-pin').value = res.pin; $('add-name').value = '';
+    addTv();
   }
   async function addTv() {
     if (!await saveBeforeLeaving()) return;
@@ -4934,11 +4974,84 @@ html[dir="ltr"] .dock button { font-size:clamp(10px,2.7vw,13px); overflow-wrap:a
 
   /* ── pin ── */
   function buildPin() {
-    return '<p style="color:var(--muted);margin:0 0 14px;line-height:1.8;font-size:13.5px">أدخل رمز الاقتران المكوّن من أربعة أرقام من شاشة «<span id="pin-tv"></span>» أو من إعدادات التلفاز.</p>' +
-      '<label class="lbl" for="pair-room">اسم الغرفة</label><input class="field" id="pair-room" maxlength="32" placeholder="اسم الغرفة (اختياري)">' +
+    return '<p id="pair-ask" role="status" aria-live="polite" style="text-align:center;margin:4px 0 6px;line-height:1.7;font-size:17px;font-weight:700"></p>' +
+      '<p id="pin-status" style="text-align:center;color:var(--muted);font-size:13.5px;line-height:1.7;margin:0 0 16px"></p>' +
+      '<button class="btn btn-gold wide" type="button" id="btn-pair-ask" hidden style="margin-bottom:14px">' + tr('اطلب الإذن مرة أخرى', 'Ask again') + '</button>' +
+      '<label class="lbl" for="pin-in" style="text-align:center">' + tr('أو اكتب الرمز الظاهر على «', 'Or enter the code shown on “') + '<span id="pin-tv"></span>' + tr('»', '”') + '</label>' +
       '<input class="pin-in" id="pin-in" inputmode="numeric" maxlength="4" autocomplete="one-time-code" placeholder="····">' +
-      '<p id="pin-status" style="text-align:center;color:var(--faint);font-size:12.5px;margin:12px 0 14px">يُحفظ لهذا العنوان فقط. أعد الاقتران عند تغيير عنوان التلفاز.</p>' +
-      '<button class="btn btn-ghost wide" type="button" id="btn-show-pin-tv">إظهار الرمز على شاشة التلفاز مرة أخرى</button>';
+      '<button class="btn btn-ghost wide" type="button" id="btn-show-pin-tv" style="margin-top:12px">إظهار الرمز على شاشة التلفاز مرة أخرى</button>' +
+      '<input id="pair-room" type="hidden">';
+  }
+  /* One-tap pairing: the TV shows Allow / Don't allow and this page waits for the answer. Resolves to
+     { state: approved | denied | expired | asleep | code | old | offline | busy, pin }. "old" is a TV without this feature. */
+  async function askTvToPair(tv, alive, onAsk) {
+    const ab = AB();
+    let name = '';
+    try { name = ab && typeof ab.deviceName === 'function' ? String(ab.deviceName() || '') : ''; } catch (_) {}
+    if (!name) name = /iPhone|iPad/.test(navigator.userAgent) ? 'iPhone' : /Android/.test(navigator.userAgent) ? 'Android' : 'PC';
+    let r, j;
+    try {
+      r = await fetch(url('/api/pair/request', tv), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name }), redirect: 'error' });
+      j = await r.json();
+    } catch (_) { return { state: 'offline' }; }
+    if (r.status === 404 || r.status === 405) return { state: 'old' };
+    if (r.status === 409) return { state: 'busy' };
+    if (r.status === 429) return { state: 'denied' };
+    if (!r.ok || !j) return { state: 'old' };
+    if (!j.awake) return { state: 'asleep' };
+    if (onAsk) onAsk(j.approve ? 'approve' : 'code');
+    const end = Date.now() + (Number(j.expiresIn) || 60) * 1000;
+    while (alive() && Date.now() < end) {
+      await new Promise(res => setTimeout(res, 900));
+      if (!alive()) break;
+      try {
+        const q = await (await fetch(url('/api/pair/status?ticket=' + encodeURIComponent(j.ticket), tv), { redirect: 'error', cache: 'no-store' })).json();
+        if (q.state === 'approved' && /^\d{4}$/.test(q.pin)) return { state: 'approved', pin: q.pin };
+        if (q.state === 'denied' || q.state === 'expired') return { state: q.state };
+      } catch (_) { /* one lost poll is not an answer */ }
+    }
+    return { state: 'expired' };
+  }
+  const PAIR_TEXT = {
+    asking: ['جارٍ طلب الإذن من التلفاز…', 'Asking the TV…', ''],
+    approve: ['اضغط «سماح» على شاشة التلفاز', 'Choose Allow on the TV', 'استخدم ريموت التلفاز. لن تحتاج هذا مرة أخرى.', 'Use the TV remote. You only do this once.'],
+    code: ['اكتب الرمز الظاهر على التلفاز', 'Enter the code shown on the TV', 'أو اضغط زر الرئيسية في ريموت التلفاز ثم «اطلب الإذن مرة أخرى».', 'Or press Home on the TV remote, then Ask again.'],
+    asleep: ['التلفاز مطفأ', 'The TV is off', 'شغّله ثم اطلب الإذن مرة أخرى.', 'Turn it on, then ask again.'],
+    denied: ['لم يسمح التلفاز بالربط', 'The TV declined', 'انتظر دقيقة ثم أعد المحاولة، أو اكتب الرمز.', 'Wait a minute and try again, or enter the code.'],
+    expired: ['انتهت المهلة', 'Time ran out', 'اطلب الإذن مرة أخرى.', 'Ask again.'],
+    busy: ['هاتف آخر ينتظر الموافقة الآن', 'Another phone is waiting', 'أعد المحاولة بعد دقيقة.', 'Try again in a minute.'],
+    offline: ['تعذّر الوصول إلى التلفاز', 'Could not reach the TV', 'تأكد أن الهاتف والتلفاز على شبكة واي فاي واحدة.', 'Check that both are on the same Wi-Fi.'],
+    old: ['اكتب الرمز الظاهر على التلفاز', 'Enter the code shown on the TV', '']
+  };
+  let pairAskRev = 0, pairAsking = ''; // pairAsking: the TV being asked, so a redraw of the sheet does not ask again
+  async function pairWithTv(tv) {
+    const rev = ++pairAskRev, session = tvSession(), inputRev = pinInputRev;
+    const alive = () => rev === pairAskRev && isCurrent(session) && openId === 'pin' && inputRev === pinInputRev && document.visibilityState !== 'hidden';
+    const say = (k) => {
+      const t = PAIR_TEXT[k];
+      $('pair-ask').textContent = tr(t[0], t[1]);
+      $('pin-status').textContent = t[2] ? tr(t[2], t[3]) : '';
+      $('pin-status').style.color = '';
+      $('btn-pair-ask').hidden = ['asking', 'approve', 'old'].indexOf(k) >= 0;
+    };
+    say('asking');
+    pairAsking = session.base;
+    const res = await askTvToPair(tv, alive, k => { if (alive()) say(k); });
+    if (rev === pairAskRev && (openId !== 'pin' || !isCurrent(session))) pairAsking = '';
+    if (rev !== pairAskRev || openId !== 'pin' || !isCurrent(session) || inputRev !== pinInputRev) return;
+    if (res.state === 'approved') { $('pin-in').value = res.pin; onPinInput($('pin-in')); return; }
+    say(res.state);
+    if (res.state === 'old') triggerPinOnTv(tv, false);
+  }
+  /* The key lets the Android app recognise this TV after its address changes. Fetched once per TV. */
+  function savePairKey(session, deviceId) {
+    const ab = AB();
+    if (!ab || typeof ab.saveDeviceKey !== 'function' || lsGet('itv.pairKey.' + deviceId)) return;
+    api('/api/pair/key', 'GET', undefined, activeTv(), 4000).then(r => {
+      if (!isCurrent(session) || !/^[a-f0-9]{32}$/.test(r.key || '')) return;
+      ab.saveDeviceKey(session.base, deviceId, r.key);
+      lsSet('itv.pairKey.' + deviceId, '1');
+    }).catch(() => {}); // a TV from before this feature
   }
   let promptRev = 0;
   async function triggerPinOnTv(tv, manual) {
@@ -4975,7 +5088,9 @@ html[dir="ltr"] .dock button { font-size:clamp(10px,2.7vw,13px); overflow-wrap:a
       btn._bound = true;
       btn.addEventListener('click', () => triggerPinOnTv(activeTv(), true));
     }
-    if (tv && (!pinOf(tv) || pinOf(tv).length < 4)) triggerPinOnTv(tv, false);
+    const ask = $('btn-pair-ask');
+    if (ask && !ask._bound) { ask._bound = true; ask.addEventListener('click', () => pairWithTv(activeTv())); }
+    if (tv && !hasPin(tv) && pairAsking !== absBase(tv)) pairWithTv(tv);
   }
 
   /* ══════════ tabs ══════════ */
@@ -5154,6 +5269,7 @@ html[dir="ltr"] .dock button { font-size:clamp(10px,2.7vw,13px); overflow-wrap:a
       return;
     }
     const pw = t.closest('[data-power]'); if (pw) return powerTap(pw);
+    const near = t.closest('[data-near]'); if (near) { pairNear(near.dataset.near); return; }
     const sw = t.closest('[data-switch]'); if (sw) { if (openId === 'tvs') closeSheet(); switchTv(sw.dataset.switch); return; }
     const rb = t.closest('[data-radio]');
     if (rb) {
@@ -5410,6 +5526,7 @@ html[dir="ltr"] .dock button { font-size:clamp(10px,2.7vw,13px); overflow-wrap:a
     const tv = activeTv(); if (!tv) return;
     restoringTv = null;
     const inputRev = ++pinInputRev, stEl = $('pin-status');
+    if ($('btn-pair-ask')) $('btn-pair-ask').hidden = false;
     if (v.length < 4) { stEl.textContent = 'يُحفظ تلقائيًا على هذا الهاتف'; stEl.style.color = ''; return; }
     stEl.textContent = 'جارٍ التحقق…';
     const session = tvSession();
@@ -5534,7 +5651,7 @@ html[dir="ltr"] .dock button { font-size:clamp(10px,2.7vw,13px); overflow-wrap:a
       }
       tv.deviceId = id;
       if (tv.requiresPairing) return '';
-      if (h.roomName && (tv.name === 'هذا التلفاز' || tv.name === 'تلفاز')) tv.name = String(h.roomName).slice(0, 32);
+      if ((h.name || h.roomName) && (tv.name === 'هذا التلفاز' || tv.name === 'تلفاز')) tv.name = String(h.name || h.roomName).slice(0, 32);
       const ab = window.AndroidBridge;
       if (ab && (bound === session.base || (!bound && isOriginTv(tv) && hasPin(tv)))) {
         const restored = String((typeof ab.getSavedPinForHost === 'function'

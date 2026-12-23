@@ -24,6 +24,7 @@ import android.net.ConnectivityManager;
 import android.net.LinkAddress;
 import android.net.LinkProperties;
 import android.net.Network;
+import android.net.NetworkCapabilities;
 import android.net.Uri;
 import android.net.wifi.WifiInfo;
 import android.net.wifi.WifiManager;
@@ -64,9 +65,9 @@ import java.io.InputStream;
 import java.net.DatagramPacket;
 import java.net.DatagramSocket;
 import java.net.HttpURLConnection;
-import java.net.Inet4Address;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
+import java.net.InterfaceAddress;
 import java.net.NetworkInterface;
 import java.net.Socket;
 import java.net.URL;
@@ -76,6 +77,7 @@ import java.util.ArrayList;
 import java.util.Enumeration;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.concurrent.CompletionService;
 import java.util.concurrent.ConcurrentHashMap;
@@ -86,6 +88,8 @@ import java.util.concurrent.Future;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 
 public class MainActivity extends Activity {
     private static final int APP_VERSION_CODE = 60400;
@@ -249,7 +253,7 @@ public class MainActivity extends Activity {
                 final List<String> bases = savedTvBases();
                 if (bases.isEmpty()) return;
                 pool.execute(() -> {
-                    String found = probeParallel(bases, 350, 500, Math.min(4, bases.size()), 900);
+                    String found = probeParallel(bases, 1200, 1500, Math.min(4, bases.size()), 2500);
                     mainHandler.post(() -> {
                         if (!offlineScreenVisible || gen != loadGen.get() || isDestroyed() || isFinishing()) return;
                         if (found != null) {
@@ -1007,7 +1011,7 @@ public class MainActivity extends Activity {
         if (studioStarted) return;
         studioStarted = true;
         if (savedTvBases().isEmpty()) {
-            showOfflineDiscoveryScreen(loadGen.incrementAndGet(), "وصّل هاتفك والتلفاز بشبكة واي فاي واحدة، ثم اختر طريقة الاتصال.");
+            showOfflineDiscoveryScreen(loadGen.incrementAndGet(), "", true);
         } else {
             autoDiscoverAndLoad();
         }
@@ -1249,7 +1253,9 @@ public class MainActivity extends Activity {
                 if (!lanIp(ip)) continue;
                 String mac = tv.optString("mac").replaceAll("[:-]", "");
                 if (!mac.matches("[0-9a-fA-F]{12}") || mac.equals("000000000000")) mac = "";
-                clean.put(new JSONObject().put("ip", ip).put("name", tv.optString("name", ip)).put("mac", mac));
+                String id = tv.optString("id");
+                clean.put(new JSONObject().put("ip", ip).put("name", tv.optString("name", ip)).put("mac", mac)
+                    .put("id", PinVault.validId(id) ? id : ""));
             }
             SharedPreferences.Editor editor = prefs.edit().putString(KEY_TVS, clean.toString());
             if (clean.length() == 0) {
@@ -1289,7 +1295,9 @@ public class MainActivity extends Activity {
         return buttons.toString();
     }
 
-    private void showOfflineDiscoveryScreen(int gen, String msg) {
+    private void showOfflineDiscoveryScreen(int gen, String msg) { showOfflineDiscoveryScreen(gen, msg, false); }
+
+    private void showOfflineDiscoveryScreen(int gen, String msg, boolean auto) {
         studioCaps = 0; // pairing / offline screen: the native bar is the way back to the phone app
         updateModeBar();
         String saved = prefs.getString(KEY_HOST, "");
@@ -1298,9 +1306,7 @@ public class MainActivity extends Activity {
         boolean hasSavedTvs = !wakes.isEmpty();
         String manualBlock = "<input id='ip' value='" + TextUtils.htmlEncode(savedIp) + "' placeholder='192.168.1.100'>"
             + "<button onclick=\"AndroidBridge.connectIp(document.getElementById('ip').value)\">اتصال بالتلفاز</button>";
-        String manualSection = hasSavedTvs
-            ? "<details class='manual'><summary>إدخال عنوان IP يدوياً</summary><div class='m-in'>" + manualBlock + "</div></details>"
-            : manualBlock;
+        String manualSection = manualBlock;
         String html = "<!doctype html><html lang='ar' dir='rtl'><head><meta charset='utf-8'>"
             + "<meta name='viewport' content='width=device-width,initial-scale=1'>"
             + "<meta http-equiv='Content-Security-Policy' content=\"default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; media-src blob:; base-uri 'none'\">"
@@ -1316,17 +1322,33 @@ public class MainActivity extends Activity {
             + "button{width:100%;padding:13px;border-radius:14px;border:none;background:linear-gradient(180deg,#F5DF9F,#C99A2B);color:#060D11;font-size:15px;font-weight:700;margin-bottom:10px;}"
             + "button:disabled{opacity:.7;}"
             + ".sec{background:#182B34;color:#E6C373;border:1px solid rgba(230,195,115,.25);}"
+            + ".found{display:flex;align-items:center;gap:12px;width:100%;background:#0A151B;color:#F5F1E6;border:1px solid rgba(230,195,115,.45);border-radius:16px;padding:14px;margin-bottom:10px;text-align:right;font-weight:400}"
+            + ".found svg{width:30px;height:30px;flex:none;stroke:#E6C373;fill:none;stroke-width:1.7}.found span{flex:1;min-width:0}.found b{display:block;font-size:16px}.found small{display:block;font-size:13px;color:rgba(245,241,230,.7)}.found:active{background:#182B34}"
+            + ".look{display:flex;align-items:center;justify-content:center;gap:10px;min-height:44px;font-size:14px;color:rgba(245,241,230,.78)}.spin{width:18px;height:18px;border:2px solid rgba(230,195,115,.25);border-top-color:#E6C373;border-radius:50%;animation:s .8s linear infinite}@keyframes s{to{transform:rotate(360deg)}}"
+            + ".tips{margin:6px 0 10px;padding:0 18px 0 0;text-align:right;font-size:13.5px;line-height:1.8;color:rgba(245,241,230,.78)}"
             + ".manual{margin-top:8px;text-align:center;}.manual summary{cursor:pointer;font-size:13px;color:rgba(245,241,230,.65);padding:8px 0;list-style:none;}.m-in{margin-top:10px;}"
             + "</style></head><body><div class='card'>"
-            + "<h1>الاتصال بالتلفاز</h1><p id='st'>" + TextUtils.htmlEncode(msg) + "</p>"
+            + "<h1>اختر التلفاز</h1><p id='st'" + (msg.isEmpty() ? " hidden" : "") + ">" + TextUtils.htmlEncode(msg) + "</p>"
+            + "<div id='tvs' aria-live='polite'></div><div class='look' id='look'><span class='spin'></span><span id='lt'>نبحث عن التلفازات على شبكتك…</span></div>"
             + (hasSavedTvs ? "<div class='watch'><span class='dot'></span><span id='wt'>مراقبة تلقائية — سيتصل فوراً عند تشغيل التلفاز</span></div>" : "")
             + wakes
+            + "<details class='manual' id='other'><summary>لا ترى تلفازك؟ طرق أخرى</summary><div class='m-in'>"
+            + "<ul class='tips'><li>شغّل التلفاز.</li><li>وصّل الهاتف والتلفاز بشبكة الواي فاي نفسها.</li><li>إن كان على هاتفك VPN فأوقفه مؤقتًا.</li></ul>"
             + "<video id='camera' autoplay muted playsinline hidden style='width:100%;aspect-ratio:1;object-fit:cover;border-radius:16px'></video>"
             + "<button id='qr'>مسح رمز QR</button>"
-            + "<button class='sec' onclick='AndroidBridge.rescanLan()'>البحث عن تلفاز LG عبر Wi-Fi</button>"
             + "<script defer src='/jsQR.js'></script><script defer src='/pair.js'></script>"
             + manualSection
-            + "</div><script>"
+            + "</div></details></div><script>"
+            + "var seen={},box=document.getElementById('tvs');"
+            + "window.__tv=function(t){var b=seen[t.ip];if(!b){b=seen[t.ip]=document.createElement('button');b.className='found';b.type='button';"
+            + "b.innerHTML=\"<svg viewBox='0 0 24 24' aria-hidden='true'><rect x='2' y='4' width='20' height='13' rx='2'/><path d='M8 21h8M12 17v4'/></svg><span><b></b><small></small></span>\";box.appendChild(b);"
+            + "var saved=document.querySelector(\".tv-row[data-ip='\"+t.ip+\"']\");if(saved)saved.hidden=true;}"
+            + "b.querySelector('b').textContent=t.name||('تلفاز '+t.ip);"
+            + "b.querySelector('small').textContent=t.blocked?'الـ VPN على هاتفك يمنع الوصول إليه. أوقفه ثم أعد المحاولة.':t.paired?'مرتبط بهذا الهاتف':t.awake?'اضغط للاتصال':'في وضع الاستعداد';"
+            + "b.onclick=function(){if(t.blocked)return;b.querySelector('small').textContent='جارٍ الاتصال…';AndroidBridge.connectIp(t.ip);};"
+            + "document.getElementById('lt').textContent='نبحث عن المزيد…';};"
+            + "window.__scanned=function(){var n=Object.keys(seen).length;document.getElementById('lt').textContent=n?'هذه كل التلفازات التي وجدناها':'لم نجد تلفازًا بعد. ما زلنا نبحث…';"
+            + "document.querySelector('.spin').hidden=!!n;if(!n)document.getElementById('other').open=true;};"
             + "function wakeTv(btn,mac,ip){document.querySelectorAll('.wake-btn:disabled').forEach(function(b){b.disabled=false;b.textContent='تشغيل والاتصال';});btn.disabled=true;btn.textContent='جارٍ التشغيل…';var w=document.getElementById('wt');if(w)w.textContent='تم إرسال أمر التشغيل — جارٍ الاتصال تلقائياً…';AndroidBridge.wakeAndConnect(mac,ip);}"
             + "window.__onWakeTimeout=function(ip){var row=document.querySelector(\".tv-row[data-ip='\"+ip+\"'] .wake-btn\");if(row){row.disabled=false;row.textContent='إعادة المحاولة';}var w=document.getElementById('wt');if(w)w.textContent='لم يستجب التلفاز بعد — تأكد من تفعيل Mobile TV On';};"
             + "</script></body></html>";
@@ -1344,7 +1366,10 @@ public class MainActivity extends Activity {
             offlineScreenGen = gen;
             pairingHtml = html;
             webView.loadUrl(LOCAL_PAGE);
-            if (resumed && !savedTvBases().isEmpty()) startOfflineAutoWatch(gen);
+            if (resumed) {
+                if (!savedTvBases().isEmpty()) startOfflineAutoWatch(gen);
+                mainHandler.postDelayed(() -> { if (gen == loadGen.get()) startFinder(gen, auto); }, 350); // page first
+            } else finderAuto = auto;
         });
     }
 
@@ -1371,12 +1396,13 @@ public class MainActivity extends Activity {
         });
         pool.execute(() -> {
             boolean alive = isIslamicTv(base, probeTimeoutMs);
+            String studio = alive ? studioUrl(base, fullUrl) : fullUrl;
             runOnUiThread(() -> {
                 if (gen != loadGen.get() || isDestroyed() || isFinishing()) return;
                 cancelDelayedSplash();
                 if (alive) {
                     saveTvBase(base);
-                    loadLiveUrl(fullUrl, fallbackToScan);
+                    loadLiveUrl(studio, fallbackToScan);
                 } else if (fallbackToScan) {
                     scanLanAndLoad(base);
                 } else {
@@ -1389,7 +1415,7 @@ public class MainActivity extends Activity {
     private void autoDiscoverAndLoad() {
         String saved = prefs.getString(KEY_HOST, "");
         if (isLanTv(Uri.parse(saved))) {
-            verifyAndLoadTv(saved, saved + "/customize", true, 650,
+            verifyAndLoadTv(saved, saved + "/customize", true, 1500,
                 "تعذّر الاتصال بالتلفاز. تأكد من الاتصال بنفس شبكة الواي فاي.");
             return;
         }
@@ -1466,7 +1492,7 @@ public class MainActivity extends Activity {
             } catch (org.json.JSONException ignored) {}
 
             if (!knownSet.isEmpty()) {
-                String hit = probeParallel(new ArrayList<>(knownSet), 400, 800, 48, 1200);
+                String hit = probeParallel(new ArrayList<>(knownSet), 1200, 1500, 48, 2000);
                 if (gen != loadGen.get()) return;
                 if (hit != null) {
                     runOnUiThread(() -> {
@@ -1478,27 +1504,8 @@ public class MainActivity extends Activity {
                 }
             }
 
-            // Fast parallel LAN /24 subnet scan on port 8085 (48 threads, returns on first live TV)
-            String prefix = detectLanPrefix();
-            if (prefix != null) {
-                List<String> subnet = new ArrayList<>(253);
-                for (int i = 2; i <= 254; i++) {
-                    String candidate = "http://" + prefix + i + ":8085";
-                    if (!candidate.equals(skipBase)) subnet.add(candidate);
-                }
-                String found = probeParallel(subnet, 280, 700, 48, 3500);
-                if (gen != loadGen.get()) return;
-                if (found != null) {
-                    runOnUiThread(() -> {
-                        if (gen != loadGen.get() || isDestroyed() || isFinishing()) return;
-                        saveTvBase(found);
-                        loadLiveUrl(found + "/customize", false);
-                    });
-                    return;
-                }
-            }
-            if (gen != loadGen.get()) return;
-            showOfflineDiscoveryScreen(gen, "لم نجد تلفازًا متصلًا على الشبكة الآن. تأكد أن التلفاز يعمل وأدخل عنوانه:");
+            // Then the whole home network, on a page that lists every TV as it answers.
+            showOfflineDiscoveryScreen(gen, "", true);
         });
     }
 
@@ -1542,13 +1549,22 @@ public class MainActivity extends Activity {
         return health != null;
     }
 
-    private JSONObject tvHealth(String base, int timeoutMs) {
+    private JSONObject tvHealth(String base, int timeoutMs) { return tvHealth(base, timeoutMs, timeoutMs, null); }
+
+    private JSONObject tvHealth(String base, int connectMs, int readMs, Network net) {
+        JSONObject obj = getJson(base + "/api/health", connectMs, readMs, net);
+        return obj != null && obj.optBoolean("ok", false) && obj.has("tv") && obj.has("audioBackend") && obj.has("version") ? obj : null;
+    }
+
+    /** {@code net}: send it over this network even when a VPN is on; null uses the phone's normal route. */
+    private JSONObject getJson(String url, int connectMs, int readMs, Network net) {
         HttpURLConnection conn = null;
         try {
-            conn = (HttpURLConnection) new URL(base + "/api/health").openConnection();
+            URL target = new URL(url);
+            conn = (HttpURLConnection) (net != null ? net.openConnection(target, java.net.Proxy.NO_PROXY) : target.openConnection());
             conn.setInstanceFollowRedirects(false);
-            conn.setConnectTimeout(timeoutMs);
-            conn.setReadTimeout(timeoutMs);
+            conn.setConnectTimeout(connectMs);
+            conn.setReadTimeout(readMs);
             if (conn.getResponseCode() != 200) return null;
             byte[] buf = new byte[4096];
             int total = 0;
@@ -1559,8 +1575,7 @@ public class MainActivity extends Activity {
                 }
             }
             if (total <= 0) return null;
-            JSONObject obj = new JSONObject(new String(buf, 0, total, StandardCharsets.UTF_8));
-            return obj.optBoolean("ok", false) && obj.has("tv") && obj.has("audioBackend") && obj.has("version") ? obj : null;
+            return new JSONObject(new String(buf, 0, total, StandardCharsets.UTF_8));
         } catch (Exception e) {
             return null;
         } finally {
@@ -1568,55 +1583,141 @@ public class MainActivity extends Activity {
         }
     }
 
-    private static String prefixFromAddress(InetAddress addr) {
-        if (!(addr instanceof Inet4Address) || addr.isLoopbackAddress() || addr.isLinkLocalAddress()) return null;
-        String host = addr.getHostAddress();
-        if (!lanIp(host)) return null;
-        int dot = host.lastIndexOf('.');
-        return dot > 0 ? host.substring(0, dot + 1) : null;
+    /** One Wi-Fi or cable network the phone is on. {@code net} is null when only the interface is known. */
+    private static final class Lan {
+        final Network net; final byte[] addr; final int prefix;
+        Lan(Network net, byte[] addr, int prefix) { this.net = net; this.addr = addr; this.prefix = prefix; }
     }
 
+    // With a VPN on, the "active" network is the VPN, and mobile data can also carry a 10.x address. Ask for the
+    // Wi-Fi or cable networks by name, so the search runs on the home network.
     @SuppressWarnings("deprecation")
-    private String detectLanPrefix() {
+    private List<Lan> homeNetworks() {
+        List<Lan> out = new ArrayList<>();
         try {
             ConnectivityManager cm = (ConnectivityManager) getApplicationContext().getSystemService(Context.CONNECTIVITY_SERVICE);
-            if (cm != null) {
-                Network active = cm.getActiveNetwork();
-                LinkProperties lp = active != null ? cm.getLinkProperties(active) : null;
-                if (lp != null) {
-                    for (LinkAddress la : lp.getLinkAddresses()) {
-                        String prefix = prefixFromAddress(la.getAddress());
-                        if (prefix != null) return prefix;
-                    }
+            for (Network net : cm.getAllNetworks()) {
+                NetworkCapabilities caps = cm.getNetworkCapabilities(net);
+                LinkProperties lp = cm.getLinkProperties(net);
+                if (caps == null || lp == null || caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
+                        || !(caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) || caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET))) continue;
+                for (LinkAddress la : lp.getLinkAddresses()) {
+                    byte[] a = la.getAddress().getAddress();
+                    if (TvScan.privateV4(a)) out.add(new Lan(net, a, la.getPrefixLength()));
                 }
             }
         } catch (Exception ignored) {}
+        if (!out.isEmpty()) return out;
+        // The phone's own hotspot is not a Network. Tunnels and mobile data are never the home network.
         try {
             Enumeration<NetworkInterface> ifaces = NetworkInterface.getNetworkInterfaces();
-            if (ifaces != null) {
-                while (ifaces.hasMoreElements()) {
-                    NetworkInterface nif = ifaces.nextElement();
-                    if (!nif.isUp() || nif.isLoopback()) continue;
-                    Enumeration<InetAddress> addrs = nif.getInetAddresses();
-                    while (addrs.hasMoreElements()) {
-                        String prefix = prefixFromAddress(addrs.nextElement());
-                        if (prefix != null) return prefix;
-                    }
+            while (ifaces != null && ifaces.hasMoreElements()) {
+                NetworkInterface nif = ifaces.nextElement();
+                if (!nif.isUp() || nif.isLoopback() || nif.isPointToPoint()
+                        || nif.getName().matches("(?:tun|ppp|rmnet|ccmni|pdp|clat|v4-|dummy|wg).*")) continue;
+                for (InterfaceAddress ia : nif.getInterfaceAddresses()) {
+                    byte[] a = ia.getAddress().getAddress();
+                    if (TvScan.privateV4(a)) out.add(new Lan(null, a, ia.getNetworkPrefixLength()));
                 }
             }
         } catch (Exception ignored) {}
+        return out;
+    }
+
+    private boolean vpnActive() {
         try {
-            WifiManager wm = (WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE);
-            if (wm == null) return null;
-            WifiInfo info = wm.getConnectionInfo();
-            int ip = info != null ? info.getIpAddress() : 0;
-            if (ip == 0) return null;
-            int a = (ip & 0xff), b = ((ip >> 8) & 0xff), c = ((ip >> 16) & 0xff);
-            String prefix = a + "." + b + "." + c + ".";
-            return lanIp(prefix + "1") ? prefix : null;
-        } catch (Exception e) {
-            return null;
-        }
+            ConnectivityManager cm = (ConnectivityManager) getApplicationContext().getSystemService(Context.CONNECTIVITY_SERVICE);
+            NetworkCapabilities caps = cm.getNetworkCapabilities(cm.getActiveNetwork());
+            return caps != null && caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN);
+        } catch (Exception e) { return false; }
+    }
+
+    private String detectLanPrefix() {
+        for (Lan lan : homeNetworks()) return (lan.addr[0] & 0xff) + "." + (lan.addr[1] & 0xff) + "." + (lan.addr[2] & 0xff) + ".";
+        return null;
+    }
+
+    // ── Finding every TV ──────────────────────────────────────────────────────────────────────────────────────
+    private final AtomicInteger finderGen = new AtomicInteger();
+    /** TVs that proved themselves at a new address: Studio gets the PIN once, because its own storage is per address. */
+    private final Set<String> movedTvs = ConcurrentHashMap.newKeySet();
+
+    /** Tries every address on the home network. {@code onFound} runs on a worker thread, once per TV. */
+    private void findTvs(int gen, Consumer<JSONObject> onFound, Runnable done) {
+        pool.execute(() -> {
+            BooleanSupplier stop = () -> gen != finderGen.get() || isDestroyed() || isFinishing();
+            Set<String> seen = ConcurrentHashMap.newKeySet();
+            boolean vpn = vpnActive();
+            for (Lan lan : homeNetworks()) {
+                TvScan.run(TvScan.hosts(lan.addr, lan.prefix), ip -> {
+                    String base = "http://" + ip + ":8085";
+                    JSONObject health = tvHealth(base, TvScan.CONNECT_MS, TvScan.READ_MS, lan.net);
+                    if (health == null || stop.getAsBoolean()) return;
+                    String id = health.optString("deviceId");
+                    if (!seen.add(PinVault.validId(id) ? id : ip)) return;
+                    if (PinVault.validId(id)) fleetIds.put(base, id);
+                    try {
+                        JSONObject tv = new JSONObject().put("ip", ip).put("id", PinVault.validId(id) ? id : "")
+                            .put("name", health.optString("name", "")).put("awake", health.optBoolean("awake", true))
+                            .put("paired", recognise(base, ip, id, lan.net))
+                            .put("blocked", vpn && tvHealth(base, TvScan.CONNECT_MS, TvScan.READ_MS, null) == null);
+                        if (!stop.getAsBoolean()) onFound.accept(tv);
+                    } catch (JSONException impossible) { /* plain strings and booleans */ }
+                }, stop);
+                if (stop.getAsBoolean()) return;
+            }
+            mainHandler.post(() -> { if (!stop.getAsBoolean()) done.run(); });
+        });
+    }
+
+    /** True for a TV this phone is paired with, at its old address or, after it proves who it is, at a new one. */
+    private boolean recognise(String base, String ip, String id, Network net) {
+        if (!PinVault.validId(id)) return false;
+        if (!vault.getForHost(base, id).isEmpty()) return true;
+        byte[] random = new byte[16];
+        new java.security.SecureRandom().nextBytes(random);
+        StringBuilder nonce = new StringBuilder();
+        for (byte b : random) nonce.append(String.format(Locale.ROOT, "%02x", b & 0xff));
+        String expected = vault.expectedProof(id, nonce.toString(), ip);
+        if (expected.isEmpty()) return false;
+        JSONObject answer = getJson(base + "/api/pair/prove?nonce=" + nonce, TvScan.CONNECT_MS, TvScan.READ_MS, net);
+        if (answer == null || !MessageDigest.isEqual(expected.getBytes(StandardCharsets.UTF_8),
+                answer.optString("proof").getBytes(StandardCharsets.UTF_8))) return false;
+        vault.rebind(base, id);
+        movedTvs.add(base);
+        return true;
+    }
+
+    private String studioUrl(String base, String fullUrl) {
+        String id = fleetIds.get(base);
+        if (id == null || !fullUrl.equals(base + "/customize") || !movedTvs.remove(base)) return fullUrl;
+        String pin = vault.getForHost(base, id);
+        return pin.isEmpty() ? fullUrl : fullUrl + "#pin=" + pin;
+    }
+
+    /** Keeps the search page filled while it is open. {@code auto}: open the TV by itself when there is no choice to make. */
+    private void startFinder(final int gen, final boolean auto) {
+        final int finder = finderGen.incrementAndGet();
+        final List<String> found = java.util.Collections.synchronizedList(new ArrayList<>());
+        finderAuto = auto;
+        BooleanSupplier here = () -> offlineScreenVisible && gen == loadGen.get() && resumed && finder == finderGen.get();
+        findTvs(finder, tv -> mainHandler.post(() -> {
+            if (!here.getAsBoolean()) return;
+            String base = "http://" + tv.optString("ip") + ":8085";
+            if (!tv.optBoolean("blocked")) found.add(base);
+            if (auto && tv.optBoolean("paired") && !tv.optBoolean("blocked")) { openFoundTv(base); return; }
+            webView.evaluateJavascript("window.__tv&&window.__tv(" + tv + ")", null);
+        }), () -> {
+            if (!here.getAsBoolean()) return;
+            if (auto && found.size() == 1) { openFoundTv(found.get(0)); return; }
+            webView.evaluateJavascript("window.__scanned&&window.__scanned()", null);
+            mainHandler.postDelayed(() -> { if (here.getAsBoolean()) startFinder(gen, false); }, 6000);
+        });
+    }
+    private boolean finderAuto;
+
+    private void openFoundTv(String base) {
+        verifyAndLoadTv(base, base + "/customize", false, 3000, "التلفاز لا يرد الآن. تأكد أنه يعمل.");
     }
 
     // Physical Android Volume Up/Down keys control the active LG TV directly!
@@ -1894,6 +1995,11 @@ public class MainActivity extends Activity {
                 if (lan != null && !targets.contains(lan + "255")) targets.add(lan + "255");
                 try (DatagramSocket sock = new DatagramSocket()) {
                     sock.setBroadcast(true);
+                    for (Lan home : homeNetworks()) {
+                        if (home.net == null) continue;
+                        try { home.net.bindSocket(sock); } catch (java.io.IOException vpnOnly) { /* keep the default route */ }
+                        break;
+                    }
                     int[] ports = new int[]{ 9, 7 };
                     for (int burst = 0; burst < 3; burst++) {
                         if (wakeGen != 0 && wakeGen != loadGen.get()) return;
@@ -2108,6 +2214,28 @@ public class MainActivity extends Activity {
             saveDevicePinForHost(currentTvBase, deviceId, pin);
         }
 
+        @JavascriptInterface public void saveDeviceKey(String base, String deviceId, String key) {
+            if (boundDevice(base, deviceId)) vault.saveKey(deviceId, key);
+        }
+
+        /** The name the TV shows when it asks whether to allow this phone. */
+        @JavascriptInterface public String deviceName() {
+            String name = null;
+            try { name = Settings.Global.getString(getContentResolver(), Settings.Global.DEVICE_NAME); } catch (Exception ignored) {}
+            return name == null || name.trim().isEmpty() ? Build.MANUFACTURER + " " + Build.MODEL : name.trim();
+        }
+
+        /** Studio's list of TVs: each one found is reported through window.__onTvFound. */
+        @JavascriptInterface public void findTvs() {
+            whenTrusted(() -> {
+                String origin = currentTvBase;
+                MainActivity.this.findTvs(finderGen.incrementAndGet(), tv -> mainHandler.post(() -> {
+                    if (trustedPage() && origin.equals(currentTvBase))
+                        webView.evaluateJavascript("window.__onTvFound&&window.__onTvFound(" + tv + ")", null);
+                }), () -> {});
+            });
+        }
+
         @JavascriptInterface public void saveDevicePinForHost(String base, String deviceId, String pin) {
             if (boundDevice(base, deviceId)) vault.saveForHost(base, deviceId, pin);
         }
@@ -2131,7 +2259,7 @@ public class MainActivity extends Activity {
                     return;
                 }
                 String base = "http://" + clean + ":8085";
-                verifyAndLoadTv(base, base + "/customize", false, 1500,
+                verifyAndLoadTv(base, base + "/customize", false, 3000,
                     "لم يتم العثور على خدمة الواجهة الإسلامية على هذا العنوان.");
             });
         }
@@ -2146,6 +2274,7 @@ public class MainActivity extends Activity {
     protected void onPause() {
         super.onPause();
         resumed = false;
+        finderGen.incrementAndGet();
         cancelOfflineWatch();
     }
 
@@ -2153,8 +2282,9 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         resumed = true;
-        if (offlineScreenVisible && offlineScreenGen == loadGen.get() && !savedTvBases().isEmpty()) {
-            startOfflineAutoWatch(offlineScreenGen);
+        if (offlineScreenVisible && offlineScreenGen == loadGen.get()) {
+            if (!savedTvBases().isEmpty()) startOfflineAutoWatch(offlineScreenGen);
+            startFinder(offlineScreenGen, finderAuto);
         }
     }
 

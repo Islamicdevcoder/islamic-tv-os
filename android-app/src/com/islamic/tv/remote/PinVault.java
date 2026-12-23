@@ -14,14 +14,17 @@ import java.util.Locale;
 import java.util.Map;
 import javax.crypto.Cipher;
 import javax.crypto.KeyGenerator;
+import javax.crypto.Mac;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.GCMParameterSpec;
+import javax.crypto.spec.SecretKeySpec;
 
 /** Called from the Studio bridge thread, never the UI thread. */
 final class PinVault {
     private static final String LEGACY = "device_pins";
     private static final String PREFIX = "device_pin_gcm_";
     private static final String HOST = "device_pin_host_";
+    private static final String KEY = "device_key_gcm_"; // proves a TV that moved to a new address
     private static final String PROVIDER = "AndroidKeyStore";
     private static final String ALIAS = "com.islamic.tv.remote.pins.v1";
     private final SharedPreferences prefs;
@@ -47,6 +50,17 @@ final class PinVault {
                 .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
                 .setKeySize(256).build());
         return generator.generateKey();
+    }
+
+    private static String decrypt(String id, String value) throws Exception {
+        String[] fields = value.split(":", -1);
+        if (fields.length != 2) return "";
+        byte[] iv = Base64.decode(fields[0], Base64.NO_WRAP);
+        if (iv.length != 12) return "";
+        Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+        cipher.init(Cipher.DECRYPT_MODE, key(), new GCMParameterSpec(128, iv));
+        cipher.updateAAD(id.getBytes(StandardCharsets.UTF_8));
+        return new String(cipher.doFinal(Base64.decode(fields[1], Base64.NO_WRAP)), StandardCharsets.UTF_8);
     }
 
     private static String encrypt(String id, String pin) throws Exception {
@@ -107,6 +121,40 @@ final class PinVault {
         return base.equals(host) ? get(id) : "";
     }
 
+    synchronized void saveKey(String deviceId, String deviceKey) {
+        if (!validId(deviceId) || deviceKey == null || !deviceKey.matches("[a-f0-9]{32}")) return;
+        String id = deviceId.toLowerCase(Locale.ROOT);
+        try { prefs.edit().putString(KEY + id, encrypt("key:" + id, deviceKey)).apply(); }
+        catch (Exception unavailable) { /* Without it a moved TV is simply paired again. */ }
+    }
+
+    /** What a paired TV must answer to {@code nonce} at {@code ip}, or "" when this phone holds no key for it. */
+    synchronized String expectedProof(String deviceId, String nonce, String ip) {
+        if (!validId(deviceId)) return "";
+        String id = deviceId.toLowerCase(Locale.ROOT);
+        try {
+            String value = prefs.getString(KEY + id, null);
+            if (value == null || get(id).isEmpty()) return "";
+            Mac mac = Mac.getInstance("HmacSHA256");
+            mac.init(new SecretKeySpec(decrypt("key:" + id, value).getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+            StringBuilder hex = new StringBuilder();
+            for (byte b : mac.doFinal(("itv-pair-1|" + nonce + "|" + id + "|" + ip).getBytes(StandardCharsets.UTF_8))) {
+                hex.append(String.format(Locale.ROOT, "%02x", b & 0xff));
+            }
+            return hex.toString();
+        } catch (Exception invalid) {
+            return "";
+        }
+    }
+
+    /** Binds the saved PIN to the TV's new address. Call only after the TV answered expectedProof(). */
+    synchronized void rebind(String base, String deviceId) {
+        if (base == null || !validId(deviceId)) return;
+        String id = deviceId.toLowerCase(Locale.ROOT);
+        prefs.edit().putString(HOST + id, base).apply();
+        if (sessionHosts.containsKey(id)) sessionHosts.put(id, base);
+    }
+
     private synchronized String get(String deviceId) {
         if (!validId(deviceId)) return "";
         String id = deviceId.toLowerCase(Locale.ROOT);
@@ -115,14 +163,7 @@ final class PinVault {
         try {
             String value = prefs.getString(PREFIX + id, null);
             if (value == null) return "";
-            String[] fields = value.split(":", -1);
-            if (fields.length != 2) return "";
-            byte[] iv = Base64.decode(fields[0], Base64.NO_WRAP);
-            if (iv.length != 12) return "";
-            Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
-            cipher.init(Cipher.DECRYPT_MODE, key(), new GCMParameterSpec(128, iv));
-            cipher.updateAAD(id.getBytes(StandardCharsets.UTF_8));
-            String pin = new String(cipher.doFinal(Base64.decode(fields[1], Base64.NO_WRAP)), StandardCharsets.UTF_8);
+            String pin = decrypt(id, value);
             if (!pin.matches("[0-9]{4}")) return "";
             session.put(id, pin);
             return pin;

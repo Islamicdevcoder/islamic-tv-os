@@ -5397,6 +5397,12 @@
     el.style.zIndex = '';
     el.setAttribute('aria-hidden', 'true');
     if (el.id === 'suhoor-modal' && activeSuhoor) suhoorAction('dismiss');
+    if (el.id === 'picker-modal' && PK.tag.indexOf('pair:') === 0) { // Back or X on "let this phone control the TV?" means no
+      const id = PK.tag.slice(5);
+      PK.tag = '';
+      clearTimeout(pairTimer);
+      companionPost('/api/pair/decide', { id, allow: false });
+    }
     if (el.id === 'pin-modal') {
       PIN.request++;
       if (PIN.onCancel) PIN.onCancel();
@@ -5416,8 +5422,10 @@
   }
   function closeAllModals() { while (modalStack.length) closeModal(); }
 
-  const PK = { items: [], onPick: null };
+  const PK = { items: [], onPick: null, holdUntil: 0, tag: '' };
   function openPicker(o) {
+    PK.holdUntil = o.holdMs ? Date.now() + o.holdMs : 0;
+    PK.tag = o.tag || '';
     PK.items = o.items;
     PK.onPick = o.onPick;
     $('#picker-title').textContent = o.title;
@@ -5433,10 +5441,34 @@
     const pm = $('#picker-modal');
     if (topModal() === pm) setFocus(defaultFocus()); else openModal(pm);
   }
+  // A phone on the home network asks to control this TV. OK presses in the first second and a bit belong to whatever
+  // was on screen before, so they do not answer.
+  let pairTimer = null;
+  function closePairRequest(id) {
+    clearTimeout(pairTimer);
+    if (PK.tag === 'pair:' + id && topModal() === $('#picker-modal')) { PK.tag = ''; closeModal(); }
+  }
+  function showPairRequest(req) {
+    if (!req || !req.id) return;
+    closeAllModals(); closeNightDim(); closeDhikrFocus();
+    if (MJ.open) closeMasjid();
+    openPicker({
+      title: T('pairAsk'), sub: req.name ? '\u2068' + req.name + '\u2069 · ' + T('pairAskSub') : T('pairAskSub'), cols: 2, tag: 'pair:' + req.id, holdMs: 1200,
+      items: [{ label: T('pairAllow'), allow: true }, { label: T('pairDeny'), allow: false }],
+      onPick: (it) => {
+        clearTimeout(pairTimer);
+        companionPost('/api/pair/decide', { id: req.id, allow: it.allow === true })
+          .then((ok) => toast(T(!ok ? 'pairExpired' : it.allow ? 'pairDone' : 'pairDenied')));
+      }
+    });
+    clearTimeout(pairTimer);
+    pairTimer = setTimeout(() => closePairRequest(req.id), Math.max(1000, Math.min(60000, +req.ms || 60000)));
+  }
   function pickerPick(i) {
     const it = PK.items[+i], fn = PK.onPick;
-    if (!it) return;
+    if (!it || Date.now() < PK.holdUntil) return;
     if (it.drill) { fn(it); return; }
+    PK.tag = '';
     closeModal();
     if (fn) fn(it);
   }
@@ -7315,6 +7347,10 @@
               if (window.IslamicQibla && typeof window.IslamicQibla.open === 'function') window.IslamicQibla.open();
               else if (window.QiblaScreen && typeof window.QiblaScreen.open === 'function') window.QiblaScreen.open();
               else if (ACTIONS.openQibla) ACTIONS.openQibla();
+            } else if (act === 'pair-request') {
+              showPairRequest(pl);
+            } else if (act === 'pair-closed') {
+              closePairRequest(pl.id);
             } else if (act === 'pair-prompt') {
               const showPin = (p) => { if (p) toast(T('tstPairPin', { pin: p }), 20000); };
               if (pl && pl.pin) showPin(pl.pin);

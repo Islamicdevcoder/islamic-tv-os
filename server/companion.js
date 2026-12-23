@@ -4164,6 +4164,77 @@ const CustomCtrl = (() => {
     }
   } catch (_) {}
 
+  // One-tap pairing. A phone asks, the person at the TV presses Allow, and the phone that asked gets the pairing PIN
+  // plus a 128-bit key. With the key it can later recognise this TV at a new address (see provePair) without ever
+  // sending the PIN to an unknown device.
+  const PAIR_TTL_MS = 60000, PAIR_DENY_MS = 60000;
+  const pairKeyPath = path.join(storageDir, 'pair-key.txt');
+  let pairKey = '';
+  try { pairKey = fs.readFileSync(pairKeyPath, 'utf8').trim(); } catch (_) {}
+  if (!/^[a-f0-9]{32}$/.test(pairKey)) {
+    pairKey = crypto.randomBytes(16).toString('hex');
+    try { fs.writeFileSync(pairKeyPath, pairKey, { mode: 0o600 }); } catch (_) {}
+  }
+  let pairReq = null;
+  const pairDenied = new Map();
+  const peerIp = req => String((req.socket && req.socket.remoteAddress) || '').replace(/^::ffff:/, '');
+  function endPairReq(state) {
+    if (!pairReq) return;
+    if (state) pairReq.state = state;
+    TvMedia.emitEvent({ type: 'remote-cmd', action: 'pair-closed', act: 'pair-closed', payload: { id: pairReq.id } });
+  }
+  async function requestPair(req, body) {
+    if (isLoopbackReq(req)) fail(403, 'Ask from the phone');
+    const ip = peerIp(req), now = Date.now();
+    if (PinGuard.frozen()) PinGuard.tooMany(PinGuard.frozen(), 'Pairing is paused after too many wrong attempts');
+    for (const [k, until] of pairDenied) if (until <= now) pairDenied.delete(k);
+    if (pairDenied.has(ip)) PinGuard.tooMany(pairDenied.get(ip) - now, 'The TV declined this phone');
+    const waiting = pairReq && pairReq.state === 'pending' && pairReq.until > now;
+    if (waiting && pairReq.ip !== ip) fail(409, 'Another phone is waiting for approval');
+    const awake = DisplayCtrl.getStatus().powerState === 'Active';
+    if (!awake) return { ok: true, awake: false, approve: false };
+    const name = cleanStr(body.name, 40).replace(/[^\p{L}\p{N} ._()'-]/gu, '').trim();
+    if (!waiting || now - pairReq.at > 3000) {
+      if (waiting) endPairReq('replaced');
+      pairReq = { id: crypto.randomBytes(8).toString('hex'), secret: crypto.randomBytes(16).toString('hex'), ip, name,
+        at: now, until: now + PAIR_TTL_MS, state: 'pending' };
+      console.log('[pair] ' + ip + ' asks to pair' + (name ? ' (' + name + ')' : ''));
+    }
+    const r = pairReq;
+    // The Allow dialog lives in the launcher. Over another app only the PIN can be shown, as a notification.
+    const fg = hasLuna ? await FgApp.get().catch(() => null) : { appId: 'com.webos.app.home' };
+    const approve = TvMedia.launcherCount() > 0 && !!fg && fg.appId === 'com.webos.app.home';
+    if (approve) TvMedia.emitEvent({ type: 'remote-cmd', action: 'pair-request', act: 'pair-request',
+      payload: { id: r.id, name: r.name, ms: Math.max(1000, r.until - Date.now()) } });
+    const pin = approve ? null : await showPinOnTv(req);
+    return { ok: true, awake: true, approve, pinShown: !!(pin && (pin.shown || pin.throttled)), ticket: r.secret, expiresIn: Math.ceil((r.until - Date.now()) / 1000) };
+  }
+  function pairStatus(req, ticket) {
+    const r = pairReq;
+    if (!r || !/^[a-f0-9]{32}$/.test(String(ticket)) || !safeEqualStr(ticket, r.secret) || peerIp(req) !== r.ip) return { ok: true, state: 'expired' };
+    if (r.state === 'pending' && r.until <= Date.now()) { endPairReq('expired'); }
+    if (r.state !== 'approved') return { ok: true, state: r.state === 'pending' || r.state === 'denied' ? r.state : 'expired' };
+    pairReq = null; // handed over once
+    return { ok: true, state: 'approved', pin: studioPin, key: pairKey };
+  }
+  function decidePair(req, body) {
+    if (!isLoopbackReq(req)) fail(403, 'Only the TV can approve');
+    const r = pairReq;
+    if (!r || r.state !== 'pending' || r.until <= Date.now() || body.id !== r.id) fail(410, 'The request has expired');
+    r.until = Date.now() + 30000;
+    if (body.allow !== true) pairDenied.set(r.ip, Date.now() + PAIR_DENY_MS);
+    endPairReq(body.allow === true ? 'approved' : 'denied');
+    console.log('[pair] ' + r.ip + (body.allow === true ? ' allowed' : ' declined') + ' at the TV');
+    return { ok: true };
+  }
+  // Proves this is the TV the phone paired with. The proof covers the address the phone dialled, so another device
+  // cannot pass this TV's answer off as its own; the key is random, so the answer reveals nothing about it or the PIN.
+  function provePair(req, nonce) {
+    if (!/^[a-f0-9]{32}$/.test(String(nonce))) fail(400, 'Invalid nonce');
+    const ip = String(req.socket.localAddress || '').replace(/^::ffff:/, '');
+    return { ok: true, deviceId, proof: crypto.createHmac('sha256', pairKey).update('itv-pair-1|' + nonce + '|' + deviceId.toLowerCase() + '|' + ip).digest('hex') };
+  }
+
   async function showPinOnTv(req) {
     const ip = String((req && req.socket && req.socket.remoteAddress) || 'unknown');
     const now = Date.now();
@@ -4845,6 +4916,7 @@ const CustomCtrl = (() => {
     getStudioHtml,
     readStudioHtml,
     requirePin,
+    requestPair, pairStatus, decidePair, provePair, pairKey: () => pairKey,
     showPinOnTv,
     getDeviceId: () => deviceId,
     isLoopbackReq,
@@ -8169,6 +8241,14 @@ const server = http.createServer(async (req,res) => {
     } else if (route === '/api/remote/report' && req.method === 'POST') {
       if (!CustomCtrl.isLoopbackReq(req)) fail(403, 'Loopback only');
       result = await RemoteCtrl.report(objectBody(await readBody(req, 262144)));
+    } else if (route.startsWith('/api/pair/')) {
+      res.setHeader('Cache-Control', 'no-store');
+      if (route === '/api/pair/request' && req.method === 'POST') result = await CustomCtrl.requestPair(req, objectBody(await readBody(req, 1024)));
+      else if (route === '/api/pair/status' && req.method === 'GET') result = CustomCtrl.pairStatus(req, target.searchParams.get('ticket'));
+      else if (route === '/api/pair/decide' && req.method === 'POST') result = CustomCtrl.decidePair(req, objectBody(await readBody(req, 1024)));
+      else if (route === '/api/pair/prove' && req.method === 'GET') result = CustomCtrl.provePair(req, target.searchParams.get('nonce'));
+      else if (route === '/api/pair/key' && req.method === 'GET') { CustomCtrl.requirePin(req); result = { ok: true, key: CustomCtrl.pairKey() }; }
+      else fail(404, 'Route not found');
     } else if (route === '/api/remote/pair-prompt' && req.method === 'POST') {
       result = await CustomCtrl.showPinOnTv(req);
     } else if (route === '/api/fleet/peers' && req.method === 'GET') {
@@ -8492,7 +8572,8 @@ const server = http.createServer(async (req,res) => {
     }
     else if (route === '/api/adhan/status') result = AdhanCtrl.status();
     else if (route === '/api/adhan/catalog') result = AdhanCtrl.catalog();
-    else if (route === '/api/health') result = {ok:true, deviceId:CustomCtrl.getDeviceId(), tv:hasPcmAudio, audioBackend:hasPcmAudio ? 'pulse-pcm' : 'browser', version:COMPANION_VERSION};
+    else if (route === '/api/health') result = {ok:true, deviceId:CustomCtrl.getDeviceId(), tv:hasPcmAudio, audioBackend:hasPcmAudio ? 'pulse-pcm' : 'browser', version:COMPANION_VERSION,
+      name:RemoteCtrl.getRoomName(), awake:DisplayCtrl.getStatus().powerState === 'Active', pair:1};
     else if (route === '/api/smarthome') {
       CustomCtrl.requirePin(req);
       res.setHeader('Cache-Control', 'no-store');

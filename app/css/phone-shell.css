@@ -366,7 +366,7 @@ html.pn-on .pn-row.is-playing { background: var(--p-accent-wash); }
 /* ── What the shell adds to the Home room: TV button, menu, a bell on each prayer tile ── */
 html.pn-on #room-home svg.i { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 /* Settings is the first row of the menu: without its icon the khatmah progress fits. */
-html.pn-on #room-home :is(#tb-more-btn, .tb-pills > [data-action="settings"]) { display: none !important; }
+html.pn-on #room-home :is(#tb-more-btn, #platforms-pill, .tb-pills > [data-action="settings"]) { display: none !important; }
 html.pn-on[data-pn-mini] #room-home #home-np { display: none !important; }
 html.pn-on #room-home .pn-off { display: none !important; }
 html.pn-on #stage.is-mobile-portrait .tb-pills > button { width: 44px; height: 44px; cursor: pointer; }
