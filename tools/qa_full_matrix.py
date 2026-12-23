@@ -448,11 +448,11 @@ def capture(c, out, origin, job, colors):
     spec = VIEWS[room]
     w, h = SIZES[viewport]
     if viewport.startswith('phone'):
-        # v6.4 phone shell (app/js/phone-shell.js): Home is the shell's Home tab and #settings opens the shell's
+        # v6.4 phone shell (app/js/phone-shell.js): Home is the app's Home room with the shell's bells, and #settings opens the shell's
         # Settings page; the full settings dialog is one tap further, on "All settings".
         spec = dict(spec)
         if spec['target'] == '#room-home.is-active':
-            spec['target'] = '#pn-home .pn-hero'
+            spec['target'] = '#room-home .pn-tb'
         if spec['route'] == 'settings':
             spec['steps'] = ('#pn-all-settings',) + tuple(spec['steps'])
     path = f'screenshots/{room}--{theme}--{lang}--{viewport}.jpg'

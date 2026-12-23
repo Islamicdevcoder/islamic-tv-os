@@ -129,16 +129,16 @@ def phone_sanctuary(c, origin=None):
                 c.wait("""(() => {
                     const stage = document.getElementById('stage');
                     const rect = stage.getBoundingClientRect();
-                    const btn = document.querySelector('#pn-home .pn-tvchip');
+                    const btn = document.querySelector('#room-home .pn-h-tv');
                     return stage.classList.contains('is-mobile-portrait') &&
                         getComputedStyle(stage).transform === 'none' &&
                         rect.width <= 390.5 &&
                         btn && btn.offsetWidth > 0 && btn.offsetHeight > 0;
                 })()""")
-                # v6.4 phone shell: the app-bar TV chip and the Home TV card both open the native TV mode in one tap.
-                c.js("document.querySelector('#pn-home .pn-tvchip').click()")
+                # v6.4 phone shell: Home's TV button and the app-bar TV chip on the other tabs both open the native TV mode in one tap.
+                c.js("document.querySelector('#room-home .pn-h-tv').click()")
                 c.wait("window.tvModeOpened === 1")
-                c.js("document.querySelector('#pn-home .pn-tvcard').click()")
+                c.js("PhoneShell.tab('quran');document.querySelector('#pn-quran .pn-tvchip').click()")
                 c.wait("window.tvModeOpened === 2")
                 # The legacy dock and TV-preview toggle stay out of the phone shell.
                 c.wait("""(() => {

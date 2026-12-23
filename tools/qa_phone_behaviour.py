@@ -52,7 +52,12 @@ HELPERS = r"""
   async function typePin(code) { for (const d of code) { A.act('pinKey', d); await sleep(40); } await until(() => !pinOpen(), 4000); await sleep(150); }
   async function home() { esc(); await sleep(60); if (A.topModal()) { A.closeModals(); await sleep(120); } P.tab('home'); await sleep(200); }
   const toastText = () => (($('#toast') || {}).textContent || '').trim();
-  const bell = key => $('#pn-prayers [data-pn="bell"][data-arg="' + key + '"]');
+  // The bells live in the sheet a prayer tile opens; open it first when it is closed.
+  const tile = key => $('#room-home .pn-tb[data-arg="' + key + '"]');
+  const bell = key => {
+    if (!$('#pn-sheet.open #pn-prayers')) tile(key).click();
+    return $('#pn-prayers [data-pn="bell"][data-arg="' + key + '"]');
+  };
   async function family(patch) {
     const raw = Object.assign({}, app.getFamilySnapshot(), { safe: 0, hiddenTabs: [] }, patch);
     const ok = await app.applyFamilySync(raw);
@@ -72,7 +77,7 @@ CHECKS = {
   expect(A.state().safeMode, 'Safe Mode did not turn on');
   await home();
   // 1. Menu -> Settings asks for the PIN; cancelling keeps Settings closed.
-  $('#pn-home [data-pn="menu"]').click(); await sleep(200);
+  $('#room-home [data-pn="menu"]').click(); await sleep(200);
   $('#pn-menu [data-pn="settings"]').click(); await until(pinOpen, 3000);
   expect(pinOpen(), 'menu Settings opened without the parent PIN');
   expect(!settingsOpen(), 'phone Settings shown behind the PIN prompt');
@@ -89,15 +94,26 @@ CHECKS = {
   // 3. A Home bell asks; cancelling leaves the adhan unchanged.
   await home();
   const before = JSON.stringify(A.state().adhan);
-  bell('isha').click(); await until(pinOpen, 3000);
+  tile('isha').click(); await until(pinOpen, 3000);
+  expect(!$('#pn-sheet.open'), 'bells sheet opened behind the PIN prompt');
   expect(pinOpen(), 'Home bell changed the adhan without the parent PIN');
   A.act('pinKey', 'cancel'); await sleep(250);
   expect(JSON.stringify(A.state().adhan) === before, 'adhan changed although the PIN was cancelled');
   // 4. The location picker on Home asks too.
-  $('#pn-home [data-pn="city"]').click(); await until(pinOpen, 3000);
+  $('#room-home [data-action="setCity"]').click(); await until(pinOpen, 3000);
   expect(pinOpen(), 'Home city picker opened without the parent PIN');
   A.act('pinKey', 'cancel'); await sleep(250);
   if (A.topModal()) { A.closeModals(); await sleep(150); }
+  // 4b. With the right PIN the sheet opens and its bells need no second PIN; closing it locks it again.
+  tile('isha').click(); await until(pinOpen, 3000);
+  await typePin('1357'); await until(() => !!$('#pn-sheet.open #pn-prayers'), 3000);
+  expect(!!$('#pn-sheet.open #pn-prayers'), 'the right PIN did not open the bells sheet');
+  $('#pn-prayers [data-pn="bell"][data-arg="isha"]').click(); await sleep(300);
+  expect(!pinOpen(), 'a bell inside the unlocked sheet asked for the PIN again');
+  esc(); await sleep(250);
+  tile('isha').click(); await until(pinOpen, 3000);
+  expect(pinOpen(), 'the bells sheet re-opened without the PIN');
+  A.act('pinKey', 'cancel'); await sleep(250);
   // 5. A wrong PIN keeps Settings closed; the right one opens it.
   P.route('settings'); await until(pinOpen, 3000);
   for (const d of '0000') { A.act('pinKey', d); await sleep(40); }
@@ -136,14 +152,14 @@ CHECKS = {
   expect(await family({ hiddenTabs: ['adhkar', 'qibla', 'channels', 'library'] }), 'applyFamilySync refused the test config');
   await home();
   expect(nav().join() === 'home,quran,scholars,live', 'tabs with adhkar hidden: ' + nav().join());
-  expect(!$('#pn-home .qtile[data-pn="qibla"]'), 'Qibla tile shown while qibla is hidden');
-  expect(!$('#pn-home .qtile[data-pn="tasbih"]'), 'Tasbih tile shown while adhkar is hidden');
+  expect(!shown('#qibla-btn'), 'Home Qibla button shown while qibla is hidden');
+  expect(!shown('#ql-livetv'), 'Home channels tile shown while channels is hidden');
   P.tab('live'); await sleep(250);
   expect(!$('#pn-live [data-pn="liveSeg"]'), 'Live segment switch shown with channels hidden');
   expect($$('#pn-live [data-pn="channel"]').length === 0, 'TV channels listed while channels is hidden');
   expect($$('#pn-live [data-pn="radio"]').length > 0, 'radio list missing while only channels is hidden');
   await home();
-  $('#pn-home [data-pn="menu"]').click(); await sleep(200);
+  $('#room-home [data-pn="menu"]').click(); await sleep(200);
   const menu = $$('#pn-menu [data-pn]').map(b => b.dataset.pn + (b.dataset.arg ? ':' + b.dataset.arg : ''));
   expect(menu.indexOf('qibla') < 0, 'menu lists Qibla while hidden');
   expect(menu.indexOf('act:openBooks') < 0, 'menu lists Book sources while library is hidden');
@@ -162,7 +178,7 @@ CHECKS = {
   // radio + channels hidden: no Live tab.
   await family({ hiddenTabs: ['audio', 'channels'] }); await home();
   expect(nav().indexOf('live') < 0, 'Live tab shown with radio and channels hidden');
-  expect(!$('#pn-home [data-pn="tab"][data-arg="live"]'), 'Home radio row shown with radio hidden');
+  expect(!shown('#quick-launch [data-arg="audio"]'), 'Home radio tile shown with radio hidden');
   // channels only hidden -> Live stays (radio); radio only hidden -> Live shows channels only.
   await family({ hiddenTabs: ['audio'] }); await home();
   expect(nav().indexOf('live') >= 0, 'Live tab missing although channels are allowed');
@@ -171,7 +187,7 @@ CHECKS = {
   // mushaf and youtube.
   await family({ hiddenTabs: ['mushaf', 'youtube'] }); await home();
   expect(nav().indexOf('quran') < 0 && nav().indexOf('scholars') < 0, 'Quran/Scholars tabs shown while hidden: ' + nav().join());
-  expect(!$('#pn-home [data-pn="openPage"]'), 'Home "continue reading" shown while the Mushaf is hidden');
+  expect(!shown('#quick-launch [data-arg="mushaf"]'), 'Home Mushaf tile shown while the Mushaf is hidden');
   // A UI-mode change made elsewhere redraws the tab bar (no manual refresh).
   await family({ hiddenTabs: [] }); await home();
   const adv = nav().length;
@@ -217,10 +233,13 @@ CHECKS = {
   expect(A.adhanInfo('maghrib', Date.now()).set === 'off', 'tapping a silenced bell should turn that adhan off');
   expect(/off/i.test(toastText()), 'toast after turning a silenced bell off: ' + toastText());
   A.act('silenceMorning'); await sleep(200);
-  // The hero badge follows the same rule as the row.
-  P.tab('home'); await sleep(250);
-  const hb = $('#pn-home .hero-bell'), nk = hb && hb.dataset.arg;
-  if (hb) expect(hb.getAttribute('aria-checked') === bell(nk).getAttribute('aria-checked'), 'hero bell and row bell disagree for ' + nk);
+  // The tile shows the same state as the bell in the sheet, and the sheet closes with Escape.
+  for (const k of keys) {
+    const st = /is-(on|off|held|screen)/.exec(bell(k).className)[0];
+    expect(tile(k).classList.contains(st), 'tile and sheet disagree for ' + k + ': ' + tile(k).className + ' / ' + st);
+  }
+  esc(); await sleep(250);
+  expect(!$('#pn-sheet.open'), 'Escape did not close the bells sheet');
   return fails;
 }""",
 }
@@ -388,7 +407,7 @@ def main():
             c.call('Storage.clearDataForOrigin', origin=origin, storageTypes='all')
             c.call('Page.navigate', url=origin + PHONE_URL)
             try:
-                c.wait('window.PhoneShell && PhoneShell.active() && !!document.querySelector("#pn-home .pn-hero")', seconds=25)
+                c.wait('window.PhoneShell && PhoneShell.active() && !!document.querySelector("#room-home .pn-tb")', seconds=25)
                 got = run_async(c, script)
             except (TimeoutError, RuntimeError) as err:
                 got = ['did not run: %s' % err]

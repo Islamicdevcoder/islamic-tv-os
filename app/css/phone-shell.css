@@ -59,7 +59,10 @@ html.pn-on #dock,
 html.pn-on #global-np,
 html.pn-on #mobile-tv-toggle { display: none !important; }
 html.pn-on #stage.is-mobile-portrait::after { display: none; }
-html.pn-on[data-pn-view="shell"] #stage > .room { display: none !important; }
+html.pn-on[data-pn-view="shell"] #stage > .room:not(#room-home),
+html.pn-on[data-pn-view="shell"]:not([data-pn-screen="home"]) #stage > .room { display: none !important; }
+/* Home is the app's own Home room; the shell's screens and canvas step aside for it. */
+html.pn-on[data-pn-view="shell"][data-pn-screen="home"] :is(#pn-screens, #pn-canvas) { display: none; }
 html.pn-on #stage.is-mobile-portrait .room,
 html.pn-on #stage.is-mobile-portrait .room.is-active { padding-bottom: calc(var(--nav-h) + var(--sab) + 1.5rem); }
 html.pn-on[data-pn-mini] #stage.is-mobile-portrait .room.is-active { padding-bottom: calc(var(--nav-h) + var(--sab) + 6rem); }
@@ -209,7 +212,7 @@ html.pn-on .pn-note { margin: .5rem .25rem 0; font-size: var(--t-caption); color
 html.pn-on #pn-nav {
   position: fixed; inset: auto 0 0 0; z-index: 60; display: flex; justify-content: space-around; align-items: stretch;
   min-height: calc(var(--nav-h) + var(--sab)); padding: 0 .25rem var(--sab);
-  background: var(--p-glass); -webkit-backdrop-filter: blur(20px) saturate(1.2); backdrop-filter: blur(20px) saturate(1.2); border-top: 1px solid var(--p-line);
+  background: var(--p-sheet); border-top: 1px solid var(--p-line);
 }
 html.pn-on #pn-nav button {
   flex: 1; min-width: 0; min-height: var(--nav-h); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .2rem;
@@ -360,13 +363,52 @@ html.pn-on .play-c.on { background: var(--p-accent-grad); color: var(--p-on-acce
 html.pn-on .live-l { display: flex !important; align-items: center; gap: .375rem; color: var(--p-live) !important; font-size: var(--t-caption) !important; font-weight: 700; }
 html.pn-on .pn-row.is-playing { background: var(--p-accent-wash); }
 
+/* ── What the shell adds to the Home room: TV button, menu, a bell on each prayer tile ── */
+html.pn-on #room-home svg.i { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+/* Settings is the first row of the menu: without its icon the khatmah progress fits. */
+html.pn-on #room-home :is(#tb-more-btn, .tb-pills > [data-action="settings"]) { display: none !important; }
+html.pn-on[data-pn-mini] #room-home #home-np { display: none !important; }
+html.pn-on #room-home .pn-off { display: none !important; }
+html.pn-on #stage.is-mobile-portrait .tb-pills > button { width: 44px; height: 44px; cursor: pointer; }
+html.pn-on #stage.is-mobile-portrait .tb-pills #khatmah-btn { width: auto; flex: 1 1 0; justify-content: center; border-radius: 22px; }
+html.pn-on #stage.is-mobile-portrait .tb-pills > .pn-h-tv { width: auto; order: 1; padding: 0 14px; border-radius: 22px; border-color: var(--gold-line-strong); font: 700 14px/1 var(--f-ui); }
+/* Friday, Eid and Tarawih buttons, or large system text: the khatmah progress takes its own line. */
+html.pn-on #stage.is-mobile-portrait .tb-pills { flex-wrap: wrap; }
+html.pn-on #stage.is-mobile-portrait .tb-pills:has(:is(#kahf-btn, #eid-btn, #tarawih-btn):not([hidden])) #khatmah-btn,
+html.pn-on[data-pn-big] #stage.is-mobile-portrait .tb-pills #khatmah-btn { flex: 1 0 100%; font-size: 12.5px; }
+html.pn-on #stage.is-mobile-portrait .tb-pills:has(:is(#kahf-btn, #eid-btn, #tarawih-btn):not([hidden])) > button:not(#khatmah-btn, .pn-h-tv) { width: 44px; height: 44px; }
+html.pn-on #stage.is-mobile-portrait .tb-pills:has(:is(#kahf-btn, #eid-btn, #tarawih-btn):not([hidden])) > .pn-h-tv { width: auto; height: 44px; padding: 0 14px; }
+html.pn-on[data-pn-big] #stage.is-mobile-portrait .prayer-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+html.pn-on[dir="rtl"] #stage.is-mobile-portrait .pr-row:has(.pn-tb) .pr-time { padding-left: 14px; }
+html.pn-on:not([dir="rtl"]) #stage.is-mobile-portrait .pr-row:has(.pn-tb) .pr-time { padding-right: 14px; }
+@media (max-width: 380px) {
+  /* "Next" beside a long prayer name does not fit a third of the row; the gold tile already says it. */
+  html.pn-on:not([lang="ar"]):not([data-pn-big]) #stage.is-mobile-portrait .pr-row:is(.is-next, .is-soon) .pr-name::after { display: none; }
+}
+html.pn-on .pn-h-tv.is-paired .lbl::after { content: ""; display: inline-block; width: 7px; height: 7px; margin-inline-start: 6px; border-radius: 50%; background: var(--p-live); vertical-align: middle; }
+html.pn-on #stage.is-mobile-portrait .pr-row { position: relative; }
+html.pn-on .pn-tb {
+  position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 2; padding: 0; border: 0; background: none; border-radius: 13px; color: var(--alabaster-50); cursor: pointer;
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+}
+html.pn-on #room-home .pn-tb svg.i { position: absolute; bottom: 9px; inset-inline-end: 6px; width: 15px; height: 15px; }
+html.pn-on .pn-tb.is-on { color: var(--gold-hi); }
+html.pn-on .pr-row:is(.is-next, .is-soon) .pn-tb { color: var(--navy-900); }
+/* The system font size: the Home room is laid out in px, so it is zoomed (up to 1.3, where three tiles still fit). */
+html.pn-on #room-home :is(.topbar, .home-stage) { zoom: var(--pn-home-zoom, 1); }
+html.pn-on .pn-tb:active { background: var(--gold-wash); }
+html.pn-on .pn-tb:focus-visible, html.pn-on .tb-pills > button:focus-visible { outline: 2px solid var(--gold-hi); outline-offset: 2px; }
+html.pn-on[data-pn-screen="home"] #pn-menu { top: calc(var(--sat) + 7.25rem); max-height: calc(100dvh - var(--sat) - 12.5rem); }
+
 /* ── Feature card (Quran continue, suggested adhkar) ──────────────── */
 html.pn-on .pn-feature {
   position: relative; overflow: hidden; border-radius: var(--r-card); border: 1px solid var(--p-line); padding: var(--s-4);
   display: flex; flex-direction: column; gap: .125rem; color: #F4F1E8;
   background: var(--p-night);
-  background: linear-gradient(0deg, color-mix(in srgb, var(--p-night) 92%, transparent) 10%, color-mix(in srgb, var(--p-night) 45%, transparent) 100%), var(--art) center / cover no-repeat, var(--p-night);
+  background: linear-gradient(0deg, color-mix(in srgb, var(--p-night) 82%, transparent) 0%, color-mix(in srgb, var(--p-night) 25%, transparent) 100%), var(--art) center / cover no-repeat, var(--p-night);
 }
+html.pn-on #pn .pn-feature > svg.f-deco { position: absolute; inset-inline-end: .5rem; top: 50%; width: 8.5rem; height: 8.5rem; margin-top: -4.25rem; stroke-width: 1; color: #E5C56B; opacity: .2; pointer-events: none; }
+html.pn-on .pn-feature > :not(svg) { position: relative; }
 html.pn-on .pn-feature .eyebrow { color: #E5C56B; }
 html.pn-on .f-title { font: 700 1.75rem/1.3 var(--f-classic); }
 html.pn-on .f-meta { font-size: var(--t-body-s); color: rgba(244, 241, 232, .82); }
@@ -375,6 +417,8 @@ html.pn-on .pn-feature .pn-btn.primary { --p-accent-grad: linear-gradient(180deg
 html.pn-on .f-actions .pn-btn.tonal { color: #F0DC9C; background: rgba(212, 175, 55, .14); border-color: rgba(212, 175, 55, .35); }
 
 /* ── Quran list ───────────────────────────────────────────────────── */
+html.pn-on .pn-artic { display: grid; place-items: center; background: var(--art) center / cover no-repeat, var(--p-night); color: #F0DC9C; box-shadow: inset 0 0 0 100px rgba(212, 175, 55, .08); }
+html.pn-on #pn .pn-artic svg.i { width: 1.75rem; height: 1.75rem; }
 html.pn-on .snum { position: relative; width: 2.75rem; height: 2.75rem; display: grid; place-items: center; flex: none; color: var(--p-accent); }
 html.pn-on #pn .snum svg.i { position: absolute; inset: 0; width: 100%; height: 100%; stroke-width: 1.2; }
 html.pn-on .snum b { position: relative; font: 700 .875rem/1 var(--f-ui); color: var(--p-text); }
@@ -505,7 +549,7 @@ html.pn-on .pn-tvcard .go { margin-inline-start: auto; }
 html.pn-on #pn .pn-seg button { min-width: min-content; }
 html.pn-on .pn-row > .t { flex: 1 1 0; min-width: 0; }
 html.pn-on .hero-top { flex-wrap: wrap; }
-html.pn-on .pn-section { container-type: inline-size; }
+html.pn-on .pn-section, html.pn-on #pn-prayers { container-type: inline-size; }
 html.pn-on .swatches { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
 html.pn-on .pn-row.col { container-type: inline-size; }
 @container (max-width: 21rem) {
@@ -517,6 +561,7 @@ html.pn-on .pn-row.col { container-type: inline-size; }
 @container (max-width: 17rem) {
   html.pn-on .pn-row > .pn-lead-ic { display: none; }
   html.pn-on .pn-row > .pn-thumb { width: 3rem; height: 3rem; }
+  html.pn-on #pn-surahs .end { display: none; }
   html.pn-on .snum { width: 2.25rem; height: 2.25rem; }
   html.pn-on .pn-row .t b.sname { font-size: 1.0625rem; }
   html.pn-on .juz-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
@@ -531,6 +576,7 @@ html.pn-on .pn-row.col { container-type: inline-size; }
 
 /* ── Toast and banner sit above the nav ───────────────────────────── */
 html.pn-on #toast { bottom: calc(var(--nav-h) + var(--sab) + 1rem) !important; }
+html.pn-on[data-pn-mini] #toast { bottom: calc(var(--nav-h) + var(--sab) + 5rem) !important; }
 
 /* ── Landscape phones: the nav stays, the content gets the width ──── */
 @media (orientation: landscape) and (max-height: 500px) {

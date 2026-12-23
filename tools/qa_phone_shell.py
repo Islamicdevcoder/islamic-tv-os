@@ -2,6 +2,7 @@
 """QA for the v6.4 phone-native shell (app/js/phone-shell.js, app/css/phone-shell.css).
 
   python tools/qa_phone_shell.py                 # checks (release gate)
+  python tools/qa_phone_shell.py --part 1/3      # one third of the runs
   python tools/qa_phone_shell.py --shots DIR     # also saves screenshots of every view
 
 Loads the app as a touch phone (offline, frozen clock) and walks every shell view: Home, Quran
@@ -32,7 +33,7 @@ from qa_layout_parity import FREEZE, chrome_path  # noqa: E402
 
 THEMES = ('royal-navy', 'madinah-emerald', 'makkah-kiswah', 'andalus-sand', 'damascus-teal')
 OTHER_LANGS = ('fr', 'tr', 'ur', 'id', 'bn', 'ms', 'ru', 'de', 'zh', 'es', 'fa', 'hi', 'sw')
-VIEWS = ('home', 'quran', 'quran-juz', 'adhkar', 'live', 'live-tv', 'settings', 'settings-simple',
+VIEWS = ('home', 'bells', 'quran', 'quran-juz', 'adhkar', 'live', 'live-tv', 'settings', 'settings-simple',
          'menu', 'lang', 'qibla', 'scholars', 'mushaf')
 
 STEP = r"""async (view) => {
@@ -49,7 +50,8 @@ STEP = r"""async (view) => {
   esc(); await sleep(60);
   if (A.topModal()) { A.closeModals(); await sleep(120); }
   switch (view) {
-    case 'home': await tab('home'); await get('#pn-home .pn-hero'); break;
+    case 'home': await tab('home'); await get('#room-home .pn-tb'); break;
+    case 'bells': await tab('home'); (await get('#room-home .pn-tb')).click(); await get('#pn-sheet.open [data-pn="bell"]'); break;
     case 'quran': await tab('quran'); (await get('[data-pn="quranSeg"][data-arg="surah"]')).click(); await get('#pn-surahs'); break;
     case 'quran-juz': await tab('quran'); (await get('[data-pn="quranSeg"][data-arg="juz"]')).click(); await get('.juz-grid'); break;
     case 'adhkar': await tab('adhkar'); await get('#pn-adhkar .pn-feature'); break;
@@ -57,7 +59,7 @@ STEP = r"""async (view) => {
     case 'live-tv': await tab('live'); (await get('[data-pn="liveSeg"][data-arg="tv"]')).click(); await get('#pn-live-list .pn-row'); break;
     case 'settings': if (A.state().uiMode !== 'advanced') { A.act('setUiMode', 'advanced'); await sleep(80); } P.route('settings'); await get('#pn-all-settings'); break;
     case 'settings-simple': P.route('settings'); (await get('[data-pn="uiMode"][data-arg="simple"]')).click(); await sleep(200); await get('[data-pn="simpleTab"]'); break;
-    case 'menu': if (A.state().uiMode !== 'advanced') { A.act('setUiMode', 'advanced'); await sleep(80); } await tab('home'); (await get('#pn-home [data-pn="menu"]')).click(); await get('#pn-menu.open .pn-row'); break;
+    case 'menu': if (A.state().uiMode !== 'advanced') { A.act('setUiMode', 'advanced'); await sleep(80); } await tab('home'); (await get('#room-home [data-pn="menu"]')).click(); await get('#pn-menu.open .pn-row'); break;
     case 'lang': P.route('settings'); (await get('[data-pn="langSheet"]')).click(); await get('#pn-sheet.open [data-pn="lang"]'); break;
     case 'qibla': await tab('home'); P.route('qibla'); await get('#pn-sheet.open .q-stats'); break;
     case 'scholars': await tab('home'); (await get('#pn-nav [data-arg="scholars"]')).click(); await get('#room-youtube.is-active'); break;
@@ -87,6 +89,25 @@ AUDIT = r"""(view) => {
     if (!inScope(e) || !shown(e) || e.closest('svg') || scrollerOf(e)) continue;
     const r = e.getBoundingClientRect();
     if (r.width && (r.right > W + 1 || r.left < -1) && getComputedStyle(e).position !== 'fixed') out.push(`overflow: ${name(e)} spans ${Math.round(r.left)}..${Math.round(r.right)}`);
+  }
+  if (view === 'home') {
+    // Home is the app's own room: check what the shell adds to it, and that a bell never covers the prayer time.
+    for (const e of document.querySelectorAll('#room-home .tb-pills > button, #room-home .pn-tb')) {
+      if (!shown(e)) continue;
+      const r = e.getBoundingClientRect();
+      if (r.width < 43.5 || r.height < 43.5) out.push(`target: ${name(e)} is ${Math.round(r.width)}x${Math.round(r.height)}`);
+      if (r.right > W + 1 || r.left < -1) out.push(`overflow: ${name(e)} spans ${Math.round(r.left)}..${Math.round(r.right)}`);
+    }
+    for (const b of document.querySelectorAll('#room-home .pn-tb')) {
+      const i = b.querySelector('svg').getBoundingClientRect();
+      for (const t of b.parentElement.querySelectorAll('.pr-hm, small, .pr-label')) {
+        const r = t.getBoundingClientRect();
+        if (r.width && Math.min(i.right, r.right) - Math.max(i.left, r.left) > 1 && Math.min(i.bottom, r.bottom) - Math.max(i.top, r.top) > 3)
+          out.push(`overlap: the bell covers "${t.textContent}"`);
+      }
+    }
+    const k = document.querySelector('#khatmah-pill-txt');
+    if (k && shown(k) && k.scrollWidth > k.clientWidth + 1) out.push(`clipped: "${k.textContent}"`);
   }
   if (view === 'scholars' || view === 'mushaf') return out.concat(navCheck());
   for (const e of document.querySelectorAll('#pn button, #pn a[href], #pn input, #pn [role="switch"], #pn [role="tab"], #pn [role="radio"]')) {
@@ -140,10 +161,14 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--shots', help='save a PNG of every view into this folder')
     ap.add_argument('--quick', action='store_true', help='two themes at 390x844 only')
+    ap.add_argument('--part', default='1/1', help='run one share of the list, e.g. 2/3, to split it over processes')
     ap.add_argument('--out', default='.qa/phone-shell', help='scratch folder for the Chrome profile')
     args = ap.parse_args()
+    if hasattr(sys.stdout, 'reconfigure'):
+        sys.stdout.reconfigure(encoding='utf-8')
     out = Path(args.out).resolve()
     out.mkdir(parents=True, exist_ok=True)
+    part, parts = map(int, args.part.split('/'))
     shots = Path(args.shots).resolve() if args.shots else None
     if shots:
         (shots / 'extra').mkdir(parents=True, exist_ok=True)
@@ -151,7 +176,7 @@ def main():
     started = time.monotonic()
     with qm.serve() as origin, qm.browser(chrome_path(), out, offline=True) as c:
         c.call('Page.addScriptToEvaluateOnNewDocument', source=FREEZE)
-        for theme, lang, (w, h), fs in runs(args.quick):
+        for theme, lang, (w, h), fs in runs(args.quick)[part - 1::parts]:
             tag = f'{theme}--{lang}--{w}x{h}' + (f'--text{fs}' if fs != 100 else '')
             c.reset()
             c.call('Emulation.setDeviceMetricsOverride', width=w, height=h, mobile=True, deviceScaleFactor=2 if shots else 1)
@@ -159,12 +184,12 @@ def main():
             c.call('Page.navigate', url='about:blank')
             c.call('Page.navigate', url=f'{origin}/index.html?demo=1&theme={theme}&lang={lang}&qa=phone')
             try:
-                c.wait('window.PhoneShell && PhoneShell.active() && !!document.querySelector("#pn-home .pn-hero")', seconds=25)
+                c.wait('window.PhoneShell && PhoneShell.active() && !!document.querySelector("#room-home .pn-tb")', seconds=25)
             except TimeoutError:
                 problems.append(f'{tag}: phone shell did not start')
                 continue
             if fs != 100:
-                c.js(f"(() => {{ document.documentElement.style.setProperty('--pn-fs', '{fs / 100}'); return 1 }})()")
+                c.js(f"(() => {{ window.IslamicAndroid = {{ fontScale: () => {fs / 100} }}; document.dispatchEvent(new Event('visibilitychange')); delete window.IslamicAndroid; return document.documentElement.style.getPropertyValue('--pn-fs') }})()")
             for view in VIEWS:
                 try:
                     c.js(f'({STEP})({json.dumps(view)})')

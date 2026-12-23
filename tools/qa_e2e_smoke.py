@@ -278,16 +278,16 @@ class Smoke(CDP):
         self.check("!q('.is-focused')")
 
         # v6.4 phone shell: the overflow menu opens and closes without horizontal overflow.
-        self.check("window.PhoneShell?.active() && !!q('#pn-home .pn-hero')")
-        self.click('#pn-home [data-pn="menu"]')
+        self.check("window.PhoneShell?.active() && !!q('#room-home .pn-tb')")
+        self.click('#room-home [data-pn="menu"]')
         self.check("""q('#pn-menu')?.classList.contains('open') &&
-            q('#pn-home [data-pn="menu"]')?.getAttribute('aria-expanded') === 'true' &&
+            q('#room-home [data-pn="menu"]')?.getAttribute('aria-expanded') === 'true' &&
             document.documentElement.scrollWidth <= window.innerWidth""")
         # fable-002: the TV-preview toggle is not offered on a touch phone.
         self.check("!q('#mobile-tv-toggle')?.isConnected")
         self.click('#pn-scrim')
         self.check("""!q('#pn-menu')?.classList.contains('open') &&
-            q('#pn-home [data-pn="menu"]')?.getAttribute('aria-expanded') === 'false'""")
+            q('#room-home [data-pn="menu"]')?.getAttribute('aria-expanded') === 'false'""")
 
         # Scholars room renders cleanly on portrait mobile behind the bottom bar.
         self.click('#pn-nav [data-arg="scholars"]')
@@ -305,8 +305,8 @@ class Smoke(CDP):
 
         # Language switch to Arabic RTL and back to English LTR keeps portrait layout overflow-free.
         self.click('#pn-nav [data-arg="home"]')
-        self.check("q('#pn-home:not([hidden])')")
-        self.click('#pn-home [data-pn="menu"]')
+        self.check("q('#room-home')?.offsetWidth > 0")
+        self.click('#room-home [data-pn="menu"]')
         self.click('#pn-menu [data-pn="settings"]')
         self.click('#pn-settings [data-pn="langSheet"]')
         self.click('#pn-sheet [data-pn="lang"][data-arg="ar"]')
