@@ -1568,7 +1568,9 @@
       });
       var prev = saved[idx] || {};
       if (!discovered && prev.mac && prev.ip !== ip && tvPicker.found.some(function (tv) { return tv.ip === prev.ip; })) return;
-      var tv = { ip: ip, name: prev.name || r.name || ('LG TV (' + ip + ')'), mac: mac || cleanMac(prev.mac) };
+      // The TV's own room name (set in its Studio) wins: addresses move between TVs, and early versions saved only "LG TV (address)".
+      var own = discovered && r.name && !/^LG TV \(/.test(r.name) ? r.name : '';
+      var tv = { ip: ip, name: own || prev.name || r.name || ('LG TV (' + ip + ')'), mac: mac || cleanMac(prev.mac) };
       if (idx < 0) saved.push(tv);
       else saved[idx] = tv;
       if (prev.ip && prev.ip !== ip && preferredTvIp() === prev.ip) {

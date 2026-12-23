@@ -354,11 +354,11 @@ fn probe_tv(ip: Ipv4Addr, deadline: Instant) -> Option<DiscoveredTv> {
     if !is_companion {
         return None;
     }
-    let name = val
-        .get("roomName")
-        .and_then(|v| v.as_str())
+    let name = ["roomName", "name"]
+        .iter()
+        .filter_map(|key| val.get(key)?.as_str())
         .map(str::trim)
-        .filter(|s| !s.is_empty())
+        .find(|s| !s.is_empty())
         .map(str::to_string)
         .unwrap_or_else(|| format!("LG TV ({ip})"));
     let version = val
@@ -948,7 +948,10 @@ async fn open_tv_studio(
         return Ok(true);
     }
     let companion = url.clone();
+    // WebView2 refuses a second window that shares the main window's storage but not its browser arguments (0x8007139F).
+    let arguments = app.config().app.windows.first().and_then(|w| w.additional_browser_args.clone());
     WebviewWindowBuilder::new(&app, label, WebviewUrl::External(url))
+        .additional_browser_args(arguments.as_deref().unwrap_or_default())
         .on_navigation(move |next| studio_navigation_allowed(&companion, next))
         .on_new_window(|_, _| NewWindowResponse::Deny)
         .title(win_title)
