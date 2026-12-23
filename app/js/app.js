@@ -7952,7 +7952,7 @@
       /** Days left to Ramadan 1, or during Ramadan to Eid al-Fitr, on the app's own Hijri calendar. */
       ramadan: () => {
         if (!P || !clock) return null;
-        const now = Date.now(), inside = hijriOf(now).month === 8, want = inside ? 9 : 8;
+        const now = daySchedule(Date.now()).T0[2], inside = hijriOf(now).month === 8, want = inside ? 9 : 8; // from Dhuhr: Maghrib drifts, so evenings slipped a day
         let days = 0;
         while (days < 400 && hijriOf(now + days * 86400000).month !== want) days++;
         let text = String(days);

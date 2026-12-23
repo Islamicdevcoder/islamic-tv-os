@@ -143,6 +143,12 @@ def main():
         time.sleep(.3)
         check(not c.js("document.querySelector('#wp').hidden"), "back to Live Sky")
 
+        # The Ramadan countdown is the same at noon, after Maghrib and late in the evening, and drops by one a day.
+        days = c.js("""(()=>{const D=Date,at=t=>{class X extends D{constructor(...a){if(a.length)super(...a);else super(t)}static now(){return t}}window.Date=X;
+          const r=__ISLAMIC_APP__.wallpaper.ramadan();window.Date=D;return r&&r.days};
+          return ['2026-12-23T10:00Z','2026-12-23T15:04Z','2026-12-23T20:30Z','2026-12-24T10:00Z','2027-02-07T10:00Z'].map(x=>at(D.parse(x)))})()""")
+        check(days[0] == days[1] == days[2] == days[3] + 1 and days[4] == days[0] - 46, f"Ramadan countdown {days}")
+
         # The sky really follows the prayers: night at Isha, daylight at noon, never out of order.
         night = c.js("""(()=>{const M=6e4,t=[300,410,715,880,1020,1105].map(x=>x*M),n=x=>WallpaperSky.skyAt(x*M,t)[3];return [n(120),n(300),n(420),n(720),n(1015),n(1040),n(1200)]})()""")
         check(night[0] == 1 and night[-1] == 1 and night[2] < .2 and night[3] == 0 and 0 < night[1] < 1 and night[4] < .2 < night[5] < 1, f"sky phases {night}")
