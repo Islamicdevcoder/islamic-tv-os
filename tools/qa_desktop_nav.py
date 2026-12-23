@@ -1,0 +1,376 @@
+#!/usr/bin/env python3
+"""The desktop app's own tabs: Home, Quran, Adhkar, Scholars, Live, the content page in Settings and the TV window.
+
+Usage:
+    python tools/qa_desktop_nav.py [--part tabs|look|content|tv]
+
+Runs on dist/desktop (tools/build_desktop.py; ITV_DIST moves it) with a stand-in for the desktop program: nothing on
+the network or the computer is touched. The parts use separate browsers and run side by side.
+"""
+from concurrent.futures import ThreadPoolExecutor
+import json
+import os
+from pathlib import Path
+import sys
+import tempfile
+import time
+
+import qa_full_matrix as qm
+from qa_layout_parity import chrome_path
+from qa_platform_smoke import serve_dir
+
+ROOT = Path(__file__).resolve().parents[1]
+SITE = Path(os.environ.get("ITV_DIST") or ROOT / "dist") / "desktop"
+TVS = [".".join(("10", "0", "0", n)) for n in ("20", "21", "22")]
+MAC = "AA:BB:CC:00:11:22"
+LANGS = "ar en fr tr ur id bn ms ru de zh es fa hi sw".split()
+THEMES = "damascus-teal royal-navy madinah-emerald makkah-kiswah andalus-sand".split()
+# tab -> (room it opens, label key)
+TABS = {"home": ("home", "pn.tabHome"), "quran": ("mushaf", "pn.tabQuran"), "adhkar": ("adhkar", "pn.tabAdhkar"),
+        "scholars": ("youtube", "pn.tabScholars"), "live": ("channels", "dt.tabLive")}
+FAKE = """(()=>{window.__calls=[];const tvs=%s;window.__TAURI__={event:{listen:()=>Promise.resolve()},core:{invoke:(n,a)=>{__calls.push([n,a]);
+if(n==='discover_tvs')return window.__slow?new Promise(r=>window.__found=()=>r(tvs)):Promise.resolve(tvs);
+if(n==='open_tv_studio')return Promise.resolve(true);if(n==='wake_tv')return Promise.resolve({reachable:true,woken:true});return Promise.resolve(null)}}};
+window.__errors=[];addEventListener('error',e=>__errors.push(e.message));addEventListener('unhandledrejection',e=>__errors.push(String(e.reason)));
+window.q=(s,r)=>(r||document).querySelector(s);window.qa=(s,r)=>[...(r||document).querySelectorAll(s)];window.seen=e=>!!(e&&e.offsetWidth&&e.offsetHeight);
+window.app=()=>window.__ISLAMIC_APP__;window.press=s=>{const e=typeof s==='string'?q(s):s;if(!seen(e))throw Error('cannot press '+s);e.click();return 1};
+window.top_=()=>{const m=app().v54.topModal();return m?m.id:''};window.shut=()=>{for(let i=0;i<8&&top_();i++)app().v54.closeModal();return 1};
+window.pin=p=>{for(const d of p)press('#pin-pad [data-arg="'+d+'"]');return 1};
+const go=location.hash;})()""" % json.dumps([dict(ip=TVS[0], name="Living room", mac=MAC, version="6"), dict(ip=TVS[1], name="Bedroom")])
+# Text that is cut or runs outside its box, for whatever is on screen.
+CUT = """(()=>{const r=[],dock=q('#dock').getBoundingClientRect();if(dock.left<0||dock.right>innerWidth)r.push('dock off screen');
+const scope=app().v54.topModal()||document;qa('.dock-tab,.seg-btn,.ql-text b,.rh-title h1,.rh-title p,.sec-title,.pl-item b,.set-btn,.tvp-field span,.tvp-tv b,.modal-head h2,.pc-tab',scope).filter(seen).forEach(e=>{
+if(e.scrollWidth>e.clientWidth+2&&getComputedStyle(e).display!=='inline')r.push('cut: '+e.textContent.trim())});
+const h=q('.room.is-active .room-head');if(h&&!top_()){const k=[...h.children].filter(seen).map(e=>e.getBoundingClientRect()).sort((a,b)=>a.left-b.left);for(let i=1;i<k.length;i++)if(k[i].left<k[i-1].right-1)r.push('header parts overlap')}
+if(qa('[data-i18n]').some(e=>/^(dt|pn)\\./.test(e.textContent)))r.push('untranslated key');return r})()"""
+KEYS = dict(ArrowLeft=37, ArrowUp=38, ArrowRight=39, ArrowDown=40, Enter=13, Escape=27, b=66)
+
+
+class Page:
+    def __init__(self, c, origin):
+        self.c, self.origin, self.failures, self.now = c, origin, [], ""
+        c.call("Page.addScriptToEvaluateOnNewDocument", source=FAKE)
+
+    def js(self, s):
+        return self.c.js(s)
+
+    def check(self, test, what):
+        """`test` is JavaScript that must become true, or a plain value."""
+        if isinstance(test, str):
+            try:
+                self.c.wait(test, 4)
+                return
+            except (TimeoutError, RuntimeError) as e:
+                what += f" ({str(e)[:90]})" if isinstance(e, RuntimeError) else ""
+        elif test:
+            return
+        self.failures.append(what)
+        print("FAIL", what, flush=True)
+
+    def key(self, name):
+        for kind in ("keyDown", "keyUp"):
+            self.c.call("Input.dispatchKeyEvent", type=kind, key=name, code=name if len(name) > 1 else "Key" + name.upper(), windowsVirtualKeyCode=KEYS[name])
+        time.sleep(.12)
+
+    def size(self, w, h):
+        self.c.call("Emulation.setDeviceMetricsOverride", width=w, height=h, mobile=False, deviceScaleFactor=1, screenWidth=w, screenHeight=h)
+
+    def open(self, hash_="", fresh=False, query=""):
+        if fresh:
+            self.js("localStorage.clear();1")
+        self.c.call("Page.navigate", url="about:blank")
+        self.c.call("Page.navigate", url=f"{self.origin}/index.html?desktop=1{query}{hash_}")
+        self.c.wait("!!window.app && !!app() && app().v53.ready() && !!window.DesktopTabs.openContent && !!q('#dt-tv-btn')", 25)
+        if not hash_:
+            try:
+                self.c.wait("top_()==='wizard-modal'", 2.5)
+            except TimeoutError:
+                pass
+            self.js("shut()")
+
+    def tab(self, name):
+        self.js(f"press('#dock [data-arg={name}]')")
+
+    def room(self, room, tab, what):
+        self.check(f"app().v54.activeRoom()==={json.dumps(room)} && seen(q('#room-{room}')) && qa('.dock-tab.is-active').map(e=>e.dataset.arg).join()==={json.dumps(tab)}", what)
+
+    def finish(self):
+        errors = self.js("window.__errors") + [e["text"] for e in self.c.events if e["kind"] in ("exception", "console")]
+        self.check(not errors, f"page errors: {errors[:4]}")
+
+
+def tabs(p):
+    """Every tab, link, shortcut and part; the audio across tabs; family sections; Simple Mode."""
+    p.size(1280, 720)
+    p.open()
+    p.check(p.js("qa('.dock-tab').map(e=>e.dataset.arg)") == list(TABS), "the five tabs are not Home, Quran, Adhkar, Scholars, Live")
+    p.check(p.js("new Set(qa('.dock-tab i').map(e=>e.innerHTML)).size") == 5, "two tabs share an icon")
+    for tab, (room, _) in TABS.items():
+        p.tab(tab)
+        p.room(room, tab, f"tab {tab} does not open {room} and light itself")
+        p.check(f"!q('#room-{room} h1')||q('#room-{room} h1').textContent===q('#dock [data-arg={tab}] span').textContent", f"the title of {tab} is not the tab's name")
+    # What each place holds. The old last tab's Studio and TV card are gone from the rooms.
+    p.check("qa('#ch-fav .ch-card').length>=5 && qa('#radio-grid .radio-card').length>=10 && q('#room-channels').contains(q('#radio-grid'))", "Live lacks channels or radios")
+    p.check("!q('#room-channels .pc-studio, #room-channels .pc-tvcard, .pc-tvcard') && !qa('#apps-row,#sat-grid').some(seen)", "Live still shows the Studio, the TV card or TV-only parts")
+    p.tab("quran")
+    p.check("['#m-rail','#book','#mb-play'].every(s=>seen(q(s)))", "the Mushaf lost its page or tools")
+    p.js("press('#room-mushaf .dt-seg [data-arg=audio]')")
+    p.room("audio", "quran", "the switch does not open the recitations inside Quran")
+    p.check("['#surah-player','#pl-go','#local-quran','#lq-pick-folder','#lq-pick-files'].every(s=>seen(q(s))) && qa('#pl-all .pl-item').length===114", "recitations lack the player, local files or the index")
+    p.check("!q('#room-audio #radio-grid, #room-audio #adhkar-grid')", "radios or adhkar are still beside the recitations")
+    p.tab("scholars")
+    p.tab("quran")
+    p.room("audio", "quran", "Quran does not come back to the view it was left on")
+    p.js("press('#room-audio .dt-seg [data-arg=mushaf]')")
+    p.room("mushaf", "quran", "the switch does not go back to the Mushaf")
+    p.check("['book','mls-retry'].includes(app().v54.focused().id)", "opening the Mushaf does not put the arrows on its pages")  # offline: on Try again
+    p.tab("adhkar")
+    p.check("qa('#adhkar-switch .chip').length>=6 && qa('#adhkar-grid .dk-card').length>3 && seen(q('#dk-focus-open'))", "Adhkar lacks its groups, cards or focus mode")
+    p.js("press('#adhkar-switch [data-arg=hadith]')")
+    p.check("!!q('#adhkar-grid .is-hadith') && q('#room-adhkar').dataset.adhkar==='hadith'", "hadith do not open")
+    # Home tiles have the names of the tabs and go to the same places.
+    for i, (tab, room) in enumerate((("quran", "mushaf"), ("adhkar", "adhkar"), ("scholars", "youtube"), ("live", "channels"))):
+        p.tab("home")
+        p.check(f"qa('#quick-launch .ql-card')[{i}].querySelector('b').textContent===q('#dock [data-arg={tab}] span').textContent", f"tile {i} is not named {tab}")
+        p.js(f"press(qa('#quick-launch .ql-card')[{i}])")
+        p.room(room, tab, f"the {tab} tile opens the wrong place")
+    # Keyboard: B is the Mushaf, Escape returns Home, the arrows walk the dock in both directions.
+    p.key("b")
+    p.room("mushaf", "quran", "B does not open the Mushaf")
+    p.key("Escape")
+    p.room("home", "home", "Escape does not return Home")
+    for lang, forward in (("ar", "ArrowLeft"), ("en", "ArrowRight")):
+        p.js(f"app().setLang('{lang}');app().v54.setFocus(q('#dock [data-arg=home]'));1")
+        for tab in list(TABS)[1:]:
+            p.key(forward)
+            p.check(f"app().v54.focused()===q('#dock [data-arg={tab}]')", f"{forward} does not reach {tab} in {lang}")
+        p.key("Enter")
+        p.room("channels", "live", f"Enter on the dock does not open Live in {lang}")
+        p.key("ArrowUp")
+        p.check("q('#room-channels').contains(app().v54.focused())", "Up from the dock does not enter the room")
+        p.key("Escape")
+    p.js("app().v54.showRoom('audio');app().v54.setFocus(q('#room-audio .dt-seg [data-arg=mushaf]'));1")
+    p.key("Enter")
+    p.room("mushaf", "quran", "Enter on the switch does not open the Mushaf")
+    # Sound goes on across tabs; its bar and card lead to the tab that holds it.
+    for start, room, tab in (("app().v54.playRadio(IslamicData.QURAN_RADIOS[1],{originRoom:'audio'})", "channels", "live"),
+                             ("AudioEngine.playSurah(IslamicData.RECITERS[0],36,{originRoom:'audio'})", "audio", "quran")):
+        p.js(start + ";1")
+        for other in TABS:
+            p.tab(other)
+            p.check("AudioEngine.getState().active", f"sound stops on the way to {other}")
+        p.tab("home")
+        p.check(f"q('#np-open-label').textContent===q('#dock [data-arg={tab}] span').textContent", f"the now-playing card does not name {tab}")
+        p.tab("adhkar")
+        p.js("press('#global-np .gnp-info')")
+        p.room(room, tab, f"the now-playing bar does not lead to {tab}")
+        p.js("AudioEngine.stopAllPlayback();1")
+    for source, host in (("radio", "dt-live-radio"), ("surah", "audio-listen")):
+        p.js(f"DesktopTabs.placeResume(q('#audio-resume'),'{source}');1")
+        p.check(f"q('#audio-resume').parentNode.id==='{host}'", f"continue listening ({source}) is in the wrong tab")
+    # Family settings hide a section wherever it is now; Live and Quran close only when all they hold is hidden.
+    p.js("window.family=async h=>{const s=app().getFamilySnapshot();s.hiddenTabs=h;return app().applyFamilySync(s)};1")
+    for hidden, open_, gone in ((["channels"], ["quran", "adhkar", "scholars", "live"], "#dt-live-tv"), (["audio"], ["quran", "adhkar", "scholars", "live"], "#dt-live-radio"),
+                                (["mushaf"], ["quran", "adhkar", "scholars", "live"], ".dt-seg"), (["audio", "channels"], ["quran", "adhkar", "scholars"], "#room-channels"),
+                                (["mushaf", "audio"], ["adhkar", "scholars", "live"], "#room-mushaf"), (["adhkar", "youtube"], ["quran", "live"], "#room-adhkar")):
+        p.js("app().v54.showRoom('home');1")
+        p.check(p.js(f"family({json.dumps(hidden)})") is True, f"family sections {hidden} were not applied")
+        p.check(f"qa('.dock-tab').filter(seen).map(e=>e.dataset.arg).join()==={json.dumps(','.join(['home'] + open_))}", f"wrong tabs with {hidden} hidden")
+        for tab in open_:
+            p.tab(tab)
+            p.check(f"qa('.dock-tab.is-active').map(e=>e.dataset.arg).join()==='{tab}' && seen(q('.room.is-active')) && !qa('{gone}').some(seen)", f"{tab} is wrong with {hidden} hidden")
+    p.js("app().v54.showRoom('live');1")
+    p.check(p.js("family(['channels','audio'])") is True, "hiding the open tab failed")
+    p.room("home", "home", "hiding the open tab does not return Home")
+    # Simple Mode keeps the five tabs and their content.
+    p.check(p.js("(async()=>{const s=app().getFamilySnapshot();s.hiddenTabs=[];s.mode='simple';return app().applyFamilySync(s)})()") is True, "Simple Mode was not applied")
+    for tab, (room, _) in TABS.items():
+        p.tab(tab)
+        p.room(room, tab, f"{tab} does not open in Simple Mode")
+    p.check("qa('#dt-live-tv .ch-card').some(seen) && qa('#dt-live-radio .radio-card').some(seen)", "Live is incomplete in Simple Mode")
+    p.tab("home")
+    p.check("qa('#quick-launch .ql-card').filter(seen).length===4 && seen(q('#dt-tv-btn'))", "Home is incomplete in Simple Mode")
+    p.finish()
+    for hash_, room, tab in (("mushaf", "mushaf", "quran"), ("audio", "audio", "quran"), ("adhkar", "adhkar", "adhkar"), ("scholars", "youtube", "scholars"),
+                             ("youtube", "youtube", "scholars"), ("channels", "channels", "live"), ("live", "channels", "live")):
+        p.open("#" + hash_)
+        p.room(room, tab, f"link #{hash_} opens the wrong tab")
+    p.finish()
+
+
+def look(p):
+    """Names, titles and fit in 15 languages; every theme; window sizes from 960x600 to 2560x1440."""
+    p.size(1280, 720)
+    p.open()
+
+    def walk(where):
+        for tab, (room, key) in TABS.items():
+            p.tab(tab)
+            p.check(p.js(f"q('#dock [data-arg={tab}] span').textContent===IslamicI18n.t('{key}')"), f"{where}: {tab} has the wrong name")
+            p.check(p.js(f"!q('#room-{room} h1')||q('#room-{room} h1').textContent===IslamicI18n.t('{key}')"), f"{where}: {tab} has the wrong title")
+            bad = p.js(CUT)
+            p.check(not bad, f"{where} {tab}: {bad[:4]}")
+        p.js("app().v54.showRoom('audio');1")
+        bad = p.js(CUT)
+        p.check(not bad, f"{where} recitations: {bad[:4]}")
+        p.js("app().v54.showRoom('home');press('#dt-tv-btn')")
+        time.sleep(.05)
+        bad = p.js(CUT)
+        p.check(not bad, f"{where} TV window: {bad[:4]}")
+        p.js("shut();DesktopTabs.openContent('radios');1")
+        time.sleep(.05)
+        bad = p.js(CUT)
+        p.check(not bad, f"{where} content page: {bad[:4]}")
+        p.js("shut()")
+
+    for lang in LANGS:
+        p.js(f"app().setLang('{lang}');1")
+        time.sleep(.15)
+        walk(lang)
+    for w, h in ((960, 600), (1280, 800), (1920, 1080), (2560, 1080), (2560, 1440)):
+        p.size(w, h)
+        time.sleep(.2)
+        for lang in ("ar", "de"):
+            p.js(f"app().setLang('{lang}');1")
+            time.sleep(.1)
+            walk(f"{w}x{h} {lang}")
+    # The switch's words must be readable on the page's own light, in every theme.
+    p.js("""window.lum=c=>{const v=c.match(/[\\d.]+/g).slice(0,3).map(x=>{x/=255;return x<=.03928?x/12.92:Math.pow((x+.055)/1.055,2.4)});return .2126*v[0]+.7152*v[1]+.0722*v[2]};
+      window.contrast=(e,b)=>{const x=lum(getComputedStyle(e).color),y=lum(getComputedStyle(b).backgroundColor);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05)};1""")
+    for theme in THEMES:
+        p.js(f"app().setTheme('{theme}');app().v54.showRoom('mushaf');1")
+        for mode in ("m-night", "m-lamp"):
+            p.js(f"q('#room-mushaf').classList.remove('m-night','m-lamp');q('#room-mushaf').classList.add('{mode}');1")
+            time.sleep(.25)
+            r = p.js("contrast(q('#room-mushaf .seg-btn:not(.is-on)'),q('#room-mushaf .dt-seg'))")
+            p.check(r >= 4.5, f"{theme} {mode}: the Quran switch has contrast {r:.1f}")
+    p.finish()
+
+
+def content(p):
+    """Content customisation: from Settings, from Scholars and from an emptied list, with the parent PIN."""
+    p.size(1280, 720)
+    p.open()
+    p.js("press('#room-home [data-action=settings]')")
+    p.check("top_()==='settings-modal' && qa('#set-content button').length===1 && !q('#set-tvstudio')", "Settings lacks its content row, or still has a TV row")
+    p.check("!!q('#set-desktop')", "the desktop choices left Settings")
+    p.js("q('#set-content button').scrollIntoView();press('#set-content button')")
+    p.check("top_()==='content-modal' && seen(q('#content-modal .pc-studio')) && qa('.pc-studio .pc-tab').length===4", "the content page does not open")
+    p.key("Escape")
+    p.check("top_()==='settings-modal' && app().v54.focused()===q('#set-content button')", "Back from the content page does not return to its row")
+    p.js("press('#set-content button')")
+    p.check("top_()==='content-modal'", "the content page does not open twice")
+    p.js("press('.pc-studio .pc-tab:nth-child(3)')")
+    p.check("qa('.pc-studio .pc-switch.is-on').length>=10", "the radios are not listed")
+    p.js("window.radios=qa('.pc-studio .pc-switch').length;app().v54.setFocus(q('.pc-studio .pc-switch'));1")
+    p.key("Enter")
+    p.check("qa('.pc-studio .pc-switch.is-on').length===radios-1 && q('#radio-grid').children.length!==radios", "Enter does not hide a radio")
+    p.js("qa('.pc-studio .pc-switch.is-on').forEach(b=>b.click());press('.pc-studio .pc-tab:nth-child(4)');qa('.pc-studio .pc-switch.is-on').forEach(b=>b.click());1")
+    p.js("press('.pc-studio .pc-add-toggle')")
+    p.check("(()=>{const c=q('.content-card').getBoundingClientRect(),r=q('.pc-recovery').getBoundingClientRect();return r.bottom<=c.bottom&&q('.pc-studio .pc-list').clientHeight>120})()", "the content page does not fit with the form open")
+    p.js("q('.pc-addform input').value='My channel';qa('.pc-addform input')[1].value='https://example.org/live';q('.pc-addform').requestSubmit();1")
+    p.check("qa('.pc-studio .is-custom').length>0", "a link cannot be added")
+    p.js("shut();1")
+    p.tab("live")
+    p.check("qa('#ch-fav .ch-card').length===1 && !q('#radio-grid .radio-card') && seen(q('#dt-live-radio .dt-none .set-btn'))", "Live does not follow the content page")
+    p.js("press('#dt-live-radio .dt-none .set-btn')")
+    p.check("top_()==='content-modal' && q('.pc-tab.is-on')===q('.pc-studio .pc-tab:nth-child(3)')", "the emptied list does not open its own part")
+    p.js("press('.pc-recovery button');shut()")
+    p.check("qa('#radio-grid .radio-card').length===radios", "restoring does not bring the radios back")
+    p.tab("scholars")
+    p.check("seen(q('.sl-custom-btn'))", "the Scholars page lost its button")
+    p.js("press('.sl-custom-btn')")
+    p.check("top_()==='content-modal' && q('.pc-tab.is-on')===q('.pc-studio .pc-tab') && qa('.pc-studio .pc-pin').length>5", "the Scholars button does not open the libraries")
+    p.js("window.cards=qa('.sl-card').length;press('.pc-studio .pc-switch.is-on')")
+    p.key("Escape")
+    p.check("!top_() && qa('.sl-card').length===cards-1 && app().v54.focused()===q('.sl-custom-btn')", "hiding a scholar, or the way back to the button, fails")
+    # Parent PIN: every door asks, closing locks again.
+    p.js("press('#dock [data-arg=home]');press('#room-home [data-action=settings]');q('#set-safe button').click();1")
+    p.check("top_()==='pin-modal'", "Safe Mode does not ask for a new PIN")
+    p.js("pin('1357');pin('1357')")
+    p.check("!q('#safe-badge').hidden && !top_()", "Safe Mode did not start")
+    p.tab("scholars")
+    p.js("press('.sl-custom-btn')")
+    p.check("top_()==='pin-modal'", "the content page opens without the PIN")
+    p.js("pin('0000')")
+    time.sleep(.5)
+    p.check("top_()==='pin-modal'", "a wrong PIN opens the content page")
+    p.js("pin('1357')")
+    p.check("top_()==='content-modal' && !q('.pc-unlock') && !!q('.pc-studio .pc-switch')", "the right PIN does not open the content page")
+    p.js("press('#content-modal .content-back')")
+    p.check("!top_() && !!q('.pc-studio .pc-unlock') && !q('.pc-studio .pc-switch')", "closing does not lock the content page")
+    p.js("press('#dock [data-arg=home]');press('#room-home [data-action=settings]')")
+    p.check("top_()==='pin-modal'", "Settings opens without the PIN")
+    p.js("pin('1357')")
+    p.check("top_()==='settings-modal'", "the PIN does not open Settings")
+    p.js("press('#set-content button')")
+    p.check("top_()==='content-modal' && !q('.pc-unlock')", "Settings asks for the PIN twice")
+    p.js("shut();press('#dt-tv-btn')")
+    p.check("top_()==='pin-modal'", "the TV window opens without the PIN")
+    p.finish()
+
+
+def tv(p):
+    """The TV button's window does all the old card did: find, open, wake, add by hand with name and MAC, forget."""
+    p.size(1280, 720)
+    p.open()
+    p.js("__calls.length=0;press('#dt-tv-btn')")
+    p.check("top_()==='tv-picker-modal' && qa('.tvp-row').length===2 && qa('.tvp-row .is-found').length===2", "the TVs on the network are not listed")
+    p.js("press('[data-action=tvpScan]')")
+    p.check("__calls.some(c=>c[0]==='discover_tvs')", "the search button does not search")
+    p.js(f"press('[data-action=tvpWake][data-arg=\"{TVS[0]}\"]')")
+    p.check(f"__calls.some(c=>c[0]==='wake_tv'&&c[1].mac==='{MAC}')", "waking a TV sends nothing")
+    p.js(f"press('[data-action=tvpWake][data-arg=\"{TVS[1]}\"]')")
+    p.check(f"document.activeElement===q('#tvp-mac') && q('#tvp-ip').value==='{TVS[1]}' && q('#tvp-name').value==='Bedroom'", "a TV without a MAC does not ask for it")
+    p.js("window.field=q('#tvp-mac');field.value='AA:BB';field.setSelectionRange(1,4);window.__slow=1;q('[data-action=tvpScan]').click();field.focus();1")
+    p.check("!!window.__found", "the second search did not start")
+    p.js("__found();window.__slow=0;1")
+    p.check("!q('[data-action=tvpScan]').disabled", "the search does not end")
+    p.check("document.activeElement===field && field.isConnected && field.value==='AA:BB' && field.selectionStart===1 && field.selectionEnd===4", "a search that ends disturbs the form")
+    p.js("press('.tvp-go')")
+    p.check("!!q('#tvp-err').textContent && top_()==='tv-picker-modal'", "a bad MAC is accepted")
+    p.js(f"q('#tvp-name').value='Kitchen';q('#tvp-ip').value='{TVS[2]}';q('#tvp-mac').value='AA-BB-CC-00-11-33';press('.tvp-go')")
+    p.check(f"!top_() && __calls.some(c=>c[0]==='open_tv_studio'&&c[1].ip==='{TVS[2]}'&&c[1].title==='Kitchen') && __calls.some(c=>c[0]==='save_tv_mac'&&c[1].mac==='AA:BB:CC:00:11:33')", "a TV added by hand is not saved and opened")
+    p.js("press('#dt-tv-btn')")
+    p.check(f"!!q('[data-action=tvpOpen][data-arg=\"{TVS[2]}\"]') && q('#tvp-ip').value===''", "the added TV is not listed")
+    p.js(f"press('[data-action=tvpForget][data-arg=\"{TVS[2]}\"]')")
+    p.check(f"!q('[data-arg=\"{TVS[2]}\"]') && __calls.some(c=>c[0]==='forget_saved_tv'&&c[1].host==='{TVS[2]}') && !localStorage['itv.pc.tvs.v1'].includes('{TVS[2]}')", "a TV cannot be forgotten")
+    p.check("q('#tv-picker-modal').contains(app().v54.focused())", "forgetting a TV loses the focus")
+    p.js(f"press('[data-action=tvpOpen][data-arg=\"{TVS[0]}\"]')")
+    p.check(f"!top_() && __calls.some(c=>c[0]==='open_tv_studio'&&c[1].ip==='{TVS[0]}')", "opening a TV's remote fails")
+    p.js("app().v54.setFocus(q('#dt-tv-btn'));1")
+    p.key("Enter")
+    p.check("top_()==='tv-picker-modal'", "Enter does not open the TV window")
+    p.key("Escape")
+    p.check("!top_() && app().v54.focused()===q('#dt-tv-btn')", "Back does not return to the TV button")
+    p.finish()
+
+
+PARTS = dict(tabs=tabs, look=look, content=content, tv=tv)
+
+
+def run(name, origin):
+    started = time.monotonic()
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp, qm.browser(chrome_path(), Path(tmp), offline=True) as c:
+        c.reset()
+        p = Page(c, origin)
+        c.call("Page.navigate", url=origin + "/get.html")
+        PARTS[name](p)
+    print(f"{'FAIL' if p.failures else 'PASS'} desktop {name} ({time.monotonic() - started:.0f}s)", flush=True)
+    return p.failures
+
+
+def main():
+    sys.stdout.reconfigure(encoding="utf-8")
+    names = [sys.argv[sys.argv.index("--part") + 1]] if "--part" in sys.argv else list(PARTS)
+    if (SITE / "js/desktop-tabs.js").read_bytes() != (ROOT / "app/js/desktop-tabs.js").read_bytes():
+        print("FAIL dist/desktop is stale: run tools/build_desktop.py")
+        return 1
+    with serve_dir(SITE) as origin, ThreadPoolExecutor(len(names)) as pool:
+        failures = sum((f.result() for f in [pool.submit(run, n, origin) for n in names]), [])
+    print("PASS desktop tabs" if not failures else f"{len(failures)} failure(s)")
+    return int(bool(failures))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

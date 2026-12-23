@@ -55,6 +55,7 @@ def main():
     run("Platform bridges", python("qa_platform_smoke"))
     run("Wallpaper build", python("build_wallpaper"))
     run("Desktop web files", python("build_desktop", "--reuse-standalone"))
+    run("Desktop tabs", python("qa_desktop_nav"))
     run("Live wallpaper", python("qa_wallpaper"))
     run("End-to-end smoke", python("qa_e2e_smoke"))
     run("Phone shell", python("qa_phone_shell", "--out", (args.out / "phone-shell").resolve(), *([] if args.full else ["--quick"])))
