@@ -85,7 +85,7 @@
     d += dome(cx, base - f(97), f(86), .98);
     d += dome(cx - f(122), base - f(61), f(42), .9) + dome(cx + f(122), base - f(61), f(42), .9);
     d += dome(cx - f(176), base - f(61), f(17), 1) + dome(cx + f(176), base - f(61), f(17), 1);
-    d += minaret(cx - f(152), base, f(292), f(15)) + minaret(cx + f(152), base, f(292), f(15));
+    d += minaret(cx - f(152), base, f(274), f(15)) + minaret(cx + f(152), base, f(274), f(15));
     return d;
   }
   function svg(tag, attrs, parent) {
@@ -611,8 +611,8 @@
   }
   function field(label, body, now) { return '<div class="wp-field"><div class="wp-label">' + esc(label) + (now ? ' <em>' + esc(now) + '</em>' : '') + '</div>' + body + '</div>'; }
   function seg(name, now, items) { return '<div class="wp-seg">' + items.map(function (i) { return chip(name, i[0], (i[2] || '') + '<span>' + esc(i[1]) + '</span>', String(now) === String(i[0])); }).join('') + '</div>'; }
-  function toggle(name, on, icon, label, note) {
-    return '<button type="button" class="wp-line" role="switch" aria-checked="' + !!on + '" data-n="' + name + '" data-v="' + (on ? 0 : 1) + '">' + mark(icon) + '<span>' + esc(label) + (note ? '<small>' + esc(note) + '</small>' : '') + '</span><i class="wp-switch"></i></button>';
+  function toggle(name, on, icon, label, note, off) {
+    return '<button type="button" class="wp-line" role="switch" aria-checked="' + !!on + '" data-n="' + name + '" data-v="' + (on ? 0 : 1) + '"' + (off ? ' disabled' : '') + '>' + mark(icon) + '<span>' + esc(label) + (note ? '<small>' + esc(note) + '</small>' : '') + '</span><i class="wp-switch"></i></button>';
   }
   function go(to, icon, label, value) { return '<button type="button" class="wp-line" data-go="' + esc(to) + '">' + mark(icon) + '<span>' + esc(label) + '</span><em>' + esc(value) + '</em>' + ICON.next + '</button>'; }
   function group(icon, title, body) { return '<section class="wp-group"><h3>' + mark(icon) + esc(title) + '</h3>' + body + '</section>'; }
@@ -620,7 +620,7 @@
     var pages = Math.ceil(items.length / per);
     if (page < 0) page = Math.max(0, items.findIndex(function (h) { return h.indexOf('aria-pressed="true"') > 0; })) / per | 0; // open on the current choice
     page = Math.max(0, Math.min(page, pages - 1));
-    return '<div class="wp-grid">' + items.slice(page * per, page * per + per).join('') + '</div>' + (pages < 2 ? '' :
+    return '<div class="wp-grid' + (pages > 1 ? ' is-paged' : '') + '">' + items.slice(page * per, page * per + per).join('') + '</div>' + (pages < 2 ? '' :
       '<div class="wp-pages"><button type="button" data-page="-1"' + (page ? '' : ' disabled') + '>' + ICON.prev + '</button><button type="button" data-page="1"' + (page < pages - 1 ? '' : ' disabled') + '>' + ICON.next + '</button></div>');
   }
   function drawSheet() {
@@ -648,7 +648,7 @@
           (tv() ? field(w[24], '<div class="wp-seg wp-dots">' + THEMES.map(function (t) { return chip('theme', t[0], '<i style="background:' + t[1] + '"></i>', s.theme === t[0], ' title="' + esc(T(t[2])) + '" aria-label="' + esc(T(t[2])) + '"'); }).join('') + '</div>', theme && T(theme[2])) :
             field(w[11], seg('sky', opts.sky, [['auto', w[12], mark('auto')], ['night', w[13], mark('night')]]))) +
           field(w[3], seg('icons', opts.icons, [['both', w[4], room('both')], ['right', w[5], room('right')], ['left', w[6], room('left')], ['none', w[7], room('none')]])) +
-          toggle('panels', opts.panels, 'panels', w[8], w[9]) + toggle('nightDim', opts.dim, 'dim', T('nightDim'))) +
+          toggle('panels', opts.panels, 'panels', w[8], w[9], opts.icons === 'none') + toggle('nightDim', opts.dim, 'dim', T('nightDim'))) +
         group('content', w[21],
           field(w[20], seg('show', kind, KINDS.map(function (n, i) { return [n, k[i]]; }))) +
           field(w[14], seg('every', opts.every, EVERY.map(function (e) { return [e[0], span(e)]; }))) +

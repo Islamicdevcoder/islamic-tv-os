@@ -29,6 +29,7 @@ if(c.top<m.top-1||c.bottom>free+1||c.left<m.left-1||c.right>m.right+1)r.push('te
 if(getComputedStyle(document.querySelector('#wp .wp-card')).isolation!=='isolate')r.push('the shade is under the sky');
 if(q('.wp-in').right<Math.max(q('.wp-head').right,q('.wp-strip').right,q('.wp-badges').right)-1)r.push('content wider than its column');
 if(document.querySelectorAll('#wp .wp-side').length!==[2,1,1,0][['both','left','right','none'].indexOf(document.querySelector('#wp').dataset.icons)])r.push('wrong number of icon panels');
+const ctl=q('.wp-ctl');if(ctl.height&&ctl.top<c.bottom-1&&c.top<ctl.bottom)r.push('controls over the text');
 const head=q('.wp-head'),d=q('.wp-dates'),n=q('.wp-next'),s=q('.wp-strip');
 if(s.bottom>innerHeight-%d)r.push('prayer times under the taskbar');
 if(d.left<n.right&&n.left<d.right&&d.top<n.bottom&&n.top<d.bottom)r.push('dates over the countdown');

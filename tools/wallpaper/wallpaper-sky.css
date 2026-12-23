@@ -10,7 +10,7 @@ html.wp-tv-on .wp-layer, html.wp-tv-on .wp-in { display: none; }
 html.wp-tv-on #stage .topbar { left: var(--wpl); right: var(--wpr); }
 html.wp-tv-on #stage .topbar { grid-template-columns: auto minmax(0, 1fr) auto; }
 html.wp-tv-on #stage .tb-center { justify-content: center; }
-html.wp-tv-on #stage #pc-ref { text-wrap: balance; }
+html.wp-tv-on #stage :is(#pc-intro, #pc-meaning, #pc-ref) { text-wrap: balance; }
 html.wp-tv-on #stage .tb-right, html.wp-tv-on #stage .tb-hijri { overflow: visible; }
 /* The app hides the city when its button row needs the width; the wallpaper has no buttons. */
 html.wp-tv-on #stage .tb-loc { display: flex !important; }
@@ -136,7 +136,7 @@ html.wp-tv-on body.mode-wallpaper #stage.is-wp-tall .showcase { width: 100%; max
 .wp-mean:empty, .wp-ref:empty { display: none; }
 
 /* Long texts use the space over the skyline, which steps back behind them */
-#wp.is-long { --rise: calc(24 * var(--u)); }
+#wp.is-long { --rise: calc(58 * var(--u)); } /* room for the controls under the source line */
 #wp.is-long .wp-land { opacity: .5; }
 #wp.is-long .wp-card::before { background: radial-gradient(closest-side, rgba(5, 13, 30, .72), rgba(5, 13, 30, .5) 60%, rgba(5, 13, 30, 0)); }
 #wp.is-bare .wp-mean { display: none; }
@@ -191,7 +191,7 @@ html[dir="ltr"] .wp-ctl .wp-flip { transform: scaleX(-1); }
   padding: calc(20 * var(--u)) calc(28 * var(--u)) calc(22 * var(--u));
   border-radius: calc(30 * var(--u));
   background: radial-gradient(ellipse 80% 42% at 50% 0%, rgba(255, 226, 160, .11), transparent 100%), var(--sheet);
-  box-shadow: 0 0 0 1px rgba(255, 226, 160, .42), 0 0 0 calc(7 * var(--u)) rgba(5, 11, 24, .5), 0 0 0 calc(8 * var(--u)) rgba(255, 226, 160, .16), 0 calc(30 * var(--u)) calc(90 * var(--u)) rgba(0, 0, 0, .6);
+  box-shadow: 0 0 0 1px rgba(255, 226, 160, .42), 0 0 0 calc(7 * var(--u)) rgba(5, 11, 24, .5), 0 calc(30 * var(--u)) calc(90 * var(--u)) rgba(0, 0, 0, .6);
   outline: none;
   animation: wp-open .22s ease-out;
 }
@@ -226,10 +226,11 @@ html[dir="ltr"] .wp-sheet .wp-flip { transform: scaleX(-1); }
 
 /* two groups of choices */
 .wp-cols { display: grid; grid-template-columns: 1fr 1fr; grid-gap: calc(18 * var(--u)); margin-top: calc(18 * var(--u)); }
-.wp-group { min-width: 0; padding: calc(14 * var(--u)) calc(18 * var(--u)) calc(8 * var(--u)); border-radius: calc(20 * var(--u)); background: rgba(255, 255, 255, .045); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08); }
+.wp-group { display: flex; flex-direction: column; min-width: 0; padding: calc(14 * var(--u)) calc(18 * var(--u)) calc(8 * var(--u)); border-radius: calc(20 * var(--u)); background: rgba(255, 255, 255, .045); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08); }
 .wp-group h3 { display: flex; align-items: center; margin: 0 0 calc(10 * var(--u)); padding-bottom: calc(8 * var(--u)); border-bottom: 1px solid var(--line); font-size: calc(23 * var(--u)); line-height: 1.4; color: var(--gold); }
 .wp-group h3 svg { width: calc(27 * var(--u)); height: calc(27 * var(--u)); margin-inline-end: calc(10 * var(--u)); }
 .wp-field { margin-bottom: calc(12 * var(--u)); }
+.wp-group .wp-field + .wp-line { margin-top: auto; }
 .wp-label { margin-bottom: calc(6 * var(--u)); font-size: calc(21 * var(--u)); font-weight: 600; line-height: 1.4; color: rgba(255, 255, 255, .8); display: flex; justify-content: space-between; }
 .wp-sheet em { font-style: normal; color: var(--gold); }
 .wp-seg { display: flex; padding: calc(4 * var(--u)); border-radius: calc(15 * var(--u)); background: rgba(0, 0, 0, .34); }
@@ -246,7 +247,7 @@ html[dir="ltr"] .wp-sheet .wp-flip { transform: scaleX(-1); }
 .wp-sheet .wp-dots button[aria-pressed="true"] { background: rgba(255, 226, 160, .14); box-shadow: none; }
 .wp-dots [aria-pressed="true"] i { box-shadow: 0 0 0 calc(3 * var(--u)) rgba(5, 11, 24, .9), 0 0 0 calc(6.5 * var(--u)) var(--gold); }
 
-.wp-sheet .wp-line { width: 100%; min-height: calc(58 * var(--u)); padding: calc(5 * var(--u)) calc(6 * var(--u)); display: flex; align-items: center; border-top: 1px solid rgba(255, 255, 255, .1); text-align: start; }
+.wp-sheet .wp-line { width: 100%; min-height: calc(62 * var(--u)); padding: calc(5 * var(--u)) calc(6 * var(--u)); display: flex; align-items: center; border-top: 1px solid rgba(255, 255, 255, .1); text-align: start; }
 .wp-sheet .wp-line:hover { background: rgba(255, 226, 160, .09); }
 .wp-line > svg:first-child { width: calc(28 * var(--u)); height: calc(28 * var(--u)); margin-inline-end: calc(12 * var(--u)); color: var(--gold); }
 .wp-line > svg:last-child { width: calc(20 * var(--u)); height: calc(20 * var(--u)); margin-inline-start: calc(8 * var(--u)); opacity: .7; }
@@ -265,7 +266,8 @@ html[dir="ltr"] .wp-sheet .wp-flip { transform: scaleX(-1); }
 .wp-sheet .wp-done:hover { background: #FFF0CC; }
 .wp-sheet p { flex: 1; margin: 0 calc(20 * var(--u)); font-size: calc(18 * var(--u)); line-height: 1.45; color: rgba(255, 255, 255, .7); text-align: center; text-wrap: balance; }
 
-.wp-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); grid-gap: calc(9 * var(--u)); }
+.wp-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); grid-gap: calc(9 * var(--u)); align-content: start; }
+.wp-grid.is-paged { min-height: calc(630 * var(--u)); } /* the page arrows stay put */
 .wp-sheet .wp-grid button { min-height: calc(62 * var(--u)); padding: calc(4 * var(--u)) calc(8 * var(--u)); border-radius: calc(14 * var(--u)); background: rgba(255, 255, 255, .07); }
 .wp-sheet .wp-grid button:hover { background: rgba(255, 226, 160, .2); }
 .wp-sheet .wp-grid button[aria-pressed="true"] { background: linear-gradient(180deg, #FFE9B8, #EBC873); color: #14203A; font-weight: 700; }
@@ -288,6 +290,8 @@ html[dir="ltr"] .wp-sheet .wp-flip { transform: scaleX(-1); }
 #wp.is-tall .wp-head { flex-direction: column; }
 #wp.is-tall .wp-now { max-width: 100%; }
 #wp.is-tall .wp-greg, #wp.is-tall .wp-hijri { white-space: normal; }
+#wp.is-tall .wp-badges { display: block; }
+#wp.is-tall .wp-badges::before { content: none; }
 #wp.is-tall .wp-next { margin-top: calc(26 * var(--u)); }
 #wp.is-tall .wp-strip { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-row-gap: calc(6 * var(--u)); }
 
