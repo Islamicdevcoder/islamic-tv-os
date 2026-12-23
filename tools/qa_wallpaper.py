@@ -55,7 +55,8 @@ const body=document.querySelector('#pc-body').getBoundingClientRect();['#pc-intr
 if(x.top<c.top||x.bottom>c.bottom||x.left<c.left||x.right>c.right)r.push(k+' outside the card')});return r})()""" % TASKBAR
 SHEET = """(()=>{const r=[],e=document.querySelector('#wp .wp-sheet'),b=e.getBoundingClientRect();if(e.hidden)return ['closed'];
 if(b.top<0||b.bottom>innerHeight-%d||b.left<0||b.right>innerWidth)r.push('sheet off screen');
-e.querySelectorAll('button,.wp-row>span,p,h2').forEach(n=>{const x=n.getBoundingClientRect();if(x.left<b.left-1||x.right>b.right+1||x.bottom>b.bottom+1)r.push('outside the sheet: '+n.textContent);if(n.scrollWidth>n.clientWidth+1)r.push('cut: '+n.textContent)});
+e.querySelectorAll('button,p,h2,h3,.wp-line>span').forEach(n=>{const x=n.getBoundingClientRect();if(x.left<b.left-1||x.right>b.right+1||x.bottom>b.bottom+1)r.push('outside the sheet: '+n.textContent);if(n.scrollWidth>n.clientWidth+1)r.push('cut: '+n.textContent)});
+const R=[...e.querySelectorAll('.wp-seg')].filter(s=>new Set([...s.children].map(k=>Math.round(k.getBoundingClientRect().height))).size>1||s.getBoundingClientRect().height>[...s.children][0].getBoundingClientRect().height*1.4);if(R.length)r.push('uneven choices: '+R[0].textContent);
 if(/undefined|Label\b/.test(e.textContent))r.push('missing text');return r})()""" % TASKBAR
 SIZES = [(1280, 800), (1366, 768), (1920, 1080), (1440, 960), (2560, 1080), (3840, 1080), (1080, 1920)]
 failures = []
@@ -69,18 +70,19 @@ def check(ok, what):
 
 def all_cards(c):
     """Every card in the library, on the smallest common laptop screen."""
-    c.js("""window.__cards=(async()=>{const seen=new Set(),bad=[];let least=99,longest=0,small=0,long=0;const wait=ms=>new Promise(r=>requestAnimationFrame(()=>setTimeout(r,ms)));
+    c.js("""window.__cards=(async()=>{const seen=new Set(),bad=[];let least=99,longest=0,small=0,long=0,wrapped=0;const wait=ms=>new Promise(r=>requestAnimationFrame(()=>setTimeout(r,ms)));
       const total=parseInt(document.querySelector('#pc-count').textContent.split('/')[1].replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
       for(let i=0;i<total;i++){__ISLAMIC_APP__.wallpaper.step(1);for(let k=0;k<40;k++){await wait(200);if(document.querySelector('#wp .wp-text').textContent===document.querySelector('#pc-text').textContent&&!document.querySelector('#wp .wp-card.is-out'))break}const t=document.querySelector('#wp .wp-text').textContent;seen.add(t);
         const r=%s;if(r.length)bad.push(t.slice(0,40)+': '+r.join());
-        const px=parseFloat(getComputedStyle(document.querySelector('#wp .wp-text')).fontSize);if(px<least){least=px;longest=i+1}if(px<18)small++;if(document.querySelector('#wp.is-long'))long++;}
-      return window.__done={total,seen:seen.size,bad,least,longest,small,long}})();1""" % MEASURE)
+        const px=parseFloat(getComputedStyle(document.querySelector('#wp .wp-text')).fontSize);if(px<least){least=px;longest=i+1}if(px<18)small++;if(document.querySelector('#wp.is-long'))long++;const T=document.querySelector('#wp .wp-text');if(T.offsetHeight>px*2.5)wrapped++;}
+      return window.__done={total,seen:seen.size,bad,least,longest,small,long,wrapped}})();1""" % MEASURE)
     c.wait("!!window.__done", seconds=100)
     r = c.js("window.__done")
-    print(f"cards: {r['total']} shown, {r['seen']} different, smallest scripture text {r['least']:.1f}px (step {r['longest']}), {r['long']} use the skyline space, {r['small']} under 18px")
+    print(f"cards: {r['total']} shown, {r['seen']} different, smallest scripture text {r['least']:.1f}px (step {r['longest']}), {r['long']} use the skyline space, {r['small']} under 18px, {r['wrapped']} on more than one line")
+    check(r["wrapped"] > r["total"] / 2, "long texts shrink to one line instead of wrapping")
     check(r["seen"] > r["total"] * .85, f"only {r['seen']} of {r['total']} cards appeared")
     check(not r["bad"], f"cards that do not fit: {r['bad'][:5]}")
-    check(r["least"] >= 18, f"scripture text shrinks to {r['least']:.1f}px")
+    check(r["least"] >= 24, f"scripture text shrinks to {r['least']:.1f}px")
 
 
 def tv_cards(c):
