@@ -1,5 +1,6 @@
 #[cfg(target_os = "windows")]
 mod backdrop;
+mod updater;
 mod wallpaper;
 
 use std::fs;
@@ -1320,10 +1321,13 @@ pub fn run() {
             MacosLauncher::LaunchAgent,
             Some(vec!["--minimized"]),
         ))
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .manage(updater::UpdaterManager::default())
         .setup(|app| {
             setup_tray(app.handle())?;
             let main = app.config().app.windows.first().cloned().ok_or("Main window missing")?;
-            let minimized = std::env::args_os().any(|arg| arg == "--minimized");
+            let minimized = updater::consume_relaunch_state(app.handle())
+                .unwrap_or_else(|| std::env::args_os().any(|arg| arg == "--minimized"));
             // Even a hidden window would take the keyboard from the program in use, for example at login.
             let window = create_window(|| WebviewWindowBuilder::from_config(app.handle(), &main)?.focused(!minimized).build())?;
             // The window starts invisible to avoid flashing on login.
@@ -1385,6 +1389,9 @@ pub fn run() {
             wake_tv,
             open_tv_studio,
             open_external_url,
+            updater::desktop_update_info,
+            updater::check_app_update,
+            updater::install_app_update,
             wallpaper::wallpaper_state,
             wallpaper::wallpaper_home,
             wallpaper::show_wallpaper,

@@ -41,6 +41,17 @@
       }
     ]
   },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDRBNzFCM0VDNDFDMDI5OTUKUldTVktjQkI3TE54U3NvUWM3Yk5nbTYydm5WMkgzc1RDM0s3TWpUbExRYVUzYzE0cnN6TjIzQkwK",
+      "endpoints": [
+        "https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
+    }
+  },
   "bundle": {
     "active": true,
     "targets": "all",
