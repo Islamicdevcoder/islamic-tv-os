@@ -35,7 +35,7 @@ for name, result, args in (
         ("CreateWindowExW", wt.HWND, [wt.DWORD, wt.LPCWSTR, wt.LPCWSTR, wt.DWORD] + [ctypes.c_int] * 4 + [wt.HWND, wt.HMENU, wt.HINSTANCE, ctypes.c_void_p]),
         ("SetWindowPos", wt.BOOL, [wt.HWND, wt.HWND] + [ctypes.c_int] * 4 + [wt.UINT])):
     getattr(u, name).restype, getattr(u, name).argtypes = result, args
-DESK = "itvnative"
+DESK = os.environ.get("ITV_DESK", "itvnative")  # one name per test run, so two can run side by side
 failures = []
 
 
