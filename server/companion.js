@@ -2373,7 +2373,7 @@ const DisplayCtrl = (() => {
           if (home) ScreenSaverVeto.enable();
           else if (hasLuna) {
             lunaCall('luna://com.webos.notification/createToast', {
-              message: 'الوضع الليلي الهادئ — اضغط Apps مرة أخرى لإطفاء الشاشة'
+              message: 'تعتيم ليلي: اضغط Apps مرة أخرى لإطفاء الشاشة'
             }).catch(() => {});
           }
         } else if (target === 2) {
@@ -3750,7 +3750,7 @@ function studioDashboard(html) {
       </div>
       <button class="btn btn-gold" id="sat-scan-tp">مسح التردد وإضافة القنوات الجديدة</button>
     </article>
-    <article class="card sat-half"><label for="sat-peer">مزامنة الترتيب مع تلفاز مقترن</label>
+    <article class="card sat-half"><label for="sat-peer">مزامنة الترتيب مع تلفاز مرتبط</label>
       <select class="field" id="sat-peer"></select>
       <button class="btn btn-line" id="sat-sync">معاينة المزامنة على التلفاز الآخر</button>
     </article>
@@ -3905,7 +3905,7 @@ function satellitePanel({ $, api, tvSession, isCurrent, sameHost, hasPin, findTv
     for (const tv of getFleet()) {
       if (paired(tv) && !sameHost(tv, active)) peer.add(new Option(tv.name, tv.id));
     }
-    if (!peer.options.length) peer.add(new Option('أضف تلفازًا مقترنًا من المزامنة', ''));
+    if (!peer.options.length) peer.add(new Option('أضف تلفازًا مرتبطًا من المزامنة', ''));
     run(async (session, valid) => {
       await readSummary(session, valid);
       if (valid()) status('المعاينة لا تغيّر أي قناة على التلفاز.');
@@ -4014,7 +4014,7 @@ function satellitePanel({ $, api, tvSession, isCurrent, sameHost, hasPin, findTv
   });
   $('sat-sync').onclick = () => run(async (session, valid) => {
     const tv = findTv(peer.value);
-    if (!paired(tv) || sameHost(tv, session.tv)) throw new Error('اختر تلفازًا مقترنًا آخر');
+    if (!paired(tv) || sameHost(tv, session.tv)) throw new Error('اختر تلفازًا آخر مرتبطًا');
     const target = { ...tv };
     const { customOrder } = await exportMap(session);
     if (valid() && sameHost(target, findTv(target.id))) await preview(session, valid, { customOrder }, target, 'sync-peer');
@@ -4097,7 +4097,7 @@ const PinGuard = (() => {
       ' min from the network: all PIN checks frozen for ' + Math.round(FREEZE_MS / 1000) + 's');
     if (hasLuna) {
       lunaCall('luna://com.webos.notification/createToast', {
-        message: 'تم إيقاف الاقتران مؤقتاً بعد محاولات رمز خاطئة متكررة من الشبكة'
+        message: 'أُوقف ربط التلفاز مؤقتًا بعد محاولات متكررة برمز خاطئ من الشبكة'
       }).catch(() => null);
     }
   }
@@ -4264,7 +4264,7 @@ const CustomCtrl = (() => {
     let shown = TvMedia.notifyPairPrompt();
     if (hasLuna) {
       const toast = await lunaCall('luna://com.webos.notification/createToast', {
-        message: 'رمز اقتران تطبيق الهاتف: ' + studioPin
+        message: 'رمز ربط التلفاز بالهاتف: ' + studioPin
       }).catch(() => null);
       shown = shown || !!(toast && toast.returnValue);
     }
@@ -4298,7 +4298,7 @@ const CustomCtrl = (() => {
     if (!safeEqualStr(provided, studioPin)) {
       wrongPins.set(ip, attempts.concat(Date.now()));
       PinGuard.failed('pair', ip, false, provided);
-      fail(401, 'رمز الاقتران (PIN) غير صحيح — انظر الإعدادات في التلفاز');
+      fail(401, 'رمز الربط غير صحيح. انظر الإعدادات في التلفاز');
     }
     PinGuard.succeeded('pair', ip);
   }
@@ -8309,7 +8309,7 @@ const server = http.createServer(async (req,res) => {
     else if (req.method === 'GET' && route === '/customize/manifest.webmanifest') {
       res.setHeader('Content-Type', 'application/manifest+json');
       result = { name: 'ريموت التلفاز · الواجهة الإسلامية', short_name: 'Islamic TV', display: 'standalone',
-        start_url: '/customize', dir: 'rtl', lang: 'ar', background_color: '#060D11', theme_color: '#060D11',
+        start_url: '/customize', dir: 'rtl', lang: 'ar', background_color: '#08111F', theme_color: '#08111F',
         icons: [
           { src: '/customize/assets/app-icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: '/customize/assets/app-icon-512.png', sizes: '512x512', type: 'image/png' }
