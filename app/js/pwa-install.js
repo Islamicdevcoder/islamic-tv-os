@@ -97,11 +97,11 @@
 
   const copy = {
     ar: {
-      name: 'التلفاز الإسلامي', install: 'تثبيت', close: 'إغلاق', title: 'تثبيت التلفاز الإسلامي',
+      name: 'الواجهة الإسلامية', install: 'تثبيت', close: 'إغلاق', title: 'تثبيت الواجهة الإسلامية',
       share: 'اضغط على «مشاركة» ⬆︎', add: 'اختر «إضافة إلى الشاشة الرئيسية» ثم «إضافة».'
     },
     en: {
-      name: 'Islamic TV', install: 'Install', close: 'Close', title: 'Install Islamic TV',
+      name: 'Islamic TV OS', install: 'Install', close: 'Close', title: 'Install Islamic TV OS',
       share: 'Tap Share ⬆︎', add: 'Choose “Add to Home Screen”, then tap “Add”.'
     }
   };
