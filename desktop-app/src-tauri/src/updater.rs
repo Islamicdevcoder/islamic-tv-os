@@ -61,6 +61,7 @@ impl InstallKind {
 #[derive(Default)]
 pub struct UpdaterManager {
     pending: Mutex<Option<Update>>,
+    ready: Mutex<Option<(Update, Vec<u8>)>>,
     installing: AtomicBool,
 }
 
@@ -390,10 +391,9 @@ fn classify_error(err: &UpdaterError) -> String {
     }
 }
 
-/// Wait until any sibling `--wallpaper-host` process of this executable has exited so Windows
-/// installers never hit a locked file.
+/// The wallpaper runs from the same file, which the installer cannot replace while it is in use.
 #[cfg(target_os = "windows")]
-fn stop_wallpaper_and_wait() {
+fn stop_wallpaper_and_wait() -> Result<(), String> {
     use windows::core::PWSTR;
     use windows::Win32::Foundation::CloseHandle;
     use windows::Win32::System::Diagnostics::ToolHelp::{
@@ -453,23 +453,67 @@ fn stop_wallpaper_and_wait() {
     }
 
     crate::backdrop::stop();
-    let Ok(exe) = std::env::current_exe() else {
-        std::thread::sleep(Duration::from_millis(500));
-        return;
-    };
+    let exe = std::env::current_exe().map_err(|e| format!("install:{e}"))?;
     let self_pid = std::process::id();
     let self_exe = exe.to_string_lossy().to_string();
-    let deadline = Instant::now() + Duration::from_millis(2800);
+    let deadline = Instant::now() + Duration::from_secs(8);
     while Instant::now() < deadline {
         if !sibling_running(self_pid, &self_exe) {
-            break;
+            return Ok(());
         }
         std::thread::sleep(Duration::from_millis(100));
     }
+    Err("install:The live wallpaper is still running".into())
 }
 
 #[cfg(not(target_os = "windows"))]
-fn stop_wallpaper_and_wait() {}
+fn stop_wallpaper_and_wait() -> Result<(), String> {
+    Ok(())
+}
+
+/// Starts the installer and leaves the app as it is; the caller ends the app only when this worked. (The plugin's own
+/// install() takes the tray icon away first.) Windows asks for approval after the app has closed, so cmd waits for the
+/// installer and opens the app again when it was refused or failed.
+#[cfg(target_os = "windows")]
+fn launch_installer(app: &AppHandle, bytes: &[u8]) -> Result<(), String> {
+    use std::os::windows::process::CommandExt;
+    let fail = |e: std::io::Error| format!("install:{e}");
+    let msi = match detect_install_kind(app) {
+        InstallKind::Msi => true,
+        InstallKind::Nsis => false,
+        _ => return Err("unsupported:Unknown installation".into()),
+    };
+    let quiet = app.config().plugins.0.get("updater").is_some_and(|u| u["windows"]["installMode"] == "quiet");
+    let exe = std::env::current_exe().map_err(fail)?;
+    let system = PathBuf::from(std::env::var_os("SystemRoot").unwrap_or_else(|| r"C:\Windows".into())).join("System32");
+    let dir = std::env::temp_dir();
+    let file = dir.join(format!("islamic-tv-os-update-{}.{}", now_ms(), if msi { "msi" } else { "exe" }));
+    fs::write(&file, bytes)
+        .and_then(|()| {
+            std::process::Command::new(system.join("cmd.exe"))
+                .raw_arg(installer_command(&system.join("msiexec.exe"), &file, &exe, msi, quiet))
+                .current_dir(&dir)
+                .creation_flags(0x0800_0000) // no console window
+                .spawn()
+                .map(drop)
+        })
+        .map_err(|e| {
+            let _ = fs::remove_file(&file);
+            fail(e)
+        })
+}
+
+#[cfg(target_os = "windows")]
+fn installer_command(msiexec: &Path, file: &Path, exe: &Path, msi: bool, quiet: bool) -> String {
+    let (file, exe, msiexec) = (file.display(), exe.display(), msiexec.display());
+    let run = if msi {
+        let mode = if quiet { "/quiet" } else { "/passive" };
+        format!(r#""{msiexec}" /i "{file}" {mode} /promptrestart AUTOLAUNCHAPP=True"#)
+    } else {
+        format!(r#""{file}" {} /R /UPDATE"#, if quiet { "/S" } else { "/P" })
+    };
+    format!(r#"/d /s /c "start "" /wait {run} & (if errorlevel 1 start "" "{exe}") & del "{file}" ""#)
+}
 
 fn build_updater(app: &AppHandle, target: &str) -> Result<tauri_plugin_updater::Updater, String> {
     app.updater_builder()
@@ -547,7 +591,7 @@ pub async fn check_app_update(
 }
 
 #[tauri::command]
-pub async fn install_app_update(
+pub async fn download_app_update(
     window: WebviewWindow,
     app: AppHandle,
     state: State<'_, UpdaterManager>,
@@ -668,43 +712,66 @@ pub async fn install_app_update(
         }
     };
 
-    let final_len = bytes.len() as u64;
-    emit_progress("installing", final_len, Some(final_len));
+    if let Ok(mut slot) = state.ready.lock() {
+        *slot = Some((update, bytes));
+    }
+    Ok(())
+}
 
+/// Second step, so that the page can wait for an adhan between the download and the restart.
+#[tauri::command]
+pub async fn install_app_update(
+    window: WebviewWindow,
+    app: AppHandle,
+    state: State<'_, UpdaterManager>,
+) -> Result<(), String> {
+    if window.label() != "main" {
+        return Err("forbidden".into());
+    }
+    let Some((update, bytes)) = state.ready.lock().ok().and_then(|mut slot| slot.take()) else {
+        return Err("install:Nothing was downloaded".into());
+    };
     let minimized =
         !window.is_visible().unwrap_or(true) || window.is_minimized().unwrap_or(false);
-    let was_wallpaper =
-        crate::current_prefs(&app.state::<crate::TrayState>()).is_ok_and(|p| p.wallpaper);
     save_relaunch_state(&app, minimized);
 
-    for (label, win) in app.webview_windows() {
-        if label != "main" {
-            let _ = win.close();
+    let (handle, install) = (app.clone(), update.clone());
+    let result = tauri::async_runtime::spawn_blocking(move || {
+        stop_wallpaper_and_wait()?;
+        #[cfg(target_os = "windows")]
+        {
+            let _ = install;
+            launch_installer(&handle, &bytes)
         }
-    }
-
-    let update_for_install = update.clone();
-    let install_res = tauri::async_runtime::spawn_blocking(move || {
-        stop_wallpaper_and_wait();
-        update_for_install.install(&bytes)
+        #[cfg(not(target_os = "windows"))]
+        {
+            let _ = handle;
+            install.install(&bytes).map_err(|e| classify_error(&e))
+        }
     })
     .await
-    .map_err(|e| format!("install:{e}"))?;
+    .unwrap_or_else(|e| Err(format!("install:{e}")));
 
-    if let Err(err) = install_res {
+    if let Err(err) = result {
         clear_relaunch_state(&app);
-        if was_wallpaper {
+        if crate::current_prefs(&app.state::<crate::TrayState>()).is_ok_and(|p| p.wallpaper) {
             crate::wallpaper::resume(&app);
         }
         if let Ok(mut slot) = state.pending.lock() {
             *slot = Some(update);
         }
-        return Err(classify_error(&err));
+        return Err(err);
     }
 
-    // On macOS and Linux AppImage, `install()` replaces the app and returns; restart into it.
     crate::QUITTING.store(true, Ordering::SeqCst);
-    app.restart();
+    #[cfg(target_os = "windows")]
+    {
+        app.cleanup_before_exit();
+        std::process::exit(0)
+    }
+    // macOS and AppImage: the app was replaced in place.
+    #[cfg(not(target_os = "windows"))]
+    app.restart()
 }
 
 #[cfg(test)]
@@ -742,6 +809,15 @@ mod tests {
         assert_eq!(classify_bundle_type(Some(BundleType::AppImage), false), Some(InstallKind::Unknown));
         assert_eq!(classify_bundle_type(Some(BundleType::App), false), Some(InstallKind::MacApp));
         assert_eq!(classify_bundle_type(None, false), None);
+    }
+
+    #[cfg(target_os = "windows")]
+    #[test]
+    fn the_app_opens_again_when_the_installer_fails() {
+        let line = |msi| installer_command(Path::new("m.exe"), Path::new(r"C:\T & T\u"), Path::new(r"C:\P F\a.exe"), msi, false);
+        let end = r#" & (if errorlevel 1 start "" "C:\P F\a.exe") & del "C:\T & T\u" ""#;
+        assert_eq!(line(true), r#"/d /s /c "start "" /wait "m.exe" /i "C:\T & T\u" /passive /promptrestart AUTOLAUNCHAPP=True"#.to_owned() + end);
+        assert_eq!(line(false), r#"/d /s /c "start "" /wait "C:\T & T\u" /P /R /UPDATE"#.to_owned() + end);
     }
 
     #[test]

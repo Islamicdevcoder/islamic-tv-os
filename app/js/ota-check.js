@@ -14,7 +14,7 @@
   var desktopInfo = null;
   var desktopInfoPromise = null;
   var desktopState = {
-    phase: 'idle', // idle | checking | offer | downloading | verifying | installing | failed | upToDate
+    phase: 'idle', // idle | checking | offer | downloading | verifying | waiting | installing | failed | checkFailed | upToDate
     tag: '',
     url: '',
     percent: null,
@@ -86,6 +86,33 @@
     return false;
   }
 
+  /** An adhan is playing, or one is due before a restart would be over. */
+  function adhanClose() {
+    if (isAdhanActive()) return true;
+    try {
+      var now = Date.now(), day = window.__ISLAMIC_APP__.v53.schedule(now);
+      return day.T0.concat(day.T1).some(function (t, i) { return i % 6 !== 1 && t > now - 5000 && t < now + 120000; }); // not sunrise
+    } catch (_) { return false; }
+  }
+
+  function busy() {
+    return ['downloading', 'verifying', 'waiting', 'installing'].indexOf(desktopState.phase) >= 0;
+  }
+
+  function whenQuiet() {
+    return new Promise(function (resolve) {
+      (function look() {
+        if (!adhanClose()) { resolve(); return; }
+        if (desktopState.phase !== 'waiting') {
+          desktopState.phase = 'waiting';
+          render(getCached());
+          syncSettingsRow();
+        }
+        setTimeout(look, 2000);
+      })();
+    });
+  }
+
   function getCached() {
     if (storageUnavailable) return memory && Object.assign({}, memory);
     try {
@@ -142,8 +169,7 @@
   }
 
   function dismiss(tag) {
-    if (desktopState.phase === 'downloading' || desktopState.phase === 'verifying' ||
-        desktopState.phase === 'installing') return;
+    if (busy()) return;
     var cached = getCached();
     if (cached && cached.tag === tag) {
       cached.ota_snooze_until = Date.now() + 7 * day;
@@ -206,8 +232,7 @@
 
   function startDesktopInstall() {
     if (!hasTauri() || !desktopInfo || !desktopInfo.supported) return;
-    if (desktopState.phase === 'downloading' || desktopState.phase === 'verifying' ||
-        desktopState.phase === 'installing') return;
+    if (busy()) return;
     if (isAdhanActive()) {
       desktopState.adhanNotice = true;
       render(getCached());
@@ -229,8 +254,12 @@
       ensureProgressListener();
       render(getCached());
       syncSettingsRow();
-      window.__TAURI__.core.invoke('install_app_update').then(function () {
-        // On Windows/macOS/AppImage success exits or restarts the app.
+      // The download can take minutes, so an adhan may have started since the press. Installing ends the app.
+      window.__TAURI__.core.invoke('download_app_update').then(whenQuiet).then(function () {
+        desktopState.phase = 'installing';
+        render(getCached());
+        syncSettingsRow();
+        return window.__TAURI__.core.invoke('install_app_update');
       }).catch(function (err) {
         var kind = classifyErrorString(err);
         if (kind === 'cancelled') {
@@ -259,8 +288,7 @@
     if (excluded()) return;
 
     var inApp = !!(hasTauri() && desktopInfo && desktopInfo.supported);
-    var activeInstall = inApp && (desktopState.phase === 'downloading' ||
-      desktopState.phase === 'verifying' || desktopState.phase === 'installing');
+    var activeInstall = inApp && busy();
     var failedInstall = inApp && desktopState.phase === 'failed';
     var tag = (inApp && desktopState.tag) || (cached && typeof cached.tag === 'string' ? cached.tag : '');
 
@@ -354,6 +382,8 @@
           label.textContent = i18nText('dtVerifyingUpdate', 'Verifying…', 'جارٍ التحقق من التوقيع…');
         } else if (desktopState.phase === 'installing') {
           label.textContent = i18nText('dtInstallingUpdate', 'Installing…', 'جارٍ التثبيت…');
+        } else if (desktopState.phase === 'waiting') {
+          label.textContent = i18nText('dtUpdateWaitAdhan', 'Wait until the Adhan finishes', 'انتظر حتى ينتهي الأذان');
         } else {
           var base = i18nText('dtUpdatingTo', 'Updating…', 'جارٍ التحديث…');
           label.textContent = typeof pct === 'number' ? (base + ' \u2066' + pct + '%\u2069') : base;
@@ -406,8 +436,8 @@
     if (!wrap) return;
     var verEl = wrap.querySelector('.dt-upd-ver');
     var statusEl = wrap.querySelector('.dt-upd-status');
-    var checkBtn = wrap.querySelector('[data-ota-action="check"]');
-    var actBtn = wrap.querySelector('[data-ota-action="install"]');
+    var checkBtn = wrap.querySelector('[data-action="otaCheck"]');
+    var actBtn = wrap.querySelector('[data-action="otaInstall"]');
     var rowLabel = wrap.parentNode && wrap.parentNode.querySelector('.set-label');
     if (rowLabel) rowLabel.textContent = i18nText('dtUpdates', 'Updates', 'التحديثات');
     if (verEl) verEl.textContent = '\u2066v' + currentVersion() + '\u2069';
@@ -416,11 +446,10 @@
     var cached = getCached();
     var tag = (inApp && desktopState.tag) || (cached && typeof cached.tag === 'string' ? cached.tag : '');
     var hasNew = !!(tag && newer(tag));
-    var busy = desktopState.phase === 'checking' || desktopState.phase === 'downloading' ||
-      desktopState.phase === 'verifying' || desktopState.phase === 'installing';
+    var working = desktopState.phase === 'checking' || busy();
 
     if (checkBtn) {
-      checkBtn.disabled = busy;
+      checkBtn.disabled = working;
       checkBtn.textContent = desktopState.phase === 'checking'
         ? i18nText('dtCheckingUpdates', 'Checking…', 'جارٍ التحقق…')
         : i18nText('dtCheckUpdates', 'Check for updates', 'التحقق من التحديثات');
@@ -438,7 +467,9 @@
         statusEl.textContent = i18nText('dtVerifyingUpdate', 'Verifying…', 'جارٍ التحقق من التوقيع…');
       } else if (desktopState.phase === 'installing') {
         statusEl.textContent = i18nText('dtInstallingUpdate', 'Installing…', 'جارٍ التثبيت…');
-      } else if (desktopState.phase === 'failed') {
+      } else if (desktopState.phase === 'waiting') {
+        statusEl.textContent = i18nText('dtUpdateWaitAdhan', 'Wait until the Adhan finishes', 'انتظر حتى ينتهي الأذان');
+      } else if (desktopState.phase === 'failed' || desktopState.phase === 'checkFailed') {
         statusEl.classList.add('is-err');
         statusEl.textContent = errorMessage(desktopState.errorKind);
       } else if (desktopState.adhanNotice) {
@@ -453,8 +484,8 @@
     }
 
     if (actBtn) {
-      actBtn.hidden = !hasNew || busy;
-      actBtn.disabled = busy;
+      actBtn.hidden = !hasNew || working;
+      actBtn.disabled = working;
       if (hasNew) {
         actBtn.textContent = inApp
           ? (desktopState.phase === 'failed'
@@ -495,26 +526,15 @@
     checkBtn.className = 'set-btn';
     checkBtn.setAttribute('data-focusable', '');
     checkBtn.dataset.zone = 'set';
-    checkBtn.dataset.otaAction = 'check';
-    checkBtn.addEventListener('click', function () { checkNow(true); });
+    checkBtn.dataset.action = 'otaCheck';
 
     var actBtn = document.createElement('button');
     actBtn.type = 'button';
     actBtn.className = 'set-btn';
     actBtn.setAttribute('data-focusable', '');
     actBtn.dataset.zone = 'set';
-    actBtn.dataset.otaAction = 'install';
+    actBtn.dataset.action = 'otaInstall';
     actBtn.hidden = true;
-    actBtn.addEventListener('click', function () {
-      var inApp = !!(desktopInfo && desktopInfo.supported);
-      if (inApp) {
-        startDesktopInstall();
-      } else {
-        var cached = getCached();
-        var tag = (cached && cached.tag) || '';
-        openDownloadUrl(releaseLink(tag, cached && cached.url));
-      }
-    });
 
     ctrls.append(meta, checkBtn, actBtn);
     row.append(lbl, ctrls);
@@ -527,6 +547,16 @@
   function initDesktopSettingsRow() {
     if (!hasTauri() || !window.MutationObserver) return;
     var body = document.getElementById('settings-body');
+    // Registered actions answer the mouse, the keyboard and a remote alike.
+    var app = window.__ISLAMIC_APP__;
+    if (app && app.v53) app.v53.registerActions({
+      otaCheck: function () { checkNow(true); },
+      otaInstall: function () {
+        if (desktopInfo && desktopInfo.supported) { startDesktopInstall(); return; }
+        var cached = getCached();
+        openDownloadUrl(releaseLink((cached && cached.tag) || '', cached && cached.url));
+      }
+    });
     if (body) {
       new MutationObserver(mountSettingsRow).observe(body, { childList: true });
       mountSettingsRow();
@@ -561,7 +591,7 @@
       }
     } catch (_) {
       if (hasTauri() && manual) {
-        desktopState.phase = 'failed';
+        desktopState.phase = 'checkFailed';
         desktopState.errorKind = 'network';
       }
     } finally { clearTimeout(timer); }
@@ -603,7 +633,7 @@
       }
     } catch (err) {
       if (manual) {
-        desktopState.phase = 'failed';
+        desktopState.phase = 'checkFailed';
         desktopState.errorKind = classifyErrorString(err);
       }
     }
@@ -612,8 +642,7 @@
 
   async function checkNow(force) {
     if (excluded()) return null;
-    if (hasTauri() && (desktopState.phase === 'downloading' || desktopState.phase === 'verifying' ||
-        desktopState.phase === 'installing')) return getCached();
+    if (hasTauri() && busy()) return getCached();
     var cached = getCached();
     var age = cached ? Date.now() - cached.checkedAt : Infinity;
     var manual = force === true;

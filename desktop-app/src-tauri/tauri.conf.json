@@ -47,6 +47,7 @@
       "endpoints": [
         "https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/latest.json"
       ],
+      "requireSignedVersion": true,
       "windows": {
         "installMode": "passive"
       }

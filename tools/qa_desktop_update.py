@@ -2,6 +2,7 @@
 """Unattended checks for desktop in-app updates: config, release workflow scripts, and UI states."""
 import argparse
 import base64
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -10,6 +11,8 @@ import subprocess
 import sys
 import tempfile
 import textwrap
+
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 from qa_contrast import find_chrome
 from qa_full_matrix import browser, serve
@@ -42,22 +45,19 @@ def check_config_and_capabilities():
     return conf["version"], key_id
 
 
-def make_fake_sig(key_id):
-    header = b"ED" + key_id + (b"\x00" * 64)
-    body = (
-        "untrusted comment: signature from qa test\n"
-        + base64.b64encode(header).decode("ascii")
-        + "\ntrusted comment: timestamp:0\tfile:test\n"
-        + base64.b64encode(b"\x00" * 64).decode("ascii")
-        + "\n"
-    )
-    return base64.b64encode(body.encode("utf-8")).decode("ascii")
+def make_sig(key, key_id, data, version):
+    """A real minisign signature (prehashed, as the Tauri CLI writes it) by a key made for this test."""
+    sig = key.sign(hashlib.blake2b(data).digest())
+    comment = f"timestamp:0\tfile:test\tversion:{version}"
+    lines = ["untrusted comment: test", base64.b64encode(b"ED" + key_id + sig).decode(), "trusted comment: " + comment,
+             base64.b64encode(key.sign(sig + comment.encode())).decode()]
+    return base64.b64encode(("\n".join(lines) + "\n").encode()).decode()
 
 
 def extract_latest_json_snippet(workflow_text):
     """Extract the updater signature + latest.json generation block directly from release-desktop.yml."""
     m = re.search(
-        r"([ \t]*# Verify every desktop updater signature matches.*?)\n[ \t]*secret = os\.environ\.pop\('RELEASE_SIGNING_PRIVATE_KEY'",
+        r"([ \t]*# Check every desktop update exactly as.*?)\n[ \t]*secret = os\.environ\.pop\('RELEASE_SIGNING_PRIVATE_KEY'",
         workflow_text,
         re.S,
     )
@@ -74,8 +74,11 @@ def check_release_workflow(version, key_id):
     assert "'latest.json'" in wf and "macAssets" in wf, "release-desktop.yml must publish latest.json and late macOS updater assets"
     snippet = extract_latest_json_snippet(wf)
 
-    valid_sig = make_fake_sig(key_id)
-    bad_sig = make_fake_sig(b"\xff" * 8)
+    key = Ed25519PrivateKey.generate()
+    pub = base64.b64encode(b"Ed" + key_id + key.public_key().public_bytes_raw()).decode()
+
+    def sign(path, signer=key, kid=key_id, ver=version):
+        path.with_name(path.name + ".sig").write_text(make_sig(signer, kid, path.read_bytes(), ver), encoding="utf-8")
 
     def run_snippet(pkg_dir, late=False):
         code = "\n".join([
@@ -94,11 +97,15 @@ def check_release_workflow(version, key_id):
             "files = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(pkg.iterdir())}",
             "(pkg / 'SHA256SUMS.txt').write_text(''.join(f'{h}  {n}\\n' for n, h in files.items()), encoding='utf-8')",
         ])
-        return subprocess.run([sys.executable, "-I", "-c", code], cwd=ROOT, capture_output=True, text=True)
+        return subprocess.run([sys.executable, "-I", "-c", code], cwd=pkg_dir.parent, capture_output=True, text=True)
 
     with tempfile.TemporaryDirectory(prefix="itv-wf-qa-") as tmp:
         pkg = Path(tmp) / "packages"
         pkg.mkdir()
+        conf = Path(tmp) / "desktop-app/src-tauri/tauri.conf.json"
+        conf.parent.mkdir(parents=True)
+        pubkey = base64.b64encode(f"untrusted comment: test\n{pub}\n".encode()).decode()
+        conf.write_text(json.dumps({"plugins": {"updater": {"pubkey": pubkey}}}))
         for name in (
             f"Islamic.TV.OS_{version}_x64-setup.exe",
             f"Islamic.TV.OS_{version}_x64_en-US.msi",
@@ -107,11 +114,11 @@ def check_release_workflow(version, key_id):
         ):
             (pkg / name).write_bytes(b"payload-" + name.encode())
         for name in (
-            f"Islamic.TV.OS_{version}_x64-setup.exe.sig",
-            f"Islamic.TV.OS_{version}_x64_en-US.msi.sig",
-            f"Islamic.TV.OS_{version}_amd64.AppImage.sig",
+            f"Islamic.TV.OS_{version}_x64-setup.exe",
+            f"Islamic.TV.OS_{version}_x64_en-US.msi",
+            f"Islamic.TV.OS_{version}_amd64.AppImage",
         ):
-            (pkg / name).write_text(valid_sig, encoding="utf-8")
+            sign(pkg / name)
 
         # 1. Initial release (Windows + Linux, before macOS arrives)
         res = run_snippet(pkg, late=False)
@@ -135,7 +142,7 @@ def check_release_workflow(version, key_id):
         (pkg / "SHA256SUMS.txt").unlink()
         (pkg / f"Islamic.TV.OS_{version}_aarch64.dmg").write_bytes(b"dmg")
         (pkg / f"Islamic.TV.OS_{version}_aarch64.app.tar.gz").write_bytes(b"mac-tar-gz")
-        (pkg / f"Islamic.TV.OS_{version}_aarch64.app.tar.gz.sig").write_text(valid_sig, encoding="utf-8")
+        sign(pkg / f"Islamic.TV.OS_{version}_aarch64.app.tar.gz")
         res = run_snippet(pkg, late=True)
         assert res.returncode == 0, res.stderr
         latest2 = json.loads((pkg / "latest.json").read_text(encoding="utf-8"))
@@ -150,10 +157,16 @@ def check_release_workflow(version, key_id):
         sums2 = (pkg / "SHA256SUMS.txt").read_text(encoding="utf-8")
         assert "latest.json" in sums2 and f"Islamic.TV.OS_{version}_aarch64.app.tar.gz.sig" in sums2
 
-        # 3. Wrong signing key ID in .sig must be rejected
-        (pkg / f"Islamic.TV.OS_{version}_x64_en-US.msi.sig").write_text(bad_sig, encoding="utf-8")
-        res = run_snippet(pkg, late=False)
-        assert res.returncode != 0 and "key ID mismatch" in (res.stderr + res.stdout), res.stderr
+        # 3. Another key, a changed file and a signature for another version must stop the release
+        msi = pkg / f"Islamic.TV.OS_{version}_x64_en-US.msi"
+        for change, message in (
+                (lambda: sign(msi, kid=b"\xff" * 8), "key ID mismatch"),
+                (lambda: sign(msi, signer=Ed25519PrivateKey.generate()), "does not match its file"),
+                (lambda: (sign(msi), msi.write_bytes(b"changed")), "does not match its file"),
+                (lambda: sign(msi, ver="0.0.1"), "another version")):
+            change()
+            res = run_snippet(pkg, late=False)
+            assert res.returncode != 0 and message in res.stderr + res.stdout, (message, res.stderr)
 
     print("PASS release workflow scripts (initial, late macOS merge, bad-key rejection)")
 
@@ -210,7 +223,7 @@ def check_ui(version, shot_dir=None):
                           notes: cfg.nextVersion ? 'Test release' : null
                         }});
                       }}
-                      if (cmd === 'install_app_update') {{
+                      if (cmd === 'download_app_update') {{
                         return new Promise(function (resolve, reject) {{
                           window.__QA_INSTALL_RESOLVE__ = resolve;
                           window.__QA_INSTALL_REJECT__ = reject;
@@ -238,7 +251,7 @@ def check_ui(version, shot_dir=None):
         # English (LTR) flow: offer, adhan guard, progress, failure, Settings row
         c.call("Page.navigate", url=origin + "/index.html?desktop=1&lang=en")
         c.wait("!!document.querySelector('#ota-update-bar .ota-btn')")
-        assert c.js("window.__QA_CALLS__.filter(x=>x.cmd==='install_app_update').length") == 0, "Must never auto-install"
+        assert c.js("window.__QA_CALLS__.filter(x=>/^(download|install)_app_update$/.test(x.cmd)).length") == 0, "Must never auto-install"
         offer_txt = c.js("document.getElementById('ota-update-bar').innerText")
         assert "Update now" in offer_txt and newer_ver in offer_txt, offer_txt
         save_shot(c, shot_dir, "banner-offer-en")
@@ -247,7 +260,7 @@ def check_ui(version, shot_dir=None):
         c.js("window.dispatchEvent(new CustomEvent('islamic:adhan', {detail:{id:'makkah',label:'Dhuhr'}}))")
         c.js("window.__ISLAMIC_OTA__.installNow()")
         c.wait("document.getElementById('ota-update-bar').innerText.includes('Adhan')")
-        assert c.js("window.__QA_CALLS__.filter(x=>x.cmd==='install_app_update').length") == 0, "Installed during adhan!"
+        assert c.js("window.__QA_CALLS__.filter(x=>/^(download|install)_app_update$/.test(x.cmd)).length") == 0, "Installed during adhan!"
         c.js("window.dispatchEvent(new CustomEvent('itv:adhan-ended'))")
         c.wait("document.getElementById('ota-update-bar').innerText.includes('Update now')")
 
@@ -257,6 +270,27 @@ def check_ui(version, shot_dir=None):
         c.js("window.__QA_LISTENERS__['desktop:update-progress']({payload:{stage:'downloading',downloaded:4200,total:10000,percent:42}})")
         c.wait("document.getElementById('ota-update-bar').innerText.includes('42%')")
         save_shot(c, shot_dir, "banner-progress-en")
+
+        # An adhan starts during the download: the app stays open until it is over, then installs without another press
+        installs = "window.__QA_CALLS__.filter(x=>x.cmd==='install_app_update').length"
+        c.js("window.__ISLAMIC_APP__.v53.schedule=()=>({T0:[],T1:[]})")  # only this adhan, whatever the real time is
+        c.js("window.dispatchEvent(new CustomEvent('islamic:adhan', {detail:{id:'makkah',label:'Dhuhr'}}));window.__QA_INSTALL_RESOLVE__()")
+        c.wait("document.getElementById('ota-update-bar').innerText.includes('Adhan')")
+        assert c.js(installs) == 0, "Restarted during the adhan"
+        c.js("window.dispatchEvent(new CustomEvent('itv:adhan-ended'))")
+        c.wait(installs + "===1")
+        c.call("Page.navigate", url=origin + "/index.html?desktop=1&lang=en&again=1")
+        c.wait("!!document.querySelector('#ota-update-bar .ota-btn') && !window.__QA_INSTALL_REJECT__")
+        # The same when a prayer is only a minute away
+        c.js("window.__ISLAMIC_APP__.v53.schedule=()=>({T0:[Date.now()+60000],T1:[]});document.querySelector('#ota-update-bar .ota-btn').click()")
+        c.wait("typeof window.__QA_INSTALL_REJECT__ === 'function'")
+        c.js("window.__QA_INSTALL_RESOLVE__()")
+        c.wait("document.getElementById('ota-update-bar').innerText.includes('Adhan')")
+        assert c.js(installs) == 0, "Restarted a minute before the adhan"
+        c.call("Page.navigate", url=origin + "/index.html?desktop=1&lang=en&again=2")
+        c.wait("!!document.querySelector('#ota-update-bar .ota-btn') && !window.__QA_INSTALL_REJECT__")
+        c.js("document.querySelector('#ota-update-bar .ota-btn').click()")
+        c.wait("typeof window.__QA_INSTALL_REJECT__ === 'function'")
 
         # Failure state (signature error -> clear message + Retry + Download link)
         c.js("window.__QA_INSTALL_REJECT__('signature:bad minisign')")
@@ -274,6 +308,14 @@ def check_ui(version, shot_dir=None):
         set_txt = c.js("document.getElementById('set-updates').parentNode.innerText")
         assert "Check for updates" in set_txt and f"v{version}" in set_txt, set_txt
         save_shot(c, shot_dir, "settings-updates-en")
+        # The keyboard works in the row, and a failed check offers nothing to install
+        c.js("window.__QA_UPDATER__.checkErr='network:offline';window.__ISLAMIC_APP__.v54.setFocus(document.querySelector('[data-action=otaCheck]'))")
+        before = c.js("window.__QA_CALLS__.filter(x=>x.cmd==='check_app_update').length")
+        for kind in ("keyDown", "keyUp"):
+            c.call("Input.dispatchKeyEvent", type=kind, key="Enter", code="Enter", windowsVirtualKeyCode=13)
+        c.wait("!!document.querySelector('.dt-upd-status.is-err')")
+        assert c.js("window.__QA_CALLS__.filter(x=>x.cmd==='check_app_update').length") == before + 1, "Enter does not check exactly once"
+        assert not c.js("(document.getElementById('ota-update-bar')||{innerText:''}).innerText.includes('Retry')"), "A failed check looks like a failed install"
 
         # Arabic (RTL) flow: offer, progress, failure, Settings row
         c.call("Page.navigate", url=origin + "/index.html?desktop=1&lang=ar")

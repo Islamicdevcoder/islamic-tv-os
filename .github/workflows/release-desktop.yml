@@ -351,6 +351,12 @@ jobs:
         with:
           ref: ${{ inputs.release_tag && format('refs/tags/{0}', inputs.release_tag) || github.ref }}
           persist-credentials: false
+      - name: Refuse tags from before in-app updates
+        run: |
+          if ! grep -q '"pubkey"' desktop-app/src-tauri/tauri.conf.json; then
+            echo "::error::This tag has no in-app updates. Run its own workflow: gh workflow run release-desktop.yml --ref TAG -f macos_only=true -f release_tag=TAG"
+            exit 1
+          fi
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -551,7 +557,8 @@ jobs:
                   with zipfile.ZipFile(pkg / name) as apk:
                       if not {'AndroidManifest.xml', 'classes.dex'} <= set(apk.namelist()) or apk.testzip():
                           raise SystemExit('Invalid APK: ' + name)
-          # Verify every desktop updater signature matches the minisign key ID pinned in tauri.conf.json.
+          # Check every desktop update exactly as the app will: against the minisign key pinned in tauri.conf.json.
+          from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
           tauri_conf = json.loads(pathlib.Path('desktop-app/src-tauri/tauri.conf.json').read_text(encoding='utf-8'))
           pubkey_b64 = tauri_conf.get('plugins', {}).get('updater', {}).get('pubkey', '').strip()
           if not pubkey_b64:
@@ -560,17 +567,26 @@ jobs:
           if len(pub_lines) < 2:
               raise SystemExit('Invalid desktop updater public key')
           pub_raw = base64.b64decode(pub_lines[1].strip())
-          if len(pub_raw) < 10:
+          if len(pub_raw) != 42:
               raise SystemExit('Malformed desktop updater public key bytes')
-          expected_key_id = pub_raw[2:10]
+          expected_key_id, updater_key = pub_raw[2:10], Ed25519PublicKey.from_public_bytes(pub_raw[10:])
           def read_verified_sig(sig_name):
               sig_text = (pkg / sig_name).read_text(encoding='utf-8').strip()
               sig_lines = base64.b64decode(sig_text).decode('utf-8').splitlines()
               if len(sig_lines) < 4:
                   raise SystemExit('Malformed updater signature: ' + sig_name)
               sig_raw = base64.b64decode(sig_lines[1].strip())
-              if len(sig_raw) < 10 or sig_raw[2:10] != expected_key_id:
+              if len(sig_raw) != 74 or sig_raw[:2] != b'ED' or sig_raw[2:10] != expected_key_id:
                   raise SystemExit('Updater signature key ID mismatch: ' + sig_name)
+              comment = sig_lines[2].removeprefix('trusted comment: ')
+              data = (pkg / sig_name.removesuffix('.sig')).read_bytes()
+              try:
+                  updater_key.verify(sig_raw[10:], hashlib.blake2b(data).digest())
+                  updater_key.verify(base64.b64decode(sig_lines[3]), sig_raw[10:] + comment.encode())
+              except Exception:
+                  raise SystemExit('Updater signature does not match its file: ' + sig_name)
+              if 'version:' + version not in comment.split('\t'):
+                  raise SystemExit('Updater signature is for another version: ' + sig_name)
               return sig_text
           dl_base = f'https://github.com/{repo}/releases/download/{tag}/'
           platforms = {

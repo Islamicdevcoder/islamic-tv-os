@@ -567,6 +567,10 @@ fn watch(app: &AppHandle) -> ! {
                 if let Some(pane) = slot.as_mut() {
                     pane.rested = None;
                     if !pane.drawn() {
+                        if !pane.awake {
+                            pane.wake(true); // covered before its first picture: it cannot finish that asleep
+                            pane.born = Instant::now();
+                        }
                         if pane.born.elapsed() > Duration::from_secs(60) {
                             end(app, 1);
                         }
