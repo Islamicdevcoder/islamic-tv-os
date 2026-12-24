@@ -16,7 +16,7 @@ manifestUrl: https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/do
 category: utility
 pool: main
 description: |
-  View local prayer times, read daily reminders and open the Mushaf with your TV remote.
+  View local prayer times, read daily reminders and browse Quran, Adhkar, Scholars and Live with your TV remote.
   Online pages and streams require internet access.
 ```
 

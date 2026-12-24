@@ -1,5 +1,5 @@
-Read the Quran, check daily prayer times and explore the library on your phone. The app works without a TV. Prayer times, five Adhan recordings, the Mushaf text and the built-in readings work offline. Tafsir, recitations, radio and scholar videos need internet.
+Read the Quran, check daily prayer times and browse Home, Quran, Adhkar, Scholars and Live on your phone. The Android app works without a TV. Prayer times, five Adhan recordings, the Mushaf text, Adhkar and the built-in readings work offline. Tafsir, recitations, Quran radio, Live streams and Scholars videos need internet.
 
-To use the TV remote, connect your phone to the same trusted network as a TV running the Islamic TV OS companion. Find the TV automatically or enter its address, then navigate, change the volume and adjust prayer settings.
+To use the built-in TV Remote, connect your phone to the same trusted network as a TV running the Islamic TV OS companion. Find the TV automatically or enter its address, then navigate, change the volume and adjust prayer settings.
 
-Scan a pairing code with the optional camera permission or share your location with the TV to calculate prayer times. You can choose a city manually. No account is required.
+Scan a Pair TV QR code with the optional camera permission or share your location with the TV to calculate prayer times. You can choose a city manually. No account is required.

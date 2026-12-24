@@ -23,9 +23,9 @@ Status describes the channel. Verify the version served by each live listing sep
 | To create | [AFTVnews Downloader Code](https://go.aftvnews.com/) | $0 | Point a code at the [stable TV APK](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk). Test the redirect in Downloader on Fire TV and verify the APK digest before sharing the code. |
 | To submit | [AlternativeTo](https://alternativeto.net/) | $0 | Check for an existing entry, then supply the project URL, supported platforms, license, screenshots and [live demo](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1). |
 | To submit | [Selfh.st](https://selfh.st/apps/) | $0 | Check directory eligibility for the self-hosted companion. Include setup instructions, supported hardware, license and repository link. |
-| To submit | [IzzyOnDroid](https://codeberg.org/IzzyOnDroid/repodata/issues/new?template=.forgejo%2Fissue_template%2Fapp-inclusion-request.yaml) / [F-Droid](https://gitlab.com/fdroid/rfp/-/issues/new) | $0 | Prepare [separate Android submissions](izzyondroid/README.md) for Remote and Android TV with English and Arabic metadata. |
+| To submit | [IzzyOnDroid](https://codeberg.org/IzzyOnDroid/repodata/issues/new?template=.forgejo%2Fissue_template%2Fapp-inclusion-request.yaml) / [F-Droid](https://gitlab.com/fdroid/rfp/-/issues/new) | $0 | Prepare [separate Android submissions](izzyondroid/README.md) for the Android app + TV Remote and Android TV with English and Arabic metadata. |
 | To test | [Obtainium](https://github.com/ImranR98/apps.obtainium.imranr.dev/compare) | $0 | Test both [one-tap imports](obtainium/README.md) against public APKs. A directory PR is optional. |
-| To test | [Lively Wallpaper](https://github.com/lively-community/lively/discussions/new?category=share-your-wallpapers) | $0 | Import `islamic-tv-wallpaper.zip` in Lively. Test pause and resume before sharing a preview and release link in the gallery. |
+| To test | [Lively Wallpaper](https://github.com/lively-community/lively/discussions/new?category=share-your-wallpapers) | $0 | Import `islamic-tv-wallpaper.zip` in Lively (in addition to the Windows Desktop app’s built-in live wallpaper). Test pause and resume before sharing a preview and release link in the gallery. |
 
 ## Chrome Web Store Featured Badge & Enhanced Safe Browsing Trust
 

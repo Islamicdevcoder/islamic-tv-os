@@ -1,6 +1,6 @@
 # Islamic TV OS privacy policy
 
-**Applies to** the Chrome, Edge and Firefox New Tab extensions, desktop app, live wallpaper, mobile progressive web app (PWA), Android TV app and Android Remote app.
+**Applies to** the Chrome, Edge and Firefox Browser extensions (New Tab), Desktop app, Live Wallpaper, Web app (PWA), Android TV app and Android app (with built-in TV Remote).
 
 Islamic TV OS has **no accounts, analytics, telemetry, advertising identifiers or tracking**. The project team collects no personal data through these apps. We do not sell data, build profiles or operate a cloud service for your settings.
 
@@ -22,7 +22,7 @@ These requests either go directly to providers or through your own TV companion.
 
 ## Phones, TVs and the local network
 
-The Android Remote discovers compatible TVs on your local network and exchanges commands, settings and status with the TV companion. It can remember TV addresses, load controls and retrieve updates from the TV. Use a trusted network because local connections may use unencrypted HTTP. With your permission, the camera scans pairing codes locally and location helps set prayer coordinates on the TV. You can select a city and enter a TV address manually.
+The Android app's built-in TV Remote discovers compatible TVs on your local network and exchanges commands, settings and status with the TV companion. It can remember TV addresses, load controls and retrieve updates from the TV. Use a trusted network because local connections may use unencrypted HTTP. With your permission, the camera scans Pair TV QR codes locally and location helps set prayer coordinates on the TV. You can select a city and enter a TV address manually.
 
 A paired companion can cache weather and public feeds automatically. If you configure smart-home integrations, your selected broker or webhook receives the enabled device and prayer events. Its retention settings apply separately.
 

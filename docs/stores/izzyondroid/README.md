@@ -1,6 +1,6 @@
 # Android inclusion · IzzyOnDroid and F-Droid
 
-Submit each package separately. Both apps run independently. The phone app also includes a remote for TVs running the Islamic TV OS companion on the same network. Starting with `v6.0.0` (version code `60000`), both Android versions follow the main release tag. The phone app retains its original package ID and filename so existing remote users can upgrade.
+Submit each package separately. Both apps run independently. The Android app also includes a built-in TV Remote for TVs running the Islamic TV OS companion on the same network. Starting with `v6.0.0` (version code `60000`), both Android versions follow the main release tag. The Android app retains its original package ID and filename so existing remote users can upgrade.
 
 | App | Package ID | Signed release asset | Fastlane copy |
 |---|---|---|---|
