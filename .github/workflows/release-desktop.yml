@@ -536,13 +536,13 @@ jobs:
           appimage = f'Islamic.TV.OS_{version}_amd64.AppImage'
           required = [
               f'Islamic.TV.OS_{version}_amd64.deb',
-              appimage, appimage + '.sig',
-              nsis, nsis + '.sig',
-              msi, msi + '.sig',
+              f'Islamic.TV.OS_{version}_amd64.AppImage',
+              f'Islamic.TV.OS_{version}_x64-setup.exe', f'Islamic.TV.OS_{version}_x64_en-US.msi',
               f'com.islamic.tv.sanctuary_{version}_all.ipk', 'com.islamic.tv.sanctuary.manifest.json',
               'Islamic-TV-Remote.apk', 'Islamic-TV-AndroidTV.apk', 'islamic-tv-wallpaper.zip',
               'islamic-tv-extension-chrome.zip', 'islamic-tv-extension-firefox.zip',
           ]
+          required += [name + '.sig' for name in (appimage, nsis, msi)]
           if late:
               # Older releases predate the separate self-hosted web archive.
               required.extend([dmg, mac_tar, mac_tar + '.sig', 'islamic-tv.zip'])
