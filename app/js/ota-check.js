@@ -46,7 +46,7 @@
 
   function currentVersion() {
     if (desktopInfo && desktopInfo.version) return desktopInfo.version;
-    return root.dataset.appVersion || '6.4.1';
+    return root.dataset.appVersion || '6.5.0';
   }
 
   function newer(tag) {
@@ -638,9 +638,12 @@
         save({ checkedAt: checkedAt, tag: cur, url: releases, ota_snooze_until: 0 });
       }
     } catch (err) {
+      var kind = classifyErrorString(err);
+      // GitHub answered but the update file is missing: the release page still says whether there is a newer version.
+      if (kind === 'server' && !busy()) return refreshGitHub(getCached(), manual);
       if (manual && !busy()) {
         desktopState.phase = 'checkFailed';
-        desktopState.errorKind = classifyErrorString(err);
+        desktopState.errorKind = kind;
       }
     }
     return getCached();

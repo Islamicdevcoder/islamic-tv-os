@@ -1,0 +1,2 @@
+Islamic TV OS (Android TV) v6.5.0
+- No visible changes on Android TV. This keeps the version in step with the desktop app.

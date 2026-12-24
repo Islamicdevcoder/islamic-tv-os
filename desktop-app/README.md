@@ -1,12 +1,12 @@
-# Islamic TV OS v6.4.1 for desktop
+# Islamic TV OS v6.5.0 for desktop
 
-Choose the installer for your system from the [v6.4.1 release](https://github.com/Islamicdevcoder/islamic-tv-os/releases/tag/v6.4.1). Compare the file’s SHA-256 digest with the matching line in `SHA256SUMS.txt` before installation.
+Choose the installer for your system from the [v6.5.0 release](https://github.com/Islamicdevcoder/islamic-tv-os/releases/tag/v6.5.0). Compare the file’s SHA-256 digest with the matching line in `SHA256SUMS.txt` before installation.
 
 | Platform | Installer |
 | --- | --- |
-| Windows x64 | `Islamic.TV.OS_6.4.1_x64-setup.exe` or `Islamic.TV.OS_6.4.1_x64_en-US.msi` |
-| macOS on Apple silicon | `Islamic.TV.OS_6.4.1_aarch64.dmg` |
-| Linux x64 | `Islamic.TV.OS_6.4.1_amd64.AppImage` or `Islamic.TV.OS_6.4.1_amd64.deb` |
+| Windows x64 | `Islamic.TV.OS_6.5.0_x64-setup.exe` or `Islamic.TV.OS_6.5.0_x64_en-US.msi` |
+| macOS on Apple silicon | `Islamic.TV.OS_6.5.0_aarch64.dmg` |
+| Linux x64 | `Islamic.TV.OS_6.5.0_amd64.AppImage` or `Islamic.TV.OS_6.5.0_amd64.deb` |
 
 For distribution through package managers, see the [WinGet manifest guide](../docs/stores/winget/README.md) and [Homebrew cask guide](../docs/stores/homebrew/README.md). Check the published package version before installing.
 
@@ -71,7 +71,7 @@ The local main window uses `window.__TAURI__.core.invoke(command, args)`. Comman
 | `open_tv_studio` | `{ ip, title? }` | Opens or focuses a Studio window restricted to that TV’s HTTP origin on port 8085 |
 | `wallpaper_state` | None | `{ supported, on, lively, status }` of the live wallpaper |
 | `show_wallpaper` | `{ on }` | Turns the app’s own live wallpaper on or off (Windows) |
-| `wallpaper_home` | `{ language, city }` | The app’s language and city, for a wallpaper without settings yet |
+| `wallpaper_home` | `{ times }` | The app’s language, city and prayer calculation, which the wallpaper follows while its city is Automatic |
 | `open_wallpaper_settings` | `{ title }` | Opens or focuses the wallpaper settings window |
 | `wake_tv` | `{ host, mac?, broadcastIp? }` | Returns wake and reachability status |
 

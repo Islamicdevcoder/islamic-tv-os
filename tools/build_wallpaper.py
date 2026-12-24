@@ -26,8 +26,8 @@ STANDALONE_DIR = DIST / "standalone"
 OUT_DIR = DIST / "wallpaper"
 LAYOUT_DIR = ROOT / "tools" / "wallpaper"
 ZIP_PATH = DIST / "islamic-tv-wallpaper.zip"
-PREVIEW_SRC = ROOT / "docs" / "gallery" / "01-home-sanctuary.webp"
-VERSION = "6.4.1"
+PREVIEW_SRC = ROOT / "docs" / "gallery" / "07-live-wallpaper.webp"
+VERSION = "6.5.0"
 
 SKIP_FILES = {"get.html", "appinfo.json", "manifest.webmanifest", "sw.js", ".nojekyll", "README-STANDALONE.md"}
 

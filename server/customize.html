@@ -3613,7 +3613,7 @@ html[dir="ltr"] .dock button { font-size:clamp(10px,2.7vw,13px); overflow-wrap:a
     const row = $('auto-row'), box = $('auto-pair'), session = tvSession();
     row.hidden = true;
     if (!hasPin(activeTv())) return;
-    const r = await api('/api/pair/auto', 'GET', undefined, activeTv(), 4000).catch(() => null); // null: a TV before v6.4.1
+    const r = await api('/api/pair/auto', 'GET', undefined, activeTv(), 4000).catch(() => null); // null: a TV before v6.5.0
     if (!r || !isCurrent(session)) return;
     box.checked = r.auto === true; row.hidden = false;
     box.onchange = async () => {
@@ -4857,7 +4857,7 @@ html[dir="ltr"] .dock button { font-size:clamp(10px,2.7vw,13px); overflow-wrap:a
       if (inst) inst.style.display = 'none';
       return;
     }
-    const cur = d.currentVersion || remote.tvVersion || '6.4.1';
+    const cur = d.currentVersion || remote.tvVersion || '6.5.0';
     const latest = d.latestVersion || cur;
     const avail = !!d.updateAvailable;
     setHTML(box,

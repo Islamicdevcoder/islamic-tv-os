@@ -4,6 +4,22 @@ All notable changes to **Islamic TV OS** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [6.5.0] - 2026-12-24
+
+### Added
+- **Live Sky wallpaper:** a sky that follows the day, the next prayer, today's times, and Quran and hadith cards at a readable size, with framed room for desktop icons on both sides. The TV look is the second style. It has its own settings sheet for looks, content, city and language.
+- **Wallpaper without Lively (Windows):** the desktop app shows the live wallpaper behind the desktop icons by itself. It is off by default, pauses during full-screen programs and battery saver, and uses the app's own city and prayer calculation.
+- **Updates inside the desktop app:** "Update now" downloads the new version, checks its signature, installs it and opens the app again. It waits while an Adhan is playing or about to start. The `.deb` package keeps the download link.
+
+### Changed
+- **Desktop tabs:** Home, Quran, Adhkar, Scholars and Live, one subject each. Choosing what is shown moved to Settings, and the TV Remote has its own button in the top bar.
+- **Desktop memory:** the app uses much less memory while it is hidden in the tray, and so does the wallpaper.
+
+### Fixed
+- The TV Remote window opens again on Windows, and TVs show their room names.
+- The wallpaper's Ramadan countdown no longer slips a day after Maghrib.
+- A desktop app that starts minimized no longer takes the keyboard.
+
 ## [6.4.1] - 2026-12-23
 
 ### Added

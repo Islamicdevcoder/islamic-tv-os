@@ -1,0 +1,2 @@
+Islamic TV OS v6.5.0
+- No visible changes on phones. This version adds a live wallpaper and in-app updates to the Windows app.

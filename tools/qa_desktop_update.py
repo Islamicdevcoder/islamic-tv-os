@@ -327,6 +327,12 @@ def check_ui(version, shot_dir=None):
         assert c.js("window.__QA_CALLS__.filter(x=>x.cmd==='check_app_update').length") == before + 1, "Enter does not check exactly once"
         assert not c.js("(document.getElementById('ota-update-bar')||{innerText:''}).innerText.includes('Retry')"), "A failed check looks like a failed install"
 
+        # The newest release has no update file: the release page answers instead of an error
+        c.js(f"""window.__QA_UPDATER__.checkErr='server:404';window.__fetch=window.fetch;
+          window.fetch=(u,o)=>String(u).includes('api.github.com')?Promise.resolve(new Response(JSON.stringify({{tag_name:'v{version}',assets:[]}}))):window.__fetch(u,o);
+          document.querySelector('[data-action=otaCheck]').click();1""")
+        c.wait("document.querySelector('#set-updates .dt-upd-status').textContent.includes('Up to date')")
+
         # Arabic (RTL) flow: offer, progress, failure, Settings row
         c.call("Page.navigate", url=origin + "/index.html?desktop=1&lang=ar")
         c.wait("!!document.getElementById('ota-update-bar') || !!window.__ISLAMIC_OTA__")

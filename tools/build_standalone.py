@@ -24,7 +24,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 APP_DIR = os.environ.get("ITV_APP") or os.path.join(ROOT, "app")
 DIST_DIR = os.environ.get("ITV_DIST") or os.path.join(ROOT, "dist")  # both can move, so two builds can run side by side
 OUT_DIR = os.path.join(DIST_DIR, "standalone")
-VERSION = "6.4.1"
+VERSION = "6.5.0"
 TITLE = f"Islamic TV OS v{VERSION}"
 DESCRIPTION = (
     "15 Global Languages · 263 Global Cities · 10-Book 851-Entry Library · "
