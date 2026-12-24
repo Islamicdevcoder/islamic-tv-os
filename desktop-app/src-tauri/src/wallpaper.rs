@@ -133,7 +133,7 @@ fn fits(name: &str, value: &Value) -> bool {
 /// The saved values that are valid; a first start uses the app's language and follows its city.
 fn complete(saved: &Map<String, Value>, home: &Value) -> Map<String, Value> {
     let language = LANGUAGES.iter().position(|k| home["lang"] == *k).unwrap_or(LANGUAGES.len() - 1);
-    let first = json!({ "style": 0, "icons": 0, "panels": true, "sky": 0, "show": 0, "every": 1, "theme": 0,
+    let first = json!({ "style": 0, "icons": 0, "panels": true, "sky": 0, "show": 0, "every": 1, "theme": 1,
         "language": language, "city": "auto", "nightDim": false });
     NAMES
         .iter()
@@ -278,7 +278,7 @@ pub fn open(app: &AppHandle, title: &str) -> Result<(), String> {
             .title(title)
             .inner_size(1000.0, 790.0)
             .min_inner_size(640.0, 520.0)
-            .background_color(tauri::window::Color(8, 18, 38, 255))
+            .background_color(tauri::window::Color(8, 17, 31, 255))
             .center()
             .build()
     })
@@ -433,13 +433,13 @@ mod tests {
     fn own_values_are_checked_and_start_from_the_app() {
         let home = json!({ "lang": "ar", "cityId": "mansoura" });
         let first = complete(&Map::new(), &home);
-        assert_eq!((&first["language"], &first["city"], &first["every"]), (&json!(0), &json!("auto"), &json!(1)));
+        assert_eq!((&first["language"], &first["city"], &first["every"], &first["theme"]), (&json!(0), &json!("auto"), &json!(1), &json!(1)));
         assert_eq!(first.len(), NAMES.len());
         let unknown = complete(&Map::new(), &Value::Null);
-        assert_eq!((&unknown["language"], &unknown["city"]), (&json!(15), &json!("auto")));
-        let saved = json!({ "style": 1, "icons": 9, "panels": "yes", "city": "6th of October", "language": 1, "evil": true });
+        assert_eq!((&unknown["language"], &unknown["city"], &unknown["theme"]), (&json!(15), &json!("auto"), &json!(1)));
+        let saved = json!({ "style": 1, "icons": 9, "panels": "yes", "theme": 0, "city": "6th of October", "language": 1, "evil": true });
         let read = complete(saved.as_object().unwrap(), &home);
-        assert_eq!((&read["style"], &read["icons"], &read["panels"]), (&json!(1), &json!(0), &json!(true)));
+        assert_eq!((&read["style"], &read["icons"], &read["panels"], &read["theme"]), (&json!(1), &json!(0), &json!(true), &json!(0)));
         assert_eq!((&read["city"], &read["language"], read.get("evil")), (&json!("6th of October"), &json!(1), None));
         for (name, value) in [("style", json!(2)), ("style", json!(-1)), ("theme", json!("0")), ("nightDim", json!(1)), ("city", json!("")), ("city", json!("a\nb")), ("city", json!("x".repeat(41))), ("evil", json!(true))] {
             assert!(!fits(name, &value), "{name} {value}");

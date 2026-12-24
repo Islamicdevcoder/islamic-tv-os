@@ -37,7 +37,7 @@
         "visible": false,
         "backgroundThrottling": "disabled",
         "additionalBrowserArgs": "--disable-background-timer-throttling --disable-renderer-backgrounding --autoplay-policy=no-user-gesture-required",
-        "backgroundColor": "#0A1424"
+        "backgroundColor": "#08111F"
       }
     ]
   },

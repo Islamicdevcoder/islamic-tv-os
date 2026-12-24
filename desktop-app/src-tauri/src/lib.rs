@@ -207,9 +207,10 @@ fn update_tray_status(
         .next_prayer
         .set_text(&next_prayer)
         .map_err(|e| e.to_string())?;
+    let product = tray_labels(&current_prefs(&state)?.lang).product;
     app.tray_by_id(TRAY_ID)
         .ok_or("Tray icon unavailable")?
-        .set_tooltip(Some(format!("Islamic TV OS — {next_prayer}")))
+        .set_tooltip(Some(format!("{product} — {next_prayer}")))
         .map_err(|e| e.to_string())
 }
 
@@ -619,8 +620,9 @@ mod tests {
     use std::net::Ipv4Addr;
 
     use super::{
-        normalize_mac, private_host, remember_tv, tray_labels, validate_external_url, wake_packet,
-        DesktopPrefs, SavedTv, WakeStatus,
+        first_supported_lang, initial_lang, normalize_lang, normalize_mac, private_host,
+        remember_tv, tray_labels, validate_external_url, wake_packet, DesktopPrefs, SavedTv,
+        WakeStatus, TRAY_LANGS,
     };
 
     #[test]
@@ -665,6 +667,50 @@ mod tests {
             error: Some("timeout".into()),
         };
         assert_eq!(serde_json::to_value(timeout).unwrap()["timedOut"], true);
+    }
+
+    #[test]
+    fn tray_supports_all_15_languages_and_resolves_first_run_language() {
+        assert_eq!(TRAY_LANGS.len(), 15);
+        for &code in &TRAY_LANGS {
+            let labels = tray_labels(code);
+            for text in [
+                labels.product,
+                labels.show,
+                labels.fullscreen,
+                labels.startup,
+                labels.quit,
+                labels.syncing,
+                labels.wallpaper,
+                labels.wallpaper_shown,
+                labels.close_hint,
+            ] {
+                assert!(!text.is_empty(), "empty label for {code}");
+            }
+            if code == "ar" {
+                assert_eq!(labels.product, "الواجهة الإسلامية");
+                assert!(labels.close_hint.contains("الواجهة الإسلامية"));
+            } else {
+                assert_eq!(labels.product, "Islamic TV OS");
+                assert!(labels.close_hint.contains("Islamic TV OS"));
+                if code != "en" {
+                    assert_ne!(labels, tray_labels("en"), "{code} fell back to English");
+                }
+            }
+        }
+        assert_eq!(normalize_lang("ar-EG"), Some("ar"));
+        assert_eq!(normalize_lang("FR_ca"), Some("fr"));
+        assert_eq!(normalize_lang("zh-Hans-CN"), Some("zh"));
+        assert_eq!(normalize_lang("ja-JP"), None);
+        assert_eq!(first_supported_lang(["ja-JP", "ar-SA", "en-US"]), Some("ar"));
+        assert_eq!(first_supported_lang(["ja-JP", "pt-BR"]), None);
+        assert_eq!(initial_lang(Some("tr"), Some("ar"), Some("en-US")), "tr");
+        assert_eq!(initial_lang(None, Some("ar"), Some("en-US")), "ar");
+        assert_eq!(initial_lang(Some(""), Some("fr"), Some("de-DE")), "fr");
+        assert_eq!(initial_lang(None, None, Some("ar-EG")), "ar");
+        assert_eq!(initial_lang(None, None, Some("ja-JP")), "en");
+        assert_eq!(initial_lang(None, None, None), "en");
+        let _ = super::system_language();
     }
 
     #[test]
@@ -989,7 +1035,7 @@ async fn open_tv_studio(
         .map(str::trim)
         .filter(|s| !s.is_empty())
         .map(str::to_owned)
-        .unwrap_or_else(|| format!("LG TV Studio — {parsed_ip}"));
+        .unwrap_or_else(|| format!("TV Remote — {parsed_ip}"));
     let url = Url::parse(&format!("http://{parsed_ip}:8085/customize"))
         .map_err(|e| e.to_string())?;
     // A window's navigation policy stays bound to its TV for its entire lifetime.
@@ -1012,6 +1058,7 @@ async fn open_tv_studio(
         .title(win_title)
         .inner_size(1120.0, 760.0)
         .min_inner_size(360.0, 620.0)
+        .background_color(tauri::window::Color(8, 17, 31, 255))
         .center()
         .build()
         .map_err(|e| e.to_string())?;
@@ -1047,11 +1094,279 @@ fn set_os_autostart(
     Ok(actual)
 }
 
-fn tray_labels(lang: &str) -> [&'static str; 7] {
-    if lang == "ar" {
-        ["إظهار", "تبديل ملء الشاشة (F11)", "تشغيل عند بدء النظام", "خروج", "جارٍ تحديد الصلاة التالية…", "إعدادات الخلفية", "الخلفية الحية على سطح المكتب"]
-    } else {
-        ["Show", "Toggle Fullscreen (F11)", "Launch on Startup", "Quit", "Next prayer: syncing…", "Wallpaper settings", "Live wallpaper on the desktop"]
+const TRAY_LANGS: [&str; 15] = [
+    "ar", "en", "fr", "tr", "ur", "id", "bn", "ms", "ru", "de", "zh", "es", "fa", "hi", "sw",
+];
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct TrayLabels {
+    product: &'static str,
+    show: &'static str,
+    fullscreen: &'static str,
+    startup: &'static str,
+    quit: &'static str,
+    syncing: &'static str,
+    wallpaper: &'static str,
+    wallpaper_shown: &'static str,
+    close_hint: &'static str,
+}
+
+fn normalize_lang(raw: &str) -> Option<&'static str> {
+    let primary = raw
+        .trim()
+        .split(['-', '_', '.', '@'])
+        .next()
+        .unwrap_or("");
+    TRAY_LANGS
+        .iter()
+        .copied()
+        .find(|code| primary.eq_ignore_ascii_case(code))
+}
+
+fn first_supported_lang<'a>(tags: impl IntoIterator<Item = &'a str>) -> Option<&'static str> {
+    tags.into_iter().find_map(normalize_lang)
+}
+
+#[cfg(target_os = "windows")]
+fn system_language() -> Option<&'static str> {
+    const MUI_LANGUAGE_NAME: u32 = 0x8;
+    extern "system" {
+        fn GetUserPreferredUILanguages(
+            flags: u32,
+            num_languages: *mut u32,
+            buffer: *mut u16,
+            buffer_len: *mut u32,
+        ) -> i32;
+    }
+    unsafe {
+        let mut count = 0u32;
+        let mut len = 0u32;
+        if GetUserPreferredUILanguages(
+            MUI_LANGUAGE_NAME,
+            &mut count,
+            std::ptr::null_mut(),
+            &mut len,
+        ) == 0
+            || len == 0
+        {
+            return None;
+        }
+        let mut buf = vec![0u16; len as usize];
+        if GetUserPreferredUILanguages(MUI_LANGUAGE_NAME, &mut count, buf.as_mut_ptr(), &mut len)
+            == 0
+        {
+            return None;
+        }
+        let tags: Vec<String> = buf
+            .split(|&c| c == 0)
+            .filter(|s| !s.is_empty())
+            .map(String::from_utf16_lossy)
+            .collect();
+        first_supported_lang(tags.iter().map(String::as_str))
+    }
+}
+
+#[cfg(not(target_os = "windows"))]
+fn system_language() -> Option<&'static str> {
+    for var in ["LC_ALL", "LC_MESSAGES", "LANG", "LANGUAGE"] {
+        if let Ok(val) = std::env::var(var) {
+            if let Some(code) = first_supported_lang(val.split(':')) {
+                return Some(code);
+            }
+        }
+    }
+    None
+}
+
+fn saved_lang_field(app: &AppHandle, file: &str) -> Option<String> {
+    let dir = app.path().app_config_dir().ok()?;
+    let bytes = fs::read(dir.join(file)).ok()?;
+    let val: serde_json::Value = serde_json::from_slice(&bytes).ok()?;
+    val.get("lang")?.as_str().map(str::to_owned)
+}
+
+fn initial_lang(
+    saved_prefs: Option<&str>,
+    saved_home: Option<&str>,
+    os_lang: Option<&str>,
+) -> String {
+    saved_prefs
+        .and_then(normalize_lang)
+        .or_else(|| saved_home.and_then(normalize_lang))
+        .or_else(|| os_lang.and_then(normalize_lang))
+        .unwrap_or("en")
+        .to_string()
+}
+
+// Wording aligned with app/js/i18n.js (sl.show, dtFull, dtStartup, dtWallpaper, dtTray,
+// pn.nextPrayer, wizWelcome) and tools/wallpaper/wallpaper-words.js across all 15 languages.
+fn tray_labels(lang: &str) -> TrayLabels {
+    match normalize_lang(lang).unwrap_or("en") {
+        "ar" => TrayLabels {
+            product: "الواجهة الإسلامية",
+            show: "إظهار",
+            fullscreen: "تبديل ملء الشاشة (F11)",
+            startup: "التشغيل عند بدء النظام",
+            quit: "خروج",
+            syncing: "جارٍ تحديد الصلاة القادمة…",
+            wallpaper: "إعدادات الخلفية",
+            wallpaper_shown: "عرض الخلفية الحية",
+            close_hint: "تستمر الواجهة الإسلامية في العمل في شريط النظام. اضغط على أيقونتها لإظهارها أو اختر «خروج» من قائمتها لإغلاقها.",
+        },
+        "fr" => TrayLabels {
+            product: "Islamic TV OS",
+            show: "Afficher",
+            fullscreen: "Basculer en plein écran (F11)",
+            startup: "Lancer au démarrage",
+            quit: "Quitter",
+            syncing: "Prochaine prière : synchronisation…",
+            wallpaper: "Réglages du fond d’écran",
+            wallpaper_shown: "Afficher le fond d’écran animé",
+            close_hint: "Islamic TV OS reste actif dans la zone de notification. Cliquez sur son icône pour le rouvrir ou choisissez Quitter dans son menu.",
+        },
+        "tr" => TrayLabels {
+            product: "Islamic TV OS",
+            show: "Göster",
+            fullscreen: "Tam ekranı aç veya kapat (F11)",
+            startup: "Başlangıçta çalıştır",
+            quit: "Çıkış",
+            syncing: "Sıradaki namaz: eşitleniyor…",
+            wallpaper: "Duvar kâğıdı ayarları",
+            wallpaper_shown: "Canlı duvar kâğıdını göster",
+            close_hint: "Islamic TV OS sistem tepsisinde çalışmaya devam ediyor. Yeniden açmak için simgesine tıklayın veya menüsünden Çıkış’ı seçin.",
+        },
+        "ur" => TrayLabels {
+            product: "Islamic TV OS",
+            show: "دکھائیں",
+            fullscreen: "فل اسکرین موڈ بدلیں (F11)",
+            startup: "سسٹم شروع ہوتے ہی چلائیں",
+            quit: "باہر نکلیں",
+            syncing: "اگلی نماز: ہم آہنگ ہو رہا ہے…",
+            wallpaper: "وال پیپر کی ترتیبات",
+            wallpaper_shown: "لائیو وال پیپر دکھائیں",
+            close_hint: "Islamic TV OS اب بھی سسٹم ٹرے میں چل رہا ہے۔ دوبارہ کھولنے کے لیے آئیکن پر کلک کریں یا مینو سے «باہر نکلیں» منتخب کریں۔",
+        },
+        "id" => TrayLabels {
+            product: "Islamic TV OS",
+            show: "Tampilkan",
+            fullscreen: "Alihkan mode layar penuh (F11)",
+            startup: "Jalankan saat komputer menyala",
+            quit: "Keluar",
+            syncing: "Salat berikutnya: menyinkronkan…",
+            wallpaper: "Pengaturan wallpaper",
+            wallpaper_shown: "Tampilkan wallpaper hidup",
+            close_hint: "Islamic TV OS masih berjalan di baki sistem. Klik ikonnya untuk membuka kembali, atau pilih Keluar dari menunya.",
+        },
+        "bn" => TrayLabels {
+            product: "Islamic TV OS",
+            show: "দেখান",
+            fullscreen: "পূর্ণ পর্দা চালু বা বন্ধ করুন (F11)",
+            startup: "কম্পিউটার চালু হলে খুলুন",
+            quit: "প্রস্থান",
+            syncing: "পরবর্তী নামাজ: সিঙ্ক হচ্ছে…",
+            wallpaper: "ওয়ালপেপার সেটিংস",
+            wallpaper_shown: "লাইভ ওয়ালপেপার দেখান",
+            close_hint: "Islamic TV OS এখনও সিস্টেম ট্রেতে চলছে। আবার খুলতে আইকনে ক্লিক করুন অথবা মেনু থেকে প্রস্থান বেছে নিন।",
+        },
+        "ms" => TrayLabels {
+            product: "Islamic TV OS",
+            show: "Papar",
+            fullscreen: "Tukar mod skrin penuh (F11)",
+            startup: "Lancarkan semasa komputer dimulakan",
+            quit: "Keluar",
+            syncing: "Solat seterusnya: menyegerakkan…",
+            wallpaper: "Tetapan kertas dinding",
+            wallpaper_shown: "Paparkan kertas dinding hidup",
+            close_hint: "Islamic TV OS masih berjalan dalam dulang sistem. Klik ikonnya untuk membuka semula, atau pilih Keluar daripada menunya.",
+        },
+        "ru" => TrayLabels {
+            product: "Islamic TV OS",
+            show: "Показать",
+            fullscreen: "Переключить полноэкранный режим (F11)",
+            startup: "Запускать при входе в систему",
+            quit: "Выход",
+            syncing: "Следующий намаз: синхронизация…",
+            wallpaper: "Настройки обоев",
+            wallpaper_shown: "Показывать живые обои",
+            close_hint: "Islamic TV OS продолжает работать в трее. Нажмите на значок, чтобы открыть окно, или выберите «Выход» в меню.",
+        },
+        "de" => TrayLabels {
+            product: "Islamic TV OS",
+            show: "Einblenden",
+            fullscreen: "Vollbild umschalten (F11)",
+            startup: "Beim Systemstart öffnen",
+            quit: "Beenden",
+            syncing: "Nächstes Gebet: wird synchronisiert…",
+            wallpaper: "Hintergrund-Einstellungen",
+            wallpaper_shown: "Live-Hintergrund anzeigen",
+            close_hint: "Islamic TV OS läuft im Infobereich weiter. Klicken Sie auf das Symbol zum Öffnen oder wählen Sie „Beenden“ im Menü.",
+        },
+        "zh" => TrayLabels {
+            product: "Islamic TV OS",
+            show: "显示",
+            fullscreen: "切换全屏 (F11)",
+            startup: "开机时启动",
+            quit: "退出",
+            syncing: "下一次礼拜：正在同步…",
+            wallpaper: "壁纸设置",
+            wallpaper_shown: "显示动态壁纸",
+            close_hint: "Islamic TV OS 仍在系统托盘中运行。点击图标重新打开，或在菜单中选择“退出”以关闭。",
+        },
+        "es" => TrayLabels {
+            product: "Islamic TV OS",
+            show: "Mostrar",
+            fullscreen: "Alternar pantalla completa (F11)",
+            startup: "Abrir al iniciar el sistema",
+            quit: "Salir",
+            syncing: "Próxima oración: sincronizando…",
+            wallpaper: "Ajustes del fondo",
+            wallpaper_shown: "Mostrar el fondo animado",
+            close_hint: "Islamic TV OS sigue activo en la bandeja del sistema. Haz clic en su icono para reabrirlo o elige Salir en su menú.",
+        },
+        "fa" => TrayLabels {
+            product: "Islamic TV OS",
+            show: "نمایش",
+            fullscreen: "تغییر حالت تمام‌صفحه (F11)",
+            startup: "اجرا هنگام راه‌اندازی سیستم",
+            quit: "خروج",
+            syncing: "نماز بعدی: در حال همگام‌سازی…",
+            wallpaper: "تنظیمات تصویر زمینه",
+            wallpaper_shown: "نمایش تصویر زمینهٔ زنده",
+            close_hint: "Islamic TV OS همچنان در سینی سیستم در حال اجراست. برای باز کردن روی نماد آن کلیک کنید یا از منو «خروج» را بزنید.",
+        },
+        "hi" => TrayLabels {
+            product: "Islamic TV OS",
+            show: "दिखाएँ",
+            fullscreen: "फ़ुल स्क्रीन चालू या बंद करें (F11)",
+            startup: "सिस्टम शुरू होने पर खोलें",
+            quit: "बाहर निकलें",
+            syncing: "अगली नमाज़: सिंक हो रहा है…",
+            wallpaper: "वॉलपेपर सेटिंग",
+            wallpaper_shown: "लाइव वॉलपेपर दिखाएँ",
+            close_hint: "Islamic TV OS अभी भी सिस्टम ट्रे में चल रहा है। फिर से खोलने के लिए आइकन पर क्लिक करें या मेनू से बाहर निकलें चुनें।",
+        },
+        "sw" => TrayLabels {
+            product: "Islamic TV OS",
+            show: "Onyesha",
+            fullscreen: "Washa au zima skrini nzima (F11)",
+            startup: "Fungua kompyuta inapoanza",
+            quit: "Toka",
+            syncing: "Swala ijayo: inasawazisha…",
+            wallpaper: "Mipangilio ya mandhari",
+            wallpaper_shown: "Onyesha mandhari hai",
+            close_hint: "Islamic TV OS bado inaendelea katika eneo la arifa. Bofya ikoni yake ili kufungua tena, au chagua Toka kwenye menyu yake.",
+        },
+        _ => TrayLabels {
+            product: "Islamic TV OS",
+            show: "Show",
+            fullscreen: "Toggle fullscreen (F11)",
+            startup: "Launch on Startup",
+            quit: "Quit",
+            syncing: "Next prayer: syncing…",
+            wallpaper: "Wallpaper settings",
+            wallpaper_shown: "Show the live wallpaper",
+            close_hint: "Islamic TV OS is still running in the tray. Click its icon to reopen, or choose Quit from its menu to exit.",
+        },
     }
 }
 
@@ -1083,11 +1398,7 @@ fn change_prefs(
             next.close_to_tray = close;
         }
         if let Some(lang) = lang {
-            next.lang = if lang.split(['-', '_']).next().unwrap_or("").eq_ignore_ascii_case("ar") {
-                "ar".into()
-            } else {
-                "en".into()
-            };
+            next.lang = normalize_lang(&lang).unwrap_or("en").into();
         }
         if next == *stored {
             return Ok(next);
@@ -1096,16 +1407,25 @@ fn change_prefs(
         *stored = next.clone();
         next
     };
-    let [show, fullscreen, startup, quit, syncing, wallpaper, shown] = tray_labels(&prefs.lang);
-    state.wallpaper.set_text(wallpaper).map_err(|e| e.to_string())?;
-    state.wallpaper_shown.set_text(shown).map_err(|e| e.to_string())?;
-    state.show.set_text(show).map_err(|e| e.to_string())?;
-    state.fullscreen.set_text(fullscreen).map_err(|e| e.to_string())?;
-    state.autostart.set_text(startup).map_err(|e| e.to_string())?;
-    state.quit.set_text(quit).map_err(|e| e.to_string())?;
+    let labels = tray_labels(&prefs.lang);
+    state.wallpaper.set_text(labels.wallpaper).map_err(|e| e.to_string())?;
+    state.wallpaper_shown.set_text(labels.wallpaper_shown).map_err(|e| e.to_string())?;
+    state.show.set_text(labels.show).map_err(|e| e.to_string())?;
+    state.fullscreen.set_text(labels.fullscreen).map_err(|e| e.to_string())?;
+    state.autostart.set_text(labels.startup).map_err(|e| e.to_string())?;
+    state.quit.set_text(labels.quit).map_err(|e| e.to_string())?;
     let status = state.next_prayer.text().map_err(|e| e.to_string())?;
-    if status == tray_labels("ar")[4] || status == tray_labels("en")[4] {
-        state.next_prayer.set_text(syncing).map_err(|e| e.to_string())?;
+    let is_syncing = TRAY_LANGS.iter().any(|code| status == tray_labels(code).syncing);
+    if is_syncing {
+        state.next_prayer.set_text(labels.syncing).map_err(|e| e.to_string())?;
+    }
+    if let Some(tray) = app.tray_by_id(TRAY_ID) {
+        let tooltip = if is_syncing {
+            labels.product.to_string()
+        } else {
+            format!("{} — {status}", labels.product)
+        };
+        let _ = tray.set_tooltip(Some(tooltip));
     }
     app.emit_to("main", "desktop:prefs-changed", &prefs).map_err(|e| e.to_string())?;
     Ok(prefs)
@@ -1176,13 +1496,10 @@ fn close_main(app: &AppHandle) -> Result<(), String> {
     }
     do_hide_to_tray(app)?;
     if !prefs.seen_close_hint {
-        let body = if prefs.lang == "ar" {
-            "يستمر التطبيق في العمل في الخلفية. اضغط على أيقونته لإظهاره أو اختر «خروج» من قائمتها لإغلاقه."
-        } else {
-            "Islamic TV OS is still running in the tray. Click its icon to reopen, or choose Quit from its menu to exit."
-        };
+        let labels = tray_labels(&prefs.lang);
+        let body = labels.close_hint;
         let hint = app.emit_to("main", "desktop:minimized-to-tray", body);
-        let notification = app.notification().builder().title("Islamic TV OS").body(body).show();
+        let notification = app.notification().builder().title(labels.product).body(body).show();
         if hint.is_err() && notification.is_err() {
             return Err("Could not show the tray hint".into());
         }
@@ -1220,7 +1537,7 @@ fn handle_menu(app: &AppHandle, id: &str) -> Result<(), String> {
         }
         "wallpaper" => {
             let prefs = current_prefs(&app.state::<TrayState>())?;
-            let (app, title) = (app.clone(), tray_labels(&prefs.lang)[5]);
+            let (app, title) = (app.clone(), tray_labels(&prefs.lang).wallpaper);
             tauri::async_runtime::spawn(async move { report(wallpaper::open(&app, title)) });
         }
         "wallpaper_shown" => {
@@ -1245,23 +1562,34 @@ fn report(result: Result<(), String>) {
 
 fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
     let mut prefs: DesktopPrefs = read_config(app, PREFS).unwrap_or_default();
+    prefs.lang = initial_lang(
+        saved_lang_field(app, PREFS).as_deref(),
+        saved_lang_field(app, "wallpaper-home.json").as_deref(),
+        system_language(),
+    );
     prefs.autostart = app.autolaunch().is_enabled().unwrap_or(prefs.autostart);
-    let [show, fullscreen, startup, quit, syncing, wallpaper, shown] = tray_labels(&prefs.lang);
-    let wallpaper_shown =
-        CheckMenuItem::with_id(app, "wallpaper_shown", shown, true, prefs.wallpaper, None::<&str>)?;
-    let wallpaper = MenuItem::with_id(app, "wallpaper", wallpaper, true, None::<&str>)?;
-    let next_prayer = MenuItem::with_id(app, "next_prayer", syncing, false, None::<&str>)?;
-    let show = MenuItem::with_id(app, "show", show, true, None::<&str>)?;
-    let fullscreen = MenuItem::with_id(app, "fullscreen", fullscreen, true, None::<&str>)?;
+    let labels = tray_labels(&prefs.lang);
+    let wallpaper_shown = CheckMenuItem::with_id(
+        app,
+        "wallpaper_shown",
+        labels.wallpaper_shown,
+        true,
+        prefs.wallpaper,
+        None::<&str>,
+    )?;
+    let wallpaper = MenuItem::with_id(app, "wallpaper", labels.wallpaper, true, None::<&str>)?;
+    let next_prayer = MenuItem::with_id(app, "next_prayer", labels.syncing, false, None::<&str>)?;
+    let show = MenuItem::with_id(app, "show", labels.show, true, None::<&str>)?;
+    let fullscreen = MenuItem::with_id(app, "fullscreen", labels.fullscreen, true, None::<&str>)?;
     let autostart = CheckMenuItem::with_id(
         app,
         "autostart",
-        startup,
+        labels.startup,
         true,
         prefs.autostart,
         None::<&str>,
     )?;
-    let quit = MenuItem::with_id(app, "quit", quit, true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "quit", labels.quit, true, None::<&str>)?;
     let menu = Menu::with_items(
         app,
         &[
@@ -1289,7 +1617,7 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
     });
     TrayIconBuilder::with_id(TRAY_ID)
         .icon(Image::from_bytes(include_bytes!("../icons/32x32.png"))?)
-        .tooltip("Islamic TV OS")
+        .tooltip(labels.product)
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| report(handle_menu(app, event.id().as_ref())))

@@ -376,7 +376,7 @@ fn create(app: &AppHandle, number: usize, screen: &Screen) -> Result<Pane, Strin
             .decorations(false)
             .shadow(false)
             .skip_taskbar(true)
-            .background_color(tauri::window::Color(8, 18, 38, 255))
+            .background_color(tauri::window::Color(8, 17, 31, 255))
             .build()
     })?;
     let handle = HWND(window.hwnd().map_err(|e| e.to_string())?.0);
