@@ -972,6 +972,7 @@ html.is-mobile-portrait[data-mobile-ux] #khatmah-body .khr-replan span { white-s
 
 /* neon-012 — picker labels wrap to two lines (Juz ordinals, long calculation-method names) */
 #stage:not(.is-mobile-portrait) .pk-text b {
+  padding-bottom: 6px; /* the tails of Arabic letters */
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;

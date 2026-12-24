@@ -732,6 +732,10 @@
 .ql-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .ql-text b { font-size: 21px; font-weight: 700; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .ql-text small { font-size: 18px; color: var(--alabaster-50); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* A TV has a fifth tile: a smaller picture leaves the words their room */
+#stage:not(.is-mobile-portrait) .quick-launch.has-tv { gap: 14px; }
+#stage:not(.is-mobile-portrait) .has-tv .ql-card { padding: 0 14px; gap: 12px; }
+#stage:not(.is-mobile-portrait) .has-tv .ql-medal { width: 54px; height: 54px; border-radius: 13px; }
 .ql-chev { display: none; margin-inline-start: auto; font-size: 26px; color: var(--gold); opacity: .45; transition: transform .3s var(--ease), opacity .3s; }
 .ql-card.is-focused {
   transform: translateY(-4px) scale(1.02);

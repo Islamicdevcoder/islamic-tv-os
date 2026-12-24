@@ -35,7 +35,7 @@ TV_STUB = r"""(() => {
     this.cancel = () => {};
     this.call = uri => { if (/applicationManager\/launch/.test(uri)) tv.opened.push(['browser']); setTimeout(() => this.onservicecallback && this.onservicecallback('{"returnValue":true}'), 5); };
   };
-  window.Glasshouse = { storage: { get(k) { last(arguments, store[k] == null ? null : store[k]); }, set(k, v) { store[k] = v; last(arguments, true); } },
+  if (!/glass=0/.test(location.search)) window.Glasshouse = { storage: { get(k) { last(arguments, store[k] == null ? null : store[k]); }, set(k, v) { store[k] = v; last(arguments, true); } },
     catalogue() { last(arguments, { apps: [], inputs: [{ id: 'tv', title: 'TV' }] }); },
     channels(f) { tv.asked++; tv.waiting.push(f); },
     open(kind, id) { tv.opened.push([kind, id]); last(arguments, true); }, lgHome() { last(arguments, true); }, onChanged() {}, onCovered() {}, onHome() {} };
@@ -283,70 +283,92 @@ class Smoke(CDP):
         self.send("Fetch.enable", {"patterns": [{"urlPattern": "https://*"}]})
         self.send("Page.addScriptToEvaluateOnNewDocument", {"source": TV_STUB})
 
-        def load(palm, room):
+        def load(palm, room, glass=1, extra=""):
             self.send("Page.navigate", {"url": "about:blank"})
-            self.send("Page.navigate", {"url": origin + f"/?demo=1&lang=en&theme=royal-navy&palm={int(palm)}"})
+            self.send("Page.navigate", {"url": origin + f"/?demo=1&lang=en&theme=royal-navy&palm={int(palm)}&glass={glass}{extra}"})
             self.check(ready)
             self.eval(f"app().v54.showRoom('{room}'); 1")
-            self.check("tv.waiting.length === 1")
+            if glass and room != "home":
+                self.check("tv.waiting.length === 1")
 
         def answer(js):
             self.eval(f"tv.waiting.splice(0).forEach(f => f({js})); 1")
-        fail, ok = "new Error('tuner')", "null, " + good
-        focus = "app().v54.setFocus(all('.room.is-active .ch-card').find(e => e.innerText.includes('Makkah') || e.innerText.includes('Quran')))"
 
-        # OK while the lookup is pending waits for it, and then opens the dish channel, never the TV's browser.
-        load(True, "tv")
-        self.eval(focus)
-        self.key("Enter", 13)
+        def ok_on_makkah():
+            self.eval("app().v54.setFocus(all('.room.is-active .ch-card').find(e => e.dataset.arg === '0'))")
+            self.key("Enter", 13)
+        fail, ok = "new Error('tuner')", "null, " + good
+        items = "q('#picker-modal.is-open') && all('#picker-grid .pk-item').map(e => e.innerText.trim()).join()"
+
+        for palm in (True, False):  # with and without webOS's own bridge, which can open LG's browser
+            # OK while the lookup is pending waits for it, and then opens the dish channel, never the TV's browser.
+            load(palm, "channels")
+            ok_on_makkah()
+            time.sleep(.3)
+            self.check("!tv.opened.length && tv.asked === 1")
+            answer(ok)
+            self.check("tv.opened.length === 1 && tv.opened[0].join() === 'channel,c4'")
+            # Not on the dish: nothing opens on its own, and the browser only when it is picked.
+            load(palm, "channels")
+            ok_on_makkah()
+            answer('null, [{"id":"c9","number":9,"title":"Sport","radio":false}]')
+            self.check("q('#sat-count').textContent.includes('1')")
+            time.sleep(.3)
+            self.check("!tv.opened.length && !q('#picker-modal.is-open')")
+            if palm:
+                ok_on_makkah()
+                self.check(items + " === 'Open in the browser,Cancel' && !tv.opened.length")
+                self.click("#picker-grid .pk-item")
+                self.check("tv.opened.join() === 'browser'")
+            else:
+                self.check("!all('#ch-fav .ch-card').length && q('#ch-fav').innerText.trim()")
+            # A failed lookup is named, opens nothing, and offers Retry first.
+            load(palm, "channels")
+            answer(fail)
+            self.check("q('#room-channels .sat-fail').offsetWidth && q('#room-channels .sat-fail').innerText.includes(\"Could not read the TV's channels\") && all('#ch-fav .ch-card').length === 8")
+            ok_on_makkah()
+            self.check(items + f" === '{'Retry now,Open in the browser,Cancel' if palm else 'Retry now,Cancel'}' && !tv.opened.length")
+            self.click("#picker-grid .pk-item")
+            self.check("tv.asked === 2 && !tv.opened.length")
+            answer(ok)
+            self.check("!q('#room-channels .sat-fail').offsetWidth && all('#sat-grid .sat-item').length === 2 && all('#ch-fav .is-sat').length === 2")
+            # A later failure, or an empty list, keeps the last good one; a later visit asks again; Retry asks at once.
+            self.eval("app().v54.showRoom('home'); __ISLAMIC_APP__.phone.act('refreshAll'); app().v54.showRoom('channels'); 1")
+            for n, reply in ((3, fail), (4, "null, []")):
+                self.check(f"tv.asked === {n}")
+                answer(reply)
+                self.check("q('#room-channels .sat-fail').offsetWidth && all('#sat-grid .sat-item').length === 2 && all('#ch-fav .is-sat').length === 2")
+                self.eval("app().v54.showRoom('home'); app().v54.showRoom('channels'); 1")
+            self.check("tv.asked === 5")
+            answer(fail)
+            self.click("#room-channels .sat-fail .set-btn")
+            self.check("tv.asked === 6")
+            answer(ok)
+            self.eval("app().v54.showRoom('home'); app().v54.showRoom('tv'); 1")
+            time.sleep(.2)
+            self.check("tv.asked === 6")  # a lookup that worked is kept
+            # The TV section is the whole tuner, apps and inputs. It does not repeat Live.
+            self.check("!q('#room-tv .ch-card') && all('#sat-grid .sat-item').length === 2 && all('#sat-filter .chip').length === 3 && app().v54.focused().closest('#apps-row')")
+        print("PASS Live plays from the dish, asks before leaving the app, and failed lookups offer Retry and are not kept")
+
+        # Home: the remote starts on Quran, and one press on the fifth tile opens the tuner, in both modes.
+        for mode in ("advanced", "simple"):
+            load(True, "home", extra="&ui=" + mode)
+            self.check("app().v54.focused().id === 'ql-quran' && all('#quick-launch .ql-card').filter(e => e.offsetWidth).length === 5 && q('#ql-tv b').textContent === 'Live TV'")
+            self.eval("app().v54.setFocus(q('#ql-tv')); 1")
+            self.key("Enter", 13)
+            self.check("tv.opened.length === 1 && tv.opened[0].join() === 'input,tv'")
+        # A plain LG TV has no tuner tile and no TV section, and its streams ask too.
+        load(True, "channels", glass=0)
+        self.check("!q('#ql-tv').offsetWidth && !q('#dock [data-arg=tv]') && all('#ch-fav .ch-card').length > 3 && q('#ch-fav-title').textContent === 'Islamic Live Streams'")
+        ok_on_makkah()
+        self.check(items + " === 'Open in the browser,Cancel' && !tv.opened.length")
+        self.click("#picker-grid .pk-item:last-child")
         time.sleep(.3)
-        self.check("!tv.opened.length && tv.asked === 1")
+        self.check("!q('#picker-modal.is-open') && !tv.opened.length")
+        print("PASS the tuner is one press from Home in both modes; a plain LG TV asks before opening its browser")
+        load(False, "tv")
         answer(ok)
-        self.check("tv.opened.length === 1 && tv.opened[0].join() === 'channel,c4'")
-        # The same, when the dish turns out not to have the channel: still nothing opens on its own.
-        load(True, "tv")
-        self.eval(focus)
-        self.key("Enter", 13)
-        answer('null, [{"id":"c9","number":9,"title":"Sport","radio":false}]')
-        self.check("q('#sat-count').textContent.includes('1')")
-        time.sleep(.3)
-        self.check("!tv.opened.length")
-        # A failed lookup is named, opens nothing, and offers Retry or the online stream.
-        load(True, "tv")
-        answer(fail)
-        self.check("q('#room-tv .sat-fail').offsetWidth && q('#room-tv .sat-fail').innerText.includes(\"Could not read the TV's channels\") && !/companion/i.test(q('#room-tv').innerText)")
-        self.eval(focus)
-        self.key("Enter", 13)
-        self.check("q('#picker-modal.is-open') && all('#picker-grid .pk-item').length === 2 && !tv.opened.length")
-        self.click("#picker-grid .pk-item")
-        self.check("tv.asked === 2 && !tv.opened.length")
-        answer(ok)
-        self.check("!q('#room-tv .sat-fail').offsetWidth && all('#sat-grid .sat-item').length === 2 && q('#sat-count').textContent.includes('2')")
-        # A later failure keeps the last good list; a later visit asks again.
-        self.eval("app().v54.showRoom('home'); __ISLAMIC_APP__.phone.act('refreshAll'); app().v54.showRoom('tv'); 1")
-        self.check("tv.asked === 3")
-        answer(fail)
-        self.check("q('#room-tv .sat-fail').offsetWidth && all('#sat-grid .sat-item').length === 2 && all('#tv-fav .is-sat').length > 0")
-        self.eval("app().v54.showRoom('home'); app().v54.showRoom('tv'); 1")
-        self.check("tv.asked === 4")
-        answer(ok)
-        # A lookup that worked is kept.
-        self.eval("app().v54.showRoom('home'); app().v54.showRoom('tv'); 1")
-        time.sleep(.2)
-        self.check("tv.asked === 4")
-        # Live without a browser on the TV reads the dish: a failure must not leave it empty, and an empty list is not kept.
-        load(False, "channels")
-        for n, reply in ((2, fail), (3, "null, []")):
-            answer(reply)
-            self.check("q('#room-channels .sat-fail').offsetWidth && all('#ch-fav .ch-card').length > 3")
-            self.eval("app().v54.showRoom('home'); app().v54.showRoom('channels'); 1")
-            self.check(f"tv.asked === {n}")
-        answer(fail)
-        self.click("#room-channels .sat-fail .set-btn")
-        self.check("tv.asked === 4")
-        answer(ok)
-        self.check("!q('#room-channels .sat-fail').offsetWidth && all('#ch-fav .is-sat').length > 0")
-        print("PASS TV favourites wait for the tuner, failed lookups offer Retry and are not kept")
 
         # Hidden sections stay shut from Night Dim, the remote and links.
         self.eval("""window.family = p => app().applyFamilySync(Object.assign(app().getFamilySnapshot(), p));

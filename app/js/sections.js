@@ -8,8 +8,8 @@
      quran     mushaf + audio   the Mushaf; recitations, local files and Quran radio
      adhkar    adhkar           adhkar, hadith and the dhikr counter
      scholars  youtube          scholar libraries
-     live      channels         live streams
-     tv        tv               satellite channels, installed apps and inputs (only a TV that has them)
+     live      channels         the Islamic channels: from the dish on a TV with a tuner, live streams elsewhere
+     tv        tv               the whole tuner, installed apps and inputs (only a TV that has them)
 
    Room ids stay as they are: saved state, deep links and the companion use them.
    ═══════════════════════════════════════════════════════════════════════ */
@@ -81,7 +81,20 @@
     b.appendChild(attr(document.createElement('span'), { 'data-i18n': s.label })).textContent = T(s.label);
     dock.appendChild(b);
   });
-  $('#ql-tv').hidden = !hasTv;
+  var tile = $('#ql-tv');
+  tile.hidden = !hasTv;
+  // Five tiles share the row: styled for it in home.css.
+  if (hasTv) $('#quick-launch').classList.add('has-tv');
+  // With a tuner the tile goes straight to it, one press from Home, in Simple Mode too. The section is in the dock.
+  if (caps.hasSatellite) {
+    tile.setAttribute('data-action', 'openLiveTv');
+    tile.removeAttribute('data-adv');
+    var name = tile.querySelector('b'), sub = tile.querySelector('small');
+    name.setAttribute('data-i18n', 'liveTv');
+    name.textContent = T('liveTv');
+    sub.setAttribute('data-i18n', 'ql.tunerSub');
+    sub.textContent = T('ql.tunerSub');
+  }
 
   window.Sections = {
     LIST: LIST,

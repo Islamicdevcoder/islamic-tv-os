@@ -248,7 +248,7 @@
             <button class="ql-card has-art" data-focusable data-zone="strip" data-action="section" data-arg="adhkar" id="ql-adhkar">
               <span class="ql-art-bg" style="background-image:url('assets/img/cards/art-lantern.webp')"></span>
               <span class="ql-medal has-art"><img alt="" width="66" height="66" decoding="async" src="assets/img/cards/art-lantern.webp"></span>
-              <span class="ql-text"><b data-i18n="nav.adhkar">الأذكار</b><small id="ql-adhkar-sub" data-i18n="sec.adhkarSub">أذكار اليوم والليلة وأحاديث مختارة</small></span>
+              <span class="ql-text"><b data-i18n="nav.adhkar">الأذكار</b><small id="ql-adhkar-sub" data-i18n="ql.adhkarSub">أذكار وأحاديث</small></span>
             </button>
             <button class="ql-card has-art" data-focusable data-zone="strip" data-action="section" data-arg="scholars" id="ql-scholars">
               <span class="ql-art-bg" style="background-image:url('assets/img/cards/art-library.webp')"></span>
@@ -258,13 +258,13 @@
             <button class="ql-card has-art" data-focusable data-zone="strip" data-action="section" data-arg="live" id="ql-live">
               <span class="ql-art-bg" style="background-image:url('assets/img/cards/art-makkah.webp')"></span>
               <span class="ql-medal has-art"><img alt="" width="66" height="66" decoding="async" src="assets/img/cards/art-makkah.webp"></span>
-              <span class="ql-text"><b data-i18n="nav.live">البث المباشر</b><small id="ql-live-sub" data-i18n="sec.liveSub">الحرمان وقنوات إسلامية</small></span>
+              <span class="ql-text"><b data-i18n="nav.live">البث المباشر</b><small id="ql-live-sub" data-i18n="ql.liveSub">قنوات إسلامية</small></span>
             </button>
-            <!-- Only on a TV with channels or apps of its own (sections.js) -->
+            <!-- Only on a TV: its installed apps, or straight to the tuner where it has one (sections.js) -->
             <button class="ql-card has-art" hidden data-adv data-focusable data-zone="strip" data-action="section" data-arg="tv" id="ql-tv">
               <span class="ql-art-bg" style="background-image:url('assets/img/cards/art-cairo.webp')"></span>
               <span class="ql-medal has-art"><img alt="" width="66" height="66" decoding="async" src="assets/img/cards/art-cairo.webp"></span>
-              <span class="ql-text"><b data-i18n="nav.tv">التلفاز</b><small id="ql-tv-sub" data-i18n="sec.tvSub">الدش والتطبيقات والمداخل</small></span>
+              <span class="ql-text"><b data-i18n="nav.tv">التلفاز</b><small id="ql-tv-sub" data-i18n="secInstalledApps">التطبيقات المثبّتة</small></span>
             </button>
           </div>
 
@@ -518,7 +518,7 @@
       <div class="rh-status"><span class="rh-next" data-bind="next"></span><span class="rh-time" data-bind="time"></span></div>
     </header>
     <div class="room-scroll" id="ch-scroll" data-scroll>
-      <h2 class="sec-title"><span data-i18n="pcStreams">القنوات الإسلامية (بث مباشر)</span><small id="ch-fav-sub" data-i18n="pcStreamsSub">تُفتح مباشرة في المتصفح</small></h2>
+      <h2 class="sec-title"><span id="ch-fav-title" data-i18n="pcStreams">القنوات الإسلامية (بث مباشر)</span><small id="ch-fav-sub" data-i18n="pcStreamsSub">تُفتح مباشرة في المتصفح</small></h2>
       <div class="sat-fail" hidden><span data-i18n="chSatFail">تعذّرت قراءة قنوات التلفاز</span><button class="set-btn" data-focusable data-zone="satretry" data-action="satRetry"><i data-icon="refresh"></i><span data-i18n="retryNow">أعد المحاولة الآن</span></button></div>
       <div class="ch-grid" id="ch-fav"></div>
     </div>
@@ -530,19 +530,16 @@
     <header class="room-head">
       <div class="rh-title">
         <span class="rh-emblem"><i data-icon="tv"></i></span>
-        <div><h1 data-i18n="nav.tv">التلفاز</h1><p data-i18n="roomChannelsSub">القنوات الإسلامية من الدش مباشرة بدون إنترنت · التطبيقات ومداخل HDMI</p></div>
+        <div><h1 data-i18n="nav.tv">التلفاز</h1><p data-i18n="sec.tvSub">الدش والتطبيقات والمداخل</p></div>
       </div>
       <div class="rh-status"><span class="rh-next" data-bind="next"></span><span class="rh-time" data-bind="time"></span></div>
     </header>
     <div class="room-scroll" id="tv-scroll" data-scroll>
-      <h2 class="sec-title"><span data-i18n="secFavChannels">القنوات الإسلامية المفضلة</span><small data-i18n="secFavChannelsSub">الأولوية للدش · صفر استهلاك للإنترنت</small></h2>
-      <div class="sat-fail" hidden><span data-i18n="chSatFail">تعذّرت قراءة قنوات التلفاز</span><button class="set-btn" data-focusable data-zone="satretry" data-action="satRetry"><i data-icon="refresh"></i><span data-i18n="retryNow">أعد المحاولة الآن</span></button></div>
-      <div class="ch-grid" id="tv-fav"></div>
-
       <h2 class="sec-title"><span data-i18n="secApps">التطبيقات والمداخل</span><small data-i18n="secAppsSub">تطبيقات التلفاز ومداخل HDMI</small></h2>
       <div class="apps-row" id="apps-row"></div>
 
       <h2 class="sec-title"><span data-i18n="secSatGuide">دليل قنوات الدش</span><small id="sat-count">جارٍ قراءة القنوات من التلفاز…</small></h2>
+      <div class="sat-fail" hidden><span data-i18n="chSatFail">تعذّرت قراءة قنوات التلفاز</span><button class="set-btn" data-focusable data-zone="satretry" data-action="satRetry"><i data-icon="refresh"></i><span data-i18n="retryNow">أعد المحاولة الآن</span></button></div>
       <div class="sat-tools">
         <div class="chip-row chip-row-inline" id="sat-filter"></div>
         <div class="pager">

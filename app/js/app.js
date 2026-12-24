@@ -524,7 +524,7 @@
       if (focused) setFocus($('[data-action="' + focused.action + '"][data-arg="' + focused.arg + '"]'), { noScroll: true });
     }
     if (activeRoom === 'channels') renderLive();
-    if (CH.seen && capabilities().hasSatellite) { renderFav(); paintSatState(); }
+    if (CH.seen && capabilities().hasSatellite) { renderSatPage(); paintSatState(); }
     if (AE && AE.refreshLabels) AE.refreshLabels();
     if (toastLabel && $('#toast').classList.contains('is-on')) $('#toast').textContent = toastLabel();
     if ($('#home-np')) {
@@ -2906,6 +2906,8 @@
     run(true);
   }
 
+  /** Where the remote starts on Home. '#ql-tv' would start on the tuner, on TVs that have one. */
+  const HOME_FIRST = '#ql-quran';
   function defaultFocus() {
     const m = topModal();
     if (m && m.id === 'reading-modal') return $('#rm-canvas');
@@ -2922,13 +2924,13 @@
     }
     const room = $('#room-' + activeRoom);
     let el = null;
-    if (activeRoom === 'home') el = firstUsable('#quick-launch .ql-card') || firstUsable('#np-toggle');
+    if (activeRoom === 'home') el = firstUsable(HOME_FIRST) || firstUsable('#quick-launch .ql-card') || firstUsable('#np-toggle');
     else if (activeRoom === 'mushaf') el = bookEl();
     else if (activeRoom === 'youtube') el = extFocus('youtube') || firstUsable('#yt-grid .yt-card') || firstUsable('#yt-filters .chip.is-on');
     else if (activeRoom === 'audio') el = firstUsable('#audio-tabs .seg-btn.is-on');
     else if (activeRoom === 'adhkar') el = firstUsable('#adhkar-switch .chip.is-on');
     else if (activeRoom === 'channels') el = firstUsable('#ch-fav [data-focusable]') || firstUsable('.pc-studio .pc-tab.is-on', room);
-    else if (activeRoom === 'tv') el = firstUsable('#tv-fav [data-focusable]') || firstUsable('#apps-row [data-focusable]');
+    else if (activeRoom === 'tv') el = firstUsable('#apps-row [data-focusable]') || firstUsable('#sat-grid [data-focusable]');
     return el || firstUsable('[data-focusable]', room) || $('#dock .dock-tab.is-active');
   }
 
@@ -3526,7 +3528,6 @@
             ? TT('mushafSubPhone', S.lang === 'ar' ? 'تلاوة وتفسير وتحفيظ بتزامن صوتي' : 'Read with synced audio & tafsir')
             : TT('mushafSub', 'صفحتان مفتوحتان بتزامن صوتي'));
     }
-    $('#ql-tv-sub').textContent = T(capabilities().isAndroidTv ? 'secInstalledApps' : 'sec.tvSub');
     updateNdQuickLaunch();
   }
 
@@ -4820,10 +4821,14 @@
       $('span', apps.previousElementSibling).textContent = T('secInstalledApps');
       $('small', apps.previousElementSibling).hidden = $('#room-tv .rh-title p').hidden = true;
     }
-    const noSat = !caps.hasSatellite, favs = $('#tv-fav'), sat = $('#sat-grid');
-    favs.hidden = favs.previousElementSibling.hidden = noSat;
+    const noSat = !caps.hasSatellite, sat = $('#sat-grid');
     sat.hidden = $('#sat-count').parentNode.hidden = $('.sat-tools').hidden = noSat;
-    $('#ch-fav-sub').hidden = IS_TV || caps.isAndroidTv || caps.isAndroidPhone; // "opens in your browser"
+    // Live on a TV with a tuner is the dish's Islamic channels; elsewhere the streams, "opens in your browser".
+    [['#ch-fav-title', noSat ? 'pcStreams' : 'secFavChannels'], ['#ch-fav-sub', noSat ? 'pcStreamsSub' : 'secFavChannelsSub']].forEach((p) => {
+      $(p[0]).setAttribute('data-i18n', p[1]);
+      $(p[0]).textContent = T(p[1]);
+    });
+    $('#ch-fav-sub').hidden = noSat && (IS_TV || caps.isAndroidTv || caps.isAndroidPhone);
     if (caps.isNonRootedLg) {
       $$('[data-action="screenOff"]').forEach(el => { el.hidden = true; el.style.display = 'none'; });
     }
@@ -4845,10 +4850,10 @@
       renderTiles({ apps: Array.isArray(apps) ? apps : [] });
       return;
     }
+    if (caps.hasLgApps && !CH.tiles.length) renderTiles(CH.catalogue); // Live TV and LG Home need no lookup: the remote starts there
     if (caps.hasLgApps) bridge('getCatalogue').then((res) => { if (res) CH.catalogue = res; renderTiles(CH.catalogue); });
     if (caps.hasSatellite) loadSatellite();
     else CH.at = Date.now();
-    renderFav();
   }
   /** Reads the tuner's channels. A failed or empty answer keeps the last good list, says so, and offers Retry. */
   function loadSatellite() {
@@ -4899,7 +4904,6 @@
     return CH.req;
   }
   function satelliteRead() {
-    updateFavStatuses();
     if (activeRoom === 'channels') renderLive();
     paintSatState();
     const want = CH.want;
@@ -4920,34 +4924,36 @@
     });
     invalidateFocusCache();
   }
-  /** The tuner could not be read, so nothing is opened on its own: try again, or choose the online stream knowingly. */
-  function askWithoutTuner(i, ch) {
-    const items = [{ label: T('retryNow'), value: 'retry' }];
-    if (canOpenLive(ch)) items.push({ label: T('chOnline'), value: 'online' });
-    openPicker({ title: channelText(ch, 'name'), sub: T('chSatFail'), cols: 2, items, onPick: (it) => {
-      if (it.value === 'online') { openLive(i); return; }
-      loadSatellite();
-      renderFav();
-      if (activeRoom === 'channels') renderLive();
+  /**
+   * On a TV a stream opens outside the app, in LG's browser or YouTube, where Back does not return here. So it is
+   * never the result of OK on a channel: the user picks it here. After a failed tuner lookup, Retry comes first.
+   */
+  function askStream(i) {
+    const ch = DATA.channels[+i];
+    if (!ch) return;
+    const dish = capabilities().hasSatellite, items = [];
+    if (dish && CH.failed) items.push({ label: T('retryNow'), value: 'retry' });
+    if (canOpenLive(ch)) items.push({ label: outsideLabel(ch), value: 'open' });
+    if (!items.length) { toast(T('tstChannelMissing')); return; }
+    items.push({ label: T('pinCancel'), value: '' });
+    openPicker({ title: channelText(ch, 'name'), sub: dish ? T(CH.failed ? 'chSatFail' : 'chSatMissing') : T('chOnline'), cols: items.length, items, onPick: (it) => {
+      if (it.value === 'open') openLive(i);
+      else if (it.value === 'retry') ACTIONS.satRetry();
     } });
+  }
+  /** An Android TV hands the link to its YouTube app; an LG TV opens it in its browser. */
+  function outsideLabel(ch) {
+    const link = channelLink(ch);
+    return T(!link || (capabilities().isAndroidTv && /\/\/([^/]+\.)?(youtube\.com|youtu\.be)\//.test(link)) ? 'pcOpenYt' : 'chOpenBrowser');
   }
   function satStatus(ch) {
     const s = CH.sat[ch.id];
     if (s === undefined) return '<span class="ch-status is-wait">' + ic('satellite') + esc(T(CH.failed ? 'chSatFail' : 'chSatSearch')) + '</span>';
     if (s) return '<span class="ch-status is-sat">' + ic('satellite') + esc(T('chSatInfo', { hd: /hd/i.test(s.name || '') ? ' HD' : '', n: N(s.number) })) + '</span>';
-    if (canOpenLive(ch)) return netStatus();
+    if (canOpenLive(ch)) return netStatus(ch);
     return '<span class="ch-status">' + ic('satellite') + esc(T('chSatMissing')) + '</span>';
   }
-  function updateFavStatuses() {
-    const grid = $('#tv-fav');
-    const cardsEls = $$('.ch-card', grid);
-    if (cardsEls.length !== DATA.channels.length) { renderFav(); return; }
-    for (let i = 0; i < cardsEls.length; i++) {
-      const oldSt = $('.ch-status', cardsEls[i]);
-      if (oldSt) oldSt.outerHTML = satStatus(DATA.channels[i]);
-    }
-  }
-  const netStatus = () => '<span class="ch-status is-net">' + ic('globe') + esc(T('chOnline')) + '</span>';
+  const netStatus = (ch) => '<span class="ch-status is-net">' + ic('globe') + esc(IS_TV ? outsideLabel(ch) : T('chOnline')) + '</span>';
   const channelLink = (ch) => ch.webUrl || ch.fallbackStreamUrl || '';
   /** Whether this device can open the channel's online stream. */
   function canOpenLive(ch) {
@@ -4966,18 +4972,13 @@
     invalidateFocusCache();
     if (focusArg != null && inLayer(grid)) setFocus($('[data-arg="' + focusArg + '"]', grid) || defaultFocus(), { noScroll: true });
   }
-  /** A rooted LG whose launcher cannot open web pages shows the same live channels from the dish. */
-  const liveFromDish = () => !!capabilities().hasSatellite && !bridgeCanOpenWeb();
-  /** Live: the online streams this device can open. */
+  /** A TV with a tuner shows the Islamic channels from its own dish, whether or not its launcher can open web pages. */
+  const liveFromDish = () => !!capabilities().hasSatellite;
+  /** Live: the Islamic channels this device can play. The TV section never repeats them. */
   function renderLive() {
     const dish = liveFromDish();
-    channelCards($('#ch-fav'), dish ? 'openFav' : 'openLive', DATA.channels.filter((ch) => canOpenLive(ch) || (dish && CH.sat[ch.id] !== null)), dish ? satStatus : netStatus,
-      noneShown('channels') || '<p class="room-note">' + esc(T('dt.noneShown')) + '</p>');
-  }
-  /** TV: the favourite channels, from the dish first. */
-  function renderFav() {
-    channelCards($('#tv-fav'), 'openFav', DATA.channels, satStatus,
-      '<p class="room-note">' + esc(T('dt.noneShown')) + '</p>');
+    channelCards($('#ch-fav'), dish ? 'openFav' : 'openLive', DATA.channels.filter((ch) => (dish && CH.sat[ch.id] !== null) || canOpenLive(ch)), dish ? satStatus : netStatus,
+      noneShown('channels') || '<p class="room-note">' + esc(T(dish && DATA.channels.length ? 'chSatMissing' : 'dt.noneShown')) + '</p>');
   }
   function openLive(i) {
     const ch = DATA.channels[+i];
@@ -4999,14 +5000,12 @@
     if (s) {
       toast(() => T('tstOpenSat', { name: channelText(ch, 'name'), n: N(s.number) }));
       guardSafeMode(() => bridge('openChannel', s.id).then(ok => { if (!ok) toast(T('tstChannelFail')); }), channelText(ch, 'name'));
-    } else if (s === undefined && CH.failed) askWithoutTuner(i, ch);
-    else if (s === undefined && capabilities().hasSatellite) {
+    } else if (s === undefined && !CH.failed) {
       // Not known yet whether the dish has it: never leave for the browser on a guess.
       CH.want = { arg: String(i), room: activeRoom };
       toast(T('chSatSearch'));
       loadSatellite();
-    } else if (canOpenLive(ch)) openLive(i);
-    else toast(T('tstChannelMissing'));
+    } else askStream(i);
   }
   const isTuner = (i) => !!i && !!(i.tuner || i.id === 'com.webos.app.livetv' || i.id === 'tv');
   function renderTiles(res) {
@@ -5016,6 +5015,7 @@
     const caps = capabilities();
     CH.tiles = caps.isAndroidTv ? apps : caps.hasLgApps ? [{ kind: 'live', id: 'live', title: T('liveTv'), icon: '' }, { kind: 'lg', id: 'lg', title: T('lgHome'), icon: '' }].concat(apps, inputs) : [];
     const row = $('#apps-row');
+    const kept = Focus.cur && row.contains(Focus.cur) ? Focus.cur.dataset.arg : null;
     row.previousElementSibling.hidden = row.hidden = !CH.tiles.length;
     row.innerHTML = CH.tiles.map((t, i) => {
       const glyph = t.kind === 'live' ? ic('satellite') : t.kind === 'lg' ? ic('home') : t.kind === 'input' ? ic('hdmi') : esc(String(t.title || '?').trim().charAt(0));
@@ -5024,6 +5024,7 @@
         '<span>' + esc(t.title) + '</span></button>';
     }).join('');
     invalidateFocusCache();
+    if (kept != null && inLayer(row)) setFocus($('[data-arg="' + kept + '"]', row) || defaultFocus(), { noScroll: true });
     $$('img', row).forEach((img) => img.addEventListener('error', () => {
       const box = img.parentNode;
       box.classList.remove('has-img');
@@ -5058,9 +5059,9 @@
       return bridge(t.kind === 'input' ? 'openInput' : 'openApp', t.id).then((ok) => { if (!ok) toast(T('tstOpenFail', { name: t.title })); });
     }, 'فتح ' + t.title);
   }
-  const SAT_FILTERS = [['all', 'الكل'], ['tv', 'تلفزيون'], ['radio', 'راديو'], ['islamic', 'القنوات الإسلامية']];
+  const SAT_FILTERS = [['all', 'الكل'], ['tv', 'تلفزيون'], ['radio', 'راديو']];
   function satFiltered() {
-    return CH.list.filter((c) => CH.filter === 'all' || (CH.filter === 'tv' && !c.radio) || (CH.filter === 'radio' && c.radio) || (CH.filter === 'islamic' && c.islamic));
+    return CH.list.filter((c) => CH.filter === 'all' || (CH.filter === 'tv' && !c.radio) || (CH.filter === 'radio' && c.radio));
   }
   function renderSatFilter() {
     const box = $('#sat-filter');
@@ -6372,7 +6373,7 @@
       fillCard();
       if (RM.open) fillReading();
       if (AU.built && AU.tab === 'adhkar') renderAdhkar();
-      if (CH.seen) { renderFav(); renderSatPage(); paintSatState(); }
+      if (CH.seen) { renderSatPage(); paintSatState(); if (activeRoom === 'channels') renderLive(); }
       if (M.st) renderMushaf(M.st);
       refreshQuickLaunch();
     }
@@ -6476,7 +6477,7 @@
     'pb-dismiss': () => dismissPrayerBanner(),
     pbDismiss: () => dismissPrayerBanner(),
     screenOff: () => goScreenOff(),
-    satRetry: () => { loadSatellite(); renderFav(); if (activeRoom === 'channels') renderLive(); },
+    satRetry: () => { loadSatellite(); if (activeRoom === 'channels') renderLive(); },
     settings: () => { if (!phoneRoute('settings')) openSettings(); },
     openWizard: () => guardSafeMode(openWizard),
     wizStep: (d) => stepWizard(d),
@@ -6729,7 +6730,8 @@
     dfClose: () => closeDhikrFocus(),
 
     openFav: (i) => openFav(i),
-    openLive: (i) => openLive(i),
+    openLive: (i) => (IS_TV ? askStream(i) : openLive(i)),
+    openLiveTv: () => openLiveTv(),
     openTile: (i) => openTile(i),
     openSat: (id) => openSat(id),
     satFilter: (f) => { CH.filter = f; CH.page = 0; renderSatFilter(); setFocus($('#sat-filter [data-arg="' + f + '"]'), { noScroll: true }); renderSatPage(); },
