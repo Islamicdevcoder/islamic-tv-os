@@ -348,7 +348,9 @@ struct Pane {
     redraw: u8,
 }
 
-const RELEASE_AFTER: Duration = Duration::from_secs(9);
+/// A hidden wallpaper sleeps at once. Its window is given back only in a long game or film, because making it again takes
+/// a few seconds in which the normal Windows picture shows.
+const RELEASE_AFTER: Duration = Duration::from_secs(300);
 
 fn should_release(rested_for: Duration) -> bool {
     rested_for >= RELEASE_AFTER
@@ -363,8 +365,8 @@ fn create(app: &AppHandle, number: usize, screen: &Screen) -> Result<Pane, Strin
     let window = crate::create_window(|| {
         WebviewWindowBuilder::new(app, format!("{PANE}{number}"), WebviewUrl::App("wallpaper-live.html".into()))
             .data_directory(storage.clone())
-            .additional_browser_args("--disable-gpu --disable-gpu-compositing")
-            .incognito(true)
+            .additional_browser_args("--disable-gpu --disable-gpu-compositing") // the picture rarely changes: about 100 MB less
+            .incognito(true) // settings come from the app each time; nothing of the app's own storage is touched
             .on_new_window(|_, _| NewWindowResponse::Deny)
             .title("Islamic TV OS")
             .inner_size(f64::from(width) / scale, f64::from(height) / scale)
@@ -630,8 +632,7 @@ mod tests {
     #[test]
     fn covered_pane_is_released_only_after_sustained_cover() {
         assert!(!should_release(Duration::from_secs(0)));
-        assert!(!should_release(Duration::from_secs(8)));
-        assert!(should_release(Duration::from_secs(9)));
-        assert!(should_release(Duration::from_secs(12)));
+        assert!(!should_release(RELEASE_AFTER - Duration::from_secs(1)));
+        assert!(should_release(RELEASE_AFTER));
     }
 }
