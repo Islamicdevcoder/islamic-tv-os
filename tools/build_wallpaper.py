@@ -220,8 +220,8 @@ def build(reuse_standalone=False):
         },
         "theme": {
             "type": "dropdown",
-            "value": 0,
-            "text": "Theme (TV style)",
+            "value": 1,
+            "text": "Appearance & Colors (TV style)",
             "items": ["Damascus Teal", "Royal Navy", "Madinah Emerald", "Makkah Kiswah", "Andalus Sand"],
         },
         "language": {
@@ -238,7 +238,7 @@ def build(reuse_standalone=False):
         "nightDim": {
             "type": "checkbox",
             "value": False,
-            "text": "Calm Night Dim Mode",
+            "text": "Night Dim",
         },
     }
     (OUT_DIR / "LivelyProperties.json").write_text(json.dumps(lively_props, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -282,15 +282,15 @@ def build(reuse_standalone=False):
                 },
                 "theme": {
                     "order": 5,
-                    "text": "Theme (TV style)",
+                    "text": "Appearance & Colors (TV style)",
                     "type": "combo",
-                    "value": "damascus-teal",
+                    "value": "royal-navy",
                     "options": [
-                        {"label": "Damascus Teal", "value": "damascus-teal"},
                         {"label": "Royal Navy", "value": "royal-navy"},
                         {"label": "Madinah Emerald", "value": "madinah-emerald"},
                         {"label": "Makkah Kiswah", "value": "makkah-kiswah"},
                         {"label": "Andalus Sand", "value": "andalus-sand"},
+                        {"label": "Damascus Teal", "value": "damascus-teal"},
                     ],
                 },
                 "language": {
@@ -308,7 +308,7 @@ def build(reuse_standalone=False):
                 },
                 "nightdim": {
                     "order": 8,
-                    "text": "Calm Night Dim",
+                    "text": "Night Dim",
                     "type": "bool",
                     "value": False,
                 },

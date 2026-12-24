@@ -181,7 +181,7 @@ html[dir="ltr"] .wp-ctl .wp-flip { transform: scaleX(-1); }
 /* ── Settings sheet ── */
 #wp.is-set::before { content: ''; position: absolute; z-index: 2; top: 0; right: 0; bottom: 0; left: 0; background: rgba(3, 8, 18, .56); }
 .wp-sheet {
-  --sheet: #081226;
+  --sheet: #08111F;
   --line: rgba(255, 226, 160, .2);
   position: absolute;
   z-index: 3;

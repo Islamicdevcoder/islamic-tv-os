@@ -210,7 +210,7 @@
           'C' + (cx + w * .16) + ' ' + (m + 16 + d * 1.3) + ' ' + (x1 - d) + ' ' + (sp * .52 + d) + ' ' + (x1 - d) + ' ' + (sp + d * .4) + 'V' + (h - m - d) + 'Z';
       };
       var defs = svg('defs', {}, s), g = svg('linearGradient', { id: id + 'g', x1: 0, y1: 0, x2: 0, y2: 1 }, defs);
-      var tint = tv() && (TINT[root.getAttribute('data-theme')] || TINT['damascus-teal']);
+      var tint = tv() && (TINT[root.getAttribute('data-theme')] || TINT['royal-navy']);
       svg('stop', { offset: 0, 'class': 'wp-pa', 'stop-color': tint ? tint[0] : panelSky(sky, 0), 'stop-opacity': tint ? .86 : .62 }, g); svg('stop', { offset: 1, 'class': 'wp-pb', 'stop-color': tint ? tint[1] : panelSky(sky, 1), 'stop-opacity': tint ? .92 : .72 }, g);
       var p = svg('pattern', { id: id + 'p', width: 34, height: 34, patternUnits: 'userSpaceOnUse', patternTransform: 'translate(' + (cx - 17).toFixed(1) + ' 0)' }, defs);
       ['M17 3l4.1 9.9L31 17l-9.9 4.1L17 31l-4.1-9.9L3 17l9.9-4.1z', 'M7.1 7.1h19.8v19.8H7.1z', 'M0 17h3M31 17h3M17 0v3M17 31v3'].forEach(function (d) {
@@ -245,13 +245,13 @@
     var moon = $('.wp-side[data-hold="moon"] .wp-side-in', wp), dhikr = $('.wp-side[data-hold="dhikr"]', wp);
     if (dhikr && opts.panels) drawLantern($('.wp-side-art', dhikr), night);
     // Adhkar whose wording and source are the app's own (data.js / library.js).
-    var d = now >= t[0] && now < t[2] || now >= t[3] && now < t[5] ? ['سبحان الله وبحمده', 'مائة مرة صباحًا ومساءً', 'مسلم ٢٦٩٢'] :
-      now >= t[2] && now < t[3] ? ['لا حول ولا قوة إلا بالله', 'كنز من كنوز الجنة', 'متفق عليه'] : ['باسمك اللهم أموت وأحيا', 'عند النوم', 'البخاري ٦٣٢٤'];
+    var d = now >= t[0] && now < t[2] || now >= t[3] && now < t[5] ? ['سبحان الله وبحمده', 'مائة مرة صباحًا ومساءً', 'مسلم ٢٦٩٢', 'Muslim 2692'] :
+      now >= t[2] && now < t[3] ? ['لا حول ولا قوة إلا بالله', 'كنز من كنوز الجنة', 'متفق عليه', 'Bukhari & Muslim'] : ['باسمك اللهم أموت وأحيا', 'عند النوم', 'البخاري ٦٣٢٤', 'Al-Bukhari 6324'];
     var ar = (root.lang || 'ar').slice(0, 2) === 'ar', next = moon ? app.wallpaper.ramadan() : null;
     var key = d[0] + root.lang + (next ? next.days + next.text : '') + (moon ? 'm' : '') + (dhikr ? 'd' : '') + wp.querySelectorAll('.wp-side-in b').length;
     if (key === panelKey) return;
     var w = WORDS[(root.lang || 'ar').slice(0, 2)] || WORDS.en;
-    if (dhikr) $('.wp-side-in', dhikr).innerHTML = '<b lang="ar" dir="rtl">' + d[0] + '</b><small lang="ar" dir="rtl">' + (ar ? d[1] + '<br>' : '') + d[2] + '</small>';
+    if (dhikr) $('.wp-side-in', dhikr).innerHTML = '<b lang="ar" dir="rtl">' + d[0] + '</b>' + (ar ? '<small lang="ar" dir="rtl">' + d[1] + '<br>' + d[2] + '</small>' : '<small dir="ltr">' + d[3] + '</small>');
     if (moon) moon.innerHTML = next ? '<span></span><b></b>' : '';
     if (moon && next) { moon.firstChild.textContent = next.eid || w[5]; moon.lastChild.textContent = next.text; }
     panelKey = d[0] + root.lang + (next ? next.days + next.text : '') + (moon ? 'm' : '') + (dhikr ? 'd' : '') + wp.querySelectorAll('.wp-side-in b').length;
@@ -272,7 +272,7 @@
     wp.style.setProperty('--u', u + 'px');
     wp.style.setProperty('--task', taskbar() + 'px');
     wp.setAttribute('data-icons', opts.icons);
-    wp.style.setProperty('--ctl', tv() ? (TINT[root.getAttribute('data-theme')] || TINT['damascus-teal'])[1] : '#060f20');
+    wp.style.setProperty('--ctl', tv() ? (TINT[root.getAttribute('data-theme')] || TINT['royal-navy'])[1] : '#060f20');
     drawPanels();
     app.wallpaper.fit(tv() ? fitTv : null);
     if (tv()) { fitTvCard(); paintSky(); }
@@ -454,7 +454,7 @@
   };
   // [all, Quran, hadith & adhkar, hold this card, resume, until Ramadan]
   var WORDS = {
-    ar: ['الكل', 'القرآن', 'الحديث والأذكار', 'تثبيت', 'متابعة', 'باقي على رمضان'], en: ['All', 'Quran', 'Hadith & Adhkar', 'Hold', 'Resume', 'Until Ramadan'],
+    ar: ['الكل', 'القرآن', 'الحديث والأذكار', 'تثبيت', 'متابعة', 'المتبقي على رمضان'], en: ['All', 'Quran', 'Hadith & Adhkar', 'Hold', 'Resume', 'Until Ramadan'],
     fr: ['Tout', 'Coran', 'Hadith et adhkar', 'Fixer', 'Reprendre', 'Avant le Ramadan'], tr: ['Tümü', 'Kur’an', 'Hadis ve zikir', 'Sabitle', 'Sürdür', 'Ramazan’a kalan'],
     ur: ['سب', 'قرآن', 'حدیث و اذکار', 'روکیں', 'جاری رکھیں', 'رمضان میں باقی'], id: ['Semua', 'Al-Qur’an', 'Hadis & zikir', 'Tahan', 'Lanjutkan', 'Menuju Ramadan'],
     bn: ['সব', 'কুরআন', 'হাদিস ও যিকির', 'স্থির রাখুন', 'চালিয়ে যান', 'রমযানের বাকি'], ms: ['Semua', 'Al-Quran', 'Hadis & zikir', 'Tahan', 'Sambung', 'Menjelang Ramadan'],
@@ -554,10 +554,10 @@
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
 
   // [layout, Live Sky, TV style, room for icons, both, right, left, none, inside the frames, moon & dhikr, empty, sky, follows the day,
-  //  always night, change every, city, automatic, on, off, Lively hint, show, content, reset, done, colours]
+  //  always night, change every, city, automatic, on, off, Lively hint, show, content, reset, done, colors]
   var SET = {
-    ar: ['الشكل', 'السماء الحية', 'شكل التلفزيون', 'مساحة الأيقونات', 'يمين وشمال', 'يمين', 'شمال', 'بدون', 'داخل الإطار', 'القمر والذكر', 'فارغ', 'السماء', 'تتبع الوقت', 'ليل دائمًا', 'التغيير كل', 'المدينة', 'تلقائي', 'تشغيل', 'إيقاف', 'لحفظ اختياراتك بعد إعادة التشغيل: فعّل Disk cache من إعدادات Lively.', 'المعروض', 'المحتوى', 'الوضع الأصلي', 'تم', 'الألوان'],
-    en: ['Style', 'Live Sky', 'TV style', 'Room for icons', 'Both sides', 'Right', 'Left', 'None', 'Inside the frame', 'Moon & dhikr', 'Empty', 'Sky', 'Follows the day', 'Always night', 'Change every', 'City', 'Automatic', 'On', 'Off', 'To keep your choices after a restart, turn on Disk cache in Lively’s settings.', 'Show', 'Content', 'Reset', 'Done', 'Colours'],
+    ar: ['الشكل', 'السماء الحية', 'شكل التلفاز', 'مساحة الأيقونات', 'يمين ويسار', 'يمين', 'يسار', 'بدون', 'داخل الإطار', 'القمر والذكر', 'فارغ', 'السماء', 'تتبع الوقت', 'ليل دائمًا', 'التغيير كل', 'المدينة', 'تلقائي', 'تشغيل', 'إيقاف', 'لحفظ اختياراتك بعد إعادة التشغيل: فعّل Disk cache من إعدادات Lively.', 'المعروض', 'المحتوى', 'الوضع الأصلي', 'تم', 'الألوان'],
+    en: ['Style', 'Live Sky', 'TV style', 'Room for icons', 'Both sides', 'Right', 'Left', 'None', 'Inside the frame', 'Moon & dhikr', 'Empty', 'Sky', 'Follows the day', 'Always night', 'Change every', 'City', 'Automatic', 'On', 'Off', 'To keep your choices after a restart, turn on Disk cache in Lively’s settings.', 'Show', 'Content', 'Reset', 'Done', 'Colors'],
     fr: ['Style', 'Ciel vivant', 'Style TV', 'Place des icônes', 'Deux côtés', 'Droite', 'Gauche', 'Aucune', 'Dans le cadre', 'Lune et dhikr', 'Vide', 'Ciel', 'Suit la journée', 'Toujours nuit', 'Changer toutes les', 'Ville', 'Automatique', 'Activé', 'Désactivé', 'Pour garder vos choix après un redémarrage, activez Disk cache dans les réglages de Lively.', 'Afficher', 'Contenu', 'Réinitialiser', 'Terminé', 'Couleurs'],
     tr: ['Görünüm', 'Canlı Gökyüzü', 'TV görünümü', 'Simge alanı', 'İki yan', 'Sağ', 'Sol', 'Yok', 'Çerçevenin içi', 'Ay ve zikir', 'Boş', 'Gökyüzü', 'Günü izler', 'Hep gece', 'Değişim süresi', 'Şehir', 'Otomatik', 'Açık', 'Kapalı', 'Seçimlerin yeniden başlatmadan sonra kalması için Lively ayarlarında Disk cache’i açın.', 'Göster', 'İçerik', 'Sıfırla', 'Bitti', 'Renkler'],
     ur: ['انداز', 'زندہ آسمان', 'ٹی وی انداز', 'آئیکنز کی جگہ', 'دونوں طرف', 'دائیں', 'بائیں', 'کوئی نہیں', 'فریم کے اندر', 'چاند اور ذکر', 'خالی', 'آسمان', 'وقت کے مطابق', 'ہمیشہ رات', 'تبدیلی ہر', 'شہر', 'خودکار', 'آن', 'آف', 'دوبارہ شروع ہونے کے بعد انتخاب محفوظ رکھنے کے لیے Lively کی ترتیبات میں Disk cache آن کریں۔', 'دکھائیں', 'مواد', 'اصل حالت', 'مکمل', 'رنگ'],
@@ -573,7 +573,8 @@
     sw: ['Mtindo', 'Anga Hai', 'Mtindo wa TV', 'Nafasi ya ikoni', 'Pande mbili', 'Kulia', 'Kushoto', 'Hakuna', 'Ndani ya fremu', 'Mwezi na dhikri', 'Tupu', 'Anga', 'Hufuata muda', 'Usiku daima', 'Badilisha kila', 'Mji', 'Otomatiki', 'Washa', 'Zima', 'Ili chaguo zibaki baada ya kuwasha upya, washa Disk cache kwenye mipangilio ya Lively.', 'Onyesha', 'Maudhui', 'Weka upya', 'Tayari', 'Rangi']
   };
   var NAMES = { ar: 'العربية', en: 'English', fr: 'Français', tr: 'Türkçe', ur: 'اردو', id: 'Indonesia', bn: 'বাংলা', ms: 'Melayu', ru: 'Русский', de: 'Deutsch', zh: '中文', es: 'Español', fa: 'فارسی', hi: 'हिन्दी', sw: 'Kiswahili' };
-  var THEMES = [['damascus-teal', 'themeDamascusTeal'], ['royal-navy', 'themeRoyalNavy'], ['madinah-emerald', 'themeMadinahEmerald'], ['makkah-kiswah', 'themeMakkahKiswah'], ['andalus-sand', 'themeAndalusSand']]; // dot colours: wallpaper-sky.css
+  var THEMES = [['royal-navy', 'themeRoyalNavy'], ['madinah-emerald', 'themeMadinahEmerald'], ['makkah-kiswah', 'themeMakkahKiswah'], ['andalus-sand', 'themeAndalusSand'], ['damascus-teal', 'themeDamascusTeal']]; // dot colors: wallpaper-sky.css
+  var THEME_LIST = ['damascus-teal', 'royal-navy', 'madinah-emerald', 'makkah-kiswah', 'andalus-sand']; // stable Lively/desktop dropdown indices
   var EVERY = [[45, 'second'], [120, 'minute'], [300, 'minute'], [900, 'minute'], [3600, 'hour']];
   var MARK = {
     look: '<path d="M12 3.2a8.8 8.8 0 1 0 0 17.6c1.5 0 2.1-1 1.7-2.2-.5-1.500.5-2.600 2-2.600h2.200c1.700 0 2.900-1.200 2.900-3.200 0-5.300-4-9.600-8.800-9.600z"/><path d="M7.600 12.200h.01M9.700 7.900h.01M14.500 7.700h.01"/>',
@@ -622,7 +623,7 @@
     return '<svg class="wp-room" viewBox="0 0 48 28" aria-hidden="true"><rect x="1.500" y="1.500" width="45" height="25" rx="4"/>' + (k === 'both' || k === 'left' ? bar(5) : '') + (k === 'both' || k === 'right' ? bar(36.5) : '') + '</svg>';
   }
   // City and language are facts about the person, not looks, so Reset leaves them alone.
-  var FIRST = { style: 'sky', icons: 'both', panels: true, sky: 'auto', show: 'all', every: 120, theme: 'damascus-teal', nightDim: false };
+  var FIRST = { style: 'sky', icons: 'both', panels: true, sky: 'auto', show: 'all', every: 120, theme: 'royal-navy', nightDim: false };
   function words() { return SET[(root.lang || 'ar').slice(0, 2)] || SET.en; }
   function span(e) {
     var n = e[1] === 'hour' ? 1 : e[1] === 'minute' ? e[0] / 60 : e[0];
@@ -679,7 +680,7 @@
     }
     var f = document.activeElement, back = el.sheet.contains(f) && f.getAttribute('data-n');
     if (back) back = '[data-n="' + back + '"]' + (f.getAttribute('role') === 'switch' ? '' : '[data-v="' + f.getAttribute('data-v') + '"]');
-    el.sheet.style.setProperty('--sheet', tv() ? mix((TINT[s.theme] || TINT['damascus-teal'])[1], '#05080f', .25) : '#081226');
+    el.sheet.style.setProperty('--sheet', tv() ? mix((TINT[s.theme] || TINT['royal-navy'])[1], '#05080f', .25) : '#08111F');
     el.sheet.setAttribute('aria-label', title);
     el.sheet.innerHTML = '<header>' + (view ? '<button type="button" class="wp-round" data-go="' + (view.indexOf('city:') ? '' : 'city') + '" aria-label="' + esc(T('back')) + '">' + ICON.prev + '</button>' :
       '<svg class="wp-star" viewBox="0 0 48 48" aria-hidden="true"><path d="M11 11h26v26H11z"/><path d="M11 11h26v26H11z" transform="rotate(45 24 24)"/><circle cx="24" cy="24" r="5.500"/></svg>') +
@@ -741,7 +742,7 @@
   var api = window.WallpaperSky = {
     host: host, set: set, skyAt: skyAt, redraw: drawSheet,
     window: function (remote) { api.remote = remote; if (app) showWindow(); },
-    lists: { style: ['sky', 'classic'], icons: ['both', 'left', 'right', 'none'], sky: ['auto', 'night'], show: KINDS, every: EVERY.map(function (e) { return e[0]; }), theme: THEMES.map(function (t) { return t[0]; }), language: Object.keys(NAMES) }
+    lists: { style: ['sky', 'classic'], icons: ['both', 'left', 'right', 'none'], sky: ['auto', 'night'], show: KINDS, every: EVERY.map(function (e) { return e[0]; }), theme: THEME_LIST, language: Object.keys(NAMES) }
   };
   (function wait() {
     var a = window.__ISLAMIC_APP__;
