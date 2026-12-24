@@ -715,6 +715,8 @@
       base.adjust = raw.adjust.map(function (m) { return clampInt(m, -30, 30, 0); });
     }
     if (typeof raw.hijriAdjust === 'number') base.hijriAdjust = clampInt(raw.hijriAdjust, -2, 2, 0);
+    // The one-hour clock correction. A GPS location is private and never belongs in a code: only the city does.
+    if (typeof raw.tzAdjustHr === 'number') base.tzAdjustHr = clampInt(raw.tzAdjustHr, -1, 1, 0);
 
     return base;
   }
@@ -741,7 +743,7 @@
     }
     if (iqDiff) compact.iqama = clean.iqama;
     // Always written, even at their defaults, so a code can also reset a correction. Older apps skip unknown fields.
-    ['method', 'madhab', 'adjust', 'hijriAdjust'].forEach(function (k) {
+    ['method', 'madhab', 'adjust', 'hijriAdjust', 'tzAdjustHr'].forEach(function (k) {
       if (clean[k] !== undefined) compact[k] = clean[k];
     });
 

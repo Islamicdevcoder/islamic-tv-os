@@ -11,8 +11,9 @@ qa_phone_shell.py checks layout; this script checks what the controls *do*:
               locks it again.
   hidden      Family "hidden sections" are honoured: tabs, Home tiles and rows, Live segments, the ⋮ menu,
               Settings rows and deep links (Qibla); a UI-mode change made elsewhere redraws the tab bar.
-  family-code The family code carries the calculation method, madhab, minute corrections and Hijri correction, so a
-              second device shows the same times; a code from an older version leaves this device's own values.
+  family-code The family code carries the calculation method, madhab, minute corrections, Hijri correction and one-hour
+              clock correction, so a second device shows the same times; a code from an older version leaves this
+              device's own values; a GPS location is never in a code.
   bells       Bell semantics: with the master switch off the first bell turns on that prayer only; an
               "on screen only" prayer and a silenced ("until morning") prayer read as not sounding, with the
               right label and an accurate toast; tapping a silenced bell turns that adhan off.
@@ -205,19 +206,19 @@ CHECKS = {
 
     'family-code': r"""async () => {""" + HELPERS + r"""
   await until(() => A.settingsReady(), 8000);
-  const F = window.FamilySync, KEYS = ['method', 'madhab', 'adjust', 'hijriAdjust'];
+  const F = window.FamilySync, KEYS = ['method', 'madhab', 'adjust', 'hijriAdjust', 'tzAdjustHr'];
   const own = () => { const s = app.getFamilySnapshot(); return JSON.stringify(KEYS.map(k => s[k])); };
-  const times = () => JSON.stringify(app.v53.schedule(Date.now()).T0);
+  const times = () => JSON.stringify(app.v53.schedule(Date.now()).T0.slice(0, 6).map(t => app.v53.fmtTime(t))); // as shown
   const pack = o => 'ITV1:' + btoa(JSON.stringify(o)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   const apply = async code => { const r = await F.applyCode(code, { silent: true }); await sleep(250); return r.ok; };
   const plain = times();
   // First device: a method, madhab and corrections that are not its city's own.
-  expect(await family({ method: 'KARACHI', madhab: 'hanafi', adjust: [2, 0, -3, 0, 5, 1], hijriAdjust: -1 }), 'the settings were refused');
+  expect(await family({ method: 'KARACHI', madhab: 'hanafi', adjust: [2, 0, -3, 0, 5, 1], hijriAdjust: -1, tzAdjustHr: 1 }), 'the settings were refused');
   const code = F.encode(app.getFamilySnapshot()), first = times(), values = own();
   expect(first !== plain, 'the corrections did not change the times');
-  expect(values === '["KARACHI","hanafi",[2,0,-3,0,5,1],-1]', 'snapshot: ' + values);
+  expect(values === '["KARACHI","hanafi",[2,0,-3,0,5,1],-1,1]', 'snapshot: ' + values);
   // Second device: other values, then the code.
-  await family({ method: 'EGYPTIAN', madhab: 'shafi', adjust: [0, 0, 0, 0, 0, 0], hijriAdjust: 1 });
+  await family({ method: 'EGYPTIAN', madhab: 'shafi', adjust: [0, 0, 0, 0, 0, 0], hijriAdjust: 1, tzAdjustHr: 0 });
   expect(times() !== first, 'the second device already had the same times');
   expect(await apply(code), 'the new code was refused');
   expect(own() === values && times() === first, 'the second device shows other times: ' + own());
@@ -226,12 +227,20 @@ CHECKS = {
   expect(await apply(pack(old)), 'an old code was refused');
   expect(own() === values, 'an old code changed the calculation: ' + own());
   // Values this version does not know are left out, not stored.
-  expect(await apply(pack(Object.assign({}, old, { method: 'NEXT_YEAR', madhab: 'x', adjust: [1], hijriAdjust: '2' }))), 'a code with unknown values was refused');
+  expect(await apply(pack(Object.assign({}, old, { method: 'NEXT_YEAR', madhab: 'x', adjust: [1], hijriAdjust: '2', tzAdjustHr: '1' }))), 'a code with unknown values was refused');
   expect(own() === values, 'unknown values were stored: ' + own());
   // Defaults are carried too, so a code can take a correction away.
-  expect(await family({ method: '', madhab: '', adjust: [0, 0, 0, 0, 0, 0], hijriAdjust: 0 }) && times() === plain, 'resetting to the city defaults failed');
+  expect(await family({ method: '', madhab: '', adjust: [0, 0, 0, 0, 0, 0], hijriAdjust: 0, tzAdjustHr: 0 }) && times() === plain, 'resetting to the city defaults failed');
   const reset = F.decode(F.encode(app.getFamilySnapshot()));
-  expect(reset.method === '' && reset.madhab === '' && reset.adjust.join() === '0,0,0,0,0,0' && reset.hijriAdjust === 0, 'defaults missing from the code');
+  expect(reset.method === '' && reset.madhab === '' && reset.adjust.join() === '0,0,0,0,0,0' && reset.hijriAdjust === 0 && reset.tzAdjustHr === 0, 'defaults missing from the code');
+  // The clock correction alone moves the times by an hour, and travels by itself.
+  expect(await family({ tzAdjustHr: 1 }) && times() !== plain, 'the clock correction did not change the shown times');
+  const hour = times(), hourCode = F.encode(app.getFamilySnapshot());
+  await family({ tzAdjustHr: 0 });
+  expect(await apply(hourCode) && times() === hour, 'the clock correction did not reach the second device');
+  // A location never leaves the device, even when one is handed to the encoder.
+  const located = atob(F.encode(Object.assign(app.getFamilySnapshot(), { customLoc: { lat: 30.1234, lng: 31.4321, name: 'Home' } })).slice(5).replace(/-/g, '+').replace(/_/g, '/'));
+  expect(!/customLoc|30\.1234|31\.4321/.test(located) && !('customLoc' in app.getFamilySnapshot()), 'a GPS location is in the code');
   return fails;
 }""",
 

@@ -7902,7 +7902,8 @@
       hiddenTabs: S.hiddenTabs.slice(), hiddenBooks: ALL_BOOK_IDS.filter(id => S.books.indexOf(id) < 0),
       hiddenScholars: libs && libs.prefs ? libs.prefs().hidden : [],
       adhanEnabled: S.adhan.enabled ? 1 : 0, iqama: Object.assign({}, S.iqama),
-      method: S.method || '', madhab: S.madhab || '', adjust: S.adjust.slice(), hijriAdjust: S.hijriAdjust | 0
+      method: S.method || '', madhab: S.madhab || '', adjust: S.adjust.slice(), hijriAdjust: S.hijriAdjust | 0,
+      tzAdjustHr: S.tzAdjustHr | 0
     };
   }
   function applyFamilySync(raw) {
@@ -7919,7 +7920,7 @@
     const setting = enabling && !S.safePinSet && !S.safePinHash;
     // Only what the code carries: an older code, or a method this version does not know, leaves this device's own.
     const times = {};
-    ['madhab', 'adjust', 'hijriAdjust'].forEach(k => { if (cfg[k] !== undefined) times[k] = cfg[k]; });
+    ['madhab', 'adjust', 'hijriAdjust', 'tzAdjustHr'].forEach(k => { if (cfg[k] !== undefined) times[k] = cfg[k]; });
     if (cfg.method === '' || P.METHODS.indexOf(cfg.method) >= 0) times.method = cfg.method;
     const commit = async pin => {
       const next = normalizeSettings(Object.assign({}, S, times, {
