@@ -294,7 +294,7 @@
     player.setExternalState({
       retryCount: trackRetries, retryAt: trackRetryAt,
       active:true, mode:'mushaf', playing:state.playing, loading, error,
-      title:ref ? loadText('lq.surah', 'سورة {name}', 'Surah {name}', { name: ref.surahName }) + ' · ' + loadText('mushaf.ayahN', 'الآية {n}', 'Ayah {n}', { n: ref.ayah }) : loadText('mushafTitle', 'مصحف الحفظ الميسر', 'Easy Memorization Mushaf'),
+      title:ref ? loadText('lq.surah', 'سورة {name}', 'Surah {name}', { name: ref.surahName }) + ' · ' + loadText('mushaf.ayahN', 'الآية {n}', 'Ayah {n}', { n: ref.ayah }) : loadText('nav.quran', 'القرآن', 'Quran'),
       subtitle:reciter().name
     });
   }

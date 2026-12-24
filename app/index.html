@@ -5,7 +5,7 @@
   <meta name="google-site-verification" content="LsYjLMHHfWYV75E5jJo5KgW4shAFnd--4oVwPYnazb0">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="dark">
-  <title>الواجهة الإسلامية · Islamic TV</title>
+  <title>الواجهة الإسلامية · Islamic TV OS</title>
   <link rel="preload" href="assets/fonts/Cairo-arabic.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="assets/fonts/Cairo-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="assets/fonts/Amiri-400-arabic.woff2" as="font" type="font/woff2" crossorigin>
@@ -30,6 +30,7 @@
   <link rel="stylesheet" href="css/scholar-libraries.css">
   <link rel="stylesheet" href="css/v61-polish.css">
   <link rel="stylesheet" href="css/phone-shell.css">
+  <script defer src="js/themes.js"></script>
   <script defer src="js/adhan.js"></script>
   <script defer src="js/prayer.js"></script>
   <script defer src="js/i18n.js"></script>
@@ -41,8 +42,9 @@
   <script defer src="js/tv-bridge.js"></script>
   <script defer src="js/audio-engine.js"></script>
   <script defer src="js/mushaf-engine.js"></script>
-  <script defer src="js/phone-shell.js"></script>
+  <script defer src="js/sections.js"></script>
   <script defer src="js/desktop-tabs.js"></script>
+  <script defer src="js/phone-shell.js"></script>
   <script defer src="js/app.js"></script>
   <script defer src="js/local-quran.js"></script>
   <script defer src="js/ramadan-mode.js"></script>
@@ -55,7 +57,7 @@
   <script defer src="js/ota-check.js"></script>
   <style>
     #stage[data-ui="simple"] .hlib-ep-w, #stage[data-ui="simple"] .hlib-dactions [data-action="slMarkAll"],
-    #ch-scroll [hidden], #mb-stop[hidden], #mb-retry[hidden], #tf-tools [hidden], #audio-resume[hidden], #audio-retry[hidden] { display: none !important; }
+    #ch-scroll [hidden], #tv-scroll [hidden], #mb-stop[hidden], #mb-retry[hidden], #tf-tools [hidden], #audio-resume[hidden], #audio-retry[hidden] { display: none !important; }
     #m-rail .mr-transport { gap: 6px; }
     #m-rail .mr-skip { min-width: 0; flex-shrink: 1; }
     #tf-ayah { overflow-y: auto; }
@@ -119,7 +121,7 @@
         </span>
         <div class="tb-hijri" id="hijri-date">&nbsp;</div>
         <div class="tb-badges" id="sunnah-badges"></div>
-        <span class="safe-badge" id="safe-badge" hidden><span data-i18n="safeModeActive">حماية الأطفال</span></span>
+        <span class="safe-badge" id="safe-badge" hidden><span data-i18n="safeModeActive">وضع الطفل الآمن مفعّل</span></span>
       </div>
 
       <div class="tb-center"><span class="tb-greg" id="greg-date" dir="auto">&nbsp;</span></div>
@@ -238,25 +240,31 @@
 
         <div class="glass-strip" id="home-strip">
           <div class="quick-launch" id="quick-launch">
-            <button class="ql-card has-art" data-focusable data-zone="strip" data-action="openLiveTv" id="ql-livetv">
-              <span class="ql-art-bg" style="background-image:url('assets/img/cards/art-makkah.webp')"></span>
-              <span class="ql-medal has-art"><img alt="" width="66" height="66" decoding="async" src="assets/img/cards/art-makkah.webp"></span>
-              <span class="ql-text"><b data-i18n="liveTv">البث التلفزيوني</b><small id="ql-livetv-sub" data-i18n="liveTvSub">قنوات الدش · أضف قنواتك من هاتفك</small></span>
-            </button>
-            <button class="ql-card has-art" data-focusable data-zone="strip" data-action="room" data-arg="mushaf">
+            <button class="ql-card has-art" data-focusable data-zone="strip" data-action="quranView" data-arg="mushaf" id="ql-quran">
               <span class="ql-art-bg" style="background-image:url('assets/img/cards/art-mushaf.webp')"></span>
               <span class="ql-medal has-art"><img alt="" width="66" height="66" decoding="async" src="assets/img/cards/art-mushaf.webp"></span>
-              <span class="ql-text"><b data-i18n="mushafTitle">مصحف الحفظ</b><small id="ql-mushaf-sub" data-i18n="mushafSub">صفحتان بتزامن صوتي</small></span>
+              <span class="ql-text"><b data-i18n="nav.quran">القرآن</b><small id="ql-mushaf-sub" data-i18n="mushafSub">صفحتان بتزامن صوتي</small></span>
             </button>
-            <button class="ql-card has-art" data-adv data-focusable data-zone="strip" data-action="room" data-arg="youtube">
+            <button class="ql-card has-art" data-focusable data-zone="strip" data-action="section" data-arg="adhkar" id="ql-adhkar">
+              <span class="ql-art-bg" style="background-image:url('assets/img/cards/art-lantern.webp')"></span>
+              <span class="ql-medal has-art"><img alt="" width="66" height="66" decoding="async" src="assets/img/cards/art-lantern.webp"></span>
+              <span class="ql-text"><b data-i18n="nav.adhkar">الأذكار</b><small id="ql-adhkar-sub" data-i18n="sec.adhkarSub">أذكار اليوم والليلة وأحاديث مختارة</small></span>
+            </button>
+            <button class="ql-card has-art" data-focusable data-zone="strip" data-action="section" data-arg="scholars" id="ql-scholars">
               <span class="ql-art-bg" style="background-image:url('assets/img/cards/art-library.webp')"></span>
               <span class="ql-medal has-art"><img alt="" width="66" height="66" decoding="async" src="assets/img/cards/art-library.webp"></span>
-              <span class="ql-text"><b data-i18n="sheikhsTitle">دروس المشايخ</b><small id="ql-yt-sub" data-i18n="scholarsCardSub">شيوخ مختارون · أضف ما تشاء من هاتفك</small></span>
+              <span class="ql-text"><b data-i18n="nav.scholars">المشايخ</b><small id="ql-yt-sub" data-i18n="sl.libraries">مكتبات المشايخ</small></span>
             </button>
-            <button class="ql-card has-art" data-focusable data-zone="strip" data-action="room" data-arg="audio">
-              <span class="ql-art-bg" style="background-image:url('assets/img/cards/art-reciter-majed.webp')"></span>
-              <span class="ql-medal has-art"><img alt="" width="66" height="66" decoding="async" src="assets/img/cards/art-reciter-majed.webp"></span>
-              <span class="ql-text"><b data-i18n="audioTitle">الإذاعات والتلاوات</b><small id="ql-audio-sub" data-i18n="audioCardSub">إذاعات مختارة وتلاوات · قابلة للتخصيص</small></span>
+            <button class="ql-card has-art" data-focusable data-zone="strip" data-action="section" data-arg="live" id="ql-live">
+              <span class="ql-art-bg" style="background-image:url('assets/img/cards/art-makkah.webp')"></span>
+              <span class="ql-medal has-art"><img alt="" width="66" height="66" decoding="async" src="assets/img/cards/art-makkah.webp"></span>
+              <span class="ql-text"><b data-i18n="nav.live">البث المباشر</b><small id="ql-live-sub" data-i18n="sec.liveSub">الحرمان وقنوات إسلامية</small></span>
+            </button>
+            <!-- Only on a TV with channels or apps of its own (sections.js) -->
+            <button class="ql-card has-art" hidden data-adv data-focusable data-zone="strip" data-action="section" data-arg="tv" id="ql-tv">
+              <span class="ql-art-bg" style="background-image:url('assets/img/cards/art-cairo.webp')"></span>
+              <span class="ql-medal has-art"><img alt="" width="66" height="66" decoding="async" src="assets/img/cards/art-cairo.webp"></span>
+              <span class="ql-text"><b data-i18n="nav.tv">التلفاز</b><small id="ql-tv-sub" data-i18n="sec.tvSub">الدش والتطبيقات والمداخل</small></span>
             </button>
           </div>
 
@@ -286,12 +294,17 @@
     <div class="mushaf-bg" aria-hidden="true"></div>
 
     <header class="m-topbar">
+      <h1 class="dt-sr" data-i18n="nav.quran">القرآن</h1>
       <div class="m-title">
-        <div class="m-surah" id="m-surah">مصحف الحفظ الميسر</div>
+        <div class="m-surah" id="m-surah">القرآن</div>
         <i class="m-sep" aria-hidden="true"></i>
         <div class="m-meta"><span id="m-juz">الجزء الأول</span><i class="dot"></i><span id="m-pages">صفحة ١ - ٢</span></div>
       </div>
       <button id="m-return-recite" class="m-chip m-return-chip" data-focusable data-focus data-zone="mtop" data-action="m-return-recite" data-act="m-return-recite" hidden data-i18n="returnRecite">العودة للتلاوة</button>
+      <div class="seg dt-seg" role="tablist">
+        <button type="button" class="seg-btn is-on" role="tab" aria-selected="true" data-focusable data-zone="qseg" data-action="quranView" data-arg="mushaf"><i data-icon="mushaf"></i><span data-i18n="mushaf">المصحف</span></button>
+        <button type="button" class="seg-btn" role="tab" aria-selected="false" data-focusable data-zone="qseg" data-action="quranView" data-arg="audio"><i data-icon="headphones"></i><span data-i18n="tabListen">إذاعات وتلاوات القرآن</span></button>
+      </div>
     </header>
 
     <div class="m-workspace">
@@ -390,8 +403,8 @@
     <div class="room-bg" aria-hidden="true"></div>
     <header class="room-head">
       <div class="rh-title">
-        <span class="rh-emblem"><i data-icon="book"></i></span>
-        <div><h1 data-i18n="roomYoutube">المشايخ</h1><p data-i18n="roomYoutubeSub">مكتبات المشايخ الكاملة وأحدث دروسهم على يوتيوب</p></div>
+        <span class="rh-emblem"><i data-icon="scholar"></i></span>
+        <div><h1 data-i18n="nav.scholars">المشايخ</h1><p data-i18n="roomYoutubeSub">مكتبات المشايخ الكاملة وأحدث دروسهم على يوتيوب</p></div>
       </div>
       <div class="seg sl-switch" id="sl-switch" role="tablist" data-adv>
         <button type="button" class="seg-btn sl-sw is-on" role="tab" aria-selected="true" data-focusable data-zone="slsw" data-action="slSub" data-arg="libraries"><i data-icon="book"></i><span data-i18n="sl.libraries">مكتبات المشايخ</span></button>
@@ -406,17 +419,17 @@
     </div>
   </section>
 
-  <!-- ═══════════════════════════════ 4. QURAN AUDIO & ADHKAR ═══════════════════════════════ -->
-  <section id="room-audio" class="room room-generic" data-room="audio">
+  <!-- ═══════════════════════════════ 4. QURAN: RECITATIONS & RADIO ═══════════════════════════════ -->
+  <section id="room-audio" class="room room-generic" data-room="audio" data-tab="listen">
     <div class="room-bg" aria-hidden="true"></div>
     <header class="room-head">
       <div class="rh-title">
-        <span class="rh-emblem"><i data-icon="headphones"></i></span>
-        <div><h1 data-i18n="roomAudio">التلاوات والأذكار</h1><p data-i18n="roomAudioSub">إذاعات القرآن المباشرة، التلاوات الكاملة، وأذكار اليوم والليلة</p></div>
+        <span class="rh-emblem"><i data-icon="mushaf"></i></span>
+        <div><h1 data-i18n="nav.quran">القرآن</h1><p data-i18n="sec.quranSub">إذاعات القرآن الكريم وتلاوات كاملة بأصوات القرّاء</p></div>
       </div>
-      <div class="seg" id="audio-tabs">
-        <button class="seg-btn is-on" data-focusable data-zone="atabs" data-action="audioTab" data-arg="listen"><i data-icon="radio"></i><span data-i18n="tabListen">إذاعات وتلاوات القرآن</span></button>
-        <button class="seg-btn" data-focusable data-zone="atabs" data-action="audioTab" data-arg="adhkar"><i data-icon="beads"></i><span data-i18n="tabAdhkar">الأذكار والأحاديث</span></button>
+      <div class="seg dt-seg" id="audio-tabs" role="tablist">
+        <button type="button" class="seg-btn" role="tab" aria-selected="false" data-focusable data-zone="qseg" data-action="quranView" data-arg="mushaf"><i data-icon="mushaf"></i><span data-i18n="mushaf">المصحف</span></button>
+        <button type="button" class="seg-btn is-on" role="tab" aria-selected="true" data-focusable data-zone="qseg" data-action="quranView" data-arg="audio"><i data-icon="headphones"></i><span data-i18n="tabListen">إذاعات وتلاوات القرآن</span></button>
       </div>
       <div class="rh-status"><span class="rh-next" data-bind="next"></span><span class="rh-time" data-bind="time"></span></div>
     </header>
@@ -469,8 +482,19 @@
         <input class="lq-input" type="file" id="lq-input-files" multiple accept="audio/*,.mp3,.m4a,.aac,.ogg,.oga,.opus,.wav,.flac,.webm" tabindex="-1" aria-hidden="true" hidden>
       </section>
     </div>
+  </section>
 
-    <div class="room-scroll" id="audio-adhkar" data-scroll hidden>
+  <!-- ═══════════════════════════════ 5. ADHKAR, HADITH & DHIKR COUNTER ═══════════════════════════════ -->
+  <section id="room-adhkar" class="room room-generic" data-room="adhkar">
+    <div class="room-bg" aria-hidden="true"></div>
+    <header class="room-head">
+      <div class="rh-title">
+        <span class="rh-emblem"><i data-icon="beads"></i></span>
+        <div><h1 data-i18n="nav.adhkar">الأذكار</h1><p data-i18n="sec.adhkarSub">أذكار اليوم والليلة وأحاديث مختارة</p></div>
+      </div>
+      <div class="rh-status"><span class="rh-next" data-bind="next"></span><span class="rh-time" data-bind="time"></span></div>
+    </header>
+    <div class="room-scroll" id="audio-adhkar" data-scroll>
       <div class="adhkar-bar">
         <div class="chip-row chip-row-inline" id="adhkar-switch"></div>
         <div class="adhkar-actions">
@@ -483,19 +507,35 @@
     </div>
   </section>
 
-  <!-- ═══════════════════════════════ 5. CHANNELS & APPS ═══════════════════════════════ -->
+  <!-- ═══════════════════════════════ 6. LIVE STREAMS ═══════════════════════════════ -->
   <section id="room-channels" class="room room-generic" data-room="channels">
     <div class="room-bg" aria-hidden="true"></div>
     <header class="room-head">
       <div class="rh-title">
-        <span class="rh-emblem"><i data-icon="tv"></i></span>
-        <div><h1 data-i18n="roomChannels">القنوات والتطبيقات</h1><p data-i18n="roomChannelsSub">القنوات الإسلامية من الدش مباشرة بدون إنترنت · التطبيقات ومداخل HDMI</p></div>
+        <span class="rh-emblem"><i data-icon="live"></i></span>
+        <div><h1 data-i18n="nav.live">البث المباشر</h1><p data-i18n="sec.liveSub">الحرمان وقنوات إسلامية</p></div>
       </div>
       <div class="rh-status"><span class="rh-next" data-bind="next"></span><span class="rh-time" data-bind="time"></span></div>
     </header>
     <div class="room-scroll" id="ch-scroll" data-scroll>
-      <h2 class="sec-title"><span data-i18n="secFavChannels">القنوات الإسلامية المفضلة</span><small data-i18n="secFavChannelsSub">الأولوية للدش · صفر استهلاك للإنترنت</small></h2>
+      <h2 class="sec-title"><span data-i18n="pcStreams">القنوات الإسلامية (بث مباشر)</span><small id="ch-fav-sub" data-i18n="pcStreamsSub">تُفتح مباشرة في المتصفح</small></h2>
       <div class="ch-grid" id="ch-fav"></div>
+    </div>
+  </section>
+
+  <!-- ═══════════════════════════════ 7. TV: SATELLITE, APPS & INPUTS (only where sections.js finds them) ═══════════════════════════════ -->
+  <section id="room-tv" class="room room-generic" data-room="tv">
+    <div class="room-bg" aria-hidden="true"></div>
+    <header class="room-head">
+      <div class="rh-title">
+        <span class="rh-emblem"><i data-icon="tv"></i></span>
+        <div><h1 data-i18n="nav.tv">التلفاز</h1><p data-i18n="roomChannelsSub">القنوات الإسلامية من الدش مباشرة بدون إنترنت · التطبيقات ومداخل HDMI</p></div>
+      </div>
+      <div class="rh-status"><span class="rh-next" data-bind="next"></span><span class="rh-time" data-bind="time"></span></div>
+    </header>
+    <div class="room-scroll" id="tv-scroll" data-scroll>
+      <h2 class="sec-title"><span data-i18n="secFavChannels">القنوات الإسلامية المفضلة</span><small data-i18n="secFavChannelsSub">الأولوية للدش · صفر استهلاك للإنترنت</small></h2>
+      <div class="ch-grid" id="tv-fav"></div>
 
       <h2 class="sec-title"><span data-i18n="secApps">التطبيقات والمداخل</span><small data-i18n="secAppsSub">تطبيقات التلفاز ومداخل HDMI</small></h2>
       <div class="apps-row" id="apps-row"></div>
@@ -528,12 +568,8 @@
   </div>
 
   <!-- ═══════════════════════════════ FLOATING DOCK ═══════════════════════════════ -->
+  <!-- sections.js fills it from the one list of sections -->
   <nav class="dock" id="dock">
-    <button class="dock-tab is-active" data-focusable data-zone="dock" data-action="room" data-arg="home"><i data-icon="home"></i><span data-i18n="home">الرئيسية</span></button>
-    <button class="dock-tab" data-focusable data-zone="dock" data-action="room" data-arg="mushaf"><i data-icon="mushaf"></i><span data-i18n="mushaf">المصحف</span></button>
-    <button class="dock-tab" data-focusable data-zone="dock" data-action="room" data-arg="youtube"><i data-icon="book"></i><span data-i18n="youtube">المشايخ</span></button>
-    <button class="dock-tab" data-focusable data-zone="dock" data-action="room" data-arg="audio"><i data-icon="headphones"></i><span data-i18n="audio">التلاوات والأذكار</span></button>
-    <button class="dock-tab" data-adv data-focusable data-zone="dock" data-action="room" data-arg="channels"><i data-icon="tv"></i><span data-i18n="channels">القنوات والتطبيقات</span></button>
   </nav>
 
   <!-- ═══════════════════════════════ 6. NIGHT DIM OVERLAY ═══════════════════════════════ -->
@@ -630,7 +666,7 @@
     <div class="modal-scrim"></div>
     <div class="modal-card wizard-card">
       <header class="modal-head">
-        <div><h2 id="wiz-head-title" data-i18n="wizWelcome">مرحباً بكم في الشاشة الإسلامية</h2><p id="wiz-head-sub" data-i18n="wizSubtitle">إعداد سريع في ٤ خطوات لضبط مواقيت الصلاة واللغة</p></div>
+        <div><h2 id="wiz-head-title" data-i18n="wizWelcome">مرحباً بك في الواجهة الإسلامية</h2><p id="wiz-head-sub" data-i18n="wizSubtitle">إعداد سريع في ٤ خطوات لضبط مواقيت الصلاة واللغة</p></div>
       </header>
       <ol class="wiz-steps" id="wiz-steps"></ol>
       <div class="wiz-body" id="wiz-body" data-scroll></div>
@@ -679,7 +715,7 @@
     <div class="modal-card khatmah-card">
       <header class="modal-head">
         <div>
-          <h2 data-i18n="khatmahTitle">متابع الختمة العائلي</h2>
+          <h2 data-i18n="khatmahTitle">ختمة العائلة</h2>
           <p data-i18n="khatmahSub">تقدّم هادئ في قراءة القرآن الكريم</p>
         </div>
         <button class="m-icon-btn" data-focusable data-zone="mhead" data-action="closeModal" aria-label="إغلاق" data-i18n-aria="close"><i data-icon="close"></i></button>

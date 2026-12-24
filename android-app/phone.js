@@ -268,24 +268,6 @@ window.__PHONE_TEXT_MUSHAF__ = true;
   const pills = document.querySelector('#room-home .tb-pills');
   if (!pills || !window.IslamicAndroid) return;
 
-  const PHONE_LABELS = {
-    ar: { home: 'الواجهة الإسلامية', tv: 'ريموت التلفاز', connect: 'الاتصال بالتلفاز' },
-    en: { home: 'Sanctuary', tv: 'TV Remote', connect: 'Connect TV' },
-    fr: { home: 'Sanctuaire', tv: 'Télécommande', connect: 'Connecter la TV' },
-    tr: { home: 'İslami Arayüz', tv: 'TV Kumandası', connect: 'TV Bağla' },
-    ur: { home: 'اسلامی انٹرفیس', tv: 'ٹی وی ریموٹ', connect: 'ٹی وی جوڑیں' },
-    id: { home: 'Beranda', tv: 'Remote TV', connect: 'Hubungkan TV' },
-    bn: { home: 'হোম', tv: 'টিভি রিমোট', connect: 'টিভি সংযোগ' },
-    ms: { home: 'Utama', tv: 'Alat Kawalan', connect: 'Sambung TV' },
-    ru: { home: 'Главная', tv: 'Пульт ТВ', connect: 'Подключить ТВ' },
-    de: { home: 'Startseite', tv: 'TV-Steuerung', connect: 'TV verbinden' },
-    zh: { home: '主页', tv: '电视遥控', connect: '连接电视' },
-    es: { home: 'Inicio', tv: 'Control TV', connect: 'Conectar TV' },
-    fa: { home: 'صفحه اصلی', tv: 'کنترل تلویزیون', connect: 'اتصال به تلویزیون' },
-    hi: { home: 'होम', tv: 'टीवी रिमोट', connect: 'टीवी कनेक्ट करें' },
-    sw: { home: 'Nyumbani', tv: 'Rimoti ya TV', connect: 'Unganisha TV' }
-  };
-
   function rgbToHex(cssColor) {
     const m = cssColor && cssColor.match(/^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)(?:\s*,\s*([\d.]+))?\s*\)/i);
     if (!m) return null;
@@ -309,14 +291,7 @@ window.__PHONE_TEXT_MUSHAF__ = true;
     return isLight ? '#F6F0E6' : '#08111F';
   }
 
-  function localized(key, fallback) {
-    const i18n = window.IslamicI18n;
-    if (i18n && typeof i18n.t === 'function') {
-      const value = i18n.t(key);
-      if (value && value !== key) return value;
-    }
-    return fallback;
-  }
+  const T = key => window.IslamicI18n.t(key);
 
   const button = document.createElement('button');
   button.type = 'button';
@@ -326,16 +301,13 @@ window.__PHONE_TEXT_MUSHAF__ = true;
 
   function syncAppearance() {
     const root = document.documentElement;
-    const lang = (root.lang || 'ar').split('-')[0].toLowerCase();
-    const fallback = PHONE_LABELS[lang] || PHONE_LABELS.en;
-    const homeLabel = localized('phoneModeHome', fallback.home);
-    const tvLabel = localized('phoneModeTv', fallback.tv);
-    const connectLabel = localized('connectTv', fallback.connect);
-    button.setAttribute('aria-label', connectLabel);
+    // The native two-part switch: the product's name and the TV Remote.
+    const homeLabel = root.lang === 'ar' ? 'الواجهة الإسلامية' : 'Islamic TV OS';
+    button.setAttribute('aria-label', T('pn.pairTv'));
     if (typeof window.IslamicAndroid.setSanctuaryAppearance === 'function') {
       const isLight = root.getAttribute('data-theme') === 'andalus-sand';
       const rtlStr = root.dir === 'rtl' ? 'rtl' : 'ltr';
-      window.IslamicAndroid.setSanctuaryAppearance(currentBgHex(isLight), isLight, rtlStr, homeLabel, tvLabel);
+      window.IslamicAndroid.setSanctuaryAppearance(currentBgHex(isLight), isLight, rtlStr, homeLabel, T('tvRemoteBtn'));
     }
   }
 

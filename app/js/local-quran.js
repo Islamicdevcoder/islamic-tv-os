@@ -33,6 +33,7 @@
       title: 'تلاواتي المحلية · بدون إنترنت',
       // Latin file names are wrapped in bidi isolates (LRI … PDI) so RTL text never scrambles them
       sub: 'مجلد أو ملفات من جهازك أو ذاكرة USB، مثل \u2066001.mp3 … 114.mp3\u2069',
+      subLocal: 'مجلد أو ملفات من جهازك، مثل \u2066001.mp3 … 114.mp3\u2069',
       pickFolder: 'اختيار مجلد',
       pickFiles: 'اختيار ملفات',
       usb: 'ذاكرة USB',
@@ -61,6 +62,7 @@
     en: {
       title: 'My local recitations · offline',
       sub: 'A folder or files from this device or a USB stick · e.g. 001.mp3 … 114.mp3',
+      subLocal: 'A folder or files from this device · e.g. 001.mp3 … 114.mp3',
       pickFolder: 'Choose folder',
       pickFiles: 'Choose files',
       usb: 'USB stick',
@@ -391,6 +393,10 @@
   function announceLoaded() { if (API) API.toast(statusText(), 3600); }
 
   /* ── companion USB endpoint (rooted LG webOS) ── */
+  function isRootedLg() {
+    var b = window.TvBridge;
+    return !!(b && b.getPlatformCapabilities && b.getPlatformCapabilities().isRootedLg);
+  }
   function companionBase() {
     var b = window.TvBridge && window.TvBridge.companionBaseUrl;
     return typeof b === 'string' && /^https?:\/\//i.test(b) ? b.replace(/\/+$/, '') : '';
@@ -501,7 +507,7 @@
   function render() {
     if (!$('local-quran')) return;
     setText('lq-title-txt', s('title'));
-    setText('lq-title-sub', s('sub'));
+    setText('lq-title-sub', s(isRootedLg() ? 'sub' : 'subLocal')); // only the rooted LG reads a USB stick
     setText('lq-pick-folder-txt', s('pickFolder'));
     setText('lq-pick-files-txt', s('pickFiles'));
     setText('lq-clear-txt', s('clear'));

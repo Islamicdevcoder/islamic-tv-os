@@ -222,6 +222,7 @@ html[data-theme="andalus-sand"] .prayer-banner {
 #stage.is-mobile-portrait.has-gnp #room-home.is-active,
 #stage.is-mobile-portrait.has-gnp #room-mushaf.is-active,
 #stage.is-mobile-portrait.has-gnp #room-audio.is-active,
+#stage.is-mobile-portrait.has-gnp #room-adhkar.is-active,
 #stage.is-mobile-portrait.has-gnp #room-youtube.is-active,
 #stage.is-mobile-portrait.has-gnp #room-channels.is-active {
   padding-bottom: calc(152px + env(safe-area-inset-bottom, 0px));

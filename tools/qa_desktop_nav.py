@@ -26,8 +26,8 @@ MAC, MAC2 = (":".join(["AA", "BB", "CC", "00", "11", end]) for end in ("22", "33
 LANGS = "ar en fr tr ur id bn ms ru de zh es fa hi sw".split()
 THEMES = "damascus-teal royal-navy madinah-emerald makkah-kiswah andalus-sand".split()
 # tab -> (room it opens, label key)
-TABS = {"home": ("home", "pn.tabHome"), "quran": ("mushaf", "pn.tabQuran"), "adhkar": ("adhkar", "pn.tabAdhkar"),
-        "scholars": ("youtube", "pn.tabScholars"), "live": ("channels", "dt.tabLive")}
+TABS = {"home": ("home", "nav.home"), "quran": ("mushaf", "nav.quran"), "adhkar": ("adhkar", "nav.adhkar"),
+        "scholars": ("youtube", "nav.scholars"), "live": ("channels", "nav.live")}
 FAKE = """(()=>{window.__calls=[];const tvs=%s;window.__TAURI__={event:{listen:()=>Promise.resolve()},core:{invoke:(n,a)=>{__calls.push([n,a]);
 if(n==='discover_tvs')return window.__slow?new Promise(r=>window.__found=()=>r(tvs)):Promise.resolve(tvs);
 if(n==='open_tv_studio')return Promise.resolve(true);if(n==='wake_tv')return Promise.resolve({reachable:true,woken:true});return Promise.resolve(null)}}};
@@ -110,14 +110,14 @@ def tabs(p):
         p.room(room, tab, f"tab {tab} does not open {room} and light itself")
         p.check(f"!q('#room-{room} h1')||q('#room-{room} h1').textContent===q('#dock [data-arg={tab}] span').textContent", f"the title of {tab} is not the tab's name")
     # What each place holds. The old last tab's Studio and TV card are gone from the rooms.
-    p.check("qa('#ch-fav .ch-card').length>=5 && qa('#radio-grid .radio-card').length>=10 && q('#room-channels').contains(q('#radio-grid'))", "Live lacks channels or radios")
-    p.check("!q('#room-channels .pc-studio, #room-channels .pc-tvcard, .pc-tvcard') && !qa('#apps-row,#sat-grid').some(seen)", "Live still shows the Studio, the TV card or TV-only parts")
+    p.check("qa('#ch-fav .ch-card').length>=5 && !q('#room-channels .radio-card')", "Live lacks channels, or still has the radios")
+    p.check("!q('#room-channels .pc-studio, #room-channels .pc-tvcard, .pc-tvcard') && !qa('#room-tv,#ql-tv,[data-action=screenOff],.key').some(seen)", "the Studio, the TV card or TV-only parts still show")
     p.tab("quran")
     p.check("['#m-rail','#book','#mb-play'].every(s=>seen(q(s)))", "the Mushaf lost its page or tools")
     p.js("press('#room-mushaf .dt-seg [data-arg=audio]')")
     p.room("audio", "quran", "the switch does not open the recitations inside Quran")
     p.check("['#surah-player','#pl-go','#local-quran','#lq-pick-folder','#lq-pick-files'].every(s=>seen(q(s))) && qa('#pl-all .pl-item').length===114", "recitations lack the player, local files or the index")
-    p.check("!q('#room-audio #radio-grid, #room-audio #adhkar-grid')", "radios or adhkar are still beside the recitations")
+    p.check("qa('#room-audio #radio-grid .radio-card').length>=10 && !q('#room-audio #adhkar-grid') && !qa('#room-audio [data-action=screenOff],#room-audio .key').some(seen)", "Quran lacks the radios, or shows adhkar or TV remote keys")
     p.tab("scholars")
     p.tab("quran")
     p.room("audio", "quran", "Quran does not come back to the view it was left on")
@@ -153,7 +153,7 @@ def tabs(p):
     p.key("Enter")
     p.room("mushaf", "quran", "Enter on the switch does not open the Mushaf")
     # Sound goes on across tabs; its bar and card lead to the tab that holds it.
-    for start, room, tab in (("app().v54.playRadio(IslamicData.QURAN_RADIOS[1],{originRoom:'audio'})", "channels", "live"),
+    for start, room, tab in (("app().v54.playRadio(IslamicData.QURAN_RADIOS[1],{originRoom:'audio'})", "audio", "quran"),
                              ("AudioEngine.playSurah(IslamicData.RECITERS[0],36,{originRoom:'audio'})", "audio", "quran")):
         p.js(start + ";1")
         for other in TABS:
@@ -165,13 +165,10 @@ def tabs(p):
         p.js("press('#global-np .gnp-info')")
         p.room(room, tab, f"the now-playing bar does not lead to {tab}")
         p.js("AudioEngine.stopAllPlayback();1")
-    for source, host in (("radio", "dt-live-radio"), ("surah", "audio-listen")):
-        p.js(f"DesktopTabs.placeResume(q('#audio-resume'),'{source}');1")
-        p.check(f"q('#audio-resume').parentNode.id==='{host}'", f"continue listening ({source}) is in the wrong tab")
-    # Family settings hide a section wherever it is now; Live and Quran close only when all they hold is hidden.
+    # Family settings hide a section wherever it is now; Quran closes only when all it holds is hidden.
     p.js("window.family=async h=>{const s=app().getFamilySnapshot();s.hiddenTabs=h;return app().applyFamilySync(s)};1")
-    for hidden, open_, gone in ((["channels"], ["quran", "adhkar", "scholars", "live"], "#dt-live-tv"), (["audio"], ["quran", "adhkar", "scholars", "live"], "#dt-live-radio"),
-                                (["mushaf"], ["quran", "adhkar", "scholars", "live"], ".dt-seg"), (["audio", "channels"], ["quran", "adhkar", "scholars"], "#room-channels"),
+    for hidden, open_, gone in ((["channels"], ["quran", "adhkar", "scholars"], "#room-channels"), (["audio"], ["quran", "adhkar", "scholars", "live"], "#room-audio,.dt-seg"),
+                                (["mushaf"], ["quran", "adhkar", "scholars", "live"], ".dt-seg,#ql-quran"), (["audio", "channels"], ["quran", "adhkar", "scholars"], "#room-channels"),
                                 (["mushaf", "audio"], ["adhkar", "scholars", "live"], "#room-mushaf"), (["adhkar", "youtube"], ["quran", "live"], "#room-adhkar")):
         p.js("app().v54.showRoom('home');1")
         p.check(p.js(f"family({json.dumps(hidden)})") is True, f"family sections {hidden} were not applied")
@@ -187,7 +184,7 @@ def tabs(p):
     for tab, (room, _) in TABS.items():
         p.tab(tab)
         p.room(room, tab, f"{tab} does not open in Simple Mode")
-    p.check("qa('#dt-live-tv .ch-card').some(seen) && qa('#dt-live-radio .radio-card').some(seen)", "Live is incomplete in Simple Mode")
+    p.check("qa('#ch-fav .ch-card').some(seen)", "Live is incomplete in Simple Mode")
     p.tab("home")
     p.check("qa('#quick-launch .ql-card').filter(seen).length===4 && seen(q('#dt-tv-btn'))", "Home is incomplete in Simple Mode")
     p.finish()
@@ -272,8 +269,10 @@ def content(p):
     p.check("qa('.pc-studio .is-custom').length>0", "a link cannot be added")
     p.js("shut();1")
     p.tab("live")
-    p.check("qa('#ch-fav .ch-card').length===1 && !q('#radio-grid .radio-card') && seen(q('#dt-live-radio .dt-none .set-btn'))", "Live does not follow the content page")
-    p.js("press('#dt-live-radio .dt-none .set-btn')")
+    p.check("qa('#ch-fav .ch-card').length===1", "Live does not follow the content page")
+    p.js("app().v54.showRoom('audio');1")
+    p.check("!q('#radio-grid .radio-card') && seen(q('#radio-grid .dt-none .set-btn'))", "the radios do not follow the content page")
+    p.js("press('#radio-grid .dt-none .set-btn')")
     p.check("top_()==='content-modal' && q('.pc-tab.is-on')===q('.pc-studio .pc-tab:nth-child(3)')", "the emptied list does not open its own part")
     p.js("press('.pc-recovery button');shut()")
     p.check("qa('#radio-grid .radio-card').length===radios", "restoring does not bring the radios back")
@@ -372,7 +371,7 @@ def run(name, origin):
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
     names = [sys.argv[sys.argv.index("--part") + 1]] if "--part" in sys.argv else list(PARTS)
-    if (SITE / "js/desktop-tabs.js").read_bytes() != (ROOT / "app/js/desktop-tabs.js").read_bytes():
+    if any((SITE / f).read_bytes() != (ROOT / "app" / f).read_bytes() for f in ("js/sections.js", "js/desktop-tabs.js", "js/app.js")):
         print("FAIL dist/desktop is stale: run tools/build_desktop.py")
         return 1
     with serve_dir(SITE) as origin, ThreadPoolExecutor(len(names)) as pool:

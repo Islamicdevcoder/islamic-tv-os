@@ -26,7 +26,7 @@
   var isWallpaper = !isAndroidPhone && (caps.isWallpaper || (qp && qp.get('wallpaper') === '1') || docMode === 'wallpaper');
   var isDesktop = !isAndroidPhone && !isWallpaper && (caps.isDesktop || (qp && qp.get('desktop') === '1') || docMode === 'desktop' || hasTauri);
 
-  // The desktop app's own tabs (desktop-tabs.js); null on every other platform.
+  // A computer's page (desktop-tabs.js: desktop app, extension, web); null on TVs and phones.
   var DT = window.DesktopTabs || null;
 
   if (isNewTab) document.body.classList.add('mode-newtab');
@@ -198,7 +198,7 @@
     var isAr = (document.documentElement.lang || 'ar').slice(0, 2) === 'ar';
     var fsLabel = i18nText('dtFullscreen', isAr ? 'ملء الشاشة (F11)' : 'Fullscreen (F11)');
     var trayLabel = i18nText('dtHideTray', isAr ? 'تصغير لشريط المهام' : 'Minimize to Tray');
-    var tvLabel = i18nText('tvRemoteBtn', isAr ? 'ريموت واستوديو التلفاز' : 'TV Remote & Studio');
+    var tvLabel = i18nText('tvRemoteBtn', isAr ? 'ريموت التلفاز' : 'TV Remote');
     var fs = document.getElementById('dt-fs-btn');
     if (fs) {
       fs.setAttribute('aria-label', fsLabel);
@@ -356,7 +356,7 @@
       var isAr = (document.documentElement.lang || 'ar').slice(0, 2) === 'ar';
       var fsLabel = i18nText('dtFullscreen', isAr ? 'ملء الشاشة (F11)' : 'Fullscreen (F11)');
       var trayLabel = i18nText('dtHideTray', isAr ? 'تصغير لشريط المهام' : 'Minimize to Tray');
-      var tvLabel = i18nText('tvRemoteBtn', isAr ? 'ريموت واستوديو التلفاز' : 'TV Remote & Studio');
+      var tvLabel = i18nText('tvRemoteBtn', isAr ? 'ريموت التلفاز' : 'TV Remote');
 
       var doToggleFullscreen = function () {
         if (hasTauri) {
@@ -604,37 +604,6 @@
     });
   }
 
-  /**
-   * Away from the TV the Live TV tile and the Channels room are about online streams: their labels switch to the
-   * pc* keys of i18n.js (all 15 languages). data-i18n stays on every node, so a language change re-translates them.
-   */
-  function setI18nKey(el, key) {
-    if (!el) return;
-    if (el.getAttribute('data-i18n') !== key) el.setAttribute('data-i18n', key);
-    var v = i18nText(key, '');
-    if (v && el.textContent !== v) el.textContent = v;
-  }
-  function syncPcLabels() {
-    if (isTvScreen()) return;
-    var ql = document.getElementById('ql-livetv');
-    if (ql && !DT) {
-      setI18nKey(ql.querySelector('.ql-text b'), 'pcLiveTitle');
-      setI18nKey(document.getElementById('ql-livetv-sub'), 'pcLiveSub');
-    }
-    var chRoom = document.getElementById('room-channels');
-    if (chRoom) {
-      if (!DT) {
-        setI18nKey(chRoom.querySelector('.rh-title h1'), 'pcChTitle');
-        setI18nKey(chRoom.querySelector('.rh-title p'), 'pcChSub');
-      }
-      var secs = chRoom.querySelectorAll('.sec-title');
-      if (secs[0]) {
-        setI18nKey(secs[0].querySelector('span'), 'pcStreams');
-        setI18nKey(secs[0].querySelector('small'), 'pcStreamsSub');
-      }
-    }
-  }
-
   // The shared renderer also serves satellite TVs. On standalone devices
   // distinguish a web link, a YouTube search and a playable video.
   function initChannelLabels() {
@@ -672,12 +641,6 @@
   function initPcHub() {
     if (isTvScreen()) return;
     document.body.classList.add('is-pc-mode');
-    // Standalone Live TV opens Channels. In Simple mode offer the Scholars hub in its place.
-    var live = document.getElementById('ql-livetv');
-    var scholars = document.querySelector('#quick-launch [data-arg="youtube"]');
-    if (live && !DT) live.setAttribute('data-adv', '');
-    if (scholars) scholars.removeAttribute('data-adv');
-
     // Apply saved local PC customizations on boot without overwriting newer edits
     setTimeout(function () {
       var latestCustom = loadPcCustom();
@@ -691,17 +654,6 @@
 
     var chScroll = document.getElementById('ch-scroll');
     if (!chScroll || document.getElementById('pc-hub-wrap')) return;
-
-    // Mark TV-only satellite & LG app sections so CSS hides them cleanly on PC
-    var appsRow = document.getElementById('apps-row');
-    var satTools = chScroll.querySelector('.sat-tools');
-    var satGrid = document.getElementById('sat-grid');
-    var secs = chScroll.querySelectorAll('.sec-title');
-    if (secs[1]) secs[1].classList.add('pc-tv-only');
-    if (secs[2]) secs[2].classList.add('pc-tv-only');
-    if (appsRow) appsRow.classList.add('pc-tv-only');
-    if (satTools) satTools.classList.add('pc-tv-only');
-    if (satGrid) satGrid.classList.add('pc-tv-only');
 
     var wrap = document.createElement('div');
     wrap.id = 'pc-hub-wrap';
@@ -722,7 +674,7 @@
     tvCard.className = 'pc-hub-card pc-tvcard';
     wrap.appendChild(studioCard);
     wrap.appendChild(tvCard);
-    // Desktop app: the Studio is a page of Settings, and the TV button's window does all the TV card did.
+    // On a computer the Studio is a page of Settings, and the TV Remote window does all the TV card did.
     var page = DT ? contentPage() : null;
     if (page) wrap.remove();
 
@@ -757,7 +709,7 @@
         authorized = true;
         renderStudio();
         api.setFocus(studioCard.querySelector('.pc-tab.is-on'));
-      }, L('استوديو المحتوى المحلي', 'Local Content Studio'));
+      }, i18nText('dt.content'));
     }
     function guardEdit(ev) {
       if (!locked() || ev.target.closest('.pc-unlock')) return;
@@ -925,7 +877,7 @@
       if (locked()) {
         studioCard.textContent = '';
         var intro = el('div', 'pc-hub-head');
-        intro.appendChild(el('h3', '', L('استوديو المحتوى المحلي', 'Local Content Studio')));
+        intro.appendChild(el('h3', '', i18nText('dt.content')));
         intro.appendChild(el('p', '', i18nText('pcParentPin')));
         if (page) document.getElementById('content-sub').textContent = intro.lastChild.textContent;
         else studioCard.appendChild(intro);
@@ -943,7 +895,7 @@
 
       var head = el('div', 'pc-hub-head pc-studio-head');
       var headText = el('div', 'pc-head-text');
-      headText.appendChild(el('h3', '', L('استوديو المحتوى المحلي', 'Local Content Studio')));
+      headText.appendChild(el('h3', '', i18nText('dt.content')));
       headText.appendChild(el('p', '', ST.tab === 'sheikhs'
         ? i18nText('pcBookmarkInfo')
         : i18nText('pcChoose')));
@@ -1361,11 +1313,11 @@
       if (isAndroidPhone) {
         tvCard.innerHTML = '';
         var pHead = el('div', 'pc-hub-head');
-        pHead.appendChild(el('h3', '', L('ربط تلفاز LG والتحكم عن بُعد', 'Connect to LG TV · Remote & Studio')));
+        pHead.appendChild(el('h3', '', i18nText('pn.pairTv')));
         pHead.appendChild(el('p', '', L('تطبيق الهاتف يتصل بالتلفاز مباشرة: افتح الريموت أو امسح رمز QR الظاهر على الشاشة.', 'The phone app connects straight to your TV: open the Remote or scan the QR code shown on screen.')));
         tvCard.appendChild(pHead);
         var pRow = el('div', 'pc-tv-primary');
-        var pBtn = actionBtn('pc-btn pc-btn-lg', 'remote', L('فتح الريموت والاستوديو', 'Open TV Remote'));
+        var pBtn = actionBtn('pc-btn pc-btn-lg', 'remote', i18nText('tvRemoteBtn'));
         pBtn.addEventListener('click', function () {
           if (window.IslamicAndroid && typeof window.IslamicAndroid.openTvMode === 'function') {
             window.IslamicAndroid.openTvMode();
@@ -1386,12 +1338,10 @@
         if (child !== draft) child.remove();
       });
       var head = el('div', 'pc-hub-head');
-      head.appendChild(el('h3', '', L('ربط تلفاز LG والتحكم عن بُعد', 'Connect to LG TV · Remote & Studio')));
-      head.appendChild(el('p', '', hasTauri
-        ? L('ابحث عن تلفازك في الشبكة المنزلية بضغطة، ثم افتح الريموت والاستوديو أو أيقظ التلفاز.', 'Find your TV on the home network in one click, then open its Remote & Studio or wake it up.')
-        : android
-          ? L('تطبيق الهاتف يتصل بالتلفاز مباشرة: افتح الريموت أو امسح رمز QR الظاهر على الشاشة.', 'The phone app connects straight to your TV: open the Remote or scan the QR code shown on screen.')
-          : L('اختياري: افتح ريموت تلفاز LG واستوديو المحتوى من هذا الجهاز.', 'Optional: open your LG TV Remote & Content Studio from this device.')));
+      head.appendChild(el('h3', '', i18nText('pn.pairTv')));
+      head.appendChild(el('p', '', android
+        ? L('تطبيق الهاتف يتصل بالتلفاز مباشرة: افتح الريموت أو امسح رمز QR الظاهر على الشاشة.', 'The phone app connects straight to your TV: open the Remote or scan the QR code shown on screen.')
+        : i18nText('tvStudioHint')));
       tvCard.insertBefore(head, draft);
 
       if (hasTauri) {
@@ -1405,7 +1355,7 @@
         tvCard.insertBefore(scanBox, draft);
       } else if (android) {
         var row2 = el('div', 'pc-tv-primary is-pair');
-        var openR = actionBtn('pc-btn pc-btn-lg', 'remote', L('فتح الريموت والاستوديو', 'Open TV Remote'));
+        var openR = actionBtn('pc-btn pc-btn-lg', 'remote', i18nText('tvRemoteBtn'));
         openR.addEventListener('click', function () {
           if (!callFirst(android.ia, ['openTvMode']) && !callFirst(android.tr, ['openRemote', 'open', 'show']) && !callFirst(android.ab, ['rescanLan'])) {
             toastMsg(L('تعذّر فتح الريموت الآن', "Couldn't open the remote right now"));
@@ -1455,7 +1405,7 @@
           meta.appendChild(sm);
           row.appendChild(meta);
           var act = el('div', 'pc-item-actions');
-          var openB = actionBtn('pc-btn pc-btn-sm', 'remote', L('فتح الريموت والاستوديو', 'Open Remote & Studio'));
+          var openB = actionBtn('pc-btn pc-btn-sm', 'remote', i18nText('tvRemoteBtn'));
           openB.addEventListener('click', function () {
             if (!launchTvStudio(tv.ip, tv.name, tv.mac)) toastMsg(L('عنوان IP غير صالح', 'Invalid IP address'));
           });
@@ -1550,13 +1500,10 @@
       setTimeout(function () { runAutoDiscover(true); }, 800);
     }
 
-    syncPcLabels();
     setTimeout(function () {
-      syncPcLabels();
       renderPcHub();
     }, 450);
     var langObs2 = new MutationObserver(function () {
-      syncPcLabels();
       renderPcHub();
     });
     langObs2.observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
@@ -1844,7 +1791,7 @@
     var title = document.getElementById('tvp-title');
     var sub = document.getElementById('tvp-sub');
     var close = document.getElementById('tvp-close');
-    title.textContent = hasTauri ? i18nText('tvRemoteBtn', 'TV Remote & Studio') : i18nText('openTvStudio', 'Open TV Studio');
+    title.textContent = i18nText('tvRemoteBtn', 'TV Remote');
     sub.textContent = i18nText('tvStudioHint', 'Open your LG TV remote and studio from this device');
     close.setAttribute('aria-label', i18nText('tvClose', 'Close'));
     var body = document.getElementById('tvp-body');
@@ -1983,12 +1930,12 @@
     var v53 = window.__ISLAMIC_APP__ && window.__ISLAMIC_APP__.v53;
     if (v53 && typeof v53.invalidateFocus === 'function') v53.invalidateFocus();
   }
-  /* Desktop: this window is the only TV screen, so it also names, wakes and forgets TVs. */
+  /* On a computer this window is the only TV screen, so it also names, wakes and forgets TVs. */
   function tvRow(tv, label, meta) {
     var row = document.createElement('div');
     row.className = 'tvp-row';
     var open = tvpButton('tvp-tv', 'tvpOpen', tv.ip, label, meta);
-    open.title = i18nText('pcs.Open Remote & Studio');
+    open.title = i18nText('tvRemoteBtn');
     if (tvPicker.found.some(function (t) { return t.ip === tv.ip; })) {
       var badge = document.createElement('span');
       badge.className = 'pcs-badge is-found';
@@ -1997,7 +1944,7 @@
     }
     var cue = document.createElement('span');
     cue.className = 'tvp-cue';
-    cue.textContent = i18nText('pn.openRemote');
+    cue.textContent = i18nText('pn.open');
     open.appendChild(cue);
     row.appendChild(open);
     if (hasTauri) {

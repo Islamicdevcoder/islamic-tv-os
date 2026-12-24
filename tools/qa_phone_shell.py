@@ -6,7 +6,7 @@
   python tools/qa_phone_shell.py --shots DIR     # also saves screenshots of every view
 
 Loads the app as a touch phone (offline, frozen clock) and walks every shell view: Home, Quran
-(surahs and juz'), Adhkar, Live (radio and channels), Settings (simple mode too), the menu, the
+(surahs and juz'), Quran radio, Adhkar, Live, Settings (simple mode too), the menu, the
 language sheet, the Qibla sheet, and the Scholars and Mushaf rooms behind the bottom bar.
 On each view it fails on:
   * horizontal page overflow,
@@ -33,7 +33,7 @@ from qa_layout_parity import FREEZE, chrome_path  # noqa: E402
 
 THEMES = ('royal-navy', 'madinah-emerald', 'makkah-kiswah', 'andalus-sand', 'damascus-teal')
 OTHER_LANGS = ('fr', 'tr', 'ur', 'id', 'bn', 'ms', 'ru', 'de', 'zh', 'es', 'fa', 'hi', 'sw')
-VIEWS = ('home', 'bells', 'quran', 'quran-juz', 'adhkar', 'live', 'live-tv', 'settings', 'settings-simple',
+VIEWS = ('home', 'bells', 'quran', 'quran-juz', 'adhkar', 'radio', 'live', 'settings', 'settings-simple',
          'menu', 'lang', 'qibla', 'scholars', 'mushaf')
 
 STEP = r"""async (view) => {
@@ -55,8 +55,8 @@ STEP = r"""async (view) => {
     case 'quran': await tab('quran'); (await get('[data-pn="quranSeg"][data-arg="surah"]')).click(); await get('#pn-surahs'); break;
     case 'quran-juz': await tab('quran'); (await get('[data-pn="quranSeg"][data-arg="juz"]')).click(); await get('.juz-grid'); break;
     case 'adhkar': await tab('adhkar'); await get('#pn-adhkar .pn-feature'); break;
-    case 'live': await tab('live'); (await get('[data-pn="liveSeg"][data-arg="radio"]')).click(); await get('#pn-live-list .pn-row'); break;
-    case 'live-tv': await tab('live'); (await get('[data-pn="liveSeg"][data-arg="tv"]')).click(); await get('#pn-live-list .pn-row'); break;
+    case 'radio': await tab('quran'); (await get('[data-pn="quranSeg"][data-arg="radio"]')).click(); await get('#pn-quran-list [data-pn="radio"]'); break;
+    case 'live': await tab('live'); await get('#pn-live-list [data-pn="channel"]'); break;
     case 'settings': if (A.state().uiMode !== 'advanced') { A.act('setUiMode', 'advanced'); await sleep(80); } P.route('settings'); await get('#pn-all-settings'); break;
     case 'settings-simple': P.route('settings'); (await get('[data-pn="uiMode"][data-arg="simple"]')).click(); await sleep(200); await get('[data-pn="simpleTab"]'); break;
     case 'menu': if (A.state().uiMode !== 'advanced') { A.act('setUiMode', 'advanced'); await sleep(80); } await tab('home'); (await get('#room-home [data-pn="menu"]')).click(); await get('#pn-menu.open .pn-row'); break;

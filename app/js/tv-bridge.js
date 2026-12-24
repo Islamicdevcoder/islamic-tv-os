@@ -274,6 +274,24 @@
       return id && /^[\w-]{11}$/.test(id) ? id : null;
     } catch (_) { return null; }
   }
+  /** A web page can be opened: always off the TV, and on a TV through Android or webOS's own browser. */
+  function canOpenWeb() {
+    return !IS_TV_ENV || HAS_WEBOS_BRIDGE || getPlatformCapabilities().isAndroidTv;
+  }
+  /** Live streams on an LG TV open in its own browser. */
+  function openWebOnTv(url) {
+    return new Promise(resolve => {
+      const bridge = new window.PalmServiceBridge();
+      const timeout = setTimeout(() => { if (bridge.cancel) bridge.cancel(); resolve(false); }, 5500);
+      bridge.onservicecallback = raw => {
+        clearTimeout(timeout);
+        try { resolve(JSON.parse(raw).returnValue === true); } catch (_) { resolve(false); }
+      };
+      try {
+        bridge.call('luna://com.webos.applicationManager/launch', JSON.stringify({ id: 'com.webos.app.browser', params: { target: url } }));
+      } catch (_) { clearTimeout(timeout); resolve(false); }
+    });
+  }
   function openExternalUrl(url) {
     if (!url || !/^https?:\/\//i.test(String(url))) return false;
     const safeUrl = String(url);
@@ -818,7 +836,8 @@
     isCompanionReachable:() => getPlatformCapabilities().hasCompanion,
     isCompanionDown:() => !getPlatformCapabilities().canUseCompanion || (COMP.state === 'down' && Date.now() < COMP.retryAt),
     isStandaloneMode:() => !getPlatformCapabilities().hasCompanion,
-    openExternalUrl,
+    openExternalUrl,canOpenWeb,
+    openWebOnTv:url => { stopBeforeLeave(); return openWebOnTv(url); },
     hasNativeAudio,nextAudioToken,audioPlay,audioPause,audioResume,audioStop,onNativeAudioEvent,
     getCatalogue,getChannels,findSatelliteChannel,invalidateCache,
     openApp:id => {

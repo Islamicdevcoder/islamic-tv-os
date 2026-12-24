@@ -165,7 +165,7 @@ app/css/reading.css | html[data-theme="makkah-kiswah"] #stage[data-card-palette=
 app/css/reading.css | html[data-theme] #reading-modal[data-card-palette="parchment"] | #14241d; #1f2a24; #6a4e1e; rgba(106, 78, 30, .55); rgba(106, 78, 30, .22); #4e3a16; rgba(106, 78, 30, .45)
 
 # app/css/rooms.css
-app/css/rooms.css | #room-audio, #dhikr-focus | rgba(6, 12, 22, .80); rgba(6, 12, 22, .90); #050b15
+app/css/rooms.css | #dhikr-focus | rgba(6, 12, 22, .80); rgba(6, 12, 22, .90); #050b15
 app/css/rooms.css | .ac-night | #14203a; #070c16
 app/css/rooms.css | .ac-off | #10221e; #060c0b
 app/css/rooms.css | .adj | rgba(10, 20, 36, .45)
@@ -384,7 +384,7 @@ app/css/v61-polish.css | .page.is-loading .page-inner::before, .book.is-waiting 
 app/css/v61-polish.css | .m-loadstate | rgba(0, 0, 0, .85)
 
 # app/js/app.js
-app/js/app.js | inline | #081224; #1a345c; #062019; #17694f; #09090d; #262115; #081c24; #184a58; #000
+app/js/app.js | inline | #000
 
 # app/js/data.js
 app/js/data.js | inline | #436f71; #846346; #526749; #625878; #795444; #5d677c; #4c6a58; #675a76; #75545b; #506c60

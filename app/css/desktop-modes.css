@@ -113,17 +113,14 @@ body.mode-wallpaper .is-focused {
   transform: none !important;
 }
 
-/* ── Native Desktop App Pills (?desktop=1) ───────────────────────────── */
-body.mode-desktop [data-action="screenOff"],
-body.mode-newtab [data-action="screenOff"] {
+/* ── A computer's page and the desktop app's pills ───────────────────────────── */
+body.pc-page [data-action="screenOff"] {
   display: none !important;
 }
 
-/* Hide LG TV remote-only key badges and cycle hints in browser extension & desktop app */
-body.mode-newtab #night-dim-overlay .nd-cycle-hint,
-body.mode-desktop #night-dim-overlay .nd-cycle-hint,
-body.mode-newtab .key,
-body.mode-desktop .key {
+/* A computer (desktop-tabs.js) has no TV remote: no coloured-key badges, no key hints */
+body.pc-page #night-dim-overlay .nd-cycle-hint,
+body.pc-page .key {
   display: none !important;
 }
 
@@ -186,10 +183,6 @@ body.mode-desktop .pill-btn {
 }
 
 /* ── PC / Browser Channels room: v6.0 Local Content Studio + LG TV card ─ */
-body.is-pc-mode #room-channels .pc-tv-only {
-  display: none !important;
-}
-
 .pc-hub-wrap {
   margin-top: 30px;
   display: grid;
@@ -709,16 +702,13 @@ html[dir="ltr"] .tvp-scan .set-btn { margin-right: 18px; }
 html[data-theme="andalus-sand"] .tvp-err { color: #9A2A22; }
 html[data-theme="andalus-sand"] .tvp-input { background: rgba(255, 252, 245, .92); }
 
-/* ── Desktop app tabs (desktop-tabs.js): Quran switch, Live parts, content page, full TV window ── */
+/* ── The Quran section's switch, and a computer's page (desktop-tabs.js): surah index, content page, full TV window ── */
 .dt-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-body.mode-desktop .quick-launch,
-body.mode-desktop #stage[data-ui="simple"] .quick-launch { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
-body.mode-desktop .dock-tab,
-body.mode-desktop .seg-btn,
-body.mode-desktop .ql-card { cursor: pointer; }
-body.mode-desktop #room-audio .rh-next:not(:empty) { display: block; }
-body.mode-desktop .rh-title p { white-space: normal; line-height: 1.35; }
-html[dir="rtl"] body.mode-desktop .rh-title h1 { line-height: 1.42; } /* the tail of «المشايخ» reached the line below */
+body.pc-page .dock-tab,
+body.pc-page .seg-btn,
+body.pc-page .ql-card { cursor: pointer; }
+body.pc-page .rh-title p { white-space: normal; line-height: 1.35; }
+html[dir="rtl"] body.pc-page .rh-title h1 { line-height: 1.42; } /* the tail of «المشايخ» reached the line below */
 
 /* The switch fits the Mushaf's title strip, so the pages keep their size. */
 .m-topbar .dt-seg { padding: 4px; margin-inline-start: auto; }
@@ -742,22 +732,21 @@ html[dir="rtl"] body.mode-desktop .rh-title h1 { line-height: 1.42; } /* the tai
 .content-card .pc-counts { padding: 0; margin: 4px; margin-inline-end: auto; }
 .content-card .pc-unlock { justify-self: start; }
 
-body.mode-desktop .tvp-card { width: 1180px; }
-body.mode-desktop .tvp-row { grid-template-columns: minmax(0, 1fr) auto auto; }
-body.mode-desktop .tvp-tv { grid-template-columns: auto 1fr auto; align-items: center; grid-column-gap: 14px; cursor: pointer; }
-body.mode-desktop .tvp-tv b { min-width: 0; overflow-wrap: anywhere; }
-body.mode-desktop .tvp-tv small { grid-column: 1 / 3; }
-body.mode-desktop .tvp-cue { grid-column: 3; grid-row: 1 / 3; padding: 12px 26px; border-radius: 99px; font-size: 21px; font-weight: 700; white-space: nowrap; color: var(--navy-900); background: var(--gold-grad); }
-body.mode-desktop .tvp-add { justify-self: start; }
-body.mode-desktop .tvp-tv .pcs-badge { justify-self: start; font-size: 16px; }
-body.mode-desktop .tvp-forget { height: auto; min-height: 60px; }
-body.mode-desktop .tvp-full { grid-template-columns: repeat(2, minmax(0, 1fr)); padding-top: 18px; border-top: 1px solid var(--gold-line, rgba(212, 175, 55, .28)); }
-body.mode-desktop .tvp-full .tvp-go { align-self: end; justify-content: center; height: 56px; }
+body.pc-page .tvp-card { width: 1180px; }
+body.pc-page .tvp-row { grid-template-columns: minmax(0, 1fr) auto auto; }
+body.pc-page .tvp-tv { grid-template-columns: auto 1fr auto; align-items: center; grid-column-gap: 14px; cursor: pointer; }
+body.pc-page .tvp-tv b { min-width: 0; overflow-wrap: anywhere; }
+body.pc-page .tvp-tv small { grid-column: 1 / 3; }
+body.pc-page .tvp-cue { grid-column: 3; grid-row: 1 / 3; padding: 12px 26px; border-radius: 99px; font-size: 21px; font-weight: 700; white-space: nowrap; color: var(--navy-900); background: var(--gold-grad); }
+body.pc-page .tvp-add { justify-self: start; }
+body.pc-page .tvp-tv .pcs-badge { justify-self: start; font-size: 16px; }
+body.pc-page .tvp-forget { height: auto; min-height: 60px; }
+body.pc-page .tvp-full { grid-template-columns: repeat(2, minmax(0, 1fr)); padding-top: 18px; border-top: 1px solid var(--gold-line, rgba(212, 175, 55, .28)); }
+body.pc-page .tvp-full .tvp-go { align-self: end; justify-content: center; height: 56px; }
 .tvp-field { display: grid; row-gap: 6px; min-width: 0; font-size: 18px; color: var(--alabaster-70, rgba(244, 241, 232, .72)); }
-html[dir="rtl"] body.mode-desktop .tvp-tv small { text-align: right; }
+html[dir="rtl"] body.pc-page .tvp-tv small { text-align: right; }
 
-/* Recitations: the screen-off card is hidden on a computer, so two cards share the row; then the surah index. */
-body.mode-desktop .listen-row { grid-template-columns: 2.2fr 1fr; }
+/* Recitations: the surah index */
 .pl-all { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 14px; }
 .pl-item {
   display: flex;
@@ -776,7 +765,6 @@ body.mode-desktop .listen-row { grid-template-columns: 2.2fr 1fr; }
 .pl-item b { min-width: 0; font-family: var(--f-classic); font-size: 25px; line-height: 1.3; overflow-wrap: anywhere; }
 .pl-item.is-on { border-color: var(--gold-hi); }
 .pl-item.is-focused { border-color: var(--gold-hi); box-shadow: var(--halo); }
-#dt-live-radio { padding-top: 26px; }
 
 #stage.is-mobile-portrait .tvp-card { width: auto; max-width: none; }
 #stage.is-mobile-portrait .tvp-tv { padding: 10px 14px; }

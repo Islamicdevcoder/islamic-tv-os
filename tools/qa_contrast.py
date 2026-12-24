@@ -476,14 +476,14 @@ def main():
               document.documentElement.removeAttribute('data-fs');
               const st = document.getElementById('stage');
               if (st) st.dataset.ui = 'advanced';
-              const dockHome = document.querySelector('#dock [data-action="room"][data-arg="home"]');
+              const dockHome = document.querySelector('#dock [data-arg="home"]');
               if (dockHome) dockHome.click();
             }})()""")
             time.sleep(0.25)
 
             views = [
                 ("home", close_all_modals + """; (() => {
-                  const b = document.querySelector('#dock [data-action="room"][data-arg="home"]');
+                  const b = document.querySelector('#dock [data-arg="home"]');
                   if (b) b.click();
                 })()""", "#room-home"),
                 ("home-simple", close_all_modals + """; (() => {
@@ -493,29 +493,24 @@ def main():
                   document.getElementById('stage').dataset.ui = 'advanced';
                 })()""", "#dock"),
                 ("youtube", close_all_modals + """; (() => {
-                  const b = document.querySelector('#dock [data-action="room"][data-arg="youtube"]');
+                  const b = document.querySelector('#dock [data-arg="scholars"]');
                   if (b) b.click();
                 })()""", "#room-youtube"),
                 ("audio-radios", close_all_modals + """; (() => {
-                  const b = document.querySelector('#dock [data-action="room"][data-arg="audio"]');
-                  if (b) b.click();
-                  const btns = document.querySelectorAll('#room-audio .seg-btn');
-                  if (btns[0]) btns[0].click();
+                  document.querySelector('#dock [data-arg="quran"]').click();
+                  document.querySelector('.room.is-active .dt-seg [data-arg="audio"]').click();
                 })()""", "#room-audio"),
                 ("audio-adhkar", close_all_modals + """; (() => {
-                  const b = document.querySelector('#dock [data-action="room"][data-arg="audio"]');
-                  if (b) b.click();
-                  const btns = document.querySelectorAll('#room-audio .seg-btn');
-                  if (btns[1]) btns[1].click();
+                  document.querySelector('#dock [data-arg="adhkar"]').click();
                   const cards = document.querySelectorAll('#adhkar-grid .dk-card');
                   if (cards[1]) cards[1].classList.add('is-done');
-                })()""", "#room-audio"),
+                })()""", "#room-adhkar"),
                 ("channels", close_all_modals + """; (() => {
-                  const b = document.querySelector('#dock [data-action="room"][data-arg="channels"]');
+                  const b = document.querySelector('#dock [data-arg="live"]');
                   if (b) b.click();
                 })()""", "#room-channels"),
                 ("settings-modal", close_all_modals + """; (() => {
-                  const b = document.querySelector('#dock [data-action="room"][data-arg="home"]');
+                  const b = document.querySelector('#dock [data-arg="home"]');
                   if (b) b.click();
                   const g = document.querySelector('[data-action="settings"]');
                   if (g) g.click();
@@ -531,19 +526,19 @@ def main():
                   if (w) w.click();
                 })()""", "#wizard-modal"),
                 ("night-dim", close_all_modals + """; (() => {
-                  const b = document.querySelector('#dock [data-action="room"][data-arg="home"]');
+                  const b = document.querySelector('#dock [data-arg="home"]');
                   if (b) b.click();
                   const nd = document.querySelector('[data-action="nightDim"]');
                   if (nd) nd.click();
                 })()""", "#night-dim-overlay"),
                 ("masjid-board", close_all_modals + """; (() => {
-                  const b = document.querySelector('#dock [data-action="room"][data-arg="home"]');
+                  const b = document.querySelector('#dock [data-arg="home"]');
                   if (b) b.click();
                   const mj = document.querySelector('[data-action="openMasjid"]');
                   if (mj) mj.click();
                 })()""", "#masjid-overlay"),
                 ("khatmah-modal", close_all_modals + """; (() => {
-                  const b = document.querySelector('#dock [data-action="room"][data-arg="home"]');
+                  const b = document.querySelector('#dock [data-arg="home"]');
                   if (b) b.click();
                   const kh = document.querySelector('[data-action="openKhatmah"]');
                   if (kh) kh.click();
@@ -551,7 +546,7 @@ def main():
                 ("home-large-print", close_all_modals + """; (() => {
                   document.documentElement.dataset.fs = 'large';
                   document.getElementById('stage').dataset.cardPalette = 'night';
-                  const b = document.querySelector('#dock [data-action="room"][data-arg="home"]');
+                  const b = document.querySelector('#dock [data-arg="home"]');
                   if (b) b.click();
                 })()""", "#room-home"),
             ]

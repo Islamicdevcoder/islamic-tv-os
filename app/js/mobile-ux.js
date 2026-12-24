@@ -5,31 +5,10 @@
   const root = document.documentElement;
   const body = document.body;
   const stage = document.getElementById('stage');
-  const dock = document.getElementById('dock');
   const pills = document.querySelector('#room-home .tb-pills');
-  if (!stage || !dock || !pills || body.matches('.mode-desktop, .mode-wallpaper') ||
+  if (!stage || !pills || body.matches('.mode-desktop, .mode-wallpaper') ||
       (window.TvBridge && window.TvBridge.isTvEnvironment && window.TvBridge.isTvEnvironment())) return;
 
-  const labels = {
-    ar: ['الرئيسية', 'المصحف', 'المشايخ', 'التلاوات', 'القنوات'],
-    en: ['Home', 'Mushaf', 'Scholars', 'Audio', 'Channels'],
-    fr: ['Accueil', 'Coran', 'Cheikhs', 'Audio', 'Chaînes'],
-    tr: ['Ana', 'Mushaf', 'Hocalar', 'Ses', 'Kanallar'],
-    ur: ['گھر', 'مصحف', 'علماء', 'تلاوت', 'چینلز'],
-    id: ['Beranda', 'Mushaf', 'Ustaz', 'Audio', 'Saluran'],
-    bn: ['হোম', 'কুরআন', 'আলেম', 'অডিও', 'চ্যানেল'],
-    ms: ['Utama', 'Mushaf', 'Ustaz', 'Audio', 'Saluran'],
-    ru: ['Главная', 'Коран', 'Шейхи', 'Аудио', 'Каналы'],
-    de: ['Start', 'Koran', 'Scheichs', 'Audio', 'Kanäle'],
-    zh: ['首页', '古兰经', '学者', '音频', '频道'],
-    es: ['Inicio', 'Corán', 'Jeques', 'Audio', 'Canales'],
-    fa: ['خانه', 'مصحف', 'مشایخ', 'تلاوت', 'کانال‌ها'],
-    hi: ['होम', 'क़ुरआन', 'शेख़', 'ऑडियो', 'चैनल'],
-    sw: ['Nyumbani', 'Qurani', 'Masheikh', 'Sauti', 'Vituo']
-  };
-  const keys = ['home', 'mushaf', 'youtube', 'audio', 'channels'];
-  const tabs = keys.map(key => dock.querySelector('span[data-i18n="' + key + '"]'));
-  const original = tabs.map(tab => tab && tab.textContent);
   let active = false;
   let preview = false;
   let gesture = null;
@@ -59,12 +38,6 @@
   }
 
   function updateLabels() {
-    const short = labels[root.lang] || labels.en;
-    tabs.forEach((tab, i) => {
-      if (!tab) return;
-      const value = active ? short[i] : (window.IslamicI18n ? window.IslamicI18n.t(keys[i]) : original[i]);
-      if (tab.textContent !== value) tab.textContent = value;
-    });
     // fable-002: the visible label says what the button does, not just "16:9".
     const title = preview ? tr('mobileView', 'عرض الجوال', 'Mobile view') :
       tr('previewTvLayout', 'معاينة واجهة التلفاز', 'Preview TV layout');
@@ -74,8 +47,6 @@
     if (moreTb.getAttribute('aria-label') !== moreName) moreTb.setAttribute('aria-label', moreName);
   }
 
-  // The full translation pass can run after the initial home-screen render.
-  const translations = new MutationObserver(updateLabels);
   const roomChanges = new MutationObserver(() => {
     gesture = null;
     window.scrollTo({ top: 0, left: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
@@ -161,7 +132,6 @@
       }
       stage[listen]('mouseover', skipTouchHover, true);
       if (active) {
-        translations.observe(dock, { childList: true, subtree: true });
         roomChanges.observe(stage, { attributes: true, attributeFilter: ['data-room'] });
         for (const id of ['rm-text', 'df-text']) {
           contentChanges.observe(document.getElementById(id), { childList: true });
@@ -177,7 +147,6 @@
         moreTb.remove();
         pills.classList.remove('has-more', 'tb-open');
         moreTb.setAttribute('aria-expanded', 'false');
-        translations.disconnect();
         roomChanges.disconnect();
         contentChanges.disconnect();
         if (!preview) toggle.remove();

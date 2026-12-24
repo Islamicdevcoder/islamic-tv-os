@@ -10,13 +10,9 @@
   var DEFAULT_SHARE_BASE = 'https://islamicdevcoder.github.io/islamic-tv-os/';
   var MAX_CODE_LEN = 4096;
 
-  var VALID_THEMES = {
-    'royal-navy': 1,
-    'madinah-emerald': 1,
-    'makkah-kiswah': 1,
-    'andalus-sand': 1,
-    'damascus-teal': 1
-  };
+  var VALID_THEMES = {};
+  var themeList = root.IslamicThemes || (typeof require === 'function' ? require('./themes.js') : null);
+  themeList.LIST.forEach(function (t) { VALID_THEMES[t.id] = 1; });
   var VALID_TABS = {
     'youtube': 1,
     'channels': 1,
@@ -44,9 +40,9 @@
   ];
 
   var TAB_CATALOG = [
-    { id: 'youtube', key: 'youtube' }, { id: 'channels', key: 'channels' },
-    { id: 'audio', key: 'audio' }, { id: 'mushaf', key: 'mushaf' },
-    { id: 'adhkar', key: 'tabAdhkar' }, { id: 'qibla', key: 'qiblaLabel' }
+    { id: 'mushaf', key: 'mushaf' }, { id: 'audio', key: 'tabListen' },
+    { id: 'adhkar', key: 'nav.adhkar' }, { id: 'youtube', key: 'nav.scholars' },
+    { id: 'channels', key: 'nav.live' }, { id: 'qibla', key: 'qiblaLabel' }
   ];
 
   /* ═══════════════════════════════════════════════════ ES5 utilities */
@@ -821,10 +817,9 @@
     for (var i = 0; i < list.length; i++) {
       var t = list[i];
       if (t === 'qibla') rules.push('#qibla-btn, #set-qibla, [data-action="openQibla"] { display:none !important; }');
-      if (t === 'adhkar') rules.push('[data-action="audioTab"][data-arg="adhkar"], #nd-qs-sleep, [data-action="openAdhkar"] { display:none !important; }');
-      // Desktop: this room is the Live tab, which also holds the radios; desktop-tabs.js hides only its channels.
-      if (t === 'channels' && root.DesktopTabs) continue;
-      rules.push('.room[data-room="' + t + '"], [data-action="room"][data-arg="' + t + '"], #nav-' + t + ' { display: none !important; }');
+      if (t === 'adhkar') rules.push('#nd-qs-sleep, [data-action="openAdhkar"] { display:none !important; }');
+      // Live and the TV section close together; sections.js hides their tabs and tiles.
+      rules.push('.room[data-room="' + t + '"]' + (t === 'channels' ? ', .room[data-room="tv"]' : '') + ' { display: none !important; }');
     }
     if (!el) {
       el = document.createElement('style');
@@ -1189,11 +1184,9 @@
       html += '<div class="fs-sec"><h3>' + escHtml(T('fs.sections')) + '</h3><div class="fs-grid">';
       for (i = 0; i < TAB_CATALOG.length; i++) {
         var tb = TAB_CATALOG[i];
-        // Desktop: name what each section hides there, since the tabs are grouped differently.
-        var tbKey = root.DesktopTabs && { audio: 'tabListen', channels: 'pn.channels', youtube: 'pn.tabScholars' }[tb.id] || tb.key;
         var tHid = indexOfStr(d.hiddenTabs, tb.id) >= 0;
         html += '<button type="button" class="fs-toggle' + (tHid ? ' is-off' : '') + '" data-fs-tabhide="' + escHtml(tb.id) + '">' +
-          '<span>' + escHtml(T(tbKey)) + '</span>' +
+          '<span>' + escHtml(T(tb.key)) + (tb.id === 'channels' && root.Sections && root.Sections.hasTv ? ' · ' + escHtml(T('nav.tv')) : '') + '</span>' +
           '<span class="fs-pill ' + (tHid ? 'off' : 'on') + '">' + escHtml(tHid ? T('pcs.Hidden') : T('pcs.Shown')) + '</span></button>';
       }
       html += '</div></div>';
@@ -1252,7 +1245,7 @@
     el.setAttribute('dir', rtl ? 'rtl' : 'ltr');
 
     var tabs = [
-      { id: 'scholars', key: 'youtube' }, { id: 'safety', key: 'fs.safety' },
+      { id: 'scholars', key: 'nav.scholars' }, { id: 'safety', key: 'fs.safety' },
       { id: 'import', key: 'fs.import' }, { id: 'export', key: 'fs.export' }
     ];
     var tabsHtml = '';
@@ -1353,7 +1346,7 @@
         } else {
           var c = r.data;
           prev.textContent = '✓ ' + (c.mode === 'simple' ? T('uiSimple') : T('uiAdvanced')) +
-            ' · ' + T('youtube') + ' (' + T('pcs.Hidden') + ') ' + c.hiddenScholars.length +
+            ' · ' + T('nav.scholars') + ' (' + T('pcs.Hidden') + ') ' + c.hiddenScholars.length +
             ' · ' + T('theme') + ' ' + c.theme + ' · ' + T('safeModeLabel') + ' ' + (c.safe ? T('dtEnabled') : T('offState'));
           prev.style.color = 'var(--alabaster)';
         }

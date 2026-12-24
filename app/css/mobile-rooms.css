@@ -11,10 +11,13 @@
   contain: style;
 }
 #stage.is-mobile-portrait #room-audio,
+#stage.is-mobile-portrait #room-adhkar,
 #stage.is-mobile-portrait #room-youtube,
 #stage.is-mobile-portrait #room-channels {
   padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
 }
+/* The phone's own Quran tab leads to the Mushaf, the radio and the recitations */
+#stage.is-mobile-portrait .dt-seg { display: none; }
 #stage.is-mobile-portrait :is(.room-bg, .mushaf-bg) {
   position: fixed;
   inset: 0;
@@ -478,6 +481,7 @@ html[dir="ltr"] #stage.is-mobile-portrait .yt-play { right: auto; left: 12px; }
 #stage.is-mobile-portrait .radio-card.is-current:not(.is-playing) .eq i { animation-play-state: paused; }
 #stage.is-mobile-portrait .listen-row {
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-flow: row;
   gap: 10px;
 }
 #stage.is-mobile-portrait .player-card {

@@ -622,6 +622,7 @@ html[data-fs="large"] #stage.is-mobile-portrait #room-home :is(.pc-meaning, .pc-
 
 #stage.is-mobile-portrait #home-strip .quick-launch {
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-flow: row;
   gap: 10px;
 }
 

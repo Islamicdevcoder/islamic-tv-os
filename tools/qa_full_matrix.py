@@ -455,6 +455,10 @@ def capture(c, out, origin, job, colors):
             spec['target'] = '#room-home .pn-tb'
         if spec['route'] == 'settings':
             spec['steps'] = ('#pn-all-settings',) + tuple(spec['steps'])
+    elif room == 'tv-link' or room.startswith('studio-'):
+        # On a computer the Studio is a page of Settings and the TV link is the TV Remote window; phones keep both in Live.
+        steps = (action('openTvStudio'),) if room == 'tv-link' else ('#set-content '+action('dtContent'), spec['steps'][0])
+        spec = dict(spec, route='settings', steps=steps, target='#tv-picker-modal.is-open' if room == 'tv-link' else '#content-modal .pc-studio')
     path = f'screenshots/{room}--{theme}--{lang}--{viewport}.jpg'
     url = f'/index.html?demo=1&theme={theme}&lang={lang}&qa={room}{spec["query"]}#{spec["route"]}'
     row = dict(room=room, theme=theme, lang=lang, viewport=viewport, url=url, issues=[], image=None)

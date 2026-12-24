@@ -151,13 +151,13 @@ CHECKS = {
   // adhkar + qibla + channels + library hidden.
   expect(await family({ hiddenTabs: ['adhkar', 'qibla', 'channels', 'library'] }), 'applyFamilySync refused the test config');
   await home();
-  expect(nav().join() === 'home,quran,scholars,live', 'tabs with adhkar hidden: ' + nav().join());
+  expect(nav().join() === 'home,quran,scholars', 'tabs with adhkar and channels hidden: ' + nav().join());
   expect(!shown('#qibla-btn'), 'Home Qibla button shown while qibla is hidden');
-  expect(!shown('#ql-livetv'), 'Home channels tile shown while channels is hidden');
+  expect(!shown('#ql-live') && !shown('#ql-tv'), 'Home Live tile shown while channels is hidden');
   P.tab('live'); await sleep(250);
-  expect(!$('#pn-live [data-pn="liveSeg"]'), 'Live segment switch shown with channels hidden');
-  expect($$('#pn-live [data-pn="channel"]').length === 0, 'TV channels listed while channels is hidden');
-  expect($$('#pn-live [data-pn="radio"]').length > 0, 'radio list missing while only channels is hidden');
+  expect(!$('#pn-live') || $('#pn-live').hidden, 'hidden Live tab opened through PhoneShell.tab');
+  P.tab('quran'); await sleep(250); $('#pn-quran [data-pn="quranSeg"][data-arg="radio"]').click(); await sleep(150);
+  expect($$('#pn-quran [data-pn="radio"]').length > 0, 'radio list missing from Quran');
   await home();
   $('#room-home [data-pn="menu"]').click(); await sleep(200);
   const menu = $$('#pn-menu [data-pn]').map(b => b.dataset.pn + (b.dataset.arg ? ':' + b.dataset.arg : ''));
@@ -175,19 +175,23 @@ CHECKS = {
   expect(!$('#pn-sheet.open') && !A.topModal() && !shown('#qibla-screen.is-open'), 'openQibla action opened while qibla is hidden');
   P.tab('adhkar'); await sleep(250);
   expect(!$('#pn-adhkar') || $('#pn-adhkar').hidden, 'hidden Adhkar tab opened through PhoneShell.tab');
-  // radio + channels hidden: no Live tab.
-  await family({ hiddenTabs: ['audio', 'channels'] }); await home();
-  expect(nav().indexOf('live') < 0, 'Live tab shown with radio and channels hidden');
-  expect(!shown('#quick-launch [data-arg="audio"]'), 'Home radio tile shown with radio hidden');
-  // channels only hidden -> Live stays (radio); radio only hidden -> Live shows channels only.
+  // Radio hidden: Quran keeps the surahs without the radio, and Live is untouched.
   await family({ hiddenTabs: ['audio'] }); await home();
-  expect(nav().indexOf('live') >= 0, 'Live tab missing although channels are allowed');
+  expect(nav().join() === 'home,quran,adhkar,scholars,live', 'tabs with radio hidden: ' + nav().join());
+  P.tab('quran'); await sleep(250);
+  expect(!$('#pn-quran [data-arg="radio"]') && $$('#pn-quran [data-pn="openSurah"]').length === 114, 'Quran with radio hidden should list surahs only');
   P.tab('live'); await sleep(250);
-  expect($$('#pn-live [data-pn="radio"]').length === 0 && $$('#pn-live [data-pn="channel"]').length > 0, 'Live with radio hidden should list channels only');
+  expect($$('#pn-live [data-pn="channel"]').length > 0 && !$('#pn-live [data-pn="radio"]'), 'Live should list channels only');
+  // Mushaf hidden: Quran holds the radio only; both hidden: no Quran tab.
+  await family({ hiddenTabs: ['mushaf'] }); await home();
+  P.tab('quran'); await sleep(250);
+  expect($$('#pn-quran [data-pn="radio"]').length > 0 && !$('#pn-quran [data-pn="openSurah"]') && !$('#pn-quran [data-pn="openPage"]'), 'Quran with the Mushaf hidden should hold the radio only');
+  await family({ hiddenTabs: ['mushaf', 'audio'] }); await home();
+  expect(nav().indexOf('quran') < 0, 'Quran tab shown with the Mushaf and radio hidden');
   // mushaf and youtube.
   await family({ hiddenTabs: ['mushaf', 'youtube'] }); await home();
-  expect(nav().indexOf('quran') < 0 && nav().indexOf('scholars') < 0, 'Quran/Scholars tabs shown while hidden: ' + nav().join());
-  expect(!shown('#quick-launch [data-arg="mushaf"]'), 'Home Mushaf tile shown while the Mushaf is hidden');
+  expect(nav().indexOf('scholars') < 0, 'Scholars tab shown while hidden: ' + nav().join());
+  expect(!shown('#ql-quran'), 'Home Mushaf tile shown while the Mushaf is hidden');
   // A UI-mode change made elsewhere redraws the tab bar (no manual refresh).
   await family({ hiddenTabs: [] }); await home();
   const adv = nav().length;

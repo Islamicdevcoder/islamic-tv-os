@@ -1549,7 +1549,7 @@
     }
   }
   function openCustomize() {
-    // Desktop app: the same choices live on the content page of Settings (desktop-modes.js).
+    // On a computer the same choices live on the content page of Settings (desktop-modes.js).
     if (window.DesktopTabs && window.DesktopTabs.openContent) { window.DesktopTabs.openContent('libs'); return; }
     var a = v54(), m = ensureModal();
     if (!a || !m || !H.index) return;
@@ -2175,7 +2175,7 @@
     el.id = 'sl-player';
     el.className = 'sl-player';
     el.setAttribute('role', 'region');
-    el.setAttribute('aria-label', T('sheikhsTitle', null, 'دروس المشايخ'));
+    el.setAttribute('aria-label', T('nav.scholars', null, 'المشايخ'));
     el.hidden = true;
     el.innerHTML =
       '<div class="slp-sheet">' +

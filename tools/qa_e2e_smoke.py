@@ -82,6 +82,12 @@ class Smoke(CDP):
         else:
             self.eval(f"q({sel}).click()")
 
+    def recitations(self):
+        """Quran section, recitations and radio side."""
+        self.click('.dock-tab[data-arg="quran"]')
+        self.click('.room.is-active .dt-seg [data-arg="audio"]')
+        self.check("q('#room-audio.is-active')")
+
     def key(self, name, code):
         for kind in ("rawKeyDown", "keyUp"):
             self.send("Input.dispatchKeyEvent", dict(type=kind, key=name, code=name, windowsVirtualKeyCode=code))
@@ -129,7 +135,7 @@ class Smoke(CDP):
         stopped = "!state().active && !state().playing && !state().loading && silent() && q('#global-np').hidden"
         for selector, mode in [('[data-action="slRadio"]', 'radio'), ('.radio-card', 'radio'), ('#pl-go', 'surah')]:
             if selector == '.radio-card':
-                self.click('.dock-tab[data-arg="audio"]')
+                self.recitations()
             for stop in (selector, "#gnp-stop"):
                 self.click(selector)
                 self.check(f"state().mode === '{mode}' && state().playing && !silent() && !q('#global-np').hidden")
@@ -163,7 +169,7 @@ class Smoke(CDP):
         self.click('[data-action="settings"]')
         self.click('[data-action="setLang"][data-arg="fr"]')
         self.click('#settings-modal [data-action="closeModal"]')
-        self.click('.dock-tab[data-arg="audio"]')
+        self.recitations()
         self.check("""q('.radio-card.is-current b')?.textContent === 'Radio du Saint Coran, Le Caire' &&
             q('#gnp-title').textContent === q('.radio-card b').textContent &&
             state().playing && state().radioId === 'cairo' && !silent() &&
@@ -181,7 +187,7 @@ class Smoke(CDP):
         self.check("!q('#toast').textContent.includes('hors ligne')")
         self.click('#settings-modal [data-action="closeModal"]')
         self.eval("Date.now = () => fajr + 2000")
-        self.click('.dock-tab[data-arg="audio"]')
+        self.recitations()
         self.check("""!TvBridge.isCompanionReachable() && state().mode === 'adhan' &&
             state().playing && !state().radioId && !q('.radio-card.is-current') &&
             q('#tvAudio').currentSrc === 'https://www.islamcan.com/audio/adhan/azan20.mp3' &&
@@ -194,14 +200,18 @@ class Smoke(CDP):
         print("PASS scheduled standalone Adhan replaces radio and stops cleanly")
 
         self.eval("window.firstStation = q('.radio-card b').textContent; window.count = all('.radio-card').length")
-        self.click('.dock-tab[data-arg="channels"]')
+        self.click('.dock-tab[data-arg="home"]')
+        self.click('[data-action="settings"]')
+        self.click('#set-content [data-action="dtContent"]')
         self.click(".pc-studio-tabs button:nth-child(3)")
         self.check("all('.pc-switch.is-on').length === count")
         self.eval("q('.pc-switch').focus()")
         self.key("Enter", 13)
         self.check("""all('.pc-switch.is-on').length === count - 1 && !q('.pc-switch').classList.contains('is-on')
-                   && !opened.length && __ISLAMIC_APP__.v54.activeRoom() === 'channels'""")
-        self.click('.dock-tab[data-arg="audio"]')
+                   && !opened.length && q('#content-modal.is-open')""")
+        self.click('#content-modal [data-action="closeModal"]')
+        self.click('#settings-modal [data-action="closeModal"]')
+        self.recitations()
         hidden = "all('.radio-card').length === count - 1 && all('.radio-card b').every(b => b.textContent !== firstStation)"
         self.check(hidden + " && !opened.length && location.hash === '#audio'")
         station, count = self.eval("[firstStation, count]")
@@ -211,17 +221,19 @@ class Smoke(CDP):
         self.check(hidden + " && q('#room-audio.is-active') && q('#nd-qs-cairo').hidden")
         print("PASS Studio Enter, hidden station and reload")
 
-        # The LG TV link band under the Studio renders native buttons; the D-pad must reach them.
-        self.click('.dock-tab[data-arg="channels"]')
-        self.check("q('.pc-tvcard button') && q('.pc-studio .pc-switch')")
-        self.eval("__ISLAMIC_APP__.v54.setFocus(all('.pc-studio button').filter(e => e.offsetWidth).pop())")
-        for _ in range(40):
-            if self.eval("Boolean(q('.pc-tvcard .is-focused'))"):
+        # The TV Remote window opens from Settings; the D-pad must reach its address field.
+        self.click('.dock-tab[data-arg="home"]')
+        self.click('[data-action="settings"]')
+        self.click('#set-tvstudio [data-action="openTvStudio"]')
+        self.check("q('#tv-picker-modal.is-open #tvp-ip')")
+        self.eval("__ISLAMIC_APP__.v54.setFocus(q('#tv-picker-modal [data-action=closeModal], #tvp-close'))")
+        for _ in range(8):
+            if self.eval("Boolean(q('#tvp-body .is-focused'))"):
                 break
             self.key("ArrowDown", 40)
             time.sleep(.05)
-        self.check("q('.pc-tvcard button.is-focused')")
-        print("PASS D-pad reaches the LG TV link band")
+        self.check("q('#tvp-body .is-focused')")
+        print("PASS D-pad reaches the TV Remote window")
 
         # fable-001 / opus-005: on TV Home, ArrowDown from any quick-link card reaches the dock within 3 presses
         # (the focused card's 4px lift must not make same-row cards count as "below").
@@ -294,11 +306,12 @@ class Smoke(CDP):
         self.check("""q('#room-youtube.is-active') && q('.sl-card')?.offsetWidth > 0 &&
             document.documentElement.scrollWidth <= window.innerWidth""")
 
-        # Radio play and stop from the Live tab and the mini player.
+        # Radio play and stop from the Quran tab and the mini player.
         stopped = "!state().active && !state().playing && !state().loading && silent() && q('#pn-mini').hidden"
-        self.click('#pn-nav [data-arg="live"]')
-        self.check("q('#pn-live:not([hidden]) [data-pn=\"radio\"]')?.offsetWidth > 0")
-        self.click('#pn-live [data-pn="radio"]')
+        self.click('#pn-nav [data-arg="quran"]')
+        self.click('#pn-quran [data-pn="quranSeg"][data-arg="radio"]')
+        self.check("q('#pn-quran:not([hidden]) [data-pn=\"radio\"]')?.offsetWidth > 0")
+        self.click('#pn-quran [data-pn="radio"]')
         self.check("state().mode === 'radio' && state().playing && !silent() && !q('#pn-mini').hidden")
         self.click('#pn-mini [data-pn="miniStop"]')
         self.check(stopped)
@@ -317,7 +330,7 @@ class Smoke(CDP):
         self.eval("__ISLAMIC_APP__.setLang('en')")
         self.check("""document.documentElement.lang === 'en' && document.documentElement.dir === 'ltr' &&
             document.documentElement.scrollWidth <= window.innerWidth""")
-        print("PASS phone portrait (390x844) shell menu, Scholars, Live radio and language switch")
+        print("PASS phone portrait (390x844) shell menu, Scholars, Quran radio and language switch")
 
         # opus-003 / fable-003: a coarse-pointer phone keeps the touch layout in landscape, whether it is
         # rotated after boot or boots sideways, and never gets the scaled 1920x1080 stage.

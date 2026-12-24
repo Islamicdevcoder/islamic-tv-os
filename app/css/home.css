@@ -646,7 +646,9 @@
 .quick-launch {
   height: 100%;
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  /* As many equal columns as there are sections on show */
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
   gap: 16px;
 }
 .ql-card {

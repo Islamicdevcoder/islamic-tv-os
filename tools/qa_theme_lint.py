@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Reject new dark literals outside the three theme stylesheets."""
+"""Reject new dark literals outside the three theme stylesheets and themes.js, whose main colours must match them."""
 from collections import Counter
 from pathlib import Path
 import re
@@ -36,7 +36,7 @@ def dark(token):
 def observations():
     for kind in ("css", "js"):
         for path in sorted((ROOT / "app" / kind).rglob("*." + kind)):
-            if path.parent == ROOT / "app/css" and path.name in THEMES:
+            if path in (ROOT / "app/js/themes.js", *(ROOT / "app/css" / name for name in THEMES)):
                 continue
             text = COMMENT.sub(lambda m: "\n" * m[0].count("\n"), path.read_text(encoding="utf-8"))
             for match in LITERAL.finditer(text):
@@ -64,13 +64,31 @@ def observations():
                 yield key, text.count("\n", 0, pos) + 1
 
 
+def theme_list():
+    """app/js/themes.js names each theme's background, card and gold: the same as --navy-950, --navy-850 and --gold."""
+    css = "\n".join(COMMENT.sub("", (ROOT / "app/css" / name).read_text(encoding="utf-8")) for name in sorted(THEMES))
+    js = (ROOT / "app/js/themes.js").read_text(encoding="utf-8")
+    default = re.search(r"DEFAULT: '([\w-]+)'", js)[1]
+    wrong = 0
+    for theme, colours in re.findall(r"\{ id: '([\w-]+)'.*?\n\s*(bg:.*?), swatch", js):
+        selector = ":root" if theme == default else f'html[data-theme="{theme}"]'
+        block = next(b for b in re.findall(re.escape(selector) + r"\s*\{([^}]*)\}", css) if "--navy-950:" in b)
+        for name, token in (("bg", "--navy-950"), ("card", "--navy-850"), ("gold", "--gold")):
+            ours = re.search(name + r": '(#\w{6})'", colours)[1]
+            theirs = re.search(token + r":\s*(#\w{6})", block)[1]
+            if ours.lower() != theirs.lower():
+                print(f"app/js/themes.js: {theme} {name} is {ours}, but {token} is {theirs}")
+                wrong += 1
+    return wrong
+
+
 def main():
     allowed = Counter()
     for line in ALLOW.read_text(encoding="utf-8").splitlines():
         if line and not line.startswith("#"):
             context, tokens = line.rsplit(" | ", 1)
             allowed.update(f"{context} | {token}" for token in tokens.split("; "))
-    failed = 0
+    failed = theme_list()
     for key, line in observations():
         if allowed[key]:
             allowed[key] -= 1
