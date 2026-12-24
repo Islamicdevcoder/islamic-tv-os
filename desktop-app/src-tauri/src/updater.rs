@@ -408,14 +408,15 @@ fn stop_wallpaper_and_wait() -> Result<(), String> {
     fn sibling_running(self_pid: u32, self_exe: &str) -> bool {
         unsafe {
             let Ok(snap) = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) else {
-                return false;
+                return true; // unknown is not gone
             };
             let mut entry = PROCESSENTRY32W {
                 dwSize: size_of::<PROCESSENTRY32W>() as u32,
                 ..Default::default()
             };
-            let mut found = false;
+            let mut found = true;
             if Process32FirstW(snap, &mut entry).is_ok() {
+                found = false;
                 loop {
                     if entry.th32ProcessID != self_pid && entry.th32ProcessID != 0 {
                         if let Ok(handle) =
@@ -491,7 +492,10 @@ fn launch_installer(app: &AppHandle, bytes: &[u8]) -> Result<(), String> {
     fs::write(&file, bytes)
         .and_then(|()| {
             std::process::Command::new(system.join("cmd.exe"))
-                .raw_arg(installer_command(&system.join("msiexec.exe"), &file, &exe, msi, quiet))
+                .raw_arg(installer_command(msi, quiet))
+                .env("ITV_MSIEXEC", system.join("msiexec.exe"))
+                .env("ITV_SETUP", &file)
+                .env("ITV_APP", &exe)
                 .current_dir(&dir)
                 .creation_flags(0x0800_0000) // no console window
                 .spawn()
@@ -503,16 +507,19 @@ fn launch_installer(app: &AppHandle, bytes: &[u8]) -> Result<(), String> {
         })
 }
 
+/// The paths come from the environment with delayed expansion (!NAME!), so no character in them means anything to cmd.
+/// 1641 and 3010 are Windows Installer's "done, restart needed".
 #[cfg(target_os = "windows")]
-fn installer_command(msiexec: &Path, file: &Path, exe: &Path, msi: bool, quiet: bool) -> String {
-    let (file, exe, msiexec) = (file.display(), exe.display(), msiexec.display());
-    let run = if msi {
-        let mode = if quiet { "/quiet" } else { "/passive" };
-        format!(r#""{msiexec}" /i "{file}" {mode} /promptrestart AUTOLAUNCHAPP=True"#)
-    } else {
-        format!(r#""{file}" {} /R /UPDATE"#, if quiet { "/S" } else { "/P" })
+fn installer_command(msi: bool, quiet: bool) -> String {
+    let run = match (msi, quiet) {
+        (true, true) => r#""!ITV_MSIEXEC!" /i "!ITV_SETUP!" /quiet /promptrestart AUTOLAUNCHAPP=True"#,
+        (true, false) => r#""!ITV_MSIEXEC!" /i "!ITV_SETUP!" /passive /promptrestart AUTOLAUNCHAPP=True"#,
+        (false, true) => r#""!ITV_SETUP!" /S /R /UPDATE"#,
+        (false, false) => r#""!ITV_SETUP!" /P /R /UPDATE"#,
     };
-    format!(r#"/d /s /c "start "" /wait {run} & (if errorlevel 1 start "" "{exe}") & del "{file}" ""#)
+    format!(
+        r#"/d /v:on /s /c "start "" /wait {run} & (if not !errorlevel!==0 if not !errorlevel!==1641 if not !errorlevel!==3010 start "" "!ITV_APP!") & del "!ITV_SETUP!" ""#
+    )
 }
 
 fn build_updater(app: &AppHandle, target: &str) -> Result<tauri_plugin_updater::Updater, String> {
@@ -599,6 +606,9 @@ pub async fn download_app_update(
     if window.label() != "main" {
         return Err("forbidden".into());
     }
+    if state.ready.lock().is_ok_and(|slot| slot.is_some()) {
+        return Ok(()); // the page was loaded again after the download
+    }
     if state.installing.swap(true, Ordering::SeqCst) {
         return Err("busy:Update already in progress".into());
     }
@@ -609,7 +619,7 @@ pub async fn download_app_update(
             self.0.store(false, Ordering::SeqCst);
         }
     }
-    let _guard = Guard(&state.installing);
+    let guard = Guard(&state.installing);
 
     let info = current_info(&app);
     let Some(target) = info.target.as_deref() else {
@@ -714,6 +724,7 @@ pub async fn download_app_update(
 
     if let Ok(mut slot) = state.ready.lock() {
         *slot = Some((update, bytes));
+        std::mem::forget(guard); // still busy until install_app_update() ends
     }
     Ok(())
 }
@@ -760,6 +771,7 @@ pub async fn install_app_update(
         if let Ok(mut slot) = state.pending.lock() {
             *slot = Some(update);
         }
+        state.installing.store(false, Ordering::SeqCst);
         return Err(err);
     }
 
@@ -814,10 +826,13 @@ mod tests {
     #[cfg(target_os = "windows")]
     #[test]
     fn the_app_opens_again_when_the_installer_fails() {
-        let line = |msi| installer_command(Path::new("m.exe"), Path::new(r"C:\T & T\u"), Path::new(r"C:\P F\a.exe"), msi, false);
-        let end = r#" & (if errorlevel 1 start "" "C:\P F\a.exe") & del "C:\T & T\u" ""#;
-        assert_eq!(line(true), r#"/d /s /c "start "" /wait "m.exe" /i "C:\T & T\u" /passive /promptrestart AUTOLAUNCHAPP=True"#.to_owned() + end);
-        assert_eq!(line(false), r#"/d /s /c "start "" /wait "C:\T & T\u" /P /R /UPDATE"#.to_owned() + end);
+        let end = r#" & (if not !errorlevel!==0 if not !errorlevel!==1641 if not !errorlevel!==3010 start "" "!ITV_APP!") & del "!ITV_SETUP!" ""#;
+        for (msi, run) in [
+            (true, r#""!ITV_MSIEXEC!" /i "!ITV_SETUP!" /passive /promptrestart AUTOLAUNCHAPP=True"#),
+            (false, r#""!ITV_SETUP!" /P /R /UPDATE"#),
+        ] {
+            assert_eq!(installer_command(msi, false), format!(r#"/d /v:on /s /c "start "" /wait {run}{end}"#));
+        }
     }
 
     #[test]

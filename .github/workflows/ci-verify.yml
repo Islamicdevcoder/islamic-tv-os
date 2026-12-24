@@ -32,7 +32,7 @@ jobs:
           python-version: "3.12"
       - name: Install browser QA dependencies
         run: |
-          python -m pip install pillow websocket-client
+          python -m pip install pillow websocket-client cryptography==51.0.1
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends fonts-noto-core
           chrome="$(command -v google-chrome || command -v google-chrome-stable || command -v chromium)"

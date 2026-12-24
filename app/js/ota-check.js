@@ -90,8 +90,13 @@
   function adhanClose() {
     if (isAdhanActive()) return true;
     try {
-      var now = Date.now(), day = window.__ISLAMIC_APP__.v53.schedule(now);
-      return day.T0.concat(day.T1).some(function (t, i) { return i % 6 !== 1 && t > now - 5000 && t < now + 120000; }); // not sunrise
+      // After sleep the app still starts an adhan up to 65 seconds late.
+      var app = window.__ISLAMIC_APP__, now = Date.now(), day = app.v53.schedule(now);
+      var names = ['fajr', '', 'dhuhr', 'asr', 'maghrib', 'isha'];
+      return day.Tm.concat(day.T0, day.T1).some(function (t, i) {
+        var name = names[i % 6];
+        return name && t > now - 70000 && t < now + 120000 && app.phone.adhanInfo(name, t).mode !== 'off';
+      });
     } catch (_) { return false; }
   }
 
@@ -607,6 +612,7 @@
     save(Object.assign({}, cached, { checkedAt: checkedAt }));
     try {
       var res = await window.__TAURI__.core.invoke('check_app_update');
+      if (busy()) return getCached(); // an update started meanwhile
       if (res && res.supported === false) {
         desktopInfo = Object.assign({}, desktopInfo, { supported: false });
         return refreshGitHub(cached, manual);
@@ -632,7 +638,7 @@
         save({ checkedAt: checkedAt, tag: cur, url: releases, ota_snooze_until: 0 });
       }
     } catch (err) {
-      if (manual) {
+      if (manual && !busy()) {
         desktopState.phase = 'checkFailed';
         desktopState.errorKind = classifyErrorString(err);
       }

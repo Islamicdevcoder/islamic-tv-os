@@ -11,6 +11,7 @@ import subprocess
 import sys
 import tempfile
 import textwrap
+import time
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
@@ -273,7 +274,7 @@ def check_ui(version, shot_dir=None):
 
         # An adhan starts during the download: the app stays open until it is over, then installs without another press
         installs = "window.__QA_CALLS__.filter(x=>x.cmd==='install_app_update').length"
-        c.js("window.__ISLAMIC_APP__.v53.schedule=()=>({T0:[],T1:[]})")  # only this adhan, whatever the real time is
+        c.js("window.__ISLAMIC_APP__.v53.schedule=()=>({Tm:[],T0:[],T1:[]})")  # only this adhan, whatever the real time is
         c.js("window.dispatchEvent(new CustomEvent('islamic:adhan', {detail:{id:'makkah',label:'Dhuhr'}}));window.__QA_INSTALL_RESOLVE__()")
         c.wait("document.getElementById('ota-update-bar').innerText.includes('Adhan')")
         assert c.js(installs) == 0, "Restarted during the adhan"
@@ -282,11 +283,20 @@ def check_ui(version, shot_dir=None):
         c.call("Page.navigate", url=origin + "/index.html?desktop=1&lang=en&again=1")
         c.wait("!!document.querySelector('#ota-update-bar .ota-btn') && !window.__QA_INSTALL_REJECT__")
         # The same when a prayer is only a minute away
-        c.js("window.__ISLAMIC_APP__.v53.schedule=()=>({T0:[Date.now()+60000],T1:[]});document.querySelector('#ota-update-bar .ota-btn').click()")
+        c.js("window.__ISLAMIC_APP__.v53.schedule=()=>({Tm:[],T0:[Date.now()+60000],T1:[]});window.__ISLAMIC_APP__.phone.adhanInfo=()=>({mode:'audio'});document.querySelector('#ota-update-bar .ota-btn').click()")
         c.wait("typeof window.__QA_INSTALL_REJECT__ === 'function'")
         c.js("window.__QA_INSTALL_RESOLVE__()")
         c.wait("document.getElementById('ota-update-bar').innerText.includes('Adhan')")
         assert c.js(installs) == 0, "Restarted a minute before the adhan"
+        # A check that ends now must not offer the update a second time
+        c.js("window.__ISLAMIC_OTA__.checkNow(true)")
+        assert c.js("window.__ISLAMIC_OTA__.getState().phase") == "waiting"
+        # The computer wakes a minute after a prayer: its adhan may still start. A silent prayer holds nothing up.
+        c.js("window.__ISLAMIC_APP__.v53.schedule=()=>({Tm:[],T0:[Date.now()-60000],T1:[]})")
+        time.sleep(2.5)
+        assert c.js(installs) == 0, "Restarted while a late adhan could still start"
+        c.js("window.__ISLAMIC_APP__.phone.adhanInfo=()=>({mode:'off'})")
+        c.wait(installs + "===1")
         c.call("Page.navigate", url=origin + "/index.html?desktop=1&lang=en&again=2")
         c.wait("!!document.querySelector('#ota-update-bar .ota-btn') && !window.__QA_INSTALL_REJECT__")
         c.js("document.querySelector('#ota-update-bar .ota-btn').click()")
