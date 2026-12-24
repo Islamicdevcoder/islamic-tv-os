@@ -446,7 +446,7 @@ def main():
     u.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4))
     desk = u.CreateDesktopW(DESK, None, None, 0, 0x10000000, None)
     assert desk and u.SetThreadDesktop(desk), ctypes.get_last_error()
-    os.environ["WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"] = "--remote-debugging-port=0 --remote-allow-origins=*"
+    os.environ["WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"] = "--remote-debugging-port=0 --remote-allow-origins=* --mute-audio"
     app, shell = App(Path(a.exe).resolve(), a.id), [launch(sys.executable, __file__, "--explorer", "old" if a.part == "old" else "new")]
     try:
         wait(lambda: u.FindWindowW("Progman", None), 10)
@@ -455,6 +455,10 @@ def main():
         kill(app.pid, tree=True)
         for pid in app.helpers():
             kill(pid, tree=True)
+        # Also stop any orphaned WebView2 processes for this test identifier whose parent already ended.
+        subprocess.run(["powershell", "-NoProfile", "-Command",
+                        f"Get-CimInstance Win32_Process -Filter \"Name='msedgewebview2.exe'\" | Where-Object {{ $_.CommandLine -like '*{a.id}*' }} | ForEach-Object {{ Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }}"],
+                       capture_output=True, creationflags=0x08000000)
         kill(shell[0])
     print("PASS native wallpaper" if not failures else f"{len(failures)} failure(s)")
     return bool(failures)
