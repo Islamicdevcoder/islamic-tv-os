@@ -16,7 +16,8 @@ use tauri::{
     AppHandle, Context, Manager, RunEvent, WebviewUrl, WebviewWindow, WebviewWindowBuilder, Wry,
 };
 use webview2_com::Microsoft::Web::WebView2::Win32::{
-    ICoreWebView2Controller3, ICoreWebView2_3, COREWEBVIEW2_PROCESS_FAILED_KIND,
+    ICoreWebView2Controller3, ICoreWebView2_19, ICoreWebView2_3,
+    COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW, COREWEBVIEW2_PROCESS_FAILED_KIND,
     COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED, COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED,
 };
 use webview2_com::{ProcessFailedEventHandler, TrySuspendCompletedHandler};
@@ -341,8 +342,16 @@ struct Pane {
     born: Instant,
     awake: bool,
     shown: bool,
+    low_mem: bool,
+    rested: Option<Instant>,
     placed: Option<(Desk, Screen)>,
     redraw: u8,
+}
+
+const RELEASE_AFTER: Duration = Duration::from_secs(9);
+
+fn should_release(rested_for: Duration) -> bool {
+    rested_for >= RELEASE_AFTER
 }
 
 /// Must run off the main thread, like every window this program creates.
@@ -354,7 +363,8 @@ fn create(app: &AppHandle, number: usize, screen: &Screen) -> Result<Pane, Strin
     let window = crate::create_window(|| {
         WebviewWindowBuilder::new(app, format!("{PANE}{number}"), WebviewUrl::App("wallpaper-live.html".into()))
             .data_directory(storage.clone())
-            .incognito(true) // settings come from the app each time; nothing of the app's own storage is touched
+            .additional_browser_args("--disable-gpu --disable-gpu-compositing")
+            .incognito(true)
             .on_new_window(|_, _| NewWindowResponse::Deny)
             .title("Islamic TV OS")
             .inner_size(f64::from(width) / scale, f64::from(height) / scale)
@@ -393,12 +403,24 @@ fn create(app: &AppHandle, number: usize, screen: &Screen) -> Result<Pane, Strin
             }
         })
         .map_err(|e| e.to_string())?;
-    Ok(Pane { window, handle, born: Instant::now(), awake: true, shown: false, placed: None, redraw: 0 })
+    Ok(Pane { window, handle, born: Instant::now(), awake: true, shown: false, low_mem: false, rested: None, placed: None, redraw: 0 })
 }
 
 impl Pane {
     fn drawn(&self) -> bool {
         DRAWN.lock().is_ok_and(|d| d.iter().any(|l| l == self.window.label()))
+    }
+
+    fn trim(&mut self) {
+        if self.low_mem {
+            return;
+        }
+        self.low_mem = true;
+        let _ = self.window.with_webview(move |view| unsafe {
+            if let Ok(page) = view.controller().CoreWebView2().and_then(|p| p.cast::<ICoreWebView2_19>()) {
+                let _ = page.SetMemoryUsageTargetLevel(COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW);
+            }
+        });
     }
 
     fn show(&mut self, on: bool) {
@@ -471,8 +493,16 @@ impl Pane {
     }
 }
 
+fn destroy_pane(pane: Pane) {
+    let label = pane.window.label().to_owned();
+    let _ = pane.window.destroy();
+    if let Ok(mut drawn) = DRAWN.lock() {
+        drawn.retain(|l| l != &label);
+    }
+}
+
 /// Lively and Explorer reorder the desktop's windows now and then; ours belong directly under the icons.
-fn keep_under_icons(view: HWND, panes: &[Pane]) {
+fn keep_under_icons(view: HWND, panes: &[&Pane]) {
     unsafe {
         let mut next = view;
         for _ in panes {
@@ -490,9 +520,10 @@ fn keep_under_icons(view: HWND, panes: &[Pane]) {
 /// Once a second, compare what should be on the desktop with what is. This one loop covers new screens, a moved taskbar,
 /// Explorer restarts, games and battery saver.
 fn watch(app: &AppHandle) -> ! {
-    let (mut panes, mut told, mut prepared): (Vec<Pane>, String, bool) = (Vec::new(), String::new(), false);
+    let (mut panes, mut told, mut prepared, mut next_id): (Vec<Option<Pane>>, String, bool, usize) =
+        (Vec::new(), String::new(), false, 0);
     loop {
-        if panes.iter().any(|p| unsafe { !IsWindow(Some(p.handle)).as_bool() }) {
+        if panes.iter().flatten().any(|p| unsafe { !IsWindow(Some(p.handle)).as_bool() }) {
             end(app, 0); // Explorer restarted and took our windows along; a fresh process waits for the new desktop
         }
         let (screens, saver) = (screens(), battery_saver());
@@ -502,41 +533,58 @@ fn watch(app: &AppHandle) -> ! {
         prepared = desk.is_some();
         if let (Some(desk), false) = (desk, screens.is_empty()) {
             while panes.len() > screens.len() {
-                let _ = panes.pop().map(|p| p.window.destroy());
-                if let Ok(mut drawn) = DRAWN.lock() {
-                    drawn.retain(|l| *l != format!("{PANE}{}", panes.len()));
+                if let Some(pane) = panes.pop().flatten() {
+                    destroy_pane(pane);
                 }
             }
-            if panes.len() < screens.len() && !resting[panes.len()] {
-                match create(app, panes.len(), &screens[panes.len()]) {
-                    Ok(pane) => panes.push(pane),
-                    Err(_) => end(app, 1),
-                }
+            while panes.len() < screens.len() {
+                panes.push(None);
             }
-            for (pane, (screen, rest)) in panes.iter_mut().zip(screens.iter().zip(&resting)) {
-                if !pane.drawn() {
-                    if pane.born.elapsed() > Duration::from_secs(60) {
-                        end(app, 1);
+            for (slot, (screen, rest)) in panes.iter_mut().zip(screens.iter().zip(&resting)) {
+                if *rest {
+                    if let Some(pane) = slot.as_mut() {
+                        pane.show(false);
+                        pane.wake(false);
+                        if should_release(pane.rested.get_or_insert_with(Instant::now).elapsed()) {
+                            if let Some(old) = slot.take() {
+                                destroy_pane(old);
+                            }
+                        }
                     }
                     continue;
                 }
-                if *rest {
-                    pane.show(false);
-                    pane.wake(false);
-                } else {
+                if slot.is_none() {
+                    match create(app, next_id, screen) {
+                        Ok(pane) => {
+                            next_id += 1;
+                            *slot = Some(pane);
+                        }
+                        Err(_) => end(app, 1),
+                    }
+                }
+                if let Some(pane) = slot.as_mut() {
+                    pane.rested = None;
+                    if !pane.drawn() {
+                        if pane.born.elapsed() > Duration::from_secs(60) {
+                            end(app, 1);
+                        }
+                        continue;
+                    }
                     pane.place(desk, *screen);
                     pane.wake(true);
                     if pane.placed.is_some() {
                         pane.show(true);
+                        pane.trim();
                     }
                 }
             }
-            if let (Some(view), true) = (desk.view, panes.iter().all(|p| p.placed.is_some())) {
-                keep_under_icons(view, &panes);
+            let placed: Vec<&Pane> = panes.iter().flatten().filter(|p| p.placed.is_some()).collect();
+            if let (Some(view), false) = (desk.view, placed.is_empty()) {
+                keep_under_icons(view, &placed);
             }
             let status = match () {
                 _ if saver => "saver",
-                _ if panes.iter().any(|p| p.shown) => "shown",
+                _ if panes.iter().flatten().any(|p| p.shown) => "shown",
                 _ if resting.iter().all(|r| *r) => "covered",
                 _ => "starting",
             };
@@ -544,7 +592,7 @@ fn watch(app: &AppHandle) -> ! {
         } else {
             tell("waiting", &mut told);
         }
-        std::thread::sleep(Duration::from_millis(if panes.iter().all(Pane::drawn) { 1000 } else { 250 }));
+        std::thread::sleep(Duration::from_millis(if panes.iter().flatten().all(Pane::drawn) { 1000 } else { 250 }));
     }
 }
 
@@ -577,5 +625,13 @@ mod tests {
     fn restarts_slow_down_and_then_stop() {
         let waits: Vec<_> = (0..6).map(|n| pause(n).map(|d| d.as_secs())).collect();
         assert_eq!(waits, [Some(1), Some(2), Some(4), Some(8), Some(16), None]);
+    }
+
+    #[test]
+    fn covered_pane_is_released_only_after_sustained_cover() {
+        assert!(!should_release(Duration::from_secs(0)));
+        assert!(!should_release(Duration::from_secs(8)));
+        assert!(should_release(Duration::from_secs(9)));
+        assert!(should_release(Duration::from_secs(12)));
     }
 }
