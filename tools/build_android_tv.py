@@ -14,6 +14,9 @@ from PIL import Image, ImageDraw, ImageFont
 
 # Use the Remote's exact SDK selection and local signing configuration.
 sys.dont_write_bytecode = True
+for _stream in (sys.stdout, sys.stderr):
+    if hasattr(_stream, "reconfigure"):
+        _stream.reconfigure(encoding="utf-8", errors="replace")
 import build_android_apk as remote
 from build_standalone import offline_exclusions
 
@@ -86,6 +89,42 @@ def run(*args, env=None):
     return result.stdout
 
 
+def render_tv_banner(icon):
+    """Render the 320x180 Leanback launcher banner in Royal Navy (#08111F / #0F1C31 / #D4AF37)."""
+    # Draw at 4x for smooth edges on the thin gold rules and letterforms.
+    scale = 4
+    w, h = 320 * scale, 180 * scale
+    banner = Image.new("RGB", (w, h))
+    draw = ImageDraw.Draw(banner)
+    # Royal Navy vertical gradient: #13223A (19, 34, 58) -> #08111F (8, 17, 31)
+    for y in range(h):
+        t = y / (h - 1)
+        draw.line((0, y, w, y), fill=(
+            round(19 - 11 * t),
+            round(34 - 17 * t),
+            round(58 - 27 * t),
+        ))
+    # Feather the icon's original geometric tile pattern into Royal Navy.
+    art = icon.crop((30, 76, 482, 432)).resize((138 * scale, 109 * scale), Image.Resampling.LANCZOS)
+    mask = Image.new("L", art.size)
+    for i in range(15 * scale):
+        ImageDraw.Draw(mask).rounded_rectangle(
+            (i, i, art.width - i - 1, art.height - i - 1), radius=24 * scale - i, fill=int(255 * i / (15 * scale - 1)))
+    banner.paste(art, (91 * scale, 6 * scale), mask)
+    fonts = Path(os.environ.get("WINDIR", "C:/Windows")) / "Fonts"
+    face = next((p for p in (fonts / "georgiab.ttf", fonts / "cambriab.ttf",
+                             Path("/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf"),
+                             Path("/System/Library/Fonts/Supplemental/Georgia Bold.ttf"))
+                 if p.is_file()), None)
+    font = ImageFont.truetype(str(face), 28 * scale) if face else ImageFont.load_default(size=28 * scale)
+    gold = "#F0DC9C"
+    draw.text((160 * scale, 131 * scale), "Islamic TV OS", font=font, fill=gold, anchor="mm")
+    for x, end in ((87, 151), (169, 233)):
+        draw.line((x * scale, 158 * scale, end * scale, 158 * scale), fill="#D4AF37", width=3)
+    draw.polygon([(x * scale, y * scale) for x, y in ((156, 158), (160, 154), (164, 158), (160, 162))], fill=gold)
+    return banner.resize((320, 180), Image.Resampling.LANCZOS)
+
+
 def artwork():
     icon = Image.open(ROOT / "server/mobile-assets/app-icon-512.png").convert("RGBA")
     res = BUILD / "res"
@@ -95,35 +134,9 @@ def artwork():
         folder.mkdir(exist_ok=True)
         icon.resize((size, size), Image.Resampling.LANCZOS).save(folder / "ic_launcher.png")
 
-    # Draw at 4x for smooth edges on the thin gold rules and letterforms.
-    scale = 4
-    w, h = 320 * scale, 180 * scale
-    banner = Image.new("RGB", (w, h))
-    draw = ImageDraw.Draw(banner)
-    for y in range(h):
-        t = y / (h - 1)
-        draw.line((0, y, w, y), fill=(7, round(81 - 57*t), round(83 - 45*t)))
-    # Feather the icon's original geometric tile pattern into the surrounding teal.
-    art = icon.crop((30, 76, 482, 432)).resize((138*scale, 109*scale), Image.Resampling.LANCZOS)
-    mask = Image.new("L", art.size)
-    for i in range(15*scale):
-        ImageDraw.Draw(mask).rounded_rectangle(
-            (i, i, art.width-i-1, art.height-i-1), radius=24*scale-i, fill=int(255*i/(15*scale-1)))
-    banner.paste(art, (91*scale, 6*scale), mask)
-    fonts = Path(os.environ.get("WINDIR", "C:/Windows")) / "Fonts"
-    face = next((p for p in (fonts / "georgiab.ttf", fonts / "cambriab.ttf",
-                             Path("/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf"),
-                             Path("/System/Library/Fonts/Supplemental/Georgia Bold.ttf"))
-                 if p.is_file()), None)
-    font = ImageFont.truetype(str(face), 28*scale) if face else ImageFont.load_default(size=28*scale)
-    gold = "#F9DA97"
-    draw.text((160*scale, 131*scale), "Islamic TV OS", font=font, fill=gold, anchor="mm")
-    for x, end in ((87, 151), (169, 233)):
-        draw.line((x*scale, 158*scale, end*scale, 158*scale), fill="#CFAD69", width=3)
-    draw.polygon([(x*scale, y*scale) for x, y in ((156, 158), (160, 154), (164, 158), (160, 162))], fill=gold)
     folder = res / "drawable-xhdpi"
     folder.mkdir(exist_ok=True)
-    banner.resize((320, 180), Image.Resampling.LANCZOS).save(folder / "tv_banner.png")
+    render_tv_banner(icon).save(folder / "tv_banner.png")
 
 
 def stage_assets():

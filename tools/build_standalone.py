@@ -128,11 +128,11 @@ def add_metadata(page):
         tags.update({
             'rel="manifest"': '<link rel="manifest" href="manifest.webmanifest">',
             'rel="icon"': '<link rel="icon" href="assets/img/app-icon-192.png">',
-            'name="theme-color"': '<meta name="theme-color" content="#0A1424">',
+            'name="theme-color"': '<meta name="theme-color" content="#08111F">',
             'name="mobile-web-app-capable"': '<meta name="mobile-web-app-capable" content="yes">',
             'name="apple-mobile-web-app-capable"': '<meta name="apple-mobile-web-app-capable" content="yes">',
             'name="apple-mobile-web-app-status-bar-style"': '<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">',
-            'name="apple-mobile-web-app-title"': '<meta name="apple-mobile-web-app-title" content="Islamic TV">',
+            'name="apple-mobile-web-app-title"': '<meta name="apple-mobile-web-app-title" content="Islamic TV OS">',
             'rel="apple-touch-icon"': '<link rel="apple-touch-icon" href="assets/img/app-icon-192.png">',
         })
     additions = "".join(f"  {tag}\n" for key, tag in tags.items() if key not in head)
@@ -176,10 +176,10 @@ def build():
         "vendor": "Islamic TV OS",
         "type": "web",
         "main": "index.html",
-        "title": "الواجهة الإسلامية · Islamic TV",
+        "title": "Islamic TV OS",
         "icon": "assets/img/webos-icon-80.png",
         "largeIcon": "assets/img/webos-icon-130.png",
-        "bgColor": "#0A1424",
+        "bgColor": "#08111F",
         "iconColor": "#D4AF37",
         "resolution": "1920x1080",
         "requiredACG": [],
@@ -189,6 +189,12 @@ def build():
     }
     with open(os.path.join(OUT_DIR, "appinfo.json"), "w", encoding="utf-8") as f:
         json.dump(appinfo, f, ensure_ascii=False, indent=2)
+    ar_res = Path(OUT_DIR) / "resources" / "ar"
+    ar_res.mkdir(parents=True, exist_ok=True)
+    (ar_res / "appinfo.json").write_text(
+        json.dumps({"title": "الواجهة الإسلامية"}, ensure_ascii=False, indent=2),
+        encoding="utf-8",
+    )
 
     # 3. Web App / Desktop PWA / Android TV Manifest
     icons = []
@@ -200,21 +206,21 @@ def build():
         icons.append({"src": src, "sizes": f"{size}x{size}", "type": "image/png", "purpose": "maskable"})
     manifest = {
         "name": "الواجهة الإسلامية · Islamic TV OS",
-        "short_name": "Islamic TV",
+        "short_name": "Islamic TV OS",
         "description": f"{TITLE} · {DESCRIPTION}",
         "start_url": "./",
         "scope": "./",
         "display": "standalone",
         "display_override": ["window-controls-overlay", "standalone", "fullscreen"],
         "orientation": "any",
-        "background_color": "#0A1424",
-        "theme_color": "#0A1424",
+        "background_color": "#08111F",
+        "theme_color": "#08111F",
         "icons": icons,
         "categories": ["lifestyle", "books", "education"],
         "shortcuts": [
-            {"name": "Mushaf", "url": "./#mushaf"},
+            {"name": "Quran", "url": "./#mushaf"},
             {"name": "Reading Mode", "url": "./#reading"},
-            {"name": "Audio & Adhkar", "url": "./#audio"},
+            {"name": "Adhkar", "url": "./#adhkar"},
         ],
     }
     with open(os.path.join(OUT_DIR, "manifest.webmanifest"), "w", encoding="utf-8") as f:

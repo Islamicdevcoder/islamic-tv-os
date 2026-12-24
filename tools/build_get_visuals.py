@@ -1,15 +1,16 @@
 #!/usr/bin/env python3
-"""Build the seven download and sharing images from a Damascus backdrop JPEG.
+"""Build the seven download and sharing images in Royal Navy.
 
-Pass the source JPEG as the only argument. Requires a standalone build, the
-store kit prerequisites, and internet access for the live Mushaf and Tafsir.
-Only the final assets are written. Screens and layout stay in memory.
+Optionally pass a backdrop image (defaults to app/assets/img/get/bg-dark.webp).
+Requires a standalone build, the store kit prerequisites, and internet access
+for the live Mushaf and Tafsir. Only the final assets are written.
 """
 import argparse
 import base64
 import io
 import json
 import time
+import urllib.parse
 from pathlib import Path
 
 from PIL import Image, ImageFilter
@@ -18,6 +19,34 @@ from build_store_kit import ROOT, SITE, QuietHandler, browser, prepare_screensho
 
 GET = ROOT / "app/assets/img/get"
 DOCS = ROOT / "docs"
+THEME = "royal-navy"
+
+
+class VisualsHandler(QuietHandler):
+    """Apply the extension marker only for newtab=1 captures so weather stays off by default."""
+
+    def do_GET(self):
+        parts = urllib.parse.urlsplit(self.path)
+        if parts.path == "/js/extension-platform.js":
+            body = b"window.__ISLAMIC_TV_PLATFORM__ = 'extension';\n"
+            self.send_response(200)
+            self.send_header("Content-Type", "application/javascript; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
+        if parts.path == "/index.html" and "newtab=1" in parts.query:
+            html = (SITE / "index.html").read_bytes().replace(
+                b"<html ", b'<html data-mode="newtab" ', 1)
+            html = html.replace(
+                b"<script ", b'<script src="js/extension-platform.js"></script>\n  <script ', 1)
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(html)))
+            self.end_headers()
+            self.wfile.write(html)
+            return
+        return super().do_GET()
 
 
 def uri(data, mime="image/png"):
@@ -62,16 +91,21 @@ def screens(client, base):
     """ % json.dumps(base)})
     result = {}
     for key, width, height, scale, query in [
-        ("tv", 1920, 1080, 1, "ar"),
-        ("web", 1280, 800, 1, "en&newtab=1"),
-        ("mobile", 390, 844, 2, "en"),
-        ("book", 1920, 1080, 1, "ar#mushaf"),
+        ("tv", 1920, 1080, 1, "demo=1&lang=ar"),
+        ("web", 1280, 720, 1, "newtab=1&lang=en"),
+        ("mobile", 390, 844, 2, "demo=1&lang=en"),
+        ("book", 1920, 1080, 1, "demo=1&lang=ar#mushaf"),
     ]:
         viewport(client, width, height, scale)
-        url = f"{base}?demo=1&theme=damascus-teal&lang={query}"
+        url = f"{base}?theme={THEME}&{query}"
         client.send("Page.navigate", {"url": url})
         wait_for(client, f"location.href === {json.dumps(url)} && document.readyState === 'complete' "
                  "&& !!window.__ISLAMIC_APP__ && !!document.querySelector('#pc-text')?.innerText")
+        if key == "web":
+            # Verify extension privacy default: weather is hidden and zero open-meteo requests fired.
+            if client.eval("""document.documentElement.dataset.mode !== 'newtab' ||
+                    performance.getEntriesByType('resource').some(r => r.name.includes('open-meteo.com'))"""):
+                raise RuntimeError("New Tab privacy default failed for card-browser capture.")
         if key == "book":
             wait_for(client, "document.querySelectorAll('#room-mushaf.is-active img.is-ready').length === 2")
             client.eval("document.querySelector('#m-tafsir-btn').click()")
@@ -99,15 +133,15 @@ def screens(client, base):
             # Fade the scrolling feed just before the fixed bottom navigation.
             client.eval("""(() => {
                 const strip = document.querySelector('#home-strip');
-                const top = document.querySelector('#dock').getBoundingClientRect().top;
+                const nav = document.querySelector('#pn-tabs') || document.querySelector('#dock');
+                if (!strip || !nav) return;
+                const top = nav.getBoundingClientRect().top;
                 const edge = top - strip.getBoundingClientRect().top;
                 strip.style.maskImage = 'linear-gradient(black, transparent ' + Math.max(0, edge) + 'px)';
             })()""")
         shot = snapshot(client)
         if shot.size != (width * scale, height * scale):
             raise ValueError(f"Unexpected {key} viewport {shot.size}")
-        if key == "web":
-            shot = shot.crop((0, 40, 1280, 760))  # remove the 16:9 stage's letterboxing
         result[key] = png(shot)
         print(f"Captured {key} at {width}x{height} @{scale}x", flush=True)
     gallery = Image.open(DOCS / "gallery/06-android-remote.webp")
@@ -117,33 +151,33 @@ def screens(client, base):
 
 STYLE = """
 *{margin:0;box-sizing:border-box}
-body{overflow:hidden;background:#071c1f;color:#fff;font-family:'Segoe UI',sans-serif}
+body{overflow:hidden;background:#08111f;color:#fff;font-family:'Segoe UI',sans-serif}
 div,img,svg,section{position:absolute}
 .stage,.haze,.floor{inset:0}
 .stage{background-size:158% 100%;background-repeat:no-repeat;background-position:center;filter:brightness(1.33)}
 .phones .stage{background-size:100% 100%}
 .haze{background:
- radial-gradient(ellipse at 50% 88%,#38c8bd2b,transparent 45%),
- radial-gradient(ellipse at 50% 10%,#ffc87547,transparent 52%),
- linear-gradient(0deg,#0516196b,transparent 35%),
- radial-gradient(ellipse at center,transparent 55%,#06191f70)}
+ radial-gradient(ellipse at 50% 88%,#2b518a33,transparent 45%),
+ radial-gradient(ellipse at 50% 10%,#e5c56b44,transparent 52%),
+ linear-gradient(0deg,#050b1578,transparent 35%),
+ radial-gradient(ellipse at center,transparent 55%,#050b1580)}
 .hero .haze{background:
- linear-gradient(90deg,#071c1f,transparent 13% 87%,#071c1f),
- linear-gradient(#071c1f,transparent 10% 86%,#071c1f),
- radial-gradient(ellipse at 50% 88%,#53e5cd30,transparent 50%),
- radial-gradient(ellipse at 50% 10%,#ffc87552,transparent 55%)}
-.floor{top:77%;background:radial-gradient(ellipse 48% 30% at 50% 40%,#cab68b30,transparent 98%)}
+ linear-gradient(90deg,#08111f,transparent 13% 87%,#08111f),
+ linear-gradient(#08111f,transparent 10% 86%,#08111f),
+ radial-gradient(ellipse at 50% 88%,#2b518a38,transparent 50%),
+ radial-gradient(ellipse at 50% 10%,#e5c56b4e,transparent 55%)}
+.floor{top:77%;background:radial-gradient(ellipse 48% 30% at 50% 40%,#d4af372e,transparent 98%)}
 .scene{width:1440px;height:900px;transform-origin:top left}
 .unit{transform-origin:0 0}
 .shadow{height:5%;left:-10%;width:120%;bottom:-1.6%;background:#000c;border-radius:50%;filter:blur(13px)}
 .metal{background:linear-gradient(110deg,#544e3c,#ffe4ab 4%,#8b877e 9%,#2a3035 17%,#818887 35%,#ffe4b5 52%,#60635f 70%,#2a3033 84%,#b1b4af 96%,#665c45)}
-.glass{overflow:hidden;background:#010305}
+.glass{overflow:hidden;background:#050b15}
 .glass img{inset:0;width:100%;height:100%}
 .glass:after{content:'';position:absolute;inset:0;pointer-events:none;background:
  linear-gradient(121deg,#fff2,transparent 21%,#ffffff08 36%,transparent 36.1%),
  linear-gradient(153deg,transparent 60%,#86c7ff07)}
 .tv{width:1000px;height:630px}
-.tv .bias{inset:0 0 10%;border-radius:19px;box-shadow:0 -13px 76px #f8cc7557,0 0 130px #ffc26f25,0 20px 90px #24d5bd50}
+.tv .bias{inset:0 0 10%;border-radius:19px;box-shadow:0 -13px 76px #e5c56b52,0 0 130px #d4af3724,0 20px 90px #1a345c70}
 .tv .shadow{left:18%;width:64%;bottom:-1%;height:4%;filter:blur(9px)}
 .stem{left:38%;width:24%;top:90%;height:9%;background:linear-gradient(#020304 18%,#242729 75%,#4f5352)}
 .foot{bottom:4px;left:26%;width:48%;height:21px;clip-path:polygon(10% 0,90% 0,100% 77%,100% 100%,0 100%,0 77%);
@@ -223,62 +257,62 @@ REMOTE = """
 """
 
 BROWSER = """
-<div style="left:117px;top:41px;width:726px;height:458px;background:#1b2228;border-radius:15px;
- overflow:hidden;border:1px solid #b2ae9e;box-shadow:0 26px 42px #000b,0 -8px 50px #ffd89a40">
+<div style="left:117px;top:41px;width:726px;height:458px;background:#0f1c31;border-radius:15px;
+ overflow:hidden;border:1px solid #b8a77e;box-shadow:0 26px 42px #000b,0 -8px 50px #e5c56b38">
  <svg width="724" height="50">
-  <rect width="724" height="50" fill="#191f25"/>
+  <rect width="724" height="50" fill="#0c1728"/>
   <circle cx="17" cy="14" r="4" fill="#ea8276"/><circle cx="31" cy="14" r="4" fill="#edbc66"/>
   <circle cx="45" cy="14" r="4" fill="#6abd89"/>
-  <path fill="#303940" d="M0 25h58q5 0 5-6V11q0-7 7-7h122q7 0 7 7v8q0 6 6 6h519v25H0Z"/>
-  <g stroke="#e2c383" fill="none" transform="translate(79 15)">
+  <path fill="#1b2e4a" d="M0 25h58q5 0 5-6V11q0-7 7-7h122q7 0 7 7v8q0 6 6 6h519v25H0Z"/>
+  <g stroke="#e5c56b" fill="none" transform="translate(79 15)">
    <rect x="-4" y="-4" width="8" height="8"/><rect x="-4" y="-4" width="8" height="8" transform="rotate(45)"/>
   </g>
-  <rect x="69" y="29" width="612" height="17" rx="9" fill="#171e24"/>
-  <g stroke="#bdc5ca" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.2" fill="none">
+  <rect x="69" y="29" width="612" height="17" rx="9" fill="#08111f"/>
+  <g stroke="#c5c7cc" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.2" fill="none">
    <path d="M183 12l5 5m0-5-5 5m31-2h8m-4-4v8M18 34l-4 4 4 4m-4-4h8m13-4 4 4-4 4m-4-4h8m20-1a4 4 0 1 0 0 3m0-6v3h-3"/>
    <path d="M82 36v-1a2 2 0 0 1 4 0v1m-5 0h6v5h-6zM668 33l1.4 3 3.5.4-2.6 2.3.7 3.3-3-1.7-3 1.7.7-3.3-2.6-2.3 3.5-.4Z"/>
   </g>
-  <circle cx="696" cy="38" r="6" fill="#6b8989"/>
-  <path d="M712 34v8" stroke="#bbb" stroke-width="2" stroke-dasharray="1.6 1.6"/>
+  <circle cx="696" cy="38" r="6" fill="#46628a"/>
+  <path d="M712 34v8" stroke="#c5c7cc" stroke-width="2" stroke-dasharray="1.6 1.6"/>
  </svg>
  <img data-key="web" style="top:50px;width:724px;height:407.25px">
 </div>
 """
 
 BANNER = """
-.banner .stage{background-position:100% 0;background-size:68% 100%;background-color:#071a1e;filter:none}
+.banner .stage{background-position:100% 0;background-size:68% 100%;background-color:#08111f;filter:none}
 .banner .floor{left:37%;top:71%}
 .banner .haze{background:
- linear-gradient(90deg,#06191e 0%,#081e22 32%,#081e22cc 40%,transparent 60%),
- radial-gradient(ellipse 30% 60% at 72% 70%,#2eb7a935,transparent),
- radial-gradient(ellipse 32% 50% at 68% 0%,#ffc26a42,transparent)}
+ linear-gradient(90deg,#08111f 0%,#0c1728 32%,#0c1728cc 40%,transparent 60%),
+ radial-gradient(ellipse 30% 60% at 72% 70%,#1a345c50,transparent),
+ radial-gradient(ellipse 32% 50% at 68% 0%,#e5c56b38,transparent)}
 .copy{position:absolute;left:41px;top:0;width:600px;height:100%;display:flex;
  flex-direction:column;align-items:center;justify-content:center;white-space:nowrap;
- background:radial-gradient(ellipse at 50% 32%,#277d7336,transparent 67%)}
+ background:radial-gradient(ellipse at 50% 32%,#1a345c44,transparent 67%)}
 .social .copy{width:487px;left:48px}
-.seal{position:relative;width:153px;height:153px;border-radius:50%;border:1.6px solid #ffdc94;
- box-shadow:0 0 0 5px #0e3033,0 0 0 6px #d9bc726e,0 0 62px #edbb5d26}
+.seal{position:relative;width:153px;height:153px;border-radius:50%;border:1.6px solid #e5c56b;
+ box-shadow:0 0 0 5px #0f1c31,0 0 0 6px #d4af376e,0 0 62px #d4af3726}
 .seal img{width:100%;height:100%;border-radius:50%}
 .seal:after,.seal:before{content:'';position:absolute;width:135px;height:1px;top:50%;
- background:linear-gradient(90deg,#f7db9d99,transparent);left:115%}
+ background:linear-gradient(90deg,#f0dc9c99,transparent);left:115%}
 .seal:before{left:auto;right:115%;transform:rotate(180deg)}
 .social .seal{width:129px;height:129px}
-h1{font:normal 88px/1.16 Georgia,serif;letter-spacing:-3px;color:#fffaf0;margin:27px 0 2px;
+h1{font:normal 88px/1.16 Georgia,serif;letter-spacing:-3px;color:#f4f1e8;margin:27px 0 2px;
  text-shadow:0 3px 12px #0004}
-h1 span{color:#f5d28c}
+h1 span{color:#e5c56b}
 .social h1{font-size:74px;margin-top:24px}
-h2{font:700 43px/1.6 Amiri;color:#f7d797}
+h2{font:700 43px/1.6 Amiri;color:#f0dc9c}
 .social h2{font-size:37px}
 .rule{position:relative;margin:16px 0 23px;width:330px;height:18px;
- background:linear-gradient(90deg,transparent,#cfad67 43%,transparent 43% 57%,#cfad67 57%,transparent) center/100% 1px no-repeat}
-.rule:after,.rule:before{position:absolute;content:'';width:12px;height:12px;border:1px solid #dbbf7f;left:158px;top:2px}
+ background:linear-gradient(90deg,transparent,#d4af37 43%,transparent 43% 57%,#d4af37 57%,transparent) center/100% 1px no-repeat}
+.rule:after,.rule:before{position:absolute;content:'';width:12px;height:12px;border:1px solid #e5c56b;left:158px;top:2px}
 .rule:before{transform:rotate(45deg)}
-p{font-size:21px;font-weight:500;color:#f1f6f6}
+p{font-size:21px;font-weight:500;color:#f4f1e8}
 .social p{font-size:20px}
 .tags{position:relative;display:flex;justify-content:center;gap:10px;margin-top:27px}
 .tags span{padding:9px 15px 10px;font-size:16px;font-weight:600;line-height:1.2;
- color:#f4e0b4;background:linear-gradient(160deg,#ebce8d16,#d7c49508);
- border:1px solid #c9ae7166;border-radius:32px}
+ color:#f0dc9c;background:linear-gradient(160deg,#d4af3718,#f0dc9c08);
+ border:1px solid #d4af3766;border-radius:32px}
 .social .tags{display:grid;grid-template-columns:auto auto;margin-top:24px;text-align:center}
 .social .tags span{font-size:17px;padding:9px 20px}
 """
@@ -373,13 +407,14 @@ def encode(image, path, limit):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("backdrop", type=Path)
+    parser.add_argument("backdrop", nargs="?", type=Path, default=GET / "bg-dark.webp")
     args = parser.parse_args()
     if not (SITE / "appinfo.json").is_file() or SITE.name != "standalone":
         raise RuntimeError("Build dist/standalone before capturing visuals")
-    with browser(QuietHandler) as (client, base):
+    mime = {".webp": "image/webp", ".png": "image/png"}.get(args.backdrop.suffix.lower(), "image/jpeg")
+    with browser(VisualsHandler) as (client, base):
         assets = screens(client, base)
-        assets["backdrop"] = uri(args.backdrop.read_bytes(), "image/jpeg")
+        assets["backdrop"] = uri(args.backdrop.read_bytes(), mime)
         assets["icon"] = uri((ROOT / "server/mobile-assets/app-icon-512.png").read_bytes())
         client.send("Page.navigate", {"url": "about:blank"})
         wait_for(client, "location.href === 'about:blank'")

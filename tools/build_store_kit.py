@@ -23,8 +23,9 @@ from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont, ImageOps
 from qa_contrast import CDP, QuietHandler, find_chrome
 
 ROOT = Path(__file__).resolve().parents[1]
-SITE = ROOT / "dist/standalone"
-OUTPUT = ROOT / "dist/store-kit"
+DIST = Path(os.environ.get("ITV_DIST") or ROOT / "dist")
+SITE = DIST / "standalone"
+OUTPUT = DIST / "store-kit"
 PROOFS = ROOT / "docs/stores/assets"
 
 
@@ -42,10 +43,10 @@ def ensure_standalone():
         subprocess.run([sys.executable, str(ROOT / "tools/build_standalone.py")], check=True)
 FONTS = Path(os.environ.get("WINDIR", "C:/Windows")) / "Fonts"
 SHOTS = [
-    ("01-newtab-dark-en", "en", "damascus-teal", ""),
-    ("02-newtab-dark-ar", "ar", "damascus-teal", ""),
-    ("03-mushaf-ar", "ar", "damascus-teal", "#mushaf"),
-    ("04-scholars-hub", "ar", "damascus-teal", "#scholars"),
+    ("01-newtab-dark-en", "en", "royal-navy", ""),
+    ("02-newtab-dark-ar", "ar", "royal-navy", ""),
+    ("03-mushaf-ar", "ar", "royal-navy", "#mushaf"),
+    ("04-scholars-hub", "ar", "royal-navy", "#scholars"),
     ("05-andalus-sand-light", "en", "andalus-sand", ""),
 ]
 
@@ -74,19 +75,19 @@ def store_icon(icon):
 
 
 def promo(icon, size):
-    """Two compositions with a gold seal and eight-point stars on Damascus Teal."""
+    """Two compositions with a gold seal and eight-point stars on Royal Navy."""
     small = size[0] == 440
     scale = 3 if small else 2
     w, h = (x * scale for x in size)
-    bg = Image.open(SITE / "assets/img/bg-theme-teal.webp").convert("RGB")
+    bg = Image.open(SITE / "assets/img/bg-sanctuary.webp").convert("RGB")
     canvas = ImageOps.fit(bg, (w, h), method=Image.Resampling.LANCZOS)
     cx, cy, radius = (220, 84, 54) if small else (1080, 280, 157)
     x, y, r = (v * scale for v in (cx, cy, radius))
     glow = Image.new("L", (w, h))
     ImageDraw.Draw(glow).ellipse((x-r, y-r, x+r, y+r), fill=190)
-    canvas.paste("#1D9587", (0, 0, w, h), glow.filter(ImageFilter.GaussianBlur(r)))
+    canvas.paste("#1A345C", (0, 0, w, h), glow.filter(ImageFilter.GaussianBlur(r)))
     draw = ImageDraw.Draw(canvas, "RGBA")
-    gold = "#F6D58E"
+    gold = "#E5C56B"
 
     def star(a, b, outer, color, width):
         points = []
@@ -97,7 +98,7 @@ def promo(icon, size):
         draw.line(points, fill=color, width=width, joint="curve")
 
     for i in range(2 if small else 7):
-        star(x, y, r * (1.45 + i * .185), (231, 192, 115, 124 - 18*i), scale)
+        star(x, y, r * (1.45 + i * .185), (212, 175, 55, 124 - 18*i), scale)
     mask = Image.new("L", (2*r, 2*r))
     ImageDraw.Draw(mask).ellipse((0, 0, 2*r-1, 2*r-1), fill=255)
     canvas.paste(icon.resize(mask.size, Image.Resampling.LANCZOS), (x-r, y-r), mask)
@@ -110,14 +111,14 @@ def promo(icon, size):
 
     if small:
         label("Islamic TV OS", "georgia.ttf", 44, (220, 186), gold)
-        label("Prayer times and Quran in every new tab", "segoeui.ttf", 17, (220, 234), "#E1F4EF")
+        label("Prayer times and Quran in every new tab", "segoeui.ttf", 17, (220, 234), "#F4F1E8")
     else:
-        label("N E W   T A B", "seguisb.ttf", 23, (443, 159), "#B2E3D9")
+        label("N E W   T A B", "seguisb.ttf", 23, (443, 159), "#C9D6EA")
         label("Islamic TV OS", "georgia.ttf", 105, (443, 260), gold)
         star(443*scale, 347*scale, 9*scale, gold, scale)
         for a, b in ((267, 421), (465, 619)):
             draw.line((a*scale, 347*scale, b*scale, 347*scale), fill=gold, width=scale)
-        label("Prayer times, Quran and daily reminders", "segoeui.ttf", 33, (443, 410), "#E1F4EF")
+        label("Prayer times, Quran and daily reminders", "segoeui.ttf", 33, (443, 410), "#F4F1E8")
     return canvas.resize(size, Image.Resampling.LANCZOS)
 
 
@@ -125,10 +126,21 @@ class NewTabHandler(QuietHandler):
     """Apply the same root marker as build_extension.py without modifying the site."""
 
     def do_GET(self):
-        if urllib.parse.urlsplit(self.path).path != "/index.html":
+        parts = urllib.parse.urlsplit(self.path)
+        if parts.path == "/js/extension-platform.js":
+            body = b"window.__ISLAMIC_TV_PLATFORM__ = 'extension';\n"
+            self.send_response(200)
+            self.send_header("Content-Type", "application/javascript; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
+        if parts.path != "/index.html":
             return super().do_GET()
         html = (SITE / "index.html").read_bytes().replace(
             b"<html ", b'<html data-mode="newtab" ', 1)
+        html = html.replace(
+            b"<script ", b'<script src="js/extension-platform.js"></script>\n  <script ', 1)
         self.send_response(200)
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.send_header("Content-Length", str(len(html)))
@@ -147,11 +159,11 @@ def browser(handler_class=NewTabHandler):
         threading.Thread(target=server.serve_forever, daemon=True).start()
         base = f"http://127.0.0.1:{server.server_port}/index.html"
         proc = subprocess.Popen([
-            chrome, "--headless=new", "--no-first-run", "--no-default-browser-check",
+            chrome, "--headless=new", "--mute-audio", "--no-first-run", "--no-default-browser-check",
             "--disable-background-networking", "--disable-sync",
             "--remote-debugging-port=0",
             f"--user-data-dir={profile}", "about:blank"
-        ], stderr=subprocess.DEVNULL)
+        ], stderr=subprocess.DEVNULL, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         client = None
         try:
             for _ in range(100):
@@ -176,6 +188,15 @@ def browser(handler_class=NewTabHandler):
             client.send("Page.enable")
             client.send("Page.addScriptToEvaluateOnNewDocument", {"source": """
                 if (location.href.startsWith(%s)) {
+                    // Deterministic Tuesday daytime (6 Rajab 1448 AH, 15:08 Cairo) for crisp daytime Mushaf and untruncated dates.
+                    const T0 = Date.UTC(2026, 11, 15, 13, 8, 46);
+                    const RealDate = Date;
+                    class FrozenDate extends RealDate {
+                        constructor(...a) { if (a.length) super(...a); else super(T0); }
+                        static now() { return T0; }
+                    }
+                    FrozenDate.UTC = RealDate.UTC; FrozenDate.parse = RealDate.parse;
+                    window.Date = FrozenDate;
                     const query = new URLSearchParams(location.search);
                     const saved = JSON.stringify({
                         wizardDone: true, wizardPending: false,
@@ -239,7 +260,7 @@ def capture(client, base, name, lang, theme, section):
     if section == "":
         # Advance to an uplifting serenity verse (Ash-Sharh 94:5) instead of a condolence verse.
         client.eval("""(() => {
-            const btn = document.querySelector('[data-action="nextCard"]');
+            const btn = document.querySelector('[data-action="cardNext"]');
             for (let i = 0; i < 80; i++) {
                 const txt = document.querySelector('#pc-body')?.innerText || '';
                 if (txt.includes('العُسْرِ') || txt.includes('بِذِكْرِ اللَّهِ') || txt.includes('فَتَرْضَى')) break;

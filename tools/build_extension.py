@@ -26,7 +26,7 @@ STANDALONE_DIR = ROOT / "dist" / "standalone"
 ICON_SRC = ROOT / "server" / "mobile-assets" / "app-icon-512.png"
 VERSION = "6.5.0"
 
-SKIP_FILES = {"get.html", "appinfo.json", "manifest.webmanifest", "sw.js", ".nojekyll", "README-STANDALONE.md"}
+SKIP_FILES = {"get.html", "appinfo.json", "manifest.webmanifest", "sw.js", ".nojekyll", "README-STANDALONE.md", "resources"}
 
 
 class ExtensionHTML(HTMLParser):
@@ -154,7 +154,7 @@ def build_target(target_name: str, out_dir: Path, zip_path: Path, firefox: bool 
         "default_locale": "en",
         "name": "__MSG_extName__",
         "homepage_url": "https://islamicdevcoder.github.io/islamic-tv-os/get.html",
-        "short_name": "Islamic TV",
+        "short_name": "Islamic TV OS",
         "version": VERSION,
         "description": "__MSG_extDesc__",
         "icons": {
