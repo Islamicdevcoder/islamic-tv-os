@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lang">en</string>
+    <string name="exit_hint">Press Back again to exit</string>
+    <string name="no_link_app">No app available to open this link</string>
+    <string name="no_audio_picker">No app available to choose audio files</string>
+    <string name="update_none">Up to date</string>
+    <string name="update_check_failed">Couldn\'t check for updates</string>
+    <string name="update_title">Update available: %1$s</string>
+    <string name="update_body">We check for updates automatically. After the download, Android will ask you to approve the installation.</string>
+    <string name="update_now">Update now</string>
+    <string name="update_later">In 7 days</string>
+    <string name="update_loading">Downloading the update…</string>
+    <string name="update_failed">The update couldn\'t be downloaded or verified</string>
+    <string name="install_allow">Allow installs from this app in Settings</string>
+    <string name="no_installer">Couldn\'t open the package installer</string>
+</resources>

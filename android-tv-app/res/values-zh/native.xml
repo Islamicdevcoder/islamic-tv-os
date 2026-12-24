@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lang">zh</string>
+    <string name="exit_hint">再按一次返回键退出</string>
+    <string name="no_link_app">没有可打开此链接的应用</string>
+    <string name="no_audio_picker">没有可选择音频文件的应用</string>
+    <string name="update_none">已是最新版本</string>
+    <string name="update_check_failed">无法检查更新</string>
+    <string name="update_title">有可用更新：%1$s</string>
+    <string name="update_body">我们会自动检查更新。下载完成后，Android 会请您确认安装。</string>
+    <string name="update_now">立即更新</string>
+    <string name="update_later">7 天后</string>
+    <string name="update_loading">正在下载更新…</string>
+    <string name="update_failed">无法下载或验证更新</string>
+    <string name="install_allow">请在设置中允许此应用安装软件</string>
+    <string name="no_installer">无法打开软件包安装程序</string>
+</resources>

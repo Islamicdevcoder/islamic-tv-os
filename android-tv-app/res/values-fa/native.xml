@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lang">fa</string>
+    <string name="exit_hint">برای خروج دوباره بازگشت را بزنید</string>
+    <string name="no_link_app">برنامه‌ای برای باز کردن این پیوند نیست</string>
+    <string name="no_audio_picker">برنامه‌ای برای انتخاب فایل صوتی نیست</string>
+    <string name="update_none">به‌روز است</string>
+    <string name="update_check_failed">بررسی به‌روزرسانی ممکن نشد</string>
+    <string name="update_title">به‌روزرسانی موجود است: %1$s</string>
+    <string name="update_body">به‌روزرسانی‌ها خودکار بررسی می‌شوند. پس از بارگیری، Android برای نصب از شما تأیید می‌خواهد.</string>
+    <string name="update_now">اکنون به‌روزرسانی کن</string>
+    <string name="update_later">۷ روز دیگر</string>
+    <string name="update_loading">در حال بارگیری به‌روزرسانی…</string>
+    <string name="update_failed">به‌روزرسانی بارگیری یا تأیید نشد</string>
+    <string name="install_allow">در تنظیمات، نصب از این برنامه را مجاز کنید</string>
+    <string name="no_installer">نصب‌کننده بسته باز نشد</string>
+</resources>

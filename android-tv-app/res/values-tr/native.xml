@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lang">tr</string>
+    <string name="exit_hint">Çıkmak için Geri tuşuna tekrar basın</string>
+    <string name="no_link_app">Bu bağlantıyı açacak uygulama yok</string>
+    <string name="no_audio_picker">Ses dosyası seçecek uygulama yok</string>
+    <string name="update_none">Güncel</string>
+    <string name="update_check_failed">Güncellemeler denetlenemedi</string>
+    <string name="update_title">Güncelleme var: %1$s</string>
+    <string name="update_body">Güncellemeler otomatik denetlenir. İndirme bitince Android kurulum için onayınızı ister.</string>
+    <string name="update_now">Şimdi güncelle</string>
+    <string name="update_later">7 gün sonra</string>
+    <string name="update_loading">Güncelleme indiriliyor…</string>
+    <string name="update_failed">Güncelleme indirilemedi veya doğrulanamadı</string>
+    <string name="install_allow">Ayarlar\'dan bu uygulamanın yükleme yapmasına izin verin</string>
+    <string name="no_installer">Paket yükleyici açılamadı</string>
+</resources>

@@ -127,7 +127,7 @@ final class OtaUpdater {
                 foreground(() -> {
                     busy = false;
                     if (release == null) {
-                        if (manual) toast("التطبيق محدّث · Up to date");
+                        if (manual) toast(R.string.update_none);
                     } else if (manual || System.currentTimeMillis() >= until
                             || !release.tag.equals(prefs.getString(SNOOZE_TAG, ""))) {
                         offer(release);
@@ -136,7 +136,7 @@ final class OtaUpdater {
             } catch (Exception failure) {
                 foreground(() -> {
                     busy = false;
-                    if (manual) toast("تعذّر البحث عن تحديثات · Update check failed");
+                    if (manual) toast(R.string.update_check_failed);
                 });
             }
         });
@@ -168,11 +168,10 @@ final class OtaUpdater {
             scheduleReminder();
         };
         dialog = new AlertDialog.Builder(activity)
-                .setTitle("تحديث جديد متاح · Update Available: v" + release.version())
-                .setMessage("نبحث عن التحديثات تلقائيًا. بعد التنزيل، سيطلب منك Android الموافقة على التثبيت."
-                        + "\n\nWe check for updates automatically. After download, Android will ask you to approve installation.")
-                .setPositiveButton("تنزيل · Download", (d, button) -> download(release))
-                .setNegativeButton("بعد ٧ أيام · Later (7 days)", (d, button) -> later.run())
+                .setTitle(AppText.get(activity, R.string.update_title, "v" + release.version()))
+                .setMessage(AppText.get(activity, R.string.update_body))
+                .setPositiveButton(AppText.get(activity, R.string.update_now), (d, button) -> download(release))
+                .setNegativeButton(AppText.get(activity, R.string.update_later), (d, button) -> later.run())
                 .setOnCancelListener(d -> later.run())
                 .setOnDismissListener(d -> dialog = null)
                 .show();
@@ -181,7 +180,7 @@ final class OtaUpdater {
 
     private void download(OtaRelease release) {
         busy = true;
-        toast("جارٍ تنزيل التحديث · Downloading update");
+        toast(R.string.update_loading);
         worker.execute(() -> {
             File partial = null;
             try {
@@ -203,7 +202,7 @@ final class OtaUpdater {
             } catch (Exception failure) {
                 foreground(() -> {
                     busy = false;
-                    toast("تعذّر تنزيل التحديث أو التحقق منه · Update download or verification failed");
+                    toast(R.string.update_failed);
                 });
             } finally {
                 if (partial != null) partial.delete();
@@ -246,7 +245,7 @@ final class OtaUpdater {
     private void install(boolean allowSettings) {
         busy = false;
         if (Build.VERSION.SDK_INT >= 26 && !activity.getPackageManager().canRequestPackageInstalls()) {
-            toast("اسمح بالتثبيت من هذا التطبيق · Allow installs from this app in Settings");
+            toast(R.string.install_allow);
             if (allowSettings) {
                 Intent settings = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
                         Uri.parse("package:" + activity.getPackageName()));
@@ -262,11 +261,11 @@ final class OtaUpdater {
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
         if (!ApkFileProvider.verifiedFile(activity).isFile()
                 || !(launch(install) || launch(install.setAction(Intent.ACTION_VIEW)))) {
-            toast("تعذّر فتح مثبّت الحزم · Package installer unavailable");
+            toast(R.string.no_installer);
         }
     }
 
-    private void toast(String text) {
-        Toast.makeText(activity, text, Toast.LENGTH_LONG).show();
+    private void toast(int text) {
+        Toast.makeText(activity, AppText.get(activity, text), Toast.LENGTH_LONG).show();
     }
 }

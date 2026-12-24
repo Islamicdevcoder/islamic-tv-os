@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lang">ru</string>
+    <string name="exit_hint">Нажмите «Назад» ещё раз для выхода</string>
+    <string name="no_link_app">Нет приложения для открытия этой ссылки</string>
+    <string name="no_audio_picker">Нет приложения для выбора аудиофайлов</string>
+    <string name="update_none">Последняя версия</string>
+    <string name="update_check_failed">Не удалось проверить обновления</string>
+    <string name="update_title">Доступно обновление: %1$s</string>
+    <string name="update_body">Обновления проверяются автоматически. После загрузки Android попросит подтвердить установку.</string>
+    <string name="update_now">Обновить сейчас</string>
+    <string name="update_later">Через 7 дней</string>
+    <string name="update_loading">Загружаем обновление…</string>
+    <string name="update_failed">Не удалось загрузить или проверить обновление</string>
+    <string name="install_allow">Разрешите установку из этого приложения в настройках</string>
+    <string name="no_installer">Не удалось открыть установщик</string>
+</resources>

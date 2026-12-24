@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lang">sw</string>
+    <string name="exit_hint">Bonyeza Rudi tena ili kutoka</string>
+    <string name="no_link_app">Hakuna programu ya kufungua kiungo hiki</string>
+    <string name="no_audio_picker">Hakuna programu ya kuchagua faili za sauti</string>
+    <string name="update_none">Imesasishwa</string>
+    <string name="update_check_failed">Imeshindwa kuangalia masasisho</string>
+    <string name="update_title">Sasisho linapatikana: %1$s</string>
+    <string name="update_body">Tunaangalia masasisho kiotomatiki. Baada ya kupakua, Android itakuomba uidhinishe usakinishaji.</string>
+    <string name="update_now">Sasisha sasa</string>
+    <string name="update_later">Baada ya siku 7</string>
+    <string name="update_loading">Inapakua sasisho…</string>
+    <string name="update_failed">Sasisho halikuweza kupakuliwa au kuthibitishwa</string>
+    <string name="install_allow">Ruhusu usakinishaji kutoka programu hii kwenye Mipangilio</string>
+    <string name="no_installer">Imeshindwa kufungua kisakinishi</string>
+</resources>

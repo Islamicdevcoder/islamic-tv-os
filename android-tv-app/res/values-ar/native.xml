@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lang">ar</string>
+    <string name="exit_hint">اضغط رجوع مرة أخرى للخروج</string>
+    <string name="no_link_app">لا يوجد تطبيق لفتح هذا الرابط</string>
+    <string name="no_audio_picker">لا يوجد تطبيق لاختيار الملفات الصوتية</string>
+    <string name="update_none">أنت على أحدث إصدار</string>
+    <string name="update_check_failed">تعذّر البحث عن تحديثات</string>
+    <string name="update_title">تحديث جديد متاح: %1$s</string>
+    <string name="update_body">نبحث عن التحديثات تلقائيًا. بعد التنزيل، سيطلب منك Android الموافقة على التثبيت.</string>
+    <string name="update_now">حدّث الآن</string>
+    <string name="update_later">بعد ٧ أيام</string>
+    <string name="update_loading">جارٍ تحميل التحديث…</string>
+    <string name="update_failed">تعذّر تنزيل التحديث أو التحقق منه</string>
+    <string name="install_allow">اسمح بالتثبيت من هذا التطبيق في الإعدادات</string>
+    <string name="no_installer">تعذّر فتح مثبّت الحزم</string>
+</resources>

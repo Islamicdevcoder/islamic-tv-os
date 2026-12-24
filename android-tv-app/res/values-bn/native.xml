@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lang">bn</string>
+    <string name="exit_hint">বের হতে আবার ব্যাক চাপুন</string>
+    <string name="no_link_app">এই লিংক খোলার মতো কোনো অ্যাপ নেই</string>
+    <string name="no_audio_picker">অডিও ফাইল বাছাইয়ের কোনো অ্যাপ নেই</string>
+    <string name="update_none">সর্বশেষ সংস্করণ</string>
+    <string name="update_check_failed">আপডেট দেখা যায়নি</string>
+    <string name="update_title">নতুন আপডেট আছে: %1$s</string>
+    <string name="update_body">আমরা স্বয়ংক্রিয়ভাবে আপডেট দেখি। ডাউনলোডের পর Android ইনস্টলের অনুমতি চাইবে।</string>
+    <string name="update_now">এখনই আপডেট করুন</string>
+    <string name="update_later">৭ দিন পরে</string>
+    <string name="update_loading">আপডেট ডাউনলোড হচ্ছে…</string>
+    <string name="update_failed">আপডেট ডাউনলোড বা যাচাই করা যায়নি</string>
+    <string name="install_allow">সেটিংসে এই অ্যাপ থেকে ইনস্টলের অনুমতি দিন</string>
+    <string name="no_installer">প্যাকেজ ইনস্টলার খোলা যায়নি</string>
+</resources>

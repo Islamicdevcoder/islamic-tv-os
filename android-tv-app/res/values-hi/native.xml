@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lang">hi</string>
+    <string name="exit_hint">बाहर निकलने के लिए फिर से बैक दबाएँ</string>
+    <string name="no_link_app">यह लिंक खोलने के लिए कोई ऐप नहीं है</string>
+    <string name="no_audio_picker">ऑडियो फ़ाइलें चुनने के लिए कोई ऐप नहीं है</string>
+    <string name="update_none">अप-टू-डेट</string>
+    <string name="update_check_failed">अपडेट की जाँच नहीं हो सकी</string>
+    <string name="update_title">अपडेट उपलब्ध है: %1$s</string>
+    <string name="update_body">हम अपडेट अपने-आप जाँचते हैं। डाउनलोड के बाद Android इंस्टॉल की अनुमति माँगेगा।</string>
+    <string name="update_now">अभी अपडेट करें</string>
+    <string name="update_later">7 दिन बाद</string>
+    <string name="update_loading">अपडेट डाउनलोड हो रहा है…</string>
+    <string name="update_failed">अपडेट डाउनलोड या सत्यापित नहीं हो सका</string>
+    <string name="install_allow">सेटिंग्स में इस ऐप से इंस्टॉल की अनुमति दें</string>
+    <string name="no_installer">पैकेज इंस्टॉलर नहीं खुला</string>
+</resources>

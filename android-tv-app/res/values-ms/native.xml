@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lang">ms</string>
+    <string name="exit_hint">Tekan Kembali sekali lagi untuk keluar</string>
+    <string name="no_link_app">Tiada aplikasi untuk membuka pautan ini</string>
+    <string name="no_audio_picker">Tiada aplikasi untuk memilih fail audio</string>
+    <string name="update_none">Terkini</string>
+    <string name="update_check_failed">Gagal menyemak kemas kini</string>
+    <string name="update_title">Kemas kini tersedia: %1$s</string>
+    <string name="update_body">Kami menyemak kemas kini secara automatik. Selepas muat turun, Android akan meminta kelulusan pemasangan.</string>
+    <string name="update_now">Kemas kini sekarang</string>
+    <string name="update_later">7 hari lagi</string>
+    <string name="update_loading">Memuat turun kemas kini…</string>
+    <string name="update_failed">Kemas kini gagal dimuat turun atau disahkan</string>
+    <string name="install_allow">Benarkan pemasangan daripada aplikasi ini dalam Tetapan</string>
+    <string name="no_installer">Pemasang pakej tidak dapat dibuka</string>
+</resources>

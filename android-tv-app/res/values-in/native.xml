@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lang">id</string>
+    <string name="exit_hint">Tekan Kembali sekali lagi untuk keluar</string>
+    <string name="no_link_app">Tidak ada aplikasi untuk membuka tautan ini</string>
+    <string name="no_audio_picker">Tidak ada aplikasi untuk memilih berkas audio</string>
+    <string name="update_none">Sudah terbaru</string>
+    <string name="update_check_failed">Gagal memeriksa pembaruan</string>
+    <string name="update_title">Pembaruan tersedia: %1$s</string>
+    <string name="update_body">Kami memeriksa pembaruan secara otomatis. Setelah unduhan selesai, Android akan meminta persetujuan pemasangan.</string>
+    <string name="update_now">Perbarui sekarang</string>
+    <string name="update_later">7 hari lagi</string>
+    <string name="update_loading">Mengunduh pembaruan…</string>
+    <string name="update_failed">Pembaruan gagal diunduh atau diverifikasi</string>
+    <string name="install_allow">Izinkan pemasangan dari aplikasi ini di Setelan</string>
+    <string name="no_installer">Penginstal paket tidak dapat dibuka</string>
+</resources>

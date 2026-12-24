@@ -67,7 +67,7 @@ public final class MainActivity extends Activity {
         hideSystemBars();
 
         web = new WebView(this);
-        web.setBackgroundColor(0xFF0A1424);
+        web.setBackgroundColor(0xFF08111F); // Royal Navy, the first-run theme
         web.setHorizontalScrollBarEnabled(false);
         web.setVerticalScrollBarEnabled(false);
         WebSettings settings = web.getSettings();
@@ -102,7 +102,7 @@ public final class MainActivity extends Activity {
                     startActivityForResult(picker, PICK_AUDIO);
                 } catch (RuntimeException unavailable) {
                     finishAudioPicker(null);
-                    Toast.makeText(MainActivity.this, "Audio picker unavailable", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(MainActivity.this, AppText.get(MainActivity.this, R.string.no_audio_picker), Toast.LENGTH_SHORT).show();
                 }
                 return true;
             }
@@ -114,6 +114,9 @@ public final class MainActivity extends Activity {
                 if (url != null && local(Uri.parse(url)) && view.getUrl() != null
                         && local(Uri.parse(view.getUrl()))) {
                     if ("checkNow".equals(defaultValue)) ota.checkNow();
+                    else if (defaultValue != null && defaultValue.startsWith("language:")) {
+                        AppText.saveLanguage(MainActivity.this, defaultValue.substring("language:".length()));
+                    }
                     else if ("listInstalledApps".equals(defaultValue)) reply = listInstalledApps();
                     else if (defaultValue != null && defaultValue.startsWith("launchApp:")) {
                         reply = Boolean.toString(launchApp(defaultValue.substring("launchApp:".length())));
@@ -230,7 +233,12 @@ public final class MainActivity extends Activity {
                 + script + "\nfunction invoke(command){return window.prompt('" + bridgeToken + "',command);}"
                 + "window.AndroidTvOta={checkNow:function(){invoke('checkNow');}};"
                 + "window.AndroidTV={listInstalledApps:function(){return JSON.parse(invoke('listInstalledApps')||'[]');},"
-                + "launchApp:function(id){return invoke('launchApp:'+id)==='true';}};})();";
+                + "launchApp:function(id){return invoke('launchApp:'+id)==='true';}};"
+                // Native messages follow the page's language. This script can run twice in one page.
+                + "if(window.__nativeLang)return;window.__nativeLang=true;"
+                + "document.addEventListener('DOMContentLoaded',function(){var root=document.documentElement,last='';"
+                + "function report(){var lang=root.lang.split('-')[0];if(lang!==last)invoke('language:'+(last=lang));}"
+                + "report();new MutationObserver(report).observe(root,{attributes:true,attributeFilter:['lang']});});})();";
     }
 
     private Intent tvLauncher() {
@@ -330,7 +338,7 @@ public final class MainActivity extends Activity {
                     startActivity(new Intent(Intent.ACTION_VIEW, uri)
                             .addCategory(Intent.CATEGORY_BROWSABLE));
                 } catch (ActivityNotFoundException | SecurityException unavailable) {
-                    Toast.makeText(MainActivity.this, "No app available to open this link",
+                    Toast.makeText(MainActivity.this, AppText.get(MainActivity.this, R.string.no_link_app),
                             Toast.LENGTH_SHORT).show();
                 }
             }
@@ -435,7 +443,7 @@ public final class MainActivity extends Activity {
             } else {
                 lastBack = now;
                 exitHint = Toast.makeText(this,
-                        "اضغط رجوع مرة أخرى للخروج · Press Back again to exit", Toast.LENGTH_SHORT);
+                        AppText.get(this, R.string.exit_hint), Toast.LENGTH_SHORT);
                 exitHint.show();
             }
         });

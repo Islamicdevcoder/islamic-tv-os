@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lang">ur</string>
+    <string name="exit_hint">باہر نکلنے کے لیے دوبارہ واپس دبائیں</string>
+    <string name="no_link_app">یہ لنک کھولنے کے لیے کوئی ایپ نہیں</string>
+    <string name="no_audio_picker">آڈیو فائلیں منتخب کرنے کے لیے کوئی ایپ نہیں</string>
+    <string name="update_none">تازہ ترین ورژن</string>
+    <string name="update_check_failed">اپ ڈیٹس چیک نہیں ہو سکیں</string>
+    <string name="update_title">نئی اپ ڈیٹ دستیاب ہے: %1$s</string>
+    <string name="update_body">ہم اپ ڈیٹس خودکار طور پر چیک کرتے ہیں۔ ڈاؤن لوڈ کے بعد Android انسٹال کرنے کی منظوری مانگے گا۔</string>
+    <string name="update_now">ابھی اپ ڈیٹ کریں</string>
+    <string name="update_later">7 دن بعد</string>
+    <string name="update_loading">اپ ڈیٹ ڈاؤن لوڈ ہو رہی ہے…</string>
+    <string name="update_failed">اپ ڈیٹ ڈاؤن لوڈ یا تصدیق نہیں ہو سکی</string>
+    <string name="install_allow">سیٹنگز میں اس ایپ سے انسٹال کرنے کی اجازت دیں</string>
+    <string name="no_installer">پیکیج انسٹالر نہیں کھل سکا</string>
+</resources>
