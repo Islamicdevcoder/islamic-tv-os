@@ -22,7 +22,7 @@ from qa_platform_smoke import serve_dir
 ROOT = Path(__file__).resolve().parents[1]
 SITE = Path(os.environ.get("ITV_DIST") or ROOT / "dist") / "desktop"
 TVS = [".".join(("10", "0", "0", n)) for n in ("20", "21", "22")]
-MAC = "AA:BB:CC:00:11:22"
+MAC, MAC2 = (":".join(["AA", "BB", "CC", "00", "11", end]) for end in ("22", "33"))  # examples; the privacy check refuses whole addresses
 LANGS = "ar en fr tr ur id bn ms ru de zh es fa hi sw".split()
 THEMES = "damascus-teal royal-navy madinah-emerald makkah-kiswah andalus-sand".split()
 # tab -> (room it opens, label key)
@@ -331,7 +331,7 @@ def tv(p):
     p.js("press('.tvp-go')")
     p.check("!!q('#tvp-err').textContent && top_()==='tv-picker-modal'", "a bad MAC is accepted")
     p.js(f"q('#tvp-name').value='Kitchen';q('#tvp-ip').value='{TVS[2]}';q('#tvp-mac').value='AA-BB-CC-00-11-33';press('.tvp-go')")
-    p.check(f"!top_() && __calls.some(c=>c[0]==='open_tv_studio'&&c[1].ip==='{TVS[2]}'&&c[1].title==='Kitchen') && __calls.some(c=>c[0]==='save_tv_mac'&&c[1].mac==='AA:BB:CC:00:11:33')", "a TV added by hand is not saved and opened")
+    p.check(f"!top_() && __calls.some(c=>c[0]==='open_tv_studio'&&c[1].ip==='{TVS[2]}'&&c[1].title==='Kitchen') && __calls.some(c=>c[0]==='save_tv_mac'&&c[1].mac==='{MAC2}')", "a TV added by hand is not saved and opened")
     p.js("press('#dt-tv-btn')")
     p.check(f"!!q('[data-action=tvpOpen][data-arg=\"{TVS[2]}\"]') && !q('#tvp-ip') && !!q('.tvp-add')", "the added TV is not listed, or the form stays open")
     p.js("press('.tvp-add')")

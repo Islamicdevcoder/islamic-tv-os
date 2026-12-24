@@ -319,12 +319,21 @@ def check_ui(version, shot_dir=None):
         assert "Check for updates" in set_txt and f"v{version}" in set_txt, set_txt
         save_shot(c, shot_dir, "settings-updates-en")
         # The keyboard works in the row, and a failed check offers nothing to install
-        c.js("window.__QA_UPDATER__.checkErr='network:offline';window.__ISLAMIC_APP__.v54.setFocus(document.querySelector('[data-action=otaCheck]'))")
-        before = c.js("window.__QA_CALLS__.filter(x=>x.cmd==='check_app_update').length")
-        for kind in ("keyDown", "keyUp"):
-            c.call("Input.dispatchKeyEvent", type=kind, key="Enter", code="Enter", windowsVirtualKeyCode=13)
+        c.js("window.__QA_UPDATER__.checkErr='network:offline';1")
+        c.wait("!!document.querySelector('#settings-modal .is-focused')")  # Settings focuses its first button a frame after it opens
+        checks = "window.__QA_CALLS__.filter(x=>x.cmd==='check_app_update').length"
+        before = c.js(checks)
+        for _ in range(4):  # Settings may draw itself again just then on a busy computer, which moves the focus
+            c.wait("(()=>{const b=document.querySelector('[data-action=otaCheck]');if(b.classList.contains('is-focused'))return true;window.__ISLAMIC_APP__.v54.setFocus(b);return false})()")
+            for kind in ("keyDown", "keyUp"):
+                c.call("Input.dispatchKeyEvent", type=kind, key="Enter", code="Enter", windowsVirtualKeyCode=13)
+            try:
+                c.wait(f"{checks}>{before}", seconds=2)
+                break
+            except TimeoutError:
+                print("Enter was lost, trying again", flush=True)
         c.wait("!!document.querySelector('.dt-upd-status.is-err')")
-        assert c.js("window.__QA_CALLS__.filter(x=>x.cmd==='check_app_update').length") == before + 1, "Enter does not check exactly once"
+        assert c.js(checks) == before + 1, "Enter does not check exactly once"
         assert not c.js("(document.getElementById('ota-update-bar')||{innerText:''}).innerText.includes('Retry')"), "A failed check looks like a failed install"
 
         # The newest release has no update file: the release page answers instead of an error

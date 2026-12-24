@@ -44,6 +44,7 @@ def main():
 
     run("Versions", python("check_versions", *(["--tag", args.tag] if args.tag else [])))
     run("Release assets", python("check_release_assets"))
+    run("Privacy", python("check_privacy"))
     scripts = sorted((ROOT / "app/js").rglob("*.js"))
     scripts.extend(ROOT / p for p in ("android-app/studio-storage.js", "android-app/phone.js", "android-app/pair.js", "android-tv-app/tv-input.js"))
     run("JavaScript syntax", *(["node", "--check", path] for path in scripts))
