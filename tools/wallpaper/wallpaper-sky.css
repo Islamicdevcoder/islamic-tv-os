@@ -3,7 +3,7 @@
    wallpaper-sky.js derives from the window, so the page fills any monitor shape with no bars and no scaling blur. */
 
 html.wp-sky-on, html.wp-sky-on body { background: #050b18 !important; }
-html.wp-sky-on #stage { visibility: hidden !important; }
+html.wp-sky-on #stage { display: none !important; }
 
 /* ── TV style: the app's own home screen between the icon panels ── */
 html.wp-tv-on .wp-layer, html.wp-tv-on .wp-in { display: none; }
@@ -58,7 +58,7 @@ html.wp-tv-on body.mode-wallpaper #stage.is-wp-tall .showcase { width: 100%; max
 .wp-side-in span { font-size: calc(20 * var(--u)); color: var(--soft); line-height: 1.5; }
 .wp-side-in b { font-family: var(--f-classic); font-size: calc(33 * var(--u)); line-height: 1.45; color: var(--gold); text-wrap: balance; }
 .wp-side-in small { font-size: calc(17 * var(--u)); color: rgba(255, 255, 255, .74); line-height: 1.6; margin-top: calc(6 * var(--u)); }
-#wp.is-plain .wp-side-in { display: none; }
+#wp.is-plain .wp-side-in, #wp.is-plain .wp-side-art { display: none; }
 
 /* ── Content frame: between the panels, and the taskbar is never covered ── */
 .wp-in {

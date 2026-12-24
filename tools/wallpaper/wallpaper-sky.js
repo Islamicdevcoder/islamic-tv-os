@@ -137,9 +137,13 @@
       // Inside its panel the moon shows tonight's phase all day, softer in daylight.
       s = home; s.textContent = ''; x = s.clientWidth / u / 2; y = x * 1.95;
       el.moon.style.opacity = 0;
+      el.moon.style.display = 'none';
       s.style.opacity = (.9 + .1 * night).toFixed(2);
     } else {
-      el.moon.style.opacity = Math.max(0, Math.min(1, (night - .15) * 1.6)).toFixed(2);
+      var op = Math.max(0, Math.min(1, (night - .15) * 1.6));
+      el.moon.style.opacity = op.toFixed(2);
+      el.moon.style.display = op > 0 ? '' : 'none';
+      if (op <= 0) return;
     }
     s.setAttribute('viewBox', '0 0 ' + ((home ? s.clientWidth : W) / u).toFixed(1) + ' ' + ((home ? s.clientHeight : H) / u).toFixed(1));
     var g = svg('g', { transform: 'translate(' + x.toFixed(1) + ' ' + y.toFixed(1) + ') rotate(' + (lat >= 0 ? 18 : -18) + ')' }, s);
@@ -160,6 +164,7 @@
     if (opts.sky === 'night') { c = SKY.night; night = 1; }
     el.sky.style.background = 'radial-gradient(ellipse 75% 46% at ' + ((W + side('left') - side('right')) / W * 50).toFixed(1) + '% 84%, ' + c[2] + ' 0%, transparent 100%), linear-gradient(180deg, ' +
       c[0] + ' 0%, ' + c[1] + ' 52%, ' + mix(c[1], c[2], .8) + ' 86%)';
+    el.stars.style.display = night > 0 ? '' : 'none';
     el.stars.style.opacity = night.toFixed(2);
     el.lights.style.opacity = Math.min(1, night * 1.3).toFixed(2);
     el.far.setAttribute('fill', mix(mix(c[1], c[2], .45), '#081226', .42));
