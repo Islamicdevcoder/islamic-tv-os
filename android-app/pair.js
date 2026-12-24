@@ -9,7 +9,7 @@
     if (video.srcObject) video.srcObject.getTracks().forEach(track => track.stop());
     video.srcObject = null;
     video.hidden = true;
-    button.textContent = 'مسح رمز QR';
+    button.textContent = button.dataset.scan;
   }
   window.stopCamera = stop;
   window.__pairBack = () => {
@@ -22,7 +22,7 @@
     if (!video.hidden) return stop();
     const current = ++generation;
     video.hidden = false;
-    button.textContent = 'إغلاق الكاميرا';
+    button.textContent = button.dataset.close;
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         video: { facingMode: { ideal: 'environment' } }, audio: false
@@ -52,7 +52,8 @@
     } catch (_) {
       if (generation !== current) return;
       stop();
-      status.textContent = 'تعذّر فتح الكاميرا. اسمح باستخدامها أو أدخل عنوان التلفاز يدوياً.';
+      status.textContent = button.dataset.failed;
+      status.hidden = false;
     }
   };
   document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });
