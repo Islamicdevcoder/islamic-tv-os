@@ -275,22 +275,49 @@ jobs:
       - name: Install Tauri CLI
         working-directory: desktop-app
         run: npm ci
+      - name: Require desktop updater signing key for releases
+        if: github.event_name == 'push' || inputs.release_tag != ''
+        env:
+          HAS_UPDATER_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
+        run: |
+          if [[ "$HAS_UPDATER_KEY" != "true" ]]; then
+            echo "::error::TAURI_SIGNING_PRIVATE_KEY secret is required to sign desktop updater artifacts before publishing."
+            exit 1
+          fi
       - name: Test desktop shell
         working-directory: desktop-app/src-tauri
         run: cargo test --locked
       - name: Build native installers
         working-directory: desktop-app
-        run: npx tauri build --target ${{ matrix.target }} --bundles "${{ matrix.bundles }}"
+        shell: bash
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          HAS_UPDATER_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
+        run: |
+          args=(--target "${{ matrix.target }}" --bundles "${{ matrix.bundles }}")
+          if [[ "$HAS_UPDATER_KEY" == "true" ]]; then
+            args+=(--config '{"bundle":{"createUpdaterArtifacts":true}}')
+          fi
+          npx tauri build "${args[@]}"
       - name: Collect all required installers
         shell: bash
+        env:
+          HAS_UPDATER_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
         run: |
           mkdir installers
           bundle="desktop-app/src-tauri/target/${{ matrix.target }}/release/bundle"
           case "$RUNNER_OS" in
-            Windows) cp "$bundle"/nsis/*.exe "$bundle"/msi/*.msi installers/ ;;
+            Windows)
+              cp "$bundle"/nsis/*.exe "$bundle"/msi/*.msi installers/
+              if [[ "$HAS_UPDATER_KEY" == "true" ]]; then
+                cp "$bundle"/nsis/*.exe.sig "$bundle"/msi/*.msi.sig installers/
+              fi ;;
             Linux)
               version=$(python -c 'import json; print(json.load(open("desktop-app/src-tauri/tauri.conf.json"))["version"])')
               cp "$bundle"/appimage/*.AppImage "installers/Islamic.TV.OS_${version}_amd64.AppImage"
+              if [[ "$HAS_UPDATER_KEY" == "true" ]]; then
+                cp "$bundle"/appimage/*.AppImage.sig "installers/Islamic.TV.OS_${version}_amd64.AppImage.sig"
+              fi
               cp "$bundle"/deb/*.deb "installers/Islamic.TV.OS_${version}_amd64.deb" ;;
           esac
           # GitHub replaces spaces in asset names. Hash and publish the canonical names.
@@ -339,22 +366,46 @@ jobs:
       - name: Install Tauri CLI
         working-directory: desktop-app
         run: npm ci
+      - name: Require desktop updater signing key for releases
+        if: github.event_name == 'push' || inputs.release_tag != ''
+        env:
+          HAS_UPDATER_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
+        run: |
+          if [[ "$HAS_UPDATER_KEY" != "true" ]]; then
+            echo "::error::TAURI_SIGNING_PRIVATE_KEY secret is required to sign desktop updater artifacts before publishing."
+            exit 1
+          fi
       - name: Test desktop shell
         working-directory: desktop-app/src-tauri
         run: cargo test --locked
       - name: Build native installers
         working-directory: desktop-app
-        run: npx tauri build --target aarch64-apple-darwin --bundles "app,dmg"
-      - name: Collect disk image
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          HAS_UPDATER_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
+        run: |
+          args=(--target aarch64-apple-darwin --bundles "app,dmg")
+          if [[ "$HAS_UPDATER_KEY" == "true" ]]; then
+            args+=(--config '{"bundle":{"createUpdaterArtifacts":true}}')
+          fi
+          npx tauri build "${args[@]}"
+      - name: Collect disk image and updater bundle
+        env:
+          HAS_UPDATER_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
         run: |
           mkdir installers
           version=$(python -c 'import json; print(json.load(open("desktop-app/src-tauri/tauri.conf.json"))["version"])')
-          cp desktop-app/src-tauri/target/aarch64-apple-darwin/release/bundle/dmg/*.dmg "installers/Islamic.TV.OS_${version}_aarch64.dmg"
+          bundle="desktop-app/src-tauri/target/aarch64-apple-darwin/release/bundle"
+          cp "$bundle"/dmg/*.dmg "installers/Islamic.TV.OS_${version}_aarch64.dmg"
+          if [[ "$HAS_UPDATER_KEY" == "true" ]]; then
+            cp "$bundle"/macos/*.app.tar.gz "installers/Islamic.TV.OS_${version}_aarch64.app.tar.gz"
+            cp "$bundle"/macos/*.app.tar.gz.sig "installers/Islamic.TV.OS_${version}_aarch64.app.tar.gz.sig"
+          fi
       - uses: actions/upload-artifact@v4
         id: upload
         with:
           name: desktop-aarch64-apple-darwin
-          path: installers/*.dmg
+          path: installers/*
           if-no-files-found: error
           compression-level: 0
 
@@ -416,7 +467,7 @@ jobs:
               throw Error('Late attachment requires a published stable release')
             if (!release) return
             core.setOutput('id', release.id)
-            const metadata = ['SHA256SUMS.txt', 'update-manifest.json', 'update-manifest.json.sig']
+            const metadata = ['SHA256SUMS.txt', 'update-manifest.json', 'update-manifest.json.sig', 'latest.json']
             const existing = await github.paginate(github.rest.repos.listReleaseAssets,
               {...repo, release_id: release.id, per_page: 100})
             const recovered = []
@@ -454,7 +505,7 @@ jobs:
           RELEASE_SIGNING_PRIVATE_KEY: ${{ secrets.RELEASE_SIGNING_PRIVATE_KEY }}
         run: |
           python -I - <<'PY'
-          import ast, datetime, hashlib, json, os, pathlib, re, subprocess, zipfile
+          import ast, base64, datetime, hashlib, json, os, pathlib, re, subprocess, zipfile
           from cryptography.hazmat.primitives import serialization
           from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
           tag = os.environ['RELEASE_TAG']
@@ -471,21 +522,26 @@ jobs:
           pkg = pathlib.Path('packages')
           repo = os.environ['GITHUB_REPOSITORY']
           dmg = f'Islamic.TV.OS_{version}_aarch64.dmg'
+          mac_tar = f'Islamic.TV.OS_{version}_aarch64.app.tar.gz'
+          nsis = f'Islamic.TV.OS_{version}_x64-setup.exe'
+          msi = f'Islamic.TV.OS_{version}_x64_en-US.msi'
+          appimage = f'Islamic.TV.OS_{version}_amd64.AppImage'
           required = [
               f'Islamic.TV.OS_{version}_amd64.deb',
-              f'Islamic.TV.OS_{version}_amd64.AppImage',
-              f'Islamic.TV.OS_{version}_x64-setup.exe', f'Islamic.TV.OS_{version}_x64_en-US.msi',
+              appimage, appimage + '.sig',
+              nsis, nsis + '.sig',
+              msi, msi + '.sig',
               f'com.islamic.tv.sanctuary_{version}_all.ipk', 'com.islamic.tv.sanctuary.manifest.json',
               'Islamic-TV-Remote.apk', 'Islamic-TV-AndroidTV.apk', 'islamic-tv-wallpaper.zip',
               'islamic-tv-extension-chrome.zip', 'islamic-tv-extension-firefox.zip',
           ]
           if late:
               # Older releases predate the separate self-hosted web archive.
-              required.extend([dmg, 'islamic-tv.zip'])
+              required.extend([dmg, mac_tar, mac_tar + '.sig', 'islamic-tv.zip'])
           else:
               required.append('islamic-tv-standalone.zip')
-              if (pkg / dmg).exists():
-                  required.append(dmg)
+              if (pkg / dmg).exists() or (pkg / mac_tar).exists():
+                  required.extend([dmg, mac_tar, mac_tar + '.sig'])
           for name in required:
               if not (pkg / name).is_file() or not (pkg / name).stat().st_size:
                   raise SystemExit('Missing required release asset: ' + name)
@@ -493,6 +549,44 @@ jobs:
                   with zipfile.ZipFile(pkg / name) as apk:
                       if not {'AndroidManifest.xml', 'classes.dex'} <= set(apk.namelist()) or apk.testzip():
                           raise SystemExit('Invalid APK: ' + name)
+          # Verify every desktop updater signature matches the minisign key ID pinned in tauri.conf.json.
+          tauri_conf = json.loads(pathlib.Path('desktop-app/src-tauri/tauri.conf.json').read_text(encoding='utf-8'))
+          pubkey_b64 = tauri_conf.get('plugins', {}).get('updater', {}).get('pubkey', '').strip()
+          if not pubkey_b64:
+              raise SystemExit('Missing plugins.updater.pubkey in desktop-app/src-tauri/tauri.conf.json')
+          pub_lines = base64.b64decode(pubkey_b64).decode('utf-8').splitlines()
+          if len(pub_lines) < 2:
+              raise SystemExit('Invalid desktop updater public key')
+          pub_raw = base64.b64decode(pub_lines[1].strip())
+          if len(pub_raw) < 10:
+              raise SystemExit('Malformed desktop updater public key bytes')
+          expected_key_id = pub_raw[2:10]
+          def read_verified_sig(sig_name):
+              sig_text = (pkg / sig_name).read_text(encoding='utf-8').strip()
+              sig_lines = base64.b64decode(sig_text).decode('utf-8').splitlines()
+              if len(sig_lines) < 4:
+                  raise SystemExit('Malformed updater signature: ' + sig_name)
+              sig_raw = base64.b64decode(sig_lines[1].strip())
+              if len(sig_raw) < 10 or sig_raw[2:10] != expected_key_id:
+                  raise SystemExit('Updater signature key ID mismatch: ' + sig_name)
+              return sig_text
+          dl_base = f'https://github.com/{repo}/releases/download/{tag}/'
+          platforms = {
+              'windows-x86_64-nsis': {'signature': read_verified_sig(nsis + '.sig'), 'url': dl_base + nsis},
+              'windows-x86_64-msi': {'signature': read_verified_sig(msi + '.sig'), 'url': dl_base + msi},
+              'linux-x86_64-appimage': {'signature': read_verified_sig(appimage + '.sig'), 'url': dl_base + appimage},
+              'linux-x86_64': {'signature': read_verified_sig(appimage + '.sig'), 'url': dl_base + appimage},
+          }
+          if (pkg / mac_tar).is_file():
+              platforms['darwin-aarch64'] = {'signature': read_verified_sig(mac_tar + '.sig'), 'url': dl_base + mac_tar}
+          now_iso = datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+          latest = {
+              'version': version,
+              'notes': f'Islamic TV OS {tag}',
+              'pub_date': now_iso,
+              'platforms': platforms,
+          }
+          (pkg / 'latest.json').write_text(json.dumps(latest, indent=2) + '\n', encoding='utf-8')
           secret = os.environ.pop('RELEASE_SIGNING_PRIVATE_KEY', '')
           if not secret:
               # TVs pin the key in server/ota.js and reject unsigned manifests, so never ship one.
@@ -556,7 +650,9 @@ jobs:
             const late = process.env.LATE_ATTACH === 'true'
             const version = tag.slice(1)
             const dmg = 'Islamic.TV.OS_' + version + '_aarch64.dmg'
-            const metadata = ['SHA256SUMS.txt', 'update-manifest.json', 'update-manifest.json.sig']
+            const macTar = 'Islamic.TV.OS_' + version + '_aarch64.app.tar.gz'
+            const macAssets = [dmg, macTar, macTar + '.sig']
+            const metadata = ['SHA256SUMS.txt', 'update-manifest.json', 'update-manifest.json.sig', 'latest.json']
             const recovered = new Set(JSON.parse(process.env.RECOVERED || '[]'))
             const publish = names.filter(name => !metadata.includes(name) && !recovered.has(name))
             const signature = old.find(a => a.name === 'SHA256SUMS.txt.minisig')
@@ -571,7 +667,7 @@ jobs:
             for (const name of [...publish, ...metadata.filter(n => names.includes(n))]) {
               if (name === 'SHA256SUMS.txt' && signature && !minisign)
                 await api.deleteReleaseAsset({...repo, asset_id: signature.id})
-              if (late && name !== dmg && !metadata.includes(name)) continue
+              if (late && !macAssets.includes(name) && !metadata.includes(name)) continue
               const prior = old.find(a => a.name === name)
               if (prior) await api.deleteReleaseAsset({...repo, asset_id: prior.id})
               await api.uploadReleaseAsset({...repo, release_id, name, data: fs.readFileSync('packages/' + name)})
