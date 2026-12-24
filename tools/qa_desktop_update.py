@@ -370,7 +370,7 @@ def check_ui(version, shot_dir=None):
         assert "التحقق من التحديثات" in ar_set and f"v{version}" in ar_set, ar_set
         save_shot(c, shot_dir, "settings-updates-ar")
 
-        # Unsupported install (.deb / unknown): keeps Download Update link, never invokes install_app_update
+        # Unsupported install (.deb / unknown): keeps a plain download link, never invokes install_app_update
         c.call("Page.removeScriptToEvaluateOnNewDocument", identifier=init["identifier"])
         init2 = c.call(
             "Page.addScriptToEvaluateOnNewDocument",
@@ -395,7 +395,8 @@ def check_ui(version, shot_dir=None):
         c.call("Page.navigate", url=origin + "/index.html?desktop=1&lang=en")
         c.wait("!!document.getElementById('ota-update-bar')")
         deb_txt = c.js("document.getElementById('ota-update-bar').innerText")
-        assert "Download Update" in deb_txt and "Update now" not in deb_txt, deb_txt
+        assert "Update now" in deb_txt, deb_txt
+        assert c.js("document.querySelector('#ota-update-bar .ota-btn').tagName") == "A", deb_txt
         c.call("Page.removeScriptToEvaluateOnNewDocument", identifier=init2["identifier"])
 
     print("PASS desktop updater UI (EN/AR offer, adhan guard, progress, failure, Settings row, .deb fallback)")

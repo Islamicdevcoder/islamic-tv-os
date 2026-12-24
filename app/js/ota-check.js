@@ -413,9 +413,7 @@
         primary.textContent = i18nText('dtUpdateNow', 'Update now', 'حدّث الآن');
       } else {
         label.textContent = i18nText('dtNewVersion', 'New version', 'إصدار جديد') + ' \u2066' + tag + '\u2069';
-        primary.textContent = inApp
-          ? i18nText('dtUpdateNow', 'Update now', 'حدّث الآن')
-          : i18nText('dtDownloadUpdate', 'Download Update', 'تحميل التحديث');
+        primary.textContent = i18nText('dtUpdateNow', 'Update now', 'حدّث الآن');
       }
       close.setAttribute('aria-label', i18nText('dtUpdateSnooze', 'Remind me in seven days', 'ذكّرني بعد أسبوع'));
     }
@@ -492,11 +490,9 @@
       actBtn.hidden = !hasNew || working;
       actBtn.disabled = working;
       if (hasNew) {
-        actBtn.textContent = inApp
-          ? (desktopState.phase === 'failed'
-              ? i18nText('dtRetry', 'Retry', 'إعادة المحاولة')
-              : i18nText('dtUpdateNow', 'Update now', 'حدّث الآن'))
-          : i18nText('dtDownloadUpdate', 'Download Update', 'تحميل التحديث');
+        actBtn.textContent = inApp && desktopState.phase === 'failed'
+          ? i18nText('dtRetry', 'Retry', 'إعادة المحاولة')
+          : i18nText('dtUpdateNow', 'Update now', 'حدّث الآن');
       }
     }
   }
