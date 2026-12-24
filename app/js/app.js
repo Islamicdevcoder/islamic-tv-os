@@ -926,6 +926,12 @@
   /* ══════════════════════════════════════════════════════════ stage scale */
   let SCALE = 1;
   let wallpaperFit = null; // the live wallpaper's TV style lays the stage out between its two icon panels
+  /** The prayer arch and the reading card are drawn for one height: draw them again when a window's shape changes it. */
+  function setStageHeight(px) {
+    if (stage.style.height === px + 'px') return;
+    stage.style.height = px + 'px';
+    if (bootRendered && !isWallpaperSurface) { buildMihrab(); refitAll(); }
+  }
   function fitStage() {
     if (wallpaperFit && window.innerWidth && window.innerHeight) {
       SCALE = wallpaperFit(stage, window.innerWidth, window.innerHeight);
@@ -938,7 +944,7 @@
       const leftMobile = stage.classList.contains('is-mobile-portrait');
       SCALE = 1;
       stage.style.width = '1920px';
-      stage.style.height = '1080px';
+      setStageHeight(1080);
       stage.style.transform = 'none';
       stage.style.removeProperty('--uw-pad');
       stage.classList.remove('is-ultrawide', 'is-mobile-portrait');
@@ -983,7 +989,7 @@
       const logicalW = Math.min(3840, Math.max(1920, Math.round(w / SCALE)));
       const uwPad = Math.max(56, Math.round((logicalW - 2360) / 2));
       stage.style.width = logicalW + 'px';
-      stage.style.height = '1080px';
+      setStageHeight(1080);
       stage.style.setProperty('--uw-pad', uwPad + 'px');
       stage.classList.add('is-ultrawide');
       stage.style.transform = 'translate(' + Math.round((w - logicalW * SCALE) / 2) + 'px,0px) scale(' + SCALE + ')';
@@ -994,9 +1000,11 @@
     stage.style.removeProperty('--uw-pad');
     stage.classList.remove('is-ultrawide');
     SCALE = Math.min(w / 1920, h / 1080) || 1;
-    // The live wallpaper fills 16:10, 3:2 and taller monitors: a letterboxed stage left a visible band above and below.
-    const stageH = isWallpaperSurface ? Math.max(1080, Math.round(h / SCALE)) : 1080;
-    stage.style.height = stageH + 'px';
+    // A computer's page and the live wallpaper fill 16:10, 3:2 and taller screens: a letterboxed stage left a visible
+    // band above and below. A TV keeps its 16:9 stage, and a page never grows past 4:3 (a tall, narrow window).
+    const fills = isNonTv && !forceTv && !capabilities().isAndroidTv;
+    const stageH = isWallpaperSurface ? Math.max(1080, Math.round(h / SCALE)) : fills ? clamp(Math.round(h / SCALE), 1080, 1440) : 1080;
+    setStageHeight(stageH);
     stage.style.transform = 'translate(' + (w - 1920 * SCALE) / 2 + 'px,' + (h - stageH * SCALE) / 2 + 'px) scale(' + SCALE + ')';
     if (leftMobile) { try { refitAll(); } catch (_) {} }
   }
@@ -1156,7 +1164,8 @@
   function buildMihrab() {
     const m = $('#mihrab');
     const W = m.offsetWidth || 560, H = isWallpaperSurface ? 842 : m.offsetHeight || 842, SH = 236; // the wallpaper's height is fixed in desktop-modes.css, which applies after boot
-    if (W === 560 && H === 842) return;
+    if (W === 560 && H === 842 && !m.dataset.drawn) return; // index.html already has this size
+    m.dataset.drawn = '1';
     $('#mihrab-glass').style.clipPath = "path('" + archPath(0, 0, W, H, SH, 18) + "')";
     $('#mihrab-frame').setAttribute('viewBox', '0 0 ' + W + ' ' + H);
     $('#mihrab-outer').setAttribute('d', archPath(1.5, 1.5, W - 3, H - 3, SH, 17));
@@ -1714,11 +1723,13 @@
   function renderDates(now) {
     const w = displayWall(now), wd = w.getUTCDay();
     const hStr = hijriText(now);
-    if (hStr !== lastHijriStr) { lastHijriStr = hStr; $('#hijri-date').textContent = hStr; }
+    if (hStr !== lastHijriStr) { lastHijriStr = hStr; $('#hijri-date').textContent = hStr; scheduleTopbarFit(); }
     const gStr = gregText(w, false);
     if (gStr !== lastGregStr) { lastGregStr = gStr; $('#greg-date').textContent = gStr; }
-    const sHtml = sunnahBadges(hijriOf(now), wd, now).map((t) => '<span class="sb-badge">' + esc(t) + '</span>').join('');
-    if (sHtml !== lastSunnahHtml) { lastSunnahHtml = sHtml; $('#sunnah-badges').innerHTML = sHtml; }
+    // Of two badges, the one a crowded bar can spare: "Ramadan Kareem" once the last ten nights start, else the second.
+    const hd = hijriOf(now), spare = hd.month === 8 && hd.day >= 21 ? 0 : 1;
+    const sHtml = sunnahBadges(hd, wd, now).map((t, i) => '<span class="sb-badge' + (i === spare ? ' is-spare' : '') + '">' + esc(t) + '</span>').join('');
+    if (sHtml !== lastSunnahHtml) { lastSunnahHtml = sHtml; $('#sunnah-badges').innerHTML = sHtml; scheduleTopbarFit(); }
     const kb = $('#kahf-btn');
     if (kb) {
       const nextHidden = !isKahfWindowNow(wd, now);
@@ -1738,7 +1749,7 @@
   }
   /* Top bar fit: when the pills + location/weather no longer fit their column (Ramadan Tarawih pill, Kahf/Eid pills,
      the demo "All platforms" pill, long translations), step through progressively tighter layouts so nothing
-     spills over the centred Gregorian date or the weather. */
+     spills over the centred Gregorian date or the weather, and no Hijri date is cut by its badges. */
   const TB_FIT_LEVELS = 5;
   const TB_FIT_BREATH = 10; // keep the city / weather clear of the centred date, never flush against it
   let tbFitTimer = 0;
@@ -1754,6 +1765,7 @@
       const c = side.children[i];
       if (c.hidden || !c.offsetWidth) continue;
       const ccs = getComputedStyle(c);
+      if (ccs.position === 'absolute') continue; // the city, once it sits under the date
       w += c.offsetWidth + (parseFloat(ccs.marginLeft) || 0) + (parseFloat(ccs.marginRight) || 0);
       n++;
     }
@@ -1763,11 +1775,17 @@
     const tb = $('#room-home .topbar');
     const side = tb && $('.tb-left', tb);
     if (!tb || !side) return;
-    for (let i = 1; i <= TB_FIT_LEVELS; i++) tb.classList.remove('tb-fit-' + i);
+    for (let i = 1; i <= TB_FIT_LEVELS; i++) tb.classList.remove('tb-fit-' + i, 'tb-date-' + i);
     if (stage.classList.contains('is-mobile-portrait') || getComputedStyle(side).display !== 'flex') return;
     for (let lvl = 1; lvl <= TB_FIT_LEVELS; lvl++) {
-      if (topbarNeed(side) <= side.clientWidth - TB_FIT_BREATH) return;
+      if (topbarNeed(side) <= side.clientWidth - TB_FIT_BREATH) break;
       tb.classList.add('tb-fit-' + lvl);
+    }
+    // The other side: the Hijri date is the only part that can shrink, so a cut date means the row is too long.
+    const date = $('#hijri-date'), row = $('.tb-right', tb);
+    for (let lvl = 1; lvl <= 4; lvl++) {
+      if (date.scrollWidth <= date.clientWidth && row.scrollWidth <= row.clientWidth) break;
+      tb.classList.add('tb-date-' + lvl);
     }
   }
 
@@ -4778,7 +4796,8 @@
       if (caps.isAndroidTv) {
         hint.textContent = T('nightDim') + ' · ' + (shortcuts.nightDim || 'Menu') + '   /   ' +
           T('blackAudioOnly') + ' · ' + (shortcuts.screenOff || 'Hold Menu') + ' / ' + (shortcuts.screenOffAlt || 'Info');
-      } else if (caps.isAndroidPhone || caps.isNonRootedLg) hint.textContent = T('blackAudioOnly');
+      } else if (caps.isNonRootedLg) hint.textContent = T('keyRed') + ' · ' + T('nightDim') + '   /   ' + T('keyGreen') + ' · ' + T('blackAudioOnly');
+      else if (caps.isAndroidPhone) hint.textContent = '';
       else hint.textContent = 'R · ' + T('nightDim') + '   /   G · ' + T('blackAudioOnly') + (ACTIONS.dtKeyboardHelp ? '   /   ? ⌨' : '');
     }
     if (!IS_TV) $('#mj-exit span').setAttribute('data-i18n', 'close'); // no remote, no Back key
@@ -5713,12 +5732,11 @@
       '<g transform="rotate(' + r + ' 24 24)"><path class="qc-tail" d="M24 24v13"/><path class="qc-needle" d="M24 7l5.4 15.6L24 19.6l-5.4 3z"/></g>' +
       '<circle class="qc-hub" cx="24" cy="24" r="2.6"/></svg>';
   }
-  /** "136° SE · القبلة ١٣٦° جنوب شرق" in Arabic; "Qibla 136° SE" (localized word) elsewhere. */
+  /** "القبلة ١٣٦° جنوب شرق" in Arabic, "Qibla 136° SE" elsewhere: one language, in the digits the user chose. */
   function qiblaTextHtml(q) {
     const word = TT('qiblaWord', QIBLA_WORD[S.lang] || QIBLA_WORD.en);
     const dirName = q.idx != null ? TT('cmp' + q.idx, S.lang === 'ar' ? q.ar : q.en) : (S.lang === 'ar' ? q.ar : q.en);
-    const latin = '<bdi dir="ltr" class="qb-latin">' + q.rounded + '° ' + q.en + '</bdi>';
-    if (S.lang === 'ar') return latin + '<span class="qb-sep"> · </span><bdi class="qb-ar">' + esc(word + ' ' + N(q.rounded) + '° ' + dirName) + '</bdi>';
+    if (S.lang === 'ar') return '<bdi class="qb-ar">' + esc(word + ' ' + N(q.rounded) + '° ' + dirName) + '</bdi>';
     return '<bdi class="qb-word">' + esc(word) + '</bdi> <bdi class="qb-latin">' + esc(N(q.rounded) + '° ' + dirName) + '</bdi>';
   }
   function qiblaBadgeHtml(q = qiblaData()) {
@@ -5990,7 +6008,7 @@
     return setRow(T('fajrVolume'), '', [8, 12, 18, 25, 35, 0].map(v =>
       setBtn('fajrVolume', String(v), v ? N(v) : T('autoWord'), null, a.fajrVolume === v)).join('') +
       setBtn('previewFajr', '', T('testAdhan') + ' · ' + rowName('fajr', now), 'play') + setBtn('stopPreview', '', T('stop'), 'stop'), true) +
-      setRow(T('adhanLabel'), T('visualOnly'), Object.keys(a.prayers).map(key => {
+      setRow(T('adhanEachLabel'), T('adhanEachHint'), Object.keys(a.prayers).map(key => {
         const mode = a.perPrayer[key];
         return setBtn('prayerPolicy', key, rowName(key, now) + ' · ' + T(policyLabels[mode]), null, mode === 'audio');
       }).join(''), true) +
@@ -6137,14 +6155,14 @@
     const isStandalone = !capabilities().isRootedLg;
     const weatherRow = isExtensionEnv()
       ? setRow(
-          esc(TT('weatherOptInLabel', S.lang === 'ar' ? 'الطقس في الشريط العلوي' : 'Live Weather in Header')),
-          esc(TT('weatherOptInHint', S.lang === 'ar' ? 'اختياري: يجلب درجة حرارة مدينتك من Open-Meteo' : 'Optional: fetches your city temperature from Open-Meteo')),
+          esc(T('weatherOptInLabel')),
+          esc(T('weatherOptInHint')),
           setBtn('toggleWeatherOptIn', '', S.weatherOptIn ? T('onCheck') : T('offState'), 'sun', S.weatherOptIn),
           false, 'set-weather-optin'
         )
       : '';
     const otaUpdateBtn = (window.AndroidTvOta && typeof window.AndroidTvOta.checkNow === 'function')
-      ? setBtn('checkAppUpdate', '', TT('checkUpdates', S.lang === 'ar' ? 'التحقق من التحديثات' : 'Check for Updates'), 'refresh')
+      ? setBtn('checkAppUpdate', '', T('checkUpdates'), 'refresh')
       : '';
     const safeControls =
       setBtn('toggleSafeMode', '', S.safeMode ? T('safeOn') : T('safeOff'), 'power', S.safeMode) +
@@ -6163,7 +6181,7 @@
         weatherRow +
         qiblaRow +
         ramadanRow +
-        setRow(T('adhanLabel') || 'صوت الأذان وتكبيرات العيد', '', adhanControls, true, 'set-adhan') + adhanPolicyRows() +
+        setRow(T('adhanSoundLabel'), '', adhanControls, true, 'set-adhan') + adhanPolicyRows() +
         setRow(T('safeModeLabel') || 'حماية الأطفال (Safe Mode)', '', safeControls, true, 'set-safe') +
         (window.FamilySync ? setRow(T('familySyncLabel'), '', setBtn('openFamilySync', '', T('familySyncBtn'), 'sliders'), true, 'set-family-sync') : '') +
         setRow(T('cardPaletteLabel') || 'لون بطاقة القراءة', TT('readingTitle', 'وضع القراءة المتأمّلة'), paletteBtns, true, 'set-card-palette') +
@@ -6184,7 +6202,7 @@
         (DT ? setRow(esc(T('dt.content')), esc(T('dt.contentHint')), setBtn('dtContent', '', T('dt.content'), 'sliders'), true, 'set-content') : '') +
         (capabilities().isDesktop || IS_TV || capabilities().isAndroidTv || capabilities().isNonRootedLg || !ACTIONS.openTvStudio ? '' : setRow(esc(T('tvRemoteBtn')), esc(T('tvStudioHint')),
           setBtn('openTvStudio', '', T('tvRemoteBtn'), 'tv'), true, 'set-tvstudio')) +
-        setRow(T('adhanLabel') || 'صوت الأذان وتكبيرات العيد', T('adhanHint') || 'تشغيل الأذان عند دخول وقت الصلاة', adhanControls, true, 'set-adhan') + adhanPolicyRows() +
+        setRow(T('adhanSoundLabel'), T('adhanHint') || 'تشغيل الأذان عند دخول وقت الصلاة', adhanControls, true, 'set-adhan') + adhanPolicyRows() +
         setRow(T('safeModeLabel') || 'حماية الأطفال (Safe Mode)', T('safeModeHint') || 'يطلب رمز PIN قبل فتح التطبيقات الخارجية أو الإعدادات', safeControls, true, 'set-safe') +
         (window.FamilySync ? setRow(T('familySyncLabel'), T('familySyncHint'), setBtn('openFamilySync', '', T('familySyncBtn'), 'sliders'), true, 'set-family-sync') : '') +
         (isStandalone ? '' : setRow(T('offlineMushafLabel') || 'المصحف دون إنترنت', T('offlineMushafHint') || 'نزّل صفحات المصحف لاستخدامها دون إنترنت', offlineHtml, true, 'set-offline')) +
@@ -7883,7 +7901,8 @@
       mode: S.uiMode, safe: S.safeMode ? 1 : 0, lang: S.lang, theme: S.theme, cityId: S.cityId,
       hiddenTabs: S.hiddenTabs.slice(), hiddenBooks: ALL_BOOK_IDS.filter(id => S.books.indexOf(id) < 0),
       hiddenScholars: libs && libs.prefs ? libs.prefs().hidden : [],
-      adhanEnabled: S.adhan.enabled ? 1 : 0, iqama: Object.assign({}, S.iqama)
+      adhanEnabled: S.adhan.enabled ? 1 : 0, iqama: Object.assign({}, S.iqama),
+      method: S.method || '', madhab: S.madhab || '', adjust: S.adjust.slice(), hijriAdjust: S.hijriAdjust | 0
     };
   }
   function applyFamilySync(raw) {
@@ -7898,8 +7917,12 @@
     const protectionChange = !!cfg.safe !== S.safeMode;
     const enabling = !!cfg.safe && !S.safeMode;
     const setting = enabling && !S.safePinSet && !S.safePinHash;
+    // Only what the code carries: an older code, or a method this version does not know, leaves this device's own.
+    const times = {};
+    ['madhab', 'adjust', 'hijriAdjust'].forEach(k => { if (cfg[k] !== undefined) times[k] = cfg[k]; });
+    if (cfg.method === '' || P.METHODS.indexOf(cfg.method) >= 0) times.method = cfg.method;
     const commit = async pin => {
-      const next = normalizeSettings(Object.assign({}, S, {
+      const next = normalizeSettings(Object.assign({}, S, times, {
         uiMode: cfg.mode, lang: cfg.lang, theme: cfg.theme, cityId: cfg.cityId,
         customLoc: cfg.cityId === S.cityId ? S.customLoc : null, locationPending: false,
         hiddenTabs: cfg.hiddenTabs, books, iqama: cfg.iqama,

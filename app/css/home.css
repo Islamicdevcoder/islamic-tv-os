@@ -43,7 +43,8 @@
 @supports not (aspect-ratio: 1 / 1) {
   #stage:not(.is-mobile-portrait) .tb-side { gap: 0; --side-gap: 18px; }
   #stage:not(.is-mobile-portrait) .tb-fit-1 .tb-left { --side-gap: 12px; }
-  #stage:not(.is-mobile-portrait) .tb-fit-5 .tb-left { --side-gap: 8px; }
+  #stage:not(.is-mobile-portrait) .tb-date-1 .tb-right { --side-gap: 12px; }
+  #stage:not(.is-mobile-portrait) .tb-fit-2 .tb-loc + * { -webkit-margin-start: 0; margin-inline-start: 0; }
   #stage:not(.is-mobile-portrait) .tb-side > * + * {
     -webkit-margin-start: var(--side-gap);
     margin-inline-start: var(--side-gap);
@@ -110,11 +111,6 @@
 .tb-left > .tb-weather,
 .tb-left > .tb-pills { flex: none; }
 .tb-loc #loc-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-/* Fifth (tightest) fit level, after .tb-fit-1…4 in v53-features.css */
-.topbar.tb-fit-5 .tb-side.tb-left { gap: 8px; }
-.topbar.tb-fit-5 .tb-pills { gap: 6px; padding-inline-start: 10px; }
-.topbar.tb-fit-5 .tb-pills .pill-btn { width: 44px; height: 44px; font-size: 20px; }
-.topbar.tb-fit-5 .tb-pills .platforms-pill { display: none; }
 .tb-center::before,
 .tb-center::after {
   content: '';

@@ -948,13 +948,14 @@ html[data-fs="large"][data-theme="makkah-kiswah"] #stage[data-card-palette="auto
 }
 #stage.is-mobile-portrait .rs-pace-txt { white-space: normal; text-align: center; line-height: 1.5; overflow: visible; }
 
-/* neon-002 — phone Khatmah: the Ramadan pace block has its own grid row above the actions */
-html.is-mobile-portrait[data-mobile-ux] .kh-summary { grid-template-areas: "meta" "bar" "ramadan" "actions"; }
-html.is-mobile-portrait[data-mobile-ux] .kh-ramadan { grid-area: ramadan; grid-row: auto; grid-column: auto; padding: 12px; gap: 8px; }
+/* neon-002 — phone Khatmah: one column, the new-plan button under the pace */
+html.is-mobile-portrait[data-mobile-ux] .kh-ramadan { grid-template-columns: minmax(0, 1fr); padding: 12px; gap: 8px; }
 html.is-mobile-portrait[data-mobile-ux] .kh-ramadan .khr-text { font-size: 14px; line-height: 1.6; }
 html.is-mobile-portrait[data-mobile-ux] .kh-ramadan .khr-status { font-size: 13px; line-height: 1.6; }
 html.is-mobile-portrait[data-mobile-ux] #khatmah-body .khr-replan {
-  justify-self: stretch;
+  grid-column: 1;
+  grid-row: auto;
+  justify-content: center;
   height: auto;
   min-height: 44px;
   padding: 8px 12px;

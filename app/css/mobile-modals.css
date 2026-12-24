@@ -222,11 +222,14 @@ html.is-mobile-portrait[data-mobile-ux] #picker-grid .pk-text b { white-space: n
 html.is-mobile-portrait[data-mobile-ux] #picker-grid .pk-text small { font-size: 11px; line-height: 1.45; }
 
 /* Family khatmah */
-html.is-mobile-portrait[data-mobile-ux] .kh-summary { grid-template-columns: 1fr; grid-template-areas: "meta" "bar" "actions"; gap: 9px; padding: 0 0 14px; }
+html.is-mobile-portrait[data-mobile-ux] .kh-summary { gap: 9px; padding: 0 0 14px; }
 html.is-mobile-portrait[data-mobile-ux] #kh-meta { font-size: 13px; }
 html.is-mobile-portrait[data-mobile-ux] .kh-bar { height: 7px; }
-html.is-mobile-portrait[data-mobile-ux] .kh-actions { gap: 7px; }
-html.is-mobile-portrait[data-mobile-ux] #khatmah-body .kh-actions .set-btn { flex: 1; padding-inline: 5px; font-size: 12px; }
+/* Two buttons to a row, "Continue reading" on a row of its own */
+html.is-mobile-portrait[data-mobile-ux] #khatmah-body .kh-actions { order: 1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+html.is-mobile-portrait[data-mobile-ux] #khatmah-body .kh-actions .set-btn { justify-content: center; height: auto; min-height: 44px; padding: 6px 10px; font-size: 14px; line-height: 1.35; }
+html.is-mobile-portrait[data-mobile-ux] #khatmah-body .kh-actions .set-btn.is-on { grid-column: 1 / -1; order: -1; }
+html.is-mobile-portrait[data-mobile-ux] #khatmah-body .kh-actions .set-btn span { white-space: normal; text-align: center; }
 html.is-mobile-portrait[data-mobile-ux] .kh-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 7px; padding: 3px; overflow: visible; }
 html.is-mobile-portrait[data-mobile-ux] .kh-grid .kh-juz { min-height: 44px; height: auto; aspect-ratio: 1; padding: 1px; border-radius: 12px; gap: 3px; }
 html.is-mobile-portrait[data-mobile-ux] .kh-juz b { font-size: 13px; line-height: 1.2; }

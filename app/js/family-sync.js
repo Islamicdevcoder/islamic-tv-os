@@ -707,6 +707,15 @@
     }
     base.iqama = iq;
 
+    // How the prayer times are worked out. Codes made before v6.6 have none of these: the fields then stay
+    // undefined and the receiving device keeps its own values. '' = the city's own method or madhab.
+    if (typeof raw.method === 'string' && /^([A-Z][A-Z_]{1,39})?$/.test(raw.method)) base.method = raw.method;
+    if (raw.madhab === '' || raw.madhab === 'shafi' || raw.madhab === 'hanafi') base.madhab = raw.madhab;
+    if (Object.prototype.toString.call(raw.adjust) === '[object Array]' && raw.adjust.length === 6) {
+      base.adjust = raw.adjust.map(function (m) { return clampInt(m, -30, 30, 0); });
+    }
+    if (typeof raw.hijriAdjust === 'number') base.hijriAdjust = clampInt(raw.hijriAdjust, -2, 2, 0);
+
     return base;
   }
 
@@ -731,6 +740,10 @@
       if (clean.iqama[k] !== DEFAULT_IQAMA[k]) { iqDiff = true; break; }
     }
     if (iqDiff) compact.iqama = clean.iqama;
+    // Always written, even at their defaults, so a code can also reset a correction. Older apps skip unknown fields.
+    ['method', 'madhab', 'adjust', 'hijriAdjust'].forEach(function (k) {
+      if (clean[k] !== undefined) compact[k] = clean[k];
+    });
 
     var bytes = utf8Encode(JSON.stringify(compact));
     return PAYLOAD_PREFIX + base64UrlEncodeBytes(bytes);

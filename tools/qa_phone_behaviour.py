@@ -11,6 +11,8 @@ qa_phone_shell.py checks layout; this script checks what the controls *do*:
               locks it again.
   hidden      Family "hidden sections" are honoured: tabs, Home tiles and rows, Live segments, the ⋮ menu,
               Settings rows and deep links (Qibla); a UI-mode change made elsewhere redraws the tab bar.
+  family-code The family code carries the calculation method, madhab, minute corrections and Hijri correction, so a
+              second device shows the same times; a code from an older version leaves this device's own values.
   bells       Bell semantics: with the master switch off the first bell turns on that prayer only; an
               "on screen only" prayer and a silenced ("until morning") prayer read as not sounding, with the
               right label and an accurate toast; tapping a silenced bell turns that adhan off.
@@ -201,6 +203,38 @@ CHECKS = {
   return fails;
 }""",
 
+    'family-code': r"""async () => {""" + HELPERS + r"""
+  await until(() => A.settingsReady(), 8000);
+  const F = window.FamilySync, KEYS = ['method', 'madhab', 'adjust', 'hijriAdjust'];
+  const own = () => { const s = app.getFamilySnapshot(); return JSON.stringify(KEYS.map(k => s[k])); };
+  const times = () => JSON.stringify(app.v53.schedule(Date.now()).T0);
+  const pack = o => 'ITV1:' + btoa(JSON.stringify(o)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const apply = async code => { const r = await F.applyCode(code, { silent: true }); await sleep(250); return r.ok; };
+  const plain = times();
+  // First device: a method, madhab and corrections that are not its city's own.
+  expect(await family({ method: 'KARACHI', madhab: 'hanafi', adjust: [2, 0, -3, 0, 5, 1], hijriAdjust: -1 }), 'the settings were refused');
+  const code = F.encode(app.getFamilySnapshot()), first = times(), values = own();
+  expect(first !== plain, 'the corrections did not change the times');
+  expect(values === '["KARACHI","hanafi",[2,0,-3,0,5,1],-1]', 'snapshot: ' + values);
+  // Second device: other values, then the code.
+  await family({ method: 'EGYPTIAN', madhab: 'shafi', adjust: [0, 0, 0, 0, 0, 0], hijriAdjust: 1 });
+  expect(times() !== first, 'the second device already had the same times');
+  expect(await apply(code), 'the new code was refused');
+  expect(own() === values && times() === first, 'the second device shows other times: ' + own());
+  // A code without the fields (v6.5 and older, and the TV Remote page) keeps this device's values.
+  const old = { v: 1, mode: 'advanced', safe: 0, lang: 'en', theme: 'royal-navy', cityId: 'cairo', adhanEnabled: 0 };
+  expect(await apply(pack(old)), 'an old code was refused');
+  expect(own() === values, 'an old code changed the calculation: ' + own());
+  // Values this version does not know are left out, not stored.
+  expect(await apply(pack(Object.assign({}, old, { method: 'NEXT_YEAR', madhab: 'x', adjust: [1], hijriAdjust: '2' }))), 'a code with unknown values was refused');
+  expect(own() === values, 'unknown values were stored: ' + own());
+  // Defaults are carried too, so a code can take a correction away.
+  expect(await family({ method: '', madhab: '', adjust: [0, 0, 0, 0, 0, 0], hijriAdjust: 0 }) && times() === plain, 'resetting to the city defaults failed');
+  const reset = F.decode(F.encode(app.getFamilySnapshot()));
+  expect(reset.method === '' && reset.madhab === '' && reset.adjust.join() === '0,0,0,0,0,0' && reset.hijriAdjust === 0, 'defaults missing from the code');
+  return fails;
+}""",
+
     'bells': r"""async () => {""" + HELPERS + r"""
   await until(() => A.settingsReady(), 8000);
   await home();
@@ -367,7 +401,7 @@ def studio_checks(out):
             if not r['confirm']:
                 fails.append('studio: theme intent did not ask to confirm with the TV loaded')
             else:
-                if 'Andalus Sand' not in r['body'] and 'الصحن' not in r['body']:
+                if not any(n in r['body'] for n in ('Andalus Sand', 'رمل الأندلس', 'الصحن')):
                     fails.append('studio: theme confirm does not name the theme: %s' % r['body'][:120])
                 c.js("(() => { document.getElementById('cf-ok').click(); return 1 })()")
                 time.sleep(2.5)
@@ -392,11 +426,11 @@ def run_async(c, script, seconds=150):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--out', default='.qa/phone-behaviour', help='scratch folder for the Chrome profile')
-    ap.add_argument('--only', nargs='*', help='run only these checks: safe-mode hidden bells tv studio')
+    ap.add_argument('--only', nargs='*', help='run only these checks: safe-mode hidden family-code bells tv studio')
     args = ap.parse_args()
     out = Path(args.out).resolve()
     out.mkdir(parents=True, exist_ok=True)
-    want = set(args.only or ['safe-mode', 'hidden', 'bells', 'tv', 'studio'])
+    want = set(args.only or ['safe-mode', 'hidden', 'family-code', 'bells', 'tv', 'studio'])
     problems, started = [], time.monotonic()
     with qm.serve() as origin, qm.browser(chrome_path(), out, offline=True) as c:
         c.call('Page.addScriptToEvaluateOnNewDocument', source=FREEZE)

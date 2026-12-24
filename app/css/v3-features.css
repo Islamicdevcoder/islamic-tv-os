@@ -1715,22 +1715,16 @@ html[data-theme="andalus-sand"] .khatmah-pill:not(.is-focused) i[data-icon] { co
 /* ── Modal card ────────────────────────────────────────────────────── */
 .khatmah-card {
   width: 1320px;
-  max-height: 880px;
+  max-height: 1000px;
 }
 .kh-summary {
   flex: none;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-areas:
-    "bar  actions"
-    "meta actions";
-  align-items: center;
-  column-gap: 32px;
+  grid-template-columns: minmax(0, 1fr);
   row-gap: 14px;
   padding: 18px 48px 22px;
 }
 .kh-bar {
-  grid-area: bar;
   position: relative;
   height: 14px;
   border-radius: 7px;
@@ -1750,7 +1744,6 @@ html[data-theme="andalus-sand"] .khatmah-pill:not(.is-focused) i[data-icon] { co
 }
 html[dir="ltr"] .kh-fill { transform-origin: left center; }
 #kh-meta {
-  grid-area: meta;
   margin: 0;
   font-size: 22px;
   font-weight: 600;
@@ -1758,10 +1751,10 @@ html[dir="ltr"] .kh-fill { transform-origin: left center; }
   font-variant-numeric: tabular-nums;
 }
 .kh-actions {
-  grid-area: actions;
   display: flex;
   gap: 14px;
 }
+#stage:not(.is-mobile-portrait) .kh-actions .set-btn { height: 54px; padding: 0 18px; font-size: 20px; }
 
 .kh-grid {
   flex: 1;
@@ -1989,7 +1982,6 @@ html[data-theme="makkah-kiswah"] .kh-juz.is-focused {
    ════════════════════════════════════════════════════════════════════════ */
 
 /* ── 12a · Topbar anti-crowding ────────────────────────────────────── */
-.topbar.has-special-pill .tb-loc { display: none; }
 .topbar .tb-center {
   max-width: 420px;
   min-width: 0;

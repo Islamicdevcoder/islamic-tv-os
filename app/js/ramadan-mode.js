@@ -184,6 +184,19 @@
     return s('stLeft', { n: n(-p.diff) });
   }
 
+  /** "Tonight's Tarawih · Juz 22": a crowded top bar hides .tb-long and keeps "Juz 22"; the full text stays the name. */
+  function setPill(pill, el, text) {
+    if (!el || el.textContent === text) return;
+    var cut = text.split(/ · |، /), tail = cut[cut.length - 1];
+    var head = document.createElement('span');
+    head.className = 'tb-long';
+    head.textContent = text.slice(0, text.length - tail.length);
+    el.textContent = '';
+    el.appendChild(head);
+    el.appendChild(document.createTextNode(tail));
+    pill.setAttribute('aria-label', text);
+  }
+
   /* ── render: topbar pill, Mihrab pace line, Khatmah modal block ── */
   function render(ctx) {
     var c = ctx || context(Date.now());
@@ -193,7 +206,7 @@
     var pill = $('tarawih-btn');
     var showPill = !!(c && c.nightJuz > 0 && (c.isRamadanToday || c.nightJuz === 1));
     if (pill) {
-      if (showPill) setText($('tarawih-txt'), s('tarawih', { n: n(c.nightJuz) }));
+      if (showPill) setPill(pill, $('tarawih-txt'), s('tarawih', { n: n(c.nightJuz) }));
       if (pill.hidden !== !showPill) { pill.hidden = !showPill; focusChanged = true; API.refreshSpecialPills(); }
     }
 
