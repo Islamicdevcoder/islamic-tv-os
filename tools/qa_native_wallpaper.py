@@ -178,7 +178,7 @@ class App:
         self.pid = 0
 
     def reset(self):
-        for f in ("desktop-prefs.json", "wallpaper-values.json"):
+        for f in ("desktop-prefs.json", "wallpaper-values.json", "wallpaper-home.json"):
             (self.config / f).unlink(missing_ok=True)
 
     def start(self, *args):
@@ -306,13 +306,18 @@ def normal_use(app, shell, out):
     if not lively:
         check(now[:3] == ["ar", "alexandria", False], f"starts with the app's language and city: {now}")
     check(now[3:] == ["visible", True, "none"], f"drawn, without controls: {now}")
-    check(wall.js("+getComputedStyle(document.querySelector('#wp .wp-card')).opacity>.99&&document.querySelector('#wp .wp-text').textContent.length>5") is True, "its first card is on it")
+    check(wall.js("document.documentElement.classList.contains('wp-tv-on')?document.querySelector('#pc-text').textContent.length>5:+getComputedStyle(document.querySelector('#wp .wp-card')).opacity>.99&&document.querySelector('#wp .wp-text').textContent.length>5") is True, "its first card is on it")
     wait(lambda: invoke(main, "wallpaper_state")["status"] == "shown", 5)
     check(invoke(main, "wallpaper_state")["status"] == "shown", "reported as shown")
     for name in ("get_desktop_prefs", "wallpaper_values", "show_wallpaper", "discover_tvs", "open_external_url", "set_wallpaper_value"):
         answer = str(invoke(wall, name, {"on": False, "url": "https://example.com", "name": "style", "value": 1}))
         check(answer.startswith("ERR"), f"the wallpaper page may not use {name}")
     picture(wall, "live-page.png", out)
+    times = "[...document.querySelectorAll('#prayer-list .pr-row')].map(r=>r.textContent.replace(/\\s+/g,' ').trim()).join('|')"
+    old = wall.js(times)
+    main.js("__ISLAMIC_APP__.wallpaper.follow({cityId:'mansoura',adjust:[1,0,2,0,3,0]})")
+    follows = wait(lambda: main.js(times) == wall.js(times) != old, 5)
+    check(bool(follows), f"a new city and correction in the app are on the wallpaper at once: {wall.js(times)}")
 
     check(invoke(main, "open_wallpaper_settings", {"title": "إعدادات الخلفية"}) == "ok", "settings window opens")
     sheet = app.page("wallpaper-settings")
@@ -328,7 +333,7 @@ def normal_use(app, shell, out):
     picture(sheet, "settings-off.png", out)
     sheet.js("document.querySelector('#wp [data-n=live]').click()")
     check(bool(shown()), "switched on again in the window")
-    check(app.page("wallpaper-live").js(look)[2] is (not lively), "own choices kept, or Lively's taken over")
+    check(app.page("wallpaper-live").js(look)[2] is (now[2] if lively else True), "own choices kept, or Lively's taken over")
     kill(app.pid)  # the app alone, as in a crash
     check(wait(lambda: not behind_icons(), 5, .1), "the app crashed: the desktop is free")
     time.sleep(2.5)
@@ -336,6 +341,7 @@ def normal_use(app, shell, out):
 
     app.start("--minimized")
     check(bool(shown()), "restored at start with --minimized")
+    check(app.page("wallpaper-live").js(times) != old and app.page("wallpaper-live").js("__ISLAMIC_APP__.getState().cityId") == "mansoura", "the app's city is still on it after a restart")
     check(not (took := took_focus(app.pid) + took_focus(app.helpers()[0])), f"a minimized start leaves the keyboard alone {took}")
     launch(app.exe, "--wallpaper-host")
     time.sleep(3)

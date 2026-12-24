@@ -6,8 +6,9 @@
   document.documentElement.classList.add('wp-live');
   window.ItvWallpaper = function (values) {
     Object.keys(values).forEach(function (name) {
-      if (last[name] === values[name]) return;
-      last[name] = values[name];
+      var now = JSON.stringify(values[name]); // `home` is an object: the app's own city and calculation
+      if (last[name] === now) return;
+      last[name] = now;
       window.WallpaperSky.host(name, values[name]);
     });
   };

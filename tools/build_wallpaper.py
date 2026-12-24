@@ -74,13 +74,24 @@ def wallpaper_host_script():
     return match ? match.id : '';
   }
 
+  /* In the desktop app "automatic" means the app's own city and calculation (`home`), and so does choosing that same
+     city by name. Another city gets its own calculation. Lively and Wallpaper Engine have no app: the time zone decides. */
+  var home = null, wanted = 'auto';
+  function place() {
+    var manual = String(wanted || '').trim(), auto = !manual || manual.toLowerCase() === 'auto';
+    if (home && (auto || (manual === home.cityId && !home.customLoc))) { lively('times', home); return; }
+    if (home) lively('times', { lang: home.lang, digits: home.digits, clock24: home.clock24, hijriAdjust: home.hijriAdjust, iqama: home.iqama,
+      customLoc: null, adjust: [0, 0, 0, 0, 0, 0], tzAdjustHr: 0 });
+    lively('city', city(manual));
+  }
   // Theme, language and city belong to the shared app; WallpaperSky keeps the rest and remembers on-screen choices.
   window.WallpaperSky.base = function (name, value) {
-    if (name === 'language' || name === 'lang') value = language(value);
-    if (name === 'city') value = city(value);
+    if (name === 'home') { home = value || null; place(); return; }
+    if (name === 'city') { wanted = value; place(); return; }
+    if (name === 'language' || name === 'lang') { lively(name, language(value)); if (home) place(); return; }
     lively(name, value);
   };
-  window.WallpaperSky.zone = function () { return city('auto'); }; // '' when this PC's time zone has no listed city
+  window.WallpaperSky.zone = function () { return home ? home.cityId : city('auto'); }; // '' when this PC's time zone has no listed city
   window.livelyPropertyListener = function (name, value) {
     window.WallpaperSky.lively = true;
     window.WallpaperSky.host(name === 'lang' ? 'language' : name, value);

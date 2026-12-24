@@ -199,6 +199,47 @@ def window(c, origin):
     check(not c.js("document.body.classList.contains('mode-desktop')"), "the window runs the desktop app's own controls")
 
 
+def same_times(c, origin):
+    """The app and its wallpaper show the same times: "automatic" is the app's own city and calculation, not the time zone's."""
+    cases = [dict(cityId="mansoura"), dict(cityId="mansoura", adjust=[2, 0, -3, 4, 1, 5], hijriAdjust=1, clock24=True),
+             dict(cityId="london", method="MUSLIM_WORLD_LEAGUE", madhab="HANAFI", tzAdjustHr=1), dict(cityId="cairo", customLoc=dict(lat=31.04, lng=31.38, name="بيتنا")),
+             dict(cityId="cairo", customLoc=None, method="", madhab="", adjust=[0] * 6, hijriAdjust=0, tzAdjustHr=0, clock24=False)]
+    rows = "[...document.querySelectorAll('#prayer-list .pr-row')].map(r=>r.textContent.replace(/\\s+/g,' ').trim()).join('|')+'|'+document.querySelector('#hijri-date').textContent"
+    told, seen = [], []
+    c.js("__ISLAMIC_APP__.setLang('ar');1")
+    time.sleep(.6)
+    for case in cases:  # follow() on the app's own page changes and saves its settings, as Settings does
+        c.js(f"__calls.length=0;__ISLAMIC_APP__.wallpaper.follow({json.dumps(case)});1")
+        c.wait("__calls.some(x=>x[0]==='wallpaper_home')", seconds=5)
+        time.sleep(.4)
+        told.append(c.js("__calls.filter(x=>x[0]==='wallpaper_home').pop()[1].times"))
+        seen.append(c.js(rows))
+    check(len(set(seen)) == len(cases), f"the cases do not differ: {seen}")
+    c.js("__calls.length=0;dispatchEvent(new Event('focus'));dispatchEvent(new Event('blur'));1")
+    check(not c.js("__calls.filter(x=>x[0]==='wallpaper_home').length"), "unchanged times are sent again")
+    base = dict(style=0, icons=0, panels=True, sky=0, show=0, every=1, theme=0, language=0, city="auto", nightDim=False)
+    c.call("Page.navigate", url=origin + "/wallpaper-live.html?same=1")
+    c.wait("!!(window.ItvWallpaper&&window.WallpaperSky&&window.__ISLAMIC_APP__)", seconds=20)
+
+    def wallpaper(**now):
+        c.js(f"ItvWallpaper({json.dumps(dict(base, **now))});1")
+        time.sleep(.6)
+        return c.js(rows)
+
+    for case, home, want in zip(cases, told, seen):
+        got = wallpaper(home=home)
+        check(got == want, f"wallpaper and app differ for {case}: {got} / {want}")
+        if case["cityId"] == "mansoura":
+            check(wallpaper(home=home, city="mansoura") == want, "the app's own city, chosen by name, differs from the app")
+            strip = c.js("document.querySelector('#wp .wp-strip').textContent.replace(/\\s+/g,'')")
+            hours = c.js("[...document.querySelectorAll('#prayer-list .pr-row .pr-hm')].map(x=>x.textContent.replace(/\\s+/g,''))")
+            check(hours and all(h in strip for h in hours), f"the strip shows other times: {strip} / {hours}")
+    plain = wallpaper(home=None, city="london")
+    check(wallpaper(home=dict(told[1], clock24=False, hijriAdjust=0), city="london") == plain, "another city takes the app's corrections along")
+    check(wallpaper(home=told[0], language=1) != seen[0] and not re.search("[٠-٩]", c.js("document.querySelector('#prayer-list').textContent")), "an English wallpaper shows Arabic digits")
+    check(wallpaper(home=told[0], language=0) == seen[0], "back to Arabic")
+
+
 def live(c, origin):
     """The page behind the desktop icons, and the button and the switch in the app itself."""
     rust = (ROOT / "desktop-app/src-tauri/src/wallpaper.rs").read_text(encoding="utf-8")
@@ -233,8 +274,11 @@ def live(c, origin):
     c.call("Page.navigate", url=origin + "/index.html?desktop=1")
     c.wait("!!document.querySelector('#dt-wall-btn')", seconds=20)
     c.wait("__calls.some(x=>x[0]==='wallpaper_home')", seconds=5)
-    home = c.js("__calls.filter(x=>x[0]==='wallpaper_home')[0][1]")
-    check(home["language"] in LANGS and home["city"], f"home {home}")
+    home = c.js("__calls.filter(x=>x[0]==='wallpaper_home')[0][1].times")
+    check(home["lang"] in LANGS and home["cityId"], f"home {home}")
+    same_times(c, origin)
+    c.call("Page.navigate", url=origin + "/index.html?desktop=1&again=1")
+    c.wait("!!document.querySelector('#dt-wall-btn')", seconds=20)
     c.js("document.querySelector('#dt-wall-btn').click();1")
     check("open_wallpaper_settings" in c.js("__calls.map(x=>x[0])"), "the button does not open the settings")
     # Settings draws #set-desktop itself, as often as it likes; the switch has to come back each time.

@@ -69,10 +69,13 @@
       if (app() && app().toast) app().toast(T('dtSaveError', 'Could not save the desktop preference.'), 5000);
     }).then(function () { busy = false; draw(); });
   }
-  /* A wallpaper without settings yet starts in the app's language and city. */
+  /* The wallpaper follows the app's city and prayer calculation, and starts in its language. */
+  var told = '';
   function home() {
-    var a = window.__ISLAMIC_APP__, s = a && a.getState && a.getState();
-    if (s && s.lang) core.invoke('wallpaper_home', { language: String(s.lang), city: String(s.cityId || 'auto') }).catch(function () {});
+    var a = window.__ISLAMIC_APP__, times = a && a.wallpaper && a.wallpaper.times(), text = JSON.stringify(times);
+    if (!times || text === told) return;
+    told = text;
+    core.invoke('wallpaper_home', { times: times }).catch(function () { told = ''; }); // tried again at the next change or focus
   }
   function refresh() {
     return core.invoke('wallpaper_state').then(function (now) { state = now; draw(); return now; });
@@ -82,6 +85,11 @@
     if (!now.supported) return;
     addButton();
     addSwitch();
+    (function start() { // the saved settings are read after this script runs
+      var a = window.__ISLAMIC_APP__;
+      if (a && a.whenFamilyReady) a.whenFamilyReady(home); else setTimeout(start, 120);
+    })();
+    window.addEventListener('itv:saved', function () { setTimeout(home, 0); });
     new MutationObserver(addSwitch).observe(document.getElementById('settings-body') || document.body, { childList: true, subtree: true });
     new MutationObserver(function () { var b = document.getElementById('dt-wall-btn'); if (b) name(b); draw(); home(); }).observe(root, { attributes: true, attributeFilter: ['lang'] });
     window.addEventListener('focus', function () { home(); refresh().catch(function () {}); });

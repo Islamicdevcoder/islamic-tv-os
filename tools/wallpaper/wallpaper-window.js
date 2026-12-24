@@ -13,7 +13,7 @@
   function read() {
     return core.invoke('wallpaper_values').then(function (values) {
       Object.keys(values).forEach(function (name) {
-        if (last[name] === values[name]) return;
+        if (JSON.stringify(last[name]) === JSON.stringify(values[name])) return; // `home` is an object
         last[name] = values[name];
         sky.host(name, values[name]);
       });

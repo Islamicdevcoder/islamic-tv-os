@@ -129,6 +129,8 @@
         if (lg && typeof api.setLang === 'function') api.setLang(lg);
       } else if (key === 'city' && val && typeof api.setCity === 'function') {
         api.setCity(String(val));
+      } else if (key === 'times' && val && api.wallpaper) {
+        api.wallpaper.follow(val);
       } else if (key === 'nightDim' && typeof api.setNightDim === 'function') {
         api.setNightDim(!!val);
       }

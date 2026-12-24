@@ -674,7 +674,7 @@
         group('content', w[21],
           field(w[20], seg('show', kind, KINDS.map(function (n, i) { return [n, k[i]]; }))) +
           field(w[14], seg('every', opts.every, EVERY.map(function (e) { return [e[0], span(e)]; }))) +
-          go('city', 'city', w[15], (here ? (ar ? here.ar : here.en) : '') + (auto ? ' · ' + w[16] : '')) + go('language', 'language', T('langLabel'), NAMES[s.lang] || s.lang)) + '</div>' +
+          go('city', 'city', w[15], (auto ? app.wallpaper.place() : here ? (ar ? here.ar : here.en) : '') + (auto ? ' · ' + w[16] : '')) + go('language', 'language', T('langLabel'), NAMES[s.lang] || s.lang)) + '</div>' +
         '<footer><button type="button" class="wp-reset" data-reset="1">' + esc(w[22]) + '</button><p>' + (api.remote ? (failed ? esc(T('dtSaveError')) : '') : api.lively && !kept ? esc(w[19]) : '') + '</p><button type="button" class="wp-done" data-close="1">' + esc(w[23]) + '</button></footer>';
     }
     var f = document.activeElement, back = el.sheet.contains(f) && f.getAttribute('data-n');
@@ -727,7 +727,7 @@
     else if (name === 'show') { setKind(typeof value === 'number' ? KINDS[value] : value); return true; }
     else if (name === 'nightDim') opts.dim = !!value;
     else if (name === 'every') { opts.every = typeof value === 'number' && value < 10 ? EVERY[value][0] : +value; if (app) app.wallpaper.every(opts.every); return true; }
-    else { if (name === 'city') { opts.city = value; setTimeout(function () { lastMinute = -1; if (wp) sync(); drawSheet(); }, 80); } return false; }
+    else { if (name === 'city' || name === 'home') { if (name === 'city') opts.city = value; setTimeout(function () { lastMinute = -1; if (wp) sync(); drawSheet(); }, 80); } return false; }
     apply();
     return true;
   }

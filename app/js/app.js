@@ -280,6 +280,7 @@
     ramadan: { preview: false, suhoor: false, suhoorMin: 45 },
     weatherOptIn: false
   };
+  const TIME_KEYS = ['cityId', 'customLoc', 'method', 'madhab', 'adjust', 'hijriAdjust', 'tzAdjustHr', 'clock24', 'iqama'];
   const SUHOOR_MINUTES = [30, 45, 60, 90];
   let S = JSON.parse(JSON.stringify(DEFAULTS));
   let settingsAuthoritative = false;
@@ -487,6 +488,7 @@
       localStorage.setItem('itv.settings.fast', JSON.stringify(S));
     } catch (_) {}
     rememberSettings();
+    emitV53('saved');
     if (!skipMirror && capabilities().isRootedLg) lastMirrorSave = bridge('saveSettingsBackup', companionSettings());
     return storeSet('settings', S);
   };
@@ -8035,6 +8037,22 @@
       },
       fit: (fn) => { wallpaperFit = fn || null; fitStage(); fitTopbar(); refitAll(); },
       cities: () => (P && P.CITIES ? P.CITIES : []),
+      place: () => (city ? (isRtlLang() ? city.ar : city.en || city.ar) : ''),
+      /** What decides the times on screen. The desktop app hands its own to its wallpaper, so the two always agree. */
+      times: () => {
+        if (!settingsAuthoritative) return null;
+        const out = { lang: S.lang, digits: S.digits };
+        TIME_KEYS.forEach((k) => { out[k] = S[k]; });
+        return out;
+      },
+      follow: (from) => whenBootAndSettingsReady(() => {
+        const next = Object.assign({}, S, { locationPending: false });
+        TIME_KEYS.forEach((k) => { if (from[k] !== undefined) next[k] = from[k]; });
+        if (!P || !P.CITIES.some((c) => c.id === next.cityId)) next.cityId = S.cityId;
+        if (from.digits && from.lang === S.lang) next.digits = from.digits; // another language has its own digits
+        S = normalizeSettings(next);
+        applySettings({ cityChanged: true, digitsChanged: true });
+      }),
       step: (dir) => cycleCard(dir < 0 ? -1 : 1),
       hold: (on) => { wallpaperHold = !!on; startCardTimer(); },
       every: (sec) => { wallpaperEverySec = clamp(sec | 0, 15, 86400); startCardTimer(); },
