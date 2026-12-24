@@ -786,3 +786,91 @@ body.mode-desktop .listen-row { grid-template-columns: 2.2fr 1fr; }
 #stage.is-mobile-portrait .tvp-err { font-size: 12.5px; }
 #stage.is-mobile-portrait .tvp-label { font-size: 13.5px; }
 #stage.is-mobile-portrait .tvp-input { height: 46px; font-size: 16px; }
+
+/* ── In-app desktop updater banner & Settings row (ota-check.js) ─────── */
+#ota-update-bar {
+  flex-wrap: wrap;
+}
+#ota-update-bar.is-progress {
+  padding-inline-end: 16px !important;
+}
+#ota-update-bar .ota-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 3px 14px;
+  min-height: 38px;
+  border: 0;
+  border-radius: 24px;
+  font: inherit;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+#ota-update-bar .ota-btn[disabled] {
+  opacity: 0.7;
+  cursor: progress;
+}
+#ota-update-bar .ota-btn-ghost {
+  background: transparent;
+  color: inherit;
+  border: 1px solid currentColor;
+  font-weight: 600;
+}
+#ota-update-bar .ota-progress {
+  width: 112px;
+  height: 8px;
+  border-radius: 99px;
+  background: rgba(255, 226, 163, 0.22);
+  overflow: hidden;
+  flex: none;
+}
+#ota-update-bar .ota-progress-fill {
+  display: block;
+  height: 100%;
+  width: 0%;
+  border-radius: 99px;
+  background: #f5d48f;
+  transition: width 0.16s ease;
+}
+#ota-update-bar .ota-progress.is-indeterminate .ota-progress-fill {
+  width: 45%;
+  animation: otaPulse 1.1s ease-in-out infinite alternate;
+}
+@keyframes otaPulse {
+  from { opacity: 0.45; }
+  to { opacity: 1; }
+}
+#set-updates {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.dt-upd-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 14px;
+  min-height: 46px;
+  border-radius: 14px;
+  background: var(--v3-well, var(--glass-soft));
+  border: 1px solid var(--gold-line);
+  color: var(--alabaster);
+  font-size: 17px;
+  font-weight: 600;
+}
+.dt-upd-ver {
+  color: var(--gold-hi);
+  font-variant-numeric: tabular-nums;
+}
+.dt-upd-status {
+  color: var(--alabaster-70);
+}
+.dt-upd-status.is-err {
+  color: #f2a7a0;
+}
+html[data-theme="andalus-sand"] .dt-upd-status.is-err {
+  color: var(--crimson);
+}
