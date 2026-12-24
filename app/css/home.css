@@ -49,6 +49,29 @@
     -webkit-margin-start: var(--side-gap);
     margin-inline-start: var(--side-gap);
   }
+  /* The same for what is inside the two sides, at every fit level of v53-features.css */
+  #stage:not(.is-mobile-portrait) .topbar .tb-pills,
+  #stage:not(.is-mobile-portrait) .topbar .tb-badges,
+  #stage:not(.is-mobile-portrait) .topbar .tb-loc,
+  #stage:not(.is-mobile-portrait) .topbar .tb-weather,
+  #stage:not(.is-mobile-portrait) .topbar .sb-badge,
+  #stage:not(.is-mobile-portrait) .topbar .kahf-pill,
+  #stage:not(.is-mobile-portrait) .topbar .eid-pill,
+  #stage:not(.is-mobile-portrait) .topbar .khatmah-pill { gap: 0; }
+  .topbar { --pill-gap: 12px; --badge-gap: 10px; --word-gap: 10px; }
+  .topbar.tb-fit-1 { --pill-gap: 8px; --word-gap: 8px; }
+  .topbar.tb-fit-3 { --pill-gap: 6px; --word-gap: 6px; }
+  .topbar.tb-date-1 { --badge-gap: 8px; }
+  #stage:not(.is-mobile-portrait) .tb-pills > * + * { -webkit-margin-start: var(--pill-gap); margin-inline-start: var(--pill-gap); }
+  #stage:not(.is-mobile-portrait) .tb-badges > * + * { -webkit-margin-start: var(--badge-gap); margin-inline-start: var(--badge-gap); }
+  #stage:not(.is-mobile-portrait) .topbar .tb-loc > * + *,
+  #stage:not(.is-mobile-portrait) .topbar .tb-weather > .tb-cond { -webkit-margin-start: 10px; margin-inline-start: 10px; }
+  /* the temperature is always left-to-right, so in Arabic its own start is the wrong side */
+  #stage:not(.is-mobile-portrait) .topbar .tb-weather > i { -webkit-margin-end: 10px; margin-inline-end: 10px; }
+  #stage:not(.is-mobile-portrait) .sb-badge::before { -webkit-margin-end: 8px; margin-inline-end: 8px; }
+  #stage:not(.is-mobile-portrait) .tb-pills > .kahf-pill > * + *,
+  #stage:not(.is-mobile-portrait) .tb-pills > .eid-pill > * + *,
+  #stage:not(.is-mobile-portrait) .tb-pills > .khatmah-pill > * + * { -webkit-margin-start: var(--word-gap); margin-inline-start: var(--word-gap); }
 }
 .tb-right { justify-content: flex-start; overflow: hidden; }
 .tb-left { justify-content: flex-end; }
