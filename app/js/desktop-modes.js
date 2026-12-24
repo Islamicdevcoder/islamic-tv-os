@@ -102,6 +102,18 @@
     if (v53 && typeof v53.invalidateFocus === 'function') v53.invalidateFocus();
   }
 
+  /** A number in the digits the user chose. */
+  function num(v) {
+    var app = window.__ISLAMIC_APP__;
+    return app && app.v53 ? app.v53.n(v) : String(v);
+  }
+
+  /** A hint for a left-to-right address field: isolated, so Arabic, Urdu and Persian words keep their order,
+      and so does the address inside them. */
+  function phText(text) {
+    return document.documentElement.dir === 'rtl' ? '\u2067' + text.replace(/[\d.]+x/, '\u2066$&\u2069') + '\u2069' : text;
+  }
+
   /** A UI string from i18n.js in the current language, or the fallback. */
   function i18nText(key, fallback) {
     var I = window.IslamicI18n;
@@ -904,8 +916,8 @@
       var counts = el('div', 'pc-counts');
       counts.innerHTML = '<span class="pc-count is-on"><i></i>' + L('ظاهر', 'Shown') + ' <b class="pc-count-n" data-k="on"></b></span>' +
         '<span class="pc-count is-off"><i></i>' + L('مخفي', 'Hidden') + ' <b class="pc-count-n" data-k="off"></b></span>';
-      counts.querySelector('[data-k="on"]').textContent = String(shown);
-      counts.querySelector('[data-k="off"]').textContent = String(hiddenN);
+      counts.querySelector('[data-k="on"]').textContent = num(shown);
+      counts.querySelector('[data-k="off"]').textContent = num(hiddenN);
       head.appendChild(counts);
       if (!page) studioCard.appendChild(head);
 
@@ -1871,7 +1883,7 @@
     input.inputMode = 'decimal';
     input.autocomplete = 'off';
     input.spellcheck = false;
-    input.placeholder = i18nText('tvIpPh', 'TV IP address (192.168.1.x)');
+    input.placeholder = phText(i18nText('tvIpPh', 'TV IP address (192.168.1.x)'));
     input.value = pref;
     input.setAttribute('data-focusable', '');
     input.setAttribute('data-zone', 'tvp');
