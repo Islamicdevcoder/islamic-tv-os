@@ -20,8 +20,10 @@ public final class AdhanPlaybackService extends PlaybackService {
     private float volume;
 
     private static Notification.Builder alert(Context context, JSONObject item) {
-        return notification(context, CHANNEL, "الأذان · Adhan", NotificationManager.IMPORTANCE_HIGH,
-                item.optString("title", item.optString("prayer", "الأذان")), item.optString("subtitle", "Islamic TV OS"))
+        Context words = AppLook.words(context);
+        String adhan = words.getString(R.string.adhan);
+        return notification(context, CHANNEL, adhan, NotificationManager.IMPORTANCE_HIGH,
+                item.optString("title", item.optString("prayer", adhan)), item.optString("subtitle", words.getString(R.string.app_name)))
                 .setCategory(Notification.CATEGORY_ALARM);
     }
 
@@ -40,7 +42,7 @@ public final class AdhanPlaybackService extends PlaybackService {
                     PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
             notifications.notify(ID, alert(context, item).setDeleteIntent(delete)
                     .setOngoing(false).setAutoCancel(true).setContentIntent(tap)
-                    .setContentText("اضغط لتشغيل الأذان · Tap to play Adhan")
+                    .setContentText(AppLook.text(context, R.string.adhan_tap))
                     .setTimeoutAfter(AdhanScheduler.MAX_LATE_MS).build());
         } catch (RuntimeException unavailable) {
             AdhanAlarmReceiver.ended(context, item, false);
@@ -55,7 +57,7 @@ public final class AdhanPlaybackService extends PlaybackService {
         try {
             notifyEnded(false);
             prayer = new JSONObject(intent.getStringExtra("prayer"));
-            Notification.Action stop = action("stop", android.R.drawable.ic_menu_close_clear_cancel, "إيقاف · Stop");
+            Notification.Action stop = action("stop", android.R.drawable.ic_menu_close_clear_cancel, AppLook.text(this, R.string.stop));
             startForeground(ID, alert(this, prayer).addAction(stop).setDeleteIntent(stop.actionIntent).build());
             handler.removeCallbacksAndMessages(null);
             if (!allowed()) {

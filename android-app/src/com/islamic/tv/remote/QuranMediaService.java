@@ -401,8 +401,8 @@ public final class QuranMediaService extends PlaybackService {
         proxyKind = clamp(info.optString("kind", "scholar"), 24);
         title = clamp(info.optString("title"), 160);
         subtitle = clamp(info.optString("subtitle"), 160);
-        if (title.isEmpty()) title = "Islamic TV OS";
-        if (subtitle.isEmpty()) subtitle = "Islamic TV OS";
+        if (title.isEmpty()) title = AppLook.text(this, R.string.app_name);
+        if (subtitle.isEmpty()) subtitle = AppLook.text(this, R.string.app_name);
         canSkip = info.optBoolean("canSkip");
         canSeek = info.optBoolean("canSeek", true) && ("scholar".equals(proxyKind)
                 || "local".equals(proxyKind) || "surah".equals(proxyKind));
@@ -646,13 +646,14 @@ public final class QuranMediaService extends PlaybackService {
     }
 
     private Notification controls() {
-        Notification.Builder builder = notification(this, CHANNEL, "التلاوات والدروس · Quran & Scholars",
+        Context words = AppLook.words(this);
+        Notification.Builder builder = notification(this, CHANNEL, words.getString(R.string.media_channel),
                 NotificationManager.IMPORTANCE_LOW, title, subtitle).setCategory(Notification.CATEGORY_TRANSPORT);
-        if (canSkip) builder.addAction(action("prev", android.R.drawable.ic_media_previous, "السابق"));
-        builder.addAction(playWhenReady ? action("pause", android.R.drawable.ic_media_pause, "إيقاف مؤقت")
-                : action("play", android.R.drawable.ic_media_play, "تشغيل"));
-        if (canSkip) builder.addAction(action("next", android.R.drawable.ic_media_next, "التالي"));
-        builder.addAction(action("stop", android.R.drawable.ic_menu_close_clear_cancel, "إيقاف · Stop"));
+        if (canSkip) builder.addAction(action("prev", android.R.drawable.ic_media_previous, words.getString(R.string.previous)));
+        builder.addAction(playWhenReady ? action("pause", android.R.drawable.ic_media_pause, words.getString(R.string.pause))
+                : action("play", android.R.drawable.ic_media_play, words.getString(R.string.play)));
+        if (canSkip) builder.addAction(action("next", android.R.drawable.ic_media_next, words.getString(R.string.next)));
+        builder.addAction(action("stop", android.R.drawable.ic_menu_close_clear_cancel, words.getString(R.string.stop)));
         return builder.setStyle(new Notification.MediaStyle().setMediaSession(session.getSessionToken())
                 .setShowActionsInCompactView(canSkip ? new int[]{0, 1, 2} : new int[]{0, 1})).build();
     }

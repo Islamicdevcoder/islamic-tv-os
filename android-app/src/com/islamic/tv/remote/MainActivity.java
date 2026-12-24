@@ -54,7 +54,6 @@ import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 import android.widget.Toast;
 
-import android.text.TextUtils;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -117,7 +116,7 @@ public class MainActivity extends Activity {
     private static final int REQ_FILE = 1002;
     private static final int REQ_CAM = 1003;
     private static final int REQ_NOTIFICATIONS = 1004;
-    private static final String PREFS = "islamic_tv_remote_prefs";
+    static final String PREFS = "islamic_tv_remote_prefs";
     private static final String KEY_HOST = "tv_url";
 
     private FrameLayout rootLayout;
@@ -133,8 +132,8 @@ public class MainActivity extends Activity {
     private boolean tvMode;
     private boolean studioStarted;
     private boolean sanctuaryLoaded = false;
-    private String sanctuaryBg = "#0a1a20";
-    private int sanctuaryBgColor = TEAL;
+    private String sanctuaryBg = AppLook.NAVY;
+    private int sanctuaryBgColor = NAVY;
     private boolean sanctuaryLight = false;
     private volatile String pairingHtml;
     private PinVault vault;
@@ -179,9 +178,7 @@ public class MainActivity extends Activity {
         }
     };
     private WebView storageCleanup;
-    private static final int TEAL = 0xff0a1a20;
-    private static final int GOLD = 0xffdfb25f;
-    private static final int DARK_BORDER = 0x66dfb25f;
+    private static final int NAVY = 0xff08111f;
     private static final int PARCHMENT_TRACK = 0xffefe6d6;
     private static final int PARCHMENT_INK = 0xff1e1711;
     private static final int PARCHMENT_GOLD = 0xff875b16;
@@ -205,7 +202,7 @@ public class MainActivity extends Activity {
     private final Runnable gpsTimeout = () -> {
         if (gpsListener == null) return;
         cancelGps();
-        deliverGpsError("انتهت مهلة تحديد الموقع");
+        deliverGpsError(text(R.string.gps_timeout));
     };
     private boolean pageLoaded = false;
     private boolean pageFinished = false;
@@ -318,14 +315,15 @@ public class MainActivity extends Activity {
         pool.execute(vault::restoreAll);
         refreshFleetPins();
 
-        String savedBg = prefs.getString(KEY_THEME_BG, "#060D11");
-        int initialBg;
+        sanctuaryBg = AppLook.background(this);
+        sanctuaryLight = AppLook.light(this);
         try {
-            initialBg = Color.parseColor(savedBg);
-        } catch (Exception e) {
-            savedBg = "#060D11";
-            initialBg = Color.parseColor(savedBg);
+            sanctuaryBgColor = Color.parseColor(sanctuaryBg);
+        } catch (IllegalArgumentException invalid) {
+            sanctuaryBg = AppLook.NAVY;
+            sanctuaryBgColor = NAVY;
         }
+        final int initialBg = sanctuaryBgColor;
 
         Window w = getWindow();
         if (Build.VERSION.SDK_INT >= 30) w.setDecorFitsSystemWindows(false);
@@ -423,8 +421,9 @@ public class MainActivity extends Activity {
                     return PhoneAssets.studio("http://" + uri.getEncodedAuthority(), guard);
                 }
                 if ("offline.invalid".equals(uri.getHost())) {
-                    if (offlineScreenVisible && (uri.toString().equals(LOCAL_PAGE + "jsQR.js")
-                            || uri.toString().equals(LOCAL_PAGE + "pair.js"))) {
+                    if ((offlineScreenVisible && (uri.toString().equals(LOCAL_PAGE + "jsQR.js")
+                            || uri.toString().equals(LOCAL_PAGE + "pair.js")))
+                            || (pairingHtml != null && PhoneAssets.pairingStyle(uri.getEncodedPath()))) {
                         return PhoneAssets.open(getAssets(), uri.getPath());
                     }
                     return PhoneAssets.missing();
@@ -465,7 +464,7 @@ public class MainActivity extends Activity {
                 super.onReceivedError(view, request, error);
                 if (request != null && request.isForMainFrame() && request.getUrl() != null) {
                     handleMainFrameFailure(activeLoadGen, request.getUrl().toString(),
-                        "تعذّر الاتصال بالتلفاز. تأكد من الاتصال بنفس شبكة الواي فاي.");
+                        text(R.string.tv_unreachable));
                 }
             }
 
@@ -475,7 +474,7 @@ public class MainActivity extends Activity {
                 if (request != null && request.isForMainFrame() && request.getUrl() != null
                     && errorResponse != null && errorResponse.getStatusCode() >= 400) {
                     handleMainFrameFailure(activeLoadGen, request.getUrl().toString(),
-                        "استجاب التلفاز بخطأ HTTP (" + errorResponse.getStatusCode() + "). تأكد من تشغيل خدمة التلفاز.");
+                        text(R.string.tv_http_error, String.valueOf(errorResponse.getStatusCode())));
                 }
             }
         });
@@ -487,11 +486,11 @@ public class MainActivity extends Activity {
         column.setOrientation(LinearLayout.VERTICAL);
         root.addView(column);
         modes = new LinearLayout(this);
-        modes.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        modes.setLayoutDirection(AppLook.rtl(this) ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
         modes.setPadding(dp(3), dp(3), dp(3), dp(3));
-        modes.setBackground(pill(TEAL, DARK_BORDER));
-        homeTab = modeTab("الواجهة الإسلامية", false);
-        tvTab = modeTab("ريموت التلفاز", true);
+        modes.setBackground(pill(sanctuaryBgColor, 0));
+        homeTab = modeTab(text(R.string.app_name), false);
+        tvTab = modeTab(text(R.string.tv_remote), true);
         LinearLayout.LayoutParams bar = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         bar.gravity = Gravity.CENTER_HORIZONTAL;
@@ -568,6 +567,8 @@ public class MainActivity extends Activity {
         handleStartIntent(intent);
     }
 
+    private String text(int id, Object... args) { return AppLook.text(this, id, args); }
+
     private int dp(int value) {
         return Math.round(getResources().getDisplayMetrics().density * value);
     }
@@ -602,18 +603,20 @@ public class MainActivity extends Activity {
         // loading screens, older TV pages) until the loaded Studio reports its own back-to-app button.
         boolean studioBack = studioCaps == 1 && pageFinished && trustedPage();
         modes.setVisibility(tvMode && !studioBack ? View.VISIBLE : View.GONE);
-        boolean light = tvMode ? prefs.getBoolean(KEY_THEME_LIGHT, false) : sanctuaryLight;
+        boolean studio = studioLook();
+        boolean light = studio ? prefs.getBoolean(KEY_THEME_LIGHT, false) : sanctuaryLight;
+        int gold = Color.parseColor(AppLook.gold(this));
         int trackBg;
         if (light) {
             trackBg = PARCHMENT_TRACK;
         } else {
             trackBg = sanctuaryBgColor;
-            if (tvMode) {
-                try { trackBg = Color.parseColor(prefs.getString(KEY_THEME_BG, "#0a1a20")); }
-                catch (Exception ignored) { trackBg = TEAL; }
+            if (studio) {
+                try { trackBg = Color.parseColor(prefs.getString(KEY_THEME_BG, AppLook.NAVY)); }
+                catch (Exception ignored) { trackBg = NAVY; }
             }
         }
-        modes.setBackground(pill(trackBg, light ? PARCHMENT_BORDER : DARK_BORDER));
+        modes.setBackground(pill(trackBg, light ? PARCHMENT_BORDER : (gold & 0xffffff) | 0x66000000));
         for (TextView tab : new TextView[]{homeTab, tvTab}) {
             boolean active = tvMode == (tab == tvTab);
             tab.setSelected(active);
@@ -621,10 +624,30 @@ public class MainActivity extends Activity {
                 tab.setTextColor(active ? PARCHMENT_ACTIVE_TXT : PARCHMENT_INK);
                 tab.setBackground(pill(active ? PARCHMENT_GOLD : Color.TRANSPARENT, 0));
             } else {
-                tab.setTextColor(active ? TEAL : GOLD);
-                tab.setBackground(pill(active ? GOLD : Color.TRANSPARENT, 0));
+                tab.setTextColor(active ? NAVY : gold);
+                tab.setBackground(pill(active ? gold : Color.TRANSPARENT, 0));
             }
         }
+    }
+
+    /** The loaded Studio wears the TV's theme. The pairing and connecting pages wear the phone app's own. */
+    private boolean studioLook() { return tvMode && pairingHtml == null; }
+
+    private void applyModeColors() {
+        boolean studio = studioLook();
+        applyThemeColors(studio ? prefs.getString(KEY_THEME_BG, AppLook.NAVY) : sanctuaryBg,
+                studio ? prefs.getBoolean(KEY_THEME_LIGHT, false) : sanctuaryLight);
+    }
+
+    /** Reads the page's language and theme back, so that Java's own screens and notices follow them. */
+    private void rememberAppLook() {
+        sanctuary.evaluateJavascript("(function(){var r=document.documentElement;return [r.lang.split('-')[0],"
+                + "r.getAttribute('data-theme')||'royal-navy',getComputedStyle(r).getPropertyValue('--gold').trim()].join('|')})()", report -> {
+            if (isDestroyed() || isFinishing() || !AppLook.save(this, report)) return;
+            updateModeBar();
+            // A search page left open behind the app is drawn again in the new language and colours.
+            if (offlineScreenVisible) showOfflineDiscoveryScreen(loadGen.incrementAndGet(), "", finderAuto);
+        });
     }
 
     private static String sanitizeLabel(String raw) {
@@ -670,7 +693,7 @@ public class MainActivity extends Activity {
 
     private SanctuaryWebView createSanctuary() {
         SanctuaryWebView view = new SanctuaryWebView(this);
-        view.setBackgroundColor(TEAL);
+        view.setBackgroundColor(sanctuaryBgColor);
         WebSettings settings = view.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
@@ -937,14 +960,14 @@ public class MainActivity extends Activity {
                 sanctuaryBg = bgHex;
                 sanctuaryBgColor = parsedBg;
                 sanctuaryLight = lightBars;
+                AppLook.saveColours(MainActivity.this, bgHex, lightBars);
                 modes.setLayoutDirection(rtl ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
                 if (safeHome != null) homeTab.setText(safeHome);
                 if (safeTv != null) tvTab.setText(safeTv);
                 updateModeBar();
-                if (!tvMode) {
-                    applyThemeColors(bgHex, lightBars);
-                    sanctuary.setBackgroundColor(parsedBg);
-                }
+                if (!studioLook()) applyModeColors();
+                if (!tvMode) sanctuary.setBackgroundColor(parsedBg);
+                rememberAppLook();
             });
         }
 
@@ -961,7 +984,7 @@ public class MainActivity extends Activity {
                 try {
                     startActivity(new Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE));
                 } catch (RuntimeException unavailable) {
-                    Toast.makeText(MainActivity.this, "No app available to open this link", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(MainActivity.this, text(R.string.no_link_app), Toast.LENGTH_SHORT).show();
                 }
             });
         }
@@ -1001,8 +1024,7 @@ public class MainActivity extends Activity {
             }
             sanctuary.setBackgroundColor(sanctuaryBgColor);
         }
-        applyThemeColors(tv ? prefs.getString(KEY_THEME_BG, "#0a1a20") : sanctuaryBg,
-                tv ? prefs.getBoolean(KEY_THEME_LIGHT, false) : sanctuaryLight);
+        applyModeColors();
         (tv ? webView : sanctuary).requestFocus();
     }
 
@@ -1022,7 +1044,7 @@ public class MainActivity extends Activity {
         showMode(true);
         studioStarted = true;
         String base = "http://" + uri.getHost() + ":8085";
-        verifyAndLoadTv(base, uri.toString(), false, 1200, "هذا العنوان لا يشير إلى تلفاز الواجهة الإسلامية أو أنه غير متصل الآن.");
+        verifyAndLoadTv(base, uri.toString(), false, 1200, text(R.string.link_not_tv));
         return true;
     }
 
@@ -1140,9 +1162,7 @@ public class MainActivity extends Activity {
         // A job older than a minute (the TV took too long to answer) is dropped, never applied by surprise.
         if (SystemClock.elapsedRealtime() - pendingTvIntentAt > 60_000L) return;
         if (studioCaps < 0) {
-            boolean rtl = modes.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL;
-            Toast.makeText(this, rtl ? "حدّث تطبيق التلفاز لتطبيق هذا من الهاتف" : "Update the TV app to apply this from the phone",
-                    Toast.LENGTH_LONG).show();
+            Toast.makeText(this, text(R.string.tv_too_old), Toast.LENGTH_LONG).show();
             return;
         }
         webView.evaluateJavascript("if(window.__itvIntent)window.__itvIntent('" + fragment + "');", null);
@@ -1219,6 +1239,7 @@ public class MainActivity extends Activity {
             mainFrameError = false;
             studioCaps = 0;
             updateModeBar();
+            applyModeColors();
             optimisticAttempt = fallbackToScan;
             long timeoutMs = fallbackToScan ? 5000L : 8000L;
             loadWatchdog = () -> {
@@ -1234,7 +1255,7 @@ public class MainActivity extends Activity {
                     optimisticAttempt = false;
                     scanLanAndLoad(targetBase);
                 } else {
-                    showOfflineDiscoveryScreen(gen, "انتهت مهلة تحميل واجهة التلفاز. تأكد من الاتصال بنفس شبكة الواي فاي.");
+                    showOfflineDiscoveryScreen(gen, text(R.string.tv_timeout));
                 }
             };
             mainHandler.postDelayed(loadWatchdog, timeoutMs);
@@ -1278,18 +1299,14 @@ public class MainActivity extends Activity {
 
     private String wakeButtons() {
         StringBuilder buttons = new StringBuilder();
+        final Context words = AppLook.words(this);
         try {
             JSONArray tvs = new JSONArray(prefs.getString(KEY_TVS, "[]"));
             for (int i = 0; i < tvs.length(); i++) {
                 JSONObject tv = tvs.getJSONObject(i);
                 String ip = tv.optString("ip"), mac = tv.optString("mac");
                 if (!lanIp(ip) || !mac.matches("[0-9a-fA-F]{12}")) continue;
-                String safeName = TextUtils.htmlEncode(tv.optString("name", ip));
-                buttons.append("<div class='tv-row' data-ip='").append(ip).append("'>")
-                    .append("<div class='tv-meta'><b>").append(safeName).append("</b><small dir='ltr'>")
-                    .append(ip).append("</small></div>")
-                    .append("<button class='wake-btn' onclick=\"wakeTv(this,'").append(mac)
-                    .append("','").append(ip).append("')\">تشغيل والاتصال</button></div>");
+                buttons.append(PairingPage.savedTv(words::getString, tv.optString("name", ip), ip, mac));
             }
         } catch (org.json.JSONException ignored) {}
         return buttons.toString();
@@ -1303,55 +1320,9 @@ public class MainActivity extends Activity {
         String saved = prefs.getString(KEY_HOST, "");
         String savedIp = saved.replace("http://", "").replace("https://", "").replace(":8085", "");
         String wakes = wakeButtons();
-        boolean hasSavedTvs = !wakes.isEmpty();
-        String manualBlock = "<input id='ip' value='" + TextUtils.htmlEncode(savedIp) + "' placeholder='192.168.1.100'>"
-            + "<button onclick=\"AndroidBridge.connectIp(document.getElementById('ip').value)\">اتصال بالتلفاز</button>";
-        String manualSection = manualBlock;
-        String html = "<!doctype html><html lang='ar' dir='rtl'><head><meta charset='utf-8'>"
-            + "<meta name='viewport' content='width=device-width,initial-scale=1'>"
-            + "<meta http-equiv='Content-Security-Policy' content=\"default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; media-src blob:; base-uri 'none'\">"
-            + "<style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#060D11;color:#F5F1E6;font-family:sans-serif;padding:20px;box-sizing:border-box;}"
-            + ".card{width:100%;max-width:390px;background:#101E25;border:1px solid rgba(230,195,115,.25);border-radius:24px;padding:24px;text-align:center;box-sizing:border-box;}"
-            + "h1{margin:0 0 8px;font-size:22px;color:#E6C373;}p{margin:0 0 14px;font-size:14px;color:rgba(245,241,230,.78);line-height:1.6;}"
-            + ".watch{display:inline-flex;align-items:center;gap:8px;padding:6px 14px;border-radius:999px;background:rgba(230,195,115,.1);border:1px solid rgba(230,195,115,.22);font-size:12px;color:#E6C373;margin-bottom:16px;}"
-            + ".dot{width:8px;height:8px;border-radius:50%;background:#4CD98B;animation:p 1.6s infinite;}@keyframes p{0%,100%{opacity:1}50%{opacity:.3}}"
-            + ".tv-row{display:flex;align-items:center;justify-content:space-between;gap:12px;background:#0A151B;border:1px solid rgba(230,195,115,.22);border-radius:16px;padding:12px 14px;margin-bottom:10px;text-align:right;}"
-            + ".tv-meta{min-width:0;display:flex;flex-direction:column;gap:2px;}.tv-meta b{font-size:15px;color:#F5F1E6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}.tv-meta small{font-size:12px;color:rgba(245,241,230,.55);}"
-            + ".wake-btn{width:auto;flex:none;padding:10px 16px;border-radius:12px;margin:0;font-size:14px;}"
-            + "input{width:100%;box-sizing:border-box;padding:13px;border-radius:14px;border:1px solid rgba(230,195,115,.3);background:#081217;color:#FFF;font-size:16px;text-align:center;direction:ltr;margin-bottom:10px;}"
-            + "button{width:100%;padding:13px;border-radius:14px;border:none;background:linear-gradient(180deg,#F5DF9F,#C99A2B);color:#060D11;font-size:15px;font-weight:700;margin-bottom:10px;}"
-            + "button:disabled{opacity:.7;}"
-            + ".sec{background:#182B34;color:#E6C373;border:1px solid rgba(230,195,115,.25);}"
-            + ".found{display:flex;align-items:center;gap:12px;width:100%;background:#0A151B;color:#F5F1E6;border:1px solid rgba(230,195,115,.45);border-radius:16px;padding:14px;margin-bottom:10px;text-align:right;font-weight:400}"
-            + ".found svg{width:30px;height:30px;flex:none;stroke:#E6C373;fill:none;stroke-width:1.7}.found span{flex:1;min-width:0}.found b{display:block;font-size:16px}.found small{display:block;font-size:13px;color:rgba(245,241,230,.7)}.found:active{background:#182B34}"
-            + ".look{display:flex;align-items:center;justify-content:center;gap:10px;min-height:44px;font-size:14px;color:rgba(245,241,230,.78)}.spin{width:18px;height:18px;border:2px solid rgba(230,195,115,.25);border-top-color:#E6C373;border-radius:50%;animation:s .8s linear infinite}@keyframes s{to{transform:rotate(360deg)}}"
-            + ".tips{margin:6px 0 10px;padding:0 18px 0 0;text-align:right;font-size:13.5px;line-height:1.8;color:rgba(245,241,230,.78)}"
-            + ".manual{margin-top:8px;text-align:center;}.manual summary{cursor:pointer;font-size:13px;color:rgba(245,241,230,.65);padding:8px 0;list-style:none;}.m-in{margin-top:10px;}"
-            + "</style></head><body><div class='card'>"
-            + "<h1>اختر التلفاز</h1><p id='st'" + (msg.isEmpty() ? " hidden" : "") + ">" + TextUtils.htmlEncode(msg) + "</p>"
-            + "<div id='tvs' aria-live='polite'></div><div class='look' id='look'><span class='spin'></span><span id='lt'>نبحث عن التلفازات على شبكتك…</span></div>"
-            + (hasSavedTvs ? "<div class='watch'><span class='dot'></span><span id='wt'>مراقبة تلقائية — سيتصل فوراً عند تشغيل التلفاز</span></div>" : "")
-            + wakes
-            + "<details class='manual' id='other'><summary>لا ترى تلفازك؟ طرق أخرى</summary><div class='m-in'>"
-            + "<ul class='tips'><li>شغّل التلفاز.</li><li>وصّل الهاتف والتلفاز بشبكة الواي فاي نفسها.</li><li>إن كان على هاتفك VPN فأوقفه مؤقتًا.</li></ul>"
-            + "<video id='camera' autoplay muted playsinline hidden style='width:100%;aspect-ratio:1;object-fit:cover;border-radius:16px'></video>"
-            + "<button id='qr'>مسح رمز QR</button>"
-            + "<script defer src='/jsQR.js'></script><script defer src='/pair.js'></script>"
-            + manualSection
-            + "</div></details></div><script>"
-            + "var seen={},box=document.getElementById('tvs');"
-            + "window.__tv=function(t){var b=seen[t.ip];if(!b){b=seen[t.ip]=document.createElement('button');b.className='found';b.type='button';"
-            + "b.innerHTML=\"<svg viewBox='0 0 24 24' aria-hidden='true'><rect x='2' y='4' width='20' height='13' rx='2'/><path d='M8 21h8M12 17v4'/></svg><span><b></b><small></small></span>\";box.appendChild(b);"
-            + "var saved=document.querySelector(\".tv-row[data-ip='\"+t.ip+\"']\");if(saved)saved.hidden=true;}"
-            + "b.querySelector('b').textContent=t.name||('تلفاز '+t.ip);"
-            + "b.querySelector('small').textContent=t.blocked?'الـ VPN على هاتفك يمنع الوصول إليه. أوقفه ثم أعد المحاولة.':t.paired?'مرتبط بهذا الهاتف':t.awake?'اضغط للاتصال':'في وضع الاستعداد';"
-            + "b.onclick=function(){if(t.blocked)return;b.querySelector('small').textContent='جارٍ الاتصال…';AndroidBridge.connectIp(t.ip);};"
-            + "document.getElementById('lt').textContent='نبحث عن المزيد…';};"
-            + "window.__scanned=function(){var n=Object.keys(seen).length;document.getElementById('lt').textContent=n?'هذه كل التلفازات التي وجدناها':'لم نجد تلفازًا بعد. ما زلنا نبحث…';"
-            + "document.querySelector('.spin').hidden=!!n;if(!n)document.getElementById('other').open=true;};"
-            + "function wakeTv(btn,mac,ip){document.querySelectorAll('.wake-btn:disabled').forEach(function(b){b.disabled=false;b.textContent='تشغيل والاتصال';});btn.disabled=true;btn.textContent='جارٍ التشغيل…';var w=document.getElementById('wt');if(w)w.textContent='تم إرسال أمر التشغيل — جارٍ الاتصال تلقائياً…';AndroidBridge.wakeAndConnect(mac,ip);}"
-            + "window.__onWakeTimeout=function(ip){var row=document.querySelector(\".tv-row[data-ip='\"+ip+\"'] .wake-btn\");if(row){row.disabled=false;row.textContent='إعادة المحاولة';}var w=document.getElementById('wt');if(w)w.textContent='لم يستجب التلفاز بعد — تأكد من تفعيل Mobile TV On';};"
-            + "</script></body></html>";
+        String address = "<input id='ip' value='" + PairingPage.esc(savedIp) + "' placeholder='192.168.1.100'>";
+        final Context words = AppLook.words(this);
+        String html = PairingPage.search(words::getString, AppLook.theme(this), msg, wakes, address);
         runOnUiThread(() -> {
             if (gen != loadGen.get() || isDestroyed() || isFinishing()) return;
             cancelDelayedSplash();
@@ -1364,8 +1335,7 @@ public class MainActivity extends Activity {
             optimisticAttempt = false;
             offlineScreenVisible = true;
             offlineScreenGen = gen;
-            pairingHtml = html;
-            webView.loadUrl(LOCAL_PAGE);
+            showLocalPage(html);
             if (resumed) {
                 if (!savedTvBases().isEmpty()) startOfflineAutoWatch(gen);
                 mainHandler.postDelayed(() -> { if (gen == loadGen.get()) startFinder(gen, auto); }, 350); // page first
@@ -1416,7 +1386,7 @@ public class MainActivity extends Activity {
         String saved = prefs.getString(KEY_HOST, "");
         if (isLanTv(Uri.parse(saved))) {
             verifyAndLoadTv(saved, saved + "/customize", true, 1500,
-                "تعذّر الاتصال بالتلفاز. تأكد من الاتصال بنفس شبكة الواي فاي.");
+                text(R.string.tv_unreachable));
             return;
         }
         scanLanAndLoad(null);
@@ -1510,17 +1480,19 @@ public class MainActivity extends Activity {
     }
 
     private void showLoadingSplash(int gen) {
-        String html = "<!doctype html><html lang='ar' dir='rtl'><head><meta charset='utf-8'>"
-            + "<meta name='viewport' content='width=device-width,initial-scale=1'>"
-            + "<style>body{margin:0;height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#060D11;color:#E6C373;font-family:sans-serif;gap:14px;}"
-            + ".spin{width:38px;height:38px;border:3px solid rgba(230,195,115,.2);border-top-color:#E6C373;border-radius:50%;animation:s .8s linear infinite;}"
-            + "@keyframes s{to{transform:rotate(360deg)}}p{margin:0;font-size:15px;color:rgba(245,241,230,.8);}</style></head>"
-            + "<body><div class='spin'></div><p>جارٍ الاتصال بالتلفاز…</p></body></html>";
+        final Context words = AppLook.words(this);
+        String html = PairingPage.connecting(words::getString, AppLook.theme(this));
         runOnUiThread(() -> {
             if (gen != loadGen.get() || isDestroyed() || isFinishing()) return;
-            pairingHtml = html;
-            webView.loadUrl(LOCAL_PAGE);
+            showLocalPage(html);
         });
+    }
+
+    private void showLocalPage(String html) {
+        pairingHtml = html;
+        updateModeBar();
+        if (tvMode) applyModeColors();
+        webView.loadUrl(LOCAL_PAGE);
     }
 
     // Older Studio versions persist IPs and MACs but no device IDs. Never guess
@@ -1717,7 +1689,7 @@ public class MainActivity extends Activity {
     private boolean finderAuto;
 
     private void openFoundTv(String base) {
-        verifyAndLoadTv(base, base + "/customize", false, 3000, "التلفاز لا يرد الآن. تأكد أنه يعمل.");
+        verifyAndLoadTv(base, base + "/customize", false, 3000, text(R.string.tv_silent));
     }
 
     // Physical Android Volume Up/Down keys control the active LG TV directly!
@@ -1738,22 +1710,23 @@ public class MainActivity extends Activity {
 
     // Keep hardware keys useful with older TVs whose Studio has only a Home slider.
     // Re-read its state after the TV confirms the change, including mute and unknown.
-    private static String volumeScript(int delta) {
+    private String volumeScript(int delta) {
+        final Context words = AppLook.words(this);
         return "(()=>{if(!window.__tvVolumeDelta||!window.__tvVolumeDelta(" + delta + "))return;"
                 + "const el=id=>document.getElementById(id),r=el('vol-range'),m=el('vol-mute'),room=el('tv-pill-name');"
                 + "if(!r||!m||!room)return;"
                 + "let hud=el('android-volume');if(!hud){hud=document.createElement('div');hud.id='android-volume';"
                 + "hud.setAttribute('role','status');hud.style.cssText='position:fixed;inset:12% auto auto 50%;"
-                + "transform:translateX(-50%);z-index:2147483647;pointer-events:none;background:#0a1a20f5;"
-                + "color:#ffe0a3;border:1px solid #dfb25f88;border-radius:24px;padding:10px 18px;"
+                + "transform:translateX(-50%);z-index:2147483647;pointer-events:none;background:#08111ff5;"
+                + "color:#f0dc9c;border:1px solid #d4af3788;border-radius:24px;padding:10px 18px;"
                 + "max-width:90vw;width:max-content;box-shadow:0 5px 24px #0005;font:600 16px sans-serif';"
                 + "document.body.appendChild(hud)}"
-                + "clearInterval(hud.timer);const name=room.textContent.trim(),ar=document.documentElement.dir!=='ltr';"
+                + "clearInterval(hud.timer);const name=room.textContent.trim();"
                 + "const end=Date.now()+1800;function paint(){if(Date.now()>end||room.textContent.trim()!==name"
                 + "||(el('volume-hud')&&!el('volume-hud').hidden)){"
                 + "clearInterval(hud.timer);hud.remove();return;}"
-                + "const value=m.classList.contains('on')?(ar?'مكتوم':'Muted'):r.disabled?"
-                + "(ar?'الصوت غير متاح':'Volume unavailable'):(ar?'الصوت ':'Volume ')+Math.round(r.value);"
+                + "const value=m.classList.contains('on')?" + PairingPage.js(words.getString(R.string.volume_muted)) + ":r.disabled?"
+                + PairingPage.js(words.getString(R.string.volume_unavailable)) + ":" + PairingPage.js(words.getString(R.string.volume) + " ") + "+Math.round(r.value);"
                 + "hud.textContent=(name&& !/^[-—]$/.test(name)?name:'TV')+' · '+value;}"
                 + "hud.timer=setInterval(paint,120);paint()})()";
     }
@@ -1828,7 +1801,7 @@ public class MainActivity extends Activity {
         }
         try {
             LocationManager lm = (LocationManager) getSystemService(Context.LOCATION_SERVICE);
-            if (lm == null) { deliverGpsError("GPS غير متاح"); return; }
+            if (lm == null) { deliverGpsError(text(R.string.gps_missing)); return; }
             Location best = null;
             for (String p : new String[]{LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER}) {
                 try {
@@ -1845,7 +1818,7 @@ public class MainActivity extends Activity {
             try { gpsEnabled = lm.isProviderEnabled(LocationManager.GPS_PROVIDER); } catch (Exception ignored) {}
             if (!netEnabled && !gpsEnabled) {
                 if (best != null) deliverGps(best.getLatitude(), best.getLongitude());
-                else deliverGpsError("يرجى تفعيل خدمة الموقع (GPS) على الهاتف");
+                else deliverGpsError(text(R.string.gps_off));
                 return;
             }
             gpsListener = new LocationListener() {
@@ -1874,13 +1847,13 @@ public class MainActivity extends Activity {
             if (!registered) {
                 cancelGps();
                 if (best != null) deliverGps(best.getLatitude(), best.getLongitude());
-                else deliverGpsError("يرجى تفعيل خدمة الموقع (GPS) على الهاتف");
+                else deliverGpsError(text(R.string.gps_off));
                 return;
             }
             mainHandler.postDelayed(gpsTimeout, 15000);
         } catch (Exception e) {
             cancelGps();
-            deliverGpsError("تعذر قراءة موقع الهاتف");
+            deliverGpsError(text(R.string.gps_failed));
         }
     }
 
@@ -1950,7 +1923,7 @@ public class MainActivity extends Activity {
                 || checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
                 fetchGpsAndSend();
             } else {
-                deliverGpsError("تم رفض إذن الموقع");
+                deliverGpsError(text(R.string.gps_denied));
             }
         } else if (requestCode == REQ_CAM) {
             boolean granted = grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED;
@@ -1965,7 +1938,7 @@ public class MainActivity extends Activity {
                 if (granted) {
                     whenTrusted(() -> webView.evaluateJavascript("if(window.__openQrScanner)window.__openQrScanner();", null));
                 } else {
-                    mainHandler.post(() -> Toast.makeText(this, "يرجى السماح بإذن الكاميرا لمسح رمز QR", Toast.LENGTH_LONG).show());
+                    mainHandler.post(() -> Toast.makeText(this, text(R.string.camera_needed), Toast.LENGTH_LONG).show());
                 }
             }
         }
@@ -2056,13 +2029,13 @@ public class MainActivity extends Activity {
             try {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !getPackageManager().canRequestPackageInstalls()) {
                     mainHandler.post(() -> {
-                        Toast.makeText(this, "فعّل السماح بتثبيت التحديثات ثم اضغط تحديث مجددًا", Toast.LENGTH_LONG).show();
+                        Toast.makeText(this, text(R.string.update_allow), Toast.LENGTH_LONG).show();
                         Intent perm = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName()));
                         startActivity(perm);
                     });
                     return;
                 }
-                mainHandler.post(() -> Toast.makeText(this, "جارٍ تحميل التحديث…", Toast.LENGTH_SHORT).show());
+                mainHandler.post(() -> Toast.makeText(this, text(R.string.update_loading), Toast.LENGTH_SHORT).show());
                 conn = (HttpURLConnection) new URL(apkUrl).openConnection();
                 conn.setInstanceFollowRedirects(false);
                 conn.setConnectTimeout(10000);
@@ -2099,7 +2072,7 @@ public class MainActivity extends Activity {
                     if (apkUrl.equals(currentTvBase + "/api/mobile/apk")) startActivity(install);
                 });
             } catch (Exception e) {
-                mainHandler.post(() -> Toast.makeText(this, "تعذر تحميل التحديث: " + e.getMessage(), Toast.LENGTH_LONG).show());
+                mainHandler.post(() -> Toast.makeText(this, text(R.string.update_failed, e.getMessage()), Toast.LENGTH_LONG).show());
             } finally {
                 if (conn != null) conn.disconnect();
                 if (temp.exists()) temp.delete();
@@ -2245,7 +2218,7 @@ public class MainActivity extends Activity {
             mainHandler.post(() -> {
                 if (!pairingPage()) return;
                 if (link == null || link.length() > 4096 || !openTvLink(Uri.parse(link))) {
-                    Toast.makeText(MainActivity.this, "رمز التلفاز غير صالح", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(MainActivity.this, text(R.string.bad_qr), Toast.LENGTH_SHORT).show();
                 }
             });
         }
@@ -2255,12 +2228,12 @@ public class MainActivity extends Activity {
             whenConnecting(() -> {
                 String clean = rawIp == null ? "" : rawIp.trim();
                 if (!lanIp(clean)) {
-                    Toast.makeText(MainActivity.this, "أدخل عنوان IP محلياً صحيحاً", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(MainActivity.this, text(R.string.bad_ip), Toast.LENGTH_SHORT).show();
                     return;
                 }
                 String base = "http://" + clean + ":8085";
                 verifyAndLoadTv(base, base + "/customize", false, 3000,
-                    "لم يتم العثور على خدمة الواجهة الإسلامية على هذا العنوان.");
+                    text(R.string.ip_not_tv));
             });
         }
 

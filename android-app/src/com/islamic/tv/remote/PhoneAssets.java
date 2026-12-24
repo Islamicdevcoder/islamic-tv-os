@@ -72,6 +72,11 @@ final class PhoneAssets {
                 new ByteArrayInputStream(html.getBytes(StandardCharsets.UTF_8)));
     }
 
+    /** The app's own fonts and theme colours, the only style files the pairing pages may load. */
+    static boolean pairingStyle(String path) {
+        return path != null && path.matches("/css/(fonts|theme|theme-sand-teal|theme-emerald-kiswah)\\.css|/assets/fonts/[A-Za-z0-9-]+\\.woff2");
+    }
+
     static WebResourceResponse missing() {
         return new WebResourceResponse("text/plain", "UTF-8", 404, "Not Found",
                 Collections.emptyMap(), new ByteArrayInputStream(new byte[0]));
