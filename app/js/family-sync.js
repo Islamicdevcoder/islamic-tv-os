@@ -85,14 +85,9 @@
     }
   }
 
-  function clampInt(n, min, max, fallback) {
-    var v = Number(n);
-    if (isNaN(v) || !isFinite(v)) return fallback;
-    v = Math.floor(v);
-    if (v < min) return min;
-    if (v > max) return max;
-    return v;
-  }
+  function isArray(v) { return Object.prototype.toString.call(v) === '[object Array]'; }
+  /** A real whole number in range: never a string, a boolean or a rounded fraction. */
+  function isInt(v, min, max) { return typeof v === 'number' && isFinite(v) && Math.floor(v) === v && v >= min && v <= max; }
 
   function cleanIdArray(arr, allowMap, maxCount) {
     if (!arr || typeof arr.length !== 'number' || Object.prototype.toString.call(arr) !== '[object Array]') return [];
@@ -674,6 +669,17 @@
     };
   }
 
+  /** The fields every version writes. Without one of them a code is damaged, and is refused instead of guessed. */
+  function complete(raw) {
+    function flag(v) { return v === 0 || v === 1 || v === true || v === false; }
+    function list(v) { return v === undefined || isArray(v); }
+    return !!raw && (raw.mode === 'simple' || raw.mode === 'advanced') && flag(raw.safe) && flag(raw.adhanEnabled) &&
+      typeof raw.lang === 'string' && /^[a-z]{2}$/.test(raw.lang) &&
+      typeof raw.theme === 'string' && hasOwn(VALID_THEMES, raw.theme) &&
+      typeof raw.cityId === 'string' && /^[a-z0-9_-]{2,40}$/i.test(raw.cityId) &&
+      list(raw.hiddenScholars) && list(raw.hiddenTabs) && list(raw.hiddenBooks);
+  }
+
   function sanitizeConfig(raw) {
     var base = defaultConfig();
     if (!raw || typeof raw !== 'object') return base;
@@ -691,32 +697,38 @@
     var cityId = trimStr(raw.cityId);
     if (/^[a-z0-9_-]{2,40}$/i.test(cityId)) base.cityId = cityId;
 
-    base.hiddenScholars = cleanIdArray(raw.hiddenScholars || raw.hiddenSheikhs, null, 80);
-    base.hiddenTabs = cleanIdArray(raw.hiddenTabs, VALID_TABS, 10);
-    base.hiddenBooks = cleanIdArray(raw.hiddenBooks, null, 60);
+    // A list that is absent stays undefined and the receiving device keeps its own: the TV Remote page of v6.5 leaves
+    // out hidden sections and books, and reading that as "nothing hidden" would lift a family's restrictions.
+    var scholars = raw.hiddenScholars || raw.hiddenSheikhs;
+    base.hiddenScholars = isArray(scholars) ? cleanIdArray(scholars, null, 80) : undefined;
+    base.hiddenTabs = isArray(raw.hiddenTabs) ? cleanIdArray(raw.hiddenTabs, VALID_TABS, 10) : undefined;
+    base.hiddenBooks = isArray(raw.hiddenBooks) ? cleanIdArray(raw.hiddenBooks, null, 60) : undefined;
 
     var adEn = raw.adhanEnabled;
     if (adEn === undefined && raw.adhan && typeof raw.adhan === 'object') adEn = raw.adhan.enabled;
     base.adhanEnabled = (adEn === 1 || adEn === true) ? 1 : 0;
 
-    var iqRaw = raw.iqama && typeof raw.iqama === 'object' ? raw.iqama : {};
-    var iq = {};
-    for (var i = 0; i < IQAMA_KEYS.length; i++) {
-      var k = IQAMA_KEYS[i];
-      iq[k] = clampInt(iqRaw[k], 0, 45, DEFAULT_IQAMA[k]);
+    // Every version leaves iqama out when it is the default, so absent means the default. Damaged = null: the device keeps its own.
+    if (raw.iqama !== undefined) {
+      var iq = {};
+      for (var i = 0; i < IQAMA_KEYS.length && iq; i++) {
+        var k = IQAMA_KEYS[i], minutes = raw.iqama && raw.iqama[k];
+        if (isInt(minutes, 0, 60)) iq[k] = Math.min(45, minutes); // the TV Remote page allows up to 60
+        else iq = null;
+      }
+      base.iqama = iq;
     }
-    base.iqama = iq;
 
     // How the prayer times are worked out. Codes made before v6.6 have none of these: the fields then stay
     // undefined and the receiving device keeps its own values. '' = the city's own method or madhab.
     if (typeof raw.method === 'string' && /^([A-Z][A-Z_]{1,39})?$/.test(raw.method)) base.method = raw.method;
     if (raw.madhab === '' || raw.madhab === 'shafi' || raw.madhab === 'hanafi') base.madhab = raw.madhab;
-    if (Object.prototype.toString.call(raw.adjust) === '[object Array]' && raw.adjust.length === 6) {
-      base.adjust = raw.adjust.map(function (m) { return clampInt(m, -30, 30, 0); });
+    if (isArray(raw.adjust) && raw.adjust.length === 6 && raw.adjust.every(function (m) { return isInt(m, -30, 30); })) {
+      base.adjust = raw.adjust.slice();
     }
-    if (typeof raw.hijriAdjust === 'number') base.hijriAdjust = clampInt(raw.hijriAdjust, -2, 2, 0);
+    if (isInt(raw.hijriAdjust, -2, 2)) base.hijriAdjust = raw.hijriAdjust;
     // The one-hour clock correction. A GPS location is private and never belongs in a code: only the city does.
-    if (typeof raw.tzAdjustHr === 'number') base.tzAdjustHr = clampInt(raw.tzAdjustHr, -1, 1, 0);
+    if (isInt(raw.tzAdjustHr, -1, 1)) base.tzAdjustHr = raw.tzAdjustHr;
 
     return base;
   }
@@ -732,12 +744,14 @@
       cityId: clean.cityId,
       adhanEnabled: clean.adhanEnabled
     };
-    if (clean.hiddenScholars.length) compact.hiddenScholars = clean.hiddenScholars;
-    if (clean.hiddenTabs.length) compact.hiddenTabs = clean.hiddenTabs;
-    if (clean.hiddenBooks.length) compact.hiddenBooks = clean.hiddenBooks;
+    // Written even when empty: that is how a code says "show everything".
+    ['hiddenScholars', 'hiddenTabs', 'hiddenBooks'].forEach(function (k) {
+      if (clean[k]) compact[k] = clean[k];
+    });
 
     var iqDiff = false;
-    for (var i = 0; i < IQAMA_KEYS.length; i++) {
+    if (!clean.iqama) compact.iqama = null; // damaged in the code that was read: still "keep your own", not the default
+    else for (var i = 0; i < IQAMA_KEYS.length; i++) {
       var k = IQAMA_KEYS[i];
       if (clean.iqama[k] !== DEFAULT_IQAMA[k]) { iqDiff = true; break; }
     }
@@ -781,12 +795,7 @@
       return { ok: false, error: 'Malformed JSON object' };
     }
     if (obj.v !== 1) return { ok: false, error: 'Unsupported payload version' };
-    if (obj.mode !== undefined && obj.mode !== 'simple' && obj.mode !== 'advanced') {
-      return { ok: false, error: 'Invalid mode' };
-    }
-    if (obj.theme !== undefined && !hasOwn(VALID_THEMES, String(obj.theme))) {
-      return { ok: false, error: 'Invalid theme' };
-    }
+    if (!complete(obj)) return { ok: false, error: 'Missing or invalid settings' };
     var data = sanitizeConfig(obj);
     return { ok: true, data: data, code: encode(data) };
   }
@@ -832,6 +841,7 @@
     for (var i = 0; i < list.length; i++) {
       var t = list[i];
       if (t === 'qibla') rules.push('#qibla-btn, #set-qibla, [data-action="openQibla"] { display:none !important; }');
+      if (t === 'library') rules.push('[data-action="openBooks"] { display:none !important; }');
       if (t === 'adhkar') rules.push('#nd-qs-sleep, [data-action="openAdhkar"] { display:none !important; }');
       // Live and the TV section close together; sections.js hides their tabs and tiles.
       rules.push('.room[data-room="' + t + '"]' + (t === 'channels' ? ', .room[data-room="tv"]' : '') + ' { display: none !important; }');
@@ -870,10 +880,23 @@
     var app = root.__ISLAMIC_APP__;
     if (!app || !app.applyFamilySync || (localPin() && !modalState.unlocked)) return Promise.resolve(false);
     var cfg = sanitizeConfig(rawCfg);
-    return app.applyFamilySync(cfg).then(function (ok) {
+    return app.applyFamilySync(rawCfg).then(function (ok) { // the app refuses an incomplete one itself
       if (ok && !(opts && opts.silent)) showToast(T('tstSaved'));
       return ok ? cfg : false;
     });
+  }
+
+  /** What a code would change in the prayer times and the restrictions here, named before the user agrees. */
+  function changedBy(cfg) {
+    var now = readCurrentAppState();
+    function same(k) {
+      function plain(v) { return isArray(v) && /^hidden/.test(k) ? v.slice().sort() : v; }
+      return cfg[k] == null || JSON.stringify(plain(cfg[k])) === JSON.stringify(plain(now[k]));
+    }
+    return [['cityId', 'cityLabel'], ['method', 'methodLabel'], ['madhab', 'madhabLabel'], ['adjust', 'prayerAdjLabel'],
+      ['hijriAdjust', 'hijriLabel'], ['tzAdjustHr', 'wizStep2'], ['iqama', 'iqamaLabel'], ['adhanEnabled', 'adhanLabel'],
+      ['hiddenTabs', 'fs.sections'], ['hiddenBooks', 'bookSources'], ['hiddenScholars', 'nav.scholars']
+    ].filter(function (f) { return !same(f[0]); }).map(function (f) { return T(f[1]); });
   }
 
   function applyCode(code, opts) {
@@ -1361,8 +1384,10 @@
         } else {
           var c = r.data;
           prev.textContent = '✓ ' + (c.mode === 'simple' ? T('uiSimple') : T('uiAdvanced')) +
-            ' · ' + T('nav.scholars') + ' (' + T('pcs.Hidden') + ') ' + c.hiddenScholars.length +
+            (c.hiddenScholars ? ' · ' + T('nav.scholars') + ' (' + T('pcs.Hidden') + ') ' + c.hiddenScholars.length : '') +
             ' · ' + T('theme') + ' ' + c.theme + ' · ' + T('safeModeLabel') + ' ' + (c.safe ? T('dtEnabled') : T('offState'));
+          var changes = changedBy(c);
+          if (changes.length) prev.textContent += ' — ' + T('fs.changes') + ' ' + changes.join(document.documentElement.dir === 'rtl' ? '، ' : ', ');
           prev.style.color = 'var(--alabaster)';
         }
       });
@@ -1529,6 +1554,7 @@
     PAYLOAD_PREFIX: PAYLOAD_PREFIX,
     defaultConfig: defaultConfig,
     sanitizeConfig: sanitizeConfig,
+    complete: complete,
     encode: encode,
     decode: decode,
     validate: validate,

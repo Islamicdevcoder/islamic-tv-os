@@ -165,6 +165,12 @@ def tabs(p):
         p.js("press('#global-np .gnp-info')")
         p.room(room, tab, f"the now-playing bar does not lead to {tab}")
         p.js("AudioEngine.stopAllPlayback();1")
+    # A surah or a station heard before can be continued from the top of Quran's recitations and radio, and nowhere else.
+    p.check("!seen(q('#audio-resume'))", "continue listening shows with nothing to continue")
+    for source in ("surah", "radio"):
+        p.js(f"localStorage.setItem('itv.lastListening',JSON.stringify({{source:'{source}',title:'Kept {source}',originRoom:'audio'}}));app().v54.showRoom('audio');AudioEngine.stopAllPlayback();1")
+        p.check(f"seen(q('#audio-listen > #audio-resume')) && q('#audio-resume').textContent.includes('Kept {source}') && qa('#audio-resume').length===1", f"continue listening ({source}) is not in Quran's recitations")
+    p.js("localStorage.removeItem('itv.lastListening');AudioEngine.stopAllPlayback();1")
     # Family settings hide a section wherever it is now; Quran closes only when all it holds is hidden.
     p.js("window.family=async h=>{const s=app().getFamilySnapshot();s.hiddenTabs=h;return app().applyFamilySync(s)};1")
     for hidden, open_, gone in ((["channels"], ["quran", "adhkar", "scholars"], "#room-channels"), (["audio"], ["quran", "adhkar", "scholars", "live"], "#room-audio,.dt-seg"),
@@ -185,6 +191,9 @@ def tabs(p):
         p.tab(tab)
         p.room(room, tab, f"{tab} does not open in Simple Mode")
     p.check("qa('#ch-fav .ch-card').some(seen)", "Live is incomplete in Simple Mode")
+    p.js("app().v54.showRoom('audio');1")
+    p.room("audio", "quran", "the recitations do not open in Simple Mode")
+    p.check("qa('#radio-grid .radio-card').some(seen) && seen(q('#pl-go'))", "Quran radio or recitations are missing in Simple Mode")
     p.tab("home")
     p.check("qa('#quick-launch .ql-card').filter(seen).length===4 && seen(q('#dt-tv-btn'))", "Home is incomplete in Simple Mode")
     p.finish()

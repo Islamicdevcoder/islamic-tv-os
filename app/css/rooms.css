@@ -584,6 +584,8 @@
 .app-tile.is-focused { border-color: var(--gold-hi); transform: scale(1.06); }
 .app-tile.is-focused span { color: var(--alabaster); }
 
+.sat-fail { display: flex; flex-wrap: wrap; align-items: center; margin-bottom: 14px; font-size: 21px; color: var(--alabaster); }
+.sat-fail > .set-btn { -webkit-margin-start: 20px; margin-inline-start: 20px; }
 .sat-tools { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
 .pager { display: flex; align-items: center; gap: 14px; flex: none; }
 .pager .chip { height: 50px; padding: 0 20px; font-size: 19px; }

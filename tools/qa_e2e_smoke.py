@@ -27,6 +27,25 @@ def wav_fixture():
     return buf.getvalue()
 
 
+TV_STUB = r"""(() => {
+  const last = (args, v) => { const f = args[args.length - 1]; if (typeof f === 'function') setTimeout(() => f(null, v), 5); };
+  const store = {}, tv = window.tv = { asked: 0, waiting: [], opened: [], events: [] };
+  window.q = s => document.querySelector(s); window.all = s => [...document.querySelectorAll(s)]; window.app = () => __ISLAMIC_APP__;
+  if (/palm=1/.test(location.search)) window.PalmServiceBridge = function () {
+    this.cancel = () => {};
+    this.call = uri => { if (/applicationManager\/launch/.test(uri)) tv.opened.push(['browser']); setTimeout(() => this.onservicecallback && this.onservicecallback('{"returnValue":true}'), 5); };
+  };
+  window.Glasshouse = { storage: { get(k) { last(arguments, store[k] == null ? null : store[k]); }, set(k, v) { store[k] = v; last(arguments, true); } },
+    catalogue() { last(arguments, { apps: [], inputs: [{ id: 'tv', title: 'TV' }] }); },
+    channels(f) { tv.asked++; tv.waiting.push(f); },
+    open(kind, id) { tv.opened.push([kind, id]); last(arguments, true); }, lgHome() { last(arguments, true); }, onChanged() {}, onCovered() {}, onHome() {} };
+  window.EventSource = function () { tv.events.push(this); this.close = () => {}; this.addEventListener = () => {}; };
+  const real = window.fetch.bind(window);
+  window.fetch = (u, o) => new URL(typeof u === 'string' ? u : u.url, location.href).port === '8085'
+    ? Promise.resolve(new Response('{"ok":true}', { headers: { 'Content-Type': 'application/json' } })) : real(u, o);
+})();"""
+
+
 class Smoke(CDP):
     def __init__(self, url):
         super().__init__(url)
@@ -228,12 +247,12 @@ class Smoke(CDP):
         self.check("q('#tv-picker-modal.is-open #tvp-ip')")
         self.eval("__ISLAMIC_APP__.v54.setFocus(q('#tv-picker-modal [data-action=closeModal], #tvp-close'))")
         for _ in range(8):
-            if self.eval("Boolean(q('#tvp-body .is-focused'))"):
+            if self.eval("Boolean(q('#tvp-ip.is-focused'))"):
                 break
             self.key("ArrowDown", 40)
             time.sleep(.05)
-        self.check("q('#tvp-body .is-focused')")
-        print("PASS D-pad reaches the TV Remote window")
+        self.check("q('#tvp-ip.is-focused')")
+        print("PASS D-pad reaches the TV Remote window's address field")
 
         # fable-001 / opus-005: on TV Home, ArrowDown from any quick-link card reaches the dock within 3 presses
         # (the focused card's 4px lift must not make same-row cards count as "below").
@@ -253,6 +272,123 @@ class Smoke(CDP):
                         break
                 self.check("q('[data-zone=\"dock\"].is-focused')", timeout=2)
         print("PASS TV Home D-pad Down from every quick-link card reaches the dock")
+
+    def exercise_rooted_tv(self, origin):
+        """A rooted LG TV with a stand-in launcher whose channel lookup answers only when the test says so."""
+        good = '[{"id":"c4","number":4,"title":"SAUDI CH For Quran HD","radio":false},{"id":"c16","number":16,"title":"AL RAHMA","radio":false}]'
+        ready = "window.__ISLAMIC_APP__?.v53.ready() && __ISLAMIC_APP__.phone?.settingsReady() && document.readyState === 'complete'"
+        self.send("Page.enable")
+        self.send("Runtime.enable")
+        self.send("Emulation.setDeviceMetricsOverride", dict(width=1920, height=1080, mobile=False, deviceScaleFactor=1))
+        self.send("Fetch.enable", {"patterns": [{"urlPattern": "https://*"}]})
+        self.send("Page.addScriptToEvaluateOnNewDocument", {"source": TV_STUB})
+
+        def load(palm, room):
+            self.send("Page.navigate", {"url": "about:blank"})
+            self.send("Page.navigate", {"url": origin + f"/?demo=1&lang=en&theme=royal-navy&palm={int(palm)}"})
+            self.check(ready)
+            self.eval(f"app().v54.showRoom('{room}'); 1")
+            self.check("tv.waiting.length === 1")
+
+        def answer(js):
+            self.eval(f"tv.waiting.splice(0).forEach(f => f({js})); 1")
+        fail, ok = "new Error('tuner')", "null, " + good
+        focus = "app().v54.setFocus(all('.room.is-active .ch-card').find(e => e.innerText.includes('Makkah') || e.innerText.includes('Quran')))"
+
+        # OK while the lookup is pending waits for it, and then opens the dish channel, never the TV's browser.
+        load(True, "tv")
+        self.eval(focus)
+        self.key("Enter", 13)
+        time.sleep(.3)
+        self.check("!tv.opened.length && tv.asked === 1")
+        answer(ok)
+        self.check("tv.opened.length === 1 && tv.opened[0].join() === 'channel,c4'")
+        # The same, when the dish turns out not to have the channel: still nothing opens on its own.
+        load(True, "tv")
+        self.eval(focus)
+        self.key("Enter", 13)
+        answer('null, [{"id":"c9","number":9,"title":"Sport","radio":false}]')
+        self.check("q('#sat-count').textContent.includes('1')")
+        time.sleep(.3)
+        self.check("!tv.opened.length")
+        # A failed lookup is named, opens nothing, and offers Retry or the online stream.
+        load(True, "tv")
+        answer(fail)
+        self.check("q('#room-tv .sat-fail').offsetWidth && q('#room-tv .sat-fail').innerText.includes(\"Could not read the TV's channels\") && !/companion/i.test(q('#room-tv').innerText)")
+        self.eval(focus)
+        self.key("Enter", 13)
+        self.check("q('#picker-modal.is-open') && all('#picker-grid .pk-item').length === 2 && !tv.opened.length")
+        self.click("#picker-grid .pk-item")
+        self.check("tv.asked === 2 && !tv.opened.length")
+        answer(ok)
+        self.check("!q('#room-tv .sat-fail').offsetWidth && all('#sat-grid .sat-item').length === 2 && q('#sat-count').textContent.includes('2')")
+        # A later failure keeps the last good list; a later visit asks again.
+        self.eval("app().v54.showRoom('home'); __ISLAMIC_APP__.phone.act('refreshAll'); app().v54.showRoom('tv'); 1")
+        self.check("tv.asked === 3")
+        answer(fail)
+        self.check("q('#room-tv .sat-fail').offsetWidth && all('#sat-grid .sat-item').length === 2 && all('#tv-fav .is-sat').length > 0")
+        self.eval("app().v54.showRoom('home'); app().v54.showRoom('tv'); 1")
+        self.check("tv.asked === 4")
+        answer(ok)
+        # A lookup that worked is kept.
+        self.eval("app().v54.showRoom('home'); app().v54.showRoom('tv'); 1")
+        time.sleep(.2)
+        self.check("tv.asked === 4")
+        # Live without a browser on the TV reads the dish: a failure must not leave it empty, and an empty list is not kept.
+        load(False, "channels")
+        for n, reply in ((2, fail), (3, "null, []")):
+            answer(reply)
+            self.check("q('#room-channels .sat-fail').offsetWidth && all('#ch-fav .ch-card').length > 3")
+            self.eval("app().v54.showRoom('home'); app().v54.showRoom('channels'); 1")
+            self.check(f"tv.asked === {n}")
+        answer(fail)
+        self.click("#room-channels .sat-fail .set-btn")
+        self.check("tv.asked === 4")
+        answer(ok)
+        self.check("!q('#room-channels .sat-fail').offsetWidth && all('#ch-fav .is-sat').length > 0")
+        print("PASS TV favourites wait for the tuner, failed lookups offer Retry and are not kept")
+
+        # Hidden sections stay shut from Night Dim, the remote and links.
+        self.eval("""window.family = p => app().applyFamilySync(Object.assign(app().getFamilySnapshot(), p));
+            family({hiddenTabs: ['mushaf', 'audio', 'library', 'adhkar']}).then(r => window.applied = r); 1""")
+        self.check("window.applied === true")
+        self.eval("app().v54.showRoom('home'); 1")
+        self.key("F1", 403)
+        self.check("q('#night-dim-overlay.is-open') && !all('.nd-qs').some(e => e.offsetWidth) && q('#night-dim-overlay').contains(app().v54.focused()) && app().v54.focused().offsetWidth")
+        self.eval("""['mushaf', 'cairo', 'makkah', 'sleep-adhkar'].forEach(a => __ISLAMIC_APP__.phone.act('ndQuick', a));
+            [['play-surah', {surah: 1}], ['play-radio', {id: 'cairo'}], ['mushaf-play', {}], ['mushaf-jump', {page: 9}], ['adhkar-open', {cat: 'sabah', focus: true}]]
+              .forEach(c => tv.events.forEach(e => e.onmessage && e.onmessage({data: JSON.stringify({type: 'remote-cmd', action: c[0], payload: c[1]})}))); 1""")
+        time.sleep(.6)
+        self.check("tv.events.length && !AudioEngine.getState().active && !MushafEngine.getState().playing && !q('#dhikr-focus.is-open') && app().v54.activeRoom() === 'home'")
+        self.key("F1", 403)
+        self.eval("location.hash = 'books'; dispatchEvent(new HashChangeEvent('hashchange')); __ISLAMIC_APP__.phone.act('openBooks'); 1")
+        time.sleep(.3)
+        self.check("!q('#books-modal.is-open') && !all('[data-action=openBooks]').some(e => e.offsetWidth)")
+        print("PASS hidden sections stay closed to Night Dim, the remote and links")
+
+        # Safe Mode: the city on Home asks for the PIN, and cancelling changes nothing.
+        self.eval("window.applied = null; family({safe: 1, hiddenTabs: []}).then(r => window.applied = r); 1")
+        for _ in range(2):  # set, then confirm
+            self.check("q('#pin-modal.is-open')")
+            for d in "1357":
+                self.eval(f"__ISLAMIC_APP__.phone.act('pinKey', '{d}'); 1")
+                time.sleep(.05)
+            time.sleep(.3)
+            if self.eval("window.applied"):
+                break
+        self.check("window.applied === true && !q('#pin-modal.is-open') && app().getFamilySnapshot().safe === 1")
+        self.eval("app().v54.showRoom('home'); app().v54.setFocus(q('#room-home .tb-loc')); 1")
+        self.key("Enter", 13)
+        self.check("q('#pin-modal.is-open') && !q('#picker-modal.is-open')")
+        self.eval("__ISLAMIC_APP__.phone.act('pinKey', 'cancel'); 1")
+        self.check("!q('#pin-modal.is-open') && !q('#picker-modal.is-open')")
+        self.eval("app().v54.setFocus(q('#room-home .tb-loc')); 1")
+        self.key("Enter", 13)
+        for d in "1357":
+            self.eval(f"__ISLAMIC_APP__.phone.act('pinKey', '{d}'); 1")
+            time.sleep(.05)
+        self.check("q('#picker-modal.is-open')")
+        print("PASS Safe Mode guards the city on TV Home")
 
     def exercise_phone_portrait(self, origin):
         self.send("Page.enable")
@@ -374,6 +510,10 @@ def main():
         phone_dir = Path(profiles) / "phone"
         tv_dir.mkdir(parents=True, exist_ok=True)
         phone_dir.mkdir(parents=True, exist_ok=True)
+        rooted_dir = Path(profiles) / "rooted"
+        rooted_dir.mkdir()
+        with browser(chrome, rooted_dir, client_class=Smoke, flags=flags) as client:
+            client.exercise_rooted_tv(origin)
         with browser(chrome, tv_dir, client_class=Smoke, flags=flags) as client:
             client.exercise(origin)
         with browser(chrome, phone_dir, client_class=Smoke, flags=flags) as client:

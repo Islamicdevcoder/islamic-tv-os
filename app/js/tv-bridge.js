@@ -219,7 +219,8 @@
     const p = Promise.resolve().then(loader).then(
       value => {
         if (slot.inflight === p) {
-          slot.value = value;
+          // An empty channel list is a tuner that is not ready yet, not an answer to keep.
+          slot.value = Array.isArray(value) && !value.length ? null : value;
           slot.at = Date.now();
           slot.inflight = null;
         }

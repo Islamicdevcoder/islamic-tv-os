@@ -524,7 +524,7 @@
       if (focused) setFocus($('[data-action="' + focused.action + '"][data-arg="' + focused.arg + '"]'), { noScroll: true });
     }
     if (activeRoom === 'channels') renderLive();
-    if (CH.at && capabilities().hasSatellite) renderFav();
+    if (CH.seen && capabilities().hasSatellite) { renderFav(); paintSatState(); }
     if (AE && AE.refreshLabels) AE.refreshLabels();
     if (toastLabel && $('#toast').classList.contains('is-on')) $('#toast').textContent = toastLabel();
     if ($('#home-np')) {
@@ -711,7 +711,7 @@
     if (activeRoom === 'youtube') ROOM_ENTER.youtube();
     if (AU.built) { renderRadios(); markCurrentRadio(audioState()); }
     renderLive();
-    if (CH.at) { CH.at = 0; if (activeRoom === 'tv') enterTv(); }
+    if (CH.seen) { CH.at = 0; if (activeRoom === 'tv' || (activeRoom === 'channels' && liveFromDish())) enterTv(); }
     refreshQuickLaunch();
     if (topModal() === $('#settings-modal')) renderSettings();
   }
@@ -2272,6 +2272,7 @@
     }
   }
   function openBooksModal() {
+    if (hiddenRoom('library')) return;
     if (!LIB && !LOADER) { toast(T('tstLibraryNA')); return; }
     if (LOADER && typeof LOADER.init === 'function') LOADER.init().then(() => { if (topModal() === $('#books-modal')) renderBooksModal(); }).catch(() => {});
     renderBooksModal();
@@ -2917,7 +2918,7 @@
     if (DF.open) return $('#df-count-btn') || firstUsable('[data-focusable]', $('#dhikr-focus'));
     if (ND.open) {
       const st = audioState();
-      return (st && st.active ? $('#nd-toggle') : $('#nd-qs-mushaf')) || firstUsable('[data-focusable]', $('#night-dim-overlay'));
+      return ndFocus(st, $('#night-dim-overlay'));
     }
     const room = $('#room-' + activeRoom);
     let el = null;
@@ -2947,6 +2948,9 @@
     const fn = ACTIONS[act];
     if (fn && ['slCustomize', 'slRestore', 'openHomeTv', 'openTvStudio', 'dtOpenTv', 'tvpManual', 'tvpOpen', 'tvpWake', 'tvpForget'].indexOf(act) >= 0) {
       guardSafeMode(() => fn(el.dataset.arg, el));
+    } else if (act === 'setCity' && el.closest('#room-home')) {
+      // Settings and the wizard are already behind the PIN; the city on Home changes the prayer times just the same.
+      guardSafeMode(() => fn(), T('safeVerifySettings'));
     } else if (fn) fn(el.dataset.arg, el, user);
     else if (el.matches(NATIVE_FOCUS)) el.click();
   }
@@ -3288,8 +3292,10 @@
   function updateNdQuickLaunch() {
     ['cairo', 'makkah'].forEach((id) => {
       const btn = $('#nd-qs-' + id);
-      if (btn) btn.hidden = !DATA.radios.some((r) => r.id === id);
+      if (btn) btn.hidden = hiddenRoom('audio') || !DATA.radios.some((r) => r.id === id);
     });
+    $('#nd-qs-mushaf').hidden = hiddenRoom('mushaf');
+    $('#nd-qs-sleep').hidden = hiddenRoom('adhkar');
     const sub = $('#nd-qs-mushaf-sub');
     if (!sub) return;
     const ms = mushafState();
@@ -4645,6 +4651,7 @@
   function openDhikrFocus(groupOverride, opts) {
     const targetId = groupOverride || AU.group;
     const g = DATA.adhkar.find((x) => x.id === targetId);
+    if (hiddenRoom('adhkar')) return;
     if (!g || !g.items || !g.items.length) { toast(T('tstPickAdhkar')); return; }
     const overlay = $('#dhikr-focus');
     if (!overlay) return;
@@ -4769,7 +4776,7 @@
   }
 
   /* ══════════════════════════════════════════════════════════ channels & apps */
-  const CH = { at: 0, sat: {}, list: [], filter: 'all', page: 0, per: 24, tiles: [] };
+  const CH = { at: 0, seen: false, req: null, failed: false, catalogue: null, want: null, sat: {}, list: [], filter: 'all', page: 0, per: 24, tiles: [] };
   const normSat = (s) => String(s || '').toLowerCase().replace(/[\s_-]+/g, ' ').trim();
   function matchSatChannel(tvList, keywords, channelNumber) {
     if (channelNumber != null && String(channelNumber).trim() !== '') {
@@ -4823,25 +4830,39 @@
   }
   function enterLive() {
     platformLabels();
-    renderLive();
     if (liveFromDish()) enterTv(); // reads the dish channels, then draws Live again
+    renderLive();
   }
   function enterTv() {
     const caps = capabilities();
     platformLabels();
-    if (!caps.isAndroidTv && CH.at && Date.now() - CH.at < 10 * 60000) return;
-    CH.at = Date.now();
+    // Only a lookup that worked is kept, for ten minutes; a failed one is tried again on the next visit.
+    if (!caps.isAndroidTv && (CH.req || (CH.at && Date.now() - CH.at < 10 * 60000))) return;
+    CH.seen = true;
     if (caps.isAndroidTv) {
       let apps;
       try { apps = window.AndroidTV.listInstalledApps(); } catch (_) {}
       renderTiles({ apps: Array.isArray(apps) ? apps : [] });
       return;
     }
+    if (caps.hasLgApps) bridge('getCatalogue').then((res) => { if (res) CH.catalogue = res; renderTiles(CH.catalogue); });
+    if (caps.hasSatellite) loadSatellite();
+    else CH.at = Date.now();
     renderFav();
-    if (caps.hasLgApps) bridge('getCatalogue').then(renderTiles);
-    if (!caps.hasSatellite) return;
-    bridge('getChannels').then((res) => {
+  }
+  /** Reads the tuner's channels. A failed or empty answer keeps the last good list, says so, and offers Retry. */
+  function loadSatellite() {
+    if (CH.req) return CH.req;
+    CH.failed = false;
+    CH.req = bridge('getChannels').then((res) => {
       const arr = Array.isArray(res) ? res : (res && Array.isArray(res.channels) ? res.channels : []);
+      CH.req = null;
+      if (!arr.length) {
+        CH.failed = true;
+        satelliteRead();
+        return;
+      }
+      CH.at = Date.now();
       const kws = DATA.channels.reduce((a, c) => a.concat((c.satKeywords || []).map((k) => String(k).toLowerCase())), []);
       const lit = kws.filter(Boolean).map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
       const kwRe = lit.length ? new RegExp(lit.join('|')) : null;
@@ -4870,16 +4891,49 @@
         const m = matchSatChannel(visibleTv, ch.satKeywords || [ch.name], ch.channelNumber);
         CH.sat[ch.id] = m && m.id != null ? m : null;
       });
-      $('#sat-count').textContent = CH.list.length ? N(CH.list.length) + ' قناة مضبوطة على التلفاز' : 'تعذّر قراءة قنوات الدش (الخدمة المرافقة غير متصلة)';
-      updateFavStatuses();
-      if (activeRoom === 'channels') renderLive();
       renderSatFilter();
       renderSatPage();
+      satelliteRead();
     });
+    paintSatState();
+    return CH.req;
+  }
+  function satelliteRead() {
+    updateFavStatuses();
+    if (activeRoom === 'channels') renderLive();
+    paintSatState();
+    const want = CH.want;
+    CH.want = null;
+    // OK on a card that was still searching: go on only if the user is still on that card.
+    if (!want || !Focus.cur || !inLayer(Focus.cur) || activeRoom !== want.room || Focus.cur.dataset.action !== 'openFav' || Focus.cur.dataset.arg !== want.arg) return;
+    const ch = DATA.channels[+want.arg];
+    if (CH.failed || (ch && CH.sat[ch.id])) openFav(want.arg);
+    else toast(T('chSatMissing')); // the card now says how it can be opened: a second OK decides
+  }
+  function paintSatState() {
+    $('#sat-count').textContent = CH.list.length ? T('chSatCount', { n: N(CH.list.length) }) : CH.failed ? '' : T('satReading');
+    const dish = liveFromDish();
+    $$('.sat-fail').forEach((el) => {
+      const hide = !CH.failed || (el.closest('#room-channels') && !dish);
+      if (hide && Focus.cur && el.contains(Focus.cur)) setFocus(defaultFocus());
+      el.hidden = !!hide;
+    });
+    invalidateFocusCache();
+  }
+  /** The tuner could not be read, so nothing is opened on its own: try again, or choose the online stream knowingly. */
+  function askWithoutTuner(i, ch) {
+    const items = [{ label: T('retryNow'), value: 'retry' }];
+    if (canOpenLive(ch)) items.push({ label: T('chOnline'), value: 'online' });
+    openPicker({ title: channelText(ch, 'name'), sub: T('chSatFail'), cols: 2, items, onPick: (it) => {
+      if (it.value === 'online') { openLive(i); return; }
+      loadSatellite();
+      renderFav();
+      if (activeRoom === 'channels') renderLive();
+    } });
   }
   function satStatus(ch) {
     const s = CH.sat[ch.id];
-    if (s === undefined) return '<span class="ch-status is-wait">' + ic('satellite') + esc(T('chSatSearch')) + '</span>';
+    if (s === undefined) return '<span class="ch-status is-wait">' + ic('satellite') + esc(T(CH.failed ? 'chSatFail' : 'chSatSearch')) + '</span>';
     if (s) return '<span class="ch-status is-sat">' + ic('satellite') + esc(T('chSatInfo', { hd: /hd/i.test(s.name || '') ? ' HD' : '', n: N(s.number) })) + '</span>';
     if (canOpenLive(ch)) return netStatus();
     return '<span class="ch-status">' + ic('satellite') + esc(T('chSatMissing')) + '</span>';
@@ -4945,6 +4999,12 @@
     if (s) {
       toast(() => T('tstOpenSat', { name: channelText(ch, 'name'), n: N(s.number) }));
       guardSafeMode(() => bridge('openChannel', s.id).then(ok => { if (!ok) toast(T('tstChannelFail')); }), channelText(ch, 'name'));
+    } else if (s === undefined && CH.failed) askWithoutTuner(i, ch);
+    else if (s === undefined && capabilities().hasSatellite) {
+      // Not known yet whether the dish has it: never leave for the browser on a guess.
+      CH.want = { arg: String(i), room: activeRoom };
+      toast(T('chSatSearch'));
+      loadSatellite();
     } else if (canOpenLive(ch)) openLive(i);
     else toast(T('tstChannelMissing'));
   }
@@ -5026,7 +5086,7 @@
     grid.innerHTML = slice.map((c) =>
       '<button class="sat-item' + (c.islamic ? ' is-islamic' : '') + '" data-focusable data-zone="satg" data-action="openSat" data-arg="' + esc(c.id) + '">' +
       '<span class="sat-num">' + N(c.number != null ? c.number : '—') + '</span><span class="sat-name">' + esc(c.name) + '</span>' + (c.radio ? ic('radio') : '') + '</button>').join('') ||
-      '<p class="room-note">' + (CH.list.length ? 'لا توجد قنوات في هذا التصنيف.' : 'لم تُقرأ قنوات الدش بعد.') + '</p>';
+      '<p class="room-note">' + (CH.list.length ? 'لا توجد قنوات في هذا التصنيف.' : esc(T(CH.failed ? 'chSatFail' : 'satReading'))) + '</p>';
     invalidateFocusCache();
   }
   function openSat(id) {
@@ -5096,6 +5156,10 @@
       o.classList.add('is-deep');
     }, 5 * 60 * 1000);
   }
+  /** Night Dim starts on the player, or on the first thing that may be played here. */
+  function ndFocus(st, o) {
+    return (st && st.active ? $('#nd-toggle') : firstUsable('.nd-qs', o)) || firstUsable('[data-focusable]', o);
+  }
   function openNightDimLocal() {
     if (ND.open) return;
     invalidateFocusCache();
@@ -5126,7 +5190,7 @@
     wakeNightDim();
     if (!paused) scheduleTick();
     const st = audioState();
-    setFocus((st && st.active ? $('#nd-toggle') : $('#nd-qs-mushaf')) || firstUsable('[data-focusable]', o));
+    setFocus(ndFocus(st, o));
   }
   function closeNightDimLocal() {
     if (!ND.open) return;
@@ -5169,6 +5233,7 @@
     if (!native) showBlackFallback();
   }
   function handleNdQuick(arg) {
+    if (hiddenRoom(arg === 'mushaf' ? 'mushaf' : arg === 'sleep-adhkar' ? 'adhkar' : 'audio')) return;
     if (arg === 'mushaf') {
       toast(T('tstContinueMushaf'));
       me('resumeAudio');
@@ -5186,7 +5251,7 @@
       }
       return;
     }
-    if (arg === 'sleep-adhkar' && !hiddenRoom('adhkar')) {
+    if (arg === 'sleep-adhkar') {
       openDhikrFocus('sleep', { dim: true });
     }
   }
@@ -6197,7 +6262,7 @@
         toolsRow +
         setRow(T('themeLabel') || 'المظهر والألوان', T('themeHint') || 'يُطبَّق فورًا على كل شاشات البرنامج', themeBtns, true, 'set-theme') +
         setRow(T('langLabel') || 'اللغة', T('langHint') || 'يُطبَّق فورًا على كل الشاشات', langBtns, true, 'set-lang') +
-        setRow(T('booksLabel') || 'مصادر كتب الواجهة الرئيسية', esc(libTotal ? T('booksHint', { n: N(libTotal) }) : T('booksSub')), setBtn('openBooks', '', T('booksEnabled', { n: N(enabledCount), total: N(ALL_BOOK_IDS.length) }), 'book'), true) +
+        (hiddenRoom('library') ? '' : setRow(T('booksLabel') || 'مصادر كتب الواجهة الرئيسية', esc(libTotal ? T('booksHint', { n: N(libTotal) }) : T('booksSub')), setBtn('openBooks', '', T('booksEnabled', { n: N(enabledCount), total: N(ALL_BOOK_IDS.length) }), 'book'), true)) +
         setRow(T('cardPaletteLabel') || 'لون بطاقة القراءة', TT('readingTitle', 'وضع القراءة المتأمّلة'), paletteBtns, true, 'set-card-palette') +
         setRow(T('readingIntervalLabel') || 'مدة العرض', TT('readingPlay', 'تشغيل تلقائي'), intervalBtns, true, 'set-reading-interval') +
         (isStandalone ? '' : setRow(T('tvRemoteBtn'), T('studioSub') || 'أضف مشايخك وقنواتك وإذاعاتك من هاتفك', studioHtml, true, 'set-studio')) +
@@ -6307,7 +6372,7 @@
       fillCard();
       if (RM.open) fillReading();
       if (AU.built && AU.tab === 'adhkar') renderAdhkar();
-      if (CH.at) { renderFav(); renderSatPage(); }
+      if (CH.seen) { renderFav(); renderSatPage(); paintSatState(); }
       if (M.st) renderMushaf(M.st);
       refreshQuickLaunch();
     }
@@ -6411,6 +6476,7 @@
     'pb-dismiss': () => dismissPrayerBanner(),
     pbDismiss: () => dismissPrayerBanner(),
     screenOff: () => goScreenOff(),
+    satRetry: () => { loadSatellite(); renderFav(); if (activeRoom === 'channels') renderLive(); },
     settings: () => { if (!phoneRoute('settings')) openSettings(); },
     openWizard: () => guardSafeMode(openWizard),
     wizStep: (d) => stepWizard(d),
@@ -7397,7 +7463,10 @@
           } else if (ev.type === 'remote-cmd') {
             // Studio input was counted when accepted. An SSE replay is not new input.
             const act = ev.action, pl = ev.payload || {};
-            if (act === 'room') {
+            const needs = act === 'play-surah' || act === 'play-radio' ? 'audio' : /^mushaf-/.test(act) ? 'mushaf' : act === 'adhkar-open' ? 'adhkar' : '';
+            if (needs && hiddenRoom(needs)) {
+              // The family hid this section on the TV: the remote does not open it by another way.
+            } else if (act === 'room') {
               closeAllModals(); closeNightDim(); closeDhikrFocus();
               if (pl.room === 'masjid') { openMasjid(); }
               else {
@@ -7912,8 +7981,9 @@
   function applyFamilySync(raw) {
     if (!settingsAuthoritative || !raw || !window.FamilySync || legacyProtectionLocked) return Promise.resolve(false);
     const cfg = window.FamilySync.sanitizeConfig(raw);
-    const books = ALL_BOOK_IDS.filter(id => cfg.hiddenBooks.indexOf(id) < 0);
-    if (!books.length || !supportedLang(raw.lang) || !VALID_THEMES.has(raw.theme) ||
+    // A list the code does not carry leaves this device's own, so an incomplete code can never lift a restriction.
+    const books = cfg.hiddenBooks ? ALL_BOOK_IDS.filter(id => cfg.hiddenBooks.indexOf(id) < 0) : S.books.slice();
+    if (!window.FamilySync.complete(raw) || !books.length || !supportedLang(raw.lang) || !VALID_THEMES.has(raw.theme) ||
         !P || !P.CITIES.some(c => c.id === raw.cityId) || !['simple', 'advanced'].includes(raw.mode)) {
       toast(T('fs.invalid'));
       return Promise.resolve(false);
@@ -7929,8 +7999,8 @@
       const next = normalizeSettings(Object.assign({}, S, times, {
         uiMode: cfg.mode, lang: cfg.lang, theme: cfg.theme, cityId: cfg.cityId,
         customLoc: cfg.cityId === S.cityId ? S.customLoc : null, locationPending: false,
-        hiddenTabs: cfg.hiddenTabs, books, iqama: cfg.iqama,
-        cardFilter: cfg.hiddenBooks.indexOf(S.cardFilter) >= 0 ? '' : S.cardFilter,
+        hiddenTabs: cfg.hiddenTabs || S.hiddenTabs, books, iqama: cfg.iqama || S.iqama,
+        cardFilter: cfg.hiddenBooks && cfg.hiddenBooks.indexOf(S.cardFilter) >= 0 ? '' : S.cardFilter,
         adhan: Object.assign({}, S.adhan, { enabled: !!cfg.adhanEnabled })
       }));
       if (next.lang !== S.lang) next.digits = languageDigits(next.lang);
@@ -7942,7 +8012,7 @@
       }
       applyRemoteSettingsPatch(next, null, { storage: true, silent: true });
       rememberSettings();
-      if (window.ScholarLibraries) window.ScholarLibraries.setHidden(cfg.hiddenScholars);
+      if (window.ScholarLibraries && cfg.hiddenScholars) window.ScholarLibraries.setHidden(cfg.hiddenScholars);
       if (capabilities().isRootedLg && !protectionChange) bridge('saveSettingsBackup', companionSettings());
       return true;
     };

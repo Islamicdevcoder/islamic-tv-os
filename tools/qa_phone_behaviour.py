@@ -11,6 +11,7 @@ qa_phone_shell.py checks layout; this script checks what the controls *do*:
               locks it again.
   hidden      Family "hidden sections" are honoured: tabs, Home tiles and rows, Live segments, the ⋮ menu,
               Settings rows and deep links (Qibla); a UI-mode change made elsewhere redraws the tab bar.
+  simple      Simple Mode: a Home tile opens its section even when the parent left it out of the bottom bar.
   family-code The family code carries the calculation method, madhab, minute corrections, Hijri correction and one-hour
               clock correction, so a second device shows the same times; a code from an older version leaves this
               device's own values; a GPS location is never in a code.
@@ -204,6 +205,26 @@ CHECKS = {
   return fails;
 }""",
 
+    'simple': r"""async () => {""" + HELPERS + r"""
+  await until(() => A.settingsReady(), 8000);
+  localStorage.setItem('itv.phone.tabs', '["adhkar"]');
+  A.act('setUiMode', 'simple'); await sleep(300);
+  await home();
+  const bar = $$('#pn-nav [data-pn="tab"]').map(b => b.dataset.arg).join();
+  expect(bar === 'home,adhkar', 'bar: ' + bar);
+  // The bar is short, but every tile Home shows opens its section and Back returns.
+  const tiles = $$('#quick-launch [data-action="section"]').filter(shown).map(b => b.dataset.arg);
+  expect(tiles.join() === 'adhkar,scholars,live', 'Home tiles: ' + tiles.join());
+  for (const id of tiles) {
+    $('#quick-launch [data-action="section"][data-arg="' + id + '"]').click(); await sleep(350);
+    const at = document.documentElement.dataset.pnView === 'room' ? window.Sections.of(A.activeRoom()) : document.documentElement.dataset.pnScreen;
+    expect(at === id, 'the ' + id + ' tile leads to ' + at);
+    await home();
+    expect(document.documentElement.dataset.pnScreen === 'home', 'no way back from ' + id);
+  }
+  return fails;
+}""",
+
     'family-code': r"""async () => {""" + HELPERS + r"""
   await until(() => A.settingsReady(), 8000);
   const F = window.FamilySync, KEYS = ['method', 'madhab', 'adjust', 'hijriAdjust', 'tzAdjustHr'];
@@ -229,6 +250,35 @@ CHECKS = {
   // Values this version does not know are left out, not stored.
   expect(await apply(pack(Object.assign({}, old, { method: 'NEXT_YEAR', madhab: 'x', adjust: [1], hijriAdjust: '2', tzAdjustHr: '1' }))), 'a code with unknown values was refused');
   expect(own() === values, 'unknown values were stored: ' + own());
+  // Only whole numbers in range count, and all six offsets or none: nothing is rounded, clamped or read from text.
+  for (const bad of [{ tzAdjustHr: -0.1 }, { tzAdjustHr: 2 }, { tzAdjustHr: true }, { hijriAdjust: 1.5 }, { hijriAdjust: 9 }, { adjust: [1, true, '3', [4], null, 5] },
+    { adjust: [0, 0, 0, 0, 0, 31] }, { adjust: [0, 0, 0, 0, 0.5, 0] }, { adjust: [1, 2, 3, 4, 5, 6, 7] }, { adjust: { length: 6 } }, { method: ['EGYPTIAN'] }]) {
+    expect(await apply(pack(Object.assign({}, old, bad))) && own() === values, 'a damaged value was stored: ' + JSON.stringify(bad) + ' -> ' + own());
+  }
+  // A code without a field every version writes is refused whole: no guessed city, language, adhan or restrictions.
+  const all = () => JSON.stringify(app.getFamilySnapshot()), before = all();
+  const refused = [{ v: 1, tzAdjustHr: -0.1 }, { v: 1 }, Object.assign({}, old, { cityId: 7 }), Object.assign({}, old, { cityId: 'atlantis' }), Object.assign({}, old, { lang: 'xx' }),
+    Object.assign({}, old, { safe: 'no' }), Object.assign({}, old, { hiddenTabs: 'audio' }), Object.assign({}, old, { hiddenBooks: null })];
+  ['mode', 'safe', 'lang', 'theme', 'cityId', 'adhanEnabled'].forEach(k => refused.push(Object.assign({}, old, { [k]: undefined })));
+  for (const o of refused) expect(!await apply(pack(o)) && all() === before, 'a damaged code was accepted: ' + JSON.stringify(o));
+  // Lists the code does not carry stay as they are here; an empty list, which this version writes, shows everything again.
+  const iqama = fajr => ({ fajr, dhuhr: 15, asr: 15, maghrib: 10, isha: 15 });
+  expect(await family({ hiddenTabs: ['audio', 'channels'], hiddenBooks: ['riyad'], iqama: iqama(30) }), 'restrictions were refused');
+  const limits = () => { const s = app.getFamilySnapshot(); return JSON.stringify([s.hiddenTabs, s.hiddenBooks]); }, shut = limits();
+  expect(/audio/.test(shut) && /riyad/.test(shut), 'restrictions not set: ' + shut);
+  expect(await apply(pack(old)) && limits() === shut, 'a code without the lists lifted the restrictions: ' + limits());
+  expect(app.getFamilySnapshot().iqama.fajr === 20, 'v6.5 leaves the default iqama out of its codes, so absent must mean the default');
+  await family({ hiddenTabs: ['audio'], iqama: iqama(30) });
+  expect(await apply(pack(Object.assign({}, old, { iqama: { fajr: '25', dhuhr: 1 } }))) && app.getFamilySnapshot().iqama.fajr === 30, 'a damaged iqama was stored');
+  // Before the user agrees, the window names what will change.
+  F.openModal({ tab: 'import' });
+  const box = $('#fs-import-in');
+  box.value = pack(Object.assign({}, old, { cityId: 'makkah', tzAdjustHr: 0, hiddenTabs: [] }));
+  box.dispatchEvent(new Event('input'));
+  const told = $('#fs-import-preview').textContent;
+  expect(/will change/i.test(told) && /City/.test(told) && /Local Clock/.test(told) && /sections/i.test(told) && !/Asr|minute/i.test(told), 'preview: ' + told);
+  F.closeModal();
+  expect(await family({ hiddenTabs: [], hiddenBooks: [] }) && await apply(F.encode(app.getFamilySnapshot())) && limits() === '[[],[]]', 'an empty list does not show everything');
   // Defaults are carried too, so a code can take a correction away.
   expect(await family({ method: '', madhab: '', adjust: [0, 0, 0, 0, 0, 0], hijriAdjust: 0, tzAdjustHr: 0 }) && times() === plain, 'resetting to the city defaults failed');
   const reset = F.decode(F.encode(app.getFamilySnapshot()));
@@ -435,11 +485,11 @@ def run_async(c, script, seconds=150):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--out', default='.qa/phone-behaviour', help='scratch folder for the Chrome profile')
-    ap.add_argument('--only', nargs='*', help='run only these checks: safe-mode hidden family-code bells tv studio')
+    ap.add_argument('--only', nargs='*', help='run only these checks: safe-mode hidden simple family-code bells tv studio')
     args = ap.parse_args()
     out = Path(args.out).resolve()
     out.mkdir(parents=True, exist_ok=True)
-    want = set(args.only or ['safe-mode', 'hidden', 'family-code', 'bells', 'tv', 'studio'])
+    want = set(args.only or ['safe-mode', 'hidden', 'simple', 'family-code', 'bells', 'tv', 'studio'])
     problems, started = [], time.monotonic()
     with qm.serve() as origin, qm.browser(chrome_path(), out, offline=True) as c:
         c.call('Page.addScriptToEvaluateOnNewDocument', source=FREEZE)

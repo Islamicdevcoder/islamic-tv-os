@@ -254,7 +254,8 @@
     var room = a.activeRoom();
     if (room === 'home') {
       ST.view = 'shell';
-      if (ST.tab === 'scholars' || !visibleTabs().some(function (t) { return t.id === ST.tab; })) ST.tab = 'home';
+      // The Simple Mode choice is about the bar only: a Home tile still opens a section that is not in it.
+      if (ST.tab === 'scholars' || !TABS.some(function (t) { return t.id === ST.tab && !tabHidden(t); })) ST.tab = 'home';
     } else {
       ST.view = 'room';
       ST.route = null;
