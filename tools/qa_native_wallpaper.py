@@ -394,7 +394,7 @@ def crashes(app, shell, out):
         wall.call("Page.crash")
     except Exception:  # noqa: BLE001 - the page is gone, so it cannot answer
         pass
-    gone = wait(lambda: not behind_icons(), 5, .1)
+    gone = wait(lambda: not behind_icons(), 15, .1)  # WebView2 reports the end late on a busy computer: 6 s measured
     check(gone, "the page crashed: its window goes away")
     check(bool(shown(25)), "and comes back")
     kill(app.helpers()[0])

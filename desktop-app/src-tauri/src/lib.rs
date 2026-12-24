@@ -86,9 +86,9 @@ struct TrayState {
 
 /// WebView2 answers "in use" (0x800700AA) while the last browser process of the same storage is still closing, for
 /// example when the program restarts after an update, and 0x8007139F when that one had other browser arguments.
-/// Without another try the whole program would end there.
+/// Without another try the whole program would end there. On a busy computer the old one needs more than ten seconds.
 fn create_window(make: impl Fn() -> tauri::Result<WebviewWindow>) -> Result<WebviewWindow, String> {
-    for _ in 0..24 {
+    for _ in 0..120 {
         match make().map_err(|e| e.to_string()) {
             Err(e) if e.contains("0x800700AA") || e.contains("0x8007139F") => std::thread::sleep(Duration::from_millis(250)),
             result => return result,
