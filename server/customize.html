@@ -5567,11 +5567,11 @@ off:إيقاف الأذان|Turn off|Désactiver|Kapat|بند کریں|Matikan|�
     };
   })();
 
-  let fsScholarHidden = [], fsRequest = 0;
+  let fsScholarHidden = null, fsRequest = 0; // null: the TV has not said yet
   function buildFamilySyncPayload() {
     const s = remote.settings || {};
     const hidden = studio && studio.custom && studio.custom.hiddenSheikhs;
-    const hiddenSet = new Set([...(Array.isArray(hidden) ? hidden : []), ...fsScholarHidden]);
+    const hiddenSet = new Set([...(Array.isArray(hidden) ? hidden : []), ...(fsScholarHidden || [])]);
     // Strictly scalar export fields. PINs and pinHash never belong in a family QR.
     const label = (v, fallback) => typeof v === 'string' && /^[a-z0-9_-]{1,60}$/i.test(v) ? v : fallback;
     const payload = {
@@ -5584,10 +5584,11 @@ off:إيقاف الأذان|Turn off|Désactiver|Kapat|بند کریں|Matikan|�
       adhanEnabled: (s.adhan && s.adhan.enabled) ? 1 : 0
     };
     const hiddenScholars = Array.from(hiddenSet).filter(x => typeof x === 'string' && /^[a-z0-9_-]{2,60}$/i.test(x)).slice(0, 80);
-    if (hiddenScholars.length) payload.hiddenScholars = hiddenScholars;
-    const tabs = hiddenSections(), books = hiddenBooks();
-    if (tabs.length) payload.hiddenTabs = tabs;
-    if (books.length) payload.hiddenBooks = books;
+    // An empty list says "show everything". A list the TV did not report is left out, and the receiving device keeps its own.
+    if (Array.isArray(hidden) && fsScholarHidden) payload.hiddenScholars = hiddenScholars;
+    if (Array.isArray(s.hiddenTabs)) payload.hiddenTabs = hiddenSections();
+    if (Array.isArray(s.books) || Array.isArray(s.hiddenBooks)) payload.hiddenBooks = hiddenBooks();
+    if (!s.iqama) payload.iqama = null; // not reported: keep the device's own, as no iqama at all means the default
     const iq = s.iqama || {};
     const defIq = { fajr: 20, dhuhr: 15, asr: 15, maghrib: 10, isha: 15 };
     if (Object.keys(defIq).some(k => iq[k] != null && Number(iq[k]) !== defIq[k])) {
@@ -5633,6 +5634,13 @@ off:إيقاف الأذان|Turn off|Désactiver|Kapat|بند کریں|Matikan|�
       '<div class="note"><svg class="ic"><use href="#i-sparkle"/></svg><span>امسح الرمز بهاتفك أو أدخل الكود في نافذة «تخصيص العائلة والمزامنة المحلية» على أي تلفاز Android TV أو LG بدون روت.</span></div>';
   }
   function paintFamilySync() {
+    // Before the TV has answered there is nothing true to put in a code, only defaults.
+    ['btn-fs-copy-code', 'btn-fs-copy-url', 'btn-fs-share'].forEach(id => { $(id).disabled = !remote.loaded; });
+    if (!remote.loaded) {
+      $('fs-qr-box').hidden = true; $('fs-code-in').value = '';
+      $('fs-summary').textContent = 'لم يتم الاتصال بالتلفاز بعد';
+      return;
+    }
     const p = buildFamilySyncPayload();
     const code = 'ITV1:' + b64encode(JSON.stringify(p));
     const link = familySyncUrl(code);
@@ -5656,7 +5664,7 @@ off:إيقاف الأذان|Turn off|Désactiver|Kapat|بند کریں|Matikan|�
   }
   async function renderFamilySync() {
     const session = tvSession(), request = ++fsRequest;
-    fsScholarHidden = [];
+    fsScholarHidden = null;
     paintFamilySync();
     if (!session.tv || !hasPin(session.tv)) return;
     const [, prog] = await Promise.all([
@@ -6182,7 +6190,7 @@ off:إيقاف الأذان|Turn off|Désactiver|Kapat|بند کریں|Matikan|�
     const tv = findTv(id);
     if (!tv || (fleet.activeId === id && !force)) return;
     activeTvGen++;
-    fsScholarHidden = []; fsRequest++;
+    fsScholarHidden = null; fsRequest++;
     npCustomPreset = npLastPreview = null;
     npBackupRev++; npPreviewRev++;
     for (const key of ['sh-mqtt-pass', 'sh-wh-url', 'sh-wh-tok']) if ($(key)) $(key).value = '';
