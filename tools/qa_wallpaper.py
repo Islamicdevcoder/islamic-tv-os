@@ -120,7 +120,8 @@ LANGS = ["ar", "en", "fr", "tr", "ur", "id", "bn", "ms", "ru", "de", "zh", "es",
 
 def window(c, origin):
     """The desktop app's settings window: shows the running wallpaper's values and sends each choice in Lively's form."""
-    now = dict(style=1, icons=2, panels=True, sky=0, show=1, every=3, theme=1, language=0, city="london", nightDim=False)
+    # Theme 0 (Damascus Teal) is not the default, so Reset must send theme=1 (Royal Navy).
+    now = dict(style=1, icons=2, panels=True, sky=0, show=1, every=3, theme=0, language=0, city="london", nightDim=False)
 
     def size(w, h):
         c.call("Emulation.setDeviceMetricsOverride", width=w, height=h, mobile=False, deviceScaleFactor=1, screenWidth=1280, screenHeight=800)
@@ -135,7 +136,7 @@ def window(c, origin):
     c.wait('!!document.querySelector("#wp .wp-sheet footer")', seconds=20)
     time.sleep(.5)
     pressed = lambda: c.js("[...document.querySelectorAll('#wp .wp-sheet [aria-pressed=true]')].map(b=>b.dataset.n+'='+b.dataset.v)")  # noqa: E731
-    check(pressed() == ["style=classic", "theme=royal-navy", "icons=right", "show=quran", "every=900"], f"window does not show the wallpaper's values: {pressed()}")
+    check(pressed() == ["style=classic", "theme=damascus-teal", "icons=right", "show=quran", "every=900"], f"window does not show the wallpaper's values: {pressed()}")
     c.js("__calls.length=0;1")
     sent = lambda: c.js("__calls.filter(x=>x[0]==='set_wallpaper_value').map(x=>x[1].name+'='+x[1].value)")  # noqa: E731
     for q in ("[data-v=sky]", "[data-v=night]", '[data-n=icons][data-v=none]', "[data-n=nightDim]", "[data-v=hadith]", '[data-v="45"]', "[data-go=language]", "[data-v=en]", "[data-go=city]", '[data-page="-1"]', '[data-go="city:Egypt"]', "[data-v=cairo]"):
@@ -143,7 +144,7 @@ def window(c, origin):
     check(sent() == ["style=0", "sky=1", "icons=3", "nightDim=true", "show=2", "every=0", "language=1", "city=cairo"], f"window sends {sent()}")
     c.js("__calls.length=0;1")
     press("[data-reset]")
-    check(sorted(sent()) == sorted(["icons=0", "sky=0", "show=0", "every=1", "theme=0", "nightDim=false"]), f"reset sends {sent()}")
+    check(sorted(sent()) == sorted(["icons=0", "sky=0", "show=0", "every=1", "theme=1", "nightDim=false"]), f"reset sends {sent()}")
     for style in ("classic", "sky"):
         press(f"[data-v={style}]")
         for lang in range(15):
