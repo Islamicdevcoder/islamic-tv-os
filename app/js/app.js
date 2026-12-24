@@ -1777,14 +1777,17 @@
     if (!tb || !side) return;
     for (let i = 1; i <= TB_FIT_LEVELS; i++) tb.classList.remove('tb-fit-' + i, 'tb-date-' + i);
     if (stage.classList.contains('is-mobile-portrait') || getComputedStyle(side).display !== 'flex') return;
-    for (let lvl = 1; lvl <= TB_FIT_LEVELS; lvl++) {
+    // No pills on show (the live wallpaper): the city keeps its own column, which is only as wide as the city.
+    const pills = $('.tb-pills', side), crowded = !!(pills && pills.offsetWidth);
+    for (let lvl = 1; crowded && lvl <= TB_FIT_LEVELS; lvl++) {
       if (topbarNeed(side) <= side.clientWidth - TB_FIT_BREATH) break;
       tb.classList.add('tb-fit-' + lvl);
     }
     // The other side: the Hijri date is the only part that can shrink, so a cut date means the row is too long.
-    const date = $('#hijri-date'), row = $('.tb-right', tb);
+    // In the wallpaper the Gregorian date's column gives way instead, and must stay as wide as that date.
+    const date = $('#hijri-date'), row = $('.tb-right', tb), mid = $('.tb-center', tb), greg = $('#greg-date');
     for (let lvl = 1; lvl <= 4; lvl++) {
-      if (date.scrollWidth <= date.clientWidth && row.scrollWidth <= row.clientWidth) break;
+      if (date.scrollWidth <= date.clientWidth && row.scrollWidth <= row.clientWidth && (crowded || greg.offsetWidth <= mid.clientWidth)) break;
       tb.classList.add('tb-date-' + lvl);
     }
   }
