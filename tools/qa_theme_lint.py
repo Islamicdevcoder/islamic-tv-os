@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""Reject new dark literals outside the three theme stylesheets and themes.js, whose main colours must match them."""
+"""Reject new dark literals outside the three theme stylesheets and themes.js, whose main colours must match them.
+
+The TV Remote page (server/customize.html) is one file served by a TV, so it repeats the themes: that copy must match too."""
 from collections import Counter
 from pathlib import Path
 import re
@@ -82,13 +84,57 @@ def theme_list():
     return wrong
 
 
+def tokens(css, selector):
+    """The custom properties of every block with exactly this selector; the last one wins."""
+    found = {}
+    for block in re.findall(r"(?:^|[}\s])" + re.escape(selector) + r"\s*\{([^{}]*)\}", css):
+        for name, value in re.findall(r"(--[\w-]+):\s*([^;]+)", block):
+            found[name] = re.sub(r"\d*\.\d+", lambda n: f"{float(n[0]):g}", re.sub(r"\s+", "", value)).lower()
+    return found
+
+
+def remote_page():
+    """server/customize.html: the same themes, names, swatches, backgrounds, first theme and colour tokens as the app."""
+    page = (ROOT / "server/customize.html").read_text(encoding="utf-8")
+    js = (ROOT / "app/js/themes.js").read_text(encoding="utf-8")
+    default = re.search(r"DEFAULT: '([\w-]+)'", js)[1]
+    app = re.findall(r"\{ id: '([\w-]+)', key: '\w+', ar: '([^']+)'.*?\n\s*bg: '(#\w{6})'.*?"
+                     r"swatch: \{ bg: '(#\w{6})', ring: '(#\w{6})', acc: '(#\w{6})'", js)
+    wrong = []
+
+    def same(what, ours, theirs):
+        if ours != theirs:
+            wrong.append(f"server/customize.html: {what} is {ours}, but the app has {theirs}")
+
+    same("THEMES", re.findall(r"\{ id: '([\w-]+)', label: '([^']+)', bg: '(#\w{6})', ring: '(#\w{6})', acc: '(#\w{6})' \}", page),
+         [(i, ar, *swatch) for i, ar, _, *swatch in app])
+    for name in ("var bgs", "const THEME_BG"):  # before the first paint, and later
+        same(name, dict(re.findall(r"'([\w-]+)': '(#\w{6})'", re.search(name + r" = \{(.*?)\}", page)[1])),
+             {i: bg for i, _, bg, *_ in app})
+    ids = "|".join(i for i, *_ in app)
+    same("the first theme", sorted(set(re.findall(rf"\|\| '({ids})'", page))), [default])
+    css = "\n".join(COMMENT.sub("", (ROOT / "app/css" / name).read_text(encoding="utf-8")) for name in sorted(THEMES))
+    style = COMMENT.sub("", re.sub(r"url\(data:[^)]*\)", "", page))
+    for theme, *_ in app:
+        selector = f'html[data-theme="{theme}"]'
+        theirs = {**(tokens(css, ":root") if theme == default else {}), **tokens(css, selector)}
+        ours = tokens(style, (":root, " if theme == default else "") + selector)
+        shared = ours.keys() & theirs.keys()
+        if "--navy-950" not in shared:
+            wrong.append(f"server/customize.html: no colours found for {theme}")
+        for name in sorted(shared):
+            same(f"{theme} {name}", ours[name], theirs[name])
+    print(*wrong, sep="\n", end="\n" if wrong else "")
+    return len(wrong)
+
+
 def main():
     allowed = Counter()
     for line in ALLOW.read_text(encoding="utf-8").splitlines():
         if line and not line.startswith("#"):
             context, tokens = line.rsplit(" | ", 1)
             allowed.update(f"{context} | {token}" for token in tokens.split("; "))
-    failed = theme_list()
+    failed = theme_list() + remote_page()
     for key, line in observations():
         if allowed[key]:
             allowed[key] -= 1
