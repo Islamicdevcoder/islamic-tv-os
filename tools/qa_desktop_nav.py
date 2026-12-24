@@ -349,7 +349,13 @@ def tv(p):
     p.finish()
 
 
-PARTS = dict(tabs=tabs, look=look, content=content, tv=tv)
+def slow(p):
+    """The same on a busy computer, where a frame comes long after it was asked for: nothing may take the focus late."""
+    p.c.call("Page.addScriptToEvaluateOnNewDocument", source="(()=>{const r=requestAnimationFrame.bind(window);window.requestAnimationFrame=f=>r(()=>setTimeout(()=>f(performance.now()),200))})()")
+    content(p)
+
+
+PARTS = dict(tabs=tabs, look=look, content=content, slow=slow, tv=tv)
 
 
 def run(name, origin):

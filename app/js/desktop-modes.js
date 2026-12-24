@@ -908,7 +908,20 @@
     }
 
     /* ---------- Studio render ---------- */
+    /** The list also draws itself again on its own, so the chosen control is found again in the new one. */
     function renderStudio(keepScroll) {
+      var api = window.__ISLAMIC_APP__ && window.__ISLAMIC_APP__.v54, cur = api && api.focused && api.focused();
+      if (!cur || !studioCard.contains(cur) || !cur.classList.length || cur.matches('input')) { drawStudio(keepScroll); return; }
+      var kind = '.' + cur.classList[0], row = cur.closest('.pc-item'), key = row && row.getAttribute('data-q');
+      var place = [].indexOf.call(studioCard.querySelectorAll(kind), cur);
+      drawStudio(keepScroll);
+      if (row) {
+        row = [].filter.call(studioCard.querySelectorAll('.pc-item'), function (r) { return r.getAttribute('data-q') === key; })[0];
+        cur = row && row.querySelector(kind);
+      } else cur = studioCard.querySelectorAll(kind)[place];
+      if (cur) api.setFocus(cur, { noScroll: true });
+    }
+    function drawStudio(keepScroll) {
       if (locked()) {
         studioCard.textContent = '';
         var intro = el('div', 'pc-hub-head');

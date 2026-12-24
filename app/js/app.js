@@ -4676,7 +4676,7 @@
     overlay.classList.add('is-open');
     overlay.setAttribute('aria-hidden', 'false');
     renderDhikrFocus();
-    requestAnimationFrame(() => setFocus($('#df-count-btn') || firstUsable('[data-focusable]', overlay)));
+    requestAnimationFrame(() => { if (DF.open && !topModal()) setFocus($('#df-count-btn') || firstUsable('[data-focusable]', overlay)); });
   }
   function renderDhikrFocus() {
     const g = DATA.adhkar.find((x) => x.id === DF.groupId);
@@ -5410,7 +5410,7 @@
         '</div></div>';
     }
     invalidateFocusCache();
-    requestAnimationFrame(() => setFocus(wizardFocusTarget(), { noScroll: true }));
+    requestAnimationFrame(() => { if (topModal() === $('#wizard-modal')) setFocus(wizardFocusTarget(), { noScroll: true }); });
   }
   /**
    * The wizard's safe first focus: the step's active choice (the chosen language, "Automatic (0)", the current
@@ -5453,7 +5453,12 @@
     el.classList.add('is-open');
     el.setAttribute('aria-hidden', 'false');
     stopCardTimer();
-    requestAnimationFrame(() => setFocus(defaultFocus()));
+    const before = Focus.cur;
+    requestAnimationFrame(() => {
+      // On a busy device this frame comes late: the page may be closed by then, or a control in it already chosen.
+      if (topModal() !== el || (Focus.cur !== before && el.contains(Focus.cur) && isUsable(Focus.cur))) return;
+      setFocus(defaultFocus());
+    });
   }
   function closeModal() {
     const el = modalStack.pop();
@@ -5758,7 +5763,7 @@
     const now = Date.now();
     renderMasjid(now, P && clock ? cachedPrayerState(now).ps : null);
     scheduleTick();
-    requestAnimationFrame(() => setFocus($('#mj-exit'), { noScroll: true }));
+    requestAnimationFrame(() => { if (MJ.open && !topModal()) setFocus($('#mj-exit'), { noScroll: true }); });
   }
   function closeMasjid() {
     if (!MJ.open) return;

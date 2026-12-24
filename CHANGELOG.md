@@ -19,6 +19,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The TV Remote window opens again on Windows, and TVs show their room names.
 - The wallpaper's Ramadan countdown no longer slips a day after Maghrib.
 - A desktop app that starts minimized no longer takes the keyboard.
+- On a busy device, a page that had just opened or closed could move the selection away from the chosen button.
 
 ## [6.4.1] - 2026-12-23
 

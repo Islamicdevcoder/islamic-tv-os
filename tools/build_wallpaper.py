@@ -16,7 +16,6 @@ import re
 import shutil
 import zipfile
 from pathlib import Path
-from PIL import Image
 
 from build_standalone import DIST_DIR, ensure_standalone, offline_exclusions
 
@@ -158,6 +157,7 @@ def build(reuse_standalone=False):
             raise ValueError(f"Unused file slipped into wallpaper: {excluded}")
 
     # Crisp 960x540 preview thumbnail for Lively Wallpaper & Wallpaper Engine
+    from PIL import Image  # here, because the desktop build reuses this file on computers without Pillow
     preview_src = PREVIEW_SRC if PREVIEW_SRC.exists() else (ROOT / "app" / "assets" / "img" / "bg-theme-teal.webp")
     with Image.open(preview_src) as im:
         im = im.convert("RGB")
