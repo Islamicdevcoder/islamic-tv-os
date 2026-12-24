@@ -1184,9 +1184,7 @@
         invalidate();
       }
       loadIndex().then(function () {
-        H.rendered = false;
-        ensureView();
-        afterAsyncRender();
+        if (!H.rendered) { ensureView(); afterAsyncRender(); } // already drawn meanwhile: again would drop the chosen control
         if (isExtensionOrNewTab() && !isOfflineOrWallpaper() && activeHere()) freshnessCheck();
       });
       return;
@@ -2921,7 +2919,7 @@
     // Warm the index while the app is idle so the room opens instantly.
     var warm = function () {
       loadIndex().then(function () {
-        if (activeHereOrIdle() && effectiveSub() === 'libraries') { H.rendered = false; ensureView(); afterAsyncRender(); }
+        if (!H.rendered && activeHereOrIdle() && effectiveSub() === 'libraries') { ensureView(); afterAsyncRender(); }
         if (!isOfflineOrWallpaper() && !isExtensionOrNewTab()) setTimeout(freshnessCheck, 5000);
       });
     };

@@ -1829,7 +1829,16 @@
     }
     return b;
   }
+  /** The list also draws itself again when a saved TV or a search arrives, so the chosen button is found again. */
   function renderTvPicker() {
+    var app = window.__ISLAMIC_APP__ && window.__ISLAMIC_APP__.v54, cur = app && app.focused && app.focused();
+    var action = cur && cur.closest('#tvp-body') && cur.dataset.action, arg = action && cur.dataset.arg;
+    drawTvPicker();
+    if (!action || cur.isConnected) return;
+    var again = Array.from(document.querySelectorAll('#tvp-body [data-action="' + action + '"]')).filter(function (b) { return b.dataset.arg === arg; })[0];
+    if (again) app.setFocus(again, { noScroll: true });
+  }
+  function drawTvPicker() {
     var m = ensureTvPicker();
     if (!m) return;
     var title = document.getElementById('tvp-title');
