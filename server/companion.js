@@ -8308,7 +8308,7 @@ const server = http.createServer(async (req,res) => {
     }
     else if (req.method === 'GET' && route === '/customize/manifest.webmanifest') {
       res.setHeader('Content-Type', 'application/manifest+json');
-      result = { name: 'الواجهة الإسلامية · التحكم المنزلي', short_name: 'Islamic TV', display: 'standalone',
+      result = { name: 'ريموت التلفاز · الواجهة الإسلامية', short_name: 'Islamic TV', display: 'standalone',
         start_url: '/customize', dir: 'rtl', lang: 'ar', background_color: '#060D11', theme_color: '#060D11',
         icons: [
           { src: '/customize/assets/app-icon-192.png', sizes: '192x192', type: 'image/png' },
