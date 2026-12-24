@@ -25,6 +25,7 @@ use tauri_plugin_notification::NotificationExt;
 const TRAY_ID: &str = "main-tray";
 const TRAY_HIDDEN: &str = "desktop:tray-hidden";
 static QUITTING: AtomicBool = AtomicBool::new(false);
+static MAIN_HIDDEN: AtomicBool = AtomicBool::new(false);
 static DISCOVERY: Mutex<()> = Mutex::new(());
 static TV_FILE: Mutex<()> = Mutex::new(());
 const SAVED_TVS: &str = "saved-tvs.json";
@@ -99,17 +100,52 @@ fn main_window(app: &AppHandle) -> Result<WebviewWindow, String> {
         .ok_or_else(|| "Main window unavailable".to_string())
 }
 
+fn apply_main_webview_hidden(window: &WebviewWindow, hidden: bool) {
+    #[cfg(target_os = "windows")]
+    {
+        use webview2_com::Microsoft::Web::WebView2::Win32::{
+            ICoreWebView2_19, COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW,
+            COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL,
+        };
+        use windows::core::Interface;
+        let _ = window.with_webview(move |view| unsafe {
+            let controller = view.controller();
+            let _ = controller.SetIsVisible(!hidden);
+            if let Ok(page) = controller.CoreWebView2().and_then(|p| p.cast::<ICoreWebView2_19>()) {
+                let level = if hidden {
+                    COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW
+                } else {
+                    COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL
+                };
+                let _ = page.SetMemoryUsageTargetLevel(level);
+            }
+        });
+    }
+    #[cfg(not(target_os = "windows"))]
+    let _ = (window, hidden);
+}
+
+fn set_main_hidden(app: &AppHandle, window: &WebviewWindow, hidden: bool, force: bool) {
+    let prev = MAIN_HIDDEN.swap(hidden, Ordering::SeqCst);
+    if force || prev != hidden {
+        apply_main_webview_hidden(window, hidden);
+        report(app.emit(TRAY_HIDDEN, hidden).map_err(|e| e.to_string()));
+    }
+}
+
 fn show_main(app: &AppHandle) -> Result<(), String> {
     let window = main_window(app)?;
+    set_main_hidden(app, &window, false, true);
     window.show().map_err(|e| e.to_string())?;
     window.unminimize().map_err(|e| e.to_string())?;
-    app.emit(TRAY_HIDDEN, false).map_err(|e| e.to_string())?;
     window.set_focus().map_err(|e| e.to_string())
 }
 
 fn do_hide_to_tray(app: &AppHandle) -> Result<(), String> {
-    main_window(app)?.hide().map_err(|e| e.to_string())?;
-    app.emit(TRAY_HIDDEN, true).map_err(|e| e.to_string())
+    let window = main_window(app)?;
+    window.hide().map_err(|e| e.to_string())?;
+    set_main_hidden(app, &window, true, true);
+    Ok(())
 }
 
 #[tauri::command]
@@ -1289,9 +1325,11 @@ pub fn run() {
             let main = app.config().app.windows.first().cloned().ok_or("Main window missing")?;
             let minimized = std::env::args_os().any(|arg| arg == "--minimized");
             // Even a hidden window would take the keyboard from the program in use, for example at login.
-            create_window(|| WebviewWindowBuilder::from_config(app.handle(), &main)?.focused(!minimized).build())?;
+            let window = create_window(|| WebviewWindowBuilder::from_config(app.handle(), &main)?.focused(!minimized).build())?;
             // The window starts invisible to avoid flashing on login.
-            if !minimized {
+            if minimized {
+                set_main_hidden(app.handle(), &window, true, true);
+            } else {
                 show_main(app.handle())?;
             }
             if current_prefs(&app.state::<TrayState>())?.wallpaper {
@@ -1302,21 +1340,30 @@ pub fn run() {
         .on_page_load(|webview, payload| {
             // The frontend registers its listener at DOMContentLoaded, after setup.
             if webview.label() == "main" && matches!(payload.event(), PageLoadEvent::Finished) {
-                if let Ok(visible) = webview.window().is_visible() {
-                    report(
-                        webview
-                            .app_handle()
-                            .emit(TRAY_HIDDEN, !visible)
-                            .map_err(|e| e.to_string()),
-                    );
-                }
+                let win = webview.window();
+                let hidden = !win.is_visible().unwrap_or(false) || win.is_minimized().unwrap_or(false);
+                report(
+                    webview
+                        .app_handle()
+                        .emit(TRAY_HIDDEN, hidden)
+                        .map_err(|e| e.to_string()),
+                );
             }
         })
         .on_window_event(|window, event| {
             if window.label() == "main" && !QUITTING.load(Ordering::SeqCst) {
-                if let WindowEvent::CloseRequested { api, .. } = event {
-                    api.prevent_close();
-                    report(close_main(window.app_handle()));
+                match event {
+                    WindowEvent::CloseRequested { api, .. } => {
+                        api.prevent_close();
+                        report(close_main(window.app_handle()));
+                    }
+                    WindowEvent::Resized(_) => {
+                        if let Ok(main) = main_window(window.app_handle()) {
+                            let hidden = main.is_minimized().unwrap_or(false) || !main.is_visible().unwrap_or(true);
+                            set_main_hidden(window.app_handle(), &main, hidden, false);
+                        }
+                    }
+                    _ => {}
                 }
             }
         })
