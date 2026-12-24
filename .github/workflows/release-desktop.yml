@@ -277,6 +277,7 @@ jobs:
         run: npm ci
       - name: Require desktop updater signing key for releases
         if: github.event_name == 'push' || inputs.release_tag != ''
+        shell: bash
         env:
           HAS_UPDATER_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
         run: |
@@ -368,6 +369,7 @@ jobs:
         run: npm ci
       - name: Require desktop updater signing key for releases
         if: github.event_name == 'push' || inputs.release_tag != ''
+        shell: bash
         env:
           HAS_UPDATER_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
         run: |

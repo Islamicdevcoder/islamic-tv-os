@@ -583,7 +583,7 @@ pub async fn install_app_update(
                 .ok_or_else(|| "no_update:Already on the latest version".to_string())?
         }
     };
-    update.timeout = Some(Duration::from_secs(180));
+    update.timeout = Some(Duration::from_secs(900)); // the whole download, also on a slow line
 
     let emit_progress = |stage: &'static str, downloaded: u64, total: Option<u64>| {
         let percent = total
