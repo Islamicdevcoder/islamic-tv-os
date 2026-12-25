@@ -630,7 +630,7 @@
       var cards = grid.querySelectorAll('.ch-card');
       if (cards.length !== rows.length) return;
       cards.forEach(function (card) {
-        var status = card.querySelector('.ch-status'), ch = rows[+card.dataset.arg];
+        var status = card.querySelector('.ch-status'), ch = rows.filter(function (row) { return String(row.id) === card.dataset.arg; })[0];
         if (!status || !ch) return;
         var url = webUrl(ch.webUrl || ch.fallbackStreamUrl || '');
         var youtube = url && /(^|\.)(youtube\.com|youtu\.be)$/.test(url.hostname);

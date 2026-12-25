@@ -29,11 +29,11 @@ def wav_fixture():
 
 TV_STUB = r"""(() => {
   const last = (args, v) => { const f = args[args.length - 1]; if (typeof f === 'function') setTimeout(() => f(null, v), 5); };
-  const store = {}, tv = window.tv = { asked: 0, waiting: [], opened: [], events: [] };
+  const store = {}, tv = window.tv = { asked: 0, waiting: [], opened: [], urls: [], events: [] };
   window.q = s => document.querySelector(s); window.all = s => [...document.querySelectorAll(s)]; window.app = () => __ISLAMIC_APP__;
   if (/palm=1/.test(location.search)) window.PalmServiceBridge = function () {
     this.cancel = () => {};
-    this.call = uri => { if (/applicationManager\/launch/.test(uri)) tv.opened.push(['browser']); setTimeout(() => this.onservicecallback && this.onservicecallback('{"returnValue":true}'), 5); };
+    this.call = (uri, args) => { if (/applicationManager\/launch/.test(uri)) { tv.opened.push(['browser']); tv.urls.push(String(args)); } setTimeout(() => this.onservicecallback && this.onservicecallback('{"returnValue":true}'), 5); };
   };
   if (!/glass=0/.test(location.search)) window.Glasshouse = { storage: { get(k) { last(arguments, store[k] == null ? null : store[k]); }, set(k, v) { store[k] = v; last(arguments, true); } },
     catalogue() { last(arguments, { apps: [], inputs: [{ id: 'tv', title: 'TV' }] }); },
@@ -42,13 +42,13 @@ TV_STUB = r"""(() => {
   window.EventSource = function () { tv.events.push(this); this.close = () => {}; this.addEventListener = () => {}; };
   const real = window.fetch.bind(window);
   // The companion's own content (guide order, hidden channels) reaches the app a moment after the page: with
-  // content=held, only when the test calls tv.sendContent(). A sheikh called qa-content shows that it was applied.
-  const content = '{"ok":true,"custom":{"customSheikhs":[{"id":"qa-content","channelId":"UCqa","name":"QA"}]}}';
+  // content=held, only when the test calls tv.sendContent(more). A sheikh called qa-content shows that it was applied.
+  const content = more => JSON.stringify({ ok: true, custom: Object.assign({ customSheikhs: [{ id: 'qa-content', channelId: 'UCqa', name: 'QA' }] }, more) });
   const held = /content=held/.test(location.search) ? new Promise(send => { tv.sendContent = send; }) : Promise.resolve();
   window.fetch = (u, o) => {
     const url = new URL(typeof u === 'string' ? u : u.url, location.href), custom = url.pathname === '/api/custom';
     if (url.port !== '8085') return real(u, o);
-    return (custom ? held : Promise.resolve()).then(() => new Response(custom ? content : '{"ok":true}', { headers: { 'Content-Type': 'application/json' } }));
+    return (custom ? held : Promise.resolve()).then(more => new Response(custom ? content(more) : '{"ok":true}', { headers: { 'Content-Type': 'application/json' } }));
   };
 })();"""
 
@@ -305,9 +305,12 @@ class Smoke(CDP):
         def answer(js):
             self.eval(f"tv.waiting.splice(0).forEach(f => f({js})); 1")
 
-        def ok_on_makkah():
-            self.eval("app().v54.setFocus(all('.room.is-active .ch-card').find(e => e.dataset.arg === '0'))")
+        def ok_on(name):
+            self.eval(f"app().v54.setFocus(all('.room.is-active .ch-card, .room.is-active .sat-item').find(e => e.textContent.includes('{name}')))")
             self.key("Enter", 13)
+
+        def ok_on_makkah():
+            ok_on("Holy Quran Channel")
         fail, ok = "new Error('tuner')", "null, " + good
         items = "q('#picker-modal.is-open') && all('#picker-grid .pk-item').map(e => e.innerText.trim()).join()"
 
@@ -369,6 +372,47 @@ class Smoke(CDP):
         answer(ok)
         self.check("!q('#room-channels .sat-fail').offsetWidth && all('#ch-fav .is-sat').length === 2 && tv.asked === 2")
         print("PASS Live plays from the dish, asks before leaving the app, and failed lookups offer Retry and are not kept")
+
+        # OK opens the channel that was chosen, even when content that moves or hides channels arrives in between.
+        dish = 'null, [[4,"SAUDI CH For Quran HD"],[7,"SAUDI CH For Sunnah HD"],[15,"AL Resala"],[16,"AL RAHMA"]].map(([number,title]) => ({id:"c"+number,number,title,radio:false}))'
+        moved = "tv.sendContent({hiddenChannels:['makkah'],channelGuideOrder:[{builtinId:'resala',number:15},{builtinId:'rahma',number:16},{builtinId:'madinah',number:7}]}); 1"
+        applied = "app().v54.sheikh('qa-content') && all('.room.is-active .ch-card')[0]?.textContent.includes('Al-Resalah')"
+        focus = "app().v54.focused()?.textContent.includes('%s')"
+        load(True, "channels", extra="&content=held")  # while the lookup is pending
+        ok_on("Sunnah Channel")
+        self.eval(moved)
+        self.check(applied + " && !tv.opened.length")
+        answer(dish)
+        self.check("tv.opened.length > 0")
+        self.check("tv.opened.join(';') === 'channel,c7' && " + focus % "Sunnah Channel")
+        load(True, "channels", extra="&content=held")  # the chosen channel itself is hidden: nothing opens in its place
+        ok_on("Sunnah Channel")
+        self.eval("tv.sendContent({hiddenChannels:['madinah']}); 1")
+        self.check("app().v54.sheikh('qa-content') && !all('.room.is-active .ch-card').some(e => e.textContent.includes('Sunnah Channel'))")
+        answer(dish)
+        self.check("all('#ch-fav .is-sat').length === 3")
+        time.sleep(.3)
+        self.check("!tv.opened.length && !q('#picker-modal.is-open')")
+        load(True, "channels", extra="&content=held")  # while the question about the browser is open
+        answer('null, [{"id":"c9","number":9,"title":"Sport","radio":false}]')
+        self.check("q('#sat-count').textContent.includes('1')")
+        ok_on("Sunnah Channel")
+        self.check("q('#picker-modal.is-open')")
+        self.eval(moved)
+        self.check(applied)
+        self.click("#picker-grid .pk-item")
+        self.check("tv.urls.length === 1")
+        self.check("tv.urls[0].includes('SaudiSunnahTv')")
+        load(True, "tv", extra="&content=held")  # the TV section's guide keeps the remote on its channel
+        answer(dish)
+        self.check("all('#sat-grid .sat-item').length === 4")
+        self.eval("app().v54.setFocus(all('#sat-grid .sat-item').find(e => e.textContent.includes('Sunnah'))); 1")
+        self.eval(moved)
+        self.check("app().v54.sheikh('qa-content') && all('#sat-grid .sat-item')[0].textContent.includes('Resala')")
+        self.check(focus % "Sunnah")
+        self.key("Enter", 13)
+        self.check("tv.opened.join(';') === 'channel,c7'")
+        print("PASS OK opens the chosen channel when the order or the hidden list arrives in between")
 
         # Home: the remote starts on the tuner tile (the owner's choice), and one OK opens the tuner, in both modes.
         for mode in ("advanced", "simple"):

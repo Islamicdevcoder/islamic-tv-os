@@ -4910,8 +4910,7 @@
     CH.want = null;
     // OK on a card that was still searching: go on only if the user is still on that card.
     if (!want || !Focus.cur || !inLayer(Focus.cur) || activeRoom !== want.room || Focus.cur.dataset.action !== 'openFav' || Focus.cur.dataset.arg !== want.arg) return;
-    const ch = DATA.channels[+want.arg];
-    if (CH.failed || (ch && CH.sat[ch.id])) openFav(want.arg);
+    if (CH.failed || CH.sat[want.arg]) openFav(want.arg);
     else toast(T('chSatMissing')); // the card now says how it can be opened: a second OK decides
   }
   function paintSatState() {
@@ -4928,8 +4927,8 @@
    * On a TV a stream opens outside the app, in LG's browser or YouTube, where Back does not return here. So it is
    * never the result of OK on a channel: the user picks it here. After a failed tuner lookup, Retry comes first.
    */
-  function askStream(i) {
-    const ch = DATA.channels[+i];
+  function askStream(id) {
+    const ch = channelById(id);
     if (!ch) return;
     const dish = capabilities().hasSatellite, items = [];
     if (dish && CH.failed) items.push({ label: T('retryNow'), value: 'retry' });
@@ -4937,7 +4936,7 @@
     if (!items.length) { toast(T('tstChannelMissing')); return; }
     items.push({ label: T('pinCancel'), value: '' });
     openPicker({ title: channelText(ch, 'name'), sub: dish ? T(CH.failed ? 'chSatFail' : 'chSatMissing') : T('chOnline'), cols: items.length, items, onPick: (it) => {
-      if (it.value === 'open') openLive(i);
+      if (it.value === 'open') openLive(ch);
       else if (it.value === 'retry') ACTIONS.satRetry();
     } });
   }
@@ -4960,17 +4959,20 @@
     return !!(ch.youtubeLiveId || (channelLink(ch) && (!IS_TV || bridgeCanOpenWeb())));
   }
   const bridgeCanOpenWeb = () => hasBridge('canOpenWeb') && window.TvBridge.canOpenWeb();
+  // Cards carry the channel's id, never its place: the companion's order and hidden list can arrive at any moment.
+  const channelById = (id) => DATA.channels.find((ch) => String(ch.id) === String(id));
+  const byArg = (box, arg) => $$('[data-arg]', box).find((el) => el.dataset.arg === arg);
   function channelCards(grid, action, list, status, empty) {
     const focusArg = Focus.cur && grid.contains(Focus.cur) ? Focus.cur.dataset.arg : null;
     grid.innerHTML = list.map((ch) =>
-      '<button class="ch-card' + (ch.art ? ' has-art' : '') + '" data-focusable data-zone="chf" data-action="' + action + '" data-arg="' + DATA.channels.indexOf(ch) + '">' +
+      '<button class="ch-card' + (ch.art ? ' has-art' : '') + '" data-focusable data-zone="chf" data-action="' + action + '" data-arg="' + esc(ch.id) + '">' +
       (ch.art ? '<span class="card-art-bg" style="background-image:url(\'' + esc(ch.art) + '\')"></span>' : '') +
       '<span class="ch-logo' + (ch.art ? ' has-art' : '') + '">' +
       (ch.art ? '<img class="ch-art" alt="" loading="lazy" decoding="async" width="96" height="96" src="' + esc(ch.art) + '">' : esc(ch.logoText || String(ch.name || '').replace(/^قناة\s+/, '').split(/\s+/).slice(0, 2).join(' '))) +
       '</span>' +
       '<span class="ch-text"><b>' + esc(channelText(ch, 'name')) + '</b><small>' + esc(channelText(ch, 'subtitle')) + '</small>' + status(ch) + '</span></button>').join('') || empty;
     invalidateFocusCache();
-    if (focusArg != null && inLayer(grid)) setFocus($('[data-arg="' + focusArg + '"]', grid) || defaultFocus(), { noScroll: true });
+    if (focusArg != null && inLayer(grid)) setFocus(byArg(grid, focusArg) || defaultFocus(), { noScroll: true });
   }
   /** A TV with a tuner shows the Islamic channels from its own dish, whether or not its launcher can open web pages. */
   const liveFromDish = () => !!capabilities().hasSatellite;
@@ -4980,8 +4982,7 @@
     channelCards($('#ch-fav'), dish ? 'openFav' : 'openLive', DATA.channels.filter((ch) => (dish && CH.sat[ch.id] !== null) || canOpenLive(ch)), dish ? satStatus : netStatus,
       noneShown('channels') || '<p class="room-note">' + esc(T(dish && DATA.channels.length ? 'chSatMissing' : 'dt.noneShown')) + '</p>');
   }
-  function openLive(i) {
-    const ch = DATA.channels[+i];
+  function openLive(ch) {
     if (!ch) return;
     const name = channelText(ch, 'name'), link = channelLink(ch);
     guardSafeMode(() => {
@@ -4993,8 +4994,8 @@
       return bridge('openYouTube', ch.youtubeLiveId).then((ok) => { if (!ok) toast(T(IS_TV ? 'tstYoutubeFail' : 'youtubeOpenError')); });
     }, name);
   }
-  function openFav(i) {
-    const ch = DATA.channels[+i];
+  function openFav(id) {
+    const ch = channelById(id);
     if (!ch) return;
     const s = CH.sat[ch.id];
     if (s) {
@@ -5002,10 +5003,10 @@
       guardSafeMode(() => bridge('openChannel', s.id).then(ok => { if (!ok) toast(T('tstChannelFail')); }), channelText(ch, 'name'));
     } else if (s === undefined && !CH.failed) {
       // Not known yet whether the dish has it: never leave for the browser on a guess.
-      CH.want = { arg: String(i), room: activeRoom };
+      CH.want = { arg: String(id), room: activeRoom };
       toast(T('chSatSearch'));
       loadSatellite();
-    } else askStream(i);
+    } else askStream(id);
   }
   const isTuner = (i) => !!i && !!(i.tuner || i.id === 'com.webos.app.livetv' || i.id === 'tv');
   function renderTiles(res) {
@@ -5078,17 +5079,20 @@
     }
   }
   function renderSatPage() {
-    const items = satFiltered();
+    const items = satFiltered(), grid = $('#sat-grid');
+    const kept = Focus.cur && grid.contains(Focus.cur) ? Focus.cur.dataset.arg : null;
+    const at = kept == null ? -1 : items.findIndex((c) => String(c.id) === kept);
+    if (at >= 0) CH.page = Math.floor(at / CH.per);
     const pages = Math.max(1, Math.ceil(items.length / CH.per));
     CH.page = clamp(CH.page, 0, pages - 1);
     $('#sat-page').textContent = T('pageOf', { i: N(CH.page + 1), n: N(pages) }, 'صفحة ' + N(CH.page + 1) + ' من ' + N(pages));
-    const grid = $('#sat-grid');
     const slice = items.slice(CH.page * CH.per, CH.page * CH.per + CH.per);
     grid.innerHTML = slice.map((c) =>
       '<button class="sat-item' + (c.islamic ? ' is-islamic' : '') + '" data-focusable data-zone="satg" data-action="openSat" data-arg="' + esc(c.id) + '">' +
       '<span class="sat-num">' + N(c.number != null ? c.number : '—') + '</span><span class="sat-name">' + esc(c.name) + '</span>' + (c.radio ? ic('radio') : '') + '</button>').join('') ||
       '<p class="room-note">' + (CH.list.length ? esc(T('pcs.No matching items')) : CH.failed ? '' : esc(T('satReading'))) + '</p>';
     invalidateFocusCache();
+    if (kept != null && inLayer(grid)) setFocus(byArg(grid, kept) || defaultFocus(), { noScroll: true });
   }
   function openSat(id) {
     const c = CH.list.find((x) => String(x.id) === String(id));
@@ -6729,8 +6733,8 @@
     'df-close': () => closeDhikrFocus(),
     dfClose: () => closeDhikrFocus(),
 
-    openFav: (i) => openFav(i),
-    openLive: (i) => (IS_TV ? askStream(i) : openLive(i)),
+    openFav: (id) => openFav(id),
+    openLive: (id) => (IS_TV ? askStream(id) : openLive(channelById(id))),
     openLiveTv: () => openLiveTv(),
     openTile: (i) => openTile(i),
     openSat: (id) => openSat(id),
@@ -8391,7 +8395,7 @@
       channels: () => DATA.channels.map((c, i) => ({ index: i, id: c.id, name: channelText(c, 'name'), subtitle: channelText(c, 'subtitle'), art: c.art || '',
         web: canOpenLive(c) })).filter((c) => c.web),
       playRadio: (i) => ACTIONS.playRadio(i),
-      openChannel: (i) => openLive(i),
+      openChannel: (i) => openLive(DATA.channels[+i]),
       audio: () => audioState(),
       registerBack: (fn) => { if (typeof fn === 'function') EXT.back.push(fn); },
       registerLayer: (fn) => { if (typeof fn === 'function') EXT.layer.push(fn); },
