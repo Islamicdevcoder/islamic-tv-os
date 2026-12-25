@@ -98,6 +98,33 @@ CHECKS = {
   return fails;
 }""",
 
+    'radios': r"""async () => {""" + HELPERS + r"""
+  // Quran radio: the same as Live. The engine only notes the station, so nothing is played.
+  await until(() => A.settingsReady(), 8000);
+  const played = [];
+  window.AudioEngine.playRadio = r => { played.push(r.id); };
+  const rows = () => $$('#pn-quran-list [data-pn="radio"]');
+  const row = name => rows().find(r => r.textContent.includes(name));
+  P.tab('quran'); await until(() => $('[data-pn="quranSeg"][data-arg="radio"]'));
+  $('[data-pn="quranSeg"][data-arg="radio"]').click(); await until(() => rows().length > 5);
+  // 1. The tap lands in the same moment as the change, on the row still on screen.
+  const madinah = row('Madinah');
+  expect(!!madinah && !!row('Cairo'), 'the radios do not start with the usual stations');
+  app.applyLocalCustom({ hiddenRadios: ['cairo'], customRadios: [{ id: 'qa-radio', name: 'QA station', urls: ['https://qa.invalid/a.mp3'] }] });
+  madinah.click(); await until(() => played.length);
+  expect(played.join() === 'madinah', 'Madinah, tapped as the list changed, played ' + played);
+  // 2. The list on screen follows the change by itself, and an added station plays itself.
+  expect(await until(() => !row('Cairo') && row('QA station')), 'the radios still show the old list');
+  played.length = 0; row('QA station').click(); await until(() => played.length);
+  expect(played.join() === 'qa-radio', 'the added station played ' + played);
+  // 3. A station hidden in the moment it is tapped plays nothing in its place.
+  played.length = 0; const makkah = row('Makkah');
+  app.applyLocalCustom({ hiddenRadios: ['makkah'] }); makkah.click(); await sleep(400);
+  expect(!played.length, 'a station hidden as it was tapped played ' + played);
+  expect(await until(() => !row('Makkah') && row('Cairo')), 'the radios still list the hidden station');
+  return fails;
+}""",
+
     'safe-mode': r"""async () => {""" + HELPERS + r"""
   await until(() => A.settingsReady(), 8000);
   // Parent turns Safe Mode on (sets PIN 1357).
@@ -512,11 +539,11 @@ def run_async(c, script, seconds=150):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--out', default='.qa/phone-behaviour', help='scratch folder for the Chrome profile')
-    ap.add_argument('--only', nargs='*', help='run only these checks: channels safe-mode hidden simple family-code bells tv studio')
+    ap.add_argument('--only', nargs='*', help='run only these checks: channels radios safe-mode hidden simple family-code bells tv studio')
     args = ap.parse_args()
     out = Path(args.out).resolve()
     out.mkdir(parents=True, exist_ok=True)
-    want = set(args.only or ['channels', 'safe-mode', 'hidden', 'simple', 'family-code', 'bells', 'tv', 'studio'])
+    want = set(args.only or ['channels', 'radios', 'safe-mode', 'hidden', 'simple', 'family-code', 'bells', 'tv', 'studio'])
     problems, started = [], time.monotonic()
     with qm.serve() as origin, qm.browser(chrome_path(), out, offline=True) as c:
         c.call('Page.addScriptToEvaluateOnNewDocument', source=FREEZE)

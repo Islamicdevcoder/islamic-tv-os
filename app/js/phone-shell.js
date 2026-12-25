@@ -735,7 +735,7 @@
     });
     var html = order.map(function (k) {
       return '<p class="pn-grp">' + esc(T('pn.cat.' + k)) + '</p><ul class="pn-list pn-card">' + groups[k].map(function (r) {
-        return '<li><button type="button" class="pn-row' + (r.active ? ' is-playing' : '') + '" data-pn="radio" data-arg="' + r.index + '" aria-pressed="' + r.active + '">' +
+        return '<li><button type="button" class="pn-row' + (r.active ? ' is-playing' : '') + '" data-pn="radio" data-arg="' + esc(r.id) + '" aria-pressed="' + r.active + '">' +
           (r.art ? '<img class="pn-thumb" src="' + esc(r.art) + '" alt="" loading="lazy" decoding="async">' : '<span class="pn-lead-ic">' + ic('radio') + '</span>') +
           '<span class="t"><b>' + esc(r.name) + '</b>' + (r.active ? '<span class="live-l"><i class="dot-live" aria-hidden="true"></i>' + esc(T('pn.playing')) + '</span>' : (r.subtitle ? '<span>' + esc(r.subtitle) + '</span>' : '')) + '</span>' +
           '<span class="play-c' + (r.active ? ' on' : '') + '" aria-hidden="true">' + ic(r.active ? 'pause' : 'play', 'sm') + '</span>' +
@@ -1177,7 +1177,7 @@
       case 'quranSeg': ST.quranSeg = arg; renderQuran(); break;
       case 'openAdhkar': if (!hidden('adhkar')) a.openAdhkar(arg); break;
       case 'openHadith': if (!hidden('adhkar')) a.openHadith(); break;
-      case 'radio': if (!hidden('audio')) { a.playRadio(+arg); setTimeout(refreshAudio, 250); } break;
+      case 'radio': if (!hidden('audio')) { a.playRadio(arg); setTimeout(refreshAudio, 250); } break;
       case 'channel': if (!hidden('channels')) a.openChannel(arg); break;
       case 'miniToggle': a.act('npToggle'); setTimeout(refreshAudio, 200); break;
       case 'miniStop': a.act('npStop'); setTimeout(refreshAudio, 200); break;

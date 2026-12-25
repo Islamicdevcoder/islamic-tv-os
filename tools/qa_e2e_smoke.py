@@ -414,6 +414,32 @@ class Smoke(CDP):
         self.check("tv.opened.join(';') === 'channel,c7'")
         print("PASS OK opens the chosen channel when the order or the hidden list arrives in between")
 
+        # The same for Quran radio: a station hidden between drawing and pressing never moves OK to its neighbour.
+        # The engine only notes the station, so nothing is played.
+        def stations(name):
+            load(True, "home", extra="&content=held")
+            self.eval("window.played = []; AudioEngine.playRadio = r => { played.push(r.id); }; app().v54.showRoom('audio'); 1")
+            self.check("all('#radio-grid .radio-card').length > 5")
+            self.eval(f"app().v54.setFocus(all('#radio-grid .radio-card').find(e => e.textContent.includes('{name}'))); 1")
+            self.check(focus % name)
+        stations("Madinah")
+        self.eval("tv.sendContent({hiddenRadios:['cairo'],customRadios:[{id:'qa-radio',name:'QA station',urls:['https://qa.invalid/a.mp3']}]}); 1")
+        self.check("app().v54.sheikh('qa-content') && !all('.radio-card').some(e => e.textContent.includes('Cairo')) && all('.radio-card').pop().textContent.includes('QA station')")
+        self.check(focus % "Madinah")
+        self.key("Enter", 13)
+        self.check("played.join() === 'madinah'")
+        self.eval("tv.events.forEach(e => e.onmessage && e.onmessage({data: JSON.stringify({type: 'remote-cmd', action: 'play-radio', payload: {id: 'qa-radio'}})})); 1")
+        self.check("played.join() === 'madinah,qa-radio'")
+        self.eval("app().phone.playRadio(0); 1")  # an older caller sends the place in the list
+        self.check("played.join() === 'madinah,qa-radio,makkah'")
+        stations("Madinah")  # the chosen station itself is hidden: the remote moves on, and nothing plays in its place
+        self.eval("tv.sendContent({hiddenRadios:['madinah']}); 1")
+        self.check("app().v54.sheikh('qa-content') && !all('.radio-card').some(e => e.textContent.includes('Madinah')) && app().v54.focused()?.offsetWidth")
+        self.eval("app().phone.playRadio('madinah'); 1")
+        time.sleep(.3)
+        self.check("!played.length")
+        print("PASS OK plays the chosen Quran radio when the station list changes in between")
+
         # Home: the remote starts on the tuner tile (the owner's choice), and one OK opens the tuner, in both modes.
         for mode in ("advanced", "simple"):
             load(True, "home", extra="&ui=" + mode)

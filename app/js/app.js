@@ -515,7 +515,7 @@
     platformLabels();
     if (typeof refreshQuickLaunch === 'function' && $('#ql-mushaf-sub')) refreshQuickLaunch();
     if (AU.built) {
-      const focused = Focus.cur && Focus.cur.matches('.radio-card, #adhkar-switch .chip') ? Focus.cur.dataset : null;
+      const focused = Focus.cur && Focus.cur.matches('#adhkar-switch .chip') ? Focus.cur.dataset : null;
       renderRadios();
       renderPlayer();
       renderAdhkarSwitch();
@@ -4409,9 +4409,13 @@
   function noneShown(part) {
     return DT ? '<div class="room-note dt-none"><p>' + esc(T('dt.noneShown')) + '</p>' + setBtn('dtContent', part, T('dt.content'), 'sliders') + '</div>' : '';
   }
+  // Cards carry the station's id, never its place: the content page or the family's hidden list can change the list at
+  // any moment. A number that is no station's id is still a place in the list, as older callers sent it.
+  const radioById = (id) => DATA.radios.find((r) => String(r.id) === String(id)) || (typeof id === 'number' ? DATA.radios[id] : undefined);
   function renderRadios() {
-    $('#radio-grid').innerHTML = DATA.radios.length ? DATA.radios.map((r, i) =>
-      '<button class="radio-card' + (r.art ? ' has-art' : '') + '" data-focusable data-zone="radios" data-action="playRadio" data-arg="' + i + '">' +
+    const grid = $('#radio-grid'), focusArg = Focus.cur && grid.contains(Focus.cur) ? Focus.cur.dataset.arg : null;
+    grid.innerHTML = DATA.radios.length ? DATA.radios.map((r) =>
+      '<button class="radio-card' + (r.art ? ' has-art' : '') + '" data-focusable data-zone="radios" data-action="playRadio" data-arg="' + esc(r.id) + '">' +
       (r.art ? '<span class="card-art-bg" style="background-image:url(\'' + esc(r.art) + '\')"></span>' : '') +
       '<span class="rc-live">مباشر</span><span class="rc-medal' + (r.art ? ' has-art' : '') + '">' +
       (r.art ? '<img class="rc-art" alt="" loading="lazy" decoding="async" width="82" height="82" src="' + esc(r.art) + '">' : ic('radio')) +
@@ -4419,12 +4423,13 @@
       '<span class="rc-text"><b>' + esc(radioText(r, 'name')) + '</b><small>' + esc(radioText(r, 'subtitle') || r.category || '') + '</small></span></button>').join('')
       : noneShown('radios') || '<p class="room-note">' + esc(T('dt.noneShown')) + '</p>';
     invalidateFocusCache();
+    if (focusArg != null && inLayer(grid)) setFocus(byArg(grid, focusArg) || defaultFocus(), { noScroll: true });
   }
   function markCurrentRadio(st) {
     const stopLbl = '■ ' + T('stop');
     const liveLbl = T('liveBadge', null, S.lang === 'ar' ? 'مباشر' : 'Live');
     $$('#radio-grid .radio-card').forEach((card) => {
-      const r = DATA.radios[+card.dataset.arg];
+      const r = radioById(card.dataset.arg);
       const cur = isRadioActive(r, st);
       card.classList.toggle('is-current', cur);
       card.classList.toggle('is-playing', cur && !!st.playing);
@@ -6693,8 +6698,8 @@
 
     /** The companion still says "audio, adhkar view"; the adhkar are a room of their own. */
     audioTab: (tab) => { if (activeRoom === 'audio' || activeRoom === 'adhkar') showRoom(tab === 'adhkar' ? 'adhkar' : 'audio'); },
-    playRadio: (i) => {
-      const r = DATA.radios[+i];
+    playRadio: (id) => {
+      const r = radioById(id);
       if (!r) return;
       if (isRadioActive(r, audioState())) {
         transport('stop');
@@ -7490,7 +7495,7 @@
               else saveSettings();
               playSurah();
             } else if (act === 'play-radio') {
-              let r = DATA.radios.find((x) => x.id === pl.id);
+              let r = radioById(pl.id);
               if (!r && typeof pl.url === 'string' && /^https?:\/\//i.test(pl.url.trim())) {
                 const url = pl.url.trim();
                 r = { id: pl.id || ('remote-' + Date.now()), name: pl.name || T('liveNow'), subtitle: pl.subtitle || '', url: url, urls: [url] };
@@ -8391,11 +8396,11 @@
       openHadith: () => { closeAllModals(); AU.manualGroup = true; AU.group = 'hadith'; showRoom('adhkar'); },
       radios: () => {
         const st = audioState();
-        return DATA.radios.map((r, i) => ({ index: i, id: r.id, name: radioText(r, 'name'), subtitle: radioText(r, 'subtitle'), category: r.category || '', art: r.art || '', active: isRadioActive(r, st) }));
+        return DATA.radios.map((r) => ({ id: r.id, name: radioText(r, 'name'), subtitle: radioText(r, 'subtitle'), category: r.category || '', art: r.art || '', active: isRadioActive(r, st) }));
       },
       channels: () => DATA.channels.map((c) => ({ id: c.id, name: channelText(c, 'name'), subtitle: channelText(c, 'subtitle'), art: c.art || '',
         web: canOpenLive(c) })).filter((c) => c.web),
-      playRadio: (i) => ACTIONS.playRadio(i),
+      playRadio: (id) => ACTIONS.playRadio(id),
       openChannel: (id) => openLive(channelById(id)),
       audio: () => audioState(),
       registerBack: (fn) => { if (typeof fn === 'function') EXT.back.push(fn); },
