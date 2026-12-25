@@ -3646,6 +3646,21 @@ const SleepCtrl = (() => {
   return { set, status, finishTrack, shutdown };
 })();
 
+// The page holds its words in every language in one table. A TV sends them apart from the page, one file per language
+// (Arabic, then that language), so a phone fetches only the one it shows and keeps it until the words change.
+function studioWords(html) {
+  const table = /<script type="text\/plain" id="words">\r?\n([\s\S]*?)<\/script>/.exec(html);
+  const order = /const WORD_LANGS = \[([^\]]+)\]/.exec(html), files = {};
+  if (!table || !order) return { html, files, base: '' };
+  const rows = table[1].trim().split(/\r?\n/).map(line => line.split('|'));
+  (order[1].match(/\w+/g) || []).forEach((lang, col) => {
+    if (col) files[lang] = 'itvWords(' + JSON.stringify(lang) + ',' + JSON.stringify(rows.map(r => r[0] + '|' + (r[col] || r[1])).join('\n')) + ');\n';
+  });
+  const rev = crypto.createHash('sha1').update(JSON.stringify(files)).digest('hex').slice(0, 12);
+  const base = '/customize/words/' + rev + '/';
+  return { html: html.replace(table[0], () => '<script type="text/plain" id="words" data-src="' + base + '"></script>'), files, base };
+}
+
 // Augment the shipped mobile template before computing the cache ETag and gzip.
 function studioDashboard(html) {
   const style = `<style>
@@ -4840,10 +4855,16 @@ const CustomCtrl = (() => {
         if (studioCache && !force && studioCache.ino === st.ino && studioCache.mtimeMs === st.mtimeMs && studioCache.size === st.size) {
           return studioCache;
         }
-        const raw = Buffer.from(studioDashboard(await fsp.readFile(studioHtmlPath, 'utf8')));
-        const gz = await gzipAsync(raw, 6);
+        const page = studioWords(studioDashboard(await fsp.readFile(studioHtmlPath, 'utf8')));
+        const raw = Buffer.from(page.html);
+        const gz = await gzipAsync(raw, 9);
         const etag = sha1Etag(raw);
-        studioCache = { raw, gz, etag, ino: st.ino, mtimeMs: st.mtimeMs, size: st.size };
+        const words = {};
+        for (const lang of Object.keys(page.files)) {
+          const text = Buffer.from(page.files[lang]);
+          words[page.base + lang + '.js'] = { raw: text, gz: await gzipAsync(text, 9), etag: sha1Etag(text) };
+        }
+        studioCache = { raw, gz, etag, words, ino: st.ino, mtimeMs: st.mtimeMs, size: st.size };
         return studioCache;
       } catch (_) {
         if (!studioCache) {
@@ -4900,6 +4921,14 @@ const CustomCtrl = (() => {
     return refreshStudioHtml(true);
   }
 
+  // Words asked for by a page from before an update get today's file, which that page must not keep.
+  async function getStudioWords(route) {
+    const words = (await getStudioHtml()).words || {};
+    if (words[route]) return Object.assign({ current: true }, words[route]);
+    const lang = path.basename(route), key = Object.keys(words).find(k => path.basename(k) === lang);
+    return key ? words[key] : null;
+  }
+
   function readStudioHtml() {
     return studioCache ? studioCache.raw : FALLBACK_STUDIO_HTML;
   }
@@ -4930,7 +4959,7 @@ const CustomCtrl = (() => {
     matchTvChannel,
     resolveYouTube,
     readAvatar,
-    getStudioHtml,
+    getStudioHtml, getStudioWords,
     readStudioHtml,
     requirePin,
     pairAuto: () => pairAuto, setPairAuto,
@@ -7825,7 +7854,7 @@ const RemoteCtrl = (() => {
 
 const mobileAssetCache = new Map();
 const mobileAssetsDir = path.join(__dirname, 'mobile-assets');
-const MOBILE_ASSET_RE = /^[a-zA-Z0-9._-]+\.(?:webp|png|svg)$/;
+const MOBILE_ASSET_RE = /^[a-zA-Z0-9._-]+\.(?:webp|png|svg|woff2)$/;
 let mobileAssetWatcher = null;
 let mobileAssetDebounce = null;
 const mobileAssetDirty = new Set();
@@ -7855,7 +7884,8 @@ async function loadMobileAsset(fn, force) {
     if (err && err.code === 'ENOENT') fail(404, 'Asset not found');
     throw err;
   }
-  const contentType = fn.endsWith('.png') ? 'image/png' : fn.endsWith('.svg') ? 'image/svg+xml' : 'image/webp';
+  const contentType = fn.endsWith('.png') ? 'image/png' : fn.endsWith('.svg') ? 'image/svg+xml' :
+    fn.endsWith('.woff2') ? 'font/woff2' : 'image/webp';
   const etag = sha1Etag(raw);
   const gz = fn.endsWith('.svg') ? await gzipAsync(raw, 6).catch(() => null) : null;
   const entry = { raw, gz, contentType, etag, ino: st.ino, mtimeMs: st.mtimeMs, size: st.size, checkedAt: Date.now() };
@@ -8315,7 +8345,24 @@ const server = http.createServer(async (req,res) => {
           { src: '/customize/assets/app-icon-512.png', sizes: '512x512', type: 'image/png' }
         ] };
     }
-    else if (req.method === 'GET' && /^\/customize\/assets\/[a-zA-Z0-9._-]+\.(?:webp|png|svg)$/.test(route)) {
+    else if (req.method === 'GET' && /^\/customize\/words\/[0-9a-f]{12}\/[a-z]{2}\.js$/.test(route)) {
+      const words = await CustomCtrl.getStudioWords(route);
+      if (!words) fail(404, 'Words not found');
+      res.setHeader('Content-Type', 'text/javascript; charset=utf-8');
+      res.setHeader('Cache-Control', words.current ? 'public, max-age=31536000, immutable' : 'no-cache');
+      res.setHeader('Vary', 'Origin, Accept-Encoding');
+      res.setHeader('ETag', words.etag);
+      if (etagMatches(req, words.etag)) {
+        res.statusCode = 304;
+        return res.end();
+      }
+      const zip = acceptsGzip(req);
+      const body = zip ? words.gz : words.raw;
+      if (zip) res.setHeader('Content-Encoding', 'gzip');
+      res.setHeader('Content-Length', body.length);
+      return res.end(body);
+    }
+    else if (req.method === 'GET' && /^\/customize\/assets\/[a-zA-Z0-9._-]+\.(?:webp|png|svg|woff2)$/.test(route)) {
       const fn = path.basename(route);
       const asset = await getMobileAsset(fn);
       res.setHeader('Content-Type', asset.contentType);

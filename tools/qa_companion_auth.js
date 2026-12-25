@@ -225,6 +225,44 @@ test('one-tap pairing: a declined phone waits, the others do not', async () => {
   } finally { tv.close(); }
 });
 
+test('the TV Remote page, its words and its fonts are served apart, compressed and cacheable', async () => {
+  const get = (route, headers = {}) => new Promise((resolve, reject) => {
+    http.get({ host: '127.0.0.1', port: PORT, path: route, headers, agent: false }, res => {
+      const parts = [];
+      res.on('data', c => parts.push(c));
+      res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, body: Buffer.concat(parts) }));
+    }).on('error', reject);
+  });
+  const gunzip = require('node:zlib').gunzipSync, zip = { 'Accept-Encoding': 'gzip' };
+  const page = await get('/customize', zip), html = gunzip(page.body).toString();
+  assert.ok(page.body.length < 135000, 'the page is ' + page.body.length + ' bytes compressed');
+  const base = /id="words" data-src="(\/customize\/words\/[0-9a-f]{12}\/)"><\/script>/.exec(html)[1];
+  assert.ok(!html.includes('font/woff2;base64'));
+  const rows = /id="words">\r?\n([\s\S]*?)<\/script>/.exec(fs.readFileSync(path.join(ROOT, 'server/customize.html'), 'utf8'))[1].trim().split(/\r?\n/);
+  const langs = ['ar', 'en', 'fr', 'tr', 'ur', 'id', 'bn', 'ms', 'ru', 'de', 'zh', 'es', 'fa', 'hi', 'sw'];
+  await Promise.all(langs.slice(1).map(async (lang, i) => {
+    const r = await get(base + lang + '.js', zip);
+    assert.equal(r.status, 200); assert.match(r.headers['cache-control'], /immutable/); assert.match(r.headers['content-type'], /^text\/javascript/);
+    let got;
+    new Function('itvWords', gunzip(r.body).toString())((code, text) => { got = [code, text]; });
+    assert.deepEqual(got, [lang, rows.map(l => l.split('|')).map(c => c[0] + '|' + c[i + 1]).join('\n')]);
+  }));
+  const plain = await get(base + 'en.js');
+  assert.equal(plain.headers['content-encoding'], undefined);
+  assert.equal((await get(base + 'en.js', { 'If-None-Match': plain.headers.etag })).status, 304);
+  const old = await get('/customize/words/000000000000/en.js');
+  assert.equal(old.headers['cache-control'], 'no-cache', 'a page from before an update gets words, but does not keep them');
+  assert.deepEqual(old.body, plain.body);
+  assert.equal((await get(base + 'xx.js')).status, 404);
+  const fonts = html.match(/\/customize\/assets\/[\w-]+\.woff2/g);
+  assert.equal(new Set(fonts).size, 5);
+  for (const f of new Set(fonts)) {
+    const r = await get(f);
+    assert.equal(r.status, 200); assert.equal(r.headers['content-type'], 'font/woff2'); assert.equal(r.body.toString('latin1', 0, 4), 'wOF2');
+  }
+  assert.equal((await get('/customize/assets/..%2fcompanion.js')).status, 404);
+});
+
 test('a TV proves itself with the pairing key, which needs the PIN; the proof covers the address', async () => {
   assert.equal((await request('/api/pair/key', { from: lan(64) })).status, 401);
   const key = (await request('/api/pair/key', { from: lan(64), pin: PAIR_PIN })).json.key;

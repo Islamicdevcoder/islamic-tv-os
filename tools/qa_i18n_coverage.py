@@ -16,8 +16,8 @@ Loads app/js/i18n.js in Node (it exports IslamicI18n under CommonJS) and checks:
      except these families, which must exist in EVERY language: desktop-modes.js
      L('ar', 'en') -> 'pcs.' + en, mTheme.* / repeat.* (Mushaf), and radio.<id>.*,
      chan.<id>.*, adhkar.<id>.* for the built-in entries of data.js.
-  3. The TV Remote page (server/customize.html) carries its own word table, #words, because a TV serves it as one
-     file. A line there that repeats an app text must equal it in all 15 languages, except in the languages that
+  3. The TV Remote page (server/customize.html) carries its own word table, #words, which a TV serves
+     one language at a time. A line there that repeats an app text must equal it in all 15 languages, except in the languages that
      REMOTE_OWN lists with the reason.
   4. Optionally (--strict-copies), flags non-ar/en values that are identical to the
      English text and look like untranslated English sentences.
@@ -216,6 +216,21 @@ def remote_words(langs, STR):
     return problems, sorted(unused), shared
 
 
+def remote_methods():
+    """The TV Remote page's calculation methods must be the app's: same order (prayer.js) and names (app.js)."""
+    def read(*parts):
+        with open(os.path.join(ROOT, *parts), encoding='utf-8') as fh:
+            return fh.read()
+    order = re.findall(r"'(\w+)'", re.search(r"var METHODS = \[(.*?)\]", read('app', 'js', 'prayer.js'), re.S).group(1))
+    app = read('app', 'js', 'app.js')
+    ar, en = (dict(re.findall(r"(\w+): '([^']+)'", re.search(r'const METHOD_%s = \{(.*?)\};' % lg, app, re.S).group(1)))
+              for lg in ('AR', 'EN'))
+    table = re.search(r'const METHODS = \[\n(.*?)\n  \];', read('server', 'customize.html'), re.S)
+    ours = re.findall(r"\['(\w+)', '([^']+)', '([^']+)'\]", table.group(1)) if table else []
+    theirs = [(m, ar.get(m), en.get(m)) for m in order]
+    return [] if ours == theirs else ['METHODS differ from the app: %s' % sorted(set(ours) ^ set(theirs), key=str)]
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--json', help='write the full report to this file')
@@ -262,6 +277,7 @@ def main():
         failed = True
 
     remote, unused, shared = remote_words(langs, STR)
+    remote += remote_methods()
     report['remote_page'] = {'shared': shared, 'problems': remote, 'unused_exceptions': unused}
     if remote:
         failed = True
