@@ -25,7 +25,7 @@
     <string name="tv_blocked">VPN pada telefon anda menyekatnya. Matikan dan cuba lagi.</string>
     <string name="tv_paired">Dipasangkan dengan telefon ini</string>
     <string name="tv_tap">Ketik untuk menyambung</string>
-    <string name="tv_standby">Dalam mod sedia</string>
+    <string name="tv_standby">Dalam mod siap sedia</string>
     <string name="connecting">Menyambung…</string>
     <string name="connecting_tv">Menyambung ke TV…</string>
     <string name="tv_unreachable">Tidak dapat menyambung ke TV. Pastikan kedua-duanya pada Wi-Fi yang sama.</string>

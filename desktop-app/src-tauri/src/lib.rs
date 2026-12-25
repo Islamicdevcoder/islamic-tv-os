@@ -1260,7 +1260,7 @@ fn tray_labels(lang: &str) -> TrayLabels {
         "bn" => TrayLabels {
             product: "Islamic TV OS",
             show: "দেখান",
-            fullscreen: "পূর্ণ পর্দা চালু বা বন্ধ করুন (F11)",
+            fullscreen: "পূর্ণ স্ক্রিন চালু বা বন্ধ করুন (F11)",
             startup: "কম্পিউটার চালু হলে খুলুন",
             quit: "প্রস্থান",
             syncing: "পরবর্তী নামাজ: সিঙ্ক হচ্ছে…",

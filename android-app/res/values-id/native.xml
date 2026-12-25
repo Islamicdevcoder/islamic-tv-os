@@ -23,7 +23,7 @@
     <string name="camera_failed">Kamera tidak dapat dibuka. Izinkan, atau ketik alamat TV.</string>
     <string name="tv_named">TV %1$s</string>
     <string name="tv_blocked">VPN di ponsel Anda memblokirnya. Matikan lalu coba lagi.</string>
-    <string name="tv_paired">Terpasang dengan ponsel ini</string>
+    <string name="tv_paired">Dipasangkan dengan ponsel ini</string>
     <string name="tv_tap">Ketuk untuk menyambung</string>
     <string name="tv_standby">Dalam mode siaga</string>
     <string name="connecting">Menyambungkan…</string>

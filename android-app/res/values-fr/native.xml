@@ -45,7 +45,7 @@
     <string name="camera_needed">Autorisez la caméra pour scanner le code QR</string>
     <string name="update_allow">Autorisez l\'installation des mises à jour, puis touchez de nouveau « Mettre à jour »</string>
     <string name="update_loading">Téléchargement de la mise à jour…</string>
-    <string name="update_failed">Échec de la mise à jour: %1$s</string>
+    <string name="update_failed">Échec de la mise à jour : %1$s</string>
     <string name="no_link_app">Aucune application pour ouvrir ce lien</string>
     <string name="adhan">Adhan</string>
     <string name="adhan_tap">Touchez pour lancer l\'adhan</string>
