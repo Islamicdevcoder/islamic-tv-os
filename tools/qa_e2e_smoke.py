@@ -348,7 +348,7 @@ class Smoke(CDP):
             time.sleep(.2)
             self.check("tv.asked === 6")  # a lookup that worked is kept
             # The TV section is the whole tuner, apps and inputs. It does not repeat Live.
-            self.check("!q('#room-tv .ch-card') && all('#sat-grid .sat-item').length === 2 && all('#sat-filter .chip').length === 3 && app().v54.focused().closest('#apps-row')")
+            self.check("!q('#room-tv .ch-card') && all('#sat-grid .sat-item').length === 2 && all('#sat-filter .chip').map(e => e.textContent).join() === 'All,TV,Radios' && app().v54.focused().closest('#apps-row')")
         print("PASS Live plays from the dish, asks before leaving the app, and failed lookups offer Retry and are not kept")
 
         # Home: the remote starts on the tuner tile (the owner's choice), and one OK opens the tuner, in both modes.

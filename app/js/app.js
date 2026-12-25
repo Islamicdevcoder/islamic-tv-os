@@ -5057,9 +5057,9 @@
       if (t.kind === 'lg') return bridge('openLgHome');
       toast(T('tstOpening', { name: t.title }));
       return bridge(t.kind === 'input' ? 'openInput' : 'openApp', t.id).then((ok) => { if (!ok) toast(T('tstOpenFail', { name: t.title })); });
-    }, 'فتح ' + t.title);
+    }, t.title);
   }
-  const SAT_FILTERS = [['all', 'الكل'], ['tv', 'تلفزيون'], ['radio', 'راديو']];
+  const SAT_FILTERS = [['all', 'sl.all'], ['tv', 'nav.tv'], ['radio', 'pcs.Radios']];
   function satFiltered() {
     return CH.list.filter((c) => CH.filter === 'all' || (CH.filter === 'tv' && !c.radio) || (CH.filter === 'radio' && c.radio));
   }
@@ -5068,7 +5068,7 @@
     if (!box) return;
     if (!box.children.length) {
       box.innerHTML = SAT_FILTERS.map((f) =>
-        '<button class="chip' + (f[0] === CH.filter ? ' is-on' : '') + '" data-focusable data-zone="satf" data-action="satFilter" data-arg="' + f[0] + '">' + f[1] + '</button>').join('');
+        '<button class="chip' + (f[0] === CH.filter ? ' is-on' : '') + '" data-focusable data-zone="satf" data-action="satFilter" data-arg="' + f[0] + '" data-i18n="' + f[1] + '">' + esc(T(f[1])) + '</button>').join('');
       invalidateFocusCache();
     } else {
       for (let i = 0; i < box.children.length; i++) {
@@ -5087,7 +5087,7 @@
     grid.innerHTML = slice.map((c) =>
       '<button class="sat-item' + (c.islamic ? ' is-islamic' : '') + '" data-focusable data-zone="satg" data-action="openSat" data-arg="' + esc(c.id) + '">' +
       '<span class="sat-num">' + N(c.number != null ? c.number : '—') + '</span><span class="sat-name">' + esc(c.name) + '</span>' + (c.radio ? ic('radio') : '') + '</button>').join('') ||
-      '<p class="room-note">' + (CH.list.length ? 'لا توجد قنوات في هذا التصنيف.' : esc(T(CH.failed ? 'chSatFail' : 'satReading'))) + '</p>';
+      '<p class="room-note">' + (CH.list.length ? esc(T('pcs.No matching items')) : CH.failed ? '' : esc(T('satReading'))) + '</p>';
     invalidateFocusCache();
   }
   function openSat(id) {
@@ -5095,7 +5095,7 @@
     guardSafeMode(() => {
       toast(T('tstOpening', { name: c ? c.name : T('nav.tv') }));
       return bridge('openChannel', c ? c.id : id).then((ok) => { if (!ok) toast(T('tstChannelFail')); });
-    }, 'فتح ' + (c ? c.name : 'قناة الدش'));
+    }, c ? c.name : T('nav.tv'));
   }
 
   /* ══════════════════════════════════════════════════════════ night dim & display mode */

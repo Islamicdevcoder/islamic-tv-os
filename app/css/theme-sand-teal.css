@@ -615,7 +615,7 @@ html[data-theme="andalus-sand"] .player-card {
 html[data-theme="andalus-sand"] .yt-card.is-focused,
 html[data-theme="andalus-sand"] .radio-card.is-focused,
 html[data-theme="andalus-sand"] .ch-card.is-focused,
-html[data-theme="andalus-sand"] .app-tile.is-focused { border-color: #8A5A12; }
+html[data-theme="andalus-sand"] .app-tile.is-focused { border-color: #8A5A12; box-shadow: var(--sand-ring); }
 html[data-theme="andalus-sand"] .yt-dur { color: #FFF8EC; }
 html[data-theme="andalus-sand"] .card-art-bg { opacity: .12; }
 html[data-theme="andalus-sand"] .radio-card.is-focused .card-art-bg,
@@ -651,6 +651,9 @@ html[data-theme="andalus-sand"] .dk-card.is-focused {
 }
 
 /* ── Mushaf (default mode): ivory rail & strip on the walnut desk ─── */
+/* At night the Mushaf's words turn light, so its loading and error card turns dark with them. */
+html[data-theme="andalus-sand"] #room-mushaf.m-night .m-loadstate,
+html[data-theme="andalus-sand"] #room-mushaf.m-lamp .m-loadstate { background: #1E1711; border-color: rgba(228, 198, 141, .4); }
 html[data-theme="andalus-sand"] #room-mushaf:not(.m-night):not(.m-lamp) .m-title,
 html[data-theme="andalus-sand"] #room-mushaf:not(.m-night):not(.m-lamp) .m-rail {
   background: linear-gradient(180deg, rgba(255, 252, 245, .96), rgba(242, 234, 219, .97));

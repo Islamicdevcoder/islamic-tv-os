@@ -529,6 +529,8 @@
 .ch-text small { font-size: 17px; color: var(--alabaster-50); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ch-status {
   align-self: flex-start;
+  box-sizing: border-box;
+  max-width: 100%;
   margin-top: 6px;
   display: inline-flex;
   align-items: center;
