@@ -31,7 +31,7 @@ Every push and pull request runs the fast gate. **Do not tag or release unless
 `python tools/release_gate.py --full` passes** from the repository root. Use Python
 3.10+, Node.js, Chrome or Chromium (`CHROME` can point to the executable), and
 the Python package `websocket-client`. The fast command omits `--full`. The full
-run covers all five themes, Arabic and English, and TV and phone layouts.
+run covers all five themes, Arabic and English, and computer, phone, LG TV and Android TV layouts.
 Inspect `.qa/release-gate/contact-sheet.html` for visual issues. External thumbnail
 URLs use offline fixtures, so live service availability requires a separate check.
 

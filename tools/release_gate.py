@@ -64,7 +64,7 @@ def main():
     run("Phone behaviour", python("qa_phone_behaviour", "--out", (args.out / "phone-behaviour").resolve()))
     run("Matrix " + preset, python("qa_full_matrix", "--preset", preset, "--offline",
         "--out", args.out.resolve(), "--fail-on",
-        "console,exception,broken-image,missing-episode-thumbnail,missing-portrait,missing-thumbnail,blank-icon"))
+        "console,exception,broken-image,missing-episode-thumbnail,missing-portrait,missing-thumbnail,blank-icon,clipped-text"))
 
     ok = all(passed for _, passed, _ in rows)
     print("\nCheck                   Result    Time")

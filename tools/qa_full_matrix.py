@@ -1,7 +1,13 @@
 ﻿#!/usr/bin/env python3
 """Islamic TV OS visual QA. Requires Chrome and websocket-client.
-Lists accept commas or spaces. Full scans cover 970 views. CI covers 124 offline
-views across both layouts (plus phone landscape on LAND_ROOMS), languages and a light and dark theme. Explicit filters
+Lists accept commas or spaces. Viewports:
+  computer            a 1920x1080 browser page, which the app treats as a computer
+  phone, phone-land   a touch phone (landscape on LAND_ROOMS)
+  lg                  a rooted LG TV: launcher, companion and dish are stand-ins (TV_STUBS)
+  lg-plain            an LG TV with only webOS's own bridge
+  android-tv          the Android TV app's bridge at its 960x540 WebView size
+The TVs are captured on the views where they differ from the computer (TV_ROOMS). Full scans cover 1320 views. CI covers
+180 offline views in both languages and a light and dark theme, with CI_TV_ROOMS as its share of TVs. Explicit filters
 override the corresponding preset dimensions. Offline runs use a local image
 fixture for valid YouTube thumbnail URLs, never for app assets or malformed URLs.
 Exit 2 = incomplete capture, 1 = selected --fail-on checks tripped, 0 = complete.
@@ -34,20 +40,28 @@ CI_ROOMS = ['home', 'mushaf', 'tafsir', 'scholars', 'scholar', 'episodes', 'audi
 CI_THEMES = ['royal-navy', 'andalus-sand']
 
 THEMES = ['royal-navy', 'madinah-emerald', 'makkah-kiswah', 'andalus-sand', 'damascus-teal']
-SIZES = {'tv': (1920, 1080), 'phone': (390, 844), 'phone-land': (844, 390)}
+SIZES = {'computer': (1920, 1080), 'phone': (390, 844), 'phone-land': (844, 390),
+         'lg': (1920, 1080), 'lg-plain': (1920, 1080), 'android-tv': (960, 540)}
+TV_ROOMS = {
+    'lg': ['home', 'home-simple', 'home-large-print', 'ramadan', 'eid', 'mushaf', 'audio', 'scholar-customize', 'live-dish', 'live-ask',
+           'live-failed', 'live-retry', 'tv-section', 'tv-failed', 'settings', 'settings-end', 'night', 'masjid', 'wizard'],
+    'lg-plain': ['home', 'audio', 'channels', 'live-ask', 'settings', 'settings-end', 'night'],
+    'android-tv': ['home', 'home-simple', 'audio', 'scholar-customize', 'channels', 'live-ask', 'tv-section', 'settings', 'settings-end', 'night'],
+}
+CI_TV_ROOMS = {
+    'lg': ['home', 'home-simple', 'audio', 'live-dish', 'live-ask', 'live-failed', 'live-retry', 'tv-section', 'settings'],
+    'lg-plain': ['channels', 'live-ask'],
+    'android-tv': ['home', 'live-ask', 'tv-section'],
+}
 # opus-003 / fable-003: a touch phone turned sideways keeps the phone layout. Captured on these rooms unless
 # --viewports names it; the layout check fails the capture if the scaled TV stage is used.
 LAND_ROOMS = ['home', 'mushaf', 'scholars', 'audio', 'channels', 'settings', 'wizard']
 VIEWS = {}
 
 
-# The "tv" viewport is a 1920x1080 browser window, which the app treats as a computer. A view marked as_tv, whose
-# TV and computer versions are different windows, is loaded there with webOS's bridge present, as on an LG TV.
-AS_TV = 'window.PalmServiceBridge=function(){this.call=function(){};this.cancel=function(){}};'
-
-
-def view(name, route, target, *steps, query='', as_tv=False):
-    VIEWS[name] = dict(route=route, target=target, steps=steps, query=query, as_tv=as_tv)
+def view(name, route, target, *steps, query='', on=None, lookup='good'):
+    """`on`: the only viewports that have this view. `lookup`: what the rooted TV's tuner answers (good, partial, failed)."""
+    VIEWS[name] = dict(route=route, target=target, steps=steps, query=query, on=on, lookup=lookup)
 
 
 def action(name):
@@ -75,24 +89,71 @@ view('scholars', 'scholars', '.sl-card')
 view('scholar', 'scholars', '.hlib-card', '.sl-card')
 view('episodes', 'scholars', '.hlib-ep', '.sl-card', '.hlib-card')
 # On a computer this button opens the content page of Settings instead (the studio-* views).
-view('scholar-customize', 'scholars', '#sl-custom-modal.is-open', action('slCustomize'), as_tv=True)
+view('scholar-customize', 'scholars', '#sl-custom-modal.is-open', action('slCustomize'), on=('phone', 'phone-land', 'lg', 'lg-plain', 'android-tv'))
 view('youtube', 'scholars', '#room-youtube[data-sub="youtube"]', '.sl-sw[data-arg="youtube"]')
 view('audio', 'audio', '#room-audio.is-active')
 view('adhkar', 'adhkar', '#adhkar-grid .dk-card')
 view('dhikr-focus', 'adhkar', '#dhikr-focus.is-open', '#dk-focus-open')
 view('channels', 'channels', '#room-channels.is-active')
+# TVs: Live from the dish, the question before a stream leaves the app, a tuner that cannot be read, and the TV section.
+view('live-dish', 'channels', '#ch-fav .is-sat', on=('lg',))
+view('live-ask', 'channels', '#picker-modal.is-open', '#ch-fav .ch-card .is-net', on=('lg', 'lg-plain', 'android-tv'), lookup='partial')
+view('live-failed', 'channels', '#room-channels .sat-fail', on=('lg',), lookup='failed')
+view('live-retry', 'channels', '#picker-modal.is-open', '#room-channels .sat-fail', '#ch-fav .ch-card', on=('lg',), lookup='failed')
+view('tv-section', 'tv', '#apps-row .app-tile', on=('lg', 'android-tv'))
+view('tv-failed', 'tv', '#room-tv .sat-fail', on=('lg',), lookup='failed')
+NOT_TV = ('computer', 'phone', 'phone-land')
 for i, tab in enumerate(['scholars', 'sheikhs', 'radios', 'channels'], 1):
-    view('studio-' + tab, 'channels', '.pc-studio', f'.pc-studio-tabs button:nth-child({i})', '@studio')
-view('tv-link', 'channels', '.pc-tvcard', '@tv')
+    view('studio-' + tab, 'channels', '.pc-studio', f'.pc-studio-tabs button:nth-child({i})', '@studio', on=NOT_TV)
+view('tv-link', 'channels', '.pc-tvcard', '@tv', on=NOT_TV)
 for route in ['settings', 'books', 'pin', 'khatmah', 'reading']:
     view(route, route, '#' + route + '-modal.is-open')
 view('khatmah-ramadan', 'khatmah', '#khatmah-modal.is-open', query='&ramadan=1')
-view('tv-picker', 'settings', '#tv-picker-modal.is-open', action('openTvStudio'))
+view('settings-end', 'settings', '#settings-modal.is-open', '@end', on=('lg', 'lg-plain', 'android-tv'))
+view('tv-picker', 'settings', '#tv-picker-modal.is-open', action('openTvStudio'), on=NOT_TV)
 for i in range(4):
     view('wizard' if not i else 'wizard-' + str(i+1), 'wizard', '#wizard-modal.is-open',
          *(['#wiz-next'] * i))
 view('night', 'night', '#night-dim-overlay.is-open')
 view('masjid', 'masjid', '#masjid-overlay.is-open')
+
+
+# What each TV puts in the page before the app starts. Names and numbers are invented.
+TV_STUBS = {
+    'lg-plain': "window.PalmServiceBridge=function(){this.call=function(){};this.cancel=function(){}};",
+    'android-tv': """window.AndroidTvOta={checkNow(){}};
+window.AndroidTV={listInstalledApps:()=>[['com.google.android.youtube.tv','YouTube'],['com.netflix.ninja','Netflix'],['com.android.vending','Google Play Store']]
+ .map(([id,title])=>({id,title})),launchApp:()=>true};""",
+}
+TV_STUBS['lg'] = TV_STUBS['lg-plain'] + r"""(()=>{
+ const lookup=__LOOKUP__, store={}, cb=(args,v,err)=>{const f=args[args.length-1];if(typeof f==='function')setTimeout(()=>f(err||null,v),5)};
+ const row=([id,title])=>({id,title,icon:null,hidden:false,folder:false});
+ const apps=[['youtube.leanback.v4','YouTube AdFree'],['netflix','Netflix'],['com.webos.app.browser','Web Browser'],['com.webos.app.mediadiscovery','Media Player'],['org.webosbrew.hbchannel','Homebrew Channel']].map(row);
+ const inputs=[['tv','TV'],['hdmi1','HDMI 1'],['hdmi2','HDMI 2'],['hdmi3','HDMI 3']].map(row);
+ const channels=[[2,'Misr Quran Kareem'],[4,'SAUDI CH For Quran HD'],[7,'SAUDI CH For Sunnah HD'],[15,'AL Resala'],[16,'AL RAHMA'],[25,'AL NADA TV'],[319,'Sharjah Quran TV'],[852,'Majd Kids TV HD'],[901,'News One']]
+  .map(([number,title])=>({id:'c'+number,number,title,radio:false})).filter(c=>lookup!=='partial'||c.number>300);
+ window.Glasshouse={storage:{get(k){cb(arguments,store[k]==null?null:store[k])},set(k,v){store[k]=v;cb(arguments,true)}},
+  catalogue(){cb(arguments,{apps,inputs})},channels(){lookup==='failed'?cb(arguments,null,new Error('tuner')):cb(arguments,channels)},
+  open(){cb(arguments,true)},lgHome(){cb(arguments,true)},onChanged(){},onCovered(){},onHome(){}};
+ window.EventSource=function(){this.close=()=>{};this.addEventListener=()=>{}};
+ const power={nightBacklight:'auto',idleAction:'screen_off',idleMinutes:15,prayerWake:true,wakeBeforeMin:5,afterAdhanOff:'5m'};
+ const id={deviceId:'abcdefabcdef',version:'0.0.0'}, room='Living Room';
+ const replies={'/api/health':{...id,tv:true,audioBackend:'pulse-pcm',name:room,awake:true,pair:1},
+  '/api/custom':{...id,lanIp:'192.0.2.10',roomName:room,customizeUrl:'http://192.0.2.10:8085/customize',pin:'0000',custom:{},tvChannels:[],builtins:{}},
+  '/api/mushaf/offline-status':{cachedPages:604,totalPages:604,percent:100,running:false,freeMB:9000,cacheMB:160},
+  '/api/offline/tafsir/status':{cachedSurahs:114,totalSurahs:114,running:false},'/api/display/status':{step:0,mode:'active',powerState:'Active'},
+  '/api/sleep/status':{minutes:0,remainingSec:0},'/api/power/config':{...power,config:power},'/api/usb-quran':{tracks:[],count:0},
+  '/api/weather':{tempC:24,code:0,isDay:true},'/api/adhan/catalog':{adhans:[]}};
+ const real=window.fetch.bind(window);
+ window.fetch=(u,o)=>{const url=new URL(typeof u==='string'?u:u.url,location.href);if(url.port!=='8085')return real(u,o);
+  const online=/mushaf\/(page|tafsir|translation)|youtube\/feed/.test(url.pathname);
+  return Promise.resolve(new Response(JSON.stringify(online?{ok:false,error:'offline'}:{ok:true,...replies[url.pathname]}),{status:online?503:200,headers:{'Content-Type':'application/json'}}))};
+})();"""
+
+
+def has_view(room, viewport):
+    on = VIEWS[room]['on']
+    return not on or viewport in on
 
 
 def navy_colors():
@@ -306,6 +367,11 @@ SETUP = r"""async ({target,steps})=>{
      // v6.1 phone Mushaf: Juz and Repeat sit behind the "More" toggle; on TV the toggle is hidden.
      const more=document.getElementById('m-more-btn');
      if(more && more.getClientRects().length && more.getAttribute('aria-expanded')!=='true') more.click();
+   } else if(s==='@end'){
+     await document.fonts.ready;
+     // The panel is drawn again when the TV's own settings arrive: stay at the bottom until its height settles.
+     const body=await get('#settings-body');
+     for(let i=0,h=0,same=0;i<40&&same<6;i++){same=body.scrollHeight===h?same+1:0;h=body.scrollHeight;body.scrollTop=h;await sleep(50)}
    } else if(s==='@studio'||s==='@tv'){
      (await get(s==='@tv'?'.pc-tvcard':'.pc-studio')).scrollIntoView({block:'start',behavior:'instant'});
    } else (await get(s)).click();
@@ -404,6 +470,10 @@ AUDIT = r"""(target,navy,phone)=>{
      if((!e.getAttribute('aria-label')?.trim()&&!e.innerText?.trim())||e.closest('[aria-hidden=true]'))
        add('unnamed',e,b,{candidate:candidates.push(e)-1});
    }
+   if(e.matches('.ch-status')){
+     const c=e.closest('.ch-card').getBoundingClientRect();
+     if(r.left<c.left+3||r.right>c.right-3)add('clipped-text',e,b,{over:[Math.round(Math.max(c.left-r.left,r.right-c.right)),0]});
+   }
    const hasText=[...e.childNodes].some(n=>n.nodeType===3&&n.textContent.trim());
    const styled=cs.textOverflow==='ellipsis'||cs.webkitLineClamp!=='none';
    if(e.clientWidth&&(hasText||styled||e.matches('h1,h2,h3,label'))){
@@ -466,15 +536,17 @@ def capture(c, out, origin, job, colors):
         steps = (action('openTvStudio'),) if room == 'tv-link' else ('#set-content '+action('dtContent'), spec['steps'][0])
         spec = dict(spec, route='settings', steps=steps, target='#tv-picker-modal.is-open' if room == 'tv-link' else '#content-modal .pc-studio')
     path = f'screenshots/{room}--{theme}--{lang}--{viewport}.jpg'
-    url = f'/index.html?demo=1&theme={theme}&lang={lang}&qa={room}{spec["query"]}#{spec["route"]}'
+    # The viewport is in the address because going to the same address with a #hash does not load the page again.
+    url = f'/index.html?demo=1&theme={theme}&lang={lang}&qa={room}&on={viewport}{spec["query"]}#{spec["route"]}'
     row = dict(room=room, theme=theme, lang=lang, viewport=viewport, url=url, issues=[], image=None)
     c.reset()
     stub = None
     try:
         phone = viewport.startswith('phone')
-        if spec['as_tv'] and not phone:
-            stub = c.call('Page.addScriptToEvaluateOnNewDocument', source=AS_TV)['identifier']
-        c.call('Emulation.setDeviceMetricsOverride', width=w, height=h, mobile=phone, deviceScaleFactor=1)
+        if viewport in TV_STUBS:
+            source = TV_STUBS[viewport].replace('__LOOKUP__', json.dumps(spec['lookup']))
+            stub = c.call('Page.addScriptToEvaluateOnNewDocument', source=source)['identifier']
+        c.call('Emulation.setDeviceMetricsOverride', width=w, height=h, mobile=phone, deviceScaleFactor=2 if viewport == 'android-tv' else 1)
         c.call('Emulation.setTouchEmulationEnabled', enabled=phone)
         c.call('Page.navigate', url=origin+url)
         c.wait(f'location.href==={json.dumps(origin+url)} && window.__ISLAMIC_APP__?.v53.ready() && document.readyState!=="loading"', seconds=15)
@@ -660,8 +732,8 @@ def main():
     p.add_argument('--fail-on', nargs='+', default=[], help='Observation kinds separated by commas or spaces, or all')
     args = p.parse_args()
     start = time.monotonic()
+    ci_rooms = args.preset == 'ci' and not args.rooms
     if args.preset == 'ci':
-        args.rooms = args.rooms or CI_ROOMS
         args.themes = args.themes or CI_THEMES
         args.offline = True
     out = args.out.resolve()
@@ -676,9 +748,18 @@ def main():
     if not chrome:
         p.error('Set CHROME to a Chrome/Chromium executable')
     rooms = choose(args.rooms, VIEWS, p)
+
+    def wanted(room, viewport):
+        if not has_view(room, viewport):
+            return False
+        if viewport in TV_ROOMS:
+            return room in CI_TV_ROOMS[viewport] if ci_rooms else bool(args.viewports) or room in TV_ROOMS[viewport]
+        return (not ci_rooms or room in CI_ROOMS) and (viewport != 'phone-land' or bool(args.viewports) or room in LAND_ROOMS)
     jobs = [job for job in itertools.product(rooms, choose(args.themes, THEMES, p), choose(args.langs, ['ar','en'], p),
-                                             choose(args.viewports, SIZES, p))
-            if job[3] != 'phone-land' or args.viewports or job[0] in LAND_ROOMS]
+                                             choose(args.viewports, SIZES, p)) if wanted(job[0], job[3])]
+    if not jobs:
+        p.error('None of these views exists on these viewports')
+    rooms = [room for room in rooms if any(job[0] == room for job in jobs)]
     count = min(len(jobs), max(1, args.jobs))
     results, lock, stop = {}, threading.Lock(), threading.Event()
     colors = navy_colors()
