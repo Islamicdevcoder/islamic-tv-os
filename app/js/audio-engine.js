@@ -24,6 +24,7 @@
   let currentSurahNum = 0;
   let currentRadioId = '';
   let labelFormatters = {};
+  let visibleRadios = null; // () => the app's stations that are not hidden
   let currentRadio = null;
   let autoContinue = true;
   // v5.3: local Quran tracks ({provider, key}); provider = { resolve(key), step(key, delta, wrap) } from local-quran.js
@@ -160,6 +161,16 @@
     playSurah(reciter, last.surah, options);
     return true;
   }
+  /**
+   * The stations Next and Previous go through: the list playback started with, less those hidden since. The station
+   * playing now keeps its place, and a scholar's radio (its own list) is never dropped.
+   */
+  function radioQueue(stations) {
+    const list = (session && session.options.queue) || stations || (session && session.queue) || [];
+    if (!visibleRadios) return list;
+    const shown = new Set(visibleRadios().map(r => r.id));
+    return list.filter(r => r.originRoom === 'scholars' || r.id === currentRadioId || shown.has(r.id));
+  }
   function nextItem() {
     if (!session || session.options.singleTrack) return null;
     if (session.local) {
@@ -171,7 +182,7 @@
       } catch (_) { return null; }
     }
     if (session.radio) {
-      const list = session.queue, i = list.findIndex(r => r.id === session.radio.id);
+      const list = radioQueue(), i = list.findIndex(r => r.id === session.radio.id);
       if (i < 0 || list.length < 2) return null;
       const station = list[(i + 1) % list.length];
       return { stationId: station.id, title: station.name };
@@ -266,8 +277,7 @@
     if (!state.active) return false;
     if (state.mode === 'mushaf') return true;
     if (state.mode === 'radio') {
-      const list = (session && (session.options.queue || session.queue)) || [];
-      return list.length > 1;
+      return radioQueue().length > 1;
     }
     if (state.mode === 'surah') {
       if (session && session.options && session.options.singleTrack) return false;
@@ -1299,7 +1309,7 @@
   }
 
   function stepRadio(delta, stations) {
-    const list = (session && session.options.queue) || stations || (session && session.queue) || [];
+    const list = radioQueue(stations);
     if (!list.length) return;
     const d = Number(delta) >= 0 ? 1 : -1;
     const curIdx = currentRadioId ? list.findIndex(r => r.id === currentRadioId) : -1;
@@ -1465,6 +1475,7 @@
     releaseElement,
     playRadio,
     setLabelFormatters(formatters) { labelFormatters = formatters; },
+    setVisibleRadios(fn) { visibleRadios = fn; },
     refreshLabels,
     playAdhan(title, urls, mode, volumePct) {
       if (mode === 'adhan') suspendForAdhan();

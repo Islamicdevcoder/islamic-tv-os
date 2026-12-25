@@ -440,6 +440,24 @@ class Smoke(CDP):
         self.check("!played.length")
         print("PASS OK plays the chosen Quran radio when the station list changes in between")
 
+        # Next and Previous pass over a station hidden after playback began. A scholar's radio keeps its own list.
+        # Playback is stubbed: the engine picks the station, and nothing is loaded.
+        load(True, "home", extra="&content=held")
+        self.eval("HTMLMediaElement.prototype.play = () => Promise.resolve(); HTMLMediaElement.prototype.load = () => {}; app().v54.showRoom('audio'); 1")
+        self.check("all('#radio-grid .radio-card').length > 5")
+        order = self.eval("all('#radio-grid .radio-card').map(e => e.dataset.arg)")
+        self.eval(f"app().phone.playRadio('{order[0]}'); 1")
+        self.check(f"AudioEngine.getState().radioId === '{order[0]}'")
+        self.eval(f"tv.sendContent({{hiddenRadios:['{order[1]}']}}); 1")
+        self.check(f"app().v54.sheikh('qa-content') && !q('.radio-card[data-arg=\"{order[1]}\"]')")
+        for step, want in ((1, order[2]), (-1, order[0]), (-1, order[-1])):
+            self.eval(f"AudioEngine.stepRadio({step}); 1")  # as the media keys do, with no list of their own
+            self.check(f"AudioEngine.getState().radioId === '{want}'")
+        self.eval("AudioEngine.playRadio({id:'qa-a',name:'A',url:'https://qa.invalid/a.mp3',originRoom:'scholars'}, {queue:['a','b'].map(x => ({id:'qa-'+x,name:x,url:'https://qa.invalid/'+x+'.mp3',originRoom:'scholars'}))}); AudioEngine.stepRadio(1); 1")
+        self.check("AudioEngine.getState().radioId === 'qa-b'")
+        self.eval("AudioEngine.stop(); 1")
+        print("PASS Next and Previous pass over a hidden Quran radio")
+
         # Home: the remote starts on the tuner tile (the owner's choice), and one OK opens the tuner, in both modes.
         for mode in ("advanced", "simple"):
             load(True, "home", extra="&ui=" + mode)

@@ -7566,6 +7566,7 @@
       } catch (e) { console.warn(e); }
     }
     document.addEventListener('visibilitychange', () => setCovered(document.hidden));
+    if (AE && AE.setVisibleRadios) AE.setVisibleRadios(() => DATA.radios);
     if (AE && AE.setLabelFormatters) AE.setLabelFormatters({
       radio: (r, program) => ({
         title: radioText(r, 'name'),
