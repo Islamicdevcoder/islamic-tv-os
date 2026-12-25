@@ -41,8 +41,13 @@ LAND_ROOMS = ['home', 'mushaf', 'scholars', 'audio', 'channels', 'settings', 'wi
 VIEWS = {}
 
 
-def view(name, route, target, *steps, query=''):
-    VIEWS[name] = dict(route=route, target=target, steps=steps, query=query)
+# The "tv" viewport is a 1920x1080 browser window, which the app treats as a computer. A view marked as_tv, whose
+# TV and computer versions are different windows, is loaded there with webOS's bridge present, as on an LG TV.
+AS_TV = 'window.PalmServiceBridge=function(){this.call=function(){};this.cancel=function(){}};'
+
+
+def view(name, route, target, *steps, query='', as_tv=False):
+    VIEWS[name] = dict(route=route, target=target, steps=steps, query=query, as_tv=as_tv)
 
 
 def action(name):
@@ -69,7 +74,8 @@ for i, name in enumerate(['country', 'city']):
 view('scholars', 'scholars', '.sl-card')
 view('scholar', 'scholars', '.hlib-card', '.sl-card')
 view('episodes', 'scholars', '.hlib-ep', '.sl-card', '.hlib-card')
-view('scholar-customize', 'scholars', '#sl-custom-modal.is-open', action('slCustomize'))
+# On a computer this button opens the content page of Settings instead (the studio-* views).
+view('scholar-customize', 'scholars', '#sl-custom-modal.is-open', action('slCustomize'), as_tv=True)
 view('youtube', 'scholars', '#room-youtube[data-sub="youtube"]', '.sl-sw[data-arg="youtube"]')
 view('audio', 'audio', '#room-audio.is-active')
 view('adhkar', 'adhkar', '#adhkar-grid .dk-card')
@@ -463,8 +469,11 @@ def capture(c, out, origin, job, colors):
     url = f'/index.html?demo=1&theme={theme}&lang={lang}&qa={room}{spec["query"]}#{spec["route"]}'
     row = dict(room=room, theme=theme, lang=lang, viewport=viewport, url=url, issues=[], image=None)
     c.reset()
+    stub = None
     try:
         phone = viewport.startswith('phone')
+        if spec['as_tv'] and not phone:
+            stub = c.call('Page.addScriptToEvaluateOnNewDocument', source=AS_TV)['identifier']
         c.call('Emulation.setDeviceMetricsOverride', width=w, height=h, mobile=phone, deviceScaleFactor=1)
         c.call('Emulation.setTouchEmulationEnabled', enabled=phone)
         c.call('Page.navigate', url=origin+url)
@@ -488,6 +497,9 @@ def capture(c, out, origin, job, colors):
         row['image'] = path
     except Exception as err:
         row['error'] = row.get('error','') + ' capture: ' + str(err)[:300]
+    if stub:
+        with contextlib.suppress(Exception):
+            c.call('Page.removeScriptToEvaluateOnNewDocument', identifier=stub)
     row['events'] = c.events.copy()
     return row
 

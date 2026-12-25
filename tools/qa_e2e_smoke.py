@@ -369,6 +369,26 @@ class Smoke(CDP):
         load(False, "tv")
         answer(ok)
 
+        # Scholars: the remote reaches "hide and show scholars" from where the room starts, uses it, and comes back.
+        self.eval("app().v54.showRoom('youtube'); 1")
+        self.check("q('[data-action=slCustomize]')?.offsetWidth > 0")
+        on_button = "app().v54.focused()?.dataset.action === 'slCustomize'"
+        for name, code in [("ArrowUp", 38)] * 3 + [("ArrowLeft", 37)] * 8 + [("ArrowRight", 39)] * 12:
+            if self.eval(f"Boolean({on_button})"):
+                break
+            self.key(name, code)
+            time.sleep(.05)
+        self.check(on_button)
+        self.key("Enter", 13)
+        self.check("q('#sl-custom-modal.is-open')?.contains(app().v54.focused())")
+        self.key("Enter", 13)
+        self.check("ScholarLibraries.prefs().hidden.length === 1")
+        self.key("Enter", 13)
+        self.check("ScholarLibraries.prefs().hidden.length === 0")
+        self.key("GoBack", 461)
+        self.check(f"!q('#sl-custom-modal.is-open') && {on_button}")
+        print("PASS the remote opens, uses and leaves the scholars' hide and show window")
+
         # Hidden sections stay shut from Night Dim, the remote and links.
         self.eval("""window.family = p => app().applyFamilySync(Object.assign(app().getFamilySnapshot(), p));
             family({hiddenTabs: ['mushaf', 'audio', 'library', 'adhkar']}).then(r => window.applied = r); 1""")
