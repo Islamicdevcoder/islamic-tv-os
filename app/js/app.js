@@ -620,7 +620,7 @@
     if (b) b.hidden = !S.safeMode;
     notifyUiSync();
   }
-  /** Tells the phone shell (the only listener) that Safe Mode, hidden sections or the UI mode changed. */
+  /** Tells the phone shell (the only listener) that Safe Mode, hidden sections, the UI mode or the household's own content changed. */
   let uiSyncQueued = false;
   function notifyUiSync() {
     if (uiSyncQueued) return;
@@ -714,6 +714,7 @@
     if (CH.seen) { CH.at = 0; if (activeRoom === 'tv' || (activeRoom === 'channels' && liveFromDish())) enterTv(); }
     refreshQuickLaunch();
     if (topModal() === $('#settings-modal')) renderSettings();
+    notifyUiSync();
   }
   function syncCustomFromCompanion() {
     if (!hasBridge('getCustom')) return Promise.resolve(null);
@@ -8392,10 +8393,10 @@
         const st = audioState();
         return DATA.radios.map((r, i) => ({ index: i, id: r.id, name: radioText(r, 'name'), subtitle: radioText(r, 'subtitle'), category: r.category || '', art: r.art || '', active: isRadioActive(r, st) }));
       },
-      channels: () => DATA.channels.map((c, i) => ({ index: i, id: c.id, name: channelText(c, 'name'), subtitle: channelText(c, 'subtitle'), art: c.art || '',
+      channels: () => DATA.channels.map((c) => ({ id: c.id, name: channelText(c, 'name'), subtitle: channelText(c, 'subtitle'), art: c.art || '',
         web: canOpenLive(c) })).filter((c) => c.web),
       playRadio: (i) => ACTIONS.playRadio(i),
-      openChannel: (i) => openLive(DATA.channels[+i]),
+      openChannel: (id) => openLive(channelById(id)),
       audio: () => audioState(),
       registerBack: (fn) => { if (typeof fn === 'function') EXT.back.push(fn); },
       registerLayer: (fn) => { if (typeof fn === 'function') EXT.layer.push(fn); },

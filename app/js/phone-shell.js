@@ -755,7 +755,7 @@
     var scr = $('#pn-live');
     if (!scr) return;
     var list = a.channels().map(function (c) {
-      return '<li><button type="button" class="pn-row" data-pn="channel" data-arg="' + c.index + '">' +
+      return '<li><button type="button" class="pn-row" data-pn="channel" data-arg="' + esc(c.id) + '">' +
         (c.art ? '<img class="pn-thumb" src="' + esc(c.art) + '" alt="" loading="lazy" decoding="async">' : '<span class="pn-lead-ic">' + ic('tv') + '</span>') +
         '<span class="t"><b>' + esc(c.name) + '</b>' + (c.subtitle ? '<span>' + esc(c.subtitle) + '</span>' : '') + '</span>' + ic('chev', 'chev flip') + '</button></li>';
     }).join('');
@@ -1178,7 +1178,7 @@
       case 'openAdhkar': if (!hidden('adhkar')) a.openAdhkar(arg); break;
       case 'openHadith': if (!hidden('adhkar')) a.openHadith(); break;
       case 'radio': if (!hidden('audio')) { a.playRadio(+arg); setTimeout(refreshAudio, 250); } break;
-      case 'channel': if (!hidden('channels')) a.openChannel(+arg); break;
+      case 'channel': if (!hidden('channels')) a.openChannel(arg); break;
       case 'miniToggle': a.act('npToggle'); setTimeout(refreshAudio, 200); break;
       case 'miniStop': a.act('npStop'); setTimeout(refreshAudio, 200); break;
       case 'miniOpen': {
@@ -1316,7 +1316,7 @@
   }).observe(root, { attributes: true, attributeFilter: ['data-mobile-ux', 'lang', 'data-theme', 'data-fs'] });
   new MutationObserver(function () { sync(); }).observe(body, { attributes: true, attributeFilter: ['class'] });
   new MutationObserver(function () { if (ST.active) syncView(); }).observe(stage, { attributes: true, attributeFilter: ['data-room'] });
-  // Safe Mode, family hidden sections or the UI mode changed (family sync, the companion, the Settings dialog).
+  // Safe Mode, family hidden sections, the UI mode or the content lists changed (family sync, the companion, the Settings dialog).
   document.addEventListener('itv:ui-sync', function () {
     if (!ST.active) return;
     if (ST.route === 'settings' && safeOn() && ST.pinOk !== 'pin') { ST.route = null; ST.pinOk = false; }

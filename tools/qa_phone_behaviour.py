@@ -71,6 +71,33 @@ HELPERS = r"""
 """
 
 CHECKS = {
+    'channels': r"""async () => {""" + HELPERS + r"""
+  // Live's list changes while it is on screen (the content page, another tab, a paired TV): a tap opens the channel it names.
+  await until(() => A.settingsReady(), 8000);
+  const opened = [];
+  window.open = () => ({ location: { replace: url => opened.push(String(url)) } }); // the app opens a blank tab, then sends it on
+  const rows = () => $$('#pn-live [data-pn="channel"]');
+  const row = name => rows().find(r => r.textContent.includes(name));
+  const moved = { hiddenChannels: ['makkah'], channelGuideOrder: ['resala', 'rahma', 'madinah'].map(id => ({ builtinId: id })) };
+  P.tab('live'); await until(() => rows().length > 3);
+  // 1. The tap lands in the same moment as the change, on the row still on screen.
+  const sunnah = row('Sunnah Channel');
+  expect(!!sunnah && row('Holy Quran Channel') === rows()[0], 'Live does not start with the usual channels');
+  app.applyLocalCustom(moved); sunnah.click();
+  await until(() => opened.length);
+  expect(opened.length === 1 && opened[0].includes('SaudiSunnahTv'), 'Sunnah Channel, tapped as the list changed, opened ' + opened);
+  // 2. The list on screen follows the change by itself, and each row opens its own channel.
+  expect(await until(() => rows()[0].textContent.includes('Al-Resalah') && !row('Holy Quran Channel')), 'Live still shows the old list: ' + rows().map(r => r.querySelector('b').textContent));
+  opened.length = 0; row('Al-Rahma').click(); await until(() => opened.length);
+  expect(opened.length === 1 && opened[0].includes('ALRAHMATV'), 'Al-Rahma opened ' + opened);
+  // 3. A channel hidden in the moment it is tapped opens nothing in its place.
+  opened.length = 0; const resala = row('Al-Resalah');
+  app.applyLocalCustom({ hiddenChannels: ['resala'] }); resala.click(); await sleep(400);
+  expect(!opened.length, 'a channel hidden as it was tapped opened ' + opened);
+  expect(await until(() => !row('Al-Resalah') && row('Holy Quran Channel')), 'Live still lists the hidden channel');
+  return fails;
+}""",
+
     'safe-mode': r"""async () => {""" + HELPERS + r"""
   await until(() => A.settingsReady(), 8000);
   // Parent turns Safe Mode on (sets PIN 1357).
@@ -485,11 +512,11 @@ def run_async(c, script, seconds=150):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--out', default='.qa/phone-behaviour', help='scratch folder for the Chrome profile')
-    ap.add_argument('--only', nargs='*', help='run only these checks: safe-mode hidden simple family-code bells tv studio')
+    ap.add_argument('--only', nargs='*', help='run only these checks: channels safe-mode hidden simple family-code bells tv studio')
     args = ap.parse_args()
     out = Path(args.out).resolve()
     out.mkdir(parents=True, exist_ok=True)
-    want = set(args.only or ['safe-mode', 'hidden', 'simple', 'family-code', 'bells', 'tv', 'studio'])
+    want = set(args.only or ['channels', 'safe-mode', 'hidden', 'simple', 'family-code', 'bells', 'tv', 'studio'])
     problems, started = [], time.monotonic()
     with qm.serve() as origin, qm.browser(chrome_path(), out, offline=True) as c:
         c.call('Page.addScriptToEvaluateOnNewDocument', source=FREEZE)
