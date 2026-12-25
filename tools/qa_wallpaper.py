@@ -178,7 +178,7 @@ def window(c, origin):
           const t=WallpaperLive({on:s[0],lively:s[1],status:s[2]});return t.label+'|'+t.note})""")
         for state in ("{on:false,lively:true,status:''}", "{on:true,lively:true,status:'shown'}", "{on:true,lively:false,status:'failed'}"):
             c.js(f"Object.assign(__state,{state});window.__n=document.querySelector('#wp [data-n=live] small').textContent;1")
-            c.wait(f"document.querySelector('#wp [data-n=live] small').textContent===WallpaperLive(__state).note", seconds=6) if lang < 2 else None
+            c.wait(f"document.querySelector('#wp [data-n=live] small').textContent===WallpaperLive(__state).note", seconds=15) if lang < 2 else None
         if lang < 2:
             for w, h in ((1000, 750), (640, 480)):
                 size(w, h)
@@ -188,12 +188,30 @@ def window(c, origin):
             size(1000, 750)
     check(all(len(set(n)) == 5 and n[0] == n[5] for n in notes.values()), "switch texts repeat or are missing")
     check(len({n[0] for n in notes.values()}) == 15, "the switch is not translated everywhere")
-    c.js("Object.assign(__state,{on:true,lively:false,status:'shown'});WallpaperSky.host('language',0);window.__refuse=true;1")
+
+    def until(test, seconds=15):
+        try:
+            c.wait(test, seconds=seconds)
+            return True
+        except TimeoutError:
+            return False
+
+    # The window reads the state every 4 seconds: press only once it shows the wallpaper as on, with nothing reported yet.
+    said, switched = "document.querySelector('#wp footer p').textContent.length", "document.querySelector('#wp [data-n=live]').getAttribute('aria-checked')==='true'"
+    c.js("Object.assign(__state,{on:true,lively:false,status:'shown'});WallpaperSky.host('language',0);1")
+    check(until(f"{switched}&&document.querySelector('#wp [data-n=live] small').textContent===WallpaperLive(__state).note"), "the window does not follow the wallpaper's state")
+    check(c.js(said) == 0, "something is reported before anything was refused")
+    c.js("window.__refuse=true;1")
     press("[data-n=live]")
-    check(c.js("document.querySelector('#wp footer p').textContent.length") > 5 and line()[0] == "true", "a refused switch is not reported")
+    check(until(f"{said}>5&&{switched}"), "a refused switch is not reported")
     size(1000, 750)
+    # A choice that is accepted clears the report, so the next one can only come from the refused change.
+    c.js("window.__refuse=false;1")
+    press("[data-v=night]")
+    check(until(f"{said}===0"), "an accepted change leaves the old report")
+    c.js("window.__refuse=true;1")
     press("[data-v=classic]")
-    check(c.js("document.querySelector('#wp footer p').textContent.length") > 5, "a refused change is not reported")
+    check(until(f"{said}>5"), "a refused change is not reported")
     c.js("window.__refuse=false;__calls.length=0;1")
     press(".wp-done")
     check(c.js("__calls.map(x=>x[0])") == ["close_wallpaper_settings"], "Done does not close the window")

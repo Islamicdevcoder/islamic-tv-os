@@ -41,8 +41,15 @@ TV_STUB = r"""(() => {
     open(kind, id) { tv.opened.push([kind, id]); last(arguments, true); }, lgHome() { last(arguments, true); }, onChanged() {}, onCovered() {}, onHome() {} };
   window.EventSource = function () { tv.events.push(this); this.close = () => {}; this.addEventListener = () => {}; };
   const real = window.fetch.bind(window);
-  window.fetch = (u, o) => new URL(typeof u === 'string' ? u : u.url, location.href).port === '8085'
-    ? Promise.resolve(new Response('{"ok":true}', { headers: { 'Content-Type': 'application/json' } })) : real(u, o);
+  // The companion's own content (guide order, hidden channels) reaches the app a moment after the page: with
+  // content=held, only when the test calls tv.sendContent(). A sheikh called qa-content shows that it was applied.
+  const content = '{"ok":true,"custom":{"customSheikhs":[{"id":"qa-content","channelId":"UCqa","name":"QA"}]}}';
+  const held = /content=held/.test(location.search) ? new Promise(send => { tv.sendContent = send; }) : Promise.resolve();
+  window.fetch = (u, o) => {
+    const url = new URL(typeof u === 'string' ? u : u.url, location.href), custom = url.pathname === '/api/custom';
+    if (url.port !== '8085') return real(u, o);
+    return (custom ? held : Promise.resolve()).then(() => new Response(custom ? content : '{"ok":true}', { headers: { 'Content-Type': 'application/json' } }));
+  };
 })();"""
 
 
@@ -287,6 +294,10 @@ class Smoke(CDP):
             self.send("Page.navigate", {"url": "about:blank"})
             self.send("Page.navigate", {"url": origin + f"/?demo=1&lang=en&theme=royal-navy&palm={int(palm)}&glass={glass}{extra}"})
             self.check(ready)
+            # The app looks the channels up again when content arrives after a failed lookup (checked on its own below).
+            # Everything else counts lookups, so it starts once the content is in.
+            if glass and "content=held" not in extra:
+                self.check("app().v54.sheikh('qa-content')", timeout=20)
             self.eval(f"app().v54.showRoom('{room}'); 1")
             if glass and room != "home":
                 self.check("tv.waiting.length === 1")
@@ -349,6 +360,14 @@ class Smoke(CDP):
             self.check("tv.asked === 6")  # a lookup that worked is kept
             # The TV section is the whole tuner, apps and inputs. It does not repeat Live.
             self.check("!q('#room-tv .ch-card') && all('#sat-grid .sat-item').length === 2 && all('#sat-filter .chip').map(e => e.textContent).join() === 'All,TV,Radios' && app().v54.focused().closest('#apps-row')")
+        # Content that arrives after a failed lookup asks the tuner again at once, so Live does not stay on the failure.
+        load(True, "channels", extra="&content=held")
+        answer(fail)
+        self.check("q('#room-channels .sat-fail').offsetWidth && tv.asked === 1")
+        self.eval("tv.sendContent(); 1")
+        self.check("app().v54.sheikh('qa-content') && tv.asked === 2 && tv.waiting.length === 1")
+        answer(ok)
+        self.check("!q('#room-channels .sat-fail').offsetWidth && all('#ch-fav .is-sat').length === 2 && tv.asked === 2")
         print("PASS Live plays from the dish, asks before leaving the app, and failed lookups offer Retry and are not kept")
 
         # Home: the remote starts on the tuner tile (the owner's choice), and one OK opens the tuner, in both modes.
