@@ -2906,8 +2906,8 @@
     run(true);
   }
 
-  /** Where the remote starts on Home. '#ql-tv' would start on the tuner, on TVs that have one. */
-  const HOME_FIRST = '#ql-quran';
+  /** Where the remote starts on Home: the tuner on TVs that have one (the owner's choice, as in v6.5.0), else Quran. */
+  const HOME_FIRST = '#ql-tv[data-action="openLiveTv"]';
   function defaultFocus() {
     const m = topModal();
     if (m && m.id === 'reading-modal') return $('#rm-canvas');
@@ -2924,7 +2924,7 @@
     }
     const room = $('#room-' + activeRoom);
     let el = null;
-    if (activeRoom === 'home') el = firstUsable(HOME_FIRST) || firstUsable('#quick-launch .ql-card') || firstUsable('#np-toggle');
+    if (activeRoom === 'home') el = firstUsable(HOME_FIRST) || firstUsable('#ql-quran') || firstUsable('#quick-launch .ql-card') || firstUsable('#np-toggle');
     else if (activeRoom === 'mushaf') el = bookEl();
     else if (activeRoom === 'youtube') el = extFocus('youtube') || firstUsable('#yt-grid .yt-card') || firstUsable('#yt-filters .chip.is-on');
     else if (activeRoom === 'audio') el = firstUsable('#audio-tabs .seg-btn.is-on');

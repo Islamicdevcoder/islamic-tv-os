@@ -351,11 +351,10 @@ class Smoke(CDP):
             self.check("!q('#room-tv .ch-card') && all('#sat-grid .sat-item').length === 2 && all('#sat-filter .chip').length === 3 && app().v54.focused().closest('#apps-row')")
         print("PASS Live plays from the dish, asks before leaving the app, and failed lookups offer Retry and are not kept")
 
-        # Home: the remote starts on Quran, and one press on the fifth tile opens the tuner, in both modes.
+        # Home: the remote starts on the tuner tile (the owner's choice), and one OK opens the tuner, in both modes.
         for mode in ("advanced", "simple"):
             load(True, "home", extra="&ui=" + mode)
-            self.check("app().v54.focused().id === 'ql-quran' && all('#quick-launch .ql-card').filter(e => e.offsetWidth).length === 5 && q('#ql-tv b').textContent === 'Live TV'")
-            self.eval("app().v54.setFocus(q('#ql-tv')); 1")
+            self.check("app().v54.focused().id === 'ql-tv' && all('#quick-launch .ql-card').filter(e => e.offsetWidth).length === 5 && q('#ql-tv b').textContent === 'Live TV'")
             self.key("Enter", 13)
             self.check("tv.opened.length === 1 && tv.opened[0].join() === 'input,tv'")
         # A plain LG TV has no tuner tile and no TV section, and its streams ask too.
