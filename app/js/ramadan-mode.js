@@ -505,6 +505,9 @@
   });
 
   window.addEventListener('itv:room', function () { render(); });
+  // app.js redraws the clock's numerals whenever the digits change, also with the language. Its refresh() for a new
+  // language comes before the new digits are set, so without this the pace line kept the old ones until the next tick.
+  if ($('analog-numerals')) new MutationObserver(function () { render(); }).observe($('analog-numerals'), { childList: true });
   document.addEventListener('visibilitychange', function () { if (!document.hidden) tick(); });
   // app.js boots asynchronously (settings from storage); start once its prayer engine is ready.
   (function waitReady(tries) {

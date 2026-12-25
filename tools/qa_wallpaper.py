@@ -509,6 +509,21 @@ def main():
           return ['2026-12-23T10:00Z','2026-12-23T15:04Z','2026-12-23T20:30Z','2026-12-24T10:00Z','2027-02-07T10:00Z'].map(x=>at(D.parse(x)))})()""")
         check(days[0] == days[1] == days[2] == days[3] + 1 and days[4] == days[0] - 46, f"Ramadan countdown {days}")
 
+        # The Khatmah line under the arch takes a new language's digits at once, not at its next 20-second refresh.
+        pace = "document.querySelector('#rs-pace').hidden?'':document.querySelector('#rs-pace').textContent"
+        put("style", 1)
+        c.js("__ISLAMIC_APP__.phone.act('ramadanPreview');1")
+        for lang, right, wrong in ((1, "[0-9]", "[٠-٩۰-۹]"), (0, "[٠-٩]", "[0-9۰-۹]"), (12, "[۰-۹]", "[0-9٠-٩]"), (1, "[0-9]", "[٠-٩۰-۹]"), (0, "[٠-٩]", "[0-9۰-۹]")):
+            put("language", lang)
+            time.sleep(.8)
+            line = c.js(pace)
+            check(re.search(right, line) and not re.search(wrong, line), f"Khatmah line in {LANGS[lang]}: {line!r}")
+        c.js("__ISLAMIC_APP__.phone.act('setDigits','latn');1")
+        time.sleep(.5)
+        check(not re.search("[٠-٩]", line := c.js(pace)) and re.search("[0-9]", line), f"Khatmah line ignores the digits setting: {line!r}")
+        c.js("__ISLAMIC_APP__.phone.act('setDigits','ar');__ISLAMIC_APP__.phone.act('ramadanPreview');1")
+        put("style", 0)
+
         # The sky really follows the prayers: night at Isha, daylight at noon, never out of order.
         night = c.js("""(()=>{const M=6e4,t=[300,410,715,880,1020,1105].map(x=>x*M),n=x=>WallpaperSky.skyAt(x*M,t)[3];return [n(120),n(300),n(420),n(720),n(1015),n(1040),n(1200)]})()""")
         check(night[0] == 1 and night[-1] == 1 and night[2] < .2 and night[3] == 0 and 0 < night[1] < 1 and night[4] < .2 < night[5] < 1, f"sky phases {night}")
