@@ -21,6 +21,8 @@ def main():
     preset = "full" if args.full else "ci"
     env = dict(os.environ, PYTHONUTF8="1")
     rows = []
+    # A hidden Windows process has no console handles. Pass the captured log through explicitly.
+    child = dict(cwd=ROOT, env=env, creationflags=NO_WINDOW, stdout=sys.stdout, stderr=sys.stderr)
 
     def run(name, *commands, retry_startup=False):
         started = time.monotonic()
@@ -28,10 +30,10 @@ def main():
         print(f"\n--- {name} ---", flush=True)
         for command in commands:
             try:
-                code = subprocess.run(command, cwd=ROOT, env=env, creationflags=NO_WINDOW).returncode
+                code = subprocess.run(command, **child).returncode
                 if retry_startup and code == 2:  # qa_contrast reserves 2 for browser startup errors.
                     print("Retrying Chrome startup once", flush=True)
-                    code = subprocess.run(command, cwd=ROOT, env=env, creationflags=NO_WINDOW).returncode
+                    code = subprocess.run(command, **child).returncode
                 if code:
                     passed = False
             except OSError as error:
