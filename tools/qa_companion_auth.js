@@ -12,7 +12,9 @@ const os = require('node:os');
 const path = require('node:path');
 
 const ROOT = path.join(__dirname, '..');
-const PORT = Number(process.env.QA_COMPANION_AUTH_PORT || 4831);
+// Ask the OS for a free loopback port so a parallel release gate always talks
+// to its own temporary companion. Keep a fixed override for local debugging.
+let PORT = Number(process.env.QA_COMPANION_AUTH_PORT || 0);
 const PAIR_PIN = '4321';
 const PARENT_PIN = '2468';
 const BACKOFF_MS = 500;
@@ -41,7 +43,8 @@ const ready = new Promise((resolve, reject) => {
   const timer = setTimeout(() => reject(new Error('companion did not start:\n' + logs)), 15000);
   const onData = chunk => {
     logs += chunk;
-    if (/companion on port/.test(logs)) { clearTimeout(timer); resolve(); }
+    const started = logs.match(/companion on port (\d+)\r?\n/);
+    if (started) { PORT = Number(started[1]); clearTimeout(timer); resolve(); }
   };
   child.stdout.on('data', onData);
   child.stderr.on('data', onData);
