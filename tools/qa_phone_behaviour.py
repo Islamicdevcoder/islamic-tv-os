@@ -215,8 +215,11 @@ CHECKS = {
   $('#pn-settings [data-pn="tv"]').click();
   $('#pn-settings [data-pn="applyTv"]').click();
   for (const v of ['on','off']) $('#pn-settings [data-pn="tvAdhan"][data-arg="' + v + '"]').click();
-  expect(calls.join() === ['remote','remote','remote','remote','remote','tab=settings&theme=' + A.state().theme,
+  expect(calls.join() === ['tab=remote','tab=remote','tab=remote','tab=remote','tab=remote','tab=settings&theme=' + A.state().theme,
     'tab=settings&adhan=on','tab=settings&adhan=off'].join(), 'unexpected native handoffs: ' + calls);
+  delete window.IslamicAndroid.openTvIntent;
+  $('#pn-settings [data-pn="tv"]').click();
+  expect(calls.length === 9 && calls[8] === 'remote', 'older Android must open TV mode once');
   expect(before === JSON.stringify([A.state().theme, A.state().adhan]), 'TV action changed the phone settings');
   return fails;
 }""",

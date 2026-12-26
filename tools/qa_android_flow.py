@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Exercise the phone's real generated picker and Android TV input with disposable, offline fixtures."""
+import argparse
 import base64
 import json
 import mimetypes
@@ -194,14 +195,15 @@ def phone(c, out):
         c.wait('location.href===' + json.dumps(url) +
                ' && window.PhoneShell && PhoneShell.active() && !!window.look && !!document.querySelector(".pn-h-tv")', seconds=20)
         assert c.js("document.querySelector('.pn-h-tv').offsetWidth>0 && !document.querySelector('#phone-connect').offsetWidth")
-        assert c.js("document.querySelector('.pn-h-tv').click(); opens===1")
+        assert c.js("document.querySelector('.pn-h-tv').click(); opens===0 && window.intent==='tab=remote'")
         assert c.js('look[2]') == ('rtl' if lang == 'ar' else 'ltr')
         assert c.js('look[1]') == (theme == 'andalus-sand')
         c.js("paired=true;syncPhoneMode();document.dispatchEvent(new Event('visibilitychange'))")
         c.wait("document.querySelector('.pn-h-tv').classList.contains('is-paired')")
-        c.js("PhoneShell.tab('quran');document.querySelector('#pn-quran .pn-tvchip').click()")
-        assert c.js("opens===2")
         assert c.js("PhoneShell.openTv('tab=settings&theme=royal-navy');window.intent==='tab=settings&theme=royal-navy'")
+        c.js("PhoneShell.tab('quran');document.querySelector('#pn-quran .pn-tvchip').click()")
+        assert c.js("opens===0 && window.intent==='tab=remote'")
+        assert c.js("delete IslamicAndroid.openTvIntent; PhoneShell.openTv(); opens===1")
         print('PASS bundled phone Home and Quran remote, pairing indicator, appearance and settings handoff', lang)
     c.call('Page.removeScriptToEvaluateOnNewDocument', identifier=init['identifier'])
     c.call('Emulation.setTouchEmulationEnabled', enabled=False)
@@ -290,7 +292,9 @@ def tv(c):
 
 
 if __name__ == '__main__':
-    out = ROOT / '.qa/dec26/android'
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--out', type=Path, default=ROOT / '.qa/android-flow')
+    out = parser.parse_args().out.resolve()
     out.mkdir(parents=True, exist_ok=True)
     words = generate(out)
     with browser(find_chrome(), out, offline=True, client_class=Offline) as c:

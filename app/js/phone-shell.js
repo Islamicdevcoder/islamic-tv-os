@@ -461,16 +461,15 @@
     return false;
   }
   /**
-   * One tap to the TV. The Android app's native TV mode (Remote & Studio) is the remote: the TV chip and the
-   * TV card open it exactly like the Channels hub does. Only "Apply to TV" and the TV adhan switch pass an
-   * intent ("tab=settings&theme=<id>", "tab=settings&adhan=on|off"); the Studio asks before it changes anything.
+   * The TV shortcut always takes you to the remote, even after a visit to Studio settings.
+   * Theme and Adhan links ask before changing anything. Older apps can still open TV mode.
    * In a plain browser the existing TV Studio picker opens instead (the remembered TV opens straight away).
    */
   function openTv(intent) {
     var ia = window.IslamicAndroid, tr = window.TvRemote, ab = window.AndroidBridge;
     closeOverlays(true);
     intent = intent || 'tab=remote';
-    if (intent !== 'tab=remote' && callFirst(ia, ['openTvIntent'], [intent])) return;
+    if (callFirst(ia, ['openTvIntent'], [intent])) return;
     if (callFirst(ia, ['openTvMode']) || callFirst(tr, ['openRemote', 'open', 'show']) || callFirst(ab, ['rescanLan'])) return;
     // Browser: the TV Studio opener asks for the Safe Mode PIN, as the app's openTvStudio action always has.
     var a = app();
