@@ -606,6 +606,10 @@ body.mode-desktop .hlib-entry-btn { cursor: pointer; }
   overflow: hidden;
   text-overflow: ellipsis;
 }
+#stage.is-mobile-portrait #sl-top-sub {
+  white-space: normal;
+  overflow-wrap: break-word;
+}
 html[dir="rtl"] #stage.is-mobile-portrait .hlib-top-text { margin-right: 10px; }
 html[dir="ltr"] #stage.is-mobile-portrait .hlib-top-text { margin-left: 10px; }
 #stage.is-mobile-portrait .hlib-scroll { overflow: visible; margin: 0; padding: 0 0 24px; }
@@ -657,7 +661,7 @@ html[dir="ltr"] #stage.is-mobile-portrait .hlib-top-text { margin-left: 10px; }
 #stage.is-mobile-portrait .hlib-cats::-webkit-scrollbar { display: none; }
 #stage.is-mobile-portrait .hlib-cats .chip { flex: none; margin: 2px 3px; height: 44px; padding: 0 12px; font-size: 12.5px; }
 #stage.is-mobile-portrait .hlib-filterbar { display: block; margin: 2px 0 0; }
-#stage.is-mobile-portrait .hlib-search { height: 44px; margin: 0 0 6px; padding: 0 12px; font-size: 14.5px; }
+#stage.is-mobile-portrait .hlib-search { height: 46px; margin: 0 0 6px; padding: 0 12px; font-size: 14.5px; }
 #stage.is-mobile-portrait .hlib-search i[data-icon] { font-size: 17px; }
 #stage.is-mobile-portrait .hlib-search input { margin: 0 6px; font-size: 15px; }
 #stage.is-mobile-portrait .hlib-status { display: flex; width: 100%; padding: 2px; }

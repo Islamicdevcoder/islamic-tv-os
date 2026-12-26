@@ -722,7 +722,7 @@ html[dir="ltr"] .tvp-scan .set-btn { margin-right: 18px; }
 }
 .tvp-label { grid-column: 1 / -1; font-size: 19px; font-weight: 600; color: var(--gold-hi, #E5C56B); }
 .tvp-input { height: 56px; font-size: 21px; }
-.tvp-input.is-focused { border-color: var(--gold-hi, #E5C56B); box-shadow: var(--halo); }
+.tvp-input.is-focused { transform: none; border-color: var(--gold-hi, #E5C56B); box-shadow: var(--halo); }
 .tvp-err { display: block; min-height: 26px; margin-top: 8px; font-size: 17px; font-weight: 600; color: #F2A7A0; }
 html[data-theme="andalus-sand"] .tvp-err { color: #9A2A22; }
 html[data-theme="andalus-sand"] .tvp-input { background: rgba(255, 252, 245, .92); }

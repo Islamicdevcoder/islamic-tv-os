@@ -129,6 +129,7 @@ def browser(p):
     captions(p, '#home-tv-pill')
     p.js("press('#home-tv-pill')")
     p.c.wait("document.activeElement===q('#tvp-name') && app().v54.focused()===document.activeElement")
+    p.check("getComputedStyle(q('#tvp-name')).transform==='none'", "the focused room field encroaches on the address")
     p.c.call("Input.insertText", text="S")
     p.check("q('#tvp-name').value==='S'", "the name field dropped the first character")
     p.js("edit('#tvp-ip','192.0.2.1');press('.tvp-go')")

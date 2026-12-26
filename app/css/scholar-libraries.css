@@ -434,9 +434,8 @@ html[dir="ltr"] .sl-star { right: 14px; }
   line-height: 1.35;
   font-weight: 600;
   color: var(--gold-hi);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
+  overflow-wrap: break-word;
 }
 .sl-card-spec {
   display: -webkit-box;
@@ -706,7 +705,7 @@ html.is-mobile-portrait body:has(#stage[data-room="youtube"] .sl-top),
 
 #stage.is-mobile-portrait .sl-tools { flex-wrap: wrap; margin: 0; }
 #stage.is-mobile-portrait .sl-tools > * { margin: 0 0 5px !important; }
-#stage.is-mobile-portrait .sl-tools > .sl-search { flex: 1 1 100%; height: 44px; padding: 0 12px; font-size: 14.5px; }
+#stage.is-mobile-portrait .sl-tools > .sl-search { flex: 1 1 100%; height: 46px; padding: 0 12px; font-size: 14.5px; }
 #stage.is-mobile-portrait .sl-tools .hlib-search i[data-icon] { font-size: 17px; }
 #stage.is-mobile-portrait .sl-tools .hlib-search input { margin: 0 6px; font-size: 15px; }
 #stage.is-mobile-portrait .sl-langs { flex: 1 1 auto; min-width: 0; padding: 2px; }
