@@ -319,13 +319,14 @@ def normal_use(app, shell, out):
     follows = wait(lambda: main.js(times) == wall.js(times) != old, 5)
     check(bool(follows), f"a new city and correction in the app are on the wallpaper at once: {wall.js(times)}")
 
-    main.js("document.querySelector('#dt-wall-btn').click()")
+    main.js("__ISLAMIC_APP__.phone.closeModals();document.querySelector('#dt-wall-btn').click()")
     sheet = main
     wait(lambda: sheet.js("!!document.querySelector('#wp-options[open] [data-n=live]')") is True, 20)
     time.sleep(1)
     picture(sheet, "settings-on.png", out)
     sheet.js("document.querySelector('#wp-options [data-v=classic]').click()")
     check(wait(lambda: wall.js(look)[2] is True, 3), "a style chosen in the panel is on the wallpaper at once")
+    wait(lambda: sheet.js("!!document.querySelector('#wp-options [data-n=live]:enabled')") is True, 10, .05)
     sheet.js("document.querySelector('#wp-options [data-n=live]').click()")
     check(wait(lambda: not behind_icons(), 5, .1), "switched off in the panel: the desktop is free")
     time.sleep(1.5)
@@ -415,7 +416,7 @@ def opening(app, shell, out):
         main = app.start()
         wait(lambda: main.js("!!document.querySelector('#dt-wall-btn')") is True, 20, .05)
         t = time.time()
-        main.js("document.querySelector('#dt-wall-btn').click()")
+        main.js("__ISLAMIC_APP__.phone.closeModals();document.querySelector('#dt-wall-btn').click()")
         opened = wait(lambda: main.js("!!document.querySelector('#wp-options[open] footer')") is True, 10, .05)
         took = time.time() - t
         check(bool(opened) and took < 10, f"settings open in main window ({took:.1f}s)")
