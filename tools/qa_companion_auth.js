@@ -31,6 +31,7 @@ let logs = '';
 const ready = new Promise((resolve, reject) => {
   child = spawn(process.execPath, [path.join(ROOT, 'server', 'companion.js')], {
     cwd: ROOT,
+    windowsHide: true,
     env: Object.assign({}, process.env, {
       PORT: String(PORT), ITV_BIND_HOST: '127.0.0.1', ITV_STATE_DIR: stateDir,
       ITV_PIN_BACKOFF_MS: String(BACKOFF_MS), ITV_PIN_FREEZE_MS: String(FREEZE_MS)

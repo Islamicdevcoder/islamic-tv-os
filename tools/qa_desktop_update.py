@@ -98,7 +98,8 @@ def check_release_workflow(version, key_id):
             "files = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(pkg.iterdir())}",
             "(pkg / 'SHA256SUMS.txt').write_text(''.join(f'{h}  {n}\\n' for n, h in files.items()), encoding='utf-8')",
         ])
-        return subprocess.run([sys.executable, "-I", "-c", code], cwd=pkg_dir.parent, capture_output=True, text=True)
+        return subprocess.run([sys.executable, "-I", "-c", code], cwd=pkg_dir.parent, capture_output=True, text=True,
+                              creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
 
     with tempfile.TemporaryDirectory(prefix="itv-wf-qa-") as tmp:
         pkg = Path(tmp) / "packages"

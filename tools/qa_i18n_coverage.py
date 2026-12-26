@@ -97,7 +97,8 @@ NODE_DUMP = (
 
 
 def load_strings():
-    out = subprocess.run(['node', '-e', NODE_DUMP, I18N], capture_output=True, check=True)
+    out = subprocess.run(['node', '-e', NODE_DUMP, I18N], capture_output=True, check=True,
+                         creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
     data = json.loads(out.stdout.decode('utf-8'))
     return data['langs'], data['str']
 
@@ -147,7 +148,8 @@ def dynamic_keys():
               'repeat.page', 'repeat.range'):
         keys.setdefault(k, 'app/js/app.js (built at runtime)')
     try:
-        out = subprocess.run(['node', '-e', DATA_DUMP, os.path.join(JS_DIR, 'data.js')], capture_output=True, check=True)
+        out = subprocess.run(['node', '-e', DATA_DUMP, os.path.join(JS_DIR, 'data.js')], capture_output=True, check=True,
+                             creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
         ids = json.loads(out.stdout.decode('utf-8'))
         fields = {'radio': ('name', 'subtitle'), 'chan': ('name', 'subtitle'), 'adhkar': ('title', 'subtitle')}
         for prefix, items in ids.items():

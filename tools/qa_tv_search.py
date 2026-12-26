@@ -11,9 +11,12 @@ import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parent.parent
+NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
 if not shutil.which('javac') or not shutil.which('java'):
     raise SystemExit('A JDK is needed (javac and java)')
 with tempfile.TemporaryDirectory() as out:
     subprocess.run(['javac', '-nowarn', '-encoding', 'UTF-8', '-d', out,
-                    ROOT / 'android-app/src/com/islamic/tv/remote/TvScan.java', ROOT / 'tools/java/TvScanTest.java'], check=True)
-    sys.exit(subprocess.run(['java', '-cp', out, 'com.islamic.tv.remote.TvScanTest', *sys.argv[1:]]).returncode)
+                    ROOT / 'android-app/src/com/islamic/tv/remote/TvScan.java', ROOT / 'tools/java/TvScanTest.java'],
+                   check=True, creationflags=NO_WINDOW)
+    sys.exit(subprocess.run(['java', '-cp', out, 'com.islamic.tv.remote.TvScanTest', *sys.argv[1:]],
+                            creationflags=NO_WINDOW).returncode)

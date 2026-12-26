@@ -2,13 +2,9 @@
 """Offline reading, local audio and recovery checks. Requires Chrome and websocket-client."""
 import argparse
 import base64
-import functools
 import json
-import os
 from pathlib import Path
-import subprocess
 import time
-from unittest.mock import patch
 
 import qa_full_matrix as qm
 from qa_contrast import AUDIT_JS
@@ -374,9 +370,7 @@ def main():
     ap.add_argument('--out', type=Path, default=Path('.qa/reading-flows'))
     out = ap.parse_args().out.resolve()
     out.mkdir(parents=True, exist_ok=True)
-    flags = subprocess.CREATE_NO_WINDOW if os.name == 'nt' else 0
-    with qm.serve() as origin, patch.object(subprocess, 'Popen', functools.partial(subprocess.Popen, creationflags=flags)), \
-            qm.browser(chrome_path(), out, offline=True, client_class=Offline) as c:
+    with qm.serve() as origin, qm.browser(chrome_path(), out, offline=True, client_class=Offline) as c:
         c.origin, c.out, c.failures = origin, out, []
         try:
             for scenario, args in [(tv, ()), (mobile, ('en', 'andalus-sand', 390, 844)),

@@ -83,6 +83,7 @@ VERSION_CODE = version_code(VERSION)
 
 def run(*args, env=None):
     result = subprocess.run([str(arg) for arg in args], env=env, capture_output=True,
+                            creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0),
                             encoding="utf-8", errors="replace")
     if result.returncode:
         raise RuntimeError(f"{Path(args[0]).name} failed\n{result.stdout}{result.stderr}")

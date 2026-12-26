@@ -121,6 +121,7 @@ def add_dex(apk, dex):
 
 def run(cmd, env=None):
     result = subprocess.run([str(x) for x in cmd], env=env, capture_output=True,
+                            creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0),
                             text=True, encoding="utf-8", errors="replace")
     if result.returncode:
         raise RuntimeError(f"{Path(cmd[0]).name} failed\n{result.stdout}{result.stderr}")

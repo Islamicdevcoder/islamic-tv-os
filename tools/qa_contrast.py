@@ -373,6 +373,7 @@ def main():
         [
             chrome,
             "--headless=new",
+            "--mute-audio",
             "--disable-gpu",
             "--disable-background-networking",
             "--proxy-server=http://127.0.0.1:9",
@@ -384,6 +385,7 @@ def main():
         ],
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
+        creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0),
     )
 
     ws_url = None

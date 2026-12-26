@@ -24,7 +24,7 @@ examples = {
     'server/customize.html': [f'placeholder="{sample}100"', f"مثل {sample}100'", f'placeholder="Broker Host (e.g. {sample}50)"'],
     'tools/deploy.py': [f' or "http://{sample}100:8080"'],
 }
-paths = subprocess.check_output(['git', 'ls-files', '-z']).decode().split('\0')
+paths = subprocess.check_output(['git', 'ls-files', '-z'], creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0)).decode().split('\0')
 errors = 0
 for name in filter(None, paths):
     p = pathlib.Path(name)

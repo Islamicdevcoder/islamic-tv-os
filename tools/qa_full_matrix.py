@@ -311,7 +311,8 @@ def _launch(path, out, offline, client_class, flags):
                                  '--disable-dev-shm-usage', '--disable-gpu',
                                  '--disable-background-networking', '--mute-audio', '--remote-debugging-port=0',
                                  '--user-data-dir='+str(profile), 'about:blank'],
-                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
         deadline = time.monotonic()+20
         while time.monotonic() < deadline and proc.poll() is None:
             try:
@@ -338,7 +339,8 @@ def _launch(path, out, offline, client_class, flags):
                 proc.wait(timeout=4)
             except subprocess.TimeoutExpired:
                 if os.name == 'nt':
-                    subprocess.run(['taskkill', '/PID', str(proc.pid), '/T', '/F'], capture_output=True)
+                    subprocess.run(['taskkill', '/PID', str(proc.pid), '/T', '/F'], capture_output=True,
+                                   creationflags=subprocess.CREATE_NO_WINDOW)
                 if proc.poll() is None:
                     proc.kill()
                 proc.wait(timeout=5)
