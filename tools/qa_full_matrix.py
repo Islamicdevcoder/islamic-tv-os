@@ -481,6 +481,11 @@ AUDIT = r"""(target,navy,phone)=>{
    if(e.clientWidth&&(hasText||styled||e.matches('h1,h2,h3,label'))){
      const x=e.scrollWidth-e.clientWidth,y=e.scrollHeight-e.clientHeight;
      const hardX=x>1&&!['auto','scroll'].includes(cs.overflowX),hardY=y>Math.max(5,parseFloat(cs.fontSize)*.3)&&['hidden','clip'].includes(cs.overflowY);
+     if(e.matches('.nd-qs b, .nd-qs small')){
+       const tile=e.closest('.nd-qs').getBoundingClientRect();
+       if(hardX||hardY||r.top<tile.top-1||r.bottom>tile.bottom+1)
+         add('clipped-text',e,b,{over:[Math.max(0,x),Math.max(0,y)]});
+     }
      if((hardX||hardY)&&e.innerText.trim())add(styled?'ellipsis':'overflow',e,b,
        {over:[Math.max(0,x),Math.max(0,y)],overflow:cs.overflow,lines:cs.webkitLineClamp});
    }

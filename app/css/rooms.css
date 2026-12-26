@@ -918,8 +918,8 @@
   align-items: center;
   gap: 10px;
   min-width: 0;
-  height: 92px;
-  padding: 0 12px;
+  min-height: 92px;
+  padding: 6px 12px;
   border-radius: 20px;
   text-align: right;
   color: rgba(244, 241, 232, .86);
@@ -940,7 +940,7 @@
 }
 .nd-qs > span { display: flex; flex-direction: column; min-width: 0; }
 .nd-qs b,
-.nd-qs small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nd-qs small { white-space: normal; overflow-wrap: break-word; }
 .nd-qs b { font-size: 20px; font-weight: 700; line-height: 1.35; color: rgba(244, 241, 232, .9); }
 .nd-qs small { font-size: 17px; line-height: 1.35; color: rgba(244, 241, 232, .58); }
 .nd-qs.is-focused {
