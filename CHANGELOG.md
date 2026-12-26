@@ -11,6 +11,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **على الكمبيوتر** تفتح خيارات خلفية ويندوز وريموت التلفزيون داخل نافذة البرنامج نفسها. ارجع بزر الرجوع أو Escape من غير ما تفقد مكانك.
 - **على التلفزيون** يبدأ التحديد على «البث التلفزيوني» في الأجهزة اللي فيها مستقبل قنوات مدعوم. اضغط موافق للمشاهدة، حتى في الوضع المبسّط.
 - **على الموبايل** افتح الريموت مباشرة وارجع للتلفزيون اللي اخترته بعد انقطاع الاتصال. الرجوع من القوائم يحافظ على موضع القراءة.
+- **أثناء التلاوة** تقدر توقف السورة اللي رجعت لها بعد الأذان وتكمّلها من الريموت، أو تختار النوم بنهايتها. لو المؤقت انتهى أثناء الأذان، الأذان بيكمل.
+- **في التفسير** لو الصفحة ما اتحمّلتش، تقدر تعيد المحاولة من نفس الآية.
 - **في المتصفح** تلاقي زر التلفزيون من أول مرة. الريموت يفتح في تبويب عادي، من غير صلاحيات إضافية للإضافة.
 
 ### One set of sections
@@ -29,6 +31,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Open the remote directly. A reconnect keeps the chosen room when another TV responds first. TV addresses accept Arabic and Persian digits. Pairing feedback reflects actual approval.
 - Back restores the reading position. Smaller screens, landscape remotes and older TV browsers have clearer labels and more room for controls. Holding a shortcut no longer repeats a single action on Android TV.
 - Retrying a Mushaf page keeps the selected surah. Prayer reminders, audio resumption and the sleep timer respect the latest choice through the Adhan and dua.
+- Control a resumed recitation from a paired Remote and see every sleep option. A countdown expiring during scheduled Adhan lets it finish. Missing Tafsir pages can be retried without losing the selected verse.
 
 Get the [installer for your device](https://islamicdevcoder.github.io/islamic-tv-os/get.html) or choose a file below. Store updates appear after each store completes its review.
 
