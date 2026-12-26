@@ -7507,11 +7507,14 @@ const RemoteCtrl = (() => {
       });
     }
     const stale = 'nowPlaying' in body && SleepCtrl.notePageReport(body) === false;
+    if ('nowPlaying' in body && !stale) launcher.pagePlayback = !!body.pageSurah;
     for (const k of ['room','nowPlaying','catalog','prayers','mushaf','reading'])
       if (k in body && !(k === 'nowPlaying' && stale)) launcher[k] = stripSecrets(body[k]);
     const qiblaDeg = qiblaFor(settings());
     const prayers = launcher.prayers && Object.assign({}, launcher.prayers, { qiblaDeg });
-    TvMedia.emitEvent({ type: 'remote-state', room: launcher.room, nowPlaying: launcher.nowPlaying, sleep: SleepCtrl.remoteStatus(),
+    const pageRef = SleepCtrl.pageRef();
+    TvMedia.emitEvent({ type: 'remote-state', room: launcher.room, pageRef,
+      nowPlaying: launcher.pagePlayback && !pageRef ? null : launcher.nowPlaying, sleep: SleepCtrl.remoteStatus(),
       prayers, qiblaDeg, mushaf: launcher.mushaf, reading: launcher.reading || null });
     return { ok: true };
   }
@@ -7586,10 +7589,13 @@ const RemoteCtrl = (() => {
     const totalMb = Math.floor(os.totalmem() / 1048576);
     const freeMb = Math.floor(os.freemem() / 1048576);
     const media = aud.state;
+    // An expired page title must never become a control for the native player.
+    const pageRef = SleepCtrl.pageRef();
+    const reportedTrack = launcher.pagePlayback && !pageRef ? null : launcher.nowPlaying;
     const np = media.playing || media.paused
-      ? Object.assign({ title: media.url || 'تلاوة', reciter: '' }, launcher.nowPlaying,
+      ? Object.assign({ title: media.isAdhan ? 'الأذان' : 'تلاوة جارية', reciter: '' }, reportedTrack,
         { playing: media.playing, paused: media.paused, live: media.isLive })
-      : launcher.nowPlaying;
+      : reportedTrack;
     const currentSettings = settings();
     const qiblaDeg = qiblaFor(currentSettings);
     // A connected launcher can stay idle across prayer boundaries, including the last row of the day.
@@ -7603,13 +7609,13 @@ const RemoteCtrl = (() => {
       tv: Object.assign(self(), { deviceId: CustomCtrl.getDeviceId(), version: COMPANION_VERSION }),
       audio: aud,
       nowPlaying: np,
-      pageRef: SleepCtrl.pageRef(),
+      pageRef,
       display: Object.assign({}, displayStatus, { backlight, powerState }),
       backlight,
       powerState,
       sleep: SleepCtrl.remoteStatus(),
       volume: Object.assign({ level: vol.volume, muted: vol.muteStatus }, vol),
-      launcher: { room: launcher.room, nowPlaying: launcher.nowPlaying, prayers: prayersNow, mushaf: launcher.mushaf || null, reading: launcher.reading || null, connected: TvMedia.launcherCount() > 0 },
+      launcher: { room: launcher.room, nowPlaying: reportedTrack, prayers: prayersNow, mushaf: launcher.mushaf || null, reading: launcher.reading || null, connected: TvMedia.launcherCount() > 0 },
       prayers: prayersNow,
       qiblaDeg,
       mushaf: launcher.mushaf || null,

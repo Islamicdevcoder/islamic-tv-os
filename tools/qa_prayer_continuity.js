@@ -1357,3 +1357,41 @@ test('a live launcher resends the current page track promptly after SSE reconnec
   await assert.rejects(ctx.action({action:'stop',pageRef:f.pageRef}),/Playback changed/);
   assert.equal(f.engine.getState().playing,true);
 });
+
+test('a lost page player never supplies the title or transport of a replacement track', async () => {
+  const f = await beforePrayer();
+  const { ctx, time, due, ctrl } = f.rig;
+  const prior = await ctx.state();
+  assert.ok(prior.nowPlaying.title);
+  f.sleep.resetPageReport();
+  const disconnected = await ctx.state();
+  assert.equal(disconnected.pageRef, null);
+  assert.equal(disconnected.nowPlaying, null);
+  assert.equal(disconnected.launcher.nowPlaying, null);
+  const event = await f.remote.publish();
+  assert.equal(event.pageRef, (await ctx.state()).pageRef);
+  assert.ok(event.pageRef && event.pageRef !== prior.pageRef);
+  time.now = due;
+  await ctrl.launcherPlay('fajr');
+  assert.equal(ctx.cur.isAdhan, true);
+  const prayer = await ctx.state();
+  assert.equal(prayer.pageRef, null);
+  assert.equal(prayer.launcher.nowPlaying, null);
+  assert.ok(!prayer.nowPlaying || prayer.nowPlaying.title !== prior.nowPlaying.title);
+  await assert.rejects(ctx.action({ action: 'stop', pageRef: event.pageRef }), /Playback changed/);
+  assert.equal(ctx.cur.isAdhan, true);
+});
+
+test('a hidden or expired page title cannot turn into a generic native Stop', async () => {
+  const f = await beforePrayer();
+  const { ctx, time } = f.rig;
+  time.now += 90001;
+  assert.equal((await ctx.state()).nowPlaying, null);
+  await f.remote.publish();
+  assert.ok((await ctx.state()).nowPlaying);
+  f.remote.report.document.hidden = true;
+  const event = await f.remote.publish();
+  assert.equal(event.nowPlaying, null);
+  assert.equal((await ctx.state()).nowPlaying, null);
+  assert.equal(f.engine.getState().playing, true);
+});

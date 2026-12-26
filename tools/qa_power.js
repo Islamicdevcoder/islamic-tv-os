@@ -640,7 +640,7 @@ function settingsRig(mirror, pendingFile) {
     requireParent: async () => {}, parentError() {}, BLOCKED_AUDIO_RE: /never-match/, qiblaFor: () => null,
     ScholarProgress: { mergeProgress: async () => {}, preferences: async () => ({}) },
     CustomCtrl: { localLanIp: () => '192.0.2.10', get: () => ({}), save: async () => {} },
-    SleepCtrl: { notePageReport() {}, remoteStatus: () => ({ mode: 'off' }) },
+    SleepCtrl: { notePageReport() {}, pageRef: () => null, remoteStatus: () => ({ mode: 'off' }) },
     getNetIdentity: () => ({ ip: '', mac: '' }),
     PowerSaverCtrl: { refreshPrayers() {}, adhanChanged() { rearms.push(Date.now()); }, schedule: () => [],
       markActivity() {}, getConfig: () => ({}) },

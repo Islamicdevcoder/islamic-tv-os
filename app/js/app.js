@@ -3014,6 +3014,7 @@
   function reportRemoteNow(withCatalog, pageReply) {
     if (!hasBridge('reportRemote')) return;
     const np = audioState();
+    const hidePageTrack = np && np.pageSurah && (paused || document.hidden);
     const mst = M.st || (ME && typeof ME.getState === 'function' ? ME.getState() : null);
     let prayersSummary = null;
     if (lastPrayerSnapshot && Array.isArray(lastPrayerSnapshot.rows)) {
@@ -3035,7 +3036,7 @@
       pageSurah: !paused && !document.hidden && np ? np.pageSurah : '',
       pageReply,
       pageSleep: !!(!paused && !document.hidden && np && np.pageSleepEndOfSurah),
-      nowPlaying: np && np.active ? { title: np.title || '', sub: np.sub || (np.mode === 'surah' && !np.localKey && np.subtitle) || '', playing: !!np.playing, mode: np.mode || '' } : null,
+      nowPlaying: np && np.active && !hidePageTrack ? { title: np.title || '', sub: np.sub || (np.mode === 'surah' && !np.localKey && np.subtitle) || '', playing: !!np.playing, mode: np.mode || '' } : null,
       prayers: prayersSummary,
       mushaf: mst ? { page: mst.rightPage || mst.page || 1, leftPage: mst.leftPage || 0, surah: currentSurahNum(), juz: mst.juzNumber || 1, tafsirOpen: !!M.tafsirOpen } : null,
       reading: readingSummary()

@@ -1923,6 +1923,7 @@ html[dir="ltr"] .sbtn b { font-size: 13.5px; }
 «{a}» في وضع السكون|“{a}” is asleep|« {a} » est en veille|“{a}” uykuda|«{a}» بند ہے|“{a}” sedang tidur|“{a}” স্লিপে আছে|“{a}” sedang tidur|«{a}» спит|„{a}“ ist im Ruhezustand|“{a}”正在休眠|«{a}» está en reposo|«{a}» در خواب است|“{a}” स्लीप में है|“{a}” imelala
 سيستجيب فور استيقاظه|It will respond once it wakes|Elle répondra à son réveil|Uyanınca yanıt verecek|جاگتے ہی جواب دے گا|Akan merespons saat menyala|চালু হলেই সাড়া দেবে|Akan bertindak balas apabila hidup|Ответит, когда проснётся|Antwortet nach dem Aufwachen|唤醒后即可响应|Responderá al encenderse|پس از روشن شدن پاسخ می‌دهد|जागते ही जवाब देगा|Itajibu ikiamka
 تلاوة جارية|Recitation playing|Récitation en cours|Tilavet çalıyor|تلاوت جاری ہے|Tilawah diputar|তিলাওয়াত চলছে|Bacaan sedang dimainkan|Идёт чтение|Rezitation läuft|正在诵读|Recitación en curso|تلاوت در حال پخش|तिलावत चल रही है|Usomaji unaendelea
+الأذان|Adhan|Adhan|Ezan|اذان|Azan|আযান|Azan|Азан|Adhan|宣礼|Adhan|اذان|अज़ान|Adhana
 مكتوم|Muted|Muet|Sessiz|خاموش|Bisu|নিঃশব্দ|Senyap|Без звука|Stumm|已静音|Silenciado|بی‌صدا|म्यूट|Kimya
 مكتوم ({a})|Muted ({a})|Muet ({a})|Sessiz ({a})|خاموش ({a})|Bisu ({a})|নিঃশব্দ ({a})|Senyap ({a})|Без звука ({a})|Stumm ({a})|已静音（{a}）|Silenciado ({a})|بی‌صدا ({a})|म्यूट ({a})|Kimya ({a})
 يتوقف الصوت وتنطفئ الشاشة بنهاية السورة|Sound stops and the screen turns off at the end of the surah|Le son s'arrête et l'écran s'éteint à la fin de la sourate|Sure bitince ses durur, ekran kapanır|سورت کے آخر میں آواز اور اسکرین بند ہو جائے گی|Suara berhenti dan layar mati di akhir surah|সূরা শেষে শব্দ ও স্ক্রিন বন্ধ হবে|Bunyi berhenti dan skrin mati pada akhir surah|В конце суры звук и экран выключатся|Am Ende der Sure stoppt der Ton und der Bildschirm geht aus|本章结束后停止声音并关闭屏幕|Al terminar la sura se detiene el sonido y se apaga la pantalla|در پایان سوره صدا قطع و صفحه خاموش می‌شود|सूरह के अंत में आवाज़ रुकेगी और स्क्रीन बंद होगी|Sauti itaacha na skrini kuzima mwisho wa sura
@@ -3307,6 +3308,10 @@ off:إيقاف الأذان|Turn off|Désactiver|Kapat|بند کریں|Matikan|�
       const hasNp = ('np' in d) || ('nowPlaying' in d);
       if (hasNp) {
         remote.np = npFrom(('nowPlaying' in d) ? d.nowPlaying : d.np);
+        if (d.pageRef && remote.np.active) {
+          remote.np.pageRef = d.pageRef;
+          remote.np.paused = !remote.np.playing;
+        }
         if (curTab === 'home') renderNowPlaying(); else dirty.home = true;
       }
       if ('volume' in d && d.volume != null) {
