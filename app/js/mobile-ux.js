@@ -49,6 +49,8 @@
 
   const roomChanges = new MutationObserver(() => {
     gesture = null;
+    // The phone shell restores the originating list position when leaving a reader.
+    if (root.classList.contains('pn-on') && stage.dataset.room === 'home') return;
     window.scrollTo({ top: 0, left: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
   });
   // Counting the same dhikr re-renders its text. Preserve the reader's place.

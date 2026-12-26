@@ -115,7 +115,8 @@
   var ADHKAR_ART = { sabah: 'adhkar-sabah', masa: 'adhkar-masa', prayer: 'adhkar-prayer', sleep: 'adhkar-sleep' };
   var CATS = { 'الحرمين': 'haramain', 'إذاعات': 'stations', 'القراء': 'reciters', 'التفسير والسيرة': 'study' };
   var ST = { active: false, built: false, view: 'shell', tab: 'home', route: null, sheet: null, menu: false,
-    pendingRoute: null, quranSeg: 'surah', lastSig: '', pinOk: false, opener: null };
+    pendingRoute: null, quranSeg: 'surah', lastSig: '', pinOk: false, opener: null,
+    routeY: 0, roomOrigin: null };
   var el = {};
 
   /* ── family hidden sections and Safe Mode ────────────────────────── */
@@ -171,6 +172,12 @@
   function activate() {
     build();
     ST.active = true;
+    // The app's one history entry represents many phone screens. Native scroll restoration
+    // would overwrite the list position just restored by the shell's Back handler.
+    if ('scrollRestoration' in history) {
+      ST.scrollRestoration = history.scrollRestoration;
+      history.scrollRestoration = 'manual';
+    }
     root.classList.add('pn-on');
     applyFontScale();
     el.pn.hidden = false;
@@ -182,6 +189,7 @@
   }
   function deactivate() {
     ST.active = false;
+    if (ST.scrollRestoration) history.scrollRestoration = ST.scrollRestoration;
     closeOverlays(true);
     root.classList.remove('pn-on');
     root.removeAttribute('data-pn-view');
@@ -191,6 +199,7 @@
     root.style.removeProperty('--pn-fs');
     root.style.removeProperty('--pn-home-zoom');
     root.removeAttribute('data-pn-big');
+    root.removeAttribute('data-pn-small');
     if (el.pn) el.pn.hidden = true;
     stopSensor();
     stopTicker();
@@ -234,7 +243,6 @@
     });
     pn.addEventListener('input', onInput);
     el.scrim.addEventListener('click', function () { closeOverlays(); });
-    el.menu.addEventListener('keydown', onMenuKey);
     bindSheetDrag();
     var a = app();
     a.registerLayer(function () { return ST.active && !!(ST.sheet || ST.menu || ST.route || (ST.view === 'shell' && ST.tab !== 'home')); });
@@ -252,6 +260,7 @@
     var a = app();
     if (!a) return;
     var room = a.activeRoom();
+    var returning = room === 'home' && ST.view === 'room';
     if (room === 'home') {
       ST.view = 'shell';
       // The Simple Mode choice is about the bar only: a Home tile still opens a section that is not in it.
@@ -265,6 +274,13 @@
     }
     root.setAttribute('data-pn-view', ST.view);
     showScreen();
+    if (returning) {
+      // A shortcut or deep link may have opened the reader before its tab was ever built.
+      // Rebuild even on repeat visits so Continue reading reflects the page just left.
+      renderScreen(ST.route || ST.tab);
+      window.scrollTo(0, !ST.route && ST.roomOrigin && ST.roomOrigin.tab === ST.tab ? ST.roomOrigin.y : 0);
+      ST.roomOrigin = null;
+    }
     renderNav();
     renderMini();
     a.syncHistory();
@@ -279,6 +295,7 @@
     if (!a) return;
     var tab = TABS.filter(function (t) { return t.id === id; })[0];
     if (!tab || tabHidden(tab)) id = 'home';
+    ST.roomOrigin = null;
     closeOverlays(true);
     ST.route = null;
     ST.pinOk = false;
@@ -288,12 +305,12 @@
       window.scrollTo(0, 0);
       return;
     }
-    var changed = ST.tab !== id || ST.view !== 'shell';
     ST.tab = id;
     if (a.activeRoom() !== 'home') a.showRoom('home');
-    renderScreen(id);
+    if (ST.view === 'shell') renderScreen(id);
     syncView();
-    if (changed) window.scrollTo(0, 0);
+    // Reselecting a long tab is also a way back to its controls.
+    window.scrollTo(0, 0);
   }
   /* Settings always passes the Safe Mode PIN first (the app's guardSafeMode), like the Settings dialog on TV. */
   function route(name) {
@@ -304,6 +321,7 @@
         if (!ST.active) return false;
         a.closeModals();
         if (a.activeRoom() !== 'home') a.showRoom('home');
+        if (!ST.route) ST.routeY = ST.view === 'shell' ? window.scrollY : 0;
         ST.route = 'settings';
         ST.pinOk = safeOn() ? 'pin' : 'open';
         renderSettings();
@@ -322,7 +340,7 @@
     ST.pinOk = false;
     renderScreen(ST.tab);
     syncView();
-    window.scrollTo(0, 0);
+    window.scrollTo(0, ST.routeY);
   }
 
   /* ── overlays: one sheet or the menu at a time ───────────────────── */
@@ -338,6 +356,7 @@
     renderMenu();
     ST.menu = true;
     setInert(true);
+    el.menu.scrollTop = 0;
     el.menu.classList.add('open');
     el.scrim.classList.add('open');
     $$('[data-pn="menu"]', stage).forEach(function (b) { b.setAttribute('aria-expanded', 'true'); });
@@ -357,6 +376,7 @@
     var h = $('h2', el.sheet);
     el.sheet.setAttribute('aria-label', h ? h.textContent : '');
     el.sheet.style.transform = '';
+    el.sheet.scrollTop = 0;
     el.sheet.classList.add('open');
     el.scrim.classList.add('open');
     if (id === 'qibla') startQibla();
@@ -400,26 +420,29 @@
     items[to].focus();
   }
   function bindSheetDrag() {
-    var y0 = null;
+    var y0 = null, pointer = null;
     el.sheet.addEventListener('pointerdown', function (e) {
-      if (!e.target.closest('.handle, .shead') || e.target.closest('button')) return;
+      if (!ST.sheet || !e.isPrimary || e.button !== 0 || !e.target.closest('.handle, .shead') || e.target.closest('button')) return;
+      pointer = e.pointerId;
       y0 = e.clientY;
+      el.sheet.setPointerCapture(pointer);
       el.sheet.style.transition = 'none';
     });
     el.sheet.addEventListener('pointermove', function (e) {
-      if (y0 === null) return;
+      if (y0 === null || e.pointerId !== pointer) return;
       el.sheet.style.transform = 'translateY(' + Math.max(0, e.clientY - y0) + 'px)';
     });
     function end(e) {
-      if (y0 === null) return;
+      if (y0 === null || e.pointerId !== pointer) return;
       var dy = e.clientY - y0;
-      y0 = null;
+      y0 = pointer = null;
       el.sheet.style.transition = '';
       el.sheet.style.transform = '';
-      if (dy > 90) closeOverlays();
+      if (e.type === 'pointerup' && dy > 90) closeOverlays();
     }
     el.sheet.addEventListener('pointerup', end);
     el.sheet.addEventListener('pointercancel', end);
+    el.sheet.addEventListener('lostpointercapture', end);
   }
 
   /* ── TV hand-off (the TV-served Studio owns pairing, PIN and auth) ─ */
@@ -469,6 +492,7 @@
     if (f === 1) root.style.removeProperty('--pn-fs'); else root.style.setProperty('--pn-fs', String(f));
     if (f === 1) root.style.removeProperty('--pn-home-zoom'); else root.style.setProperty('--pn-home-zoom', String(Math.min(1.3, f)));
     root.toggleAttribute('data-pn-big', f > 1.1);
+    root.toggleAttribute('data-pn-small', f < 1);
   }
 
   /* ── rendering ───────────────────────────────────────────────────── */
@@ -481,7 +505,11 @@
   }
   function renderBells() {
     var st = app().state(), box = $('#pn-prayers', el.sheet);
-    if (st && box) box.innerHTML = prayersHtml(st);
+    if (st && box) {
+      box.innerHTML = prayersHtml(st);
+      var warn = $('#pn-bell-warning', el.sheet);
+      if (warn) warn.innerHTML = permWarn(st, false);
+    }
   }
   function renderScreen(id) {
     if (id === 'home') renderHome();
@@ -613,7 +641,7 @@
   function bellsSheetHtml() {
     var st = app().state();
     return sheetHead(T('pn.phoneAdhan'), T(st.nativeAlarms ? 'pn.phoneAdhanSub' : 'pn.phoneAdhanWebSub')) +
-      '<div class="sbody"><div id="pn-prayers">' + prayersHtml(st) + '</div>' + permWarn(st, false) + '</div>';
+      '<div class="sbody"><div id="pn-prayers">' + prayersHtml(st) + '</div><div id="pn-bell-warning" aria-live="polite">' + permWarn(st, false) + '</div></div>';
   }
   function prayerSig(st) {
     return st.rows.map(function (r) { return r.key + r.time + r.next + r.past + (BELL_KEYS.indexOf(r.key) >= 0 ? bellInfo(st, r.key).state : ''); }).join('|') +
@@ -642,6 +670,8 @@
     var a = app(), st = a.state();
     var scr = $('#pn-quran');
     if (!st || !scr) return;
+    var input = $('#pn-surah-q', scr), query = input && input.value;
+    var editing = input && input === document.activeElement;
     var lp = st.lastPage || st.khatmah.lastPage || 1;
     var s = surahAtPage(lp);
     var pct = Math.min(100, Math.round(Math.max(st.khatmah.doneJuz.length / 30, (st.khatmah.lastPage - 1) / 603) * 100));
@@ -664,17 +694,31 @@
         return '<button type="button" role="tab" data-pn="quranSeg" data-arg="' + id + '" aria-selected="' + (seg === id) + '">' + esc(T(names[id])) + '</button>';
       }).join('') + '</div></section>' : '') +
       '<section class="pn-section' + (hidden('mushaf') ? ' first' : '') + '" id="pn-quran-list">' + (seg === 'juz' ? juzHtml(st) : seg === 'radio' ? radiosHtml() : surahsHtml()) + '</section>';
+    var search = $('#pn-surah-q', scr);
+    if (search && query) {
+      search.value = query;
+      filterSurahs(query);
+    }
+    if (search && editing) {
+      search.focus({ preventScroll: true });
+      search.setSelectionRange(input.selectionStart, input.selectionEnd);
+    }
+  }
+  // Match the number printed on the row and common Arabic spellings, without changing the displayed name.
+  function surahKey(s) {
+    return s.trim().toLowerCase().replace(/[٠-٩۰-۹]/g, function (d) { return String(d.charCodeAt(0) & 15); })
+      .replace(/[\u0640\u064b-\u065f\u0670]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي');
   }
   function surahsHtml() {
     return '<label class="pn-search">' + ic('search', 'sm') + '<span class="vh">' + esc(T('pn.findSurah')) + '</span>' +
       '<input type="search" id="pn-surah-q" placeholder="' + esc(T('pn.findSurah')) + '" autocomplete="off" enterkeyhint="search"></label>' +
       '<ul class="pn-list pn-card" id="pn-surahs">' + surahList().map(function (s) {
-        return '<li data-q="' + esc((s.ar + ' ' + s.name + ' ' + s.num).toLowerCase()) + '"><button type="button" class="pn-row" data-pn="openSurah" data-arg="' + s.num + '">' +
+        return '<li data-q="' + esc(surahKey(s.ar + ' ' + s.name + ' ' + s.num)) + '"><button type="button" class="pn-row" data-pn="openSurah" data-arg="' + s.num + '">' +
           '<span class="snum">' + ic('star8') + '<b class="num">' + esc(N(s.num)) + '</b></span>' +
           '<span class="t"><b class="sname">' + esc(s.name) + '</b><span>' + esc(T(s.medinan ? 'pn.medinan' : 'pn.meccan') + ' · ' + TN('pn.ayahsN', s.ayahs, { n: N(s.ayahs) })) + '</span></span>' +
           '<span class="end num">' + esc(T('pn.pageShort', { n: N(s.page) })) + '</span>' +
           '</button></li>';
-      }).join('') + '</ul>';
+      }).join('') + '</ul><p class="pn-note" id="pn-surah-empty" role="status" hidden>' + esc(T('heweny.noResults')) + '</p>';
   }
   function juzHtml(st) {
     var pages = app().juzPages();
@@ -788,13 +832,17 @@
   }
   function anyBellOn(st) { return BELL_KEYS.some(function (k) { return bellInfo(st, k).state !== 'off'; }); }
   /** A one-line warning when an adhan is on but Android will not deliver it on time (or at all). */
-  function permWarn(st, inSettings) {
+  function permissionWarning(st) {
     if (!st.nativeAlarms || !anyBellOn(st)) return '';
-    var p = alarmPerms(), key = p.notify === false ? 'pn.notifyWarn' : p.exact === false ? 'pn.exactWarn' : '';
+    var p = alarmPerms();
+    return p.notify === false ? 'pn.notifyWarn' : p.exact === false ? 'pn.exactWarn' : '';
+  }
+  function permWarn(st, inSettings) {
+    var key = permissionWarning(st);
     if (!key) return '';
-    var act = p.notify === false ? 'alarmNotify' : 'alarmAccess';
+    var notify = key === 'pn.notifyWarn', act = notify ? 'alarmNotify' : 'alarmAccess';
     return '<p class="pn-note warn" role="note">' + esc(T(key)) + '</p>' +
-      (inSettings || !app().hasAction(act) ? '' : '<button type="button" class="pn-btn ghost sm" data-pn="act" data-arg="' + act + '">' + ic('check', 'sm') + '<span>' + esc(T(p.notify === false ? 'pn.permNotify' : 'pn.permAlarm')) + '</span></button>');
+      (inSettings || !app().hasAction(act) ? '' : '<button type="button" class="pn-btn ghost sm" data-pn="act" data-arg="' + act + '">' + ic('check', 'sm') + '<span>' + esc(T(notify ? 'pn.permNotify' : 'pn.permAlarm')) + '</span></button>');
   }
   function permBtn(act, icon, label, ok) {
     return '<button type="button" class="pn-btn ' + (ok ? 'tonal is-ok' : 'ghost') + ' sm" data-pn="act" data-arg="' + act + '">' +
@@ -822,6 +870,7 @@
             '<button type="button" role="radio" data-pn="uiMode" data-arg="advanced" aria-checked="' + !simple + '">' + esc(T('advancedMode')) + '</button>' +
           '</div></li>' +
         (simple ? TABS.map(function (t) {
+          if (tabHidden(t)) return '';
           if (t.id === 'home') return swRow('home', T(t.label), T('pn.homeAlways'), '');
           return swRow(t.icon, T(t.label), '', sw(chosen.indexOf(t.id) >= 0, 'simpleTab', t.id, T(t.label)));
         }).join('') + '<li class="pn-row static note"><p class="pn-note">' + esc(T('pn.minTabs')) + '</p></li>' : '') +
@@ -888,7 +937,7 @@
     var a = app();
     el.menu.setAttribute('aria-label', T('pn.more'));
     el.menu.innerHTML = item('settings', 'gear', T('pn.settings')) + (hidden('qibla') ? '' : item('qibla', 'compass', T('pn.qiblaTitle'))) +
-      item('khatmah', 'users', T('khatmahTitle')) + item('tv', 'remote', T('tvRemoteBtn')) +
+      item('khatmah', 'users', T('khatmahTitle')) +
       item('night', 'moon', T('nightDim')) +
       (a.hasAction('openMasjid') ? item('act', 'mosque', T('masjidMode'), 'openMasjid') : '') +
       (hidden('library') ? '' : item('act', 'library', T('pn.bookSources'), 'openBooks'));
@@ -1129,9 +1178,14 @@
   function onClick(e) {
     var t = e.target.closest('[data-pn]');
     if (!t || t.disabled || !(el.pn.contains(t) || el.home.contains(t))) return;
+    // Exit transitions can still paint the previous menu/sheet for a fraction of a second.
+    if (el.menu.contains(t) !== ST.menu || el.sheet.contains(t) !== !!ST.sheet) return;
     var act = t.getAttribute('data-pn'), arg = t.getAttribute('data-arg');
     var a = app();
     if (!a) return;
+    if (act === 'openPage' || act === 'openSurah' || act === 'openJuz' || act === 'openHadith' || act === 'room') {
+      ST.roomOrigin = { tab: ST.tab, y: window.scrollY };
+    }
     switch (act) {
       case 'tab': goTab(arg); break;
       case 'menu': if (ST.menu) closeOverlays(); else openMenu(t); break;
@@ -1207,21 +1261,34 @@
     if (on) callFirst(window.IslamicAndroid, ['requestNotificationPermission']);
     var st = a.state(), row = st.rows.filter(function (r) { return r.key === key; })[0];
     var name = row ? row.name : key, b = bellInfo(st, key);
-    if (!on) toast(T('pn.adhanSilenced', { name: name }));
-    else if (b.on) toast(T(st.nativeAlarms ? 'pn.adhanWillSound' : 'pn.adhanWillSoundWeb', { name: name }));
-    else toast(T('pn.adhanHeld', { name: name, why: T(b.why === 'visual' ? 'pn.whyVisual' : b.why === 'silence' ? 'pn.whySilence' : 'pn.whyQuiet') }));
+    var warning = on && b.on && permissionWarning(st);
     refresh();
+    if (!on) toast(T('pn.adhanSilenced', { name: name }));
+    else if (warning) {
+      var notice = $('#pn-bell-warning .warn', el.sheet);
+      if (ST.sheet !== 'bells' || !notice || notice.getBoundingClientRect().bottom > window.innerHeight) toast(T(warning));
+    } else if (b.on) toast(T(st.nativeAlarms ? 'pn.adhanWillSound' : 'pn.adhanWillSoundWeb', { name: name }));
+    else toast(T('pn.adhanHeld', { name: name, why: T(b.why === 'visual' ? 'pn.whyVisual' : b.why === 'silence' ? 'pn.whySilence' : 'pn.whyQuiet') }));
   }
   function onInput(e) {
     if (e.target.id !== 'pn-surah-q') return;
-    var q = e.target.value.trim().toLowerCase();
-    $$('#pn-surahs > li').forEach(function (li) { li.hidden = !!q && li.getAttribute('data-q').indexOf(q) < 0; });
+    filterSurahs(e.target.value);
+  }
+  function filterSurahs(value) {
+    var q = surahKey(value), any = false;
+    $$('#pn-surahs > li').forEach(function (li) {
+      li.hidden = !!q && li.getAttribute('data-q').indexOf(q) < 0;
+      if (!li.hidden) any = true;
+    });
+    $('#pn-surahs').hidden = !any;
+    $('#pn-surah-empty').hidden = any;
   }
   function toggleSimpleTab(id) {
     var list = simpleTabs().filter(function (x) { return x !== 'home'; });
     var i = list.indexOf(id);
     if (i >= 0) {
-      if (list.length <= 1) { toast(T('pn.minTabs')); refresh(); return; }
+      // Family-hidden choices stay saved, but cannot count towards the visible minimum.
+      if (visibleTabs().length <= 2) { toast(T('pn.minTabs')); refresh(); return; }
       list.splice(i, 1);
     } else list.push(id);
     lsSet(SIMPLE_KEY, JSON.stringify(list));
@@ -1319,15 +1386,38 @@
   // Safe Mode, family hidden sections, the UI mode or the content lists changed (family sync, the companion, the Settings dialog).
   document.addEventListener('itv:ui-sync', function () {
     if (!ST.active) return;
-    if (ST.route === 'settings' && safeOn() && ST.pinOk !== 'pin') { ST.route = null; ST.pinOk = false; }
+    if (ST.route === 'settings' && safeOn() && ST.pinOk !== 'pin') {
+      closeOverlays(true);
+      ST.route = null;
+      ST.pinOk = false;
+    }
     if (ST.sheet === 'qibla' && hidden('qibla')) closeOverlays(true);
     if (ST.sheet === 'bells' && safeOn() && ST.pinOk !== 'pin') closeOverlays(true);
     syncView();
     refresh();
   });
   document.addEventListener('visibilitychange', function () { if (!document.hidden && ST.active) { applyFontScale(); refresh(); } });
-  document.addEventListener('keydown', function (e) {
-    if (ST.active && e.key === 'Escape' && (ST.sheet || ST.menu)) { e.stopPropagation(); e.preventDefault(); closeOverlays(); }
+  // Run before the shared TV key handler. Its D-pad cursor may still point at a different
+  // Home action behind the menu. Leave native button activation and platform Back intact.
+  window.addEventListener('keydown', function (e) {
+    if (!ST.active || app().topModal()) return;
+    if (e.key === 'Escape' && (ST.sheet || ST.menu)) {
+      e.stopPropagation();
+      e.preventDefault();
+      if (!e.repeat) closeOverlays();
+      return;
+    }
+    var t = e.target;
+    if (!t || !t.closest || !t.closest('#pn, #room-home [data-pn]')) return;
+    if (e.key === 'Enter' || e.key === ' ') {
+      if (t.closest('button')) {
+        e.stopPropagation();
+        if (e.repeat) e.preventDefault();
+      }
+    } else if (ST.menu && /^(ArrowUp|ArrowDown|Home|End)$/.test(e.key)) {
+      e.stopPropagation();
+      onMenuKey(e);
+    }
   }, true);
 
   (function waitReady() {

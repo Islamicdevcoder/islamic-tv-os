@@ -35,8 +35,8 @@ html.pn-on {
   --p-pattern: url('../assets/img/patterns/girih-tile-gold.svg');
   --s-1: .25rem; --s-2: .5rem; --s-3: .75rem; --s-4: 1rem; --s-5: 1.25rem; --s-6: 1.5rem; --s-8: 2rem;
   --gutter: 1rem; --r-card: .75rem; --r-sheet: 1.25rem; --r-thumb: .625rem; --r-pill: 999px;
-  --tap: 3rem; --row: 3.5rem; --nav-h: 4.25rem;
-  --t-title-l: 1.5rem; --t-title: 1.125rem; --t-body: 1rem; --t-body-s: .875rem; --t-caption: .8125rem; --t-quran: 1.75rem;
+  --tap: clamp(44px, 3rem, 64px); --row: 3.5rem; --nav-h: min(4.25rem, 84px);
+  --t-title-l: 1.5rem; --t-title: 1.125rem; --t-body: 1rem; --t-body-s: max(13px, .875rem); --t-caption: max(13px, .8125rem); --t-quran: 1.75rem;
   --sat: env(safe-area-inset-top, 0px); --sab: env(safe-area-inset-bottom, 0px);
   --p-ease: cubic-bezier(.22, .8, .24, 1);
   background: var(--p-bg);
@@ -53,6 +53,10 @@ html.pn-on[data-theme="andalus-sand"] {
   --p-night: var(--alabaster); --p-shadow: color-mix(in srgb, var(--alabaster) 18%, transparent);
 }
 html.pn-on body { background: var(--p-bg); }
+/* The window scrolls. An auto-height scroll container here strands the sticky app bar above the viewport. */
+html.pn-on[data-pn-view="shell"] body,
+html.pn-on[data-pn-view="shell"] #stage.is-mobile-portrait { overflow-y: visible; }
+html.pn-on[data-pn-view="shell"] { scroll-padding-top: calc(var(--sat) + 4rem); }
 
 /* ── The legacy phone chrome steps aside while the shell is showing ── */
 html.pn-on #dock,
@@ -129,6 +133,13 @@ html.pn-on .pn-tvchip .dot-live { display: none; }
 html.pn-on .pn-tvchip.is-paired .dot-live { display: inline-block; }
 html.pn-on .dot-live { width: .5rem; height: .5rem; border-radius: 50%; background: var(--p-live); box-shadow: 0 0 0 3px rgba(54, 160, 122, .22); flex: none; display: inline-block; }
 @container pnbar (max-width: 21rem) { html.pn-on .pn-tvchip .lbl { display: none; } }
+@container pnbar (max-width: 17rem) {
+  html.pn-on .pn-appbar h1 { font-size: min(var(--t-title), 24px); }
+  html.pn-on .pn-appbar h1 small { display: none; }
+  html.pn-on .pn-appbar .pn-tvchip { padding: 0 8px; min-height: 52px; }
+  html.pn-on .pn-appbar .pn-iconbtn { width: 48px; height: 52px; }
+  html.pn-on #pn .pn-appbar svg.i { width: 30px; height: 30px; }
+}
 html.pn-on .pn-appbar { container: pnbar / inline-size; }
 html.pn-on .pn-largetitle { padding: var(--s-2) var(--gutter) var(--s-3); }
 
@@ -168,7 +179,7 @@ html.pn-on .pn-row .rh { display: block; font-size: var(--t-caption); color: var
 /* badges, chips, segmented, buttons, switch, progress */
 html.pn-on .pn-badge {
   display: inline-flex; align-items: center; gap: .3rem; min-height: 1.5rem; padding: 0 .55rem; border-radius: var(--r-pill);
-  font: 700 .8125rem/1.2 var(--f-ui); background: var(--p-accent-wash); color: var(--p-accent-hi); border: 1px solid var(--p-line); white-space: nowrap;
+  font: 700 var(--t-caption)/1.2 var(--f-ui); background: var(--p-accent-wash); color: var(--p-accent-hi); border: 1px solid var(--p-line); white-space: nowrap;
 }
 html.pn-on #pn .pn-badge svg.i { width: .875rem; height: .875rem; }
 html.pn-on .pn-badge.live, html.pn-on .pn-badge.done { color: var(--p-live); border-color: rgba(54, 160, 122, .4); background: rgba(54, 160, 122, .12); }
@@ -185,7 +196,7 @@ html.pn-on .pn-seg button {
   font: 700 var(--t-body-s)/1.2 var(--f-ui); cursor: pointer; display: flex; align-items: center; justify-content: center; gap: .375rem; padding: .25rem .5rem;
 }
 html.pn-on .pn-seg button:is([aria-selected="true"], [aria-checked="true"]) { background: var(--p-accent-grad); color: var(--p-on-accent); }
-html.pn-on .pn-seg button small { font-weight: 600; opacity: .75; font-size: .8125rem; }
+html.pn-on .pn-seg button small { font-weight: 600; opacity: .75; font-size: var(--t-caption); }
 html.pn-on .pn-btn {
   min-height: 3.25rem; padding: 0 1.25rem; border-radius: var(--r-pill); border: 0; display: inline-flex; align-items: center; justify-content: center; gap: .5rem;
   font: 700 var(--t-body)/1.2 var(--f-ui); cursor: pointer; text-decoration: none; color: var(--p-text);
@@ -215,11 +226,12 @@ html.pn-on #pn-nav {
   background: var(--p-sheet); border-top: 1px solid var(--p-line);
 }
 html.pn-on #pn-nav button {
-  flex: 1; min-width: 0; min-height: var(--nav-h); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .2rem;
+  flex: 1 1 auto; min-width: 44px; min-height: var(--nav-h); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .2rem;
   color: var(--p-text-2); background: none; border: 0; padding: .25rem 0; font: 600 var(--t-caption)/1.2 var(--f-ui); cursor: pointer;
 }
 html.pn-on #pn-nav button > span:last-child { max-width: 100%; padding: 0 .125rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-html.pn-on #pn-nav .pill { width: min(3.5rem, 100%); height: 2rem; border-radius: var(--r-pill); display: grid; place-items: center; transition: background .2s; }
+html.pn-on #pn-nav .pill { width: min(3.5rem, 56px, 100%); height: min(2rem, 38px); border-radius: var(--r-pill); display: grid; place-items: center; transition: background .2s; }
+html.pn-on #pn #pn-nav svg.i { width: min(1.5rem, 32px); height: min(1.5rem, 32px); }
 html.pn-on #pn-nav button[aria-current="page"] { color: var(--p-accent-hi); font-weight: 800; }
 html.pn-on #pn-nav button[aria-current="page"] .pill { background: var(--p-accent-wash); box-shadow: inset 0 0 0 1px var(--p-line); }
 html.pn-on #pn-nav[hidden] { display: none; }
@@ -239,7 +251,9 @@ html.pn-on #pn-mini .play { width: 3rem; height: 3rem; border-radius: 50%; borde
 
 /* ── Sheets, menu, scrim (one at a time) ───────────────────────────── */
 html.pn-on #pn-scrim { position: fixed; inset: 0; z-index: 84; background: var(--p-scrim); opacity: 0; pointer-events: none; transition: opacity .25s; }
-html.pn-on #pn-scrim.open { opacity: 1; pointer-events: auto; }
+html.pn-on #pn-scrim.open { opacity: 1; pointer-events: auto; touch-action: pinch-zoom; }
+html.pn-on #pn-menu:not(.open), html.pn-on #pn-sheet:not(.open) { pointer-events: none; }
+html.pn-on #pn-menu, html.pn-on #pn-sheet { overscroll-behavior: contain; }
 html.pn-on .pn-sheet {
   position: fixed; inset: auto 0 0 0; z-index: 85; max-height: 90dvh; display: flex; flex-direction: column; background: var(--p-sheet); color: var(--p-text);
   border-radius: var(--r-sheet) var(--r-sheet) 0 0; border-top: 1px solid var(--p-line); box-shadow: 0 -20px 50px var(--p-shadow);
@@ -248,7 +262,7 @@ html.pn-on .pn-sheet {
 html.pn-on .pn-sheet.open { transform: none; visibility: visible; transition: transform .32s var(--p-ease); }
 html.pn-on .pn-sheet .handle { flex: none; height: 1.5rem; display: grid; place-items: center; cursor: grab; touch-action: none; }
 html.pn-on .pn-sheet .handle::before { content: ""; width: 2.25rem; height: .3rem; border-radius: 9px; background: var(--p-text-3); }
-html.pn-on .pn-sheet .shead { flex: none; display: flex; align-items: flex-start; gap: var(--s-2); padding: 0 .5rem var(--s-3) var(--gutter); }
+html.pn-on .pn-sheet .shead { flex: none; display: flex; align-items: flex-start; gap: var(--s-2); padding: 0 .5rem var(--s-3) var(--gutter); touch-action: pinch-zoom; }
 html.pn-on[dir="rtl"] .pn-sheet .shead { padding: 0 var(--gutter) var(--s-3) .5rem; }
 html.pn-on .pn-sheet .shead > div { flex: 1; min-width: 0; }
 html.pn-on .pn-sheet .shead h2 { margin: 0; font: 700 1.25rem/1.35 var(--f-classic); }
@@ -262,7 +276,9 @@ html.pn-on #pn-menu {
 }
 html.pn-on[dir="rtl"] #pn-menu { transform-origin: top left; }
 html.pn-on #pn-menu.open { transform: none; opacity: 1; visibility: visible; transition: transform .18s var(--p-ease), opacity .18s; }
-html.pn-on #pn-menu .pn-row { min-height: 3rem; padding-block: .25rem; }
+html.pn-on #pn-menu .pn-row { min-height: var(--tap); padding-block: .25rem; padding-inline: min(1rem, 16px); gap: min(.75rem, 12px); }
+html.pn-on #pn-menu .pn-lead-ic { width: min(2.5rem, 48px); height: min(2.5rem, 48px); }
+html.pn-on #pn-menu .pn-lead-ic svg.i { width: min(1.5rem, 32px); height: min(1.5rem, 32px); }
 html.pn-on #pn-menu .pn-row svg.i { color: var(--p-accent); }
 html.pn-on #pn-menu .t b { font-weight: 600; }
 html.pn-on #pn-menu hr { border: 0; height: 1px; background: var(--p-hair); margin: .25rem 0; }
@@ -313,7 +329,7 @@ html.pn-on .prow .pn-row { min-height: var(--row); padding-block: .25rem; paddin
 html.pn-on .p-ic { width: 2.25rem; height: 2.25rem; display: grid; place-items: center; color: var(--p-accent); flex: none; }
 html.pn-on #pn .p-ic svg.i { width: 1.375rem; height: 1.375rem; }
 html.pn-on .p-time { font: 700 1.125rem/1.1 var(--f-ui); min-width: 4.5rem; text-align: end; white-space: nowrap; }
-html.pn-on .p-time small { font-size: .8125rem; font-weight: 600; color: var(--p-text-2); margin-inline-start: .25rem; }
+html.pn-on .p-time small { font-size: var(--t-caption); font-weight: 600; color: var(--p-text-2); margin-inline-start: .25rem; }
 html.pn-on .prow .bell { color: var(--p-accent-hi); }
 html.pn-on .prow .bell[aria-checked="false"] { color: var(--p-text-3); }
 /* Set to sound but silent now (quiet hours, on-screen only): muted bell in the text colour, never the accent. */
@@ -368,7 +384,8 @@ html.pn-on #room-home svg.i { width: 20px; height: 20px; flex: none; fill: none;
 /* Settings is the first row of the menu: without its icon the khatmah progress fits. */
 html.pn-on #room-home :is(#tb-more-btn, #platforms-pill, .tb-pills > [data-action="settings"]) { display: none !important; }
 /* The Android app's own pairing button does what the shell's TV button beside it already does. */
-html.pn-on #room-home #phone-connect { display: none !important; }
+html.pn-on #room-home #phone-connect, html.pn-on #room-home #home-tv-pill { display: none !important; }
+html.pn-on #stage.is-mobile-portrait .tb-loc { min-height: 44px; }
 html.pn-on[data-pn-mini] #room-home #home-np { display: none !important; }
 html.pn-on #room-home .pn-off { display: none !important; }
 html.pn-on #stage.is-mobile-portrait .tb-pills > button { width: 44px; height: 44px; cursor: pointer; }
@@ -381,9 +398,27 @@ html.pn-on[data-pn-big] #stage.is-mobile-portrait .tb-pills #khatmah-btn { flex:
 html.pn-on #stage.is-mobile-portrait .tb-pills:has(:is(#kahf-btn, #eid-btn, #tarawih-btn):not([hidden])) > button:not(#khatmah-btn, .pn-h-tv) { width: 44px; height: 44px; }
 html.pn-on #stage.is-mobile-portrait .tb-pills:has(:is(#kahf-btn, #eid-btn, #tarawih-btn):not([hidden])) > .pn-h-tv { width: auto; height: 44px; padding: 0 14px; }
 html.pn-on[data-pn-big] #stage.is-mobile-portrait .prayer-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+/* The actual prayer panel can be much narrower than the viewport in landscape or with system zoom. */
+html.pn-on #stage.is-mobile-portrait .mihrab { container: prayers / inline-size; }
+@container prayers (max-width: 320px) {
+  html.pn-on #stage.is-mobile-portrait .mihrab-crown { flex-direction: column; gap: 4px; }
+  html.pn-on #stage.is-mobile-portrait .analog { width: 44px; height: 44px; }
+  html.pn-on #stage.is-mobile-portrait .next-ribbon { align-self: stretch; justify-content: center; }
+}
+@container prayers (max-width: 279px) {
+  html.pn-on #stage.is-mobile-portrait .prayer-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container prayers (max-width: 219px) {
+  html.pn-on #stage.is-mobile-portrait .mihrab-content { grid-template-columns: minmax(0, 1fr); }
+  html.pn-on #stage.is-mobile-portrait .mihrab-crown { flex-direction: row; gap: 8px; }
+}
 html.pn-on[dir="rtl"] #stage.is-mobile-portrait .pr-row:has(.pn-tb) .pr-time { padding-left: 14px; }
 html.pn-on:not([dir="rtl"]) #stage.is-mobile-portrait .pr-row:has(.pn-tb) .pr-time { padding-right: 14px; }
 @media (max-width: 380px) {
+  html.pn-on #stage.is-mobile-portrait .tb-pills #khatmah-btn { flex-basis: 100%; }
+  html.pn-on #stage.is-mobile-portrait .tb-pills { justify-content: center; }
+  html.pn-on[data-pn-big] #stage.is-mobile-portrait .tb-pills > .pn-h-tv { padding-inline: 6px; }
+  html.pn-on[data-pn-big] #stage.is-mobile-portrait .tb-pills { column-gap: 4px; }
   /* "Next" beside a long prayer name does not fit a third of the row; the gold tile already says it. */
   html.pn-on:not([lang="ar"]):not([data-pn-big]) #stage.is-mobile-portrait .pr-row:is(.is-next, .is-soon) .pr-name::after { display: none; }
 }
@@ -397,10 +432,15 @@ html.pn-on #room-home .pn-tb svg.i { position: absolute; bottom: 9px; inset-inli
 html.pn-on .pn-tb.is-on { color: var(--gold-hi); }
 html.pn-on .pr-row:is(.is-next, .is-soon) .pn-tb { color: var(--navy-900); }
 /* The system font size: the Home room is laid out in px, so it is zoomed (up to 1.3, where three tiles still fit). */
-html.pn-on #room-home :is(.topbar, .home-stage) { zoom: var(--pn-home-zoom, 1); }
+html.pn-on #room-home :is(.topbar, .home-stage) { zoom: max(1, var(--pn-home-zoom, 1)); }
 html.pn-on .pn-tb:active { background: var(--gold-wash); }
 html.pn-on .pn-tb:focus-visible, html.pn-on .tb-pills > button:focus-visible { outline: 2px solid var(--gold-hi); outline-offset: 2px; }
-html.pn-on[data-pn-screen="home"] #pn-menu { top: calc(var(--sat) + 7.25rem); max-height: calc(100dvh - var(--sat) - 12.5rem); }
+/* Leave the menu a usable scroll area even with large text on a short phone. */
+html.pn-on[data-pn-screen="home"] #pn-menu {
+  --menu-offset: min(7.25rem, 16dvh);
+  top: calc(var(--sat) + var(--menu-offset));
+  max-height: calc(100dvh - var(--sat) - var(--sab) - var(--menu-offset) - 12px);
+}
 
 /* ── Feature card (Quran continue, suggested adhkar) ──────────────── */
 html.pn-on .pn-feature {
@@ -423,18 +463,20 @@ html.pn-on .pn-artic { display: grid; place-items: center; background: var(--art
 html.pn-on #pn .pn-artic svg.i { width: 1.75rem; height: 1.75rem; }
 html.pn-on .snum { position: relative; width: 2.75rem; height: 2.75rem; display: grid; place-items: center; flex: none; color: var(--p-accent); }
 html.pn-on #pn .snum svg.i { position: absolute; inset: 0; width: 100%; height: 100%; stroke-width: 1.2; }
-html.pn-on .snum b { position: relative; font: 700 .875rem/1 var(--f-ui); color: var(--p-text); }
+html.pn-on .snum b { position: relative; font: 700 var(--t-body-s)/1 var(--f-ui); color: var(--p-text); }
 html.pn-on .pn-row .t b.sname { font: 700 1.25rem/1.35 var(--f-classic); }
 html.pn-on .pn-search { display: flex; align-items: center; gap: .5rem; min-height: 3rem; padding: 0 1rem; border-radius: var(--r-pill); background: var(--p-surface); border: 1px solid var(--p-line); color: var(--p-text-2); }
 html.pn-on .pn-search input { flex: 1; min-width: 0; min-height: 2.75rem; border: 0; background: none; color: var(--p-text); font: 500 var(--t-body)/1.2 var(--f-ui); outline: none; }
-html.pn-on .pn-search input::placeholder { color: var(--p-text-3); }
+html.pn-on .pn-search input::placeholder { color: var(--p-text-2); }
+html.pn-on .pn-search:focus-within { border-color: var(--p-accent-hi); }
+html.pn-on #pn-surahs { margin-top: var(--s-2); }
 html.pn-on .juz-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .375rem; }
 html.pn-on .juz {
   position: relative; min-height: 3.5rem; border-radius: .625rem; border: 1px solid var(--p-hair); background: var(--p-surface); color: var(--p-text);
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .125rem; cursor: pointer; font-family: var(--f-ui); padding: 0;
 }
 html.pn-on .juz b { font-size: 1rem; line-height: 1; }
-html.pn-on .juz span { font-size: .8125rem; color: var(--p-text-3); }
+html.pn-on .juz span { font-size: var(--t-caption); color: var(--p-text-2); }
 html.pn-on .juz.done { background: var(--p-accent-wash); border-color: var(--p-line); }
 html.pn-on .juz.cur { border: 2px solid var(--p-accent-hi); }
 html.pn-on .pn-empty { display: flex; flex-direction: column; align-items: center; gap: .375rem; text-align: center; padding: 2rem 1.5rem; color: var(--p-text-2); }
@@ -453,7 +495,7 @@ html.pn-on .tool > span:not(.pn-lead-ic) { font-size: var(--t-body-s); color: va
 html.pn-on .swatches { display: flex; gap: .25rem; justify-content: space-between; }
 html.pn-on .swatch {
   flex: 1; min-width: 0; min-height: 4.75rem; display: flex; flex-direction: column; align-items: center; gap: .375rem; padding: .25rem 0; border: 0; background: none;
-  color: var(--p-text-2); font: 600 .8125rem/1.25 var(--f-ui); cursor: pointer; text-align: center;
+  color: var(--p-text-2); font: 600 var(--t-caption)/1.25 var(--f-ui); cursor: pointer; text-align: center;
 }
 html.pn-on .swatch .sw { width: 3rem; height: 3rem; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .15); box-shadow: 0 0 0 3px transparent; flex: none; }
 html.pn-on .swatch[aria-checked="true"] { color: var(--p-accent-hi); }
@@ -487,7 +529,7 @@ html.pn-on .compass.aligned .c-heading { fill: var(--p-accent-hi); }
 html.pn-on .q-live { display: flex; gap: .5rem; align-items: flex-start; margin: .75rem 0; font-size: var(--t-body-s); color: var(--p-text-2); line-height: 1.6; }
 html.pn-on .q-live .dot-live { margin-top: .45rem; }
 html.pn-on .q-live.off .dot-live { background: var(--p-text-3); box-shadow: none; }
-html.pn-on .q-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; margin-bottom: 1rem; }
+html.pn-on .q-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(7rem, 100%), 1fr)); gap: .5rem; margin-bottom: 1rem; }
 html.pn-on .q-stats div { padding: .75rem; border-radius: var(--r-card); background: var(--p-surface); border: 1px solid var(--p-line); min-width: 0; }
 html.pn-on .q-stats span { display: block; font-size: var(--t-caption); color: var(--p-text-2); }
 html.pn-on .q-stats b { font-size: var(--t-body); }
@@ -582,21 +624,48 @@ html.pn-on[data-pn-mini] #toast { bottom: calc(var(--nav-h) + var(--sab) + 5rem)
 
 /* ── Landscape phones: the nav stays, the content gets the width ──── */
 @media (orientation: landscape) and (max-height: 500px) {
-  html.pn-on { --nav-h: 3.5rem; }
-  html.pn-on #pn-nav .pill { height: 1.75rem; }
-  html.pn-on #pn-nav button { flex-direction: row; gap: .375rem; }
+  html.pn-on { --nav-h: 56px; }
+  html.pn-on #pn-nav .pill { width: 40px; height: 28px; flex: none; }
+  html.pn-on #pn #pn-nav svg.i { width: 24px; height: 24px; }
+  html.pn-on #pn-nav button { flex-direction: row; gap: 4px; font-size: clamp(13px, var(--t-caption), 16px); }
+  html.pn-on #pn-nav button > .lbl { min-width: 0; }
+  html.pn-on .pn-appbar { min-height: calc(var(--sat) + 56px); padding-block: calc(var(--sat) + 4px) 4px; }
+  html.pn-on .pn-appbar .pn-iconbtn { width: 48px; height: 48px; }
+  html.pn-on .pn-appbar .pn-tvchip { min-height: 44px; }
+  html.pn-on[data-pn-big] .pn-appbar h1 small { display: none; }
+  html.pn-on .pn-appbar h1 { font-size: min(var(--t-title), 26px); }
+  html.pn-on #pn-menu { top: calc(var(--sat) + 52px); max-height: calc(100dvh - var(--sat) - var(--sab) - 64px); }
   html.pn-on .pn-section, html.pn-on .pn-largetitle { max-width: 40rem; margin-inline: auto; }
   html.pn-on #pn-screens .pn-section { padding-inline: var(--gutter); margin-inline: auto; }
   html.pn-on .pn-sheet { inset-inline: max(0px, calc(50vw - 20rem)); }
   html.pn-on #dhikr-focus:not(.is-dim) .df-count { width: 6rem !important; height: 6rem !important; }
 }
-/* ── Largest system font on the narrowest phones (about 200% at 360 px, under 12 rem of width) ── */
-html.pn-on #pn-nav { container-type: inline-size; }
-@container (max-width: 13rem) {
-  /* Icons only; the label stays for screen readers. */
-  html.pn-on #pn-nav button > .lbl { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+@media (orientation: landscape) and (max-height: 500px) and (max-width: 700px) {
+  html.pn-on #pn-nav button { flex-direction: column; gap: 0; }
+  html.pn-on #pn-nav .pill { height: 26px; }
 }
+/* Scroll the heading with the sheet when a translated subtitle could crowd out every row. */
+@media (max-height: 540px) {
+  html.pn-on .pn-sheet { overflow-y: auto; max-height: calc(100dvh - var(--sat) - 12px); }
+  html.pn-on .pn-sheet .sbody { flex: none; overflow: visible; }
+  html.pn-on .pn-sheet .shead { touch-action: pan-y pinch-zoom; }
+  html.pn-on .pn-sheet .handle { height: 24px; }
+}
+/* At smaller system sizes allow the body text to scale down while protecting small print and touch areas. */
+html.pn-on[data-pn-small] #pn :is(button, input) { min-height: 44px; min-width: 44px; }
+/* Keep the words on all five tabs, including at large system sizes. */
+html.pn-on #pn-nav button > .lbl { font-size: min(1em, max(13px, 4vw)); }
 @container (max-width: 11.5rem) {
+  html.pn-on .pn-row { padding-inline: 12px; gap: 8px; }
+  html.pn-on .pn-row .t b.sname { font-size: var(--t-body); }
+  html.pn-on .snum { width: 56px; height: 56px; }
+  html.pn-on .snum b { font-size: 18px; }
+  html.pn-on .pn-switch { width: 68px; height: 56px; }
+  html.pn-on .pn-switch::before { width: 64px; height: 40px; }
+  html.pn-on .pn-switch::after { width: 30px; height: 30px; top: 13px; inset-inline-start: 7px; }
+  html.pn-on .pn-switch[aria-checked="true"]::after { inset-inline-start: 31px; }
+  html.pn-on[dir="rtl"] .pn-switch::after { right: 7px; }
+  html.pn-on[dir="rtl"] .pn-switch[aria-checked="true"]::after { right: 31px; }
   html.pn-on #pn .pn-seg { flex-wrap: wrap; border-radius: var(--r-card); }
   html.pn-on #pn .pn-seg button { flex-basis: 100%; }
   html.pn-on .swatches { grid-template-columns: repeat(2, minmax(0, 1fr)); }
