@@ -636,7 +636,6 @@
   function applyUiMode(mode) {
     notifyUiSync();
     SEC.hide(S.hiddenTabs);
-    if (hiddenRoom(activeRoom)) showRoom('home');
     if (window.FamilySync) window.FamilySync.applyHiddenTabsStyle(S.hiddenTabs);
     invalidateFocusCache();
     const m = mode === 'simple' ? 'simple' : 'advanced';
@@ -646,11 +645,17 @@
     if (document.body) document.body.classList.toggle('simple-mode', m === 'simple');
     if (changed) invalidateFocusCache();
     // v5.5: Simple Mode keeps the Scholars room (libraries only, no raw YouTube feed); the TV section stays advanced-only.
-    if (advancedOnly(activeRoom)) {
+    if (hiddenRoom('library') && topModal() === $('#books-modal')) closeModal();
+    if (hiddenRoom('qibla') && topModal() === $('#qibla-modal')) closeModal();
+    if (hiddenRoom('adhkar') && DF.open) closeDhikrFocus();
+    if (hiddenRoom('channels') && topModal() === $('#picker-modal') && PK.tag === 'stream') closeModal();
+    if (hiddenRoom(activeRoom) || advancedOnly(activeRoom)) {
       showRoom('home');
     } else if (changed && activeRoom === 'youtube') {
       ROOM_ENTER.youtube();
     }
+    // Family changes can hide just the focused tile, tab or shortcut without changing rooms.
+    if (Focus.cur && (!isUsable(Focus.cur) || !inLayer(Focus.cur))) setFocus(defaultFocus());
   }
   function applyLargePrint(on) {
     if (on) document.documentElement.dataset.fs = 'large';
@@ -2132,7 +2137,9 @@
     let list = [];
     if (filter === FAV_FILTER) {
       list = favoriteCards(metaById);
-      if (!list.length) S.cardFilter = '';
+      // Saved favourites can belong to a book that hasn't loaded yet. Keep the
+      // choice through first paint so onLibraryUpdate can restore the right pool.
+      if (!list.length && (!S.favoriteIds.length || !LOADER || !LOADER.isLoaded || ALL_BOOK_IDS.every(id => LOADER.isLoaded(id)))) S.cardFilter = '';
     } else if (filter && ALL_BOOK_IDS.indexOf(filter) >= 0) {
       list = bookCards(filter, metaById);
       if (!list.length && !(LOADER && LOADER.loadBook)) S.cardFilter = '';
@@ -2343,8 +2350,10 @@
     const adding = i < 0;
     if (adding) { favs.push(target); while (favs.length > MAX_FAVORITES) favs.shift(); } else favs.splice(i, 1);
     S.favoriteIds = favs;
+    const removingFromFilter = !adding && S.cardFilter === FAV_FILTER;
+    if (removingFromFilter && !favs.length) S.cardFilter = '';
     saveSettings();
-    if (!adding && S.cardFilter === FAV_FILTER) rebuildPool({ keepIndex: true });
+    if (removingFromFilter) rebuildPool({ keepIndex: true });
     updateReadingChrome();
     if (topModal() === $('#books-modal')) renderBooksModal();
     toast(adding ? ('★ ' + TT('readingFavSaved', 'في المفضلة')) : TT('readingFavAdd', 'إضافة للمفضلة') + ' ✕');
@@ -2626,7 +2635,7 @@
   }
 
   /* ══════════════════════════════════════════════════════════ focus engine (spatial D-pad) */
-  const Focus = { cur: null, roomMem: {} };
+  const Focus = { cur: null, roomMem: {}, tabbing: false };
   // fable-010: in the phone layout the D-pad ring (.is-focused) shows only while the last input was a key press,
   // so a tap or a deep link never leaves a gold ring that looks like a selection. Focus.cur is still tracked.
   let keyInput = false;
@@ -2638,6 +2647,7 @@
   }, true);
   document.addEventListener('pointerdown', () => {
     keyInput = false;
+    Focus.tabbing = false;
     if (Focus.cur && quietFocus()) Focus.cur.classList.remove('is-focused');
   }, true);
   const modalStack = [];
@@ -2801,6 +2811,8 @@
         el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
         invalidateFocusCache();
       }
+    } else if (Focus.tabbing && el !== document.activeElement && el.tagName === 'BUTTON') {
+      el.focus({ preventScroll: true });
     } else if (document.activeElement && document.activeElement.matches(NATIVE_FOCUS)) {
       document.activeElement.blur();
     }
@@ -2818,7 +2830,10 @@
   function findBest(curItem, items, dir) {
     const cur = curItem.el, a = curItem.r, acx = curItem.cx, acy = curItem.cy;
     const horiz = dir === 'left' || dir === 'right';
-    let best = null, bestScore = Infinity;
+    // These controls form horizontal rows, even with a wide space between filters and pages.
+    const rowOnly = horiz && (cur.dataset.zone === 'dock' || cur.dataset.zone === 'satf' || cur.dataset.zone === 'satpager');
+    const settingsRows = !horiz && IS_TV && topModal() === $('#settings-modal');
+    let best = null, bestScore = Infinity, nearest = Infinity;
     for (let k = 0; k < items.length; k++) {
       const it = items[k];
       const el = it.el;
@@ -2830,6 +2845,7 @@
         if (!ok) continue;
         primary = dir === 'left' ? Math.max(0, a.left - b.right) : Math.max(0, b.left - a.right);
         overlap = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+        if (rowOnly && (overlap <= 0 || (cur.dataset.zone === 'dock' && el.dataset.zone !== 'dock'))) continue;
         ortho = Math.abs(bcy - acy);
       } else {
         // fable-001 / opus-005: a candidate must clear the current item's centre. The focused card is lifted 4px and
@@ -2838,6 +2854,14 @@
           (bcy > acy + 1 && b.bottom > a.bottom + 1 && b.top > acy);
         if (!ok) continue;
         primary = dir === 'up' ? Math.max(0, a.top - b.bottom) : Math.max(0, b.top - a.bottom);
+        // Settings alternates full and short rows. Move one line at a time even if
+        // a more distant control lines up better. Close is fixed above the scroll area.
+        if (settingsRows) {
+          const distance = it.scInfo ? Math.abs(bcy - acy) : Infinity;
+          if (distance > nearest + 12) continue;
+          if (distance < nearest - 12) bestScore = Infinity;
+          nearest = Math.min(nearest, distance);
+        }
         overlap = Math.min(a.right, b.right) - Math.max(a.left, b.left);
         ortho = Math.abs(bcx - acx);
       }
@@ -2865,9 +2889,14 @@
         setFocus(defaultFocus());
         return;
       }
+      if (dir === 'down' && IS_TV && topModal() === $('#settings-modal') && cur.closest('.modal-head')) {
+        setFocus(firstUsable('#set-uimode .is-on') || firstUsable('#settings-body [data-focusable]'));
+        return;
+      }
       let best = findBest(curItem, items, dir);
       // Finish scrollable content before moving through the player to the dock.
       const curDock = cur.dataset.zone === 'dock';
+      if (curDock && dir === 'down') return; // offscreen rows can extend below the fixed dock
       if (dir === 'down' && !curDock && (!best || best.el.dataset.zone === 'dock' || best.el.dataset.zone === 'gnp')) {
         const roomItems = items.filter((it) => it.el.dataset.zone !== 'dock' && it.el.dataset.zone !== 'gnp');
         best = findBest(curItem, roomItems, dir) || items.find((it) => it.el.id === 'gnp-toggle') || best;
@@ -2875,8 +2904,6 @@
       if (!best) return;
       let targetItem = best;
       const bestDock = best.el.dataset.zone === 'dock';
-      // Past the last tab the focus stays on it instead of jumping up into the room.
-      if (curDock && !bestDock && (dir === 'left' || dir === 'right')) return;
       if (bestDock && !curDock) {
         const act = activeDockEl();
         if (act) {
@@ -2936,6 +2963,8 @@
   }
 
   function onFocusChanged(el) {
+    // Moving away cancels a deferred OK, including a later return to the same card.
+    if (CH.want && (el.dataset.action !== 'openFav' || el.dataset.arg !== CH.want.arg)) CH.want = null;
     if (activeRoom !== 'mushaf') return;
     const book = bookEl();
     if (el !== book && M.cursor >= 0) exitCursor();
@@ -3044,6 +3073,7 @@
     }
     if (name === 'home') { if (!paused) scheduleTick(); startCardTimer(); }
     else { stopCardTimer(); if (P && clock) updatePrayerBanner(cachedPrayerState(Date.now()).ps, Date.now()); if (!paused) scheduleTick(); }
+    if (topModal() || ND.open || MJ.open) return; // a family update can change the room behind an overlay
     const keepDock = !!opts.fromDock;
     if (keepDock) { setFocus(activeDockEl()); return; }
     const mem = Focus.roomMem[name];
@@ -3066,6 +3096,12 @@
     if (familyOpen()) { window.FamilySync.closeModal(); return true; }
     if (DM.blackFallback) { hideBlackFallback(); DM.step = 0; bridge('setDisplayMode', 0, user); return true; }
     if (bannerVisible) { dismissPrayerBanner(); return true; }
+    if (topModal() === $('#picker-modal') && PK.parents.length) {
+      const parent = PK.parents.pop();
+      openPicker(parent.options);
+      setFocus($('#picker-grid').children[parent.index]);
+      return true;
+    }
     if (topModal()) { closeModal(); return true; }
     if (RM.open) { closeReading(); return true; }
     if (window.RamadanMode && typeof window.RamadanMode.handleBack === 'function' && window.RamadanMode.handleBack()) return true;
@@ -3299,6 +3335,10 @@
     });
     $('#nd-qs-mushaf').hidden = hiddenRoom('mushaf');
     $('#nd-qs-sleep').hidden = hiddenRoom('adhkar');
+    if (ND.open && !DF.open && !topModal() && Focus.cur && Focus.cur.matches('.nd-qs') && Focus.cur.hidden) {
+      invalidateFocusCache();
+      setFocus(defaultFocus());
+    }
     const sub = $('#nd-qs-mushaf-sub');
     if (!sub) return;
     const ms = mushafState();
@@ -3363,7 +3403,7 @@
     }
     if (wasActive !== active) invalidateFocusCache();
     if (ND.open && !DF.open && !topModal() && (wasActive !== active || !isUsable(Focus.cur))) {
-      setFocus(active ? $('#nd-toggle') : $('#nd-qs-mushaf'));
+      setFocus(ndFocus(st, $('#night-dim-overlay')));
     }
   }
   function syncGlobalNowPlaying(st) {
@@ -4828,7 +4868,8 @@
       $('small', apps.previousElementSibling).hidden = $('#room-tv .rh-title p').hidden = true;
     }
     const noSat = !caps.hasSatellite, sat = $('#sat-grid');
-    sat.hidden = $('#sat-count').parentNode.hidden = $('.sat-tools').hidden = noSat;
+    sat.hidden = $('#sat-count').parentNode.hidden = noSat;
+    $('.sat-tools').hidden = noSat || !CH.list.length;
     // Live on a TV with a tuner is the dish's Islamic channels; elsewhere the streams, "opens in your browser".
     [['#ch-fav-title', noSat ? 'pcStreams' : 'secFavChannels'], ['#ch-fav-sub', noSat ? 'pcStreamsSub' : 'secFavChannelsSub']].forEach((p) => {
       $(p[0]).setAttribute('data-i18n', p[1]);
@@ -4920,7 +4961,7 @@
     else toast(T('chSatMissing')); // the card now says how it can be opened: a second OK decides
   }
   function paintSatState() {
-    $('#sat-count').textContent = CH.list.length ? T('chSatCount', { n: N(CH.list.length) }) : CH.failed ? '' : T('satReading');
+    $('#sat-count').textContent = CH.list.length || CH.at ? T('chSatCount', { n: N(CH.list.length) }) : CH.failed ? '' : T('satReading');
     const dish = liveFromDish();
     $$('.sat-fail').forEach((el) => {
       const hide = !CH.failed || (el.closest('#room-channels') && !dish);
@@ -4941,8 +4982,8 @@
     if (canOpenLive(ch)) items.push({ label: outsideLabel(ch), value: 'open' });
     if (!items.length) { toast(T('tstChannelMissing')); return; }
     items.push({ label: T('pinCancel'), value: '' });
-    openPicker({ title: channelText(ch, 'name'), sub: dish ? T(CH.failed ? 'chSatFail' : 'chSatMissing') : T('chOnline'), cols: items.length, items, onPick: (it) => {
-      if (it.value === 'open') openLive(ch);
+    openPicker({ tag: 'stream', channelId: id, title: channelText(ch, 'name'), sub: dish ? T(CH.failed ? 'chSatFail' : 'chSatMissing') : T('chOnline'), cols: items.length, items, onPick: (it) => {
+      if (it.value === 'open') openLive(channelById(id));
       else if (it.value === 'retry') ACTIONS.satRetry();
     } });
   }
@@ -4970,6 +5011,8 @@
   const byArg = (box, arg) => $$('[data-arg]', box).find((el) => el.dataset.arg === arg);
   function channelCards(grid, action, list, status, empty) {
     const focusArg = Focus.cur && grid.contains(Focus.cur) ? Focus.cur.dataset.arg : null;
+    const picker = $('#picker-modal');
+    const opener = picker._prevFocus && grid.contains(picker._prevFocus) ? picker._prevFocus.dataset.arg : null;
     grid.innerHTML = list.map((ch) =>
       '<button class="ch-card' + (ch.art ? ' has-art' : '') + '" data-focusable data-zone="chf" data-action="' + action + '" data-arg="' + esc(ch.id) + '">' +
       (ch.art ? '<span class="card-art-bg" style="background-image:url(\'' + esc(ch.art) + '\')"></span>' : '') +
@@ -4978,7 +5021,10 @@
       '</span>' +
       '<span class="ch-text"><b>' + esc(channelText(ch, 'name')) + '</b><small>' + esc(channelText(ch, 'subtitle')) + '</small>' + status(ch) + '</span></button>').join('') || empty;
     invalidateFocusCache();
-    if (focusArg != null && inLayer(grid)) setFocus(byArg(grid, focusArg) || defaultFocus(), { noScroll: true });
+    if (opener != null) picker._prevFocus = byArg(grid, opener);
+    // A guide update can withdraw the channel while its confirmation is open.
+    if (topModal() === picker && PK.tag === 'stream' && !byArg(grid, String(PK.options.channelId))) closeModal();
+    if (focusArg != null && inLayer(grid)) setFocus(byArg(grid, focusArg) || defaultFocus());
   }
   /** A TV with a tuner shows the Islamic channels from its own dish, whether or not its launcher can open web pages. */
   const liveFromDish = () => !!capabilities().hasSatellite;
@@ -5020,18 +5066,22 @@
     // The first tile opens the tuner, so its own input is not listed again.
     const inputs = (res && Array.isArray(res.inputs) ? res.inputs : []).filter((a) => a && !a.hidden && !isTuner(a)).map((a) => ({ kind: 'input', id: a.id || a.inputId || a.appId, title: a.label || a.title || a.name || a.id, icon: a.icon || a.iconUrl || '' }));
     const caps = capabilities();
-    CH.tiles = caps.isAndroidTv ? apps : caps.hasLgApps ? [{ kind: 'live', id: 'live', title: T('liveTv'), icon: '' }, { kind: 'lg', id: 'lg', title: T('lgHome'), icon: '' }].concat(apps, inputs) : [];
     const row = $('#apps-row');
-    const kept = Focus.cur && row.contains(Focus.cur) ? Focus.cur.dataset.arg : null;
+    const kept = Focus.cur && row.contains(Focus.cur) ? CH.tiles[+Focus.cur.dataset.arg] : null;
+    CH.tiles = caps.isAndroidTv ? apps : caps.hasLgApps ? [{ kind: 'live', id: 'live', title: T('liveTv'), icon: '' }, { kind: 'lg', id: 'lg', title: T('lgHome'), icon: '' }].concat(apps, inputs) : [];
     row.previousElementSibling.hidden = row.hidden = !CH.tiles.length;
     row.innerHTML = CH.tiles.map((t, i) => {
       const glyph = t.kind === 'live' ? ic('satellite') : t.kind === 'lg' ? ic('home') : t.kind === 'input' ? ic('hdmi') : esc(String(t.title || '?').trim().charAt(0));
+      const label = t.kind === 'live' ? ' data-i18n="liveTv"' : t.kind === 'lg' ? ' data-i18n="lgHome"' : '';
       return '<button class="app-tile" data-focusable data-zone="apps" data-action="openTile" data-arg="' + i + '">' +
         '<span class="app-icon' + (t.icon ? ' has-img' : '') + '">' + (t.icon ? '<img alt="" loading="lazy" decoding="async" width="72" height="72" src="' + esc(t.icon) + '">' : glyph) + '</span>' +
-        '<span>' + esc(t.title) + '</span></button>';
+        '<span' + label + '>' + esc(t.title) + '</span></button>';
     }).join('');
     invalidateFocusCache();
-    if (kept != null && inLayer(row)) setFocus($('[data-arg="' + kept + '"]', row) || defaultFocus(), { noScroll: true });
+    if (kept && inLayer(row)) {
+      const index = CH.tiles.findIndex(t => t.kind === kept.kind && t.id === kept.id);
+      setFocus(row.children[index] || defaultFocus());
+    }
     $$('img', row).forEach((img) => img.addEventListener('error', () => {
       const box = img.parentNode;
       box.classList.remove('has-img');
@@ -5091,14 +5141,19 @@
     if (at >= 0) CH.page = Math.floor(at / CH.per);
     const pages = Math.max(1, Math.ceil(items.length / CH.per));
     CH.page = clamp(CH.page, 0, pages - 1);
+    $('.sat-tools').hidden = !CH.list.length;
+    const pager = $('#sat-page').parentNode;
+    pager.hidden = pages === 1;
+    if (pager.hidden && pager.contains(Focus.cur) && inLayer(pager)) setFocus(firstUsable('#sat-filter .is-on') || defaultFocus());
     $('#sat-page').textContent = T('pageOf', { i: N(CH.page + 1), n: N(pages) }, 'صفحة ' + N(CH.page + 1) + ' من ' + N(pages));
     const slice = items.slice(CH.page * CH.per, CH.page * CH.per + CH.per);
     grid.innerHTML = slice.map((c) =>
       '<button class="sat-item' + (c.islamic ? ' is-islamic' : '') + '" data-focusable data-zone="satg" data-action="openSat" data-arg="' + esc(c.id) + '">' +
-      '<span class="sat-num">' + N(c.number != null ? c.number : '—') + '</span><span class="sat-name">' + esc(c.name) + '</span>' + (c.radio ? ic('radio') : '') + '</button>').join('') ||
-      '<p class="room-note">' + (CH.list.length ? esc(T('pcs.No matching items')) : CH.failed ? '' : esc(T('satReading'))) + '</p>';
+      '<span class="sat-num">' + N(c.number != null ? c.number : '—') + '</span><span class="sat-name" dir="auto">' + esc(c.name) + '</span>' + (c.radio ? ic('radio') : '') + '</button>').join('') ||
+      '<p class="room-note">' + (CH.list.length || CH.at ? esc(T('pcs.No matching items')) : CH.failed ? '' : esc(T('satReading'))) + '</p>';
     invalidateFocusCache();
-    if (kept != null && inLayer(grid)) setFocus(byArg(grid, kept) || defaultFocus(), { noScroll: true });
+    if (kept != null && inLayer(grid)) setFocus(byArg(grid, kept) || defaultFocus());
+    else if (activeRoom === 'tv' && !topModal() && Focus.cur && !isUsable(Focus.cur)) setFocus(defaultFocus());
   }
   function openSat(id) {
     const c = CH.list.find((x) => String(x.id) === String(id));
@@ -5583,19 +5638,20 @@
     }
     if (el.id === 'settings-modal') { stopPreview(); setBridgePin(''); }
     if (el.id === 'reading-modal') onReadingClosed();
-    if (el.id === 'books-modal' && topModal() === $('#settings-modal')) {
-      renderSettings();
-    }
     const pf = el._prevFocus;
-    setFocus(pf && isUsable(pf) && inLayer(pf) ? pf : defaultFocus(), { noScroll: true });
+    setFocus(pf && isUsable(pf) && inLayer(pf) ? pf : defaultFocus(), { noScroll: !IS_TV });
+    // Restore the opener first so renderSettings can find it again after replacing the controls.
+    if (el.id === 'books-modal' && topModal() === $('#settings-modal')) renderSettings();
     if (topModal() === $('#reading-modal')) { startCardTimer(); wakeReadingControls(); }
     if (!modalStack.length && activeRoom === 'home' && !ND.open) startCardTimer();
     if (!modalStack.length && activeRoom === 'mushaf' && !ND.open) wakeMushafZen();
   }
   function closeAllModals() { while (modalStack.length) closeModal(); }
 
-  const PK = { items: [], onPick: null, holdUntil: 0, tag: '' };
+  const PK = { items: [], onPick: null, holdUntil: 0, tag: '', options: null, parents: [] };
   function openPicker(o) {
+    if (topModal() !== $('#picker-modal')) PK.parents = [];
+    PK.options = o;
     PK.holdUntil = o.holdMs ? Date.now() + o.holdMs : 0;
     PK.tag = o.tag || '';
     PK.items = o.items;
@@ -5639,7 +5695,7 @@
   function pickerPick(i) {
     const it = PK.items[+i], fn = PK.onPick;
     if (!it || Date.now() < PK.holdUntil) return;
-    if (it.drill) { fn(it); return; }
+    if (it.drill) { PK.parents.push({ options: PK.options, index: +i }); fn(it); return; }
     PK.tag = '';
     closeModal();
     if (fn) fn(it);
@@ -6313,7 +6369,8 @@
     invalidateFocusCache();
     if (keep) {
       const again = $$('[data-focusable]', body).find((el) => (el.dataset.action || el.dataset.act) === keep[0] && (el.dataset.arg || '') === (keep[1] || ''));
-      if (again) setFocus(again, { noScroll: true });
+      if (isUsable(again)) setFocus(again, { noScroll: !IS_TV });
+      else if (topModal() === $('#settings-modal')) setFocus(defaultFocus());
     }
   }
   function openSettings() {
@@ -7053,7 +7110,16 @@
       if (wasIdle && ND_IDLE_PASSTHROUGH.indexOf(k) < 0) { e.preventDefault(); return; }
     }
     let handled = true;
-    if (DIRS[k]) {
+    if (IS_TV && k === 9 && !e.altKey && !e.ctrlKey && !e.metaKey) {
+      // A USB keyboard shares the D-pad cursor. Native Tab otherwise starts on
+      // Home even with a dialog open and Enter acts on a different button.
+      Focus.tabbing = true;
+      pointerEnabled = false;
+      const items = measureFocusables();
+      const i = items.findIndex(it => it.el === Focus.cur);
+      if (i < 0) setFocus(defaultFocus());
+      else setFocus(items[(i + (e.shiftKey ? -1 : 1) + items.length) % items.length].el);
+    } else if (DIRS[k]) {
       pointerEnabled = false;
       const now = performance.now();
       if (e.repeat) {
@@ -7067,7 +7133,9 @@
       pointerEnabled = false;
       switch (k) {
         case 13:
-          if (DF.open && !topModal()) {
+          // Another OK can arrive before openModal's first animation frame on webOS.
+          if (topModal() && !topModal().contains(Focus.cur)) setFocus(defaultFocus());
+          else if (DF.open && !topModal()) {
             const act = Focus.cur && (Focus.cur.dataset.action || Focus.cur.dataset.act);
             if (act === 'df-prev' || act === 'df-next' || act === 'df-close' || act === 'dfPrev' || act === 'dfNext' || act === 'dfClose') activate(Focus.cur);
             else dhikrFocusTap();
