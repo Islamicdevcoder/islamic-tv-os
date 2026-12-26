@@ -334,7 +334,7 @@ html[dir="ltr"] #stage.is-mobile-portrait :is(.mr-now, .mr-transport) { directio
 #stage.is-mobile-portrait #tf-tools { flex-wrap: wrap; gap: 6px; }
 #stage.is-mobile-portrait #tf-tools .tf-tab {
   height: auto;
-  min-height: 40px;
+  min-height: 44px;
   margin: 0;
   padding: 6px 10px;
   line-height: 1.3;

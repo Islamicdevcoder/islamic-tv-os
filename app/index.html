@@ -354,7 +354,7 @@
           <header class="tf-head">
             <div>
               <h3 id="tf-title">التفسير الميسر</h3>
-              <span class="tf-ref" id="tf-ref">—</span>
+              <span class="tf-ref" id="tf-ref" hidden></span>
             </div>
             <button class="m-icon-btn tf-close" data-focusable data-zone="tafsir" data-action="mTafsir" aria-label="إغلاق" data-i18n-aria="close"><i data-icon="close"></i></button>
           </header>
@@ -362,14 +362,14 @@
             <button class="tf-tab is-on" id="tf-tab-ar" data-focusable data-zone="tafsir" data-action="tfTab" data-arg="ar" data-i18n="tafsirTabAr">التفسير الميسّر</button>
             <button class="tf-tab" id="tf-tab-tr" data-focusable data-zone="tafsir" data-action="tfTab" data-arg="tr" data-i18n="tafsirTabTr">الترجمة</button>
           </div>
-          <div class="tf-ayah" id="tf-ayah" data-focusable data-scrollbox data-zone="tafsir" lang="ar" dir="rtl"></div>
+          <div class="tf-ayah" id="tf-ayah" hidden data-focusable data-scrollbox data-zone="tafsir" lang="ar" dir="rtl"></div>
           <div class="tf-text" id="tf-text" data-focusable data-scrollbox data-zone="tafsir"></div>
           <div id="tf-tools">
-            <button class="tf-tab" data-focusable data-zone="tafsir" data-action="tfExpand" data-i18n="mushaf.more" aria-expanded="false" aria-controls="tf-ayah">المزيد</button>
+            <button class="tf-tab" hidden data-focusable data-zone="tafsir" data-action="tfExpand" data-i18n="mushaf.more" aria-expanded="false" aria-controls="tf-ayah">المزيد</button>
             <button class="tf-tab" id="tf-retry" hidden data-focusable data-zone="tafsir" data-action="tfRetry" data-i18n="mushaf.retry">أعد المحاولة</button>
             <button class="tf-tab" id="tf-pack" hidden data-focusable data-zone="tafsir" data-action="tfPack"></button>
           </div>
-          <footer class="tf-foot"><span data-i18n="sourceLabel">المصدر:</span> <span id="tf-source" dir="auto">التفسير الميسر · مجمع الملك فهد</span></footer>
+          <footer class="tf-foot" hidden><span data-i18n="sourceLabel">المصدر:</span> <span id="tf-source" dir="auto"></span></footer>
         </aside>
 
         <div class="m-spread">

@@ -4100,48 +4100,66 @@
     } catch (_) { toast(T(errorKey)); }
     updateTafsirPack();
   }
+  function setTafsirSource(name) {
+    const source = $('#tf-source');
+    source.textContent = name || '';
+    source.parentElement.hidden = !name;
+  }
   function syncTafsir() {
     const v = cursorVerse() || (M.st && M.st.activeAyah) || spreadVerses()[0] || null;
     const box = $('#tf-text');
     const titleEl = $('#tf-title');
+    const wantTr = M.tafsirTab === 'tr';
+    const verse = $('#tf-ayah'), expand = $('#tf-tools [data-action="tfExpand"]'), retry = $('#tf-retry');
+    if (titleEl) titleEl.textContent = T(wantTr ? 'tafsirTabTr' : 'tafsirTabAr');
+    $('#tf-ref').hidden = !v;
+    verse.hidden = expand.hidden = !(v && v.text);
+    if (verse.hidden && verse.classList.contains('is-expanded')) setTafsirExpanded(false);
+    const displaced = verse.hidden && (Focus.cur === verse || Focus.cur === expand);
     if (!v) {
       M.tafsirKey = '';
-      $('#tf-ref').textContent = '—';
-      $('#tf-source').textContent = $('#tf-ayah').textContent = '';
-      box.classList.remove('is-loading');
+      $('#tf-ref').textContent = verse.textContent = '';
+      setTafsirSource('');
+      const pending = !!(M.st && M.st.loading);
+      box.classList.toggle('is-loading', pending);
       box.dir = 'auto';
-      box.textContent = T('mushaf.errPage');
-      $('#tf-retry').hidden = false;
+      box.textContent = T(pending ? 'loadingTxt' : 'mushaf.errPage');
+      retry.hidden = pending;
+      if (displaced || (pending && Focus.cur === retry)) setFocus(pending ? box : retry);
       updateTafsirPack();
       invalidateFocusCache();
       return;
     }
-    const wantTr = M.tafsirTab === 'tr';
     const trLang = (S.lang && S.lang !== 'ar') ? S.lang : 'en';
     const key = v.surah + ':' + v.ayah + ':' + (wantTr ? ('tr-' + trLang) : 'ar');
-    if (key === M.tafsirKey) return;
+    if (displaced) setFocus(box);
+    if (key === M.tafsirKey) {
+      if (!verse.hidden && !verse.textContent) { verse.innerHTML = ornate(v.text); invalidateFocusCache(); }
+      return;
+    }
     M.tafsirKey = key;
-    $('#tf-retry').hidden = true;
-    $('#tf-source').textContent = '';
-    $('#tf-ayah').scrollTop = 0;
+    retry.hidden = true;
+    if (Focus.cur === retry) setFocus(box);
+    setTafsirSource('');
+    verse.scrollTop = 0;
     updateTafsirPack();
-    if (titleEl) titleEl.textContent = wantTr ? (T('tafsirTabTr') || 'Translation') : (T('tafsirTabAr') || 'التفسير الميسّر');
     $('#tf-ref').textContent = (surahName(v.surah) || v.surahName) + ' · ' + N(v.ayah);
-    $('#tf-ayah').innerHTML = v.text ? ornate(v.text) : '';
+    verse.innerHTML = v.text ? ornate(v.text) : '';
+    invalidateFocusCache();
     box.scrollTop = 0;
     const cachedVal = M.tafsirCache instanceof Map ? M.tafsirCache.get(key) : M.tafsirCache[key];
     if (cachedVal) {
       box.classList.remove('is-loading');
       box.dir = cachedVal.dir || 'rtl';
       box.textContent = cachedVal.text;
-      if (cachedVal.source) $('#tf-source').textContent = cachedVal.source;
+      setTafsirSource(cachedVal.source);
       return;
     }
     const warmHit = hasBridgeTafsirCached(v, wantTr, trLang);
     if (!warmHit) {
       box.classList.add('is-loading');
       box.dir = wantTr && trLang !== 'ur' ? 'ltr' : 'rtl';
-      box.textContent = wantTr ? (T('translationLoading') || 'Loading translation…') : 'جارٍ تحميل التفسير…';
+      box.textContent = T(wantTr ? 'translationLoading' : 'loadingTxt');
     }
     const req = wantTr ? bridge('fetchTranslation', +v.surah, +v.ayah, trLang) : bridge('fetchTafsir', +v.surah, +v.ayah);
     req.then((r) => {
@@ -4156,7 +4174,7 @@
         if (M.tafsirCache.size > 80) M.tafsirCache.delete(M.tafsirCache.keys().next().value);
         box.dir = entry.dir;
         box.textContent = entry.text;
-        $('#tf-source').textContent = entry.source;
+        setTafsirSource(entry.source);
       } else {
         $('#tf-retry').hidden = false;
         invalidateFocusCache();
@@ -6952,7 +6970,7 @@
     tfTab: (arg) => setTafsirTab(arg),
     tfRetry: async () => {
       if (!M.tafsirKey && ME && ME.retrySpread) {
-        $('#tf-text').textContent = T('mushaf.loading');
+        $('#tf-text').textContent = T('loadingTxt');
         try { await ME.retrySpread(); } catch (_) {}
       }
       if (M.tafsirOpen) { M.tafsirKey = ''; syncTafsir(); }

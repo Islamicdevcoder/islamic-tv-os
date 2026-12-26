@@ -365,6 +365,46 @@ def mobile(c, lang, theme, w, h):
     check(c, 'touch closes reader ' + lang, "!q('reading-modal').classList.contains('is-open')")
 
 
+def commentary(c):
+    # Use only the bundled, unmodified opening verse and a harmless status
+    # marker for the mocked provider. No internet or synthesized scripture.
+    first = (Path(__file__).resolve().parents[1] / 'android-app/offline/uthmani.txt').read_text('utf-8').splitlines()[0]
+    open_app(c, True, 'en', 'royal-navy', 390, 844)
+    c.js("""failPages=true; TvBridge.fetchTafsir=async()=>({ok:false});
+          TvBridge.fetchTranslation=async()=>({ok:false}); __ISLAMIC_APP__.phone.showRoom('mushaf')""")
+    c.wait("!!st().pageError && !q('mls-retry').hidden")
+    c.js("q('m-tafsir-btn').click()")
+    c.wait("!q('tafsir-panel').classList.contains('is-closed') && !q('tf-retry').hidden")
+    check(c, 'no empty verse stop, blank credit or expansion without a page',
+          """q('tf-ayah').hidden && !V.isUsable(q('tf-ayah')) && q('tf-source').parentElement.hidden &&
+          q('tf-ref').hidden && document.querySelector('[data-action=tfExpand]').hidden &&
+          q('tf-retry').getBoundingClientRect().height >= 44""")
+    c.js("q('tf-tab-tr').click()")
+    c.wait("q('tf-title').innerText===q('tf-tab-tr').innerText")
+    snapshot(c, 'tafsir-no-page')
+    c.js("window.fixtureVerse=" + json.dumps(first))
+    c.js("""failPages=false;
+          const pages=TvBridge.fetchMushafPage;
+          TvBridge.fetchMushafPage=async n=>{const page=await pages(n);
+            if(n===1)page.verses[0].text=fixtureVerse; return page;};
+          V.setFocus(q('tf-retry')); q('tf-retry').click()""")
+    c.wait("st().rightData && !q('tf-ref').hidden && !q('tf-ayah').hidden && !q('tf-retry').hidden")
+    check(c, 'retry restores the opening verse and moves focus to the requested text',
+          """q('tf-ayah').textContent.includes(fixtureVerse) && !document.querySelector('[data-action=tfExpand]').hidden &&
+             !q('tf-text').classList.contains('is-loading') && q('tf-source').parentElement.hidden && V.isUsable(V.focused())""")
+    c.js("""TvBridge.fetchTranslation=async()=>({ok:true,text:'[offline QA]',source:'[provider]',dir:'ltr'});
+            V.setFocus(q('tf-retry')); q('tf-retry').click()""")
+    c.wait("q('tf-retry').hidden && q('tf-text').textContent==='[offline QA]'")
+    check(c, 'successful retry restores source and clears hidden button focus',
+          """!q('tf-source').parentElement.hidden && q('tf-source').textContent==='[provider]' &&
+          focusId()!=='tf-retry' && V.isUsable(V.focused())""")
+    c.js("q('tf-tab-ar').click()")
+    c.wait("!q('tf-retry').hidden && q('tf-source').parentElement.hidden")
+    c.js("q('tf-tab-tr').click()")
+    c.wait("!q('tf-source').parentElement.hidden && q('tf-source').textContent==='[provider]' && q('tf-retry').hidden")
+    check(c, 'cached text restores the correct source', "q('tf-text').textContent==='[offline QA]'")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument('--out', type=Path, default=Path('.qa/reading-flows'))
@@ -374,7 +414,7 @@ def main():
         c.origin, c.out, c.failures = origin, out, []
         try:
             for scenario, args in [(tv, ()), (mobile, ('en', 'andalus-sand', 390, 844)),
-                                   (mobile, ('ar', 'royal-navy', 360, 640))]:
+                                   (mobile, ('ar', 'royal-navy', 360, 640)), (commentary, ())]:
                 scenario(c, *args)
                 errors = [e for e in c.events if e['kind'] == 'exception']
                 if errors:
