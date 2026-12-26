@@ -18,6 +18,11 @@ qa_phone_shell.py checks layout; this script checks what the controls *do*:
   bells       Bell semantics: with the master switch off the first bell turns on that prayer only; an
               "on screen only" prayer and a silenced ("until morning") prayer read as not sounding, with the
               right label and an accurate toast; tapping a silenced bell turns that adhan off.
+  navigation  Platform Back and browser Back, room shortcuts, reader position, nested sheets and Settings.
+  search      Arabic and Persian digits, Arabic spelling, empty results and refresh while typing.
+  remote      TV picker and native handoff go to the chosen destination once, with no local settings changes.
+  permissions Changes to the first/last bell and Android permission state update the open sheet.
+  touch       Real drags, taps, Escape and Enter, including the short landscape menu at 200% text.
   tv          On a TV platform (webOS user agent, 1920x1080) the shell installs nothing: no #pn, no
               html.pn-on and no 400 ms poll.
   studio      server/customize.html phone intents against a mock TV: nothing is confirmed or sent while the
@@ -71,6 +76,151 @@ HELPERS = r"""
 """
 
 CHECKS = {
+    'navigation': r"""async () => {""" + HELPERS + r"""
+  await until(() => A.settingsReady(), 8000);
+  const back = () => window.__ISLAMIC_BACK__(true);
+  const at = id => document.documentElement.dataset.pnScreen === id && A.activeRoom() === 'home';
+  // Direct entry from outside the Quran tab. No shell listing exists yet.
+  A.openPage(15);
+  expect(await until(() => A.activeRoom() === 'mushaf' && A.state().lastPage === 15), 'reader shortcut did not open page 15');
+  expect(back(), 'platform Back did not leave the reader');
+  await sleep(300);
+  expect(at('quran') && shown('#pn-quran [data-pn="openPage"][data-arg="15"]'), 'Back from a direct reader shortcut left a blank or stale Quran tab');
+  const row = $('#pn-surahs [data-arg="41"]');
+  row.scrollIntoView({ block: 'center' });
+  const y = scrollY;
+  row.click();
+  expect(await until(() => A.activeRoom() === 'mushaf' && A.state().lastPage > 100), 'surah row did not open the reader');
+  back(); await sleep(450);
+  expect(at('quran') && y > 1000 && Math.abs(scrollY - y) < 3, 'reader lost the list position: ' + y + ' -> ' + scrollY);
+  expect(+$('#pn-quran [data-pn="openPage"]').dataset.arg === A.state().lastPage, 'Continue reading points to the previous page');
+  $('#pn-quran [data-pn="menu"]').click();
+  $('#pn-menu [data-pn="settings"]').click(); await until(settingsOpen);
+  $('#pn-settings [data-pn="langSheet"]').click();
+  expect(shown('#pn-sheet.open [data-pn="lang"]'), 'language choices did not open');
+  expect(back() && settingsOpen() && !$('#pn-sheet.open'), 'one Back should dismiss only the language sheet');
+  expect(document.activeElement === $('#pn-settings [data-pn="langSheet"]'), 'focus was not restored to Language');
+  $('#pn-all-settings').click(); await until(() => A.topModal());
+  expect(A.topModal() && back() && settingsOpen() && !A.topModal(), 'full Settings did not return to phone Settings');
+  await sleep(500);
+  expect(back() && at('quran') && Math.abs(scrollY - y) < 3, 'Settings Back lost the originating tab or its position');
+  $('#pn-nav [data-arg="quran"]').click();
+  expect(scrollY === 0, 'reselecting the current tab did not return to the top');
+  expect(back() && at('home') && !back(), 'platform Back should return to Home and then pass through');
+  await sleep(250);
+  // Exercise the browser history path too. Start with a real armed layer, then unwind it one level at a time.
+  P.tab('quran'); await until(() => history.state && history.state.itvLayer);
+  window.scrollTo(0, 850);
+  $('#pn-quran [data-pn="menu"]').click();
+  history.back(); await sleep(350);
+  expect(at('quran') && !$('#pn-menu.open') && history.state && history.state.itvLayer, 'browser Back skipped the menu or lost the tab history entry');
+  expect(Math.abs(scrollY - 850) < 3, 'browser Back reset the list under the menu');
+  P.route('settings'); await until(settingsOpen);
+  if (history.state && history.state.itvLayer) history.back();
+  await sleep(350);
+  expect(at('quran') && Math.abs(scrollY - 850) < 3, 'browser Back from Settings reset the list');
+  if (history.state && history.state.itvLayer) history.back();
+  await sleep(350);
+  expect(at('home') && !(history.state && history.state.itvLayer), 'browser Back did not end at Home');
+  return fails;
+}""",
+
+    'search': r"""async () => {""" + HELPERS + r"""
+  await until(() => A.settingsReady(), 8000);
+  P.tab('quran');
+  const query = () => $('#pn-surah-q');
+  const results = () => $$('#pn-surahs li:not([hidden]) button').map(b => b.dataset.arg).join();
+  const find = text => {
+    query().value = text;
+    query().dispatchEvent(new Event('input', { bubbles: true }));
+    return results();
+  };
+  expect(find('١١٤') === '114' && find('۱۱۳') === '113', 'local digits did not find the displayed surah number');
+  expect(find('البَقَره') === '2', 'Arabic name with vowel marks did not match');
+  expect(!find('xyzzy') && shown('#pn-surah-empty') && !shown('#pn-surahs'), 'no-results feedback missing');
+  expect(find('114') === '114' && !shown('#pn-surah-empty'), 'empty result did not recover');
+  query().focus(); query().setSelectionRange(1, 2);
+  document.dispatchEvent(new Event('visibilitychange'));
+  expect(document.activeElement === query() && query().selectionStart === 1 && query().selectionEnd === 2 &&
+         query().value === '114' && results() === '114', 'refresh lost the search, selection or matching rows');
+  query().blur();
+  P.route('settings'); await until(settingsOpen);
+  $('#pn-settings [data-pn="langSheet"]').click();
+  $('#pn-sheet [data-arg="ar"]').click(); await sleep(300);
+  expect(document.documentElement.dir === 'rtl' && settingsOpen(), 'language change did not keep Settings open in RTL');
+  $('#pn-settings [data-pn="back"]').click();
+  expect(query().value === '114' && results() === '114', 'returning from Settings lost the filtered list');
+  find('');
+  expect($$('#pn-surahs li:not([hidden])').length === 114, 'clearing the query did not restore all surahs');
+  return fails;
+}""",
+
+    'permissions': r"""async () => {""" + HELPERS + r"""
+  await until(() => A.settingsReady(), 8000);
+  const status = { canPostNotifications: false, canScheduleExactAlarms: false };
+  let requested = 0;
+  window.IslamicAndroid = {
+    getAdhanStatus: () => JSON.stringify(status),
+    requestNotificationPermission: () => { requested++; },
+    scheduleNativeAdhans: () => true
+  };
+  A.setAdhanEnabled(false);
+  tile('fajr').click(); await until(() => shown('#pn-sheet.open #pn-prayers'));
+  const warning = () => $('#pn-sheet.open .warn');
+  expect(!warning(), 'permission warning while no prayers are enabled');
+  bell('fajr').click(); await sleep(200);
+  expect(requested === 1 && warning() && shown('#pn-sheet [data-arg="alarmNotify"]'),
+         'first enabled bell did not show the missing notification permission');
+  status.canPostNotifications = true;
+  document.dispatchEvent(new Event('visibilitychange'));
+  expect(warning() && shown('#pn-sheet [data-arg="alarmAccess"]') && !shown('#pn-sheet [data-arg="alarmNotify"]'),
+         'permission return did not update the warning to exact alarms');
+  status.canScheduleExactAlarms = true;
+  document.dispatchEvent(new Event('visibilitychange'));
+  expect(!warning(), 'permission warning remained after access was granted');
+  status.canPostNotifications = false;
+  document.dispatchEvent(new Event('visibilitychange'));
+  expect(!!warning(), 'revoked permission not reflected in the open sheet');
+  bell('fajr').click();
+  expect(!warning() && requested === 1, 'last bell off left the permission warning or asked for permission');
+  return fails;
+}""",
+
+    'remote': r"""async () => {""" + HELPERS + r"""
+  await until(() => A.settingsReady(), 8000);
+  const before = JSON.stringify([A.state().theme, A.state().adhan]);
+  const calls = [];
+  const entries = () => $$('.pn-h-tv,.pn-tvchip,#home-tv-pill,#phone-connect,[data-pn="tv"]').filter(shown);
+  expect(entries().length === 1, 'Home should have one TV control');
+  $('.pn-h-tv').click();
+  expect(await until(() => shown('#tv-picker-modal.is-open #tvp-ip')), 'unpaired browser did not show the TV picker');
+  window.__ISLAMIC_BACK__(true); await sleep(500);
+  expect(!A.topModal(), 'Back left the TV picker open');
+  // Only count invocations. No discovery, device or remote commands.
+  window.IslamicAndroid = { hasPairedTv: () => false, openTvMode: () => calls.push('remote'),
+    openTvIntent: intent => calls.push(intent) };
+  $('.pn-h-tv').click();
+  window.IslamicAndroid.hasPairedTv = () => true;
+  document.dispatchEvent(new Event('visibilitychange'));
+  expect(shown('.pn-h-tv.is-paired'), 'paired state did not update on return');
+  for (const id of ['quran', 'adhkar', 'live']) {
+    P.tab(id);
+    expect(entries().length === 1 && shown('#pn-' + id + ' .pn-tvchip.is-paired'), id + ' has missing or duplicate TV controls');
+    entries()[0].click();
+  }
+  $('#pn-live [data-pn="menu"]').click();
+  expect(!$('#pn-menu [data-pn="tv"]'), 'More duplicates the TV control next to it');
+  $('#pn-menu [data-pn="settings"]').click(); await until(settingsOpen);
+  expect(entries().length === 1 && shown('#pn-settings [data-pn="tv"]'), 'Settings should have one remote link');
+  $('#pn-settings [data-pn="tv"]').click();
+  $('#pn-settings [data-pn="applyTv"]').click();
+  for (const v of ['on','off']) $('#pn-settings [data-pn="tvAdhan"][data-arg="' + v + '"]').click();
+  expect(calls.join() === ['remote','remote','remote','remote','remote','tab=settings&theme=' + A.state().theme,
+    'tab=settings&adhan=on','tab=settings&adhan=off'].join(), 'unexpected native handoffs: ' + calls);
+  expect(before === JSON.stringify([A.state().theme, A.state().adhan]), 'TV action changed the phone settings');
+  return fails;
+}""",
+
     'channels': r"""async () => {""" + HELPERS + r"""
   // Live's list changes while it is on screen (the content page, another tab, a paired TV): a tap opens the channel it names.
   await until(() => A.settingsReady(), 8000);
@@ -276,6 +426,19 @@ CHECKS = {
     await home();
     expect(document.documentElement.dataset.pnScreen === 'home', 'no way back from ' + id);
   }
+  const saved = '["quran","adhkar"]';
+  localStorage.setItem('itv.phone.tabs', saved);
+  expect(await family({ hiddenTabs: ['adhkar'] }), 'could not hide a saved Simple Mode tab');
+  P.route('settings'); await until(settingsOpen);
+  const choice = id => $('#pn-settings [data-pn="simpleTab"][data-arg="' + id + '"]');
+  expect(!choice('adhkar'), 'Settings offered a family-hidden tab');
+  choice('quran').click(); await sleep(200);
+  expect(choice('quran').getAttribute('aria-checked') === 'true' && shown('#pn-nav [data-arg="quran"]'),
+    'a hidden tab counted towards the visible minimum');
+  expect(localStorage.getItem('itv.phone.tabs') === saved, 'family restrictions overwrote the saved tab selection');
+  await home();
+  await family({ hiddenTabs: [] }); await home();
+  expect(shown('#pn-nav [data-arg="adhkar"]'), 'a saved tab did not return after lifting family restrictions');
   return fails;
 }""",
 
@@ -458,7 +621,7 @@ def studio_checks(out):
       title: (document.getElementById('sh-confirm-t') || {}).textContent || '', body: ((document.getElementById('cf-body') || {}).textContent || '').slice(0, 200),
       pinSheet: !!document.querySelector('#sh-pin.open, .sheet.open#sh-pin') || !document.getElementById('pin-notice').hidden }; })()"""
     try:
-        with qm.browser(chrome_path(), out, offline=False) as c:
+        with qm.browser(chrome_path(), out, offline=True) as c:
             c.call('Emulation.setDeviceMetricsOverride', width=390, height=844, mobile=True, deviceScaleFactor=1)
 
             def load(frag, pin, mode, wait):
@@ -529,6 +692,97 @@ def studio_checks(out):
     return fails
 
 
+def touch_checks(c):
+    """Exercise browser hit testing and scrolling. Calling element.click() would miss covered controls."""
+    fails = []
+
+    def check(expr, msg):
+        if not c.js(expr):
+            fails.append(msg)
+
+    def point(selector):
+        xy = c.js("""(() => {
+          const e = document.querySelector(%s), r = e && e.getBoundingClientRect();
+          if (!r || !r.width || !r.height) return null;
+          const x = r.left + r.width / 2, y = r.top + r.height / 2;
+          return e.contains(document.elementFromPoint(x, y)) ? [x, y] : null;
+        })()""" % json.dumps(selector))
+        if not xy:
+            screen = c.js('document.documentElement.dataset.pnScreen')
+            raise RuntimeError(f'touch target missing, offscreen or covered on {screen}: {selector}')
+        return xy
+
+    def gesture(x, y, dy=0):
+        c.call('Input.dispatchTouchEvent', type='touchStart', touchPoints=[dict(x=x, y=y)])
+        if dy:
+            for step in range(1, 9):
+                c.call('Input.dispatchTouchEvent', type='touchMove', touchPoints=[dict(x=x, y=y + dy * step / 8)])
+                time.sleep(.025)
+            # Lift after stopping so the next tap cannot be swallowed by momentum scrolling.
+            time.sleep(.18)
+        c.call('Input.dispatchTouchEvent', type='touchEnd', touchPoints=[])
+        time.sleep(.45)
+
+    def tap(selector):
+        gesture(*point(selector))
+
+    def key(name, code):
+        for kind in ('keyDown', 'keyUp'):
+            c.call('Input.dispatchKeyEvent', type=kind, key=name, code=name, windowsVirtualKeyCode=code,
+                   nativeVirtualKeyCode=code, text='\r' if name == 'Enter' and kind == 'keyDown' else '')
+        time.sleep(.25)
+
+    c.wait('window.__ISLAMIC_APP__.phone.settingsReady()')
+    tap('#pn-nav [data-arg="quran"]')
+    gesture(190, 660, -400)
+    check('scrollY > 150', 'surah list did not scroll')
+    tap('#pn-quran [data-pn="menu"]')
+    y = c.js('scrollY')
+    gesture(24, 620, -250)
+    check("!!document.querySelector('#pn-menu.open') && Math.abs(scrollY - %s) < 3" % y,
+          'swiping the backdrop scrolled the underlying list or dismissed the menu')
+    # Keyboard events need a real keyCode to exercise both the phone and shared key handlers.
+    key('Escape', 27)
+    check("!document.querySelector('#pn-menu.open') && document.documentElement.dataset.pnScreen === 'quran'",
+          'Escape dismissed both menu and tab')
+    tap('#pn-quran [data-pn="menu"]')
+    key('ArrowDown', 40)
+    check("document.activeElement.dataset.pn === 'qibla'", 'ArrowDown did not advance the open menu')
+    key('ArrowUp', 38)
+    key('Enter', 13)
+    check("document.documentElement.dataset.pnScreen === 'settings' && __ISLAMIC_APP__.phone.activeRoom() === 'home'",
+          'Enter activated a Home shortcut behind the menu instead of Settings')
+    tap('#pn-settings [data-pn="langSheet"]')
+    key('Escape', 27)
+    check("!document.querySelector('#pn-sheet.open') && document.documentElement.dataset.pnScreen === 'settings'",
+          'Escape dismissed both sheet and Settings')
+    tap('#pn-settings [data-pn="langSheet"]')
+    gesture(*point('#pn-sheet.open .handle'), dy=115)
+    check("!document.querySelector('#pn-sheet.open') && document.documentElement.lang === 'en'",
+          'dragging the language sheet did not dismiss it cleanly')
+    gesture(180, 620, -350)
+    check('scrollY > 100', 'Settings did not scroll')
+    tap('#pn-settings [data-pn="back"]')
+    check("document.documentElement.dataset.pnScreen === 'quran' && Math.abs(scrollY - %s) < 3" % y,
+          'tapping Back in scrolled Settings lost the list position')
+    tap('#pn-nav [data-arg="home"]')
+    c.call('Emulation.setDeviceMetricsOverride', width=640, height=320, mobile=True, deviceScaleFactor=1)
+    c.js("""window.IslamicAndroid = { fontScale: () => 2 };
+            document.dispatchEvent(new Event('visibilitychange')); true""")
+    time.sleep(.4)
+    tap('.pn-h-menu')
+    first = '#pn-menu [data-pn="settings"]'
+    point(first)
+    gesture(360, 245, -165)
+    check("document.querySelector('#pn-menu').scrollTop > 0 && scrollY === 0",
+          'short landscape menu could not scroll independently')
+    gesture(28, 100)
+    tap('.pn-h-menu')
+    tap(first)
+    check("document.documentElement.dataset.pnScreen === 'settings'", 'short menu reopened scrolled past Settings')
+    return fails
+
+
 def run_async(c, script, seconds=150):
     """Runs a long async check in the page and polls for its result (a single evaluate times out after 12 s)."""
     c.js("(() => { window.__qaRes = null; (%s)().then(r => { window.__qaRes = r || []; }, e => { window.__qaRes = (window.__qaFails || []).concat(['error: ' + (e && e.stack || e)]); }); return 1; })()" % script)
@@ -539,15 +793,16 @@ def run_async(c, script, seconds=150):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--out', default='.qa/phone-behaviour', help='scratch folder for the Chrome profile')
-    ap.add_argument('--only', nargs='*', help='run only these checks: channels radios safe-mode hidden simple family-code bells tv studio')
+    checks = [*CHECKS, 'touch', 'tv', 'studio']
+    ap.add_argument('--only', nargs='*', choices=checks, help='run only these checks')
     args = ap.parse_args()
     out = Path(args.out).resolve()
     out.mkdir(parents=True, exist_ok=True)
-    want = set(args.only or ['channels', 'radios', 'safe-mode', 'hidden', 'simple', 'family-code', 'bells', 'tv', 'studio'])
+    want = set(args.only or checks)
     problems, started = [], time.monotonic()
     with qm.serve() as origin, qm.browser(chrome_path(), out, offline=True) as c:
         c.call('Page.addScriptToEvaluateOnNewDocument', source=FREEZE)
-        for name, script in CHECKS.items():
+        for name, script in [*CHECKS.items(), ('touch', None)]:
             if name not in want:
                 continue
             c.reset()
@@ -559,7 +814,7 @@ def main():
             c.call('Page.navigate', url=origin + PHONE_URL)
             try:
                 c.wait('window.PhoneShell && PhoneShell.active() && !!document.querySelector("#room-home .pn-tb")', seconds=25)
-                got = run_async(c, script)
+                got = touch_checks(c) if name == 'touch' else run_async(c, script)
             except (TimeoutError, RuntimeError) as err:
                 got = ['did not run: %s' % err]
             problems += ['%s: %s' % (name, g) for g in got]

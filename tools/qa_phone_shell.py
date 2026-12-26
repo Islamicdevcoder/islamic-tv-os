@@ -10,12 +10,12 @@ Loads the app as a touch phone (offline, frozen clock) and walks every shell vie
 language sheet, the Qibla sheet, and the Scholars and Mushaf rooms behind the bottom bar.
 On each view it fails on:
   * horizontal page overflow,
-  * a shell control smaller than 44x44 CSS px,
+  * a shell control smaller than 44x44 CSS px, a clipped tab label, or unreachable overlay controls,
   * shell text smaller than 13 CSS px,
   * a console error or uncaught exception,
   * a missing translation (a visible "pn." key).
-Runs cover all five themes (Arabic and English at 390x844), phone widths 360/390/412 and
-landscape 844x390, text scaled to 130%, 160% and 200% (the Android system font size reaches
+Runs cover all five themes (Arabic and English at 390x844), phone widths 320/360/390/412 and
+landscape 568x320 through 844x390, text scaled to 85%, 130%, 160% and 200% (the Android system font size reaches
 the shell as --pn-fs), and the other 13 languages at 360x740. --quick (CI) runs two themes
 in Arabic and English at 390x844. Behaviour (PIN, hidden sections, bells, Studio intents) is
 checked by qa_phone_behaviour.py.
@@ -90,9 +90,32 @@ AUDIT = r"""(view) => {
     const r = e.getBoundingClientRect();
     if (r.width && (r.right > W + 1 || r.left < -1) && getComputedStyle(e).position !== 'fixed') out.push(`overflow: ${name(e)} spans ${Math.round(r.left)}..${Math.round(r.right)}`);
   }
+  // A scrollable menu with zero usable height can still have full-sized buttons in the DOM.
+  // Check actual hit targets after the opening animation, including the far end of a scrolling overlay.
+  const overlay = document.querySelector('#pn-menu.open, #pn-sheet.open');
+  if (overlay) {
+    const body = overlay.querySelector('.sbody');
+    const scroller = body && getComputedStyle(body).overflowY === 'auto' ? body : overlay;
+    const buttons = [...scroller.querySelectorAll('button')].filter(shown);
+    if (!buttons.length) out.push('overlay: no actions in ' + overlay.id);
+    const hit = b => {
+      const r = b.getBoundingClientRect();
+      return b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+    };
+    if (overlay.id === 'pn-menu' && buttons.length && !hit(buttons[0])) out.push('overlay: first menu action inaccessible');
+    const close = overlay.querySelector('[data-pn="close"]');
+    if (close && !hit(close)) out.push('overlay: dismiss button covered');
+    const y = scroller.scrollTop;
+    if (buttons.length) {
+      const last = buttons[buttons.length - 1], row = last.getBoundingClientRect(), box = scroller.getBoundingClientRect();
+      scroller.scrollTop += row.top + row.height / 2 - box.top - box.height / 2;
+      if (!hit(last)) out.push('overlay: last action inaccessible in ' + overlay.id);
+    }
+    scroller.scrollTop = y;
+  }
   if (view === 'home') {
     // Home is the app's own room: check what the shell adds to it, and that a bell never covers the prayer time.
-    for (const e of document.querySelectorAll('#room-home .tb-pills > button, #room-home .pn-tb')) {
+    for (const e of document.querySelectorAll('#room-home .tb-pills > button, #room-home .pn-tb, #room-home .tb-loc')) {
       if (!shown(e)) continue;
       const r = e.getBoundingClientRect();
       if (r.width < 43.5 || r.height < 43.5) out.push(`target: ${name(e)} is ${Math.round(r.width)}x${Math.round(r.height)}`);
@@ -105,6 +128,13 @@ AUDIT = r"""(view) => {
         if (r.width && Math.min(i.right, r.right) - Math.max(i.left, r.left) > 1 && Math.min(i.bottom, r.bottom) - Math.max(i.top, r.top) > 3)
           out.push(`overlap: the bell covers "${t.textContent}"`);
       }
+    }
+    const next = document.querySelector('#room-home .next-ribbon').getBoundingClientRect();
+    for (const el of document.querySelectorAll('#room-home .analog, #room-home .digital')) {
+      const r = el.getBoundingClientRect();
+      if (Math.min(next.right, r.right) - Math.max(next.left, r.left) > 1 &&
+          Math.min(next.bottom, r.bottom) - Math.max(next.top, r.top) > 1)
+        out.push('overlap: clock and countdown ' + name(el));
     }
     const k = document.querySelector('#khatmah-pill-txt');
     if (k && shown(k) && k.scrollWidth > k.clientWidth + 1) out.push(`clipped: "${k.textContent}"`);
@@ -132,12 +162,14 @@ AUDIT = r"""(view) => {
     }
     if (/\bpn\.[a-z]/i.test(e.textContent)) out.push(`i18n: untranslated key in ${name(e)}`);
   }
-  return out;
+  return out.concat(navCheck());
   function navCheck() {
     const bad = [];
     for (const e of document.querySelectorAll('#pn-nav button')) {
       const r = e.getBoundingClientRect();
       if (r.width < 43.5 || r.height < 43.5) bad.push(`target: nav ${name(e)} is ${Math.round(r.width)}x${Math.round(r.height)}`);
+      const label = e.querySelector('.lbl');
+      if (!label || label.clientWidth < 2 || label.scrollWidth > label.clientWidth + 1) bad.push('nav: clipped label ' + name(e));
     }
     return bad;
   }
@@ -150,7 +182,10 @@ def runs(quick):
     out += [(t, l, (360, 740), fs) for fs in (130, 160) for l in ('ar', 'en') for t in ('damascus-teal', 'andalus-sand')]
     # Android allows up to 200% system font; the shell clamps --pn-fs at 2.
     out += [('royal-navy', l, (360, 740), 200) for l in ('ar', 'en')]
-    # The other 13 languages at the narrowest phone width.
+    out += [('royal-navy', l, (320, 568), 100) for l in ('ar', 'en')]
+    out += [('royal-navy', 'ar', (568, 320), 100), ('royal-navy', 'en', (640, 320), 200),
+            ('royal-navy', 'en', (360, 740), 85)]
+    # The other 13 languages at 360 px.
     out += [('royal-navy', l, (360, 740), 100) for l in OTHER_LANGS]
     if quick:
         out = [r for r in out if r[3] == 100 and r[2] == (390, 844) and r[0] in ('royal-navy', 'andalus-sand')]
