@@ -2836,7 +2836,7 @@
     const horiz = dir === 'left' || dir === 'right';
     // These controls form horizontal rows, even with a wide space between filters and pages.
     const rowOnly = horiz && (cur.dataset.zone === 'dock' || cur.dataset.zone === 'satf' || cur.dataset.zone === 'satpager');
-    const settingsRows = !horiz && IS_TV && topModal() === $('#settings-modal');
+    const settingsRows = !horiz && (IS_TV || window.DesktopTabs) && topModal() === $('#settings-modal');
     let best = null, bestScore = Infinity, nearest = Infinity;
     for (let k = 0; k < items.length; k++) {
       const it = items[k];
@@ -2893,7 +2893,7 @@
         setFocus(defaultFocus());
         return;
       }
-      if (dir === 'down' && IS_TV && topModal() === $('#settings-modal') && cur.closest('.modal-head')) {
+      if (dir === 'down' && (IS_TV || window.DesktopTabs) && topModal() === $('#settings-modal') && cur.closest('.modal-head')) {
         setFocus(firstUsable('#set-uimode .is-on') || firstUsable('#settings-body [data-focusable]'));
         return;
       }
@@ -6376,7 +6376,7 @@
     invalidateFocusCache();
     if (keep) {
       const again = $$('[data-focusable]', body).find((el) => (el.dataset.action || el.dataset.act) === keep[0] && (el.dataset.arg || '') === (keep[1] || ''));
-      if (isUsable(again)) setFocus(again, { noScroll: !IS_TV });
+      if (isUsable(again)) setFocus(again, { noScroll: !(IS_TV || window.DesktopTabs) });
       else if (topModal() === $('#settings-modal')) setFocus(defaultFocus());
     }
   }
