@@ -3719,6 +3719,12 @@ function studioDashboard(html) {
     #sat-status { font-size:14px; color:var(--muted); overflow-wrap:anywhere }
     #sat-backups { color:var(--gold2); background:var(--goldT); border-radius:14px; padding:8px 12px; font-size:13px }
     #sat-result { scroll-margin-top:86px }
+    @media (max-width: 899px) {
+      #sat-summary { margin:0 }
+      #sat-rows span { max-width:46%; overflow-wrap:anywhere; text-align:right }
+      #sat-result { scroll-margin-bottom:calc(76px + var(--safe-b)) }
+      #sat-result #sat-rows { max-height:34vh }
+    }
     #sat-rows { max-height:44vh; overflow:auto; font-size:14px }
     #sat-rows div { display:flex; justify-content:space-between; gap:12px; padding:10px 4px; border-bottom:1px solid var(--hair) }
     #sat-rows bdi { overflow-wrap:anywhere }
@@ -3754,8 +3760,8 @@ function studioDashboard(html) {
     }
   </style>`;
   const tab = '<button type="button" data-tab="satellite"><svg class="ic"><use href="#i-sat"/></svg>قنوات الدش</button>';
-  const panel = `<section class="panel" id="p-satellite" aria-label="قنوات الدش / Satellite">
-    <div class="sec-h"><h3>قنوات الدش / Satellite</h3><button class="btn btn-line sm" id="sat-refresh">تحديث</button></div>
+  const panel = `<section class="panel" id="p-satellite" aria-label="قنوات الدش">
+    <div class="sec-h"><h3>قنوات الدش</h3><button class="btn btn-line sm" id="sat-refresh">تحديث</button></div>
     <p id="sat-status" role="status"></p>
     <div class="sat-stats">
       <div class="stat"><small>كل القنوات</small><b id="sat-total">—</b></div>
@@ -3809,7 +3815,7 @@ function studioDashboard(html) {
   return html.replace('</head>', () => style + '</head>')
     .replace('</main>', () => panel + '</main>')
     .replace('</nav>', () => tab + '</nav>')
-    .replace('<div id="content-body">', '<button class="sat-link btn btn-line wide" data-tab="satellite">قنوات الدش / Satellite</button><div id="content-body">')
+    .replace('<div id="content-body">', '<button class="sat-link btn btn-line wide" data-tab="satellite">قنوات الدش</button><div id="content-body">')
     .replace('const TAB_TITLES = {', "const TAB_TITLES = { satellite: 'قنوات الدش',")
     .replace("addCard('add-sh',", () => "addCard('scholar-panel', 'مكتبات المشايخ (إخفاء / إظهار)', 'اختر المكتبات الظاهرة وثبّت المفضلة في المقدمة', " +
       "'<div id=\"scholar-rows\"></div><div id=\"scholar-status\" role=\"status\"></div>') + addCard('add-sh',")
@@ -3943,7 +3949,8 @@ function satellitePanel({ $, api, tvSession, isCurrent, sameHost, hasPin, findTv
     renderChannelBackups(backups, session, refresh);
     const { counts } = await api(base + 'audit', 'GET', undefined, session.tv);
     if (!valid()) return;
-    for (const id of stats) $('sat-' + id).textContent = (counts[id] + (id === 'docs' ? counts.news : 0)).toLocaleString('ar');
+    const locale = document.documentElement.lang || 'ar';
+    for (const id of stats) $('sat-' + id).textContent = (counts[id] + (id === 'docs' ? counts.news : 0)).toLocaleString(locale);
   }
   function refresh() {
     clearPreview();
@@ -3966,12 +3973,14 @@ function satellitePanel({ $, api, tvSession, isCurrent, sameHost, hasPin, findTv
     const data = await api(base + action, 'POST', { ...body, dryRun: true }, target);
     if (!valid()) return;
     if (!data.dryRun || !data.revision) throw new Error('تعذّرت المعاينة');
+    const reasons = { scrambled: tr('مشفّرة'), 'test/shop': tr('تجربة أو تسوّق'), 'SD duplicate': tr('نسخة عادية لها بديل عالي الدقة') };
     const fragment = document.createDocumentFragment();
     for (const row of data.order) {
       const line = document.createElement('div'), name = document.createElement('bdi'), change = document.createElement('span');
-      name.textContent = (row.name || 'بدون اسم') + (row.frequency ? ' · ' + row.frequency : '') + (row.reason ? ' · ' + row.reason : '');
+      const reason = reasons[row.reason]; // Blank channels already use the translated 'No name' label.
+      name.textContent = (row.name || tr('بدون اسم')) + (row.frequency ? ' · ' + row.frequency : '') + (reason ? ' · ' + reason : '');
       change.dir = 'ltr';
-      change.textContent = row.from + ' → ' + (row.action === 'delete' ? 'حذف' : row.to + (row.action === 'skip' ? ' · تخطّي' : ''));
+      change.textContent = row.from + ' → ' + (row.action === 'delete' ? tr('حذف نهائي') : row.to + (row.action === 'skip' ? ' · ' + tr('تخطّي') : ''));
       line.append(name, change);
       fragment.appendChild(line);
     }
@@ -3980,7 +3989,10 @@ function satellitePanel({ $, api, tvSession, isCurrent, sameHost, hasPin, findTv
       data.deleteCount + tr(' · تخطّي ', ' · Skip ') + data.skipCount + (data.excluded.length ? tr(' · خارج الترتيب ', ' · Excluded ') + data.excluded.length : '');
     $('sat-apply').hidden = !data.changes.length;
     $('sat-result').hidden = false;
-    $('sat-result').scrollIntoView({ block: 'nearest' });
+    // Respect the dock after the translated labels have finished wrapping.
+    requestAnimationFrame(() => {
+      if (valid() && panel.classList.contains('on') && !$('sat-result').hidden) $('sat-result').scrollIntoView({ block: 'end' });
+    });
     pending = { session, target: { ...target }, action, body: { ...body, revision: data.revision }, deletes: data.deleteCount };
     status('راجع الأرقام قبل التأكيد. لم يتغيّر شيء بعد.');
   }

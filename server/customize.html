@@ -1824,6 +1824,9 @@ html[dir="ltr"] .sbtn b { font-size: 13.5px; }
 إسلامية|Islamic|Islamiques|İslami|اسلامی|Islami|ইসলামি|Islamik|Исламские|Islamisch|伊斯兰|Islámicos|اسلامی|इस्लामी|Za Kiislamu
 وثائقي وأخبار|Documentary and news|Documentaires et infos|Belgesel ve haber|دستاویزی اور خبریں|Dokumenter dan berita|তথ্যচিত্র ও সংবাদ|Dokumentari dan berita|Документальные и новости|Doku und Nachrichten|纪录片与新闻|Documentales y noticias|مستند و خبر|डॉक्यूमेंट्री और समाचार|Makala na habari
 أطفال|Children|Enfants|Çocuk|بچے|Anak|শিশু|Kanak-kanak|Детские|Kinder|儿童|Infantiles|کودک|बच्चे|Watoto
+مشفّرة|Encrypted|Cryptée|Şifreli|رمز بند|Terenkripsi|এনক্রিপ্ট করা|Disulitkan|Закодирован|Verschlüsselt|加密频道|Cifrado|رمزگذاری‌شده|एन्क्रिप्टेड|Imesimbwa
+تجربة أو تسوّق|Test or shopping|Test ou téléachat|Test veya alışveriş|آزمائشی یا خریداری|Uji coba atau belanja|পরীক্ষামূলক বা কেনাকাটা|Ujian atau beli-belah|Тест или телемагазин|Test oder Teleshopping|测试或购物频道|Prueba o compras|آزمایشی یا خرید|परीक्षण या खरीदारी|Majaribio au ununuzi
+نسخة عادية لها بديل عالي الدقة|SD copy also available in HD|Version SD aussi disponible en HD|HD sürümü de olan SD kopya|ایس ڈی نقل، ایچ ڈی بھی دستیاب ہے|Salinan SD juga tersedia dalam HD|এসডি কপি, এইচডিতেও আছে|Salinan SD juga tersedia dalam HD|Копия SD, есть версия HD|SD-Kopie, auch in HD verfügbar|已有高清版的标清频道|Copia SD disponible también en HD|نسخهٔ SD با جایگزین HD|एसडी प्रति, एचडी में भी उपलब्ध|Nakala ya SD, pia inapatikana kwa HD
 معطّلة أو مشفّرة|Unavailable or encrypted|Indisponibles ou cryptées|Kapalı veya şifreli|بند یا انکرپٹڈ|Tidak aktif atau terenkripsi|বন্ধ বা এনক্রিপ্ট করা|Tidak aktif atau disulitkan|Недоступные или закодированные|Nicht verfügbar oder verschlüsselt|不可用或加密|No disponibles o cifrados|غیرفعال یا رمزدار|बंद या एन्क्रिप्टेड|Zisizopatikana au zilizosimbwa
 الترتيب الإسلامي العائلي|Islamic family order|Ordre islamique familial|İslami aile sırası|اسلامی خاندانی ترتیب|Urutan Islami keluarga|ইসলামি পারিবারিক ক্রম|Susunan Islamik keluarga|Исламский семейный порядок|Islamische Familienreihenfolge|伊斯兰家庭排序|Orden islámico familiar|ترتیب اسلامی خانوادگی|इस्लामी पारिवारिक क्रम|Mpangilio wa Kiislamu wa familia
 نايل سات · القرآن والسنة أولًا، والأطفال في النهاية|Nilesat · Quran and Sunnah first, children's channels last|Nilesat · Coran et Sunna d'abord, chaînes enfants à la fin|Nilesat · Önce Kur'an ve Sünnet, sonda çocuk kanalları|نائل سیٹ · پہلے قرآن و سنت، آخر میں بچوں کے چینلز|Nilesat · Al-Qur'an dan Sunnah dahulu, saluran anak di akhir|Nilesat · আগে কুরআন ও সুন্নাহ, শেষে শিশুদের চ্যানেল|Nilesat · Al-Quran dan Sunnah dahulu, saluran kanak-kanak di akhir|Nilesat · сначала Коран и Сунна, детские каналы в конце|Nilesat · Koran und Sunna zuerst, Kinderkanäle am Ende|Nilesat · 古兰经与圣训在前，儿童频道在后|Nilesat · primero Corán y Sunna, al final los infantiles|نایل‌ست · نخست قرآن و سنت، در پایان شبکه‌های کودک|Nilesat · पहले क़ुरआन और सुन्नत, अंत में बच्चों के चैनल|Nilesat · Qur'ani na Sunna kwanza, chaneli za watoto mwisho
@@ -4673,6 +4676,12 @@ off:إيقاف الأذان|Turn off|Désactiver|Kapat|بند کریں|Matikan|�
     if (e.key === 'Enter' && e.repeat && target.closest('[data-power], #p-remote, .dock')) {
       e.preventDefault(); return;
     }
+    if (e.key === 'Escape' && !e.repeat && satelliteParent && curTab === 'satellite' &&
+        !target.closest('input, select, textarea, [contenteditable]')) {
+      e.preventDefault();
+      window.__tvBack();
+      return;
+    }
     if (curTab !== 'remote' || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
     if (e.key === 'Escape' && !e.repeat) {
       if (target === $('ime')) target.blur();
@@ -4721,6 +4730,16 @@ off:إيقاف الأذان|Turn off|Désactiver|Kapat|بند کریں|Matikan|�
   window.__tvBack = function () {
     if (pinRequest) { document.querySelector('form[role="dialog"] [type="button"]').click(); return true; }
     if (openId) { closeSheet(); return true; }
+    if (curTab === 'satellite' && satelliteParent) {
+      const from = satelliteParent;
+      showTab('content');
+      const link = document.querySelector('.sat-link');
+      if (link && link.offsetWidth) {
+        window.scrollTo(0, from.scroll);
+        link.focus({ preventScroll: true });
+      } else document.querySelector('.dock [data-tab=content]').focus();
+      return true;
+    }
     // Opened from the phone app for one job (v6.4): Back returns to the phone app instead of Studio home.
     if (intentTab && curTab === intentTab) { intentTab = null; return false; }
     if (curTab !== 'home') { showTab('home'); return true; }
@@ -6562,9 +6581,22 @@ off:إيقاف الأذان|Turn off|Désactiver|Kapat|بند کریں|Matikan|�
 
   /* ══════════ tabs ══════════ */
   const TAB_TITLES = { home: 'ريموت التلفاز', remote: 'الريموت', content: 'المحتوى', sync: 'المزامنة', settings: 'الإعدادات' };
-  function showTab(name, isBoot) {
+  let satelliteParent = null;
+  function markDock() {
+    // On phones, satellite channels are part of Content. Wide layouts have a dedicated tab.
+    const active = curTab === 'satellite' && innerWidth < 900 ? 'content' : curTab;
+    qsa('.dock [data-tab]').forEach(b => {
+      const on = b.dataset.tab === active;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-current', on ? 'page' : 'false');
+    });
+  }
+  window.addEventListener('resize', () => { if (curTab === 'satellite') markDock(); });
+  function showTab(name, isBoot, opener) {
     if (!$('p-' + name)) name = 'home';
     if (name !== curTab) {
+      satelliteParent = name === 'satellite' && curTab === 'content' && opener &&
+        opener.classList.contains('sat-link') ? { scroll: window.scrollY } : null;
       stopRemoteInput();
       if (!isBoot) intentTab = null;
     }
@@ -6572,7 +6604,7 @@ off:إيقاف الأذان|Turn off|Désactiver|Kapat|بند کریں|Matikan|�
     curTab = name;
     $('app').dataset.activeTab = name;
     const bt = document.querySelector('.brand-t b'); if (bt) bt.textContent = TAB_TITLES[name];
-    qsa('.dock [data-tab]').forEach(b => { const on = b.dataset.tab === name; b.classList.toggle('on', on); b.setAttribute('aria-current', on ? 'page' : 'false'); });
+    markDock();
     qsa('.panel').forEach(p => p.classList.toggle('on', p.id === 'p-' + name));
     window.scrollTo(0, 0);
     lsSet('itv.tab', name);
@@ -6743,7 +6775,7 @@ off:إيقاف الأذان|Turn off|Désactiver|Kapat|بند کریں|Matikan|�
       checkOta(true);
       return;
     }
-    const tab = t.closest('[data-tab]'); if (tab) { if (!tab.closest('.dock') || e.detail === 0) showTab(tab.dataset.tab); return; }
+    const tab = t.closest('[data-tab]'); if (tab) { if (!tab.closest('.dock') || e.detail === 0) showTab(tab.dataset.tab, false, tab); return; }
     const sh = t.closest('[data-sheet]');
     if (sh) {
       openSheet(sh.dataset.sheet, { mode: sh.dataset.mode || null });

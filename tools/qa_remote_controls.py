@@ -64,6 +64,19 @@ window.fetch = async (url, init={}) => {
   const pause = key => new Promise(r => { q[key] = r; });
   const second = u.hostname === 'library.invalid';
   const name = second ? 'Library' : q.room;
+  if (path === '/api/tv/channels/backups') return reply({ok:true,backups:[]});
+  if (path === '/api/tv/channels/audit') return reply({ok:true,counts:{total:5,islamic:1,docs:0,news:0,kids:0,junk:4}});
+  if (path === '/api/tv/channels/apply-preset') {
+    const b=JSON.parse(init.body);
+    if (b.dryRun!==true) { q.unexpectedApply=true; throw Error('Expected preview only'); }
+    const action=b.removeJunk;
+    const order=['','scrambled','blank','test/shop','SD duplicate'].map((reason,i)=>({
+      id:String(i), name:['Quran HD','Family TV','','SHOP TV','Quran SD'][i], frequency:11373, from:i+17,
+      to:!i?1:action==='delete'?null:i+1, action:i?action:'none', reason
+    }));
+    return reply({ok:true,dryRun:true,revision:'fixture',order,changes:order,deleteCount:action==='delete'?4:0,
+                  skipCount:action==='skip'?4:0,excluded:[]});
+  }
   if (path === '/api/remote/settings') q.settings.push(JSON.parse(init.body));
   if (path === '/api/remote/action') {
     q.actions.push({...JSON.parse(init.body), second});
@@ -371,6 +384,45 @@ def navigation(c):
     print('PASS target routing, saved room, slow startup, switch, dialog focus, phone Back, intent confirmation')
 
 
+def satellite(c):
+    """Only dry-run previews. Never submit or confirm a change."""
+    words = {row.split('|')[0]: row.split('|') for row in (SERVER / 'customize.html').read_text(encoding='utf-8').splitlines()
+             if row.startswith(('حذف نهائي|', 'تخطّي|', 'مشفّرة|', 'تجربة أو تسوّق|', 'نسخة عادية لها بديل عالي الدقة|'))}
+    for lang in LANGS:
+        c.load(320, 568, lang, THEMES[3])
+        c.js("$('.dock [data-tab=content]').click();$('.sat-link').click();1")
+        c.wait("$('#sat-total').innerText!=='—' && !$('#sat-preview').disabled")
+        c.check("$('.dock [aria-current=page]').dataset.tab==='content' && $('.dock [aria-current=page]').offsetWidth>0")
+        for mode in (('delete','skip') if lang in ('ar','en') else ('delete',)):
+            c.js("$('#sat-junk-mode').value='"+mode+"';$('#sat-junk-mode').dispatchEvent(new Event('change'));$('#sat-preview').click();1")
+            c.wait("""!$('#sat-result').hidden && !$('#sat-apply').hidden &&
+                    $('#sat-apply').getBoundingClientRect().bottom<=$('.dock').getBoundingClientRect().top &&
+                    $('#sat-apply').getBoundingClientRect().top>=0""")
+            c.check(r"""(()=>{const r=$('#sat-rows');
+                return r.children.length===5 && r.scrollWidth<=r.clientWidth+1 &&
+                  !/scrambled|test\/shop|SD duplicate/.test(r.innerText) &&
+                  !q.unexpectedApply && !q.actions.length})()""")
+            # Persian and Urdu also use the word حذف. Check each complete translated action and reason.
+            labels = [words[k][LANGS.index(lang)] for k in ('حذف نهائي' if mode == 'delete' else 'تخطّي',
+                      'مشفّرة', 'تجربة أو تسوّق', 'نسخة عادية لها بديل عالي الدقة')]
+            c.check(json.dumps(labels) + ".every(x=>$('#sat-rows').textContent.includes(x))")
+            if lang in ('ar','en') and mode == 'delete':
+                c.shot('preview-'+lang)
+        if lang == 'en':
+            c.view(1024, 680)
+            c.wait("$('.dock [aria-current=page]').dataset.tab==='satellite'")
+            c.view(320, 568)
+            c.wait("$('.dock [aria-current=page]').dataset.tab==='content'")
+            c.key('Escape')
+        else:
+            c.check("window.__tvBack()")
+        c.check("$('#app').dataset.activeTab==='content' && document.activeElement===$('.sat-link')")
+    c.load(1366, 768)
+    c.click('.dock [data-tab=satellite]')
+    c.check("$('.dock [aria-current=page]').dataset.tab==='satellite' && __tvBack() && $('#app').dataset.activeTab==='home'")
+    print('PASS localized TV channel previews and Back in 15 languages')
+
+
 def keyboard(c):
     c.load(1366, 768)
     for key in ('ArrowUp', 'ArrowRight', 'ArrowDown', 'ArrowLeft', 'Enter', 'Backspace', '7'):
@@ -526,7 +578,7 @@ def main():
     if args.shots:
         args.shots.mkdir(parents=True, exist_ok=True)
     with browser(args.shots) as c:
-        for check in [pairing, connection, navigation, keyboard, touch, focus, layout]:
+        for check in [pairing, connection, navigation, satellite, keyboard, touch, focus, layout]:
             check(c)
         if args.shots:
             for name, kw in [
