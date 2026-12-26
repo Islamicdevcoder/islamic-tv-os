@@ -182,6 +182,12 @@ body.mode-desktop .pill-btn {
   transform: translate(-50%, 0);
 }
 
+/* Settings sits at the outside edge. Its translated label must grow inward. */
+html[dir="ltr"] body.pc-page .pill-btn[data-action="settings"] .tip { left: auto; right: 0; }
+html[dir="rtl"] body.pc-page .pill-btn[data-action="settings"] .tip { left: 0; }
+body.pc-page .pill-btn[data-action="settings"] .tip { transform: translateY(-6px); }
+body.pc-page .pill-btn[data-action="settings"].is-focused .tip { transform: none; }
+
 /* ── PC / Browser Channels room: v6.0 Local Content Studio + LG TV card ─ */
 .pc-hub-wrap {
   margin-top: 30px;
@@ -710,6 +716,49 @@ body.pc-page .ql-card { cursor: pointer; }
 body.pc-page .rh-title p { white-space: normal; line-height: 1.35; }
 html[dir="rtl"] body.pc-page .rh-title h1 { line-height: 1.42; } /* the tail of «المشايخ» reached the line below */
 
+/* On a computer, show where there is more to read and give the mouse a
+   draggable thumb. The TV layout hides these scrollbars for remote use. */
+body.pc-page #settings-body,
+body.pc-page .room-scroll,
+body.pc-page .sl-scroll,
+body.pc-page .picker-card .modal-body {
+  scrollbar-width: auto;
+  scrollbar-color: var(--gold-hi) var(--glass-soft);
+  scroll-padding: 14px;
+}
+body.pc-page #settings-body::-webkit-scrollbar,
+body.pc-page .room-scroll::-webkit-scrollbar,
+body.pc-page .sl-scroll::-webkit-scrollbar,
+body.pc-page .picker-card .modal-body::-webkit-scrollbar {
+  display: block;
+  width: 16px;
+}
+body.pc-page #settings-body::-webkit-scrollbar-thumb,
+body.pc-page .room-scroll::-webkit-scrollbar-thumb,
+body.pc-page .sl-scroll::-webkit-scrollbar-thumb,
+body.pc-page .picker-card .modal-body::-webkit-scrollbar-thumb {
+  background: var(--gold-hi);
+  border: 4px solid transparent;
+  background-clip: padding-box;
+  border-radius: 12px;
+}
+
+html:not(.is-mobile-portrait) body.pc-page #settings-body .set-grid { grid-gap: 14px; }
+html:not(.is-mobile-portrait) body.pc-page #settings-body .set-row { padding: 14px 20px; gap: 10px; }
+html:not(.is-mobile-portrait) body.pc-page #settings-body .set-label { flex-wrap: wrap; row-gap: 2px; }
+html:not(.is-mobile-portrait) body.pc-page #settings-body .set-label small { color: var(--alabaster-70); }
+html:not(.is-mobile-portrait):not([data-fs="large"]) body.pc-page #settings-body .set-label small { font-size: 19px; }
+body.pc-page #set-sleep { flex-wrap: wrap; }
+body.pc-page #set-sleep .set-btn { padding: 0 16px; }
+/* Long city, calculation method and reader names need their full value. */
+html:not(.is-mobile-portrait) body.pc-page #settings-body .set-btn:not(.theme-btn) { height: auto; min-height: 60px; }
+html:not(.is-mobile-portrait) body.pc-page #settings-body .set-btn:not(.theme-btn) span {
+  white-space: normal;
+  overflow-wrap: break-word;
+  line-height: 1.4;
+  padding: 6px 0;
+}
+
 /* The switch fits the Mushaf's title strip, so the pages keep their size. */
 .m-topbar .dt-seg { padding: 4px; margin-inline-start: auto; }
 .m-topbar .dt-seg .seg-btn { height: 44px; padding: 0 24px; font-size: 21px; }
@@ -731,6 +780,17 @@ html[dir="rtl"] body.pc-page .rh-title h1 { line-height: 1.42; } /* the tail of 
 .content-card .pc-recovery { align-items: center; }
 .content-card .pc-counts { padding: 0; margin: 4px; margin-inline-end: auto; }
 .content-card .pc-unlock { justify-self: start; }
+/* Reserve a complete line for search and Add. With the tabs alongside,
+   longer translations left only a few letters of the search prompt. */
+#stage:not(.is-mobile-portrait) .content-card .pc-studio > .pc-studio-tabs,
+#stage:not(.is-mobile-portrait) .content-card .pc-studio > .pc-toolbar { grid-column: 1 / -1; }
+#stage:not(.is-mobile-portrait) .content-card .pc-studio .pc-search,
+#stage:not(.is-mobile-portrait) .content-card .pc-studio .pc-add-toggle { min-height: 60px; }
+#stage:not(.is-mobile-portrait) .content-card .pc-studio .pc-tab { min-height: 54px; }
+#stage:not(.is-mobile-portrait) .content-card .pc-studio { grid-row-gap: 14px; }
+body.pc-page .pc-studio button.is-focused:focus,
+body.pc-page .pc-studio .pc-search:focus-within,
+body.pc-page .pc-studio .pc-input:focus { outline: 3px solid var(--gold-hi); outline-offset: 2px; }
 
 body.pc-page .tvp-card { width: 1180px; }
 body.pc-page .tvp-row { grid-template-columns: minmax(0, 1fr) auto auto; }

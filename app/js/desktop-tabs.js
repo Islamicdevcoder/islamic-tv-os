@@ -26,4 +26,86 @@
 
   document.body.classList.add('pc-page');
   window.DesktopTabs = {};
+
+  // Focus moves between tabs before Enter opens one. Announce the open
+  // section independently of the keyboard cursor, including Quran's two views.
+  function markCurrentSection() {
+    var current = document.querySelector('#dock [aria-current]');
+    var active = document.querySelector('#dock .dock-tab.is-active');
+    if (current === active) return;
+    if (current) current.removeAttribute('aria-current');
+    if (active) active.setAttribute('aria-current', 'page');
+  }
+  markCurrentSection();
+  window.addEventListener('itv:room', markCurrentSection);
+
+  // Enter uses the app's spatial cursor. Keep it in step with native Tab focus,
+  // including when a keyboard user comes in from the browser's address bar.
+  function navigation() {
+    var app = window.__ISLAMIC_APP__;
+    if (!app || !app.v54 || document.documentElement.classList.contains('is-mobile-portrait') ||
+        (window.FamilySync && window.FamilySync.isOpen())) return null;
+    return app.v54;
+  }
+  function dialog(nav) {
+    return nav.topModal() || document.querySelector('#masjid-overlay.is-open, #dhikr-focus.is-open') ||
+      document.querySelector('#night-dim-overlay.is-open');
+  }
+  function inPage(el, layer) {
+    return layer ? layer.contains(el) : !!el.closest('.room.is-active, #dock, #global-np, #iftar-dua');
+  }
+  document.addEventListener('focusin', function (event) {
+    var el = event.target, nav = navigation();
+    if (!nav || !el.matches || !el.matches('[data-focusable]') || el === nav.focused()) return;
+    if (inPage(el, dialog(nav)) && nav.isUsable(el)) nav.setFocus(el, { noScroll: true });
+  });
+
+  document.addEventListener('keydown', function (event) {
+    if (event.key !== 'Tab' || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+    var nav = navigation();
+    if (!nav) return;
+    var layer = dialog(nav), cur = nav.focused(), active = document.activeElement;
+    var editing = active.matches('input, textarea, select') || active.isContentEditable;
+    if (!layer) {
+      // After arrow navigation, start from the highlighted button. Let the browser
+      // handle both ends of the page so Tab can still leave a New Tab extension.
+      if (!editing && cur && cur !== active && inPage(cur, null) && nav.isUsable(cur) && cur.tabIndex >= 0) {
+        cur.focus({ preventScroll: true });
+      }
+      return;
+    }
+
+    // A second dialog can cover a still visible Settings page. Traverse only
+    // the top one, keeping native inputs and the content editor in DOM order.
+    event.preventDefault();
+    var controls = Array.prototype.filter.call(layer.querySelectorAll('button, input, textarea, select, a[href], [tabindex]'), function (el) {
+      return el.tabIndex >= 0 && nav.isUsable(el) && getComputedStyle(el).visibility === 'visible';
+    });
+    if (!controls.length) return;
+    var pos = controls.indexOf(editing ? active : cur);
+    if (pos < 0) pos = controls.indexOf(active);
+    if (pos < 0 && event.shiftKey) pos = 0;
+    var next = controls[(pos + (event.shiftKey ? -1 : 1) + controls.length) % controls.length];
+    if (next.matches('[data-focusable]')) nav.setFocus(next);
+    next.focus({ preventScroll: next.hasAttribute('data-focusable') });
+  }, true);
+
+  // Run after the app's key handler. A dialog may have closed, or Settings
+  // may have replaced the focused button. Never pull focus out of a field.
+  document.addEventListener('keydown', function (event) {
+    if (event.isComposing || !/^(Arrow(Up|Down|Left|Right)|Enter|Escape|Backspace)$/.test(event.key)) return;
+    var nav = navigation();
+    if (!nav) return;
+    var layer = dialog(nav), cur = nav.focused(), active = document.activeElement;
+    if (active.matches('input, textarea, select') || active.isContentEditable) return;
+    // Escape from an editor input blurs it. Its original trigger may have
+    // been replaced when the form opened.
+    if (event.key === 'Escape' && layer && layer.contains(event.target) && event.target.matches('#content-modal input')) {
+      var trigger = layer.querySelector(event.target.closest('.pc-addform') ? '.pc-add-toggle' : '.pc-tab.is-on');
+      if (trigger) nav.setFocus(trigger);
+    } else if (event.defaultPrevented && cur && cur !== active && cur.matches('button[data-focusable]') &&
+        inPage(cur, layer) && nav.isUsable(cur)) {
+      cur.focus({ preventScroll: true });
+    }
+  });
 })();
