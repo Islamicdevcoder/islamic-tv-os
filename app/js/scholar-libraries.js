@@ -41,13 +41,14 @@
   function moreButton(group, count) {
     if (count <= limits[group]) return '';
     return btn('hlib-act', 'slMore', group, 'more:' + group,
-      esc(lang() === 'ar' ? 'عرض المزيد' : 'Show more') + ' (' + esc(N(count - limits[group])) + ')');
+      esc(T('mushaf.more', null, 'المزيد')) + ' (' + esc(N(count - limits[group])) + ')');
   }
 
   var H = {
     index: null, scholars: [], byId: {}, indexLoading: null, indexFailed: false, remoteBase: '',
     cat: {},                       // per-scholar catalog state { data, lists, byId, cats, total, loading, failed, offline }
     view: 'hub', sid: '', listId: '', direct: false,
+    hubReturn: '', gridReturn: '', gridFilters: null, retry: null, detailStart: 0,
     catFilter: 'all', status: 'all', query: '', tokens: [],
     hubQuery: '', hubTokens: [], searchingAll: false,
     progress: null, prefs: loadPrefs(),
@@ -113,7 +114,10 @@
       .replace(/[\u0640\u064b-\u065f\u0670\u06d6-\u06dc\u06df-\u06e4\u06e7\u06e8\u06ea-\u06ed]/g, '')
       .replace(/[أإآٱ]/g, 'ا')
       .replace(/ة/g, 'ه')
-      .replace(/ى/g, 'ي')
+      .replace(/[ىی]/g, 'ي')
+      .replace(/ک/g, 'ك')
+      .replace(/[\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, '')
+      .replace(/[،؛؟.,:;!?|()[\]{}«»"“”/\\–—_-]+/g, ' ')
       .replace(/ؤ/g, 'و')
       .replace(/ئ/g, 'ي')
       .replace(/\s+/g, ' ')
@@ -156,6 +160,8 @@
   function isPinned(id) { return H.prefs.pinned.indexOf(id) >= 0; }
   function langFilter() {
     var f = H.prefs.langFilter;
+    // A lone language has no switch. Do not strand the family on a hidden filter.
+    if (Object.keys(langsInUse()).length < 2) return 'all';
     if (f === 'all' || f === 'ar' || f === 'en') return f;
     return lang() === 'ar' ? 'ar' : 'all';
   }
@@ -465,7 +471,12 @@
   }
   function afterMerge() {
     saveProgress(false);
-    if (!H.rendered && activeHereOrIdle() && effectiveSub() === 'libraries') ensureView();
+    if (!H.rendered && activeHere()) {
+      var keep = hkOfFocus();
+      ensureView();
+      if (keep && H.view === 'hub') restoreFocus(keep, true);
+      else afterAsyncRender();
+    }
     else refreshAll();
   }
   function pull() {
@@ -1105,13 +1116,41 @@
     var f = focusedEl(), r = root();
     return f && r && r.contains(f) ? (f.getAttribute('data-hk') || '') : '';
   }
-  function restoreFocus(key) {
+  // On phones the room scrolls with the document. The shared TV focus manager
+  // only scrolls the nested data-scroll panels, which have no overflow here.
+  function phoneRoom() {
+    return document.documentElement.classList.contains('is-mobile-portrait') && activeHere() && !v54().topModal();
+  }
+  function revealTarget(el) {
+    if (!el || !phoneRoom()) return;
+    var top = $('.sl-top', root()), nav = document.getElementById('pn-nav');
+    var above = (top && !top.contains(el) ? top.offsetHeight : 0) + 8;
+    var mini = document.getElementById('pn-mini');
+    var below = window.innerHeight - (nav ? nav.offsetHeight : 0) - (mini ? mini.offsetHeight : 0) - 12;
+    var rect = el.getBoundingClientRect();
+    if (rect.top < above || rect.bottom > below) {
+      window.scrollBy(0, rect.top - above - Math.max(0, (below - above - rect.height) / 2));
+    }
+  }
+  function focusResult(el) {
+    focusEl(el);
+    revealTarget(el);
+  }
+  function restoreFocus(key, reveal) {
     var r = root();
-    if (!r || !activeHere()) return;
+    if (!r || !activeHere() || v54().topModal()) return;
     var el = null;
     if (key) el = $$('[data-hk]', r).filter(function (n) { return n.getAttribute('data-hk') === key; })[0] || null;
+    if (!usable(el) && key && key.indexOf('card:') === 0) el = $('.hlib-card, [data-hk="clear"]', r);
     if (!usable(el)) el = defaultTarget();
     if (el) focusEl(el, { noScroll: false });
+    if (reveal && el && phoneRoom()) {
+      revealTarget(el);
+      // Browser Back may restore the document's old scroll offset after popstate.
+      window.requestAnimationFrame(function () {
+        if (el.isConnected && focusedEl() === el) revealTarget(el);
+      });
+    }
   }
   function activeHere() {
     var a = v54();
@@ -1129,7 +1168,7 @@
       }
     }
     var picks = H.view === 'detail'
-      ? ['[data-hk="d:next"]', '.hlib-ep-play', '[data-hk="d:markall"]', '.hlib-back']
+      ? ['[data-hk="d:next"]', '.hlib-ep-play', '[data-hk="clear"]', '[data-hk="d:markall"]', '.hlib-back']
       : H.view === 'grid'
         ? ['.sl-hero [data-focusable]', '[data-hk="resume:play"]', '.hlib-chip.is-on', '.hlib-card:not([hidden])', '.hlib-back', '[data-hk="customize"]']
         : ['.sl-rail-card', '.sl-card', '.sl-row', '[data-hk="restore"]', '[data-hk="customize"]', '[data-hk="hubsearch"]'];
@@ -1343,7 +1382,7 @@
     bindImages(r);
     applySub();
     invalidate();
-    if (focusKey) restoreFocus(focusKey);
+    if (focusKey) restoreFocus(focusKey, true);
   }
   function refreshRail() {
     var w = document.getElementById('sl-rail-wrap');
@@ -1355,10 +1394,10 @@
     w.innerHTML = html;
     bindImages(w);
     invalidate();
-    if (keep && keep.indexOf('rail:') === 0) restoreFocus(keep);
+    if (keep && (keep.indexOf('rail:') === 0 || keep === 'more:rail')) restoreFocus(keep);
   }
-  function rankedMatches(tokens) {
-    var vis = visibleScholars(), query = tokens.join(' ');
+  function rankedMatches(tokens, scholars) {
+    var vis = scholars || visibleScholars(), query = tokens.join(' ');
     function rank(title) {
       if (title === query) return 0;
       if (title.indexOf(query) === 0) return 1;
@@ -1389,8 +1428,11 @@
   function renderResults() {
     var box = document.getElementById('sl-results');
     if (!box) return;
-    if (!H.hubTokens.length) { box.innerHTML = gridHtml(); invalidate(); return; }
-    var result = rankedMatches(H.hubTokens), hitsS = result.scholars, series = result.series,
+    var rail = document.getElementById('sl-rail-wrap');
+    if (rail) rail.hidden = !!H.hubTokens.length;
+    if (!H.hubTokens.length || !visibleScholars().length) { box.innerHTML = gridHtml(); bindImages(box); invalidate(); return; }
+    var scholars = orderedScholars(visibleScholars());
+    var result = rankedMatches(H.hubTokens, scholars), hitsS = result.scholars, series = result.series,
       eps = result.episodes, unloaded = result.unloaded;
     var html = '';
     if (hitsS.length) html += '<h3 class="sl-sec">' + esc(T('sl.secScholars', null, 'المشايخ')) + '</h3><div class="sl-grid is-many">' + hitsS.map(scholarCard).join('') + '</div>';
@@ -1414,21 +1456,26 @@
           ' data-sid="' + esc(x.s.id) + '" data-list="' + esc(x.l.id) + '"' + accentStyle(x.s));
       }).join('') + moreButton('lessons', eps.length) + '</div>';
     }
+    var failed = scholars.some(function (s) { return catState(s.id).failed; });
     if (unloaded) {
-      html += '<p class="sl-searchall">' + (H.searchingAll
-        ? '<span class="sl-muted">' + esc(T('sl.searching', null, 'جارٍ البحث…')) + '</span>'
-        : btn('hlib-act', 'slSearchAll', null, 'searchall', icon('search') + '<span>' + esc(T('sl.searchAll', null, 'البحث داخل كل المكتبات')) + '</span>')) + '</p>';
+      var message = H.searchingAll ? T('sl.searching', null, 'جارٍ البحث…')
+        : failed ? T('heweny.loadFail', null, 'تعذّر تحميل المكتبة') : '';
+      html += '<p class="sl-searchall">' +
+        (message ? '<span class="sl-muted">' + esc(message) + '</span>' : '') +
+        (H.searchingAll ? '' : btn('hlib-act', 'slSearchAll', null, 'searchall',
+          icon(failed ? 'refresh' : 'search') + '<span>' + esc(failed ? T('heweny.retry', null, 'إعادة المحاولة') : T('sl.searchAll', null, 'البحث داخل كل المكتبات')) + '</span>')) +
+        '</p>';
     }
-    if (!hitsS.length && !series.length && !eps.length && !unloaded) {
-      html += '<p class="hlib-empty">' + esc(T('heweny.noResults', null, 'لا توجد نتائج مطابقة')) + ' ' +
+    if (!hitsS.length && !series.length && !eps.length && !H.searchingAll && (!unloaded || failed)) {
+      html += '<p class="hlib-empty">' + (unloaded ? '' : esc(T('heweny.noResults', null, 'لا توجد نتائج مطابقة')) + ' ') +
         btn('hlib-link', 'slHubClear', null, 'hubclear', esc(T('heweny.clearFilters', null, 'مسح التصفية'))) + '</p>';
     }
     box.innerHTML = html;
     bindImages(box);
     invalidate();
   }
-  var hubTimer = null;
   function setHubQuery(q) {
+    if (q === H.hubQuery) return;
     limits.series = limits.lessons = 20;
     H.hubQuery = q;
     H.hubTokens = tokensOf(q);
@@ -1436,22 +1483,30 @@
   }
   function searchAll() {
     if (H.searchingAll) return;
-    var pending = visibleScholars().filter(function (s) { return !catState(s.id).data; });
+    var pending = orderedScholars(visibleScholars()).filter(function (s) { return !catState(s.id).data; });
     if (!pending.length) return;
+    var query = H.hubQuery, language = langFilter();
     H.searchingAll = true;
+    if (hkOfFocus() === 'searchall') restoreFocus('hubsearch', true);
     renderResults();
     var i = 0;
     (function step() {
       if (i >= pending.length) {
         H.searchingAll = false;
-        if (H.view === 'hub') {
-          var keep = hkOfFocus();
+        if (H.view === 'hub' && H.hubTokens.length) {
+          var keep = hkOfFocus(), field = document.getElementById('sl-q');
+          var inResults = $('#sl-results', root()).contains(focusedEl());
           renderResults();
-          if (activeHere()) restoreFocus(keep && keep !== 'searchall' ? keep : '');
+          if (!activeHere() || v54().topModal() || document.activeElement === field) return;
+          if (inResults) restoreFocus(keep, true);
+          else if (keep === 'hubsearch' && H.hubQuery === query && langFilter() === language) {
+            focusResult($('#sl-results [data-focusable]', root()) || field.parentNode);
+          }
         }
         return;
       }
       var s = pending[i++];
+      if (isHidden(s.id)) { step(); return; }
       ensureCatalog(s.id).then(step, step);
     })();
   }
@@ -1460,9 +1515,10 @@
     var timer = null;
     input.addEventListener('input', function () {
       clearTimeout(timer);
-      timer = setTimeout(function () { onChange(input.value); }, 200);
+      timer = setTimeout(function () { if (input.isConnected) onChange(input.value); }, 200);
     });
     input.addEventListener('keydown', function (e) {
+      if (e.isComposing) return;
       var k = e.keyCode;
       // The app's D-pad handler ignores keys typed into inputs; only these leave the field.
       if (k === 13 || k === 27 || k === 461 || k === 40 || k === 38) {
@@ -1484,7 +1540,7 @@
       if (k === 13 && H.hubTokens.length) searchAll();
       var target = label;
       if (k === 13 || k === 40) target = $('#sl-results [data-focusable]', root()) || label;
-      focusEl(target);
+      focusResult(target);
     });
   }
 
@@ -1570,8 +1626,11 @@
   function openScholar(sid, opts) {
     var sc = H.byId[sid];
     var r = root();
-    if (!sc || !r) return;
+    if (!sc || !r || isHidden(sid)) return;
     opts = opts || {};
+    if (!opts.keepFocus) H.hubReturn = opts.from || ('sc:' + sid);
+    H.retry = opts;
+    if (!opts.keepFocus || H.sid !== sid) { H.gridReturn = ''; H.gridFilters = null; }
     if (H.sid !== sid) limits.grid = BATCH;
     if (H.sid !== sid) { H.catFilter = 'all'; H.status = 'all'; H.query = ''; H.tokens = []; H.qr = false; H.listId = ''; }
     H.sid = sid;
@@ -1580,58 +1639,64 @@
     H.rendered = true;
     renderLibShell();
     applySub();
+    var body = document.getElementById('sl-lib-body');
     var st = catState(sid);
     if (!st.data) {
       setTop(scName(sc), '');
-      var body = document.getElementById('sl-lib-body');
-      if (body) body.innerHTML = '<p class="hlib-empty">' + esc(T('heweny.loading', null, 'جارٍ تحميل المكتبة…')) + '</p>';
+      body.innerHTML = '<p class="hlib-empty">' + esc(T('heweny.loading', null, 'جارٍ تحميل المكتبة…')) + '</p>';
       invalidate();
-      if (!opts.keepFocus) restoreFocus('back');
+      if (!opts.keepFocus) {
+        restoreFocus('back');
+        if (phoneRoom()) window.scrollTo(0, 0);
+      }
     }
     ensureCatalog(sid).then(function () {
-      if (H.sid !== sid || H.view === 'hub') return;
+      if (document.getElementById('sl-lib-body') !== body || H.sid !== sid || isHidden(sid)) return;
+      H.retry = null;
       var lid = opts.listId || (wantDetail ? H.listId : '');
       if (lid && !catState(sid).byId[lid] && opts.vid) {
         var byVid = findList(sid, '', opts.vid);
         if (byVid) lid = byVid.id;
       }
-      if (lid && catState(sid).byId[lid]) renderDetail(lid, opts.keepFocus ? null : opts.focus);
+      if (lid && catState(sid).byId[lid]) {
+        if (opts.listId) { H.catFilter = H.status = 'all'; H.query = ''; H.tokens = []; }
+        renderDetail(lid, opts.keepFocus ? null : opts.focus);
+      }
       else renderGrid(opts.keepFocus ? null : (opts.focus || ''));
       if (opts.keepFocus) afterAsyncRender();
       pull();
     }).catch(function () {
-      if (H.sid !== sid) return;
-      var body = document.getElementById('sl-lib-body');
-      if (!body) return;
+      if (document.getElementById('sl-lib-body') !== body || H.sid !== sid || isHidden(sid)) return;
       body.innerHTML = '<p class="hlib-empty">' + esc(T('heweny.loadFail', null, 'تعذّر تحميل المكتبة')) + '</p>' +
         '<p class="hlib-empty">' + btn('hlib-act', 'slRetry', sid, 'retry', icon('refresh') + '<span>' + esc(T('heweny.retry', null, 'إعادة المحاولة')) + '</span>') + '</p>';
       invalidate();
-      if (activeHere()) restoreFocus('retry');
+      if (activeHere()) restoreFocus('retry', true);
     });
   }
   function renderLibShell() {
     var r = root();
     if (!r) return;
-    var lead = H.direct
-      ? btn('hlib-back sl-chip-custom', 'slCustomize', null, 'customize', icon('sliders') + '<span>' + esc(T('sl.customize', null, 'إخفاء وإظهار المشايخ')) + '</span>')
-      : btn('hlib-back', 'slBack', null, 'back', icon('back') + '<span>' + esc(T('sl.back', null, 'العودة إلى المشايخ')) + '</span>');
     r.innerHTML =
-      '<div class="hlib-top sl-top">' + lead +
+      '<div class="hlib-top sl-top">' + libraryLead() +
         '<div class="hlib-top-text"><h2 id="sl-top-title"></h2><p id="sl-top-sub"></p></div>' +
       '</div>' +
       '<div class="hlib-scroll sl-lib-scroll" id="sl-lib-scroll" data-scroll><div class="hlib-body" id="sl-lib-body"></div></div>';
     H.cards = {};
   }
+  function libraryLead() {
+    if (H.direct && H.view !== 'detail') {
+      return btn('hlib-back sl-chip-custom', 'slCustomize', null, 'customize', icon('sliders') + '<span>' + esc(T('sl.customize', null, 'إخفاء وإظهار المشايخ')) + '</span>', ' data-view="grid"');
+    }
+    var label = H.view === 'detail' && H.gridReturn
+      ? T('sl.backSeries', null, 'العودة إلى السلاسل') : T('sl.back', null, 'العودة إلى المشايخ');
+    return btn('hlib-back', 'slBack', null, 'back', icon('back') + '<span>' + esc(label) + '</span>', ' data-view="' + H.view + '"');
+  }
   function setTop(title, sub) {
     var t = document.getElementById('sl-top-title'), s = document.getElementById('sl-top-sub');
     if (t) t.innerHTML = '<bdi>' + esc(title) + '</bdi>';
     if (s) s.textContent = sub || '';
-    var backBtn = root() && root().querySelector('.hlib-back[data-action="slBack"] span');
-    if (backBtn) {
-      backBtn.textContent = H.view === 'detail'
-        ? T('sl.backSeries', null, lang() === 'ar' ? 'العودة إلى السلاسل' : 'Back to series')
-        : T('sl.back', null, lang() === 'ar' ? 'العودة إلى المشايخ' : 'Back to scholars');
-    }
+    var lead = $('.sl-top .hlib-back', root());
+    if (lead && lead.getAttribute('data-view') !== H.view) lead.outerHTML = libraryLead();
   }
   function watchLabel(st) {
     return st.watched ? T('heweny.watchedOf', { x: N(st.watched), y: N(st.total) }, 'شاهدت {x} من {y}')
@@ -1716,14 +1781,15 @@
     return ['all', 'unwatched', 'watched'].map(function (s) {
       var key = s === 'all' ? 'heweny.stAll' : s === 'unwatched' ? 'heweny.stUnwatched' : 'heweny.stWatched';
       var fb = s === 'all' ? 'الكل' : s === 'unwatched' ? 'لم أشاهده' : 'شاهدته';
-      return btn('seg-btn hlib-st' + (H.status === s ? ' is-on' : ''), 'slStatus', s, 'st:' + s, '<span>' + esc(T(key, null, fb)) + '</span>');
+      return btn('seg-btn hlib-st' + (H.status === s ? ' is-on' : ''), 'slStatus', s, 'st:' + s,
+        '<span>' + esc(T(key, null, fb)) + '</span>', ' aria-pressed="' + (H.status === s) + '"');
     }).join('');
   }
   function toolsHtml(sid) {
     var st = catState(sid);
     var chips = st.cats.length > 1 ? ['all'].concat(st.cats).map(function (c) {
       return btn('chip hlib-chip' + (H.catFilter === c ? ' is-on' : ''), 'slCat', c, 'cat:' + c,
-        esc(c === 'all' ? T('heweny.all', null, 'الكل') : catLabel(sid, c)));
+        esc(c === 'all' ? T('heweny.all', null, 'الكل') : catLabel(sid, c)), ' aria-pressed="' + (H.catFilter === c) + '"');
     }).join('') : '';
     return '<div class="hlib-tools">' +
       (chips ? '<div class="hlib-cats" id="sl-cats" role="group">' + chips + '</div>' : '') +
@@ -1746,34 +1812,42 @@
       var target = label;
       if (k === 13 || k === 40) target = $('#sl-grid .hlib-card:not([hidden])', root()) || $('#sl-count .hlib-link', root()) || label;
       else if (k === 38) target = $('.hlib-chip.is-on', root()) || label;
-      focusEl(target);
+      focusResult(target);
     });
     applyFilters();
     bindImages(body);
     applySub();
     invalidate();
-    if (focusKey !== null && activeHere()) restoreFocus(focusKey || '');
-    if (!focusKey) document.getElementById('sl-lib-scroll').scrollTop = 0;
+    if (focusKey !== null && activeHere()) restoreFocus(focusKey || '', !!focusKey);
+    if (!focusKey) {
+      document.getElementById('sl-lib-scroll').scrollTop = 0;
+      if (phoneRoom()) window.scrollTo(0, 0);
+    }
   }
-  function cardInner(sid, l) {
-    var st = seriesStats(sid, l);
+  function cardInner(sid, l, st, match) {
     var first = l.e[0] ? l.e[0].id : l.id;
     return '<span class="hlib-cover">' + thumbImg(first, 480, 270) +
         '<span class="hlib-badge">' + esc(catLabel(sid, l.c)) + '</span>' +
         '<span class="hlib-count-pill">' + esc(l.kind === 'video' ? T('heweny.single', null, 'درس مفرد') : T('heweny.episodes', { n: N(l.e.length) }, '{n} حلقة')) + '</span></span>' +
       '<span class="hlib-card-body"><span class="hlib-card-title"><bdi>' + esc(l.t) + '</bdi></span>' +
         '<span class="hlib-card-meta"><span class="hlib-wof">' + esc(watchLabel(st)) + '</span>' +
-        '<span class="hlib-match"></span></span>' + bar(pctOf(st)) + '</span>';
+        '<span class="hlib-match">' + esc(match) + '</span></span>' + bar(pctOf(st)) + '</span>';
   }
-  function buildGrid(sid, filtered) {
+  function buildGrid(sid, filtered, start) {
     var grid = document.getElementById('sl-grid');
     if (!grid) return;
-    grid.innerHTML = filtered.slice(0, limits.grid).map(function (l) {
+    var html = filtered.slice(start, limits.grid).map(function (l) {
       var st = seriesStats(sid, l);
-      return btn('hlib-card' + (st.total && st.watched === st.total ? ' is-done' : ''), 'slCard', l.id, 'card:' + l.id, cardInner(sid, l));
+      var info = H.tokens.length ? filterEpisodes(sid, l) : null;
+      var match = info && !info.titleHit ? T('heweny.matches', { n: N(info.eps.length) }, '{n} حلقة تطابق البحث') : '';
+      var cls = (st.watched ? ' is-started' : '') + (st.total && st.watched === st.total ? ' is-done' : '');
+      return btn('hlib-card' + cls, 'slCard', l.id, 'card:' + l.id, cardInner(sid, l, st, match));
     }).join('') + moreButton('grid', filtered.length);
-    H.cards = {};
-    $$('.hlib-card', grid).forEach(function (el) { H.cards[el.getAttribute('data-arg')] = el; });
+    var more = start && $('[data-action="slMore"]', grid);
+    if (more) more.outerHTML = html;
+    else { grid.innerHTML = html; H.cards = {}; }
+    $$('.hlib-card', grid).slice(start).forEach(function (el) { H.cards[el.getAttribute('data-arg')] = el; });
+    bindImages(grid);
   }
   function updateCard(sid, l) {
     var el = H.cards[l.id];
@@ -1786,55 +1860,44 @@
     el.classList.toggle('is-done', st.total > 0 && st.watched === st.total);
     el.classList.toggle('is-started', st.watched > 0);
   }
-  function applyFilters() {
-    var sid = H.sid;
+  function applyFilters(start) {
+    var sid = H.sid, singles = 0;
     var filtered = catState(sid).lists.filter(function (l) {
-      var ok = H.catFilter === 'all' || l.c === H.catFilter;
-      var info = null;
-      if (ok) {
-        info = filterEpisodes(sid, l);
-        ok = info.eps.length > 0 || (!H.tokens.length && H.status === 'all');
-      }
-      return ok;
+      if (H.catFilter !== 'all' && l.c !== H.catFilter) return false;
+      if ((H.tokens.length || H.status !== 'all') && !filterEpisodes(sid, l).eps.length) return false;
+      if (l.kind === 'video') singles++;
+      return true;
     });
-    var shown = filtered.length;
-    buildGrid(sid, filtered);
-    filtered.slice(0, limits.grid).forEach(function (l) {
-      var el = H.cards[l.id];
-      if (!el) return;
-      var info = filterEpisodes(sid, l);
-      var m = el.querySelector('.hlib-match');
-      if (m) m.textContent = H.tokens.length && !info.titleHit ? T('heweny.matches', { n: N(info.eps.length) }, '{n} حلقة تطابق البحث') : '';
-      updateCard(sid, l);
-    });
-    var grid = document.getElementById('sl-grid');
-    if (grid) bindImages(grid);
+    buildGrid(sid, filtered, start || 0);
+    var series = filtered.length - singles, counts = [];
+    if (series) counts.push(T('heweny.countSeries', { n: N(series) }, '{n} سلسلة'));
+    if (singles) counts.push(singles === 1 ? T('heweny.single', null, 'درس مفرد') : T('sl.secLessons', null, 'الدروس') + ' ' + N(singles));
     var c = document.getElementById('sl-count');
     if (c) {
-      c.innerHTML = shown
-        ? esc(T('heweny.countSeries', { n: N(shown) }, '{n} سلسلة'))
+      c.innerHTML = counts.length ? esc(counts.join(' · '))
         : esc(T('heweny.noResults', null, 'لا توجد نتائج مطابقة')) + ' ' + btn('hlib-link', 'slClear', null, 'clear', esc(T('heweny.clearFilters', null, 'مسح التصفية')));
     }
     invalidate();
   }
   function setQuery(q) {
+    if (q === H.query) return;
+    limits.grid = BATCH;
     H.query = q;
     H.tokens = tokensOf(q);
     if (H.view === 'grid') applyFilters();
   }
-  function renderDetail(listId, focusKey) {
-    var sid = H.sid, st0 = catState(sid), l = st0.byId[listId];
-    var body = document.getElementById('sl-lib-body');
-    if (!l || !body) return;
-    if (H.listId !== listId || H.view !== 'detail') limits.detail = BATCH;
-    H.view = 'detail';
-    H.listId = listId;
-    var st = seriesStats(sid, l), info = filterEpisodes(sid, l);
-    var filtered = info.eps.length !== l.e.length;
-    var last = ((H.progress.scholars[sid] || {}).bySeries || {})[listId];
-    var allDone = st.total > 0 && st.watched === st.total;
-    setTop(l.t, scName(H.byId[sid]) + ' · ' + catLabel(sid, l.c) + ' · ' + T('heweny.episodes', { n: N(l.e.length) }, '{n} حلقة'));
-    var rows = info.eps.slice(0, limits.detail).map(function (ep) {
+  function selectFilter(selector, value) {
+    $$(selector, root()).forEach(function (el) {
+      var on = el.getAttribute('data-arg') === value;
+      el.classList.toggle('is-on', on);
+      el.setAttribute('aria-pressed', String(on));
+    });
+    limits.grid = BATCH;
+    applyFilters();
+  }
+  function episodeRows(sid, l, eps) {
+    var last = ((H.progress.scholars[sid] || {}).bySeries || {})[l.id];
+    return eps.map(function (ep) {
       var w = isWatched(sid, ep.id), idx = epIndex(l, ep.id) + 1, isLast = !!(last && last.vid === ep.id);
       var th = thumb(ep.id);
       return '<li class="hlib-ep' + (w ? ' is-watched' : '') + (isLast ? ' is-last' : '') + '" data-vid="' + esc(ep.id) + '">' +
@@ -1851,14 +1914,67 @@
           ' aria-pressed="' + w + '"') +
         '</li>';
     }).join('');
+  }
+  function earlierButton() {
+    return H.detailStart ? btn('hlib-act', 'slEarlier', null, 'earlier',
+      icon('chev-d') + '<span>' + esc(T('mushaf.more', null, 'المزيد')) + ' (' + esc(N(H.detailStart)) + ')</span>') : '';
+  }
+  // Keep the loaded rows and their images intact as a long list grows.
+  function extendEpisodes(earlier) {
+    var ol = $('.hlib-eps', root()), l = catState(H.sid).byId[H.listId];
+    var button = $(earlier ? '[data-hk="earlier"]' : '[data-hk="more:detail"]', root());
+    if (!ol || !button || !l) return;
+    var eps = filterEpisodes(H.sid, l).eps;
+    var start = earlier ? Math.max(0, H.detailStart - BATCH) : limits.detail;
+    var end = earlier ? H.detailStart : Math.min(eps.length, start + BATCH);
+    var rows = episodeRows(H.sid, l, eps.slice(start, end));
+    ol.insertAdjacentHTML(earlier ? 'afterbegin' : 'beforeend', rows);
+    if (earlier) H.detailStart = start;
+    else limits.detail = end;
+    button.outerHTML = earlier ? earlierButton() : moreButton('detail', eps.length);
+    bindImages(ol);
+    invalidate();
+    var target = ol.children[(earlier ? end - 1 : start) - H.detailStart];
+    if (target) focusResult($('.hlib-ep-play', target));
+  }
+  function renderDetail(listId, focusKey, start) {
+    var sid = H.sid, st0 = catState(sid), l = st0.byId[listId];
+    var body = document.getElementById('sl-lib-body');
+    if (!l || !body) return;
+    if (H.listId !== listId || H.view !== 'detail' || start != null) {
+      H.detailStart = start || 0;
+      limits.detail = H.detailStart + BATCH;
+    }
+    H.view = 'detail';
+    H.listId = listId;
+    var st = seriesStats(sid, l), info = filterEpisodes(sid, l);
+    var filtered = info.eps.length !== l.e.length;
+    // Restore the same action in the same row when a watched toggle removes it.
+    if (focusKey && /^ep:[wp]:/.test(focusKey)) {
+      var oldRows = $$('.hlib-ep', body), oldIndex = oldRows.indexOf(focusedEl() && focusedEl().closest('.hlib-ep'));
+      var pos = info.eps.findIndex(function (ep) { return ep.id === focusKey.slice(5); });
+      if (pos < 0 && oldIndex >= 0) {
+        pos = Math.min(H.detailStart + oldIndex, info.eps.length - 1);
+        focusKey = pos < 0 ? 'clear' : focusKey.slice(0, 5) + info.eps[pos].id;
+      }
+      if (pos >= 0) {
+        H.detailStart = Math.min(H.detailStart, pos);
+        limits.detail = Math.max(limits.detail, pos + 1);
+      }
+    }
+    if (H.detailStart >= info.eps.length) H.detailStart = 0;
+    var allDone = st.total > 0 && st.watched === st.total;
+    var canAdvance = !allDone && (!filtered || info.eps.indexOf(getNextEpisode(sid, listId)) >= 0);
+    setTop(l.t, scName(H.byId[sid]) + ' · ' + catLabel(sid, l.c) + ' · ' + T('heweny.episodes', { n: N(l.e.length) }, '{n} حلقة'));
+    var rows = episodeRows(sid, l, info.eps.slice(H.detailStart, limits.detail));
     body.innerHTML =
       '<section class="hlib-dhead">' +
         '<div class="hlib-dinfo"><span class="hlib-badge">' + esc(catLabel(sid, l.c)) + '</span>' +
           '<b class="hlib-dprog" id="sl-dprog">' + esc(watchLabel(st)) + '</b>' +
           bar(pctOf(st), 'is-big') + '</div>' +
         '<div class="hlib-dactions">' +
-          (allDone ? '' : btn('hlib-act is-primary', 'slNext', l.id, 'd:next', icon('play') + '<span>' + esc(T('heweny.playNext', null, 'تشغيل الحلقة التالية')) + '</span>')) +
-          (allDone ? '' : btn('hlib-act', 'slMarkNext', l.id, 'd:marknext', icon('check') + '<span>' + esc(T('heweny.markNext', null, 'علّم الحلقة التالية كمُشاهَدة')) + '</span>')) +
+          (!canAdvance ? '' : btn('hlib-act is-primary', 'slNext', l.id, 'd:next', icon('play') + '<span>' + esc(T('heweny.playNext', null, 'تشغيل الحلقة التالية')) + '</span>')) +
+          (!canAdvance ? '' : btn('hlib-act', 'slMarkNext', l.id, 'd:marknext', icon('check') + '<span>' + esc(T('heweny.markNext', null, 'علّم الحلقة التالية كمُشاهَدة')) + '</span>')) +
           btn('hlib-act', 'slMarkAll', l.id, 'd:markall', icon(allDone ? 'refresh' : 'layers') + '<span>' + esc(allDone ? T('heweny.unmarkAll', null, 'إلغاء تحديد السلسلة') : T('heweny.markAll', null, 'علّم السلسلة كلها')) + '</span>') +
         '</div>' +
       '</section>' +
@@ -1866,13 +1982,21 @@
         (filtered ? '<span class="hlib-showing">' + esc(T('heweny.showing', { x: N(info.eps.length), y: N(l.e.length) }, 'عرض {x} من {y}')) + '</span>' +
           btn('hlib-link', 'slClear', null, 'clear', esc(T('heweny.clearFilters', null, 'مسح التصفية'))) : '') +
       '</div>' +
-      (rows ? '<ol class="hlib-eps">' + rows + '</ol>' + moreButton('detail', info.eps.length) : '<p class="hlib-empty">' + esc(T('heweny.noResults', null, 'لا توجد نتائج مطابقة')) + '</p>');
+      earlierButton() + (rows ? '<ol class="hlib-eps">' + rows + '</ol>' + moreButton('detail', info.eps.length) : '<p class="hlib-empty">' + esc(T('heweny.noResults', null, 'لا توجد نتائج مطابقة')) + '</p>');
     var sc = document.getElementById('sl-lib-scroll');
     if (sc && !focusKey) sc.scrollTop = 0;
+    if (!focusKey && phoneRoom()) window.scrollTo(0, 0);
+    // The stage dispatches only [data-focusable] actions. Forward thumbnail taps
+    // to the existing guarded action without adding a second D-pad stop.
+    var episodes = $('.hlib-eps', body);
+    if (episodes) episodes.addEventListener('click', function (e) {
+      var thumbButton = e.target.closest('.hlib-ep-thumb');
+      if (thumbButton) $('.hlib-ep-play', thumbButton.parentNode).click();
+    });
     bindImages(body);
     applySub();
     invalidate();
-    if (focusKey !== null && activeHere()) restoreFocus(focusKey);
+    if (focusKey !== null && activeHere()) restoreFocus(focusKey, !!focusKey);
   }
   /** In-place refresh after a watched toggle / remote merge: rows, cards, resume and headers keep their focus. */
   function refreshAll(focusKey) {
@@ -1889,8 +2013,11 @@
       var l = st0.byId[H.listId];
       if (!l) return;
       var st = seriesStats(sid, l);
+      if (H.status !== 'all' || H.tokens.length) { renderDetail(l.id, keep || null); return; }
+      var last = ((H.progress.scholars[sid] || {}).bySeries || {})[l.id];
       $$('.hlib-ep', root()).forEach(function (row) {
         var id = row.getAttribute('data-vid'), w = isWatched(sid, id);
+        updateLastTag(row, last && last.vid);
         row.classList.toggle('is-watched', w);
         var b = row.querySelector('.hlib-ep-w');
         if (b) {
@@ -1911,7 +2038,8 @@
     } else {
       var wrap = document.getElementById('sl-resume-wrap');
       if (wrap) { wrap.innerHTML = resumeHtml(sid); bindImages(wrap); }
-      st0.lists.forEach(function (x) { updateCard(sid, x); });
+      if (H.status !== 'all') applyFilters();
+      else st0.lists.forEach(function (x) { updateCard(sid, x); });
       setTop(scName(H.byId[sid]), libStats(sid));
       var hero = document.getElementById('sl-hero');
       if (hero) { hero.outerHTML = heroHtml(H.byId[sid]); bindImages(document.getElementById('sl-hero')); }
@@ -1919,17 +2047,38 @@
       if (keep && activeHere()) restoreFocus(keep);
     }
   }
+  function openCard(id, el) {
+    var list = catState(H.sid).byId[id];
+    if (!list) return;
+    H.gridReturn = (el && el.getAttribute('data-hk')) || ('card:' + id);
+    H.gridFilters = { category: H.catFilter, status: H.status, query: H.query };
+    // The resume panel is independent of the filtered cards below it.
+    if (H.gridReturn === 'resume:open') {
+      H.status = 'all'; H.query = ''; H.tokens = [];
+      var last = (H.progress.scholars[H.sid] || {}).last;
+      var idx = last ? epIndex(list, last.vid) : -1;
+      if (idx >= 0) {
+        // Jump straight into a bounded batch even for a 600-lesson series.
+        renderDetail(id, 'ep:p:' + last.vid, Math.floor(idx / BATCH) * BATCH);
+        return;
+      }
+    }
+    renderDetail(id);
+  }
   function backFromDetail() {
-    var from = H.listId;
-    renderGrid('card:' + from);
-    var card = H.cards[from];
-    if (card && card.hidden) restoreFocus('');
+    if (!H.gridReturn && !H.direct) { backToHub(); return; }
+    var from = H.gridReturn || ('card:' + H.listId);
+    if (H.gridFilters) {
+      H.catFilter = H.gridFilters.category; H.status = H.gridFilters.status;
+      H.query = H.gridFilters.query; H.tokens = tokensOf(H.query);
+    }
+    H.gridReturn = ''; H.gridFilters = null;
+    renderGrid(from);
   }
   function backToHub() {
-    var from = H.sid;
-    H.view = 'hub';
-    H.rendered = true;
-    renderHub('sc:' + from);
+    var from = H.hubReturn || ('sc:' + H.sid);
+    H.gridReturn = ''; H.gridFilters = null; H.hubReturn = ''; H.retry = null;
+    renderHub(from);
   }
 
   /* ─────────────────────────────────────────────── in-app scholar audio/video player (non-TV) */
@@ -2646,6 +2795,14 @@
       if (result === true || (result && result.ok === true)) confirmEpisodeStarted(sid, listId, vid);
     }).catch(function () {});
   }
+  function updateLastTag(row, vid) {
+    var isLast = row.getAttribute('data-vid') === vid;
+    if (row.classList.contains('is-last') === isLast) return;
+    row.classList.toggle('is-last', isLast);
+    var txt = row.querySelector('.hlib-ep-text'), tag = row.querySelector('.hlib-ep-tag');
+    if (isLast && !tag && txt) txt.insertAdjacentHTML('beforeend', '<small class="hlib-ep-tag">' + esc(T('heweny.lastOpened', null, 'آخر ما فتحته')) + '</small>');
+    if (!isLast && tag) tag.parentNode.removeChild(tag);
+  }
   function confirmEpisodeStarted(sid, listId, vid) {
     if (!VALID_SID.test(sid) || !VALID_VID.test(vid || '') || !/^[\w-]{1,128}$/.test(listId || '')) return false;
     recordLast(sid, vid, String(listId));
@@ -2653,12 +2810,7 @@
       if (!activeHere()) return;
       if (H.view === 'detail' && H.sid === sid && H.listId === listId) {
         $$('.hlib-ep', root()).forEach(function (row) {
-          var isLast = row.getAttribute('data-vid') === vid;
-          if (row.classList.contains('is-last') === isLast) return;
-          row.classList.toggle('is-last', isLast);
-          var txt = row.querySelector('.hlib-ep-text'), tag = row.querySelector('.hlib-ep-tag');
-          if (isLast && !tag && txt) txt.insertAdjacentHTML('beforeend', '<small class="hlib-ep-tag">' + esc(T('heweny.lastOpened', null, 'آخر ما فتحته')) + '</small>');
-          if (!isLast && tag) tag.parentNode.removeChild(tag);
+          updateLastTag(row, vid);
         });
       } else refreshAll();
     }, 60);
@@ -2715,42 +2867,52 @@
       slSub: function (sub) { setSubView(sub); },
       slOpen: function (sid) { if (H.byId[sid]) { H.direct = false; openScholar(sid); } },
       slBack: function () { if (H.view === 'detail') backFromDetail(); else backToHub(); },
-      slRetry: function (sid) { if (H.byId[sid || H.sid]) openScholar(sid || H.sid); },
+      slRetry: function (sid) { if (H.byId[sid || H.sid]) openScholar(sid || H.sid, H.retry); },
       slCustomize: function () { openCustomize(); },
       slRestore: function () { H.prefs.hidden = []; prefsChanged(''); toast(T('sl.tstRestored', null, 'عاد كل المشايخ إلى الظهور')); },
       slLang: function (l) {
+        // A tap can beat the input debounce. Keep the text when rebuilding the toolbar.
+        var field = document.getElementById('sl-q');
+        if (field) { H.hubQuery = field.value; H.hubTokens = tokensOf(field.value); }
         H.prefs.langFilter = l === 'ar' || l === 'en' ? l : 'all';
         savePrefs(false);
+        limits.series = limits.lessons = 20;
         if (H.view === 'hub') renderHub('lang:' + H.prefs.langFilter);
       },
       slFocusInput: function (_, el) {
         var input = el && el.querySelector('input');
         if (input) { try { input.focus(); } catch (_) {} }
       },
-      slHubClear: function () { setHubQuery(''); renderHub('hubsearch'); },
+      slHubClear: function () {
+        var field = document.getElementById('sl-q');
+        if (field) field.value = '';
+        setHubQuery('');
+        restoreFocus('hubsearch', true);
+      },
       slSearchAll: function () { searchAll(); },
+      slEarlier: function () { extendEpisodes(true); },
       slMore: function (group) {
         if (!Object.prototype.hasOwnProperty.call(limits, group)) return;
+        if (group === 'detail') { extendEpisodes(false); return; }
         var first = limits[group];
         limits[group] += BATCH;
-        if (group === 'grid') applyFilters();
-        else if (group === 'detail') renderDetail(H.listId, 'more:detail');
+        if (group === 'grid') applyFilters(first);
         else if (group === 'rail') renderHub('more:rail');
         else renderResults();
-        var selector = { grid: '.hlib-card', detail: '.hlib-ep-play', rail: '.sl-rail-card',
+        var selector = { grid: '.hlib-card', rail: '.sl-rail-card',
           series: '#sl-results [data-action="slOpenSeries"]', lessons: '#sl-results [data-action="slPlay"]' }[group];
         var added = $$(selector, root())[first];
-        if (added) focusEl(added);
+        if (added) focusResult(added);
       },
-      slOpenSeries: function (arg) {
+      slOpenSeries: function (arg, el) {
         var parts = String(arg || '').split('|');
-        if (H.byId[parts[0]]) { H.direct = visibleScholars().length === 1; openScholar(parts[0], { listId: parts[1] }); }
+        if (H.byId[parts[0]]) { H.direct = visibleScholars().length === 1; openScholar(parts[0], { listId: parts[1], from: el.getAttribute('data-hk') }); }
       },
-      slFeat: function (arg) {
+      slFeat: function (arg, el) {
         var p = String(arg || '').split('|');
         if (!H.byId[p[0]]) return;
         H.direct = visibleScholars().length === 1;
-        openScholar(p[0], { listId: p[1] || '', vid: VALID_VID.test(p[2] || '') ? p[2] : '' });
+        openScholar(p[0], { listId: p[1] || '', from: el.getAttribute('data-hk'), vid: VALID_VID.test(p[2] || '') ? p[2] : '' });
       },
       slResume: function (arg) { var parts = String(arg || H.sid).split('|'); resume(parts[0], parts[1]); },
       slPlay: function (vid, el) {
@@ -2779,21 +2941,19 @@
       },
       slCat: function (c) {
         H.catFilter = c || 'all';
-        $$('.hlib-chip', root()).forEach(function (el) { el.classList.toggle('is-on', el.getAttribute('data-arg') === H.catFilter); });
-        applyFilters();
+        selectFilter('.hlib-chip', H.catFilter);
       },
       slStatus: function (s) {
         H.status = s || 'all';
-        if (H.view === 'detail') { renderDetail(H.listId, 'st:' + H.status); return; }
-        $$('.hlib-st', root()).forEach(function (el) { el.classList.toggle('is-on', el.getAttribute('data-arg') === H.status); });
-        applyFilters();
+        if (H.view === 'detail') { renderDetail(H.listId, 'st:' + H.status, 0); return; }
+        selectFilter('.hlib-st', H.status);
       },
       slClear: function () {
-        H.catFilter = 'all'; H.status = 'all'; setQuery('');
-        if (H.view === 'detail') renderDetail(H.listId, 'st:all');
+        H.catFilter = H.status = 'all'; H.query = ''; H.tokens = []; limits.grid = BATCH;
+        if (H.view === 'detail') renderDetail(H.listId, 'st:all', 0);
         else renderGrid('search');
       },
-      slCard: function (id) { if (catState(H.sid).byId[id]) renderDetail(id); },
+      slCard: openCard,
       slNext: function (listId) {
         var sid = H.sid, l = catState(sid).byId[listId], ep = getNextEpisode(sid, listId);
         if (ep) play(sid, ep.id, l.id);
@@ -2821,7 +2981,11 @@
       slToggleHide: function (sid) {
         if (!H.byId[sid]) return;
         var i = H.prefs.hidden.indexOf(sid);
-        if (i >= 0) H.prefs.hidden.splice(i, 1); else H.prefs.hidden.push(sid);
+        if (i >= 0) H.prefs.hidden.splice(i, 1);
+        else {
+          H.prefs.hidden.push(sid);
+          H.prefs.pinned = H.prefs.pinned.filter(function (id) { return id !== sid; });
+        }
         prefsChanged('vis:' + sid);
       },
       slTogglePin: function (sid) {
@@ -2851,7 +3015,7 @@
           if (ae && (ae.id === 'sl-q' || ae.id === 'sl-lq')) { ae.blur(); focusEl(ae.parentNode); return true; }
           if (H.view === 'detail') { backFromDetail(); return true; }
           if (H.view === 'grid' && !H.direct) { backToHub(); return true; }
-          if (H.view === 'hub' && H.hubTokens.length) { setHubQuery(''); renderHub('hubsearch'); return true; }
+          if (H.view === 'hub' && H.hubTokens.length) { H.hubQuery = ''; H.hubTokens = []; renderHub('hubsearch'); return true; }
         }
         // TV remote: the room's last Back step lands on the dock (Scholars tab); the next Back goes Home.
         if (isTv()) {
@@ -2936,7 +3100,7 @@
         var a = v54();
         if (a && a.activeRoom() !== 'youtube') a.showRoom('youtube');
         if (effectiveSub() !== 'libraries') setSubView('libraries');
-        if (H.byId[sid]) { H.direct = visibleScholars().length === 1; openScholar(sid); }
+        if (H.byId[sid] && !isHidden(sid)) { H.direct = visibleScholars().length === 1; openScholar(sid); }
       };
       if (H.index) go(); else loadIndex().then(go);
     },
@@ -2996,7 +3160,7 @@
     exportProgress: function () { return JSON.parse(JSON.stringify(H.progress)); },
     mergeProgress: function (remote) {
       var result = mergeRemote(remote);
-      if (result.changed) { saveProgress(false); if (activeHere()) refreshAll(); }
+      if (result.changed) afterMerge();
       return result;
     },
     progress: function () { return JSON.parse(JSON.stringify(H.progress)); },
