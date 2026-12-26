@@ -7487,7 +7487,10 @@ const RemoteCtrl = (() => {
       : launcher.nowPlaying;
     const currentSettings = settings();
     const qiblaDeg = qiblaFor(currentSettings);
-    const prayers = (TvMedia.launcherCount() && launcher.prayers) || computeLocalPrayers(currentSettings);
+    // A connected launcher can stay idle across prayer boundaries, including the last row of the day.
+    const reported = TvMedia.launcherCount() ? launcher.prayers : null;
+    const prayers = reported && Number(reported.nextTime) > Date.now() ? reported :
+      computeLocalPrayers(currentSettings) || reported;
     const prayersNow = prayers && Object.assign({}, prayers, { qiblaDeg });
     return {
       ok: true,

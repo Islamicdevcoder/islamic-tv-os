@@ -3635,25 +3635,31 @@ off:إيقاف الأذان|Turn off|Désactiver|Kapat|بند کریں|Matikan|�
   const PR_KEYS = PRAYERS.map(p => p.id);
   let lastPrayRefresh = 0;
   function shortTime(t) {
-    const raw = String(t == null ? '' : t).replace(/\s*(ص|م|AM|PM|am|pm)\.?\s*$/, '').trim();
-    return /^\d{1,2}:\d{2}$/.test(raw) ? digits(raw.replace(/^0(?=\d:)/, '')) : '--:--';
+    // Launcher rows use the TV's digits and localized day period. Render the clock in the remote's digits.
+    const match = /^([01]?\d|2[0-3]):([0-5]\d)(?:\s*(?:ص|م|[ap]m)\.?|\s+[^\d:]+)?$/i.exec(normDigits(t).trim());
+    return match ? digits(Number(match[1]) + ':' + match[2]) : '--:--';
   }
   function nextPrayer() {
     const p = remote.prayers;
     if (!p) return null;
     const now = Date.now();
     let nx = null;
-    if (Number(p.nextTime) > now) {
+    if (PR_KEYS.includes(p.nextKey) && Number(p.nextTime) > now) {
       nx = { key: p.nextKey, name: p.nextName, t: Number(p.nextTime) };
     } else {
       const rows = Array.isArray(p.rows) ? p.rows : [];
       for (let i = 0; i < rows.length; i++) {
         const r = rows[i];
-        if (r && PR_KEYS.includes(r.key) && Number(r.ms) > now) { nx = { key: r.key, name: r.name, t: Number(r.ms) }; break; }
+        if (r && PR_KEYS.includes(r.key) && Number(r.ms) > now && (!nx || Number(r.ms) < nx.t)) {
+          nx = { key: r.key, name: r.name, t: Number(r.ms) };
+        }
       }
-      if (!nx && p.nextKey) nx = { key: p.nextKey, name: p.nextName, t: 0 };
+      if (!nx && PR_KEYS.includes(p.nextKey)) nx = { key: p.nextKey, name: p.nextName, t: 0 };
     }
-    if (nx && !nx.name) nx.name = (PRAYERS.find(x => x.id === nx.key) || {}).ar || '';
+    if (nx && !nx.name) {
+      const row = Array.isArray(p.rows) && p.rows.find(r => r && r.key === nx.key && Number(r.ms) === nx.t);
+      nx.name = (row && row.name) || (PRAYERS.find(x => x.id === nx.key) || {}).ar || '';
+    }
     return nx;
   }
   function fmtCountdown(ms) {

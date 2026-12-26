@@ -283,6 +283,13 @@ test('Remote translates all five launcher clocks between Arabic, Persian and Lat
   for (const bad of [null, '', '24:00', '١:٦٠', '1:30:45', 'not a time']) assert.equal(ctx.shortTime(bad), '--:--');
 });
 
+test('Friday Dhuhr keeps the launcher row name after sunrise', () => {
+  const { ctx, report } = remoteRig('cairo', '2026-04-24T07:00Z');
+  const p = ctx.remote.prayers = report();
+  assert.equal(p.nextKey, 'dhuhr');
+  assert.deepEqual({ ...ctx.nextPrayer() }, { key: 'dhuhr', name: 'الجمعة', t: p.nextTime });
+});
+
 test('Remote counts down to the next displayed prayer after Isha and before sunrise', () => {
   for (const [instant, event, key, name] of [
     ['2026-04-23T19:00Z', 'third', 'fajr', 'الفجر'],
@@ -298,6 +305,24 @@ test('Remote counts down to the next displayed prayer after Isha and before sunr
     p.rows.reverse();
     delete p.nextKey;
     assert.deepEqual({ ...ctx.nextPrayer() }, expected);
+  }
+});
+
+test('a connected but idle launcher cannot leave the Remote without tomorrow’s Fajr', () => {
+  for (const instant of ['2026-04-23T03:00Z', '2026-04-23T17:49Z']) {
+    const { ctx, time, settings, report } = remoteRig('cairo', instant);
+    ctx.launcher = { prayers: report() };
+    ctx.TvMedia = { launcherCount: () => 1 };
+    ctx.currentSettings = settings;
+    vm.runInContext('function statePrayers() {\n' +
+      section(server, '    const qiblaDeg = qiblaFor(currentSettings);', '    const prayersNow =') +
+      'return prayers; }', ctx);
+    assert.equal(ctx.statePrayers().rows.length, 7);
+    time.now = Date.parse('2026-04-23T19:05Z');
+    ctx.remote.prayers = ctx.statePrayers();
+    const fajr = report().rows.find(r => r.key === 'fajr');
+    assert.deepEqual({ ...ctx.nextPrayer() }, { key: 'fajr', name: fajr.name, t: fajr.ms });
+    assert.equal(ctx.remote.prayers.rows.find(r => r.key === 'fajr').time, fajr.time);
   }
 });
 
