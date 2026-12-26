@@ -178,7 +178,10 @@ public final class MainActivity extends Activity {
     public void onWindowFocusChanged(boolean focused) {
         super.onWindowFocusChanged(focused);
         if (focused) hideSystemBars();
-        else cancelMenu();
+        else {
+            cancelMenu();
+            clearExitHint();
+        }
     }
 
     private static boolean local(Uri uri) {
@@ -348,6 +351,8 @@ public final class MainActivity extends Activity {
 
     private static int tvCode(int androidCode) {
         switch (androidCode) {
+            case KeyEvent.KEYCODE_PAGE_UP: return 33;
+            case KeyEvent.KEYCODE_PAGE_DOWN: return 34;
             case KeyEvent.KEYCODE_DPAD_UP: return 38;
             case KeyEvent.KEYCODE_DPAD_DOWN: return 40;
             case KeyEvent.KEYCODE_DPAD_LEFT: return 37;
@@ -393,7 +398,7 @@ public final class MainActivity extends Activity {
         // D-pad events consumed here bypass Activity.onUserInteraction().
         if (down) ota.onInteraction();
         if (down && key != KeyEvent.KEYCODE_MENU) cancelMenu();
-        if (key == KeyEvent.KEYCODE_BACK) {
+        if (key == KeyEvent.KEYCODE_BACK || key == KeyEvent.KEYCODE_ESCAPE) {
             if (down && event.getRepeatCount() == 0) onBackPressed();
             return true;
         }
@@ -415,12 +420,11 @@ public final class MainActivity extends Activity {
             return true;
         }
         int code = tvCode(key);
-        // A repeated Info/Green keydown would immediately wake the black screen.
-        if (down && event.getRepeatCount() > 0
-                && (code == 403 || code == 404 || code == 415 || code == 19 || code == 179)) return true;
         if (code == 0 || (!down && event.getAction() != KeyEvent.ACTION_UP)) {
             return super.dispatchKeyEvent(event);
         }
+        // Keep held shortcuts and media buttons from queuing actions in the WebView.
+        if (down && event.getRepeatCount() > 0 && !(code >= 37 && code <= 40) && code != 33 && code != 34) return true;
         web.evaluateJavascript("window.dispatchTvKey && dispatchTvKey(" + code + ","
                 + down + "," + (event.getRepeatCount() > 0) + ")", null);
         return true;
