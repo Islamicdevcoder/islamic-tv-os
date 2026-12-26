@@ -3262,9 +3262,10 @@
       next = 0;
     }
     if (next === 'surah') {
-      if (AE && typeof AE.setSleepEndOfSurah === 'function') AE.setSleepEndOfSurah(true);
-      toast(T('tstSleepEos'));
-      updateSleepUi();
+      if (AE && AE.requestSleepEndOfSurah) AE.requestSleepEndOfSurah().then(ok => {
+        toast(T(ok ? 'tstSleepEos' : 'retryNow'));
+        updateSleepUi();
+      });
       return;
     }
     // setSleepTimer already clears end-of-surah. A separate Off request could

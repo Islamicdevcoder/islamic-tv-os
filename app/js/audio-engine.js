@@ -71,6 +71,7 @@
   let nativePaused = false;
   const listeners = new Set();
   let suspended = null, session = null, sleepSession = null, sessionSeq = 0;
+  const pageStartedAt = Date.now().toString(36);
   let recentStop = null, listeningOwner = false;
   let pendingStop = null;
   let resumeOffset = 0, lastWrite = 0, singleTimer = null, androidSession = 0;
@@ -1199,6 +1200,31 @@
     return { mode: 'off', minutes: 0, remainingSec: 0, endOfSurah: false };
   }
 
+  // A resumed LG track may be seekable only in the launcher. Never substitute
+  // the decoder's current track, a live station, or a scheduled one-off clip.
+  function pageSurah() {
+    return owner === 'audio' && forceElement && !androidSession && useNative() &&
+      session && session.started && session.mode === 'surah' && !session.options.singleTrack &&
+      state.active && !state.error ? pageStartedAt + '.' + session.id : '';
+  }
+
+  async function requestSleepEndOfSurah(stillCurrent) {
+    if (!session || session.mode !== 'surah' || session.options.singleTrack) return false;
+    if (forceElement && useNative() && sleepEndsAt) {
+      const track = pageSurah(), deadline = sleepEndsAt;
+      if (!track || !window.TvBridge.replaceSleepMinutes) return false;
+      let released;
+      try { released = await window.TvBridge.replaceSleepMinutes(deadline); } catch (_) { return false; }
+      if (!released || !released.replaced || deadline !== sleepEndsAt) return false;
+      if (track !== pageSurah() || (stillCurrent && !stillCurrent())) {
+        replacePendingSleep(0);
+        clearSleepTimer(false);
+        return false;
+      }
+    }
+    return setSleepEndOfSurah(true).endOfSurah;
+  }
+
   function setSleepEndOfSurah(enabled) {
     sleepEndOfSurah = !!(enabled && session && session.mode === 'surah' && !session.options.singleTrack);
     sleepSession = sleepEndOfSurah ? session : null;
@@ -1523,6 +1549,7 @@
     setSleepTimer,
     getSleepTimer,
     setSleepEndOfSurah,
+    requestSleepEndOfSurah,
     getSleepMode,
     togglePlay,
     stop,
@@ -1535,9 +1562,8 @@
       surahNum: currentSurahNum,
       localKey: currentLocal ? String(currentLocal.key) : '',
       sleepRemainingSec: getSleepTimer().remainingSec,
-      pageSleepEndOfSurah: !!(sleepEndOfSurah && owner === 'audio' && forceElement && !androidSession &&
-        session && session === sleepSession && session.started && session.mode === 'surah' &&
-        !session.options.singleTrack && !state.error),
+      pageSurah: pageSurah(),
+      pageSleepEndOfSurah: !!(sleepEndOfSurah && session === sleepSession && pageSurah()),
       sleepEndOfSurah
     }),
     setExternalState(change) {

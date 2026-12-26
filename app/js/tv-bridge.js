@@ -564,6 +564,9 @@
   function getSleepStatus() {
     return api('/api/sleep/status');
   }
+  function replaceSleepMinutes(endsAt) {
+    return api('/api/sleep/replace-minutes', 'POST', { endsAt, requestedAt: Date.now() });
+  }
   function controlSuhoor(action, occurrenceId) {
     return api('/api/power/suhoor', 'POST', { action, occurrenceId });
   }
@@ -853,7 +856,7 @@
     openYouTube:v => { stopBeforeLeave(); return openYouTube(v); },
     openLgHome:() => { stopBeforeLeave(); return action('lgHome'); },
     turnOffScreen:() => panel('off'),turnOnScreen:() => panel('on'),
-    setDisplayMode,getDisplayStatus,setSleepTimer,getSleepStatus,
+    setDisplayMode,getDisplayStatus,setSleepTimer,getSleepStatus,replaceSleepMinutes,
     getPowerConfig,setPowerConfig,syncPrayerSchedule,reportActivity,controlSuhoor,
     getCustom,saveCustom,syncTvChannels,
     getOfflineMushafStatus,startOfflineMushafDownload,cancelOfflineMushafDownload,

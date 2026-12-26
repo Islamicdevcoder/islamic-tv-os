@@ -630,6 +630,7 @@ function audioLauncher({ time, ctx, tv, ctrl }, sleep) {
     getPlatformCapabilities: () => ({ hasCompanion: true }), console: { warn: assert.fail },
     audioStop: async () => ctx.handleStop(), setDisplayMode: async step => steps.push(step),
     setSleepTimer: async arg => sleep.set(typeof arg === 'object' ? arg : { minutes: arg }),
+    replaceSleepMinutes: async endsAt => sleep.replaceMinutes({ endsAt, requestedAt: time.now }),
     audioPlay: async (_, token) => {
       Object.assign(ctx.cur, { token, playing: true, isLive: false, isAdhan: false });
       ctx.emitAudio({ type: 'playing', token, rev: ++ctx.cur.rev });
@@ -898,6 +899,53 @@ test('a delayed native end-of-track update cannot arm a different page-owned ses
   f.deliver();
   assert.equal(f.engine.getSleepMode().mode, 'off');
   assert.equal(f.engine.getState().playing, true);
+  assert.deepEqual(f.steps, []);
+});
+
+test('Night Dim replaces the companion countdown once when the resumed page owns the surah', async () => {
+  const f = await interruptSurah(false), remote = remoteSleepRig(f);
+  await resumePage(f);
+  await remote.publish();
+  await remote.change(90);
+  f.rig.time.now += 726; // a delayed event must still name the exact running deadline
+  f.deliver();
+  assert.equal(f.engine.getSleepTimer().endsAt, f.sleep.status().endsAt);
+  const cleared = [];
+  f.rig.ctx.clearTimeout = id => cleared.push(id);
+  assert.equal(await f.engine.requestSleepEndOfSurah(), true);
+  assert.deepEqual(cleared, [1]);
+  assert.equal(f.sleep.status().mode, 'off');
+  assert.equal(f.engine.getSleepMode().mode, 'surah');
+  assert.deepEqual(f.deliver(), ['remote-state']);
+  await remote.publish();
+  assert.equal(await remote.chip(), 'surah');
+  f.audio.onended();
+  await f.flush();
+  assert.equal(f.audio.plays, 1);
+  assert.deepEqual(f.steps, [2]);
+});
+
+test('an old page choice cannot cancel a new timer, interrupt Adhan or control a replacement player', async () => {
+  const f = await interruptSurah(false), remote = remoteSleepRig(f);
+  await resumePage(f);
+  await remote.change(90);
+  f.deliver();
+  const { time, ctx } = f.rig;
+  const old = { endsAt: f.sleep.status().endsAt, requestedAt: time.now };
+  time.now += 3001;
+  assert.throws(() => f.sleep.replaceMinutes(old), /timer changed/);
+  ctx.cur.isAdhan = true;
+  assert.equal(await f.engine.requestSleepEndOfSurah(), false);
+  ctx.cur.isAdhan = false;
+  await remote.change(30);
+  assert.equal(await f.engine.requestSleepEndOfSurah(), false);
+  assert.equal(f.sleep.status().minutes, 30);
+  f.deliver();
+  assert.equal(f.engine.getSleepMode().minutes, 30);
+  const pending = f.engine.requestSleepEndOfSurah();
+  f.engine.stop();
+  assert.equal(await pending, false);
+  assert.equal(f.engine.getSleepMode().mode, 'off');
   assert.deepEqual(f.steps, []);
 });
 

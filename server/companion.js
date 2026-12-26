@@ -3640,6 +3640,20 @@ const SleepCtrl = (() => {
     return true;
   }
 
+  // Only the local player may trade its exact running countdown for page-owned
+  // sleep. A normal Off event would also cancel the new choice in that player.
+  function replaceMinutes(body) {
+    const now = Date.now();
+    if (!Number.isSafeInteger(body.requestedAt) || body.requestedAt > now || now - body.requestedAt > 3000 ||
+        !timer || endsAt <= now || endsAt !== body.endsAt || endOfSurah || !pageEligible(TvMedia.status().state))
+      fail(409, 'Sleep timer changed');
+    clearTimeout(timer);
+    timer = null;
+    minutes = endsAt = 0;
+    TvMedia.emitEvent({ type: 'remote-state' });
+    return { ok: true, replaced: true };
+  }
+
   function set(payload, userChoice) {
     const rawMinutes = payload.minutes;
     const requested = payload.endOfSurah === true || payload.end_of_surah === true ||
@@ -3678,7 +3692,7 @@ const SleepCtrl = (() => {
     if (timer) { clearTimeout(timer); timer = null; }
   }
 
-  return { set, status, finishTrack, shutdown, resetPageReport, notePageReport, remoteStatus };
+  return { set, status, finishTrack, shutdown, resetPageReport, notePageReport, remoteStatus, replaceMinutes };
 })();
 
 // The page holds its words in every language in one table. A TV sends them apart from the page, one file per language
@@ -8552,6 +8566,10 @@ const server = http.createServer(async (req,res) => {
     else if (req.method === 'POST' && route === '/api/sleep/set') {
       const body = await readBody(req);
       result = SleepCtrl.set(objectBody(body), true);
+    }
+    else if (req.method === 'POST' && route === '/api/sleep/replace-minutes') {
+      if (!CustomCtrl.isLoopbackReq(req)) fail(403, 'Loopback only');
+      result = SleepCtrl.replaceMinutes(objectBody(await readBody(req, 1024)));
     }
     else if (req.method === 'POST' && route === '/api/power/config') {
       result = await PowerSaverCtrl.updateConfig(await readBody(req));
