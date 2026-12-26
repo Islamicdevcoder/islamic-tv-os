@@ -106,14 +106,20 @@ class TV(CDP):
     def settings(self, forward):
         self.focus('[data-action="settings"]')
         self.press('Enter', 'closeModal')
+        # Exercise long Tab jumps at the smallest scale of the opening dialog.
+        self.js("""q('#settings-modal .modal-card').getAnimations().forEach(a => {
+            a.pause(); a.currentTime = 0;
+        })""")
         self.press('Tab', 'setUiMode/simple')
         self.wait("document.activeElement === focused()")
         self.key('Tab', shift=True)
         self.expect('closeModal')
         self.key('Tab', shift=True)
         self.wait("focused().closest('#settings-body') && focused() === document.activeElement")
+        self.expect('refreshAll')
         self.press('Tab', 'closeModal')
         self.press('Down', 'setUiMode/advanced')
+        self.js("q('#settings-modal .modal-card').getAnimations().forEach(a => a.finish())")
         self.press('Up', 'closeModal')
         # Every single-row group must be reachable even from the opposite edge.
         self.key('Down')

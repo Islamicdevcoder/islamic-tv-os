@@ -2781,8 +2781,11 @@
   function computeScrollDelta(el, rect, scInfo) {
     const sc = scInfo ? scInfo.sc : el.closest('[data-scroll]');
     if (!sc) return null;
-    const s = SCALE || 1, padPx = 44 * s;
     const c = scInfo ? scInfo.rect : sc.getBoundingClientRect();
+    // During modalCardIn a long Tab jump can miss by a whole row. Direct
+    // jumps need the dialog's current scale, including the entrance animation.
+    const s = (!scInfo && topModal() && sc.offsetHeight && c.height / sc.offsetHeight) || SCALE || 1;
+    const padPx = 44 * s;
     const r = rect || el.getBoundingClientRect();
     const canV = scInfo ? (scInfo.scrollH > scInfo.clientH + 1) : (sc.scrollHeight > sc.clientHeight + 1);
     const canH = scInfo ? (scInfo.scrollW > scInfo.clientW + 1) : (sc.scrollWidth > sc.clientWidth + 1);
