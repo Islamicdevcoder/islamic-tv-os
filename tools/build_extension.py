@@ -19,10 +19,11 @@ from html.parser import HTMLParser
 from pathlib import Path
 from PIL import Image
 
-from build_standalone import ensure_standalone, offline_exclusions
+from build_standalone import DIST_DIR, ensure_standalone, offline_exclusions
 
 ROOT = Path(__file__).resolve().parent.parent
-STANDALONE_DIR = ROOT / "dist" / "standalone"
+DIST = Path(DIST_DIR)
+STANDALONE_DIR = DIST / "standalone"
 ICON_SRC = ROOT / "server" / "mobile-assets" / "app-icon-512.png"
 VERSION = "6.5.0"
 
@@ -199,14 +200,14 @@ def build(reuse_standalone=False):
     ensure_standalone(reuse_standalone)
     build_target(
         "Chrome / Edge MV3",
-        ROOT / "dist" / "extension-chrome",
-        ROOT / "dist" / "islamic-tv-extension-chrome.zip",
+        DIST / "extension-chrome",
+        DIST / "islamic-tv-extension-chrome.zip",
         firefox=False,
     )
     build_target(
         "Firefox MV3",
-        ROOT / "dist" / "extension-firefox",
-        ROOT / "dist" / "islamic-tv-extension-firefox.zip",
+        DIST / "extension-firefox",
+        DIST / "islamic-tv-extension-firefox.zip",
         firefox=True,
     )
 
