@@ -14,7 +14,7 @@
 .room-generic > * { position: relative; }
 .room-generic > .room-bg { position: absolute; }
 .room-bg {
-  inset: 0;
+  top: 0; right: 0; bottom: 0; left: 0;
   background:
     linear-gradient(180deg, rgba(6, 12, 22, .62) 0%, rgba(6, 12, 22, .78) 100%),
     url('../assets/img/bg-sanctuary.webp') center / cover no-repeat,
@@ -45,7 +45,7 @@
 .rh-emblem::before {
   content: '';
   position: absolute;
-  inset: 11px;
+  top: 11px; right: 11px; bottom: 11px; left: 11px;
   transform: rotate(45deg);
   border: 1.5px solid var(--gold-line-strong);
   border-radius: 10px;
@@ -54,7 +54,7 @@
 .rh-emblem::after {
   content: '';
   position: absolute;
-  inset: 11px;
+  top: 11px; right: 11px; bottom: 11px; left: 11px;
   border: 1.5px solid var(--gold-line-strong);
   border-radius: 10px;
 }
@@ -162,7 +162,7 @@
 .yt-thumb::after {
   content: '';
   position: absolute;
-  inset: 0;
+  top: 0; right: 0; bottom: 0; left: 0;
   background: linear-gradient(0deg, rgba(var(--scrim-rgb, 5, 11, 21), .55), transparent 45%);
 }
 .yt-play {
@@ -253,7 +253,7 @@
 }
 .card-art-bg {
   position: absolute;
-  inset: 0;
+  top: 0; right: 0; bottom: 0; left: 0;
   background-size: cover;
   background-position: center;
   opacity: .17;
@@ -286,7 +286,7 @@
   object-fit: cover;
   display: block;
 }
-.rc-medal .eq { display: none; position: absolute; inset: 0; background: rgba(var(--scrim-rgb, 12, 23, 40), .68); align-items: center; justify-content: center; }
+.rc-medal .eq { display: none; position: absolute; top: 0; right: 0; bottom: 0; left: 0; background: rgba(var(--scrim-rgb, 12, 23, 40), .68); align-items: center; justify-content: center; }
 .radio-card.is-current .rc-medal .eq { display: flex; }
 .radio-card.is-current .rc-medal .eq i { background: var(--on-scrim-gold, var(--gold-hi)); }
 .rc-text { display: flex; flex-direction: column; min-width: 0; padding-top: 16px; }
@@ -582,7 +582,7 @@
 }
 .app-icon img { width: 100%; height: 100%; object-fit: contain; }
 .app-icon.has-img { background: none; border: 0; }
-.app-tile span { font-size: 18px; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--alabaster-70); }
+.app-tile > span:last-child { font-size: 18px; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--alabaster-70); }
 .app-tile.is-focused { border-color: var(--gold-hi); transform: scale(1.06); }
 .app-tile.is-focused span { color: var(--alabaster); }
 
@@ -625,10 +625,56 @@
   background: rgba(212, 175, 55, .1);
   font-variant-numeric: tabular-nums;
 }
-.sat-name { flex: 1; min-width: 0; font-size: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sat-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 20px;
+  line-height: 1.4;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  word-break: break-word;
+}
+.sat-grid > .room-note { grid-column: 1 / -1; }
 .sat-item i[data-icon] { font-size: 18px; color: var(--alabaster-50); }
 .sat-item.is-islamic { border-color: rgba(54, 160, 122, .5); }
 .sat-item.is-focused { background: var(--glass-hi); border-color: var(--gold-hi); transform: scale(1.05); }
+
+/* LG Chromium 68 supports grid gaps but ignores them on flex containers. */
+@supports not (aspect-ratio: 1 / 1) {
+  #room-tv .app-tile, #room-tv .sat-item, #sat-filter, #room-tv .pager,
+  #room-channels .ch-status, #stage:not(.is-mobile-portrait) .room-generic .rh-title,
+  #stage:not(.is-mobile-portrait) .room-generic .rh-status,
+  #stage:not(.is-mobile-portrait) .room-generic .sec-title,
+  #stage:not(.is-mobile-portrait) #settings-body .set-row,
+  #stage:not(.is-mobile-portrait) #settings-body .set-label,
+  #stage:not(.is-mobile-portrait) #settings-body .set-controls,
+  #stage:not(.is-mobile-portrait) #settings-body .set-btn,
+  #stage:not(.is-mobile-portrait) .nd-qs, #stage:not(.is-mobile-portrait) .nd-actions,
+  #stage:not(.is-mobile-portrait) .nd-dots { gap: 0; }
+  #stage:not(.is-mobile-portrait) .room-generic .rh-emblem,
+  #stage:not(.is-mobile-portrait) .room-generic .rh-next,
+  #stage:not(.is-mobile-portrait) .room-generic .sec-title::before,
+  #stage:not(.is-mobile-portrait) .room-generic .sec-title > span {
+    -webkit-margin-end: 18px;
+    margin-inline-end: 18px;
+  }
+  .app-tile > .app-icon { margin-bottom: 12px; }
+  .sat-num { -webkit-margin-end: 14px; margin-inline-end: 14px; }
+  .sat-item > i, #sat-filter > * + *, .pager > * + *,
+  #stage:not(.is-mobile-portrait) .nd-actions > * + *,
+  #stage:not(.is-mobile-portrait) .nd-dots > * + *,
+  #stage:not(.is-mobile-portrait) #settings-body .set-label small {
+    -webkit-margin-start: 14px;
+    margin-inline-start: 14px;
+  }
+  #stage:not(.is-mobile-portrait) .ch-status > i,
+  #stage:not(.is-mobile-portrait) .nd-qs > i,
+  #stage:not(.is-mobile-portrait) #settings-body .set-btn > i { -webkit-margin-end: 8px; margin-inline-end: 8px; }
+  #stage:not(.is-mobile-portrait) #settings-body .set-controls { margin: 8px -6px -6px; }
+  #stage:not(.is-mobile-portrait) #settings-body .set-controls > * { margin: 6px; }
+}
 
 /* ══════════════════════════════════════════════════════════════════════
    Night Dim — 4K calm Quran control panel
@@ -636,7 +682,7 @@
    ══════════════════════════════════════════════════════════════════════ */
 .nd {
   position: absolute;
-  inset: 0;
+  top: 0; right: 0; bottom: 0; left: 0;
   z-index: 70;
   display: none;
   overflow: hidden;
@@ -645,10 +691,10 @@
 .nd.is-open { display: block; animation: roomIn 220ms var(--ease-soft) both; }
 .nd-bg {
   position: absolute;
-  inset: -3%;
+  top: -3%; right: -3%; bottom: -3%; left: -3%;
   background: url('../assets/img/bg-night-dim.webp') center / cover no-repeat;
 }
-.nd-bg::after { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 46%, rgba(2, 5, 10, .5), rgba(2, 5, 10, .78)); }
+.nd-bg::after { content: ''; position: absolute; top: 0; right: 0; bottom: 0; left: 0; background: radial-gradient(ellipse at 50% 46%, rgba(2, 5, 10, .5), rgba(2, 5, 10, .78)); }
 
 /* Drift column — JS sets --dx (±240) / --dy (±120) on a 30-min stepped shift (zero GPU animation). */
 .nd-drift {
@@ -717,7 +763,7 @@
 .nd-panel::before {
   content: '';
   position: absolute;
-  inset: -1px;
+  top: -1px; right: -1px; bottom: -1px; left: -1px;
   z-index: -1;
   border-radius: 28px;
   background: rgba(4, 8, 14, .68);
@@ -1217,7 +1263,7 @@ html[data-theme="andalus-sand"] .studio-pin {
 
 .df-overlay {
   position: absolute;
-  inset: 0;
+  top: 0; right: 0; bottom: 0; left: 0;
   z-index: 60;
   display: flex;
   align-items: center;
@@ -1228,7 +1274,7 @@ html[data-theme="andalus-sand"] .studio-pin {
 .df-overlay.is-open { display: flex !important; }
 .df-bg {
   position: absolute;
-  inset: 0;
+  top: 0; right: 0; bottom: 0; left: 0;
   background:
     url('../assets/img/bg-dhikr-focus.webp') center / cover no-repeat,
     radial-gradient(ellipse 80% 70% at 50% 40%, #0F1C31 0%, #08111F 55%, #050B15 100%);
@@ -1236,7 +1282,7 @@ html[data-theme="andalus-sand"] .studio-pin {
 .df-bg::after {
   content: '';
   position: absolute;
-  inset: 0;
+  top: 0; right: 0; bottom: 0; left: 0;
   background: radial-gradient(ellipse 62% 70% at 50% 50%, rgba(5, 11, 21, .35), rgba(5, 11, 21, .78));
 }
 
@@ -1264,7 +1310,7 @@ html[data-theme="andalus-sand"] .studio-pin {
 .df-card::before {
   content: '';
   position: absolute;
-  inset: 12px;
+  top: 12px; right: 12px; bottom: 12px; left: 12px;
   border-radius: 20px;
   border: 1px solid rgba(212, 175, 55, .14);
   pointer-events: none;
@@ -1378,7 +1424,7 @@ html[data-theme="andalus-sand"] .studio-pin {
 }
 .df-ring {
   position: absolute;
-  inset: 0;
+  top: 0; right: 0; bottom: 0; left: 0;
   width: 100%;
   height: 100%;
   overflow: visible;
