@@ -6242,6 +6242,7 @@
     const body = $('#settings-body');
     const prevScroll = body.scrollTop;
     const keep = Focus.cur && body.contains(Focus.cur) ? [Focus.cur.dataset.action || Focus.cur.dataset.act, Focus.cur.dataset.arg] : null;
+    const restoreKeyboard = keep && window.DesktopTabs && document.activeElement === Focus.cur && topModal() === $('#settings-modal');
     const c = city || { ar: '—', countryAr: '', method: 'EGYPTIAN', madhab: 'shafi' };
     const mr = reciterById(S.mushafReciter);
     const sleepInfo = AE && typeof AE.getSleepTimer === 'function' ? AE.getSleepTimer() : { minutes: 0, remainingSec: 0 };
@@ -6452,11 +6453,15 @@
         setRow(esc(surfaceName) + ' · v' + APP_VERSION, '', setBtn('openWizard', '', T('openWizardBtn') || 'معالج الإعداد السريع', 'sparkles') + otaUpdateBtn + (IS_TV && !isStandalone ? setBtn('lgHome', '', T('lgHome') || 'واجهة LG الرئيسية', 'tv') : '') + setBtn('refreshAll', '', T('refreshData') || 'تحديث البيانات', 'refresh')) +
         '</div>';
     }
+    if (window.DesktopTabs && window.DesktopTabs.mountSettings) window.DesktopTabs.mountSettings();
     body.scrollTop = prevScroll;
     invalidateFocusCache();
     if (keep) {
       const again = $$('[data-focusable]', body).find((el) => (el.dataset.action || el.dataset.act) === keep[0] && (el.dataset.arg || '') === (keep[1] || ''));
-      if (isUsable(again)) setFocus(again, { noScroll: !(IS_TV || window.DesktopTabs) });
+      if (isUsable(again)) {
+        setFocus(again, { noScroll: !(IS_TV || window.DesktopTabs) });
+        if (restoreKeyboard && document.activeElement !== again) again.focus({ preventScroll: true });
+      }
       else if (topModal() === $('#settings-modal')) setFocus(defaultFocus());
     }
   }

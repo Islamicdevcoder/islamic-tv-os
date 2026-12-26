@@ -305,6 +305,8 @@ def keyboard(p):
         on("#settings-modal .modal-head button", "Up did not return to Close")
         p.key("Tab")
         on("#set-uimode button", "Tab went behind Settings")
+        p.js(f"app().setLang('{lang}');1")
+        on("#set-uimode button", "redrawing Settings separated keyboard focus from the selected mode")
         p.key("Tab", shift=True)
         on("#settings-modal .modal-head button", "Shift+Tab skipped Close")
         p.key("Tab", shift=True)
@@ -318,7 +320,8 @@ def keyboard(p):
         if newtab:
             p.check("!q('#set-desktop [data-action=dtPreference]') && !!q('#set-weather-optin')", f"{where}: wrong New Tab settings")
         else:
-            p.js("app().v54.setFocus(q('#set-desktop [data-arg=autostart]'));1")
+            p.js(f"q('#set-desktop [data-arg=autostart]').focus();app().setLang('{lang}');1")
+            on("#set-desktop [data-arg=autostart]", "the desktop startup preference lost focus on a settings refresh")
             p.key("Enter")
             p.check("q('#set-desktop [data-arg=autostart]').getAttribute('aria-checked')==='true' && __calls.some(c=>c[0]==='set_desktop_prefs'&&c[1].autostart)", f"{where}: startup switch did not reflect the saved preference")
         p.js("app().v54.setFocus(q('#set-desktop [data-action=dtKeyboardHelp]'));1")

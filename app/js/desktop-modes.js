@@ -346,6 +346,8 @@
       syncDesktopPrefs();
       app.v53.invalidateFocus();
     }
+    // A settings redraw restores its button before MutationObserver runs.
+    if (DT) DT.mountSettings = mount;
     new MutationObserver(mount).observe(body, { childList: true });
     mount();
     if (!hasTauri) return;
