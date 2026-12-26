@@ -5651,6 +5651,10 @@
     if (el.id === 'reading-modal') onReadingClosed();
     const pf = el._prevFocus;
     setFocus(pf && isUsable(pf) && inLayer(pf) ? pf : defaultFocus(), { noScroll: !IS_TV });
+    // Pointer dismissal must restore the keyboard target too, including a scrolled Settings opener.
+    if (el.id === 'tv-picker-modal' && !IS_TV && Focus.cur && isUsable(Focus.cur) && inLayer(Focus.cur)) {
+      Focus.cur.focus({ preventScroll: true });
+    }
     // Restore the opener first so renderSettings can find it again after replacing the controls.
     if (el.id === 'books-modal' && topModal() === $('#settings-modal')) renderSettings();
     if (topModal() === $('#reading-modal')) { startCardTimer(); wakeReadingControls(); }

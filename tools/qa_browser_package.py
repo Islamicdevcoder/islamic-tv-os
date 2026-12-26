@@ -190,8 +190,18 @@ def click(c, selector):
       return b.checkVisibility({checkOpacity:true,checkVisibilityCSS:true}) &&
         b.contains(document.elementFromPoint(x,y)) && {x,y};
     })(""" + node + ")"
+    # Room navigation can still be animating or fitting its translated toolbar.
+    # Wait for a stable hit target before dispatching exactly one physical click.
     c.wait(point)
     xy = c.js(point)
+    for _ in range(20):
+        time.sleep(.05)
+        new = c.js(point)
+        if xy and xy == new:
+            break
+        xy = new
+    else:
+        raise AssertionError(f"Unstable or obscured target {selector}")
     for kind in ("mousePressed", "mouseReleased"):
         c.call("Input.dispatchMouseEvent", type=kind, button="left", clickCount=1, **xy)
 
@@ -245,6 +255,19 @@ def exercise(c, restored):
     c.wait("!!document.querySelector('#room-adhkar.is-active .dk-card')")
     key(c, "Escape")
     c.wait("!!document.querySelector('#room-home.is-active #ql-adhkar.is-focused')")
+    # The shortcut is present on first use, without a remembered TV.
+    click(c, "#room-home #home-tv-pill")
+    c.wait("""!!document.querySelector('#tv-picker-modal.is-open #tvp-name:focus')""")
+    c.call("Input.insertText", text="T")
+    check(c.js("document.querySelector('#tvp-name').value === 'T'"), "Picker dropped the first letter")
+    key(c, "Escape")
+    c.wait("""!document.querySelector('#tv-picker-modal.is-open') &&
+        document.activeElement === document.querySelector('#home-tv-pill')""")
+    click(c, "#home-tv-pill")
+    c.wait("!!document.querySelector('#tv-picker-modal.is-open #tvp-name:focus')")
+    click(c, "#tvp-close")
+    c.wait("""!document.querySelector('#tv-picker-modal.is-open') &&
+        document.activeElement === document.querySelector('#home-tv-pill')""")
     click(c, "#room-home [data-action=settings]")
     c.wait("!!document.querySelector('#settings-modal.is-open')")
     click(c, "#settings-modal [data-action=openTvStudio]")

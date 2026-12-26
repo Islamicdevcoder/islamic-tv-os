@@ -14,6 +14,8 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 tauri = { version = "2", features = ["tray-icon", "image-png"] }
+# Tauri's existing renderer, used directly for the unprivileged TV pane.
+wry = { version = "0.58.2", default-features = false, features = ["os-webview"] }
 tauri-plugin-notification = "2"
 tauri-plugin-autostart = "2"
 tauri-plugin-single-instance = "2"
@@ -39,3 +41,4 @@ windows = { version = "0.62", features = [
 # AppIndicator alone cannot deliver left-clicks or display dynamic tooltips.
 [target.'cfg(target_os = "linux")'.dependencies]
 tauri = { version = "2", features = ["linux-ksni"] }
+gtk = "0.19"

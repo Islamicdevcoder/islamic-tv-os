@@ -1,0 +1,39 @@
+/* The local 64px header stays above the remote renderer on all desktop OSes. */
+#tv-pane {
+  position: fixed; inset: 0; padding: 0; margin: 0; width: 100%; height: 100%;
+  max-width: none; max-height: none; border: none; background: var(--navy-950);
+  color: var(--alabaster); font: 16px/1.45 var(--f-ui); overflow: hidden;
+}
+#tv-pane::backdrop { background: var(--navy-950); }
+#tv-pane header {
+  display: grid; grid-template-columns: 1fr minmax(0, 2fr) 1fr;
+  align-items: center; padding: 0 18px; height: 64px;
+  background: var(--navy-850); border-bottom: 1px solid var(--gold-line);
+}
+#tv-pane header div { text-align: center; min-width: 0; }
+#tv-pane strong { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#tv-pane bdi { display: block; color: var(--alabaster-70); font-size: 13px; }
+#tv-pane button {
+  background: var(--navy-800); color: var(--gold-pale); padding: 8px 20px;
+  border: 1px solid var(--gold-line-strong); border-radius: 12px;
+  font: 700 15px/1.4 var(--f-ui); min-height: 40px; cursor: pointer;
+}
+#tv-pane [hidden], #tv-pane.connected section { display: none; }
+#tv-pane button:hover { background: var(--gold-wash); }
+#tv-pane button:focus-visible { outline: 2px solid var(--gold-hi); outline-offset: 3px; }
+#tv-pane header button:first-child { justify-self: start; }
+#tv-pane header button:last-child { justify-self: end; }
+#tv-pane header button:first-child::before {
+  content: ''; display: inline-block; margin-inline-end: 10px;
+  width: 8px; height: 8px; border: solid currentColor; border-width: 0 0 2px 2px;
+  transform: rotate(45deg); vertical-align: 1px;
+}
+html[dir="rtl"] #tv-pane header button:first-child::before { transform: rotate(225deg); }
+#tv-pane section {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  height: calc(100% - 64px); padding: 24px; text-align: center;
+}
+#tv-pane svg { width: 62px; height: 62px; stroke: var(--gold-hi); fill: none; stroke-width: 1.4; }
+#tv-pane p { font-weight: 600; font-size: 21px; margin: 18px 0 24px; max-width: 34em; }
+#tv-pane section div { display: flex; gap: 14px; }
+#tv-pane section button:first-child { background: var(--gold-grad); color: var(--on-gold, var(--navy-900)); }

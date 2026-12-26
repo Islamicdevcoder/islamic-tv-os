@@ -1,5 +1,6 @@
 #[cfg(target_os = "windows")]
 mod backdrop;
+mod tv_remote;
 mod updater;
 mod wallpaper;
 
@@ -16,8 +17,8 @@ use tauri::{
     image::Image,
     menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
-    webview::{NewWindowResponse, PageLoadEvent},
-    AppHandle, Emitter, Manager, State, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
+    webview::PageLoadEvent,
+    AppHandle, Emitter, Manager, State, Url, WebviewWindow, WebviewWindowBuilder,
     WindowEvent, Wry,
 };
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
@@ -1014,58 +1015,6 @@ fn studio_navigation_allowed(companion: &Url, next: &Url) -> bool {
 }
 
 #[tauri::command]
-async fn open_tv_studio(
-    app: AppHandle,
-    window: WebviewWindow,
-    ip: String,
-    title: Option<String>,
-) -> Result<bool, String> {
-    if window.label() != "main" {
-        return Err("Studio requires the main window".into());
-    }
-    let parsed_ip: Ipv4Addr = ip
-        .trim()
-        .parse()
-        .map_err(|_| "Enter a valid local IPv4 address".to_string())?;
-    if !parsed_ip.is_private() {
-        return Err("Only private LAN IPv4 addresses are allowed".into());
-    }
-    let win_title = title
-        .as_deref()
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-        .map(str::to_owned)
-        .unwrap_or_else(|| format!("TV Remote — {parsed_ip}"));
-    let url = Url::parse(&format!("http://{parsed_ip}:8085/customize"))
-        .map_err(|e| e.to_string())?;
-    // A window's navigation policy stays bound to its TV for its entire lifetime.
-    let label = format!("tv-studio-{}", u32::from(parsed_ip));
-    if let Some(existing) = app.get_webview_window(&label) {
-        existing.navigate(url).map_err(|e| e.to_string())?;
-        existing.set_title(&win_title).map_err(|e| e.to_string())?;
-        existing.show().map_err(|e| e.to_string())?;
-        existing.unminimize().map_err(|e| e.to_string())?;
-        existing.set_focus().map_err(|e| e.to_string())?;
-        return Ok(true);
-    }
-    let companion = url.clone();
-    // WebView2 refuses a second window that shares the main window's storage but not its browser arguments (0x8007139F).
-    let arguments = app.config().app.windows.first().and_then(|w| w.additional_browser_args.clone());
-    WebviewWindowBuilder::new(&app, label, WebviewUrl::External(url))
-        .additional_browser_args(arguments.as_deref().unwrap_or_default())
-        .on_navigation(move |next| studio_navigation_allowed(&companion, next))
-        .on_new_window(|_, _| NewWindowResponse::Deny)
-        .title(win_title)
-        .inner_size(1120.0, 760.0)
-        .min_inner_size(360.0, 620.0)
-        .background_color(tauri::window::Color(8, 17, 31, 255))
-        .center()
-        .build()
-        .map_err(|e| e.to_string())?;
-    Ok(true)
-}
-
-#[tauri::command]
 fn get_autostart(window: WebviewWindow, app: AppHandle) -> Result<bool, String> {
     if window.label() != "main" {
         return Err("forbidden".into());
@@ -1535,7 +1484,10 @@ fn handle_menu(app: &AppHandle, id: &str) -> Result<(), String> {
             let enabled = state.autostart.is_checked().map_err(|e| e.to_string())?;
             change_prefs(app, &state, None, Some(enabled), None)?;
         }
-        "wallpaper" => wallpaper::open(app)?,
+        "wallpaper" => {
+            tv_remote::dismiss(app);
+            wallpaper::open(app)?;
+        }
         "wallpaper_shown" => {
             let on = !current_prefs(&app.state::<TrayState>())?.wallpaper;
             let app = app.clone();
@@ -1668,6 +1620,9 @@ pub fn run() {
         })
         .on_page_load(|webview, payload| {
             // The frontend registers its listener at DOMContentLoaded, after setup.
+            if webview.label() == "main" && matches!(payload.event(), PageLoadEvent::Started) {
+                tv_remote::dismiss(webview.app_handle());
+            }
             if webview.label() == "main" && matches!(payload.event(), PageLoadEvent::Finished) {
                 let win = webview.window();
                 let hidden = !win.is_visible().unwrap_or(false) || win.is_minimized().unwrap_or(false);
@@ -1688,6 +1643,7 @@ pub fn run() {
                     }
                     WindowEvent::Resized(_) => {
                         if let Ok(main) = main_window(window.app_handle()) {
+                            tv_remote::resize(&main);
                             let hidden = main.is_minimized().unwrap_or(false) || !main.is_visible().unwrap_or(true);
                             set_main_hidden(window.app_handle(), &main, hidden, false);
                         }
@@ -1712,7 +1668,9 @@ pub fn run() {
             forget_saved_tv,
             save_tv_mac,
             wake_tv,
-            open_tv_studio,
+            tv_remote::open_tv_studio,
+            tv_remote::close_tv_studio,
+            tv_remote::show_tv_studio,
             open_external_url,
             updater::desktop_update_info,
             updater::check_app_update,

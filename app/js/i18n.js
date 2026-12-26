@@ -3494,6 +3494,59 @@
     pairDenied: ["لم يُسمح للهاتف","The phone was not allowed","Téléphone refusé","Telefona izin verilmedi","فون کو اجازت نہیں دی گئی","Ponsel tidak diizinkan","ফোনকে অনুমতি দেওয়া হয়নি","Telefon tidak dibenarkan","Телефону не разрешено","Telefon nicht erlaubt","未允许该手机","No se permitió el teléfono","به تلفن اجازه داده نشد","फ़ोन को अनुमति नहीं दी गई","Simu haikuruhusiwa"],
     pairExpired: ["انتهت مهلة الطلب. أعد المحاولة من الهاتف","The request expired. Try again from the phone","La demande a expiré. Réessayez depuis le téléphone","İsteğin süresi doldu. Telefondan yeniden deneyin","درخواست کی مدت ختم ہوگئی۔ فون سے دوبارہ کوشش کریں","Permintaan kedaluwarsa. Coba lagi dari ponsel","অনুরোধের মেয়াদ শেষ। ফোন থেকে আবার চেষ্টা করুন","Permintaan tamat tempoh. Cuba lagi dari telefon","Время запроса истекло. Повторите с телефона","Anfrage abgelaufen. Am Telefon erneut versuchen","请求已过期。请在手机上重试","La solicitud caducó. Inténtalo de nuevo desde el teléfono","مهلت درخواست تمام شد. دوباره از تلفن امتحان کنید","अनुरोध की समय-सीमा समाप्त। फ़ोन से फिर कोशिश करें","Ombi limeisha muda. Jaribu tena kwenye simu"]
   });
+  Object.assign(interfaceStrings, {
+    tvMoved: [
+      "هذا العنوان يخصّ تلفازًا آخر الآن. ابحث عن تلفازك واختره من جديد.",
+      "A different TV now uses this address. Search for your TV and select it again.",
+      "Cette adresse appartient maintenant à un autre téléviseur. Recherchez votre téléviseur et sélectionnez-le à nouveau.",
+      "Bu adresi artık başka bir TV kullanıyor. TV’nizi arayıp yeniden seçin.",
+      "اب یہ پتہ کسی اور ٹی وی کا ہے۔ اپنا ٹی وی تلاش کر کے دوبارہ منتخب کریں۔",
+      "Alamat ini kini digunakan TV lain. Cari dan pilih kembali TV Anda.",
+      "এই ঠিকানা এখন অন্য টিভির। আপনার টিভি খুঁজে আবার বেছে নিন।",
+      "Alamat ini digunakan oleh TV lain sekarang. Cari dan pilih TV anda semula.",
+      "Теперь по этому адресу доступен другой телевизор. Найдите и снова выберите свой.",
+      "Ein anderer Fernseher nutzt jetzt diese Adresse. Suchen Sie Ihr Gerät und wählen Sie es erneut aus.",
+      "另一台电视正在使用此地址。请搜索并重新选择您的电视。",
+      "Otro televisor usa ahora esta dirección. Busca tu televisor y vuelve a seleccionarlo.",
+      "اکنون تلویزیون دیگری از این نشانی استفاده می‌کند. تلویزیون خود را پیدا کنید و دوباره برگزینید.",
+      "अब इस पते पर कोई दूसरा टीवी है। अपना टीवी खोजकर फिर से चुनें।",
+      "Runinga nyingine inatumia anwani hii sasa. Tafuta runinga yako na uichague tena."
+    ],
+    tvUnreachable: [
+      "تعذّر الاتصال بالتلفاز. تأكّد أنه يعمل وأن الجهازين على الشبكة نفسها.",
+      "Can’t reach the TV. Check that it’s on and both devices are on the same network.",
+      "Connexion impossible. Vérifiez que le téléviseur est allumé et que les deux appareils sont sur le même réseau.",
+      "TV’ye ulaşılamıyor. TV’nin açık ve iki cihazın aynı ağda olduğundan emin olun.",
+      "ٹی وی سے رابطہ نہیں ہوا۔ دیکھیں کہ ٹی وی آن ہے اور دونوں آلات ایک ہی نیٹ ورک پر ہیں۔",
+      "TV tidak dapat dijangkau. Pastikan TV menyala dan kedua perangkat terhubung ke jaringan yang sama.",
+      "টিভির সঙ্গে সংযোগ করা গেল না। টিভি চালু আছে এবং দুটি ডিভাইস একই নেটওয়ার্কে আছে কি না দেখুন।",
+      "TV tidak dapat dihubungi. Pastikan TV dihidupkan dan kedua-dua peranti menggunakan rangkaian yang sama.",
+      "Нет связи с телевизором. Проверьте, включён ли он и подключены ли оба устройства к одной сети.",
+      "Keine Verbindung zum Fernseher. Prüfen Sie, ob er eingeschaltet ist und beide Geräte im selben Netzwerk sind.",
+      "无法连接到电视。请确认电视已开机，且两台设备已连接至同一网络。",
+      "No se pudo conectar al televisor. Comprueba que está encendido y que ambos dispositivos están en la misma red.",
+      "اتصال به تلویزیون ممکن نیست. مطمئن شوید تلویزیون روشن است و هر دو دستگاه به یک شبکه وصل هستند.",
+      "टीवी से कनेक्ट नहीं हुआ। देख लें कि टीवी चालू है और दोनों डिवाइस एक ही नेटवर्क से जुड़े हैं।",
+      "Imeshindikana kuunganisha runinga. Hakikisha imewashwa na vifaa vyote viwili viko kwenye mtandao mmoja."
+    ],
+    tvAddressHint: [
+      "ستجد عنوان IP في إعدادات الشبكة على التلفاز. يُفتح الريموت في علامة تبويب جديدة.",
+      "Find the IP address in the TV’s network settings. The remote opens in a new tab.",
+      "L’adresse IP se trouve dans les réglages réseau du téléviseur. La télécommande s’ouvre dans un nouvel onglet.",
+      "IP adresini TV’nin ağ ayarlarında bulabilirsiniz. Kumanda yeni sekmede açılır.",
+      "ٹی وی کی نیٹ ورک سیٹنگز میں IP پتہ دیکھیں۔ ریموٹ نئے ٹیب میں کھلے گا۔",
+      "Lihat alamat IP di pengaturan jaringan TV. Remote akan terbuka di tab baru.",
+      "টিভির নেটওয়ার্ক সেটিংসে IP ঠিকানা দেখুন। রিমোট নতুন ট্যাবে খুলবে।",
+      "Cari alamat IP dalam tetapan rangkaian TV. Alat kawalan dibuka dalam tab baharu.",
+      "IP-адрес указан в настройках сети телевизора. Пульт откроется в новой вкладке.",
+      "Die IP-Adresse steht in den Netzwerkeinstellungen des Fernsehers. Die Fernbedienung öffnet sich in einem neuen Tab.",
+      "在电视的网络设置中查看 IP 地址。遥控器将在新标签页中打开。",
+      "Busca la dirección IP en los ajustes de red del televisor. El mando se abrirá en una pestaña nueva.",
+      "نشانی IP را در تنظیمات شبکهٔ تلویزیون پیدا کنید. کنترل در زبانه‌ای تازه باز می‌شود.",
+      "टीवी की नेटवर्क सेटिंग में IP पता देखें। रिमोट नए टैब में खुलेगा।",
+      "Tafuta anwani ya IP kwenye mipangilio ya mtandao ya runinga. Rimoti itafunguka kwenye kichupo kipya."
+    ]
+  });
   Object.keys(phoneStrings).forEach(function (key) { interfaceStrings[key] = phoneStrings[key]; });
   ['ar','en','fr','tr','ur','id','bn','ms','ru','de','zh','es','fa','hi','sw'].forEach(function (code, index) {
     Object.keys(interfaceStrings).forEach(function (key) {

@@ -182,6 +182,25 @@ body.mode-desktop .pill-btn {
   transform: translate(-50%, 0);
 }
 
+/* Match the phone's TV shortcut. On a crowded holiday header keep the icon
+   and accessible name, so the city and date can still use their full width. */
+.tv-caption { display: none; }
+body.pc-page .topbar:not(.tb-fit-4) #home-tv-pill,
+body.pc-page .topbar:not(.tb-fit-4) #dt-tv-btn {
+  width: auto;
+  grid-auto-flow: column;
+  grid-column-gap: 8px;
+  padding: 0 15px;
+  border-radius: 32px;
+  border-color: var(--gold-line-strong);
+}
+body.pc-page .topbar:not(.tb-fit-4) .tv-caption {
+  display: inline;
+  font-size: 19px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
 /* Settings sits at the outside edge. Its translated label must grow inward. */
 html[dir="ltr"] body.pc-page .pill-btn[data-action="settings"] .tip { left: auto; right: 0; }
 html[dir="rtl"] body.pc-page .pill-btn[data-action="settings"] .tip { left: 0; }
