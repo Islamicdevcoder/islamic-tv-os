@@ -178,7 +178,7 @@ test('warm Home relaunch while dimming and cold Home after boot both preserve ti
     for (const hidden of [true, false]) {
       r.document.hidden = hidden;
       r.listeners.visibilitychange[0]();
-      r.listeners.mousemove[0]({ isTrusted: true, clientX: hidden ? 0 : 500, clientY: 100 });
+      r.listeners.mousemove[0]({ isTrusted: true, target: { closest: () => null }, clientX: hidden ? 0 : 500, clientY: 100 });
       r.listeners.sse({ type: 'display-mode', step: 1, surface: 'home' });
       r.listeners.sse({ type: 'auto-wake', session: r.active() });
     }
