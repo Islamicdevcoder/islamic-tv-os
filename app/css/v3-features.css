@@ -640,7 +640,7 @@ html[data-theme="makkah-kiswah"] {
 .pin-dot::after {
   content: '';
   position: absolute;
-  inset: 4px;
+  top: 4px; right: 4px; bottom: 4px; left: 4px;
   border-radius: 50%;
   background: var(--gold-grad);
   opacity: 0;
@@ -942,7 +942,7 @@ html[data-theme="makkah-kiswah"] {
 }
 .offline-fill {
   position: absolute;
-  inset: 0;
+  top: 0; right: 0; bottom: 0; left: 0;
   background: var(--gold-grad);
   transform-origin: right center;            /* RTL start; LTR flips below */
   transform: scaleX(var(--p));
@@ -1128,7 +1128,7 @@ html[dir="ltr"]:not([data-theme="makkah-kiswah"]) #room-home .parchment { backgr
 html[dir="ltr"]:not([data-theme="makkah-kiswah"]) #room-home .parchment::before {
   content: '';
   position: absolute;
-  inset: 0;
+  top: 0; right: 0; bottom: 0; left: 0;
   border-radius: inherit;
   pointer-events: none;
   background: url('../assets/img/card-parchment.webp') center bottom / cover no-repeat;
@@ -1148,7 +1148,7 @@ html[dir="ltr"] .pc-badge {
   clip-path: polygon(0 0, 100% 0, calc(100% - 20px) 50%, 100% 100%, 0 100%);
 }
 html[dir="ltr"] #room-home .pc-badge { padding: 0 48px 0 30px; }
-html[dir="ltr"] .pc-badge::before { inset: 6px 0 6px 6px; }
+html[dir="ltr"] .pc-badge::before { top: 6px; right: 0; bottom: 6px; left: 6px; }
 html[dir="ltr"] .pc-badge::after {
   right: auto;
   left: 0;
@@ -1398,7 +1398,7 @@ html[data-fs="large"] .tf-text[dir="ltr"] { font-size: 30px; line-height: 1.8; }
   --mj-grad-ink: #0C1728;     /* ≥ 9:1 across the gradient */
   --mj-ring: 0 0 0 3px #0C1728, 0 0 0 7px #F0DC9C;
   position: fixed;
-  inset: 0;
+  top: 0; right: 0; bottom: 0; left: 0;
   z-index: 95;
   display: flex;
   flex-direction: column;
@@ -1426,7 +1426,7 @@ html[data-fs="large"] .tf-text[dir="ltr"] { font-size: 30px; line-height: 1.8; }
   /* thin gilded frame, like a carved board edge */
   content: '';
   position: absolute;
-  inset: 18px;
+  top: 18px; right: 18px; bottom: 18px; left: 18px;
   border-radius: 28px;
   border: 1px solid var(--mj-line);
   pointer-events: none;
@@ -1735,7 +1735,7 @@ html[data-theme="andalus-sand"] .khatmah-pill:not(.is-focused) i[data-icon] { co
 .kh-fill {
   --p: 0;
   position: absolute;
-  inset: 0;
+  top: 0; right: 0; bottom: 0; left: 0;
   border-radius: inherit;
   background: var(--gold-grad);
   transform: scaleX(var(--p, 0));
@@ -2194,7 +2194,7 @@ html[data-theme="andalus-sand"] .studio-room { color: #FFFDF8; background: #7A4E
 #room-mushaf.m-hifz:not(.is-peeking) .page-inner::after {
   content: 'وضع اختبار الحفظ · اضغط إظهار النص أو OK للمراجعة';
   position: absolute;
-  inset: 28px;
+  top: 28px; right: 28px; bottom: 28px; left: 28px;
   border-radius: 18px;
   display: grid;
   place-items: center;

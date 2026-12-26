@@ -400,7 +400,8 @@
       const value = ad.perPrayer && ad.perPrayer[key];
       const mode = ['audio', 'visual', 'off'].indexOf(value) >= 0 ? value : (ap[key] === false ? 'off' : 'audio');
       s.adhan.perPrayer[key] = mode;
-      s.adhan.prayers[key] = mode !== 'off';
+      // A single bell can disable other prayers without erasing their preferred modes.
+      s.adhan.prayers[key] = ap[key] !== false && mode !== 'off';
     });
     s.iqamaChime = s.iqamaChime === true;
     delete s.safePin;
@@ -3093,6 +3094,9 @@
 
   function familyOpen() { return !!(window.FamilySync && window.FamilySync.isOpen()); }
   function handleAppBack(user) {
+    // A modal HTML dialog sits above the stage, including an already open Settings page.
+    const dialog = document.querySelector('dialog[open]');
+    if (dialog && !dialog.dispatchEvent(new Event('cancel', { cancelable: true }))) return true;
     if (familyOpen()) { window.FamilySync.closeModal(); return true; }
     if (DM.blackFallback) { hideBlackFallback(); DM.step = 0; bridge('setDisplayMode', 0, user); return true; }
     if (bannerVisible) { dismissPrayerBanner(); return true; }
@@ -6144,7 +6148,7 @@
       setBtn('fajrVolume', String(v), v ? N(v) : T('autoWord'), null, a.fajrVolume === v)).join('') +
       setBtn('previewFajr', '', T('testAdhan') + ' · ' + rowName('fajr', now), 'play') + setBtn('stopPreview', '', T('stop'), 'stop'), true) +
       setRow(T('adhanEachLabel'), T('adhanEachHint'), Object.keys(a.prayers).map(key => {
-        const mode = a.perPrayer[key];
+        const mode = a.prayers[key] ? a.perPrayer[key] : 'off';
         return setBtn('prayerPolicy', key, rowName(key, now) + ' · ' + T(policyLabels[mode]), null, mode === 'audio');
       }).join(''), true) +
       setRow(T('quietHours'), T('visualOnly'), setBtn('quietHours', '', q ? q.start + ' – ' + q.end : T('offState'), 'moon', !!q) +
@@ -6614,7 +6618,8 @@
     fajrVolume: v => { S.adhan.fajrVolume = +v; saveAdhanPolicy(); },
     prayerPolicy: key => {
       const modes = ['audio', 'visual', 'off'];
-      S.adhan.perPrayer[key] = modes[(modes.indexOf(S.adhan.perPrayer[key]) + 1) % modes.length];
+      const current = S.adhan.prayers[key] ? S.adhan.perPrayer[key] : 'off';
+      S.adhan.perPrayer[key] = modes[(modes.indexOf(current) + 1) % modes.length];
       S.adhan.prayers[key] = S.adhan.perPrayer[key] !== 'off';
       saveAdhanPolicy();
     },
