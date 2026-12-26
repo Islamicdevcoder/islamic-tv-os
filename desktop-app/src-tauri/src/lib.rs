@@ -1535,11 +1535,7 @@ fn handle_menu(app: &AppHandle, id: &str) -> Result<(), String> {
             let enabled = state.autostart.is_checked().map_err(|e| e.to_string())?;
             change_prefs(app, &state, None, Some(enabled), None)?;
         }
-        "wallpaper" => {
-            let prefs = current_prefs(&app.state::<TrayState>())?;
-            let (app, title) = (app.clone(), tray_labels(&prefs.lang).wallpaper);
-            tauri::async_runtime::spawn(async move { report(wallpaper::open(&app, title)) });
-        }
+        "wallpaper" => wallpaper::open(app)?,
         "wallpaper_shown" => {
             let on = !current_prefs(&app.state::<TrayState>())?.wallpaper;
             let app = app.clone();
@@ -1725,10 +1721,9 @@ pub fn run() {
             wallpaper::wallpaper_state,
             wallpaper::wallpaper_home,
             wallpaper::show_wallpaper,
-            wallpaper::open_wallpaper_settings,
+            wallpaper::take_wallpaper_request,
             wallpaper::wallpaper_values,
-            wallpaper::set_wallpaper_value,
-            wallpaper::close_wallpaper_settings
+            wallpaper::set_wallpaper_value
         ])
         .build(context)
         .expect("Failed to build Islamic TV OS")

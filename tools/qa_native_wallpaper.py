@@ -309,8 +309,8 @@ def normal_use(app, shell, out):
     check(wall.js("document.documentElement.classList.contains('wp-tv-on')?document.querySelector('#pc-text').textContent.length>5:+getComputedStyle(document.querySelector('#wp .wp-card')).opacity>.99&&document.querySelector('#wp .wp-text').textContent.length>5") is True, "its first card is on it")
     wait(lambda: invoke(main, "wallpaper_state")["status"] == "shown", 5)
     check(invoke(main, "wallpaper_state")["status"] == "shown", "reported as shown")
-    for name in ("get_desktop_prefs", "wallpaper_values", "show_wallpaper", "discover_tvs", "open_external_url", "set_wallpaper_value"):
-        answer = str(invoke(wall, name, {"on": False, "url": "https://example.com", "name": "style", "value": 1}))
+    for name in ("get_desktop_prefs", "take_wallpaper_request", "wallpaper_values", "show_wallpaper", "discover_tvs", "open_external_url", "set_wallpaper_value"):
+        answer = str(invoke(wall, name, {"on": False, "url": "https://example.com", "name": "style", "value": 1, "lively": False}))
         check(answer.startswith("ERR"), f"the wallpaper page may not use {name}")
     picture(wall, "live-page.png", out)
     times = "[...document.querySelectorAll('#prayer-list .pr-row')].map(r=>r.textContent.replace(/\\s+/g,' ').trim()).join('|')"
@@ -319,20 +319,20 @@ def normal_use(app, shell, out):
     follows = wait(lambda: main.js(times) == wall.js(times) != old, 5)
     check(bool(follows), f"a new city and correction in the app are on the wallpaper at once: {wall.js(times)}")
 
-    check(invoke(main, "open_wallpaper_settings", {"title": "إعدادات الخلفية"}) == "ok", "settings window opens")
-    sheet = app.page("wallpaper-settings")
-    wait(lambda: sheet.js("!!document.querySelector('#wp [data-n=live]')") is True, 20)
+    main.js("document.querySelector('#dt-wall-btn').click()")
+    sheet = main
+    wait(lambda: sheet.js("!!document.querySelector('#wp-options[open] [data-n=live]')") is True, 20)
     time.sleep(1)
     picture(sheet, "settings-on.png", out)
-    sheet.js("document.querySelector('#wp [data-v=classic]').click()")
-    check(wait(lambda: wall.js(look)[2] is True, 3), "a style chosen in the window is on the wallpaper at once")
-    sheet.js("document.querySelector('#wp [data-n=live]').click()")
-    check(wait(lambda: not behind_icons(), 5, .1), "switched off in the window: the desktop is free")
+    sheet.js("document.querySelector('#wp-options [data-v=classic]').click()")
+    check(wait(lambda: wall.js(look)[2] is True, 3), "a style chosen in the panel is on the wallpaper at once")
+    sheet.js("document.querySelector('#wp-options [data-n=live]').click()")
+    check(wait(lambda: not behind_icons(), 5, .1), "switched off in the panel: the desktop is free")
     time.sleep(1.5)
     check(not app.helpers(), "its process is gone")
     picture(sheet, "settings-off.png", out)
-    sheet.js("document.querySelector('#wp [data-n=live]').click()")
-    check(bool(shown()), "switched on again in the window")
+    sheet.js("document.querySelector('#wp-options [data-n=live]').click()")
+    check(bool(shown()), "switched on again in the panel")
     check(app.page("wallpaper-live").js(look)[2] is (now[2] if lively else True), "own choices kept, or Lively's taken over")
     kill(app.pid)  # the app alone, as in a crash
     check(wait(lambda: not behind_icons(), 5, .1), "the app crashed: the desktop is free")
@@ -409,29 +409,18 @@ def crashes(app, shell, out):
 
 
 def opening(app, shell, out):
-    """The settings window right after start: with new and with existing storage. Reports the slowest answer."""
+    """The in-app settings panel on first and subsequent starts."""
     app.reset()
-    slow = []
     for n in range(4):
-        if n % 2 == 0:
-            shutil.rmtree(app.local / "wallpaper-settings", ignore_errors=True)
         main = app.start()
-        wait(lambda: main.js("!!window.__TAURI__") is True, 20, .05)
+        wait(lambda: main.js("!!document.querySelector('#dt-wall-btn')") is True, 20, .05)
         t = time.time()
-        main.js("window.__o='';__TAURI__.core.invoke('open_wallpaper_settings',{title:'x'}).then(()=>__o='ok',e=>__o='ERR '+e);1")
-        gaps, last = 0, time.time()
-        while time.time() - t < 25:
-            answer = main.js("__o")
-            gaps, last = max(gaps, time.time() - last), time.time()
-            if answer:
-                break
-            time.sleep(.05)
+        main.js("document.querySelector('#dt-wall-btn').click()")
+        opened = wait(lambda: main.js("!!document.querySelector('#wp-options[open] footer')") is True, 10, .05)
         took = time.time() - t
-        sheet = app.page("wallpaper-settings")
-        wait(lambda: sheet.js("!!document.querySelector('#wp .wp-sheet footer')") is True, 20, .1)
-        print(f"     {'new' if n % 2 == 0 else 'known'} storage: answered {answer or 'nothing'} after {took:.1f}s, drawn after {time.time() - t:.1f}s")
-        slow.append(took)
-        check(answer == "ok" and took < 10, f"settings window answers ({took:.1f}s)")
+        check(bool(opened) and took < 10, f"settings open in main window ({took:.1f}s)")
+        main.js("document.querySelector('#wp-options .wp-done').click()")
+        check(wait(lambda: main.js("!document.querySelector('#wp-options[open]')") is True, 2), "Done closes the panel")
         kill(app.pid, tree=True)
         time.sleep(1)
 

@@ -50,7 +50,7 @@ Local bundles appear under `src-tauri/target/release/bundle/`. Builds with an ex
 - Press **F11** or use **Fullscreen Ambient** in the tray menu to toggle fullscreen.
 - **Launch at Startup** registers the app with the OS and passes `--minimized` at login. The window stays hidden until opened.
 - On Windows the app can show the live wallpaper behind the desktop icons by itself: **Show the live wallpaper** in the wallpaper settings (top bar or tray menu), in Settings, or in the tray menu. It is off by default, needs no other program, never takes clicks from the icons, and rests while a full-screen program covers it or battery saver is on. It runs in its own small process (`--wallpaper-host`, see `src-tauri/src/backdrop.rs`) that ends with the app.
-- While only [Lively Wallpaper](https://www.rocksdanister.com/lively/) shows the Islamic TV OS wallpaper, the same settings window changes the one in Lively. Keep Lively’s **Wallpaper input** off, or it takes the mouse from the desktop icons.
+- While only [Lively Wallpaper](https://www.rocksdanister.com/lively/) shows the Islamic TV OS wallpaper, the same in-app panel changes the one in Lively. Keep Lively’s **Wallpaper input** off, or it takes the mouse from the desktop icons.
 - `python tools/qa_native_wallpaper.py <test build> --id <its identifier> --part new|old|faults|crash|open` checks the real program on a hidden Windows desktop.
 - Allow notifications in the OS settings. Test Windows notifications with the installed app. Linux needs a StatusNotifier host for tray interaction.
 - Hiding keeps the WebView alive and tells the frontend to pause animations. System sleep and WebView timer throttling can delay prayer reminders.
@@ -72,7 +72,9 @@ The local main window uses `window.__TAURI__.core.invoke(command, args)`. Comman
 | `wallpaper_state` | None | `{ supported, on, lively, status }` of the live wallpaper |
 | `show_wallpaper` | `{ on }` | Turns the app’s own live wallpaper on or off (Windows) |
 | `wallpaper_home` | `{ times }` | The app’s language, city and prayer calculation, which the wallpaper follows while its city is Automatic |
-| `open_wallpaper_settings` | `{ title }` | Opens or focuses the wallpaper settings window |
+| `take_wallpaper_request` | None | Consumes a tray request to open the settings panel in the main app |
+| `wallpaper_values` | None | Reads the current wallpaper choices and their source |
+| `set_wallpaper_value` | `{ name, value, lively }` | Saves a validated choice if the same wallpaper is still active |
 | `wake_tv` | `{ host, mac?, broadcastIp? }` | Returns wake and reachability status |
 
 Omit `broadcastIp` for automatic routing. Wake-on-LAN uses the limited broadcast and, when available, the local interface’s subnet broadcast. A supplied destination must match one of those addresses.
