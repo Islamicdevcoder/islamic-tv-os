@@ -2,7 +2,7 @@
 """The desktop app's own tabs: Home, Quran, Adhkar, Scholars, Live, the content page in Settings and the TV window.
 
 Usage:
-    python tools/qa_desktop_nav.py [--part tabs|look|content|tv]
+    python tools/qa_desktop_nav.py [--part tabs|look|keyboard|content|slow|tv]
 
 Runs on dist/desktop (tools/build_desktop.py; ITV_DIST moves it) with a stand-in for the desktop program: nothing on
 the network or the computer is touched. The parts use separate browsers and run side by side.
@@ -28,7 +28,9 @@ THEMES = "damascus-teal royal-navy madinah-emerald makkah-kiswah andalus-sand".s
 # tab -> (room it opens, label key)
 TABS = {"home": ("home", "nav.home"), "quran": ("mushaf", "nav.quran"), "adhkar": ("adhkar", "nav.adhkar"),
         "scholars": ("youtube", "nav.scholars"), "live": ("channels", "nav.live")}
-FAKE = """(()=>{window.__calls=[];const tvs=%s;window.__TAURI__={event:{listen:()=>Promise.resolve()},core:{invoke:(n,a)=>{__calls.push([n,a]);
+FAKE = """(()=>{window.__calls=[];const tvs=%s,prefs={closeToTray:true,autostart:false};
+if(!new URLSearchParams(location.search).has('newtab'))window.__TAURI__={event:{listen:()=>Promise.resolve()},core:{invoke:(n,a)=>{__calls.push([n,a]);
+if(n==='get_desktop_prefs'||n==='set_desktop_prefs')return Promise.resolve(Object.assign(prefs,a));
 if(n==='discover_tvs')return window.__slow?new Promise(r=>window.__found=()=>r(tvs)):Promise.resolve(tvs);
 if(n==='open_tv_studio')return Promise.resolve(true);if(n==='wake_tv')return Promise.resolve({reachable:true,woken:true});return Promise.resolve(null)}}};
 window.__errors=[];addEventListener('error',e=>__errors.push(e.message));addEventListener('unhandledrejection',e=>__errors.push(String(e.reason)));
@@ -43,7 +45,7 @@ const scope=app().v54.topModal()||document;qa('.dock-tab,.seg-btn,.ql-text b,.rh
 if(e.scrollWidth>e.clientWidth+2&&getComputedStyle(e).display!=='inline')r.push('cut: '+e.textContent.trim())});
 const h=q('.room.is-active .room-head');if(h&&!top_()){const k=[...h.children].filter(seen).map(e=>e.getBoundingClientRect()).sort((a,b)=>a.left-b.left);for(let i=1;i<k.length;i++)if(k[i].left<k[i-1].right-1)r.push('header parts overlap')}
 if(qa('[data-i18n]').some(e=>/^(dt|pn)\\./.test(e.textContent)))r.push('untranslated key');return r})()"""
-KEYS = dict(ArrowLeft=37, ArrowUp=38, ArrowRight=39, ArrowDown=40, Enter=13, Escape=27, b=66)
+KEYS = dict(ArrowLeft=37, ArrowUp=38, ArrowRight=39, ArrowDown=40, Enter=13, Escape=27, Tab=9, Backspace=8, b=66)
 
 
 class Page:
@@ -67,20 +69,28 @@ class Page:
         self.failures.append(what)
         print("FAIL", what, flush=True)
 
-    def key(self, name):
+    def key(self, name, shift=False):
         for kind in ("keyDown", "keyUp"):
-            self.c.call("Input.dispatchKeyEvent", type=kind, key=name, code=name if len(name) > 1 else "Key" + name.upper(), windowsVirtualKeyCode=KEYS[name])
+            self.c.call("Input.dispatchKeyEvent", type=kind, key=name, code=name if len(name) > 1 else "Key" + name.upper(),
+                        windowsVirtualKeyCode=KEYS[name], modifiers=8 if shift else 0)
         time.sleep(.12)
+
+    def click(self, selector):
+        x, y = self.js(f"(()=>{{const r=q({json.dumps(selector)}).getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]}})()")
+        for kind in ("mouseMoved", "mousePressed", "mouseReleased"):
+            self.c.call("Input.dispatchMouseEvent", type=kind, button="left", x=x, y=y, clickCount=1)
 
     def size(self, w, h):
         self.c.call("Emulation.setDeviceMetricsOverride", width=w, height=h, mobile=False, deviceScaleFactor=1, screenWidth=w, screenHeight=h)
 
-    def open(self, hash_="", fresh=False, query=""):
+    def open(self, hash_="", fresh=False, query="", newtab=False):
         if fresh:
             self.js("localStorage.clear();1")
         self.c.call("Page.navigate", url="about:blank")
-        self.c.call("Page.navigate", url=f"{self.origin}/index.html?desktop=1{query}{hash_}")
-        self.c.wait("!!window.app && !!app() && app().v53.ready() && !!window.DesktopTabs.openContent && !!q('#dt-tv-btn')", 25)
+        mode = "newtab" if newtab else "desktop"
+        self.c.call("Page.navigate", url=f"{self.origin}/index.html?{mode}=1{query}{hash_}")
+        self.c.wait("!!window.app && !!app() && app().v53.ready() && !!window.DesktopTabs.openContent && " +
+                    ("document.body.classList.contains('mode-newtab')" if newtab else "!!q('#dt-tv-btn')"), 25)
         if not hash_:
             try:
                 self.c.wait("top_()==='wizard-modal'", 2.5)
@@ -92,7 +102,8 @@ class Page:
         self.js(f"press('#dock [data-arg={name}]')")
 
     def room(self, room, tab, what):
-        self.check(f"app().v54.activeRoom()==={json.dumps(room)} && seen(q('#room-{room}')) && qa('.dock-tab.is-active').map(e=>e.dataset.arg).join()==={json.dumps(tab)}", what)
+        self.check(f"app().v54.activeRoom()==={json.dumps(room)} && seen(q('#room-{room}')) && qa('.dock-tab.is-active').map(e=>e.dataset.arg).join()==={json.dumps(tab)}"
+                   " && qa('#dock [aria-current=page]').length===1 && q('#dock [aria-current=page]').classList.contains('is-active')", what)
 
     def finish(self):
         errors = self.js("window.__errors") + [e["text"] for e in self.c.events if e["kind"] in ("exception", "console")]
@@ -223,6 +234,11 @@ def look(p):
         time.sleep(.05)
         bad = p.js(CUT)
         p.check(not bad, f"{where} TV window: {bad[:4]}")
+        p.js("shut();press('#room-home [data-action=settings]')")
+        p.check("!!q('#set-desktop')", f"{where}: desktop controls missing")
+        cuts = p.js("""qa('#settings-body .set-btn span,#settings-body .set-controls,#settings-body .set-row')
+            .filter(e=>e.clientWidth && e.scrollWidth>e.clientWidth+3).map(e=>e.textContent.trim().slice(0,60))""")
+        p.check(not cuts, f"{where} Settings overflow: {cuts[:3]}")
         p.js("shut();DesktopTabs.openContent('radios');1")
         time.sleep(.05)
         bad = p.js(CUT)
@@ -251,6 +267,79 @@ def look(p):
             r = p.js("contrast(q('#room-mushaf .seg-btn:not(.is-on)'),q('#room-mushaf .dt-seg'))")
             p.check(r >= 4.5, f"{theme} {mode}: the Quran switch has contrast {r:.1f}")
     p.finish()
+
+
+def keyboard(p):
+    """Real pointer and key events. Check browser focus as well as the app's Enter target."""
+    for newtab, w, h, lang, theme in ((False, 1366, 768, "ar", "royal-navy"), (True, 1280, 800, "en", "andalus-sand"),
+                                     (False, 960, 600, "de", "damascus-teal")):
+        where = f"{'newtab' if newtab else 'desktop'} {lang} {w}x{h}"
+
+        def on(selector, what):
+            p.check(f"document.activeElement===q({json.dumps(selector)}) && document.activeElement===app().v54.focused()"
+                    " && document.activeElement.classList.contains('is-focused') && visibleFocus()", f"{where}: {what}")
+
+        p.size(w, h)
+        p.open(fresh=True, query=f"&lang={lang}&theme={theme}", newtab=newtab)
+        p.js("""window.visibleFocus=()=>{const el=document.activeElement,r=el.getBoundingClientRect();
+          const box=el.closest('[data-scroll],.pc-list')||q('#stage'),b=box.getBoundingClientRect();
+          return r.top>=b.top-1 && r.bottom<=b.bottom+1 && r.left>=b.left-1 && r.right<=b.right+1};1""")
+        p.check(f"document.documentElement.lang==='{lang}' && document.documentElement.dataset.theme==='{theme}'", f"{where}: wrong language or theme")
+        if newtab:
+            p.check("!window.__TAURI__ && !q('#dt-tray-btn') && !q('#dt-fs-btn') && !q('#room-home input[type=search]')", f"{where}: desktop controls or search on New Tab")
+        p.click("#dock [data-arg=home]")
+        p.key("Tab")
+        on("#dock [data-arg=quran]", "Tab and the Enter target disagree on the dock")
+        p.room("home", "home", f"{where}: moving focus changed the current section")
+        p.key("Enter")
+        p.room("mushaf", "quran", f"{where}: Enter did not follow Tab")
+        p.key("Escape")
+        p.room("home", "home", f"{where}: Escape did not return Home")
+        p.click("#room-home [data-action=settings]")
+        p.check("top_()==='settings-modal' && !!q('#set-desktop') && app().v54.focused().dataset.action==='closeModal'", f"{where}: Settings did not start on Close")
+        p.key("Tab")
+        on("#set-uimode button", "Tab went behind Settings")
+        p.key("Tab", shift=True)
+        on("#settings-modal .modal-head button", "Shift+Tab skipped Close")
+        p.key("Tab", shift=True)
+        p.check("q('#settings-body').contains(document.activeElement) && visibleFocus() && q('#settings-body').scrollTop>0", f"{where}: reverse wrap lost the last control")
+        p.key("Tab")
+        on("#settings-modal .modal-head button", "Tab escaped the last row")
+        if newtab:
+            p.check("!q('#set-desktop [data-action=dtPreference]') && !!q('#set-weather-optin')", f"{where}: wrong New Tab settings")
+        else:
+            p.js("app().v54.setFocus(q('#set-desktop [data-arg=autostart]'));1")
+            p.key("Enter")
+            p.check("q('#set-desktop [data-arg=autostart]').getAttribute('aria-checked')==='true' && __calls.some(c=>c[0]==='set_desktop_prefs'&&c[1].autostart)", f"{where}: startup switch did not reflect the saved preference")
+        p.js("app().v54.setFocus(q('#set-desktop [data-action=dtKeyboardHelp]'));1")
+        p.key("Enter")
+        p.check("top_()==='keyboard-help-modal'", f"{where}: keyboard help did not open")
+        p.key("Tab")
+        on("#keyboard-help-modal button", "focus left the single-control help dialog")
+        p.key("Backspace")
+        on("#set-desktop [data-action=dtKeyboardHelp]", "Backspace did not return to the shortcut button")
+        p.js("app().v54.setFocus(q('#set-content button'));1")
+        p.key("Enter")
+        p.check("top_()==='content-modal' && !!q('.pc-tab.is-on')", f"{where}: content did not open")
+        p.key("Tab", shift=True)
+        on("#content-modal .content-back", "Shift+Tab skipped the content Back button")
+        p.click(".pc-tab:nth-child(3)")
+        p.check("!!q('.pc-add-toggle') && q('.pc-search-input').clientWidth>300", f"{where}: the search prompt is squeezed next to Add")
+        p.click(".pc-add-toggle")
+        p.check("document.activeElement===q('.pc-addform input')", f"{where}: Add did not focus the name")
+        p.c.call("Input.insertText", text="Local fixture")
+        p.key("Backspace")
+        p.check("top_()==='content-modal' && q('.pc-addform input').value==='Local fixtur'", f"{where}: Backspace failed to edit")
+        p.key("Tab")
+        p.check("document.activeElement===qa('.pc-addform input')[1]", f"{where}: Tab skipped the URL")
+        p.key("Escape")
+        on(".pc-add-toggle", "leaving the field lost its trigger")
+        p.key("Escape")
+        on("#set-content button", "Escape did not restore the content row")
+        p.check("history.state && history.state.itvLayer", f"{where}: missing browser Back entry")
+        p.js("history.back();1")
+        p.check("!top_() && app().v54.focused()===q('#room-home [data-action=settings]')", f"{where}: browser Back did not restore Settings on Home")
+        p.finish()
 
 
 def content(p):
@@ -300,6 +389,8 @@ def content(p):
     p.tab("scholars")
     p.js("press('.sl-custom-btn')")
     p.check("top_()==='pin-modal'", "the content page opens without the PIN")
+    p.key("Tab", shift=True)
+    p.check("q('#pin-modal').contains(document.activeElement) && document.activeElement===app().v54.focused()", "Shift+Tab escaped the parent PIN prompt")
     p.js("pin('0000')")
     time.sleep(.5)
     p.check("top_()==='pin-modal'", "a wrong PIN opens the content page")
@@ -340,6 +431,11 @@ def tv(p):
     p.check("!!q('#tvp-err').textContent && top_()==='tv-picker-modal'", "a bad MAC is accepted")
     p.js(f"q('#tvp-name').value='Kitchen';q('#tvp-ip').value='{TVS[2]}';q('#tvp-mac').value='AA-BB-CC-00-11-33';press('.tvp-go')")
     p.check(f"!top_() && __calls.some(c=>c[0]==='open_tv_studio'&&c[1].ip==='{TVS[2]}'&&c[1].title==='Kitchen') && __calls.some(c=>c[0]==='save_tv_mac'&&c[1].mac==='{MAC2}')", "a TV added by hand is not saved and opened")
+    p.check("!!q('#tv-pane[open]') && q('#tv-pane-title').textContent==='Kitchen'", "the selected TV is not named in the remote")
+    p.key("Tab")
+    p.check("q('#tv-pane').contains(document.activeElement)", "Tab left the remote")
+    p.key("Escape")
+    p.check("!q('#tv-pane[open]') && app().v54.focused()===q('#dt-tv-btn') && __calls.some(c=>c[0]==='close_tv_studio')", "Escape did not close the remote and restore the TV button")
     p.js("press('#dt-tv-btn')")
     p.check(f"!!q('[data-action=tvpOpen][data-arg=\"{TVS[2]}\"]') && !q('#tvp-ip') && !!q('.tvp-add')", "the added TV is not listed, or the form stays open")
     p.js("press('.tvp-add')")
@@ -349,6 +445,8 @@ def tv(p):
     p.check("q('#tv-picker-modal').contains(app().v54.focused())", "forgetting a TV loses the focus")
     p.js(f"press('[data-action=tvpOpen][data-arg=\"{TVS[0]}\"]')")
     p.check(f"!top_() && __calls.some(c=>c[0]==='open_tv_studio'&&c[1].ip==='{TVS[0]}')", "opening a TV's remote fails")
+    p.key("Backspace")
+    p.check("!q('#tv-pane[open]') && document.activeElement===q('#dt-tv-btn')", "Backspace did not return from the remote")
     p.js("app().v54.setFocus(q('#dt-tv-btn'));1")
     p.key("Enter")
     p.check("top_()==='tv-picker-modal'", "Enter does not open the TV window")
@@ -363,7 +461,7 @@ def slow(p):
     content(p)
 
 
-PARTS = dict(tabs=tabs, look=look, content=content, slow=slow, tv=tv)
+PARTS = dict(tabs=tabs, look=look, keyboard=keyboard, content=content, slow=slow, tv=tv)
 
 
 def run(name, origin):
@@ -372,6 +470,7 @@ def run(name, origin):
         c.reset()
         p = Page(c, origin)
         c.call("Page.navigate", url=origin + "/get.html")
+        c.wait("location.pathname==='/get.html' && document.readyState==='complete'")
         PARTS[name](p)
     print(f"{'FAIL' if p.failures else 'PASS'} desktop {name} ({time.monotonic() - started:.0f}s)", flush=True)
     return p.failures
@@ -380,7 +479,7 @@ def run(name, origin):
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
     names = [sys.argv[sys.argv.index("--part") + 1]] if "--part" in sys.argv else list(PARTS)
-    if any((SITE / f).read_bytes() != (ROOT / "app" / f).read_bytes() for f in ("js/sections.js", "js/desktop-tabs.js", "js/app.js")):
+    if any((SITE / f).read_bytes() != (ROOT / "app" / f).read_bytes() for f in ("js/sections.js", "js/desktop-tabs.js", "css/desktop-modes.css", "js/app.js")):
         print("FAIL dist/desktop is stale: run tools/build_desktop.py")
         return 1
     with serve_dir(SITE) as origin, ThreadPoolExecutor(len(names)) as pool:
