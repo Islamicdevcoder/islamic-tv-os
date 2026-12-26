@@ -17,8 +17,14 @@ ROOT = Path(__file__).resolve().parents[1]
 
 @contextlib.contextmanager
 def serve_dir(directory):
-    handler = functools.partial(Handler, directory=str(directory))
+    class AssetHandler(Handler):
+        timeout = 8  # Bound idle Chrome preconnects as well as active transfers.
+
+    handler = functools.partial(AssetHandler, directory=str(directory))
     with Server(("127.0.0.1", 0), handler) as server:
+        # Wait for file handles held by individual request threads before the
+        # temporary Android bundle is removed on Windows.
+        server.daemon_threads = False
         worker = threading.Thread(target=server.serve_forever, daemon=True)
         worker.start()
         try:
@@ -246,6 +252,7 @@ def phone_sanctuary(c, origin=None):
                 c.call("Emulation.setDeviceMetricsOverride", width=390, height=718, mobile=True, deviceScaleFactor=2)
                 c.js("window.dispatchEvent(new Event('resize'))")
                 print("PASS phone sanctuary bundle (390x718), Mushaf single-page offline, Channels hub & IME resize")
+                c.call("Page.navigate", url="about:blank")
     finally:
         c.call("Page.removeScriptToEvaluateOnNewDocument", identifier=init["identifier"])
         c.call("Emulation.setTouchEmulationEnabled", enabled=False)
