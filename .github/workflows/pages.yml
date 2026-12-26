@@ -37,14 +37,28 @@ jobs:
         with:
           python-version: "3.12"
       - name: Build standalone site
-        run: python tools/build_standalone.py
+        run: |
+          # Use the same webOS icon generation as the release ZIP and IPK.
+          python -m pip install pillow
+          python tools/build_standalone.py
+          python - <<'PY'
+          import json, pathlib
+          from PIL import Image
+
+          site = pathlib.Path("dist/standalone")
+          info = json.loads((site / "appinfo.json").read_text(encoding="utf-8"))
+          for field, size in (("icon", 80), ("largeIcon", 130)):
+              with Image.open(site / info[field]) as icon:
+                  if icon.format != "PNG" or icon.size != (size, size):
+                      raise SystemExit(f"Expected a {size}x{size} PNG for {field}, got {icon.format} {icon.size}")
+          PY
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist/standalone
       - uses: actions/deploy-pages@v4
         id: deployment
-      - name: Verify live Pages assets are non-empty
+      - name: Verify live Pages assets and webOS icons
         env:
           PAGE_URL: ${{ steps.deployment.outputs.page_url }}
         run: |
@@ -52,7 +66,11 @@ jobs:
           import json, os, pathlib, sys, time, urllib.request
 
           base = (os.environ.get("PAGE_URL") or "https://islamicdevcoder.github.io/islamic-tv-os/").rstrip("/") + "/"
-          worker = pathlib.Path("dist/standalone/sw.js").read_text(encoding="utf-8")
+          site = pathlib.Path("dist/standalone")
+          worker_bytes = (site / "sw.js").read_bytes()
+          worker = worker_bytes.decode("utf-8")
+          info = json.loads((site / "appinfo.json").read_text(encoding="utf-8"))
+          icons = {info[field]: (site / info[field]).read_bytes() for field in ("icon", "largeIcon")}
           decoder = json.JSONDecoder()
           core, _ = decoder.raw_decode(worker.split("const CORE = ", 1)[1])
           on_demand, _ = decoder.raw_decode(worker.split("const ON_DEMAND = ", 1)[1])
@@ -61,7 +79,7 @@ jobs:
             raise SystemExit("Missing offline presets in sw.js")
           seen = set()
           critical = []
-          for raw in ["sw.js", "get.html", "assets/img/get/bg-dark.webp", "assets/img/get/bg-light.webp", *core, *on_demand]:
+          for raw in ["sw.js", "get.html", "assets/img/get/bg-dark.webp", "assets/img/get/bg-light.webp", *icons, *core, *on_demand]:
             rel = raw[2:] if raw.startswith("./") else raw
             if not rel:
               rel = "index.html"
@@ -76,14 +94,16 @@ jobs:
               try:
                 with urllib.request.urlopen(base + rel, timeout=12) as r:
                   data = r.read()
-                  if rel == "sw.js" and data.decode("utf-8") != worker:
+                  if rel == "sw.js" and data != worker_bytes:
                     bad.append((rel, "previous deployment still live"))
+                  elif rel in icons and data != icons[rel]:
+                    bad.append((rel, "published icon differs from the build"))
                   elif r.status != 200 or len(data) == 0:
                     bad.append((rel, r.status, len(data)))
               except Exception as exc:
                 bad.append((rel, "ERR", str(exc)))
             if not bad:
-              print(f"OK: all {len(critical)} live Pages assets (from sw.js CORE + ON_DEMAND) verified non-empty on attempt {attempt}")
+              print(f"OK: all {len(critical)} live Pages assets verified on attempt {attempt}")
               sys.exit(0)
             print(f"Attempt {attempt} found empty/failed assets: {bad}")
             time.sleep(15)
