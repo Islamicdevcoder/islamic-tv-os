@@ -377,6 +377,66 @@ html[data-theme="makkah-kiswah"] .reading-preview { --night-bg: #1E1D25; }
 .chip small { color: var(--faint); font-size: 11.5px; }
 .chip.on small { color: inherit; }
 
+/* The sticky selector always identifies the target, even with the lower keys scrolled into view. */
+.tv-target { display: block; min-width: 0; flex: 1; text-align: start; line-height: 1.35; }
+#tv-pill-name { display: block; }
+#tv-status { display: none; font-size: 12px; color: var(--muted); }
+.app[data-active-tab="remote"] .tv-pill { max-width: 380px; min-height: 46px; height: auto; padding: 5px 12px; border-radius: 20px; }
+.app[data-active-tab="remote"] .brand { flex-shrink: 0; }
+.app[data-active-tab="remote"] #tv-pill-name { white-space: normal; word-break: break-word; overflow-wrap: anywhere; font-weight: 700; }
+.app[data-active-tab="remote"] #tv-status { display: block; word-break: break-word; }
+.app[data-active-tab="remote"] .top { background: rgb(var(--bg-rgb)); }
+.app[data-active-tab="remote"] .top .icon-btn { width: 44px; height: 44px; flex-basis: 44px; }
+@media (max-width: 519px) {
+  .app[data-active-tab="remote"] .brand-t { display: none; }
+  .app[data-active-tab="remote"] #btn-phone-app:not([hidden]) + .brand { display: none; }
+}
+#connection { max-width: 860px; margin: 0 auto; }
+.app:not([data-active-tab="home"]):not([data-active-tab="remote"]) #connection { display: none; }
+#connection .notice b { word-break: break-word; }
+#connection .notice-acts { padding-inline-start: 0; flex-wrap: wrap; }
+#connection .notice-acts button { min-height: 44px; max-width: 100%; }
+#connection .notice-acts .btn-gold { flex: 1 1 115px; }
+#p-remote[data-blocked] .remote { opacity: .68; }
+#p-remote[data-blocked] .dpad { pointer-events: none; }
+/* Only the active pad may be reached by Tab, touch or a screen reader. */
+.dpad:not(.tp) .tpad, .dpad:not(.num) .numpad,
+.dpad.tp .dk, .dpad.tp .ok, .dpad.num .dk, .dpad.num .ok { visibility: hidden; }
+#p-remote .r-key span, #p-remote .rocker span, #pad-mode button, #numpad .fn { overflow-wrap: anywhere; }
+#p-remote .kbd:focus-within { outline: 2px solid var(--gold); outline-offset: 2px; }
+#p-remote .kbd[aria-busy] button { opacity: .6; }
+.remote-shortcuts { display: none; color: var(--muted); text-align: center; font-size: 13px; }
+.remote-shortcuts kbd { display: inline-block; padding: 1px 8px; border-radius: 6px; color: var(--gold2); box-shadow: inset 0 0 0 1px var(--line); }
+@media (min-width: 900px) { .remote-shortcuts { display: block; } }
+#pad-mode button { min-height: 44px; height: auto; padding: 4px; }
+#p-remote .rocker button:focus, #p-remote .dk:focus { outline-offset: -5px; }
+#p-remote button, #ime { scroll-margin-top: calc(104px + var(--safe-t)); scroll-margin-bottom: calc(84px + var(--safe-b)); }
+@media (max-width: 369px), (min-width: 900px) and (max-width: 999px) {
+  #pad-mode button .ic { display: none; }
+}
+/* A landscape phone has room beside the pad, but little space above the fixed dock. */
+@media (min-width: 600px) and (max-width: 899px) and (orientation: landscape) {
+  .app[data-active-tab="remote"] { max-width: 860px; padding-top: 0; }
+  .app[data-active-tab="remote"] .top { padding-top: calc(4px + var(--safe-t)); padding-bottom: 4px; }
+  .app[data-active-tab="remote"] #p-remote { --pad: 164px; }
+  #p-remote .remote { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-gap: 6px 16px; padding: 8px; }
+  #p-remote .pad-mode { grid-column: 1; grid-row: 1; align-self: center; width: 100%; margin: 0 auto; }
+  #p-remote .dpad { grid-column: 1; grid-row: 2 / span 2; margin: 0 auto; }
+  #p-remote .r-top { grid-column: 2; grid-row: 1; }
+  #p-remote .r-mid { grid-column: 2; grid-row: 2; }
+  #p-remote .jewels { grid-column: 2; grid-row: 3; margin: 0; }
+  #p-remote .kbd { grid-column: 1 / -1; grid-row: 4; }
+}
+@media (min-width: 900px) and (max-width: 999px) {
+  html[dir] .app #p-remote { --pad: 258px; }
+  html[dir] #p-remote .remote { padding: 20px; grid-column-gap: 20px; }
+}
+@media (max-width: 899px) {
+  .app[data-active-tab="remote"] .dock button { white-space: normal; line-height: 1.2; overflow-wrap: anywhere; }
+  html:lang(fr) .dock [data-tab="remote"], html:lang(de) .dock [data-tab="remote"],
+  html:lang(fa) .dock [data-tab="sync"] { flex-grow: 1.35; }
+  html:lang(de) .dock [data-tab="settings"] { flex-grow: 1.14; }
+}
 /* ─── remote (height-aware, scales with --pad) ─── */
 #p-remote { --pad: 200px; }
 @media (max-height: 700px) { #p-remote { --pad: 168px; } }
@@ -391,10 +451,10 @@ html[data-theme="makkah-kiswah"] .reading-preview { --night-bg: #1E1D25; }
   background: repeating-linear-gradient(90deg, rgba(255,255,255,.012) 0, rgba(255,255,255,.012) 1px, transparent 1px, transparent 3px); }
 .r-top { position: relative; display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
 .r-key { display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 0; }
-.r-key span { font-size: 10.5px; line-height: 1.3; color: var(--muted); white-space: nowrap; }
+.r-key span { max-width: 100%; font-size: 11px; line-height: 1.4; color: var(--muted); white-space: nowrap; }
 .r-key .round { width: 44px; height: 44px; }
 .r-key .round .ic { width: 20px; height: 20px; }
-.pad-mode { display: flex; position: relative; max-width: 288px; margin: 10px auto 0; padding: 3px; gap: 3px; border-radius: 14px; }
+.pad-mode { display: flex; position: relative; max-width: 380px; margin: 10px auto 0; padding: 3px; gap: 3px; border-radius: 14px; }
 .pad-mode button { display: flex; height: 32px; border-radius: 11px; font-size: 12.5px; gap: 5px; padding: 0 6px; }
 .pad-mode button .ic { width: 16px; height: 16px; }
 .dpad { position: relative; width: var(--pad); height: var(--pad); margin: 10px auto; border-radius: 50%; direction: ltr; overflow: hidden;
@@ -439,7 +499,7 @@ html[data-theme="makkah-kiswah"] .reading-preview { --night-bg: #1E1D25; }
 .tpad.touching .tpad-dot, .tpad.tap .tpad-dot { opacity: 1; }
 .tpad.tap .tpad-dot::after { animation: tapPulse .35s var(--ease); }
 @keyframes tapPulse { 0% { transform: scale(.6); } 60% { transform: scale(1.35); } 100% { transform: scale(1); } }
-.tpad-scroll { position: absolute; top: 10px; bottom: 10px; left: 10px; width: 44px; display: flex; flex-direction: column; gap: 6px; padding: 4px; border-radius: 16px;
+.tpad-scroll { position: absolute; top: 10px; bottom: 10px; left: 10px; width: 52px; display: flex; flex-direction: column; gap: 6px; padding: 4px; border-radius: 16px;
   background: var(--well); box-shadow: inset 0 0 0 1px var(--hair); z-index: 1; }
 .tpad-scroll button { flex: 1; border-radius: 12px; display: flex; align-items: center; justify-content: center; color: var(--gold2); touch-action: manipulation; }
 .tpad-scroll button:active { background: rgba(var(--gold-rgb),.14); }
@@ -457,33 +517,34 @@ html[data-theme="makkah-kiswah"] .reading-preview { --night-bg: #1E1D25; }
   background: radial-gradient(120% 90% at 50% 0%, var(--knob-hi), var(--knob-lo) 85%);
   box-shadow: inset 0 0 0 1px var(--line), inset 0 1px 0 rgba(255,255,255,.06), 0 6px 12px -8px var(--drop); transition: transform .12s var(--ease), background .15s, color .15s; }
 .numpad button:active { transform: scale(.94); background: rgba(var(--gold-rgb),.14); color: var(--gold2); }
-.numpad .zero-g { font-size: 1.45em; line-height: 1; }
+.numpad .zero-g { font-size: 1em; line-height: 1; }
+html:lang(ar) .numpad .zero-g { font-size: 1.45em; }
 .numpad button.fn { font-family: var(--f-body); font-size: 12.5px; font-weight: 500; color: var(--gold2); }
-.dpad.num { width: 100%; border-radius: 26px; }
+.dpad.num { width: 100%; min-height: 210px; border-radius: 26px; }
 .dpad.num .dk, .dpad.num .ok, .dpad.num .ring { opacity: 0; pointer-events: none; }
 .dpad.num .numpad { opacity: 1; pointer-events: auto; }
-.r-mid { position: relative; display: grid; grid-template-columns: 58px 1fr 58px; gap: 10px; direction: ltr; align-items: stretch; }
+.r-mid { position: relative; display: grid; grid-template-columns: 58px minmax(0, 1fr) 58px; gap: 10px; direction: ltr; align-items: stretch; }
 .rocker { display: flex; flex-direction: column; align-items: center; border-radius: 29px; overflow: hidden;
   background: radial-gradient(120% 60% at 50% 0%, var(--knob-hi), var(--knob-lo) 85%); box-shadow: inset 0 0 0 1px var(--line), inset 0 1px 0 rgba(255,255,255,.06), 0 10px 20px -12px var(--drop); }
 .rocker button { flex: 1; width: 100%; display: flex; align-items: center; justify-content: center; color: var(--text); min-height: 46px; touch-action: none; transition: background .15s; }
 .rocker button .ic { width: 20px; height: 20px; }
 .rocker button:active { background: rgba(var(--gold-rgb),.1); color: var(--gold2); }
-.rocker span { font-size: 10.5px; line-height: 1.4; color: var(--gold); padding: 3px 0; direction: rtl; border-top: 1px solid var(--hair); border-bottom: 1px solid var(--hair); width: 70%; text-align: center; }
+.rocker span { font-size: 10.5px; line-height: 1.4; color: var(--gold); padding: 3px 0; direction: rtl; border-top: 1px solid var(--hair); border-bottom: 1px solid var(--hair); width: 94%; text-align: center; }
 .r-col { display: flex; flex-direction: column; gap: 6px; direction: rtl; }
-.r-act { flex: 1; min-height: 38px; display: flex; align-items: center; justify-content: center; gap: 8px; border-radius: 14px; font-size: 13.5px; font-weight: 500;
+.r-act { flex: 1; min-height: 44px; line-height: 1.35; overflow-wrap: anywhere; display: flex; align-items: center; justify-content: center; gap: 8px; border-radius: 14px; font-size: 13.5px; font-weight: 500;
   background: rgba(var(--tint),.03); box-shadow: inset 0 0 0 1px var(--hair); transition: transform .14s, background .15s; }
 .r-act .ic { color: var(--gold2); width: 19px; height: 19px; }
 .r-act:active { transform: scale(.97); background: rgba(var(--gold-rgb),.08); }
 .jewels { position: relative; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 10px 2px 10px; direction: ltr; }
-.jewels button { height: 28px; border-radius: 999px; display: flex; align-items: center; justify-content: center; background: rgba(var(--shade),.25); box-shadow: inset 0 0 0 1px var(--hair); transition: transform .14s; }
+.jewels button { height: 44px; border-radius: 999px; display: flex; align-items: center; justify-content: center; background: rgba(var(--shade),.25); box-shadow: inset 0 0 0 1px var(--hair); transition: transform .14s; }
 .jewels button:active { transform: scale(.94); }
 .jewels i { width: 28px; height: 7px; border-radius: 8px; background: var(--c); box-shadow: 0 0 10px -1px var(--c), inset 0 1px 0 rgba(255,255,255,.4); }
-.kbd { position: relative; display: flex; align-items: center; gap: 8px; height: 46px; padding: 0 5px 0 14px; border-radius: 999px; margin: 0;
+.kbd { position: relative; display: flex; align-items: center; gap: 8px; height: 50px; padding: 0 5px 0 14px; border-radius: 999px; margin: 0;
   background: var(--inset); box-shadow: inset 0 0 0 1px var(--line), inset 0 2px 6px rgba(var(--shade),.4); }
 .kbd > .ic { color: var(--gold); width: 20px; height: 20px; }
 .kbd input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: transparent; color: var(--text); font: inherit; font-size: 13.5px; }
 .kbd input::placeholder { color: var(--faint); }
-.kbd .round.sm { width: 36px; height: 36px; }
+.kbd .round.sm { width: 44px; height: 44px; }
 
 /* ─── rooms (sync) ─── */
 .roomc { overflow: hidden; border-radius: 26px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line), 0 20px 40px -28px var(--drop); margin-bottom: 14px; }
@@ -1000,29 +1061,17 @@ html[data-theme="andalus-sand"] .wake-glow::after { box-shadow: 0 0 16px 2px rgb
   #content-tabs::before { left: -14px; right: -14px; }
   .qrow { margin: 0 -14px; padding-left: 14px; padding-right: 14px; }
 }
-/* short viewports (phone browser with URL bar + nav bar): keep the whole remote above the dock */
+/* Short phones keep the D-pad near the top and scroll for the lower rows. */
 @media (max-height: 700px) {
-  .r-key span { display: none; }
   .pad-mode { margin-top: 8px; }
-  .pad-mode button { height: 30px; }
   .dpad { margin: 8px auto; }
-  .rocker button { min-height: 40px; }
-  .r-act { min-height: 34px; font-size: 13px; }
   .jewels { margin: 8px 2px; }
-  .jewels button { height: 26px; }
-  .kbd { height: 42px; }
-  .kbd .round.sm { width: 34px; height: 34px; }
 }
 /* tall phones: roomier secondary remote keys, pad shrinks first so >= 48px stays clear above the dock */
 @supports (height: 100dvh) { .sheet-panel { max-height: calc(92dvh - var(--safe-t)); } }
 @supports (height: 100dvh) { @media (min-height: 750px) {
   #p-remote { --pad: min(clamp(184px, 50vw, 224px), max(156px, calc(100dvh - 596px))); }
 } }
-@media (min-height: 750px) {
-  .jewels button { height: 38px; }
-  .r-act { min-height: 42px; }
-  .pad-mode button { min-height: 40px; }
-}
 /* surah reciters: snap + soft edge fade */
 #sr-reciters { scroll-snap-type: x proximity; -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 22px, #000 calc(100% - 22px), transparent 100%); mask-image: linear-gradient(90deg, transparent 0, #000 22px, #000 calc(100% - 22px), transparent 100%); }
 #sr-reciters .chip { scroll-snap-align: start; }
@@ -1072,12 +1121,6 @@ html[data-theme="andalus-sand"] .sw input:checked + span { box-shadow: inset 0 0
 .tpad-hint b { font-size: 14px; color: var(--text); }
 .tpad-hint .ic { opacity: .9; }
 .tpad-scroll { box-shadow: inset 0 0 0 1px var(--line2); }
-.numpad .zero-g { display: inline-block; font-size: 1em; line-height: 1; transform: scale(1.7); }
-@media (min-height: 780px) {
-  .jewels button { height: 42px; }
-  .r-act { min-height: 44px; }
-  .r-key span { font-size: 11px; }
-}
 /* radio URL keeps its hostname, yt input ellipsis, add-form scroll offset, soft mushaf motif */
 .row-t small.url { direction: ltr; unicode-bidi: isolate; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #yt-input:not(:focus) { text-overflow: ellipsis; }
@@ -1379,8 +1422,8 @@ html[dir="ltr"] .sbtn b { font-size: 13.5px; }
       <span class="mark"><svg class="ic"><use href="#i-star"/></svg></span>
       <div class="brand-t"><small>الواجهة الإسلامية</small><b>ريموت التلفاز</b></div>
     </div>
-    <button class="tv-pill" type="button" data-sheet="tvs" aria-label="تبديل التلفاز">
-      <span class="dot checking" id="tv-dot"></span><span id="tv-pill-name">…</span><svg class="ic"><use href="#i-down"/></svg>
+    <button class="tv-pill" type="button" data-sheet="tvs" aria-label="تبديل التلفاز" aria-describedby="tv-pill-name tv-status" aria-haspopup="dialog">
+      <span class="dot checking" id="tv-dot"></span><span class="tv-target"><bdi id="tv-pill-name">…</bdi><small id="tv-status"></small></span><svg class="ic"><use href="#i-down"/></svg>
     </button>
     <button class="icon-btn" type="button" data-sheet="tvs" data-focus-add aria-label="إضافة تلفاز"><svg class="ic s"><use href="#i-plus"/></svg></button>
   </header>
@@ -1392,11 +1435,10 @@ html[dir="ltr"] .sbtn b { font-size: 13.5px; }
   </div>
 
   <main>
-    <!-- ═════════ HOME ═════════ -->
-    <section class="panel on" id="p-home" aria-label="الرئيسية">
+    <div id="connection">
       <div class="notice" id="offline" hidden>
         <svg class="ic"><use href="#i-wifi"/></svg>
-        <div><b id="offline-t">التلفاز غير متصل</b><small>قد يكون نائمًا — ستعمل الأوامر عند استيقاظه.</small></div>
+        <div><b id="offline-t" role="status">التلفاز غير متصل</b><small id="offline-hint">قد يكون نائمًا — ستعمل الأوامر عند استيقاظه.</small></div>
         <div class="notice-acts">
           <button class="btn btn-gold sm wake-glow" type="button" data-wake="active"><svg class="ic s"><use href="#i-power"/></svg>تشغيل التلفاز</button>
           <button class="btn btn-soft sm" type="button" id="btn-retry">إعادة</button>
@@ -1408,6 +1450,9 @@ html[dir="ltr"] .sbtn b { font-size: 13.5px; }
         <button class="btn btn-gold sm" type="button" data-sheet="pin">ربط</button>
       </div>
 
+    </div>
+    <!-- ═════════ HOME ═════════ -->
+    <section class="panel on" id="p-home" aria-label="الرئيسية">
       <article class="hero" id="hero">
         <svg class="motif" aria-hidden="true"><rect width="100%" height="100%" fill="url(#pat-star)"/></svg>
         <div class="hero-top">
@@ -1513,11 +1558,11 @@ html[dir="ltr"] .sbtn b { font-size: 13.5px; }
             <path id="arc-DOWN" d="M185 226.7A114 114 0 0 1 71 226.7"/>
             <path id="arc-LEFT" d="M29.3 185A114 114 0 0 1 29.3 71"/>
           </svg>
-          <button class="dk up" type="button" data-key="UP" data-hold aria-label="أعلى"><svg class="ic"><use href="#i-up"/></svg></button>
-          <button class="dk down" type="button" data-key="DOWN" data-hold aria-label="أسفل"><svg class="ic"><use href="#i-down"/></svg></button>
-          <button class="dk left" type="button" data-key="LEFT" data-hold aria-label="يسار"><svg class="ic"><use href="#i-left"/></svg></button>
-          <button class="dk right" type="button" data-key="RIGHT" data-hold aria-label="يمين"><svg class="ic"><use href="#i-right"/></svg></button>
-          <button class="ok" type="button" data-key="ENTER" data-hold aria-label="موافق">OK</button>
+          <button class="dk up" type="button" data-key="UP" aria-keyshortcuts="ArrowUp" data-hold aria-label="أعلى"><svg class="ic"><use href="#i-up"/></svg></button>
+          <button class="dk down" type="button" data-key="DOWN" aria-keyshortcuts="ArrowDown" data-hold aria-label="أسفل"><svg class="ic"><use href="#i-down"/></svg></button>
+          <button class="dk left" type="button" data-key="LEFT" aria-keyshortcuts="ArrowLeft" data-hold aria-label="يسار"><svg class="ic"><use href="#i-left"/></svg></button>
+          <button class="dk right" type="button" data-key="RIGHT" aria-keyshortcuts="ArrowRight" data-hold aria-label="يمين"><svg class="ic"><use href="#i-right"/></svg></button>
+          <button class="ok" type="button" data-key="ENTER" aria-keyshortcuts="Enter" data-hold aria-label="موافق">OK</button>
           <div class="tpad" id="tpad" aria-label="لوحة اللمس السحرية">
             <svg class="motif" aria-hidden="true"><rect width="100%" height="100%" fill="url(#pat-star)"/></svg>
             <div class="tpad-hint"><svg class="ic"><use href="#i-swipe"/></svg><b>لوحة اللمس السحرية</b><span>اسحب لتحريك المؤشر · المس للنقر</span></div>
@@ -1543,7 +1588,7 @@ html[dir="ltr"] .sbtn b { font-size: 13.5px; }
             <button type="button" data-key="VOLUMEDOWN" data-hold aria-label="خفض الصوت"><svg class="ic"><use href="#i-minus"/></svg></button>
           </div>
           <div class="r-col">
-            <button class="r-act" type="button" data-key="BACK"><svg class="ic flip"><use href="#i-back"/></svg><span>رجوع</span></button>
+            <button class="r-act" type="button" data-key="BACK" aria-keyshortcuts="Backspace"><svg class="ic flip"><use href="#i-back"/></svg><span>رجوع</span></button>
             <button class="r-act" type="button" data-key="MUTE"><svg class="ic"><use href="#i-mute"/></svg><span>كتم</span></button>
             <button class="r-act" type="button" data-key="MENU"><svg class="ic"><use href="#i-menu"/></svg><span>القائمة</span></button>
           </div>
@@ -1567,6 +1612,7 @@ html[dir="ltr"] .sbtn b { font-size: 13.5px; }
           <button class="round gold sm" type="submit" aria-label="إرسال"><svg class="ic s flip"><use href="#i-send"/></svg></button>
         </form>
       </div>
+      <p class="remote-shortcuts"><kbd dir="ltr">← ↑ ↓ →</kbd> <span>أزرار</span> · <kbd>Enter</kbd> <span>موافق</span> · <kbd>Backspace</kbd> <span>رجوع</span></p>
     </section>
 
     <!-- ═════════ CONTENT (library hub) ═════════ -->
@@ -2969,7 +3015,7 @@ off:إيقاف الأذان|Turn off|Désactiver|Kapat|بند کریں|Matikan|�
     if (data && data.activeId && findTv(data.activeId) && !fleet.activeId) fleet.activeId = data.activeId;
     return n;
   }
-  function initFleet() {
+  function initFleet(targetOrigin) {
     loadFleet();
     if (ORIGIN.ip && !originTv()) mergeTv({ id: 'origin-' + ORIGIN.ip + '-' + ORIGIN.port, name: 'هذا التلفاز', ip: ORIGIN.ip, port: ORIGIN.port });
     const o = originTv();
@@ -2983,20 +3029,19 @@ off:إيقاف الأذان|Turn off|Désactiver|Kapat|بند کریں|Matikan|�
     }
     if (o && !o.requiresPairing && legacy && /^\d{4}$/.test(legacy) && !o.pin) o.pin = legacy;
     const hash = location.hash || '';
-    const mp = /[#&]pin=(\d{4})/.exec(hash);
-    if (mp && o) {
-      o.pin = mp[1];
-      if (!nativeRemote) lsSet(LEGACY_PIN_KEY, mp[1]);
-      setTimeout(() => toast('تم ربط التلفاز تلقائيًا عبر رمز QR'), 400);
-    }
+    // A scanned code is only a candidate. Never persist it or claim success before the state read.
+    const mp = /[#&]pin=(\d{4})(?:&|$)/.exec(hash);
     const mf = /[#&]fleet=([^&]+)/.exec(hash);
     if (mf) {
-      try { const n = importFleetPayload(mf[1]); if (n) setTimeout(() => toast('تم ربط ' + toAr(n) + ' أجهزة من الرابط'), 450); }
+      try { const n = importFleetPayload(mf[1]); if (n) toast(tr('أجهزة التلفاز') + ' · ' + toAr(n)); }
       catch (_) { setTimeout(() => toast('رابط المشاركة غير صالح', true), 450); }
     }
-    if (mp || mf) { try { history.replaceState(null, '', location.pathname + location.search); } catch (_) {} }
+    if (/[#&](pin|fleet)=/.test(hash)) { try { history.replaceState(null, '', location.pathname + location.search); } catch (_) {} }
+    // A direct link names a specific TV, even if the last session controlled another room.
+    if (o && (mp || targetOrigin)) fleet.activeId = o.id;
     if (!findTv(fleet.activeId)) fleet.activeId = (originTv() || fleet.tvs[0] || {}).id || null;
     saveFleet();
+    return mp && o && isOriginTv(o) ? { base: absBase(o), pin: mp[1] } : null;
   }
 
   /* ══════════ networking ══════════ */
@@ -3066,7 +3111,7 @@ off:إيقاف الأذان|Turn off|Désactiver|Kapat|بند کریں|Matikan|�
       const saved = findTv(tv.id);
       if (gen === activeTvGen && saved && base === absBase(saved) && pin === pinOf(saved)) {
         clearStateSnap(saved, base);
-        if (path === '/api/remote/state') {
+        if (path === '/api/remote/state' || path === '/api/remote/action') {
           // Stop background polls from retrying a rejected credential.
           saved.pin = '';
           if (isOriginTv(saved)) lsDel(LEGACY_PIN_KEY);
@@ -3075,7 +3120,8 @@ off:إيقاف الأذان|Turn off|Désactiver|Kapat|بند کریں|Matikan|�
         }
         if (saved === activeTv()) {
           if (!hasPin(saved)) closeEvents();
-          needPin();
+          // Restoration may still have a verified fallback for this address.
+          if (restoringTv !== saved) needPin();
         }
       }
       throw e;
@@ -3091,7 +3137,10 @@ off:إيقاف الأذان|Turn off|Désactiver|Kapat|بند کریں|Matikan|�
     return data || {};
   }
   function needPin() {
+    remote.offline = false;
     $('pin-notice').hidden = false;
+    $('offline').hidden = true;
+    renderFleet();
     if (!pinPrompted && !openId) { pinPrompted = true; openSheet('pin'); }
   }
 
@@ -3129,10 +3178,10 @@ off:إيقاف الأذان|Turn off|Désactiver|Kapat|بند کریں|Matikan|�
   }
   async function probeTv(tv, quiet) {
     if (restoringTv === tv) return;
-    const base = absBase(tv), gen = activeTvGen;
+    const base = absBase(tv), gen = activeTvGen, pin = pinOf(tv);
     if (statusMap[tv.id] !== 'on' && statusMap[tv.id] !== 'dim') statusMap[tv.id] = 'checking';
     try {
-      const pin = pinOf(tv), paired = hasPin(tv);
+      const paired = hasPin(tv);
       let st = paired ? await getState(tv, tv === activeTv() ? 4000 : 2500)
         : await api('/api/health', 'GET', undefined, tv, 2500);
       if (base !== absBase(tv) || gen !== activeTvGen || pin !== pinOf(tv)) return;
@@ -3156,8 +3205,9 @@ off:إيقاف الأذان|Turn off|Désactiver|Kapat|بند کریں|Matikan|�
       statusMap[tv.id] = classify(st);
       if (st.roomName && (tv.name === 'هذا التلفاز' || tv.name === 'تلفاز')) { tv.name = String(st.roomName).slice(0, 32); saveFleet(); }
     } catch (err) {
-      if (base !== absBase(tv) || gen !== activeTvGen) return;
-      statusMap[tv.id] = err.auth ? 'on' : 'offline';
+      if (base !== absBase(tv) || gen !== activeTvGen || pin !== pinOf(tv) || restoringTv === tv) return;
+      if (tv === activeTv() && !err.auth && $('pin-notice').hidden) showConnectionError(tv, err);
+      else statusMap[tv.id] = err.auth ? 'on' : 'offline';
     }
     if (!quiet) renderFleet();
     return statusMap[tv.id];
@@ -3169,12 +3219,12 @@ off:إيقاف الأذان|Turn off|Désactiver|Kapat|بند کریں|Matikan|�
     const act = activeTv(), session = tvSession(), rev = settingsRev;
     const shouldReconcile = document.visibilityState === 'visible' && !!act && (now - lastActiveReconcile >= 28000);
     return Promise.all(fleet.tvs.map(tv => pingTv(tv, true))).then(res => {
-      if (shouldReconcile && isCurrent(session) && hasPin(act) && restoringTv !== act && !volDragging && !volBusy) {
+      if (isCurrent(session) && act && restoringTv !== act && (shouldReconcile || remote.offline) && !volDragging && !volBusy) {
         const st = tvStateCache[act.id];
-        if (st && statusMap[act.id] !== 'offline') {
-          lastActiveReconcile = Date.now();
+        if (hasPin(act) && st && (statusMap[act.id] === 'on' || statusMap[act.id] === 'dim')) {
           applyState(st, rev);
-        }
+          openEvents();
+        } else if (!hasPin(act) && remote.offline && statusMap[act.id] === 'on') needPin();
       }
       renderFleet();
       return res;
@@ -3285,7 +3335,7 @@ off:إيقاف الأذان|Turn off|Désactiver|Kapat|بند کریں|Matikan|�
     if (d.type === 'now-playing' || d.type === 'state' || d.type === 'settings-updated') refreshSoon();
   }
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden') { closeEvents(); if (openId === 'qr') stopQr(); }
+    if (document.visibilityState === 'hidden') { stopRemoteInput(); closeEvents(); if (openId === 'qr') stopQr(); }
     else { openEvents(); refreshRemote().catch(() => {}); pingAll(); if (openId === 'qr') startQr(); }
   });
 
@@ -3493,6 +3543,7 @@ off:إيقاف الأذان|Turn off|Désactiver|Kapat|بند کریں|Matikan|�
     saveStateSnap(activeTv());
     $('offline').hidden = true;
     $('pin-notice').hidden = true;
+    pinPrompted = false;
     renderFleet();
     renderHome();
     renderSettingsList();
@@ -3524,7 +3575,14 @@ off:إيقاف الأذان|Turn off|Désactiver|Kapat|بند کریں|Matikan|�
     const tv = activeTv();
     const st = tv ? (statusMap[tv.id] || 'checking') : 'offline';
     $('tv-pill-name').textContent = tv ? tv.name : 'أضف تلفازًا';
-    $('tv-dot').className = 'dot ' + st;
+    const pairing = !$('pin-notice').hidden;
+    const offline = !$('offline').hidden || st === 'offline';
+    const ready = !pairing && !offline && !remote.offline && remote.loaded && hasPin(tv) && !tv.requiresPairing;
+    const state = pairing ? 'ربط التلفاز' : offline ? 'التلفاز غير متصل' : ready ? statusLabel(tv, st) : STATUS_TXT.checking;
+    const ambiguous = tv && (tv.name === 'هذا التلفاز' || tv.name === 'تلفاز' || fleet.tvs.some(t => t !== tv && t.name === tv.name));
+    $('tv-status').textContent = ambiguous ? state + ' · ' + tv.ip + ':' + tv.port : state;
+    $('tv-dot').className = 'dot ' + (pairing ? 'dim' : offline ? 'offline' : ready ? st : 'checking');
+    setRemoteAvailability(ready, !pairing && needsWake(tv));
     $('hero-room').textContent = tv ? tv.name : '—';
     $('hero-dot').className = 'dot ' + st;
     renderPowerBtns(needsWake(tv));
@@ -3533,6 +3591,31 @@ off:إيقاف الأذان|Turn off|Désactiver|Kapat|بند کریں|Matikan|�
     if (curTab === 'settings') renderSummary();
     else dirty.settings = true;
     if (openId === 'tvs') renderTvList();
+  }
+  function setRemoteAvailability(ready, wake) {
+    const panel = $('p-remote');
+    if (ready) panel.removeAttribute('data-blocked');
+    else {
+      panel.setAttribute('data-blocked', '');
+      stopRemoteInput();
+    }
+    qsa('button:not([data-pad]), input', panel).forEach(b => {
+      b.disabled = !ready && !(wake && b.hasAttribute('data-power'));
+    });
+  }
+  function showConnectionError(tv, err) {
+    if (!tv || tv !== activeTv()) return;
+    if (curTab === 'remote' && $('offline').hidden && !openId) window.scrollTo(0, 0);
+    remote.offline = true;
+    statusMap[tv.id] = err.network ? 'offline' : 'checking';
+    $('offline-t').textContent = err.network ? '«' + tv.name + '» غير متصل حاليًا'
+      : err.status === 429 ? err.message : 'استجابة غير صالحة من التلفاز';
+    $('offline-hint').hidden = !err.network;
+    $('offline').querySelector('[data-wake]').hidden = !err.network;
+    $('offline').hidden = false;
+    $('pin-notice').hidden = true;
+    renderFleet();
+    if (curTab === 'home') renderNowPlaying(); else dirty.home = true;
   }
   let powerWakeMode = null;
   function renderPowerBtns(w) {
@@ -3818,7 +3901,12 @@ off:إيقاف الأذان|Turn off|Désactiver|Kapat|بند کریں|Matikan|�
     remoteAction({ action: 'display', step }, ['الشاشة في الوضع العادي', 'تم التعتيم الليلي', 'أُطفئت الشاشة والصوت يعمل'][step]).catch(() => {});
   }
   $('hero-disp').addEventListener('click', () => setDisplay((remote.display + 1) % 3));
-  $('btn-retry').addEventListener('click', () => { closeEvents(); loadActive(); });
+  $('btn-retry').addEventListener('click', () => {
+    const tv = activeTv();
+    if (!tv || restoringTv === tv) return;
+    delete stateReq[tv.id]; // An explicit retry must not reuse a failed request.
+    closeEvents(); loadActive();
+  });
 
   /* power (2-tap) */
   let armedBtn = null, armT = null;
@@ -3871,21 +3959,27 @@ off:إيقاف الأذان|Turn off|Désactiver|Kapat|بند کریں|Matikan|�
     [2500, 5500, 9000].forEach(ms => setTimeout(async () => {
       if (wakeGen[tv.id] !== gen) return;
       const s = await pingTv(tv);
-      if (!s || !isCurrent(session) || wakeGen[tv.id] !== gen) return;
-      if (s !== 'offline' && tv === activeTv()) loadActive();
-      if (s !== 'offline' && !isStandby(tv)) { wakeGen[tv.id]++; toast('استيقظ «' + tv.name + '»'); }
+      if ((s !== 'on' && s !== 'dim') || !isCurrent(session) || wakeGen[tv.id] !== gen) return;
+      if (tv === activeTv()) loadActive();
+      if (!isStandby(tv)) { wakeGen[tv.id]++; toast('استيقظ «' + tv.name + '»'); }
     }, ms));
   }
 
   /* ══════════ remote keys (press & hold) ══════════ */
-  let holdT = null, holdI = null, holdBtn = null, keyBusy = 0;
+  let holdT = null, holdI = null, holdBtn = null, holdPointer = null, keyBusy = 0, inputEpoch = 0;
   const keyErr = debounce((session, msg) => { if (isCurrent(session)) toast(msg, true); }, 300);
+  function controlError(session, e, fallback) {
+    if (!isCurrent(session)) return;
+    stopRemoteInput();
+    if (e.network) showConnectionError(activeTv(), e);
+    else if (!e.auth) keyErr(session, e.message || fallback);
+  }
   function sendKey(name) {
     const session = tvSession();
     keyBusy++;
     const done = () => { keyBusy = Math.max(0, keyBusy - 1); };
     api('/api/remote/action', 'POST', { action: 'key', name }, session.tv, 4000)
-      .then(done, e => { done(); keyErr(session, e.network ? 'التلفاز غير متاح' : (e.message || 'تعذّر إرسال الزر')); });
+      .then(done, e => { done(); controlError(session, e, 'تعذّر إرسال الزر'); });
     if (name === 'VOLUMEUP' || name === 'VOLUMEDOWN' || name === 'MUTE') {
       const seq = volEventSeq;
       clearTimeout(volFallbackT);
@@ -3895,53 +3989,92 @@ off:إيقاف الأذان|Turn off|Désactiver|Kapat|بند کریں|Matikan|�
       }, 650);
     }
   }
-  function fireKey(b, isRepeat) { if (isRepeat && keyBusy > 1) return; haptic('light'); sendKey(b.dataset.key); }
+  function stopRemoteInput() {
+    inputEpoch++;
+    stopHold();
+    disarmPower();
+    clearTimeout(tpTimer); tpTimer = null; tpId = null; accX = accY = 0;
+    tp.classList.remove('touching');
+  }
+  function controlsLive() {
+    return curTab === 'remote' && !openId && !pinRequest && !document.hidden && !$('p-remote').hasAttribute('data-blocked');
+  }
+  function fireKey(b, isRepeat) {
+    if (b.disabled || !controlsLive() || (isRepeat && keyBusy > 1)) return;
+    disarmPower();
+    haptic('light'); sendKey(b.dataset.key);
+  }
   function stopHold() {
     clearTimeout(holdT); clearInterval(holdI); holdT = holdI = null;
     if (holdBtn) holdBtn.classList.remove('pressed');
-    holdBtn = null;
+    holdBtn = holdPointer = null;
     const dp = $('dpad');
     ['UP', 'DOWN', 'LEFT', 'RIGHT'].forEach(k => dp.classList.remove('p-' + k));
   }
   document.addEventListener('pointerdown', e => {
-    if (e.button > 0) return;
+    if (e.button > 0 || e.isPrimary === false || e.target.closest('button:disabled')) return;
     const tab = e.target.closest('.dock [data-tab]');
     if (tab) { e.preventDefault(); haptic('light'); showTab(tab.dataset.tab); return; }
+    if (!controlsLive() || !e.target.closest('#p-remote')) return;
+    if (e.target.closest('[data-hold], [data-scroll]') && document.activeElement === $('ime')) $('ime').blur();
     const scb = e.target.closest('[data-scroll]');
     if (scb) { e.preventDefault(); haptic('light'); pointerSend({ type: 'scroll', dx: 0, dy: Number(scb.dataset.scroll) || 0 }); return; }
     const b = e.target.closest('[data-key][data-hold]');
     if (b) {
       e.preventDefault();
       stopHold();
+      // preventDefault keeps focus on the previous button. After using the D-pad, Enter means OK.
+      if (b.closest('#dpad') && document.activeElement !== document.body) {
+        $('dpad').querySelector('.ok').focus({ preventScroll: true });
+      }
+      holdPointer = e.pointerId;
+      try { b.setPointerCapture(e.pointerId); } catch (_) {}
       holdBtn = b; b.classList.add('pressed');
       if (b.closest('#dpad') && b.dataset.key !== 'ENTER') $('dpad').classList.add('p-' + b.dataset.key);
       fireKey(b);
       if (b.dataset.key !== 'ENTER') holdT = setTimeout(() => { holdI = setInterval(() => fireKey(b, true), 140); }, 420);
       return;
     }
-    const rk = e.target.closest('#p-remote [data-key]');
-    if (rk) { e.preventDefault(); fireKey(rk); return; }
   });
-  ['pointerup', 'pointercancel'].forEach(t => window.addEventListener(t, stopHold));
-  window.addEventListener('blur', stopHold);
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => window.addEventListener(t, e => {
+    if (e.pointerId === holdPointer) stopHold();
+  }));
+  window.addEventListener('blur', stopRemoteInput);
+  window.addEventListener('pagehide', stopRemoteInput);
+  let sendingText = false;
   $('ime-form').addEventListener('submit', e => {
     e.preventDefault();
     const inp = $('ime'), text = (inp.value || '').trim();
-    if (!text) return;
-    remoteAction({ action: 'ime-text', text, enter: true }, 'تم إرسال النص إلى التلفاز')
-      .then(res => { if (res && inp.value.trim() === text) inp.value = ''; }).catch(() => {});
+    if (!text || sendingText || !controlsLive()) return;
+    const session = tvSession();
+    sendingText = true;
+    $('ime-form').setAttribute('aria-busy', 'true');
+    remoteAction({ action: 'ime-text', text, enter: true }, 'تم إرسال النص إلى التلفاز', false, session)
+      .then(res => { if (res && inp.value.trim() === text) inp.value = ''; })
+      .catch(err => { if (err.network && isCurrent(session)) showConnectionError(activeTv(), err); })
+      .finally(() => {
+        if (!isCurrent(session)) return;
+        sendingText = false;
+        $('ime-form').removeAttribute('aria-busy');
+      });
   });
 
   /* ══════════ magic touchpad ══════════ */
   const PAD_MODES = { keys: 1, touch: 1, num: 1 };
   let padMode = PAD_MODES[lsGet('itv.pad')] ? lsGet('itv.pad') : 'keys';
   function setPadMode(m) {
+    stopRemoteInput();
     padMode = PAD_MODES[m] ? m : 'keys';
     lsSet('itv.pad', padMode);
     const dp = $('dpad');
     dp.classList.toggle('tp', padMode === 'touch');
     dp.classList.toggle('num', padMode === 'num');
-    qsa('#pad-mode [data-pad]').forEach(b => { const on = b.dataset.pad === padMode; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
+    qsa('#pad-mode [data-pad]').forEach(b => {
+      const on = b.dataset.pad === padMode;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-selected', on ? 'true' : 'false');
+      b.tabIndex = on ? 0 : -1;
+    });
   }
   const TP_GAIN = 1.6, TP_MIN_MS = 25, TP_MAX_STEP = 240;
   const tp = $('tpad');
@@ -3953,7 +4086,7 @@ off:إيقاف الأذان|Turn off|Désactiver|Kapat|بند کریں|Matikan|�
   function pointerSend(body) {
     const session = tvSession();
     return api('/api/remote/action', 'POST', Object.assign({ action: 'pointer' }, body), session.tv, 3000)
-      .catch(e => keyErr(session, e.network ? 'التلفاز غير متاح' : (e.message || 'تعذّر إرسال المؤشر')));
+      .catch(e => controlError(session, e, 'تعذّر إرسال المؤشر'));
   }
   function tpSchedule() {
     if (tpBusy || tpTimer) return;
@@ -3996,7 +4129,7 @@ off:إيقاف الأذان|Turn off|Désactiver|Kapat|بند کریں|Matikan|�
     d.style.transform = 'translate3d(' + (e.clientX - r.left) + 'px,' + (e.clientY - r.top) + 'px,0)';
   }
   tp.addEventListener('pointerdown', e => {
-    if (e.target.closest('.tpad-scroll') || (e.button != null && e.button > 0)) return;
+    if (!controlsLive() || tpId != null || e.isPrimary === false || e.target.closest('.tpad-scroll') || e.button > 0) return;
     e.preventDefault();
     try { tp.setPointerCapture(e.pointerId); } catch (_) {}
     tpId = e.pointerId; tpX = e.clientX; tpY = e.clientY; tpT0 = Date.now(); tpMoved = 0;
@@ -4028,13 +4161,15 @@ off:إيقاف الأذان|Turn off|Désactiver|Kapat|بند کریں|Matikan|�
         tp.classList.add('tap');
         tpTapT = setTimeout(() => tp.classList.remove('tap'), 380);
       });
+      const epoch = inputEpoch;
       tpDrainAll(session).then(() => {
-        if (isCurrent(session)) pointerSend({ type: 'click' });
+        if (epoch === inputEpoch && controlsLive() && isCurrent(session)) pointerSend({ type: 'click' });
       });
     }
   }
   tp.addEventListener('pointerup', tpEnd);
   tp.addEventListener('pointercancel', tpEnd);
+  tp.addEventListener('lostpointercapture', tpEnd);
   setPadMode(padMode);
 
   /* ══════════ settings patching ══════════ */
@@ -4443,7 +4578,7 @@ off:إيقاف الأذان|Turn off|Désactiver|Kapat|بند کریں|Matikan|�
     confirm: { t: 'تأكيد', p: '', build: () => '<div id="cf-body"></div>' },
     qr:      { t: 'مسح رمز QR', p: 'وجّه الكاميرا نحو الرمز على شاشة التلفاز', build: buildQr, update: startQr }
   };
-  let openId = null;
+  let openId = null, sheetTrigger = null;
   const built = {};
   function sheetEl(id) {
     let el = $('sh-' + id);
@@ -4460,20 +4595,22 @@ off:إيقاف الأذان|Turn off|Désactiver|Kapat|بند کریں|Matikan|�
   }
   function openSheet(id, opt) {
     if (!SHEETS[id]) return;
+    stopRemoteInput();
+    if (!openId) sheetTrigger = document.activeElement;
     if (openId && openId !== id) closeSheet(true);
+    openId = id; // renderPin starts polling immediately and checks which sheet is active.
     const isNew = !$('sh-' + id);
     const el = sheetEl(id), def = SHEETS[id];
     if (def.build && !built[id]) { $('sb-' + id).innerHTML = def.build(); built[id] = true; if (def.after) def.after(); }
     if (def.update) def.update(opt);
     document.body.classList.add('locked');
-    openId = id;
     const reveal = () => { if (openId === id) el.classList.add('show'); };
     if (isNew) requestAnimationFrame(() => requestAnimationFrame(reveal));
     else requestAnimationFrame(reveal);
     if (id === 'power') loadPower();
     if (id === 'tvs') { lookForTvs(); loadAutoPair(); }
     if (id === 'reading') refreshRemote().catch(() => {});
-    setTimeout(() => { const p = el.querySelector('.sheet-panel'); if (p && !el.contains(document.activeElement)) p.focus({ preventScroll: true }); }, 60);
+    setTimeout(() => { const p = el.querySelector('.sheet-panel'); if (p && openId === id && !el.contains(document.activeElement)) p.focus({ preventScroll: true }); }, 60);
   }
   function closeSheet(instant) {
     if (!openId) return;
@@ -4482,10 +4619,19 @@ off:إيقاف الأذان|Turn off|Désactiver|Kapat|بند کریں|Matikan|�
     el.querySelector('.sheet-panel').style.transform = '';
     if (openId === 'confirm' && confirmResolve) { confirmResolve(false); confirmResolve = null; }
     if (openId === 'qr') stopQr();
-    if (openId === 'pin') { pairAskRev++; pairAsking = ''; }
+    if (openId === 'pin') {
+      pairAskRev++; promptRev++; pinInputRev++; pairAsking = '';
+      $('pin-in').value = '';
+    }
     openId = null;
     document.body.classList.remove('locked');
     if (document.activeElement && el.contains(document.activeElement)) document.activeElement.blur();
+    if (!instant) {
+      const trigger = sheetTrigger;
+      sheetTrigger = null;
+      if (trigger && trigger !== document.body && trigger.offsetWidth && !trigger.disabled) trigger.focus({ preventScroll: true });
+      else if (curTab === 'remote' && !$('pin-notice').hidden) $('pin-notice').querySelector('button').focus({ preventScroll: true });
+    }
   }
   function refreshOpenSheet() { if (openId && SHEETS[openId].update) SHEETS[openId].update(); }
   function bindDrag(el) {
@@ -4506,8 +4652,66 @@ off:إيقاف الأذان|Turn off|Désactiver|Kapat|بند کریں|Matikan|�
     };
     h.addEventListener('pointerup', end); h.addEventListener('pointercancel', end);
   }
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && openId) closeSheet(); });
+  document.addEventListener('keydown', e => {
+    if (pinRequest || e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
+    if (openId) {
+      if (e.key === 'Escape') { e.preventDefault(); closeSheet(); }
+      if (e.key === 'Tab') trapTab(e, $('sh-' + openId));
+      return;
+    }
+    const target = e.target;
+    if (!target.closest) return;
+    // Holding Enter on the power button must never count as the second deliberate press.
+    if (e.key === 'Enter' && e.repeat && target.closest('[data-power], #p-remote, .dock')) {
+      e.preventDefault(); return;
+    }
+    if (curTab !== 'remote' || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    if (e.key === 'Escape' && !e.repeat) {
+      if (target === $('ime')) target.blur();
+      else if (armedBtn) disarmPower();
+      else if (!intentTab) showTab('home');
+      else return; // Let the host handle Back on a direct link.
+      e.preventDefault();
+      return;
+    }
+    if (target.closest('input, select, textarea, [contenteditable]')) return;
+    if (target.closest('[data-pad]')) {
+      if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
+      e.preventDefault();
+      const tabs = qsa('#pad-mode button'), rtl = document.documentElement.dir === 'rtl';
+      const dir = (e.key === 'ArrowLeft') !== rtl ? -1 : 1;
+      const next = e.key === 'Home' ? 0 : e.key === 'End' ? tabs.length - 1 : (tabs.indexOf(target) + dir + tabs.length) % tabs.length;
+      setPadMode(tabs[next].dataset.pad); tabs[next].focus();
+      return;
+    }
+    // Keep native Enter/Space activation on focused buttons. The bare page is the keyboard remote.
+    if (!controlsLive() || (target !== document.body && !target.closest('#p-remote, .tv-pill, .dock [data-tab="remote"]'))) return;
+    const arrow = /^Arrow(Up|Down|Left|Right)$/.exec(e.key);
+    const digit = /^\d$/.test(e.key);
+    if (!arrow && !digit && e.key !== 'Backspace' && !(target === document.body && e.key === 'Enter')) return;
+    e.preventDefault();
+    if (e.repeat && !arrow) return;
+    const name = arrow ? arrow[1].toUpperCase() : digit ? e.key : e.key === 'Enter' ? 'ENTER' : 'BACK';
+    const key = document.querySelector('#p-remote [data-key="' + name + '"]');
+    fireKey(key, e.repeat);
+    if (arrow && padMode === 'keys') {
+      if (target !== document.body) $('dpad').querySelector('.ok').focus({ preventScroll: true });
+      const arc = 'p-' + name;
+      $('dpad').classList.add(arc);
+      setTimeout(() => { if (!holdBtn) $('dpad').classList.remove(arc); }, 160);
+    }
+  });
+  function trapTab(e, root) {
+    const items = qsa('button, input, select, textarea, a[href], [tabindex]', root)
+      .filter(b => !b.disabled && b.tabIndex >= 0 && b.getClientRects().length && getComputedStyle(b).visibility === 'visible');
+    const i = items.indexOf(document.activeElement);
+    if (i < 0 || (e.shiftKey ? i === 0 : i === items.length - 1)) {
+      e.preventDefault();
+      if (items.length) items[e.shiftKey ? items.length - 1 : 0].focus();
+    }
+  }
   window.__tvBack = function () {
+    if (pinRequest) { document.querySelector('form[role="dialog"] [type="button"]').click(); return true; }
     if (openId) { closeSheet(); return true; }
     // Opened from the phone app for one job (v6.4): Back returns to the phone app instead of Studio home.
     if (intentTab && curTab === intentTab) { intentTab = null; return false; }
@@ -4533,7 +4737,7 @@ off:إيقاف الأذان|Turn off|Désactiver|Kapat|بند کریں|Matikan|�
   }
   /** The active TV's real settings are here: an authenticated state read succeeded and the TV is reachable. */
   function intentLive(tv, needAdhan) {
-    return activeTv() === tv && remote.loaded && !remote.offline && openId !== 'pin' &&
+    return activeTv() === tv && hasPin(tv) && $('pin-notice').hidden && remote.loaded && !remote.offline && openId !== 'pin' &&
       !!remote.settings && (!needAdhan || (remote.settings.adhan && typeof remote.settings.adhan === 'object'));
   }
   /* Waits for intentLive(): 15 s, or up to 2 min while the PIN sheet is open (the user is pairing). Never confirms or
@@ -4585,15 +4789,32 @@ off:إيقاف الأذان|Turn off|Désactiver|Kapat|بند کریں|Matikan|�
   window.__itvIntent = function (frag) {
     const it = parseIntent(frag);
     if (!it.tab && !it.theme && !it.adhan) return false;
-    if (intentReady) runIntent(it); else intentQueue = it;
+    if (intentReady || (it.tab && !it.theme && !it.adhan)) {
+      intentQueue = null;
+      runIntent(it);
+    } else intentQueue = it;
     return true;
   };
+
+  // Reusing the same browser tab can change only the fragment, without calling boot again.
+  window.addEventListener('hashchange', async () => {
+    if (location.hash !== '#tab=remote') return;
+    try { history.replaceState(null, '', location.pathname + location.search); } catch (_) {}
+    const origin = originTv();
+    if (origin && origin !== activeTv()) {
+      await switchTv(origin.id);
+      if (origin !== activeTv()) return;
+    }
+    window.__itvIntent('tab=remote');
+  });
 
   // An ephemeral password field keeps parent approval separate from saved pairing credentials.
   let pinRequest = false;
   async function requestParentPin(name) {
     if (pinRequest) return '';
     pinRequest = true;
+    stopRemoteInput();
+    const trigger = document.activeElement;
     const form = document.createElement('form');
     form.setAttribute('role', 'dialog');
     form.style.cssText = 'position:fixed;inset:0;top:0;right:0;bottom:0;left:0;background:rgba(0,0,0,.85);z-index:100001;display:flex;align-items:center;justify-content:center;padding:18px';
@@ -4605,10 +4826,17 @@ off:إيقاف الأذان|Turn off|Désactiver|Kapat|بند کریں|Matikan|�
     const input = form.querySelector('input');
     input.focus();
     return new Promise(resolve => {
-      function done(value) { input.value = ''; form.remove(); pinRequest = false; resolve(value); }
+      function done(value) {
+        input.value = ''; form.remove(); pinRequest = false;
+        if (trigger && trigger.offsetWidth) trigger.focus({ preventScroll: true });
+        resolve(value);
+      }
       form.onsubmit = e => { e.preventDefault(); const pin = normDigits(input.value); if (/^[0-9]{4}$/.test(pin)) done(pin); };
       form.querySelector('[type=button]').onclick = () => done('');
-      form.onkeydown = e => { if (e.key === 'Escape') { e.stopPropagation(); done(''); } };
+      form.onkeydown = e => {
+        if (e.key === 'Escape') { e.stopPropagation(); done(''); }
+        if (e.key === 'Tab') trapTab(e, form);
+      };
     });
   }
   let confirmResolve = null;
@@ -4634,7 +4862,7 @@ off:إيقاف الأذان|Turn off|Désactiver|Kapat|بند کریں|Matikan|�
       ((b && b.scanQr) || qrCanScan() ? '<button type="button" class="btn btn-gold wide" id="btn-scan">' + ic('qr', 's') + 'مسح QR من شاشة التلفاز</button><span class="lbl" style="text-align:center;color:var(--faint)">أو أدخل البيانات يدويًا</span>' : '') +
       '<div class="fgrid"><input class="field" id="add-name" placeholder="اسم الغرفة (اختياري) — مثل: تلفاز غرفة النوم">' +
       '<div class="fgrid two"><input class="field ltr" id="add-ip" inputmode="decimal" placeholder="192.168.1.100" style="text-align:left"><input class="field ltr" id="add-port" inputmode="numeric" placeholder="المنفذ 8085" style="text-align:left"></div>' +
-      '<input class="field ltr" id="add-pin" inputmode="numeric" maxlength="4" placeholder="رمز الربط (٤ أرقام)" style="text-align:center;letter-spacing:.3em"></div>' +
+      '<input class="field ltr" id="add-pin" type="password" inputmode="numeric" maxlength="4" placeholder="رمز الربط (٤ أرقام)" style="text-align:center;letter-spacing:.3em"></div>' +
       '<button type="button" class="btn btn-line wide" id="btn-add" style="margin-top:14px">' + ic('plus', 's') + '<span>فحص وإضافة</span></button>';
   }
   function renderTvList() {
@@ -4751,21 +4979,21 @@ off:إيقاف الأذان|Turn off|Désactiver|Kapat|بند کریں|Matikan|�
     closeSheet();
     if (added) { switchTv(added.id, true); toast('تمت إضافة «' + added.name + '»'); }
   }
-  function handleQrText(text) {
+  async function handleQrText(text) {
     if (!text) return;
     try {
       const u = new URL(String(text).trim());
-      const h = u.hash || '';
-      const mf = /[#&]fleet=([^&]+)/.exec(h);
-      let n = 0;
-      if (mf) n = importFleetPayload(mf[1]);
-      const mp = /[#&]pin=(\d{4})/.exec(h);
-      const tv = mergeTv({ ip: u.hostname, port: Number(u.port) || 80, pin: mp ? mp[1] : '' }, { overridePin: true });
+      const h = u.hash || '', mf = /[#&]fleet=([^&]+)/.exec(h), mp = /[#&]pin=(\d{4})(?:&|$)/.exec(h);
+      if (!/^https?:$/.test(u.protocol) || (!/^\/customize\/?$/.test(u.pathname) && !(u.pathname === '/' && (mf || mp))) ||
+          (/[#&]pin=/.test(h) && !mp)) return toast('رمز QR غير صالح', true);
+      const n = mf ? importFleetPayload(mf[1]) : 0;
+      const tv = mergeTv({ ip: u.hostname, port: Number(u.port) || (u.protocol === 'https:' ? 443 : 80) });
+      if (!tv) return toast('رمز QR غير صالح', true);
       saveFleet();
       closeSheet();
-      if (tv) { switchTv(tv.id, true); toast('تم ربط التلفاز عبر QR'); }
-      else if (n) { renderFleet(); toast('تم ربط ' + toAr(n) + ' أجهزة'); }
-      discoverPeers().then(pingAll);
+      if (n) toast(tr('أجهزة التلفاز') + ' · ' + toAr(n));
+      await switchTv(tv.id, true, mp ? { base: absBase(tv), pin: mp[1] } : null);
+      if (tv === activeTv()) discoverPeers().then(pingAll);
     } catch (_) { toast('رمز QR غير صالح', true); }
   }
   window.__onQrScanned = handleQrText;
@@ -6170,12 +6398,19 @@ off:إيقاف الأذان|Turn off|Désactiver|Kapat|بند کریں|Matikan|�
   /* ── pin ── */
   function buildPin() {
     return '<p id="pair-ask" role="status" aria-live="polite" style="text-align:center;margin:4px 0 6px;line-height:1.7;font-size:17px;font-weight:700"></p>' +
-      '<p id="pin-status" style="text-align:center;color:var(--muted);font-size:13.5px;line-height:1.7;margin:0 0 16px"></p>' +
+      '<p id="pin-status" role="status" style="text-align:center;color:var(--muted);font-size:13.5px;line-height:1.7;margin:0 0 16px"></p>' +
       '<button class="btn btn-gold wide" type="button" id="btn-pair-ask" hidden style="margin-bottom:14px">' + tr('اطلب الإذن مرة أخرى', 'Ask again') + '</button>' +
-      '<label class="lbl" for="pin-in" style="text-align:center">' + tr('أو اكتب الرمز الظاهر على «', 'Or enter the code shown on “') + '<span id="pin-tv"></span>' + tr('»', '”') + '</label>' +
-      '<input class="pin-in" id="pin-in" inputmode="numeric" maxlength="4" autocomplete="one-time-code" placeholder="····">' +
+      '<label class="lbl" for="pin-in" style="text-align:center;overflow-wrap:anywhere">' + tr('رمز الربط (٤ أرقام)') + ' · <bdi id="pin-tv"></bdi></label>' +
+      '<input class="pin-in" id="pin-in" type="password" inputmode="numeric" maxlength="4" autocomplete="one-time-code" placeholder="····">' +
       '<button class="btn btn-ghost wide" type="button" id="btn-show-pin-tv" style="margin-top:12px">إظهار الرمز على شاشة التلفاز مرة أخرى</button>' +
       '<input id="pair-room" type="hidden">';
+  }
+  async function pairFetch(path, opts) {
+    const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = ctl && setTimeout(() => ctl.abort(), 5000);
+    try {
+      return await fetch(path, Object.assign({ cache: 'no-store', redirect: 'error' }, opts, ctl ? { signal: ctl.signal } : {}));
+    } finally { clearTimeout(timer); }
   }
   /* One-tap pairing: the TV shows Allow / Don't allow and this page waits for the answer. Resolves to
      { state: approved | denied | expired | asleep | code | old | offline | busy, pin }. "old" is a TV without this feature. */
@@ -6184,15 +6419,17 @@ off:إيقاف الأذان|Turn off|Désactiver|Kapat|بند کریں|Matikan|�
     let name = '';
     try { name = ab && typeof ab.deviceName === 'function' ? String(ab.deviceName() || '') : ''; } catch (_) {}
     if (!name) name = /iPhone|iPad/.test(navigator.userAgent) ? 'iPhone' : /Android/.test(navigator.userAgent) ? 'Android' : 'PC';
-    let r, j;
+    let j;
     try {
-      r = await fetch(url('/api/pair/request', tv), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, silent: !!silent }), redirect: 'error' });
+      const r = await pairFetch(url('/api/pair/request', tv), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, silent: !!silent }) });
+      // Older companions may send plain text or HTML for an unknown endpoint.
+      if (r.status === 404 || r.status === 405) return { state: 'old' };
+      if (r.status === 409) return { state: 'busy' };
+      if (r.status === 429) return { state: 'denied' };
+      if (!r.ok) return { state: 'offline' };
       j = await r.json();
     } catch (_) { return { state: 'offline' }; }
-    if (r.status === 404 || r.status === 405) return { state: 'old' };
-    if (r.status === 409) return { state: 'busy' };
-    if (r.status === 429) return { state: 'denied' };
-    if (!r.ok || !j) return { state: 'old' };
+    if (!j) return { state: 'old' };
     if (j.state === 'approved' && /^\d{4}$/.test(j.pin)) return { state: 'approved', pin: j.pin, key: j.key };
     if (silent) return { state: 'ask' };
     if (!j.awake) return { state: 'asleep' };
@@ -6202,7 +6439,7 @@ off:إيقاف الأذان|Turn off|Désactiver|Kapat|بند کریں|Matikan|�
       await new Promise(res => setTimeout(res, 900));
       if (!alive()) break;
       try {
-        const q = await (await fetch(url('/api/pair/status?ticket=' + encodeURIComponent(j.ticket), tv), { redirect: 'error', cache: 'no-store' })).json();
+        const q = await (await pairFetch(url('/api/pair/status?ticket=' + encodeURIComponent(j.ticket), tv))).json();
         if (q.state === 'approved' && /^\d{4}$/.test(q.pin)) return { state: 'approved', pin: q.pin };
         if (q.state === 'denied' || q.state === 'expired') return { state: q.state };
       } catch (_) { /* one lost poll is not an answer */ }
@@ -6253,12 +6490,14 @@ off:إيقاف الأذان|Turn off|Désactiver|Kapat|بند کریں|Matikan|�
       $('pin-status').style.color = '';
       $('btn-pair-ask').hidden = ['asking', 'approve', 'old'].indexOf(k) >= 0;
     };
+    promptRev++;
+    $('pin-in').value = '';
     say('asking');
     pairAsking = session.base;
     const res = await askTvToPair(tv, alive, k => { if (alive()) say(k); });
     if (rev === pairAskRev && (openId !== 'pin' || !isCurrent(session))) pairAsking = '';
     if (rev !== pairAskRev || openId !== 'pin' || !isCurrent(session) || inputRev !== pinInputRev) return;
-    if (res.state === 'approved') { $('pin-in').value = res.pin; onPinInput($('pin-in')); return; }
+    if (res.state === 'approved') { verifyPin(res.pin); return; }
     say(res.state);
     if (res.state === 'old') triggerPinOnTv(tv, false);
   }
@@ -6278,7 +6517,7 @@ off:إيقاف الأذان|Turn off|Désactiver|Kapat|بند کریں|Matikan|�
     if (!target) return;
     let message = 'تعذّر إظهار الرمز على التلفاز — راجع إعدادات التلفاز', shown = false;
     try {
-      const res = await fetch(url('/api/remote/pair-prompt', target), { method: 'POST' });
+      const res = await pairFetch(url('/api/remote/pair-prompt', target), { method: 'POST' });
       const j = await res.json();
       if (res.ok && j && j.ok !== false) {
         if (j.throttled) message = 'انتظر بضع ثوانٍ ثم أعد المحاولة';
@@ -6289,6 +6528,7 @@ off:إيقاف الأذان|Turn off|Désactiver|Kapat|بند کریں|Matikan|�
       }
     } catch (_) {}
     if (!isCurrent(session) || request !== promptRev || inputRev !== pinInputRev || openId !== 'pin') return;
+    if (shown) $('pair-ask').textContent = tr(PAIR_TEXT.code[0], PAIR_TEXT.code[1]);
     const stEl = $('pin-status');
     stEl.textContent = message;
     stEl.style.color = shown ? 'var(--gold2)' : 'var(--bad)';
@@ -6298,10 +6538,10 @@ off:إيقاف الأذان|Turn off|Désactiver|Kapat|بند کریں|Matikan|�
     const tv = activeTv();
     $('pin-tv').textContent = tv ? tv.name : 'التلفاز';
     if ($('pair-room').dataset.tv !== (tv && tv.id)) {
+      $('pin-in').value = '';
       $('pair-room').value = ''; $('pair-room').dataset.tv = tv && tv.id;
     }
-    const el = $('pin-in');
-    if (document.activeElement !== el) el.value = pinOf(tv);
+    // Redraws (including a fleet poll) must neither prefill a saved code nor erase one being typed.
     const btn = $('btn-show-pin-tv');
     if (btn && !btn._bound) {
       btn._bound = true;
@@ -6316,6 +6556,10 @@ off:إيقاف الأذان|Turn off|Désactiver|Kapat|بند کریں|Matikan|�
   const TAB_TITLES = { home: 'ريموت التلفاز', remote: 'الريموت', content: 'المحتوى', sync: 'المزامنة', settings: 'الإعدادات' };
   function showTab(name, isBoot) {
     if (!$('p-' + name)) name = 'home';
+    if (name !== curTab) {
+      stopRemoteInput();
+      if (!isBoot) intentTab = null;
+    }
     if (!isBoot && document.activeElement && document.activeElement.tagName === 'INPUT') document.activeElement.blur();
     curTab = name;
     $('app').dataset.activeTab = name;
@@ -6340,7 +6584,7 @@ off:إيقاف الأذان|Turn off|Désactiver|Kapat|بند کریں|Matikan|�
   }
 
   /* ══════════ switching + loading ══════════ */
-  async function switchTv(id, force) {
+  async function switchTv(id, force, scan) {
     if (!await saveBeforeLeaving()) {
       if (!await askConfirm(tr('تعديلات غير محفوظة','Unsaved changes'),tr('تعذّر الحفظ. تجاهل التعديلات وتبديل التلفاز؟','Could not save. Discard these edits and switch TVs?'),tr('تجاهل','Discard'),true)) return;
     }
@@ -6348,18 +6592,22 @@ off:إيقاف الأذان|Turn off|Désactiver|Kapat|بند کریں|Matikan|�
     const tv = findTv(id);
     if (!tv || (fleet.activeId === id && !force)) return;
     activeTvGen++;
+    intentQueue = null; // A pending request for the old room cannot follow a switch.
     fsScholarHidden = null; fsRequest++;
     npCustomPreset = npLastPreview = null;
     npBackupRev++; npPreviewRev++;
     for (const key of ['sh-mqtt-pass', 'sh-wh-url', 'sh-wh-tok']) if ($(key)) $(key).value = '';
     if ($('quiet-start')) { delete $('quiet-start').dataset.editing; delete $('quiet-end').dataset.editing; }
-    disarmPower(); stopHold();
-    clearTimeout(tpTimer); tpTimer = null; tpBusy = false; tpInFlightPromise = null; tpId = null; accX = accY = 0; tp.classList.remove('touching');
+    stopRemoteInput();
+    tpBusy = false; tpInFlightPromise = null;
+    sendingText = false;
+    $('ime-form').removeAttribute('aria-busy');
     clearTimeout(volFallbackT); volFallbackT = null; lastActiveReconcile = 0;
     pendingPatch = {}; pendingPower = {}; settingsBusy = false; settingsRev++;
     volBusy = volDragging = false; volPend = 0; lvlNext = null;
     playBusy = false;
     $('btn-play').disabled = false;
+    $('offline').hidden = true;
     $('gps-res').hidden = true;
     fixRef = null; savedCustom = null; contentBuilt = false; $('content-body').textContent = '';
     $('ime').value = '';
@@ -6373,22 +6621,28 @@ off:إيقاف الأذان|Turn off|Désactiver|Kapat|بند کریں|Matikan|�
     dirty.home = dirty.sync = dirty.settings = true;
     renderFleet(); renderHome(); renderSettingsList(); renderStudio(); refreshOpenSheet();
     if (!force) toast('التحكم الآن: ' + tv.name);
-    loadActive();
+    return loadActive(scan);
   }
-  let activeLoad = null;
-  function loadActive() {
-    activeLoad = restoreActiveTv();
+  let activeLoad = null, loadingSession = null;
+  function loadActive(scan) {
+    if (restoringTv && restoringTv === activeTv() && activeLoad && isCurrent(loadingSession)) return activeLoad;
+    loadingSession = tvSession();
+    activeLoad = restoreActiveTv(scan);
     return activeLoad;
   }
-  async function restoreActiveTv() {
+  async function restoreActiveTv(scan) {
     const tv = activeTv(), session = tvSession();
     if (!tv) { renderFleet(); return; }
     $('offline').hidden = true;
     const inputRev = pinInputRev;
     restoringTv = tv;
+    statusMap[tv.id] = 'checking';
+    renderFleet();
     try {
       let restored = await restorePinByDeviceId(tv);
       if (!isCurrent(session) || inputRev !== pinInputRev) return;
+      const scannedPin = scan && scan.base === session.base && !tv.requiresPairing ? scan.pin : '';
+      if (scannedPin) restored = scannedPin;
       if (!restored && !hasPin(tv)) {
         restored = await quietPin(tv);
         if (!isCurrent(session) || inputRev !== pinInputRev) return;
@@ -6397,6 +6651,7 @@ off:إيقاف الأذان|Turn off|Désactiver|Kapat|بند کریں|Matikan|�
       let state;
       try {
         state = await refreshRemote(restored || pinOf(tv));
+        if (state && scannedPin && isCurrent(session)) toast('تم ربط التلفاز تلقائيًا عبر رمز QR');
       } catch (err) {
         // A newly scanned browser PIN may supersede an old Android entry.
         if (!err.auth || !isCurrent(session) || inputRev !== pinInputRev) throw err;
@@ -6409,13 +6664,7 @@ off:إيقاف الأذان|Turn off|Désactiver|Kapat|بند کریں|Matikan|�
     } catch (err) {
       if (!isCurrent(session) || inputRev !== pinInputRev) return;
       if (err.auth) needPin();
-      if (err.network) {
-        statusMap[tv.id] = 'offline'; remote.offline = true;
-        $('offline-t').textContent = '«' + tv.name + '» غير متصل حاليًا';
-        $('offline').hidden = false;
-        renderFleet();
-        if (curTab === 'home') renderNowPlaying(); else dirty.home = true;
-      }
+      else showConnectionError(tv, err);
       return;
     } finally {
       if (isCurrent(session)) restoringTv = null;
@@ -6472,10 +6721,11 @@ off:إيقاف الأذان|Turn off|Désactiver|Kapat|بند کریں|Matikan|�
   document.addEventListener('click', e => {
     const t = e.target;
     const btn = t.closest('button, .chip, label.row');
-    if (btn && (!btn.closest('[data-hold], #p-remote [data-key], [data-scroll], .dock [data-tab]') || e.detail === 0)) haptic('light');
-    // keys without hold (or keyboard activation of pointerdown-fired keys)
+    if (btn && btn.closest('button:disabled')) return;
+    if (btn && !btn.closest('[data-key], [data-scroll], .dock [data-tab]')) haptic('light');
+    // Hold keys fire on contact. For single actions allow a touch scroll to cancel the click.
     const k = t.closest('[data-key]');
-    if (k) { if ((!k.hasAttribute('data-hold') && !k.closest('#p-remote')) || e.detail === 0) fireKey(k); return; }
+    if (k) { if (!k.hasAttribute('data-hold') || e.detail === 0) fireKey(k); return; }
     if (t.closest('[data-close]')) { closeSheet(); return; }
     const wk = t.closest('button[data-wake]'); if (wk) { wakeTv(wk.dataset.wake === 'active' ? activeTv() : findTv(wk.dataset.wake)); return; }
     if (t.closest('button[data-ota-row]')) {
@@ -6505,7 +6755,7 @@ off:إيقاف الأذان|Turn off|Désactiver|Kapat|بند کریں|Matikan|�
       return;
     }
     const pm = t.closest('[data-pad]'); if (pm) { setPadMode(pm.dataset.pad); return; }
-    const scb = t.closest('[data-scroll]'); if (scb) { if (e.detail === 0) { haptic('light'); pointerSend({ type: 'scroll', dx: 0, dy: Number(scb.dataset.scroll) || 0 }); } return; }
+    const scb = t.closest('[data-scroll]'); if (scb) { if (e.detail === 0 && controlsLive()) { haptic('light'); pointerSend({ type: 'scroll', dx: 0, dy: Number(scb.dataset.scroll) || 0 }); } return; }
     const reading = t.closest('[data-reading]'); if (reading) return sendReading(reading);
     const mj = t.closest('[data-mj]'); if (mj) return mushafSend({ action: 'mushaf-jump', delta: Number(mj.dataset.mj) });
     const mp = t.closest('[data-mp]');
@@ -6755,12 +7005,18 @@ off:إيقاف الأذان|Turn off|Désactiver|Kapat|بند کریں|Matikan|�
   function onPinInput(el) {
     const v = normDigits(el.value).replace(/\D/g, '').slice(0, 4);
     el.value = v;
+    verifyPin(v);
+  }
+  function verifyPin(v) {
     const tv = activeTv(); if (!tv) return;
     restoringTv = null;
     const inputRev = ++pinInputRev, stEl = $('pin-status');
-    if ($('btn-pair-ask')) $('btn-pair-ask').hidden = false;
-    if (v.length < 4) { stEl.textContent = 'يُحفظ تلقائيًا على هذا الهاتف'; stEl.style.color = ''; return; }
-    stEl.textContent = 'جارٍ التحقق…';
+    $('btn-pair-ask').hidden = v.length === 4;
+    $('pair-ask').textContent = 'اكتب الرمز الظاهر على التلفاز';
+    stEl.style.color = '';
+    stEl.textContent = '';
+    if (v.length < 4) return;
+    $('pair-ask').textContent = 'جارٍ التحقق…';
     const session = tvSession();
     refreshRemote(v).then(st => {
       if (!st || !isCurrent(session) || inputRev !== pinInputRev) return;
@@ -6768,14 +7024,19 @@ off:إيقاف الأذان|Turn off|Désactiver|Kapat|بند کریں|Matikan|�
       if (room) api('/api/fleet/peers','POST',{ roomName:room },{ ...session.tv, pin:v }).then(() => {
         if (isCurrent(session)) { tv.name = room; saveFleet(); renderFleet(); }
       }).catch(err => toast(err.message,true));
-      stEl.textContent = 'تم ربط التلفاز'; stEl.style.color = 'var(--ok)';
+      $('pin-in').value = '';
+      $('pair-ask').textContent = 'تم ربط التلفاز';
+      $('btn-pair-ask').hidden = true;
+      stEl.textContent = '';
       haptic('medium');
       loadStudio().catch(() => {}); openEvents(); discoverPeers().then(pingAll);
       setTimeout(() => { if (isCurrent(session) && inputRev === pinInputRev && openId === 'pin') closeSheet(); }, 700);
     }).catch(err => {
       if (!isCurrent(session) || inputRev !== pinInputRev) return;
-      stEl.textContent = err.auth ? 'الرمز غير صحيح — تحقّق منه على التلفاز' : 'تعذّر الوصول إلى التلفاز';
-      stEl.style.color = 'var(--bad)';
+      $('btn-pair-ask').hidden = false;
+      $('pair-ask').textContent = err.auth ? 'الرمز غير صحيح — تحقّق منه على التلفاز'
+        : err.status === 429 ? err.message : 'تعذّر الوصول إلى التلفاز';
+      if (err.auth) { $('pin-in').value = ''; if (openId === 'pin') $('pin-in').focus(); }
     });
   }
   async function saveRoomName() {
@@ -6900,17 +7161,18 @@ off:إيقاف الأذان|Turn off|Désactiver|Kapat|بند کریں|Matikan|�
   /* ══════════ boot ══════════ */
   async function boot() {
     const bootIntent = parseIntent(location.hash);
-    initFleet();
+    const scan = initFleet(!!bootIntent.tab);
     hydrateStateSnap(activeTv());
     useLanguage(remote.settings.lang);
     applyMobileTheme(remote.settings.theme || lsGet('itv.theme') || 'royal-navy', true);
     dirty.home = dirty.sync = dirty.settings = true;
     if (bootIntent.tab || bootIntent.theme || bootIntent.adhan) {
-      intentQueue = bootIntent;
+      // The tab opens immediately. Do not replay it over a user's navigation after a slow connection.
+      if (bootIntent.theme || bootIntent.adhan) intentQueue = { theme: bootIntent.theme, adhan: bootIntent.adhan };
       try { history.replaceState(null, '', location.pathname + location.search); } catch (_) {}
     }
-    showTab((intentQueue && intentQueue.tab) || lsGet('itv.tab') || 'home', true);
-    if (intentQueue && intentQueue.tab) intentTab = intentQueue.tab;
+    intentTab = bootIntent.tab || null;
+    showTab(intentTab || lsGet('itv.tab') || 'home', true);
     renderFleet();
     const backBtn = $('btn-phone-app'), ab = AB();
     if (backBtn && ab && typeof ab.showPhoneApp === 'function') {
@@ -6918,7 +7180,7 @@ off:إيقاف الأذان|Turn off|Désactiver|Kapat|بند کریں|Matikan|�
       backBtn.setAttribute('aria-label', tr('العودة إلى التطبيق', 'Back to the app'));
       backBtn.addEventListener('click', () => { intentTab = null; try { ab.showPhoneApp(); } catch (_) {} });
     }
-    await loadActive();
+    await loadActive(scan);
     intentReady = true;
     if (intentQueue) { const it = intentQueue; intentQueue = null; runIntent(it); }
     discoverPeers().then(pingAll).then(() => {
