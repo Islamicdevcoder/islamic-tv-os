@@ -901,6 +901,23 @@ test('a delayed native end-of-track update cannot arm a different page-owned ses
   assert.deepEqual(f.steps, []);
 });
 
+for (const mins of [0, 15]) {
+  test('local ' + mins + ' minutes during dua wins even if the companion reply is delayed', async () => {
+    const f = await interruptSurah(false);
+    f.rig.ctx.setTimeout = () => 1;
+    f.engine.setSleepTimer(mins);
+    assert.equal(f.sleep.status().minutes, mins);
+    // No SSE delivery until after the recitation has restarted.
+    await resumePage(f, mins ? 'minutes' : 'off');
+    assert.equal(f.engine.getSleepTimer().remainingSec, mins ? 855 : 0);
+    assert.deepEqual(f.deliver(), ['sleep-update']);
+    assert.equal(f.engine.getSleepMode().mode, mins ? 'minutes' : 'off');
+    assert.equal(f.engine.getSleepTimer().remainingSec, mins ? 855 : 0);
+    assert.equal(f.audio.plays, 1);
+    assert.deepEqual(f.steps, []);
+  });
+}
+
 test('explicit Off while waiting for the previous decoder to stop wins over queued restore', async () => {
   const f = await interruptSurah(false), remote = remoteSleepRig(f);
   f.rig.time.now += f.resume.ms;

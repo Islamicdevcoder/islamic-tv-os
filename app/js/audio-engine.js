@@ -1066,7 +1066,10 @@
         if (sleepTimeout) { clearTimeout(sleepTimeout); sleepTimeout = null; }
         if (sleepInterval) { clearInterval(sleepInterval); sleepInterval = null; }
         sleepMinutes = mins;
-        sleepEndsAt = Date.now() + remSec * 1000;
+        // The LG launcher and its companion use the same clock. Retain the exact
+        // deadline so a later change can only replace this particular timer.
+        sleepEndsAt = useNative() && Number.isSafeInteger(ev.endsAt) && ev.endsAt > Date.now()
+          ? ev.endsAt : Date.now() + remSec * 1000;
         replacePendingSleep(sleepEndsAt);
         sleepRemainingSec = remSec;
         publish({ sleepRemainingSec: remSec, sleepEndOfSurah: false });
@@ -1220,6 +1223,7 @@
       try { Promise.resolve(window.TvBridge.setSleepTimer(mins)).catch(() => {}); } catch (_) {}
     }
     if (!mins) {
+      replacePendingSleep(0);
       clearSleepTimer(false);
       return getSleepTimer();
     }
@@ -1228,6 +1232,7 @@
     sleepMinutes = mins;
     const durationMs = mins * 60000;
     sleepEndsAt = Date.now() + durationMs;
+    replacePendingSleep(sleepEndsAt);
     sleepRemainingSec = Math.max(0, Math.ceil((sleepEndsAt - Date.now()) / 1000));
     publish({ sleepRemainingSec, sleepEndOfSurah: false });
     sleepTimeout = setTimeout(() => {

@@ -3267,7 +3267,8 @@
       updateSleepUi();
       return;
     }
-    if (AE && typeof AE.setSleepEndOfSurah === 'function') AE.setSleepEndOfSurah(false);
+    // setSleepTimer already clears end-of-surah. A separate Off request could
+    // reach the companion after the newly selected minute countdown.
     setSleepTimer(next);
   }
   function toggleAutoCont(el) {
