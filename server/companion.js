@@ -1892,9 +1892,11 @@ const TvMedia = (() => {
     return { ok: true, token: cur.token };
   }
 
-  function handleStop(internal, replacing) {
+  function handleStop(internal, replacing, forAdhan) {
     if (!internal) AdhanCtrl.cancel().catch(() => {});
-    if (SleepCtrl.status().endOfSurah) SleepCtrl.set({ minutes: 0 });
+    // Let the launcher snapshot end-of-surah sleep on 'stopped' before clearing the native track.
+    const deferSleepReset = forAdhan && hasPcmAudio && SleepCtrl.status().endOfSurah;
+    if (!deferSleepReset && SleepCtrl.status().endOfSurah) SleepCtrl.set({ minutes: 0 });
     if (!hasPcmAudio) return { ok: false, useBrowserAudio: true };
     const hadActive = cur.playing || cur.loading || cur.paused || !!cur.paProc;
     cur.runId++;
@@ -1917,6 +1919,7 @@ const TvMedia = (() => {
     cur.error = null;
     if (hadActive) logAudio('stopped token=' + stoppedToken);
     if (hadActive && !replacing) emitAudio({ type: 'stopped', token: stoppedToken, rev: ++cur.rev });
+    if (deferSleepReset) SleepCtrl.set({ minutes: 0 });
     return { ok: true };
   }
 
@@ -6578,7 +6581,7 @@ const AdhanCtrl = (() => {
         if (!due || due.key !== occ.key || due.mode !== 'audio') return { ok: true, cancelled: true };
       }
       const media = TvMedia.status().state;
-      if (media.playing || media.loading || media.paused) TvMedia.handleStop(true);
+      if (media.playing || media.loading || media.paused) TvMedia.handleStop(true, false, !occ.preview);
       await release();
       const [cur, source, audio] = await Promise.all([getVolume({ fresh: true }), foreground(),
         audioCall('getStatus', {}).catch(() => null)]);
@@ -7422,7 +7425,7 @@ const RemoteCtrl = (() => {
       const hij = PrayerLib.getReligiousHijriDate(now, T0, pref.hijriAdjust, clock);
       const hijriStr = hij ? (hij.day + ' ' + (HIJRI_MONTHS_AR[hij.month] || '') + ' ' + hij.year + ' هـ') : '';
       const fmtHm = (ms) => {
-        const d = clock.wall(ms);
+        const d = clock.wall(ms + Math.max(-1, Math.min(1, cfg.tzAdjustHr | 0)) * 3600000);
         let h = d.getUTCHours(), m = d.getUTCMinutes();
         const pad2 = x => (x < 10 ? '0' : '') + x;
         if (cfg.clock24) return pad2(h) + ':' + pad2(m);
@@ -7435,7 +7438,7 @@ const RemoteCtrl = (() => {
       const nameFor = key => key === 'dhuhr' && isFri ? 'الجمعة' : PRAYER_NAMES_AR[key];
       const nextName = nameFor(nextKey) || '';
       const rows = PRAYER_INDICES.map(([key, idx]) => {
-        const timeMs = next && next.day < 0 && nextKey === key ? nextTime : T0[idx];
+        const timeMs = next && nextKey === key ? nextTime : T0[idx];
         return { key, name: nameFor(key), time: fmtHm(timeMs), ms: Math.trunc(timeMs),
           next: nextKey === key && timeMs === nextTime, past: timeMs <= now };
       });
