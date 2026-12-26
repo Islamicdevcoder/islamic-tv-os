@@ -122,6 +122,24 @@ CHECKS = {
   if (history.state && history.state.itvLayer) history.back();
   await sleep(350);
   expect(at('home') && !(history.state && history.state.itvLayer), 'browser Back did not end at Home');
+  // A shortcut below the list should reveal its tool, not repeat the list from the top.
+  for (const [tab, room, control] of [['live','channels','.pc-studio-tabs .pc-tab.is-on'], ['quran','audio','#pl-go']]) {
+    P.tab(tab);
+    if (room === 'audio') $('#pn-quran [data-arg="radio"]').click();
+    const link = $('#pn-' + tab + ' [data-pn="room"][data-arg="' + room + '"]');
+    link.scrollIntoView({ block:'center' });
+    await sleep(300);
+    const from = scrollY;
+    link.click();
+    expect(await until(() => {
+      if (A.activeRoom() !== room || !shown(control)) return false;
+      const r = $(control).getBoundingClientRect();
+      return r.top >= 0 && r.bottom <= $('#pn-nav').getBoundingClientRect().top + 1;
+    }), room + ' shortcut left the tool offscreen');
+    expect(back(), 'Back did not leave ' + room);
+    await sleep(400);
+    expect(at(tab) && Math.abs(scrollY - from) < 3, 'Back from ' + room + ' lost the list position');
+  }
   return fails;
 }""",
 

@@ -1202,7 +1202,19 @@
         if (arg === 'openBooks' && hidden('library')) break;
         if (arg === 'setMethod') guarded(function () { a.act(arg); }); else a.act(arg);
         break;
-      case 'room': closeOverlays(true); if (!hidden(arg)) a.showRoom(arg); break;
+      case 'room':
+        closeOverlays(true);
+        if (hidden(arg)) break;
+        a.showRoom(arg);
+        // These links open a tool below the same stations or channels the user just browsed.
+        // Let the room-change observers finish their normal scroll reset first.
+        requestAnimationFrame(function () {
+          if (!ST.active || a.activeRoom() !== arg || a.topModal()) return;
+          var target = arg === 'audio' ? $('#radio-grid + .sec-title') :
+            arg === 'channels' ? $('#room-channels .pc-studio') : null;
+          if (target && target.offsetHeight) target.scrollIntoView({ block: 'start', behavior: 'instant' });
+        });
+        break;
       case 'allSettings': a.openFullSettings(); break;
       case 'bells': guarded(function () { openSheet('bells', t); ST.pinOk = safeOn() ? 'pin' : 'open'; }); break;
       case 'bell': {
