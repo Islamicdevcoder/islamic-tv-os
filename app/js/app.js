@@ -1850,8 +1850,8 @@
         pushPrayerScheduleToCompanion();
       }
       // Only an active page-owned timer needs a fresh report on otherwise idle minutes.
-      const pageSleep = capabilities().isRootedLg && (audioState() || {}).pageSleepEndOfSurah;
-      if ((lastReportDay && lastReportDay !== dayNow) || pageSleep) reportRemoteNow(false);
+      const pageTrack = capabilities().isRootedLg && (audioState() || {}).pageSurah;
+      if ((lastReportDay && lastReportDay !== dayNow) || pageTrack) reportRemoteNow(false);
       lastReportDay = dayNow;
     }
   }
@@ -3011,7 +3011,7 @@
     channels: () => enterLive(),
     tv: () => enterTv()
   };
-  function reportRemoteNow(withCatalog) {
+  function reportRemoteNow(withCatalog, pageReply) {
     if (!hasBridge('reportRemote')) return;
     const np = audioState();
     const mst = M.st || (ME && typeof ME.getState === 'function' ? ME.getState() : null);
@@ -3032,6 +3032,8 @@
     const payload = {
       room: MJ.open ? 'masjid' : activeRoom,
       sleepReportedAt: Date.now(),
+      pageSurah: !paused && !document.hidden && np ? np.pageSurah : '',
+      pageReply,
       pageSleep: !!(!paused && !document.hidden && np && np.pageSleepEndOfSurah),
       nowPlaying: np && np.active ? { title: np.title || '', sub: np.sub || '', playing: !!np.playing, mode: np.mode || '' } : null,
       prayers: prayersSummary,
@@ -3048,6 +3050,42 @@
       };
     }
     bridge('reportRemote', payload);
+  }
+  // Live, session-bound requests only. The companion never queues these or
+  // launches Home for them. A hidden or replaced player cannot accept them.
+  let lastPageRequest = 0;
+  async function handlePageControl(pl) {
+    if (!pl || !Number.isSafeInteger(pl.id) || pl.id <= lastPageRequest) return;
+    lastPageRequest = pl.id;
+    function current() {
+      const age = Date.now() - pl.at;
+      return Number.isSafeInteger(pl.at) && age >= 0 && age <= 3000 && !paused &&
+        !document.hidden && !hiddenRoom('audio') && !!pl.track && (audioState() || {}).pageSurah === pl.track;
+    }
+    let ok = false;
+    try {
+      if (current()) {
+        if (pl.command === 'stop') ok = AE.stopPageSurah(pl.track);
+        else if (pl.command === 'sleep') ok = await AE.requestSleepEndOfSurah(current) && current();
+        else if (pl.command === 'pause' || pl.command === 'play') {
+          const play = pl.command === 'play';
+          AE.togglePlay(pl.command);
+          if (play && current() && !audioState().playing) {
+            // A play() call can fail. Wait for the element's playing event.
+            let unsubscribe;
+            await new Promise(resolve => {
+              const timer = setTimeout(resolve, Math.max(0, pl.at + 3000 - Date.now()));
+              unsubscribe = AE.subscribe(st => {
+                if (st.playing || st.error || !st.active) { clearTimeout(timer); resolve(); }
+              });
+            });
+            unsubscribe();
+          }
+          ok = current() && !!audioState().playing === play;
+        }
+      }
+    } catch (_) {}
+    reportRemoteNow(false, { id: pl.id, ok });
   }
   /** v5.5 room aliases: «scholars» is the Scholars room, whose DOM id stays room-youtube for saved state & deep links. */
   const ROOM_ALIAS = { scholars: 'youtube', sheikhs: 'youtube', quran: 'mushaf', live: 'channels' };
@@ -7332,7 +7370,7 @@
     paused = covered;
     stage.classList.toggle('paused', covered);
     if (covered) {
-      if (capabilities().isRootedLg && (audioState() || {}).pageSleepEndOfSurah) reportRemoteNow(false);
+      if (capabilities().isRootedLg && (audioState() || {}).pageSurah) reportRemoteNow(false);
       clearTimeout(tickTimer);
       stopCardTimer();
       // On Desktop Tauri minimized to tray, keep a lightweight prayer countdown + Adhan scheduler alive.
@@ -7562,6 +7600,7 @@
           } else if (ev.type === 'remote-cmd') {
             // Studio input was counted when accepted. An SSE replay is not new input.
             const act = ev.action, pl = ev.payload || {};
+            if (act === 'page-control') { handlePageControl(pl); return; }
             const needs = act === 'play-surah' || act === 'play-radio' ? 'audio' : /^mushaf-/.test(act) ? 'mushaf' : act === 'adhkar-open' ? 'adhkar' : '';
             if (needs && hiddenRoom(needs)) {
               // The family hid this section on the TV: the remote does not open it by another way.

@@ -3589,32 +3589,70 @@ const SleepCtrl = (() => {
   let endOfSurah = false;
   let trackToken = null;
 
-  // Display only. A page seeking in its own media element cannot arm a PCM track.
-  // Reports originate on this TV. Renew once per visible minute and discard on
-  // reconnect, replacement, explicit timer changes or out-of-order delivery.
-  let pageStamp = 0, pageToken = null;
+  // A seekable page track is separate from the native decoder. Only a visible
+  // launcher reports it, over loopback. The Remote receives a transient reference,
+  // never the local session id, and has to return it with a control request.
+  let pageStamp = 0, page = null, pageRequest = null, nextRef = Date.now();
   function resetPageReport() {
     pageStamp = Date.now();
-    pageToken = null;
+    page = null;
+    if (pageRequest) pageRequest.finish(false);
   }
   function pageEligible(media) {
     return hasPcmAudio && !media.playing && !media.paused && !media.loading && !media.isLive &&
       !media.isAdhan && !media.ended && !media.error && TvMedia.launcherCount() === 1;
   }
   function notePageReport(body) {
-    const at = body.sleepReportedAt, np = body.nowPlaying;
+    const at = body.sleepReportedAt, np = body.nowPlaying, reply = body.pageReply;
     if (!Number.isSafeInteger(at) || at > Date.now()) return resetPageReport();
-    if (at < pageStamp || (at === pageStamp && body.pageSleep === true)) return;
+    const waiting = pageRequest && reply && reply.id === pageRequest.id ? pageRequest : null;
+    if (at < pageStamp || (at === pageStamp && body.pageSleep === true && !waiting)) return false;
     pageStamp = at;
     const media = TvMedia.status().state;
-    pageToken = body.pageSleep === true && np && np.mode === 'surah' && !endsAt && !endOfSurah &&
-      pageEligible(media) ? media.token : null;
+    const track = body.pageSurah;
+    if (typeof track === 'string' && /^[a-z0-9]{1,16}\.\d{1,12}$/.test(track) &&
+        np && np.mode === 'surah' && typeof np.playing === 'boolean' && pageEligible(media)) {
+      const ref = page && page.track === track && page.token === media.token && at - page.at <= 90000
+        ? page.ref : ++nextRef;
+      page = { at, track, ref, token: media.token, playing: np.playing,
+        sleep: body.pageSleep === true && !endsAt && !endOfSurah };
+    } else page = null;
+    if (waiting) {
+      const same = page && page.ref === waiting.ref;
+      const applied = waiting.command === 'stop' ? !np && !page :
+        same && (waiting.command === 'sleep' ? page.sleep : page.playing === (waiting.command === 'play'));
+      waiting.finish(reply.ok === true && applied && at >= waiting.at && Date.now() - waiting.at <= 4000 &&
+        media.token === waiting.token && pageEligible(media));
+    }
+  }
+  function pageRef() {
+    if (!page) return null;
+    const media = TvMedia.status().state, age = Date.now() - page.at;
+    return age >= 0 && age <= 90000 && media.token === page.token && pageEligible(media) ? page.ref : null;
+  }
+  async function controlPage(ref, command) {
+    if (!Number.isSafeInteger(ref) || ref !== pageRef() || pageRequest) fail(409, 'Playback changed');
+    const id = ++nextRef, at = Date.now(), token = page.token, track = page.track;
+    const ok = await new Promise(resolve => {
+      function finish(accepted) {
+        if (!pageRequest || pageRequest.id !== id) return;
+        clearTimeout(timeout);
+        pageRequest = null;
+        resolve(accepted);
+      }
+      const timeout = setTimeout(() => finish(false), 4000);
+      pageRequest = { id, ref, at, token, command, finish };
+      // emitEvent routes remote-cmd only to trusted launchers. Unlike sendCommand
+      // it can never queue a stale request, launch Home or wake the screen.
+      TvMedia.emitEvent({ type: 'remote-cmd', action: 'page-control', payload: { id, at, track, command } });
+    });
+    if (!ok) fail(409, 'Playback changed');
+    if (command === 'sleep') return remoteStatus();
+    return { ok: true, playing: command === 'play', paused: command === 'pause' };
   }
   function remoteStatus() {
-    const native = status(), age = Date.now() - pageStamp;
-    if (pageToken == null || native.mode !== 'off') return native;
-    const media = TvMedia.status().state;
-    if (age < 0 || age > 90000 || media.token !== pageToken || !pageEligible(media)) return native;
+    const native = status();
+    if (native.mode !== 'off' || !page || !page.sleep || !pageRef()) return native;
     return Object.assign({}, native, { owner: 'launcher', mode: 'surah', endOfSurah: true,
       end_of_surah: true, untilSurahEnd: true });
   }
@@ -3661,7 +3699,9 @@ const SleepCtrl = (() => {
     const state = TvMedia.status().state;
     const finiteTrack = !state.isLive && !state.isAdhan && (state.playing || state.paused || state.loading);
     if (requested && !finiteTrack && (hasPcmAudio || !RemoteCtrl.browserSurahActive())) fail(400, 'No active finite track');
-    resetPageReport();
+    pageStamp = Date.now();
+    if (page) page.sleep = false;
+    if (pageRequest && pageRequest.command === 'sleep') pageRequest.finish(false);
     endOfSurah = requested;
     trackToken = endOfSurah && finiteTrack ? state.token : null;
     const mins = endOfSurah ? 0 : Math.min(720, Math.max(0, Math.trunc(Number(rawMinutes) || 0)));
@@ -3692,7 +3732,8 @@ const SleepCtrl = (() => {
     if (timer) { clearTimeout(timer); timer = null; }
   }
 
-  return { set, status, finishTrack, shutdown, resetPageReport, notePageReport, remoteStatus, replaceMinutes };
+  return { set, status, finishTrack, shutdown, resetPageReport, notePageReport, remoteStatus,
+    replaceMinutes, pageRef, controlPage };
 })();
 
 // The page holds its words in every language in one table. A TV sends them apart from the page, one file per language
@@ -7464,8 +7505,9 @@ const RemoteCtrl = (() => {
         }
       });
     }
-    for (const k of ['room','nowPlaying','catalog','prayers','mushaf','reading']) if (k in body) launcher[k] = stripSecrets(body[k]);
-    if ('nowPlaying' in body) SleepCtrl.notePageReport(body);
+    const stale = 'nowPlaying' in body && SleepCtrl.notePageReport(body) === false;
+    for (const k of ['room','nowPlaying','catalog','prayers','mushaf','reading'])
+      if (k in body && !(k === 'nowPlaying' && stale)) launcher[k] = stripSecrets(body[k]);
     const qiblaDeg = qiblaFor(settings());
     const prayers = launcher.prayers && Object.assign({}, launcher.prayers, { qiblaDeg });
     TvMedia.emitEvent({ type: 'remote-state', room: launcher.room, nowPlaying: launcher.nowPlaying, sleep: SleepCtrl.remoteStatus(),
@@ -7560,6 +7602,7 @@ const RemoteCtrl = (() => {
       tv: Object.assign(self(), { deviceId: CustomCtrl.getDeviceId(), version: COMPANION_VERSION }),
       audio: aud,
       nowPlaying: np,
+      pageRef: SleepCtrl.pageRef(),
       display: Object.assign({}, displayStatus, { backlight, powerState }),
       backlight,
       powerState,
@@ -7703,6 +7746,13 @@ const RemoteCtrl = (() => {
     const { action, ...fields } = body;
     const payload = stripSecrets(objectBody(body.payload || fields));
     if (BLOCKED_AUDIO_RE.test(JSON.stringify(payload))) fail(400, 'Unsupported media');
+    if ('pageRef' in payload) {
+      if (action === 'pause' || action === 'resume' || action === 'stop' || action === 'end_of_surah') {
+        const command = action === 'resume' ? 'play' : action === 'end_of_surah' ? 'sleep' : action;
+        return SleepCtrl.controlPage(payload.pageRef, command);
+      }
+      fail(400, 'Unsupported playback action');
+    }
     switch (action) {
       case 'togglePlay': case 'toggle': case 'pause': case 'resume': {
         const playing = TvMedia.status().state.playing;

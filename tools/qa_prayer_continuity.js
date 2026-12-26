@@ -736,6 +736,7 @@ test('a play reply preceding the Adhan events resumes the interrupted surah only
 function remoteSleepRig({ rig, engine }) {
   const { ctx, time, tv } = rig, html = read('server/customize.html');
   const report = vm.createContext({ Date: fixedDate(time), hasBridge: () => true, audioState: () => engine.getState(),
+    AE: engine, hiddenRoom: () => false, setTimeout: () => 1, clearTimeout: noop,
     lastPrayerSnapshot: null, M: {}, ME: null, MJ: {}, activeRoom: 'home', readingSummary: noop,
     paused: false, document: { hidden: false },
     bridge(name, value) { assert.equal(name, 'reportRemote'); report.body = JSON.parse(JSON.stringify(value)); } });
@@ -772,8 +773,133 @@ function remoteSleepRig({ rig, engine }) {
     client.remote.sleep = JSON.parse(JSON.stringify((await ctx.state()).sleep));
     return client.sleepCur();
   }
-  return { report, publish, chip, client, change: minutes => ctx.action({ action: 'sleep', minutes }) };
+  // Deliver only loopback command events. A generic queued command would wake
+  // the launcher and is deliberately absent from this test transport.
+  async function receive(step) {
+    await new Promise(resolve => setImmediate(resolve));
+    const index = tv.events.findIndex(e => e.type === 'remote-cmd');
+    assert.notEqual(index, -1);
+    const [event] = tv.events.splice(index, 1);
+    assert.equal(event.action, 'page-control');
+    time.now += 10;
+    const ack = report.handlePageControl(JSON.parse(JSON.stringify(event.payload)));
+    if (step) await step(event);
+    await ack;
+    assert.equal(report.body.pageReply.id, event.payload.id);
+    await ctx.report(report.body);
+    return event;
+  }
+  return { report, publish, chip, client, receive, change: minutes => ctx.action({ action: 'sleep', minutes }) };
 }
+
+test('Remote pauses, resumes and stops only the reported page surah, with a real play acknowledgement', async () => {
+  const f = await interruptSurah(false), remote = remoteSleepRig(f);
+  const { ctx, tv } = f.rig;
+  await resumePage(f);
+  await remote.publish();
+  const { pageRef } = await ctx.state();
+  const token = ctx.cur.token;
+  assert.ok(Number.isSafeInteger(pageRef));
+  assert.equal('pageSurah' in (await ctx.state()).nowPlaying, false);
+  const pause = ctx.action({ action: 'pause', pageRef });
+  const event = await remote.receive();
+  assert.equal((await pause).paused, true);
+  assert.equal(f.engine.getState().playing, false);
+  assert.equal((await ctx.state()).pageRef, pageRef);
+  let settled = false;
+  const resume = ctx.action({ action: 'resume', pageRef }).then(result => { settled = true; return result; });
+  await remote.receive(async () => {
+    await f.flush();
+    assert.equal(settled, false);
+    assert.equal(f.audio.plays, 2);
+    f.audio.onplaying();
+  });
+  assert.equal((await resume).playing, true);
+  await remote.report.handlePageControl(event.payload);
+  assert.equal(f.engine.getState().playing, true, 'an older Pause cannot replay');
+  const stop = ctx.action({ action: 'stop', pageRef });
+  await remote.receive();
+  assert.equal((await stop).playing, false);
+  assert.equal(f.engine.getState().active, false);
+  assert.equal((await ctx.state()).pageRef, null);
+  assert.equal(ctx.cur.token, token);
+  assert.deepEqual(f.steps, []);
+  assert.equal(tv.events.some(e => e.type === 'remote-cmd' || e.type === 'stopped'), false);
+});
+
+for (const minutes of [0, 15]) {
+  test('Remote selects end of a page surah after ' + minutes + ' minutes, without arming PCM', async () => {
+    const f = await interruptSurah(true), remote = remoteSleepRig(f);
+    const { ctx } = f.rig;
+    await resumePage(f);
+    await remote.publish();
+    await remote.change(minutes);
+    f.deliver();
+    await remote.publish();
+    const { pageRef } = await ctx.state();
+    const change = ctx.action({ action: 'end_of_surah', pageRef });
+    await remote.receive();
+    assert.equal((await change).owner, 'launcher');
+    assert.equal(f.engine.getSleepMode().mode, 'surah');
+    assert.equal(f.sleep.status().mode, 'off');
+    assert.equal(await remote.chip(), 'surah');
+    assert.throws(() => f.sleep.set({ endOfSurah: true }), /No active finite track/);
+    f.audio.onended();
+    await f.flush();
+    assert.deepEqual(f.steps, [2]);
+  });
+}
+
+test('expired, hidden, family-hidden, changed and disconnected players do not execute a page command', async () => {
+  for (const reason of ['expired', 'hidden', 'family', 'replaced', 'offline', 'ambiguous', 'native', 'reconnect']) {
+    const f = await interruptSurah(false), remote = remoteSleepRig(f);
+    const { ctx, time, tv } = f.rig;
+    await resumePage(f);
+    await remote.publish();
+    const { pageRef } = await ctx.state();
+    if (reason === 'offline') ctx.TvMedia.launcherCount = () => 0;
+    if (reason === 'ambiguous') ctx.TvMedia.launcherCount = () => 2;
+    if (reason === 'native') ctx.cur.isAdhan = true;
+    if (reason === 'reconnect') f.sleep.resetPageReport();
+    const done = assert.rejects(ctx.action({ action: 'stop', pageRef }), /Playback changed/);
+    if (['expired', 'hidden', 'family', 'replaced'].includes(reason)) {
+      await f.flush();
+      if (reason === 'expired') time.now += 3001;
+      if (reason === 'hidden') remote.report.document.hidden = true;
+      if (reason === 'family') remote.report.hiddenRoom = () => true;
+      if (reason === 'replaced') {
+        f.engine.playSurah({ id: 'test', name: 'fixture', mp3quranBase: 'mock:/' }, 7, { offset: 20 });
+        await f.flush();
+        f.audio.onloadedmetadata(); f.audio.onplaying();
+      }
+      await remote.receive();
+    }
+    await done;
+    assert.equal(f.engine.getState().playing, true, reason);
+    assert.equal(f.engine.getState().surahNum, reason === 'replaced' ? 7 : 2);
+    assert.equal(tv.events.some(e => e.type === 'remote-cmd'), false);
+    assert.deepEqual(f.steps, []);
+  }
+});
+
+test('a page command needs a matching reply, rejects concurrent requests and expires without a wake', async () => {
+  const f = await interruptSurah(false), remote = remoteSleepRig(f);
+  const { ctx, tv } = f.rig;
+  await resumePage(f);
+  await remote.publish();
+  const { pageRef } = await ctx.state();
+  let timeout;
+  ctx.setTimeout = (fn, ms) => { if (ms === 4000) timeout = fn; return 1; };
+  const failed = assert.rejects(ctx.action({ action: 'pause', pageRef }), /Playback changed/);
+  await f.flush();
+  await assert.rejects(ctx.action({ action: 'stop', pageRef }), /Playback changed/);
+  assert.equal(tv.events.filter(e => e.type === 'remote-cmd').length, 1);
+  await ctx.report({ ...remote.report.body, pageReply: { id: -1, ok: true } });
+  timeout();
+  await failed;
+  assert.equal(f.engine.getState().playing, true);
+  assert.deepEqual(f.steps, []);
+});
 
 test('Remote shows active page sleep after dua without arming the native decoder', async () => {
   const f = await interruptSurah(false), remote = remoteSleepRig(f);

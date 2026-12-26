@@ -1530,7 +1530,7 @@ html[dir="ltr"] .sbtn b { font-size: 13.5px; }
         </label>
         <div class="hair"></div>
         <div class="card-h"><span class="ic-tile"><svg class="ic"><use href="#i-timer"/></svg></span><div><b>مؤقّت النوم</b><small id="sleep-note">غير مفعّل</small></div></div>
-        <div class="chips" id="sleep-chips"></div>
+        <div class="preset-grid" id="sleep-chips"></div>
       </div>
     </section>
 
@@ -1909,6 +1909,8 @@ html[dir="ltr"] .sbtn b { font-size: 13.5px; }
 وضع الاستعداد|Standby|Veille|Bekleme|اسٹینڈ بائی|Siaga|স্ট্যান্ডবাই|Siap sedia|Режим ожидания|Standby|待机|En espera|آماده‌به‌کار|स्टैंडबाय|Hali ya kusubiri
 تعذّر التنفيذ: {a}|Action failed: {a}|Échec : {a}|İşlem başarısız: {a}|عمل نہ ہو سکا: {a}|Gagal: {a}|করা যায়নি: {a}|Gagal: {a}|Не удалось: {a}|Fehlgeschlagen: {a}|操作失败：{a}|No se pudo: {a}|انجام نشد: {a}|नहीं हो सका: {a}|Imeshindikana: {a}
 تعذّر التنفيذ|Action failed|Échec de l'action|İşlem başarısız|عمل نہ ہو سکا|Tindakan gagal|করা যায়নি|Tindakan gagal|Не удалось выполнить|Aktion fehlgeschlagen|操作失败|No se pudo realizar|انجام نشد|नहीं हो सका|Imeshindikana
+تغيّرت حالة التشغيل. تحقّق من التلاوة وحاول مرة أخرى.|Playback changed. Check the recitation and try again.|La lecture a changé. Vérifiez la récitation et réessayez.|Oynatma durumu değişti. Tilaveti kontrol edip tekrar deneyin.|پلے بیک کی حالت بدل گئی۔ تلاوت دیکھ کر دوبارہ کوشش کریں۔|Status pemutaran berubah. Periksa bacaan dan coba lagi.|প্লেব্যাক বদলেছে। তিলাওয়াত দেখে আবার চেষ্টা করুন।|Status main balik berubah. Semak bacaan dan cuba lagi.|Воспроизведение изменилось. Проверьте чтение и повторите попытку.|Die Wiedergabe hat sich geändert. Prüfe die Rezitation und versuche es erneut.|播放状态已更改。请检查诵读并重试。|La reproducción ha cambiado. Comprueba la recitación e inténtalo de nuevo.|وضعیت پخش تغییر کرد. تلاوت را بررسی و دوباره تلاش کنید.|प्लेबैक बदल गया है। तिलावत जाँचें और फिर कोशिश करें।|Uchezaji umebadilika. Kagua kisomo kisha ujaribu tena.
+شغّل سورة أولًا لاختيار التوقّف عند نهايتها.|Play a surah first to stop at its end.|Lancez une sourate pour arrêter la lecture à la fin.|Sonunda durdurmak için önce bir sure başlatın.|اختتام پر روکنے کے لیے پہلے سورت چلائیں۔|Putar surah dahulu agar dapat berhenti di akhir surah.|শেষে থামাতে প্রথমে একটি সূরা চালান।|Mainkan surah dahulu untuk berhenti di penghujungnya.|Чтобы остановиться в конце суры, сначала включите её.|Starte zuerst eine Sure, um am Ende anzuhalten.|请先播放一章，再选择在章末停止。|Reproduce una sura para detenerte al final.|برای توقف در پایان سوره، ابتدا سوره‌ای را پخش کنید.|अंत में रोकने के लिए पहले कोई सूरह चलाएँ।|Cheza sura kwanza ili usimamishe mwishoni.
 أضف تلفازًا|Add a TV|Ajoutez une TV|TV ekleyin|ٹی وی شامل کریں|Tambahkan TV|টিভি যোগ করুন|Tambah TV|Добавьте телевизор|TV hinzufügen|添加电视|Añade una TV|تلویزیون بیفزایید|टीवी जोड़ें|Ongeza TV
 التلفاز غير متصل الآن|The TV is offline now|La TV est hors ligne|TV şu an çevrimdışı|ٹی وی اس وقت آف لائن ہے|TV sedang luring|টিভি এখন অফলাইন|TV kini luar talian|Телевизор сейчас не в сети|Der TV ist gerade offline|电视当前离线|La TV está sin conexión|تلویزیون اکنون آفلاین است|टीवी अभी ऑफ़लाइन है|TV haipo mtandaoni sasa
 التالية: {a}|Next: {a}|Prochaine : {a}|Sonraki: {a}|اگلی: {a}|Berikutnya: {a}|পরের: {a}|Seterusnya: {a}|Далее: {a}|Nächstes: {a}|下一次：{a}|Próxima: {a}|بعدی: {a}|अगली: {a}|Inayofuata: {a}
@@ -3292,6 +3294,7 @@ off:إيقاف الأذان|Turn off|Désactiver|Kapat|بند کریں|Matikan|�
       return;
     }
     if (['playing', 'paused', 'stopped', 'ended', 'error'].includes(d.type)) {
+      if (remote.np.pageRef) return refreshSoon();
       remote.np.playing = d.type === 'playing';
       remote.np.paused = d.type === 'paused';
       remote.np.active = !(d.type === 'stopped' || d.type === 'ended' || d.type === 'error');
@@ -3528,7 +3531,10 @@ off:إيقاف الأذان|Turn off|Désactiver|Kapat|بند کریں|Matikan|�
     remote.sleep = st.sleep || null;
     const media = st.state || pick(st, 'audio.state', st);
     remote.np = npFrom(st.nowPlaying || pick(st, 'launcher.nowPlaying', null));
-    if (typeof media.playing === 'boolean') reconcilePlayback(media);
+    if (st.pageRef) {
+      remote.np.pageRef = st.pageRef;
+      remote.np.paused = !remote.np.playing;
+    } else if (typeof media.playing === 'boolean') reconcilePlayback(media);
     else if (st.nowPlaying && st.nowPlaying.playing === false && !('paused' in st.nowPlaying)) remote.np.paused = remote.np.active;
     remote.reading = st.reading || pick(st, 'launcher.reading', null);
     if (rev === settingsRev && !settingsBusy) {
@@ -3568,7 +3574,11 @@ off:إيقاف الأذان|Turn off|Désactiver|Kapat|بند کریں|Matikan|�
       return res;
     } catch (err) {
       if (!isCurrent(session)) return null;
-      if (!quiet || !err.auth) toast((err.network ? 'التلفاز غير متاح' : 'تعذّر التنفيذ') + (err.message && !err.network ? ': ' + err.message : ''), true);
+      if (payload.pageRef && err.status === 409) {
+        toast('تغيّرت حالة التشغيل. تحقّق من التلاوة وحاول مرة أخرى.', true);
+        refreshSoon();
+      } else if (err.message === 'No active finite track') toast('شغّل سورة أولًا لاختيار التوقّف عند نهايتها.', true);
+      else if (!quiet || !err.auth) toast((err.network ? 'التلفاز غير متاح' : 'تعذّر التنفيذ') + (err.message && !err.network ? ': ' + err.message : ''), true);
       throw err;
     }
   }
@@ -3811,7 +3821,12 @@ off:إيقاف الأذان|Turn off|Désactiver|Kapat|بند کریں|Matikan|�
   }
   function renderSleep() {
     const cur = sleepCur(), sl = remote.sleep;
-    setHTML($('sleep-chips'), SLEEP_OPTS.map(o => '<button type="button" class="chip ' + (o.v === cur ? 'on' : '') + '" data-min="' + o.v + '">' + esc(o.v === '0' ? offWord(o.ar) : o.ar) + '</button>').join(''));
+    setHTML($('sleep-chips'), SLEEP_OPTS.map(o => '<button type="button" class="chip" data-min="' + o.v + '">' + esc(o.v === '0' ? offWord(o.ar) : o.ar) + '</button>').join(''));
+    qsa('#sleep-chips [data-min]').forEach(b => {
+      const on = b.dataset.min === cur;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', String(on));
+    });
     let note = 'غير مفعّل';
     if (cur === 'surah') note = 'يتوقف الصوت وتنطفئ الشاشة بنهاية السورة';
     else if (sl && sl.remainingSec > 0) note = 'يتوقف بعد ' + toAr(Math.ceil(sl.remainingSec / 60)) + ' دقيقة';
@@ -3874,14 +3889,15 @@ off:إيقاف الأذان|Turn off|Désactiver|Kapat|بند کریں|Matikan|�
     if (playBusy) return;
     const session = tvSession();
     const prev = { active: remote.np.active, playing: remote.np.playing, paused: remote.np.paused };
+    const pageRef = remote.np.pageRef;
     playBusy = true;
     remote.np.playing = !prev.playing;
     remote.np.paused = !remote.np.playing;
     renderNowPlaying();
     let reconciled = false;
     try {
-      const res = await remoteAction({ action: 'toggle' });
-      if (!res || !isCurrent(session)) return;
+      const res = await remoteAction(pageRef ? { action: prev.playing ? 'pause' : 'resume', pageRef } : { action: 'toggle' });
+      if (!res || !isCurrent(session) || pageRef !== remote.np.pageRef) return;
       const media = res.state || res;
       if (typeof media.playing === 'boolean') {
         reconcilePlayback(media);
@@ -3889,7 +3905,7 @@ off:إيقاف الأذان|Turn off|Désactiver|Kapat|بند کریں|Matikan|�
         reconciled = true;
       }
     } catch (_) {
-      if (isCurrent(session)) {
+      if (isCurrent(session) && pageRef === remote.np.pageRef) {
         Object.assign(remote.np, prev);
         renderNowPlaying();
       }
@@ -3901,9 +3917,10 @@ off:إيقاف الأذان|Turn off|Désactiver|Kapat|بند کریں|Matikan|�
     }
   });
   $('btn-stop').addEventListener('click', () => {
+    const pageRef = remote.np.pageRef;
     remote.np = Object.assign({}, remote.np, { active: false, playing: false, paused: false });
     renderNowPlaying();
-    remoteAction({ action: 'stop' }, 'تم إيقاف التشغيل').catch(() => {});
+    remoteAction({ action: 'stop', pageRef }, 'تم إيقاف التشغيل').catch(refreshSoon);
   });
   function setDisplay(step) {
     remote.display = step;
@@ -6849,6 +6866,7 @@ off:إيقاف الأذان|Turn off|Désactiver|Kapat|بند کریں|Matikan|�
       const v = sm.dataset.min;
       if (v === 'surah' && remote.sleep && remote.sleep.owner === 'launcher') return refreshSoon();
       const p = v === 'surah' ? { action: 'end_of_surah' } : { action: 'sleep', minutes: Number(v) };
+      if (v === 'surah' && remote.np.pageRef) p.pageRef = remote.np.pageRef;
       remoteAction(p, v === '0' ? 'أُلغي مؤقّت النوم' : 'ضُبط مؤقّت النوم').then(res => {
         if (!res) return;
         remote.sleep = res.sleep || res;

@@ -79,11 +79,22 @@ window.fetch = async (url, init={}) => {
   }
   if (path === '/api/remote/settings') q.settings.push(JSON.parse(init.body));
   if (path === '/api/remote/action') {
-    q.actions.push({...JSON.parse(init.body), second});
+    const body = JSON.parse(init.body);
+    q.actions.push({...body, second});
     if (q.slowAction) await pause('finishAction');
     if (q.requireParent) return reply({code:'PARENT_PIN_REQUIRED'}, 403);
     if (q.signOut) return reply({ok:false}, 401);
     if (q.actionFail) return reply({ok:false,error:'Unavailable'}, 503);
+    if (q.replaced) return reply({ok:false,error:'Playback changed'}, 409);
+    if (q.track && body.pageRef === q.track) {
+      if (body.action === 'end_of_surah') {
+        q.sleep = {ok:true,mode:'surah',endOfSurah:true,owner:'launcher'};
+        return reply(q.sleep);
+      }
+      if (body.action === 'stop') q.stopped = true;
+      q.paused = body.action === 'pause';
+      return reply({ok:true, playing:!q.paused && !q.stopped, paused:q.paused});
+    }
   }
   if (q.offline) throw TypeError('offline');
   if (path === '/api/health') {
@@ -105,6 +116,10 @@ window.fetch = async (url, init={}) => {
     if (q.limit) return reply({error:'PIN'},429);
     if (init.headers['X-Studio-Pin'] !== '1234') return reply({ok:false},401);
     if (q.invalid) return reply({ok:true});
+    if (q.track) return reply({ok:true,roomName:name,tv:{deviceId:'a'},settings:{theme:q.theme,lang:q.lang},
+      audio:{state:{playing:false, paused:false}}, sleep:q.sleep,
+      pageRef:q.stopped ? null : q.track,
+      nowPlaying:q.stopped ? null : {mode:'surah',title:'سورة البقرة',playing:!q.paused}});
     return reply({ok:true,roomName:name,tv:{deviceId:second?'b':'a'},settings:{theme:q.theme,lang:q.lang}});
   }
   return reply({ok:true});
@@ -384,6 +399,38 @@ def navigation(c):
     print('PASS target routing, saved room, slow startup, switch, dialog focus, phone Back, intent confirmation')
 
 
+def playback(c):
+    c.load(lang='ar', native=True, frag='#tab=home', track=96)
+    c.wait("$('#np-title').innerText==='سورة البقرة' && $('#play-use').getAttribute('href')==='#i-pause'")
+    c.shot('resumed')
+    c.tap('#btn-play')
+    c.wait("q.paused && $('#play-use').getAttribute('href')==='#i-play'")
+    c.tap('#btn-play')
+    c.wait("!q.paused && $('#play-use').getAttribute('href')==='#i-pause'")
+    c.js("$('#sleep-chips').scrollIntoView({block:'center'})")
+    c.check("$('#sleep-chips').scrollWidth <= $('#sleep-chips').clientWidth + 1")
+    c.js("$('#sleep-chips [data-min=surah]').focus()")
+    c.tap('#sleep-chips [data-min=surah]')
+    c.wait("!!$('#sleep-chips [data-min=surah].on')")
+    c.check("$('#sleep-chips [data-min=surah]').getAttribute('aria-pressed')==='true'")
+    if c.shots:
+        c.wait("!$('#toast').classList.contains('show')")
+        c.shot('sleep')
+    c.tap('#sleep-chips [data-min=surah]')
+    c.js("$('#btn-stop').scrollIntoView({block:'center'})")
+    c.tap('#btn-stop')
+    c.wait("q.stopped && $('#btn-stop').disabled")
+    c.check("q.actions.map(a=>a.action).join(',')==='pause,resume,end_of_surah,stop'")
+    c.check("q.actions.every(a=>a.pageRef===96 && !a.second)")
+    c.check("!JSON.stringify(localStorage).includes('pageRef')")
+    c.load(1366, 768, lang='en', frag='#tab=home', track=97, replaced=True)
+    c.wait("$('#play-use').getAttribute('href')==='#i-pause'")
+    c.click('#btn-play')
+    c.wait("$('#toast-t').innerText.includes('Check the recitation')")
+    c.check("q.actions.length===1 && q.actions[0].pageRef===97 && $('#play-use').getAttribute('href')==='#i-pause'")
+    print('PASS active page playback, pause, resume, sleep and stop on the same session')
+
+
 def satellite(c):
     """Only dry-run previews. Never submit or confirm a change."""
     words = {row.split('|')[0]: row.split('|') for row in (SERVER / 'customize.html').read_text(encoding='utf-8').splitlines()
@@ -578,7 +625,7 @@ def main():
     if args.shots:
         args.shots.mkdir(parents=True, exist_ok=True)
     with browser(args.shots) as c:
-        for check in [pairing, connection, navigation, satellite, keyboard, touch, focus, layout]:
+        for check in [pairing, connection, navigation, playback, satellite, keyboard, touch, focus, layout]:
             check(c)
         if args.shots:
             for name, kw in [

@@ -266,7 +266,7 @@
     session = sleepSession = null;
     sleepEndOfSurah = false;
     resumeOffset = 0;
-    const stopped = releaseElement(opts.companionAdhan);
+    const stopped = releaseElement(opts.companionAdhan || opts.pageOnly);
     if (!opts.replacing) {
       currentRadio = currentReciter = currentLocal = null;
       currentRadioId = '';
@@ -1552,6 +1552,11 @@
     requestSleepEndOfSurah,
     getSleepMode,
     togglePlay,
+    stopPageSurah(track) {
+      if (!track || track !== pageSurah()) return false;
+      stopAllPlayback({ pageOnly: true });
+      return true;
+    },
     stop,
     /** v5.3: the next start() fades in from near-silence over ms (element playback; native plays at its volume). */
     setNextFadeIn(ms) { pendingFadeMs = Math.max(0, Math.min(120000, Number(ms) || 0)); },
