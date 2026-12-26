@@ -564,8 +564,8 @@
   function getSleepStatus() {
     return api('/api/sleep/status');
   }
-  function replaceSleepMinutes(endsAt) {
-    return api('/api/sleep/replace-minutes', 'POST', { endsAt, requestedAt: Date.now() });
+  function replaceSleepMinutes(endsAt, track) {
+    return api('/api/sleep/replace-minutes', 'POST', { endsAt, track, requestedAt: Date.now() });
   }
   function controlSuhoor(action, occurrenceId) {
     return api('/api/power/suhoor', 'POST', { action, occurrenceId });
@@ -720,7 +720,10 @@
       _audioES = es;
       es.onopen = () => {
         _audioReconnectMs = 2500;
-        if (_audioES === es) reconcileAudioStatus();
+        if (_audioES === es) {
+          reconcileAudioStatus();
+          emitToListeners({ type: 'launcher-connected' });
+        }
         if (_audioES === es && adhanSubscribers) {
           api('/api/adhan/status').then(status => {
             if (_audioES === es && status.lastEnded) emitToListeners(status.lastEnded);

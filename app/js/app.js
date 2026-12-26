@@ -3035,7 +3035,7 @@
       pageSurah: !paused && !document.hidden && np ? np.pageSurah : '',
       pageReply,
       pageSleep: !!(!paused && !document.hidden && np && np.pageSleepEndOfSurah),
-      nowPlaying: np && np.active ? { title: np.title || '', sub: np.sub || '', playing: !!np.playing, mode: np.mode || '' } : null,
+      nowPlaying: np && np.active ? { title: np.title || '', sub: np.sub || (np.mode === 'surah' && !np.localKey && np.subtitle) || '', playing: !!np.playing, mode: np.mode || '' } : null,
       prayers: prayersSummary,
       mushaf: mst ? { page: mst.rightPage || mst.page || 1, leftPage: mst.leftPage || 0, surah: currentSurahNum(), juz: mst.juzNumber || 1, tafsirOpen: !!M.tafsirOpen } : null,
       reading: readingSummary()
@@ -3069,7 +3069,7 @@
         else if (pl.command === 'sleep') ok = await AE.requestSleepEndOfSurah(current) && current();
         else if (pl.command === 'pause' || pl.command === 'play') {
           const play = pl.command === 'play';
-          AE.togglePlay(pl.command);
+          const cancelResume = AE.togglePlay(pl.command);
           if (play && current() && !audioState().playing) {
             // A play() call can fail. Wait for the element's playing event.
             let unsubscribe;
@@ -3082,6 +3082,7 @@
             unsubscribe();
           }
           ok = current() && !!audioState().playing === play;
+          if (!ok && typeof cancelResume === 'function') cancelResume();
         }
       }
     } catch (_) {}
@@ -7567,7 +7568,9 @@
       try {
         b.onNativeAudioEvent((ev) => {
           if (!ev) return;
-          if (ev.type === 'reload-launcher') {
+          if (ev.type === 'launcher-connected') {
+            if ((audioState() || {}).pageSurah) reportRemoteSoon();
+          } else if (ev.type === 'reload-launcher') {
             reloadLauncher(ev.launcherRev);
           } else if (ev.type === 'next-room') {
             cycleDockRoom();

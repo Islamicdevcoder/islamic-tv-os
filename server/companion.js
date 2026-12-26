@@ -3683,7 +3683,7 @@ const SleepCtrl = (() => {
   function replaceMinutes(body) {
     const now = Date.now();
     if (!Number.isSafeInteger(body.requestedAt) || body.requestedAt > now || now - body.requestedAt > 3000 ||
-        !timer || endsAt <= now || endsAt !== body.endsAt || endOfSurah || !pageEligible(TvMedia.status().state))
+        !timer || endsAt <= now || endsAt !== body.endsAt || endOfSurah || !pageRef() || page.track !== body.track)
       fail(409, 'Sleep timer changed');
     clearTimeout(timer);
     timer = null;
@@ -3719,7 +3719,8 @@ const SleepCtrl = (() => {
       minutes = 0;
       endsAt = 0;
       console.log('[sleep] timer expired -> stopping audio & turning off screen');
-      TvMedia.handleStop();
+      // Expire the recitation and its saved resume without cancelling a prayer.
+      if (!TvMedia.status().state.isAdhan) TvMedia.handleStop(true);
       DisplayCtrl.setStep(2, { internal: true }).catch(() => {});
       TvMedia.emitEvent({ type: 'sleep-ended', ts: Date.now() });
     }, mins * 60000);

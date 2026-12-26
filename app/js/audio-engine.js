@@ -1046,7 +1046,7 @@
     }
     if (ev.type === 'sleep-ended') {
       suspended = recentStop = null;
-      if (state.active && state.mode !== 'adhan') stop();
+      if (state.active && state.mode !== 'adhan') stopAllPlayback({ pageOnly: true });
       sleepEndOfSurah = false;
       clearSleepTimer(true);
       publish({ sleepRemainingSec: 0, sleepEndOfSurah: false });
@@ -1165,7 +1165,9 @@
     sleepEndOfSurah = false;
     clearSleepTimer(true);
     publish({ sleepRemainingSec: 0, sleepEndOfSurah: false });
-    stop();
+    // A scheduled Adhan may already own PCM before its start event arrives.
+    if (forceElement && useNative()) stopAllPlayback({ pageOnly: true });
+    else stop();
     if (window.TvBridge && typeof window.TvBridge.setDisplayMode === 'function') {
       try { Promise.resolve(window.TvBridge.setDisplayMode(2)).catch(() => {}); } catch (_) {}
     } else if (window.TvBridge && typeof window.TvBridge.turnOffScreen === 'function') {
@@ -1214,7 +1216,7 @@
       const track = pageSurah(), deadline = sleepEndsAt;
       if (!track || !window.TvBridge.replaceSleepMinutes) return false;
       let released;
-      try { released = await window.TvBridge.replaceSleepMinutes(deadline); } catch (_) { return false; }
+      try { released = await window.TvBridge.replaceSleepMinutes(deadline, track); } catch (_) { return false; }
       if (!released || !released.replaced || deadline !== sleepEndsAt) return false;
       if (track !== pageSurah() || (stillCurrent && !stillCurrent())) {
         replacePendingSleep(0);
@@ -1519,6 +1521,10 @@
         attachHandlers(el, token);
         tryPlay(el, token, 0);
       }
+      // Only the request that started this attempt may cancel it on timeout.
+      if (command === 'play' && pageSurah()) return () => {
+        if (token === attempt && pageSurah()) togglePlay('pause');
+      };
     }
   }
 

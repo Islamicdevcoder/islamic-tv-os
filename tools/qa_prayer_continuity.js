@@ -630,7 +630,7 @@ function audioLauncher({ time, ctx, tv, ctrl }, sleep) {
     getPlatformCapabilities: () => ({ hasCompanion: true }), console: { warn: assert.fail },
     audioStop: async () => ctx.handleStop(), setDisplayMode: async step => steps.push(step),
     setSleepTimer: async arg => sleep.set(typeof arg === 'object' ? arg : { minutes: arg }),
-    replaceSleepMinutes: async endsAt => sleep.replaceMinutes({ endsAt, requestedAt: time.now }),
+    replaceSleepMinutes: async (endsAt, track) => sleep.replaceMinutes({ endsAt, track, requestedAt: time.now }),
     audioPlay: async (_, token) => {
       Object.assign(ctx.cur, { token, playing: true, isLive: false, isAdhan: false });
       ctx.emitAudio({ type: 'playing', token, rev: ++ctx.cur.rev });
@@ -1054,10 +1054,11 @@ test('Night Dim replaces the companion countdown once when the resumed page owns
 test('an old page choice cannot cancel a new timer, interrupt Adhan or control a replacement player', async () => {
   const f = await interruptSurah(false), remote = remoteSleepRig(f);
   await resumePage(f);
+  await remote.publish();
   await remote.change(90);
   f.deliver();
   const { time, ctx } = f.rig;
-  const old = { endsAt: f.sleep.status().endsAt, requestedAt: time.now };
+  const old = { endsAt: f.sleep.status().endsAt, track: f.engine.getState().pageSurah, requestedAt: time.now };
   time.now += 3001;
   assert.throws(() => f.sleep.replaceMinutes(old), /timer changed/);
   ctx.cur.isAdhan = true;
@@ -1124,4 +1125,235 @@ test('Off during Adhan respects its audio session and cancels only the saved sle
   });
   await resumePage(f, 'off');
   assert.equal(f.audio.plays, 1);
+});
+
+// Extensions to tools/qa_prayer_continuity.js. State transitions only, no timers or transport.
+async function beforePrayer(lead = 15000) {
+  const rig = adhanRig(), {time, ctx, due} = rig;
+  const native = nativeMedia(rig);
+  const f = {rig, ...native, ...audioLauncher(rig, native.sleep), flush: () => new Promise(r=>setImmediate(r))};
+  const remote = remoteSleepRig(f);
+  time.now = due - lead;
+  f.engine.playSurah({ id: 'test', name: 'fixture', mp3quranBase: 'mock:/' }, 2, {offset:20});
+  await f.flush();
+  f.audio.onloadedmetadata(); f.audio.onplaying();
+  await remote.publish();
+  const {pageRef} = await ctx.state();
+  assert.ok(pageRef);
+  return {...f, remote, pageRef};
+}
+test('remotely armed page end while scheduled Adhan is starting preserves native prayer', async () => {
+  const f = await beforePrayer();
+  const {ctx, time, due, ctrl, tv} = f.rig;
+  const armed = ctx.action({action:'end_of_surah', pageRef:f.pageRef});
+  await f.remote.receive();
+  assert.equal((await armed).owner, 'launcher');
+  f.deliver();
+  time.now = due;
+  await ctrl.launcherPlay('fajr');
+  assert.ok(ctx.cur.isAdhan && ctx.cur.playing);
+  assert.equal(tv.events.at(-1).type,'adhan-fired'); // not yet delivered to the launcher
+  const token = ctx.cur.token;
+  f.audio.onended();
+  await f.flush();
+  assert.equal(ctx.cur.token,token);
+  assert.equal(ctx.cur.isAdhan,true);
+  assert.equal(ctx.cur.playing,true);
+  assert.equal(tv.volume,12);
+  assert.equal(f.engine.getState().active,false);
+  f.deliver(); f.end();
+  assert.deepEqual(f.deliver().slice(-2), ['ended','adhan-ended']);
+  assert.equal(f.dua.hidden,false);
+});
+
+test('minute expiry partway into scheduled Adhan keeps it playing and suppresses later resume', async () => {
+  const f = await beforePrayer(14 * minute + 15000);
+  const {ctx, time, due, ctrl, tv} = f.rig;
+  const displays = [];
+  ctx.DisplayCtrl.setStep = async s => displays.push(s);
+  let expire;
+  ctx.setTimeout = (fn,ms) => { if (ms === 15 * minute) expire = fn; return 1; };
+  const timer = await f.remote.change(15);
+  f.deliver();
+  time.now = due;
+  await ctrl.launcherPlay('fajr');
+  f.deliver();
+  assert.ok(ctx.cur.isAdhan && ctx.cur.playing);
+  const token = ctx.cur.token;
+  time.now = timer.endsAt;
+  expire();
+  const events = f.deliver();
+  await f.flush();
+  assert.equal(ctx.cur.token,token);
+  assert.equal(ctx.cur.playing,true);
+  assert.equal(tv.volume,12);
+  assert.equal(f.sleep.status().mode,'off');
+  time.now = due + 2 * minute;
+  f.end();
+  assert.deepEqual(f.deliver().slice(-2), ['ended','adhan-ended']);
+  assert.equal(f.dua.hidden,false);
+  for(const timer of f.timers) if (timer.ms===45000) timer.fn();
+  await f.flush();
+  assert.equal(f.engine.getState().active,false);
+});
+
+test('a timed-out remote Resume does not start the element later', async () => {
+  const f = await beforePrayer();
+  const {ctx, time} = f.rig;
+  const pause = ctx.action({action:'pause',pageRef:f.pageRef});
+  await f.remote.receive(); await pause;
+  let fire;
+  f.remote.report.setTimeout=(fn,ms)=> {fire=()=>{time.now+=ms+1;fn()}; return 2};
+  const failed = assert.rejects(ctx.action({action:'resume',pageRef:f.pageRef}), /Playback changed/);
+  await f.remote.receive(async()=>{await f.flush(); assert.equal(f.engine.getState().loading,true); fire()});
+  await failed;
+  time.now+=1700;
+  if(f.audio.onplaying) f.audio.onplaying();
+  assert.equal(f.engine.getState().playing,false);
+  assert.equal(f.engine.getState().loading,false);
+});
+
+test('old minute handoff cannot consume the countdown after the launcher changes surah', async () => {
+  const f = await beforePrayer();
+  const {ctx, time} = f.rig;
+  const timer = await f.remote.change(15); f.deliver();
+  const bridge = f.ui.window.TvBridge;
+  let release;
+  const replace = bridge.replaceSleepMinutes;
+  bridge.replaceSleepMinutes = (...args) => new Promise((resolve,reject)=>{release=()=>replace(...args).then(resolve,reject)});
+  const pending = f.engine.requestSleepEndOfSurah();
+  f.engine.playSurah({id:'test',name:'fixture',mp3quranBase:'mock:/'}, 7, {offset:10});
+  await f.flush();
+  f.audio.onloadedmetadata(); f.audio.onplaying();
+  await f.remote.publish();
+  assert.notEqual((await ctx.state()).pageRef,f.pageRef);
+  release();
+  assert.equal(await pending,false);
+  assert.equal(f.sleep.status().endsAt,timer.endsAt);
+  assert.equal(f.engine.getSleepMode().mode,'minutes');
+});
+
+test('sleep expiry delivered after the start of Adhan does not send stop back to PCM',async()=>{
+  const f = await beforePrayer(15 * minute + 250);
+  const {ctx,time,due,ctrl,tv} = f.rig;
+  let expire;
+  ctx.DisplayCtrl.setStep = async () => {};
+  ctx.setTimeout = (fn,ms) => {if (ms === 15 * minute) expire = fn; return 1};
+  await f.remote.change(15);
+  f.deliver();
+  time.now = due;
+  expire();
+  await ctrl.launcherPlay('fajr');
+  const token = ctx.cur.token;
+  assert.ok(ctx.cur.isAdhan && ctx.cur.playing);
+  f.deliver();
+  await f.flush();
+  assert.equal(ctx.cur.token, token);
+  assert.equal(ctx.cur.isAdhan,true);
+  assert.equal(ctx.cur.playing,true);
+  assert.equal(tv.volume,12);
+  assert.equal(f.engine.getState().active,false);
+});
+
+test('an expired remote Resume must not cancel a later local attempt on the same surah', async()=>{
+  const f = await beforePrayer();
+  const {ctx,time} = f.rig;
+  const pause = ctx.action({action:'pause',pageRef:f.pageRef});
+  await f.remote.receive(); await pause;
+  let fire;
+  f.remote.report.setTimeout = (fn,ms) => {fire = () => {time.now+=ms+1;fn()};return 2};
+  const failed = assert.rejects(ctx.action({action:'resume',pageRef:f.pageRef}),/Playback changed/);
+  await f.remote.receive(async()=>{
+    await f.flush();
+    f.engine.togglePlay('pause');
+    f.engine.togglePlay('play');
+    fire();
+  });
+  await failed;
+  f.audio.onplaying();
+  assert.equal(f.engine.getState().playing,true);
+});
+
+test('a disconnected launcher cannot release its old countdown after reconnection', async()=>{
+  const f=await beforePrayer();
+  const {ctx}=f.rig;
+  const timer=await f.remote.change(15);f.deliver();
+  const bridge = f.ui.window.TvBridge;
+  let release;
+  const replace = bridge.replaceSleepMinutes;
+  bridge.replaceSleepMinutes = (...args) => new Promise((resolve,reject)=>{release=()=>replace(...args).then(resolve,reject)});
+  const pending = f.engine.requestSleepEndOfSurah();
+  f.sleep.resetPageReport();
+  release();
+  const accepted=await pending;
+  assert.equal(accepted,false);
+  assert.equal(f.sleep.status().endsAt,timer.endsAt);
+});
+
+test('restoring cached page playback cannot send an unscoped Stop before the first state refresh', async()=>{
+  const f=await beforePrayer(), {ctx,time,due,ctrl}=f.rig;
+  const html=read('server/customize.html'), store=new Map(), calls=[], nodes={};
+  const tv={id:'test',base:'fixture'};
+  const el=id=>nodes[id]||(nodes[id]={setAttribute:noop,addEventListener(name,cb){this[name]=cb;}});
+  const ui=vm.createContext({
+    Date:fixedDate(time),activeTv:()=>tv,tv,THEME_BG:{},$:el,setHTML:noop,esc:v=>v,refreshSoon:noop,
+    lsGet:k=>store.get(k), lsSet:(k,v)=>store.set(k,v), lsDel:k=>store.delete(k),
+    remoteAction:async body=>{calls.push(JSON.parse(JSON.stringify(body)));},
+    current:await ctx.state(), restoringTv:tv
+  });
+  vm.runInContext(section(html,'  function freshRemote()', '  async function refreshRemote(')+
+    section(html,'  function renderNowPlaying() {','  let volumeHudTimer')+
+    section(html,'  let playBusy = false;', '  function setDisplay(step) {')+
+    'let remote = freshRemote(); remote.np=npFrom(current.nowPlaying); remote.np.pageRef=current.pageRef;'+
+    'saveStateSnap(tv); remote=freshRemote(); hydrateStateSnap(tv);renderNowPlaying();this.restored=remote;',ui);
+  assert.ok(ui.restored.np.title && ui.restored.np.active && !ui.restored.loaded);
+  assert.equal(ui.restored.np.pageRef,undefined);
+  time.now=due;
+  await ctrl.launcherPlay('fajr');
+  assert.equal(ctx.cur.isAdhan,true);
+  if(!el('btn-stop').disabled) el('btn-stop').click();
+  for(const call of calls) await ctx.action(call);
+  assert.equal(ctx.cur.isAdhan,true);
+  assert.deepEqual(calls,[]);
+  assert.equal(el('btn-play').disabled,true);
+  vm.runInContext('remote.loaded=true;remote.np=npFrom(current.nowPlaying);remote.np.pageRef=current.pageRef;renderNowPlaying()',ui);
+  assert.equal(el('btn-stop').disabled,false);
+  assert.equal(el('btn-play').disabled,false);
+});
+
+test('the reciter on a resumed online surah survives the launcher and Remote mapping',async()=>{
+  const f=await interruptSurah(false), remote=remoteSleepRig(f);
+  await resumePage(f);
+  await remote.publish();
+  const {nowPlaying}=await f.rig.ctx.state();
+  const npFrom=vm.runInNewContext(section(read('server/customize.html'),'  function npFrom(np)', '  async function refreshRemote(')+'\nnpFrom');
+  assert.equal(f.engine.getState().subtitle,'fixture');
+  assert.equal(npFrom(nowPlaying).sub,'fixture');
+});
+
+test('a live launcher resends the current page track promptly after SSE reconnect',async()=>{
+  const f=await beforePrayer(), {ctx,time}=f.rig;
+  const src=read('app/js/tv-bridge.js');
+  const bridge=vm.createContext({ Date:fixedDate(time), _nativeAudio:true, _audioES:null, _audioReconnectTimer:null,
+    getPlatformCapabilities:()=>({hasCompanion:true}), document:{documentElement:{dataset:{}}}, base:'mock:',
+    adhanTerminal:()=>false, console:{warn:assert.fail}, EventSource:class { constructor(){bridge.es=this;} },
+    reconcileAudioStatus:noop, adhanSubscribers:0 });
+  vm.runInContext(section(src,'  let _audioTokenSeq =','  function reconcileAudioStatus(')+
+    section(src,'  function connectAudioEvents()','  let adhanSubscribers =')+
+    section(src,'  function onNativeAudioEvent(cb)','  function enqueueAudio('),bridge);
+  const page=f.remote.report;
+  let refresh;
+  Object.assign(page,{b:bridge, setTimeout(fn,ms){refresh=()=>{time.now+=ms;fn()};return 1;}});
+  vm.runInContext(section(app,'  let remoteSoonTimer =','  function handleReadingRemote(')+
+    section(app, '        b.onNativeAudioEvent((ev) => {','      } catch (e) { console.warn(e); }'),page);
+  assert.ok(bridge.es);
+  time.now+=1000;
+  f.sleep.resetPageReport();
+  assert.equal((await ctx.state()).pageRef,null);
+  bridge.es.onopen();
+  if(refresh){refresh();await ctx.report(page.body);}
+  const newRef=(await ctx.state()).pageRef;
+  assert.ok(newRef && newRef!==f.pageRef);
+  await assert.rejects(ctx.action({action:'stop',pageRef:f.pageRef}),/Playback changed/);
+  assert.equal(f.engine.getState().playing,true);
 });

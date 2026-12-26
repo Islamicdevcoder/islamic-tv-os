@@ -3780,7 +3780,10 @@ off:إيقاف الأذان|Turn off|Désactiver|Kapat|بند کریں|Matikan|�
     $('np-sub').textContent = sub;
     $('play-use').setAttribute('href', np.playing ? '#i-pause' : '#i-play');
     $('btn-play').setAttribute('aria-label', np.playing ? 'إيقاف مؤقت' : 'تشغيل');
-    $('btn-stop').disabled = !np.active;
+    // A cached title has no live track reference. Wait for this TV's first state.
+    const pending = !remote.loaded || remote.offline;
+    $('btn-play').disabled = np.active && pending;
+    $('btn-stop').disabled = !np.active || pending;
   }
   let volumeHudTimer;
   function showVolumeHud() {
@@ -3824,6 +3827,7 @@ off:إيقاف الأذان|Turn off|Désactiver|Kapat|بند کریں|Matikan|�
     setHTML($('sleep-chips'), SLEEP_OPTS.map(o => '<button type="button" class="chip" data-min="' + o.v + '">' + esc(o.v === '0' ? offWord(o.ar) : o.ar) + '</button>').join(''));
     qsa('#sleep-chips [data-min]').forEach(b => {
       const on = b.dataset.min === cur;
+      if (b.dataset.min === 'surah') b.disabled = !remote.loaded || remote.offline;
       b.classList.toggle('on', on);
       b.setAttribute('aria-pressed', String(on));
     });
