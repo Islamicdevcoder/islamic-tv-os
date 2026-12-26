@@ -2,6 +2,7 @@
 <resources>
     <string name="lang">ur</string>
     <string name="tv_remote">ٹی وی ریموٹ</string>
+    <string name="tv_address">ٹی وی کا آئی پی پتہ</string>
     <string name="pair_tv">ٹی وی جوڑیں</string>
     <string name="retry">دوبارہ کوشش کریں</string>
     <string name="choose_tv">اپنا ٹی وی منتخب کریں</string>

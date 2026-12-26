@@ -2,6 +2,7 @@
 <resources>
     <string name="lang">fa</string>
     <string name="tv_remote">کنترل تلویزیون</string>
+    <string name="tv_address">نشانی IP تلویزیون</string>
     <string name="pair_tv">اتصال تلویزیون</string>
     <string name="retry">تلاش دوباره</string>
     <string name="choose_tv">تلویزیون خود را انتخاب کنید</string>

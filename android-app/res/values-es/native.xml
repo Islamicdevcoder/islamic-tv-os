@@ -2,6 +2,7 @@
 <resources>
     <string name="lang">es</string>
     <string name="tv_remote">Mando de TV</string>
+    <string name="tv_address">Dirección IP del televisor</string>
     <string name="pair_tv">Vincular TV</string>
     <string name="retry">Reintentar</string>
     <string name="choose_tv">Elige tu TV</string>

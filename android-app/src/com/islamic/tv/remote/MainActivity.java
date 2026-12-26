@@ -65,10 +65,8 @@ import java.net.DatagramPacket;
 import java.net.DatagramSocket;
 import java.net.HttpURLConnection;
 import java.net.InetAddress;
-import java.net.InetSocketAddress;
 import java.net.InterfaceAddress;
 import java.net.NetworkInterface;
-import java.net.Socket;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -78,9 +76,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
-import java.util.concurrent.CompletionService;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ExecutorCompletionService;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -118,6 +114,7 @@ public class MainActivity extends Activity {
     private static final int REQ_NOTIFICATIONS = 1004;
     static final String PREFS = "islamic_tv_remote_prefs";
     private static final String KEY_HOST = "tv_url";
+    private static final String KEY_HOST_ID = "tv_device_id";
 
     private FrameLayout rootLayout;
     private WebView webView; // Live Studio and its built-in pairing page only.
@@ -186,7 +183,8 @@ public class MainActivity extends Activity {
     private static final int PARCHMENT_ACTIVE_TXT = 0xfffff9ee;
     private ValueCallback<Uri[]> filePathCallback;
     private PermissionRequest pendingWebPerm;
-    private boolean pendingQrOpen = false;
+    private int pendingWebPermGen;
+    private int pendingQrGen = -1;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final ExecutorService pool = Executors.newCachedThreadPool();
     private SharedPreferences prefs;
@@ -207,7 +205,12 @@ public class MainActivity extends Activity {
     private boolean pageLoaded = false;
     private boolean pageFinished = false;
     private boolean mainFrameError = false;
-    private boolean optimisticAttempt = false;
+    private volatile boolean selectOrigin;
+    private String loadingDeviceId = "";
+    private boolean pickerReady;
+    private boolean finderAuto;
+    private String wakeIp = "";
+    private Runnable onReturnToTv;
     private final AtomicInteger loadGen = new AtomicInteger(0);
     private Runnable offlineWatchTask = null;
     private Future<?> wakeTask;
@@ -240,27 +243,30 @@ public class MainActivity extends Activity {
         return out;
     }
 
-    private void startOfflineAutoWatch(final int gen) {
+    private boolean pickerActive(int gen) {
+        return resumed && pickerReady && gen == loadGen.get() && pairingPage();
+    }
+
+    private void startPicker(int gen) {
+        if (!pickerActive(gen) || !wakeIp.isEmpty()) return;
         cancelOfflineWatch();
-        offlineScreenVisible = true;
-        offlineScreenGen = gen;
+        String saved = prefs.getString(KEY_HOST, "");
+        if (finderAuto && isLanTv(Uri.parse(saved))) startOfflineAutoWatch(gen, saved);
+        startFinder(gen, finderAuto);
+    }
+
+    // Retry only the selected TV. Other rooms stay available for a tap.
+    private void startOfflineAutoWatch(final int gen, final String saved) {
         offlineWatchTask = new Runnable() {
             @Override public void run() {
-                if (!offlineScreenVisible || gen != loadGen.get() || isDestroyed() || isFinishing()) return;
-                final List<String> bases = savedTvBases();
-                if (bases.isEmpty()) return;
+                if (this != offlineWatchTask || !pickerActive(gen)) return;
                 pool.execute(() -> {
-                    String found = probeParallel(bases, 1200, 1500, Math.min(4, bases.size()), 2500);
+                    JSONObject health = checkedHealth(saved, 1500);
+                    boolean online = health != null && matchesSavedTv(health);
                     mainHandler.post(() -> {
-                        if (!offlineScreenVisible || gen != loadGen.get() || isDestroyed() || isFinishing()) return;
-                        if (found != null) {
-                            offlineScreenVisible = false;
-                            cancelOfflineWatch();
-                            saveTvBase(found);
-                            loadLiveUrl(found + "/customize", true);
-                        } else if (offlineWatchTask != null) {
-                            mainHandler.postDelayed(offlineWatchTask, 2800);
-                        }
+                        if (this != offlineWatchTask || !pickerActive(gen)) return;
+                        mainHandler.postDelayed(this, 2800);
+                        if (online) autoConnect(gen, saved, true);
                     });
                 });
             }
@@ -268,12 +274,34 @@ public class MainActivity extends Activity {
         mainHandler.postDelayed(offlineWatchTask, 2500);
     }
 
+    private void autoConnect(int gen, String base, boolean resumeSaved) {
+        final int finder = finderGen.get();
+        webView.evaluateJavascript("!!(window.__canAutoConnect && window.__canAutoConnect())", result -> {
+            if (!pickerActive(gen) || finder != finderGen.get() || !finderAuto || !wakeIp.isEmpty()) return;
+            if ("true".equals(result)) {
+                verifyAndLoadTv(base, base + "/customize", resumeSaved, 3000, text(R.string.tv_silent));
+            } else {
+                finderAuto = false;
+                cancelOfflineWatch();
+            }
+        });
+    }
+
+    private void cancelWake() {
+        if (wakeTask != null) wakeTask.cancel(true);
+        wakeTask = null;
+        wakeIp = "";
+    }
+
     private void wakeAndAutoConnect(final String mac, final String ip) {
         if (!lanIp(ip)) return;
         // Invalidate both in-flight discovery callbacks and the previous card's wake.
         final int gen = loadGen.incrementAndGet();
         cancelOfflineWatch();
-        if (wakeTask != null) wakeTask.cancel(true);
+        finderGen.incrementAndGet();
+        cancelWake();
+        wakeIp = ip;
+        finderAuto = false;
         final String base = "http://" + ip + ":8085";
         wakeTask = pool.submit(() -> {
             // Send a short 3-packet Wake-on-LAN burst and poll until the TV companion is online
@@ -282,13 +310,13 @@ public class MainActivity extends Activity {
                 if (attempt == 0 || attempt == 2 || attempt == 4) {
                     sendWakeOnLanNative(mac, ip, gen);
                 }
-                if (isIslamicTv(base, 700)) {
+                JSONObject health = checkedHealth(base, 700);
+                if (health != null && (!base.equals(prefs.getString(KEY_HOST, "")) || matchesSavedTv(health))) {
+                    String studio = studioUrl(base, base + "/customize", health.optString("deviceId"));
                     mainHandler.post(() -> {
                         if (gen != loadGen.get() || isDestroyed() || isFinishing()) return;
-                        offlineScreenVisible = false;
-                        cancelOfflineWatch();
-                        saveTvBase(base);
-                        loadLiveUrl(base + "/customize", false);
+                        wakeIp = "";
+                        loadLiveUrl(base, studio, true, health.optString("deviceId"));
                     });
                     return;
                 }
@@ -296,8 +324,9 @@ public class MainActivity extends Activity {
             }
             mainHandler.post(() -> {
                 if (!offlineScreenVisible || gen != loadGen.get() || isDestroyed() || isFinishing()) return;
+                wakeIp = "";
                 offlineScreenGen = gen;
-                if (resumed) startOfflineAutoWatch(gen);
+                startPicker(gen);
                 webView.evaluateJavascript(
                     "if(window.__onWakeTimeout)window.__onWakeTimeout('" + ip + "');", null);
             });
@@ -313,7 +342,6 @@ public class MainActivity extends Activity {
         prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
         vault = new PinVault(prefs);
         pool.execute(vault::restoreAll);
-        refreshFleetPins();
 
         sanctuaryBg = AppLook.background(this);
         sanctuaryLight = AppLook.light(this);
@@ -366,6 +394,7 @@ public class MainActivity extends Activity {
         webView.setWebChromeClient(new WebChromeClient() {
             @Override
             public void onPermissionRequest(PermissionRequest request) {
+                final int gen = loadGen.get();
                 mainHandler.post(() -> {
                     if (request == null) return;
                     String[] res = request.getResources();
@@ -373,7 +402,7 @@ public class MainActivity extends Activity {
                     for (String r : res) {
                         if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(r)) { wantsCam = true; break; }
                     }
-                    if (!cameraAllowed(request) || !wantsCam) { request.deny(); return; }
+                    if (gen != loadGen.get() || !cameraAllowed(request) || !wantsCam) { request.deny(); return; }
                     if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
                         request.grant(new String[]{ PermissionRequest.RESOURCE_VIDEO_CAPTURE });
                     } else {
@@ -382,8 +411,16 @@ public class MainActivity extends Activity {
                             pendingWebPerm = null;
                         }
                         pendingWebPerm = request;
+                        pendingWebPermGen = gen;
                         requestPermissions(new String[]{ Manifest.permission.CAMERA }, REQ_CAM);
                     }
+                });
+            }
+
+            @Override
+            public void onPermissionRequestCanceled(PermissionRequest request) {
+                mainHandler.post(() -> {
+                    if (pendingWebPerm == request) pendingWebPerm = null;
                 });
             }
 
@@ -418,7 +455,7 @@ public class MainActivity extends Activity {
                     if (!"GET".equals(request.getMethod()) || !matchesExpectedTvUrl(uri.toString())) {
                         return PhoneAssets.missing();
                     }
-                    return PhoneAssets.studio("http://" + uri.getEncodedAuthority(), guard);
+                    return PhoneAssets.studio("http://" + uri.getEncodedAuthority(), guard, selectOrigin);
                 }
                 if ("offline.invalid".equals(uri.getHost())) {
                     if ((offlineScreenVisible && (uri.toString().equals(LOCAL_PAGE + "jsQR.js")
@@ -446,13 +483,23 @@ public class MainActivity extends Activity {
             @Override
             public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
+                if (LOCAL_PAGE.equals(url) && offlineScreenVisible && !pickerReady) {
+                    final int pickerGen = offlineScreenGen;
+                    view.evaluateJavascript("!!window.__scanned", ready -> {
+                        if (pickerGen != loadGen.get() || pickerReady || !"true".equals(ready)) return;
+                        pickerReady = true;
+                        startPicker(pickerGen);
+                    });
+                    return;
+                }
                 final int gen = activeLoadGen;
                 runOnUiThread(() -> {
                     if (gen == 0 || gen != loadGen.get() || gen != activeLoadGen || isDestroyed() || isFinishing()) return;
                     if (!mainFrameError && matchesExpectedTvUrl(url)) {
                         pageLoaded = true;
                         pageFinished = true;
-                        optimisticAttempt = false;
+                        saveTvBase(currentTvBase);
+                        movedTvs.remove(currentTvBase, loadingDeviceId);
                         cancelLoadWatchdog();
                         probeStudio(gen);
                     }
@@ -645,8 +692,9 @@ public class MainActivity extends Activity {
                 + "r.getAttribute('data-theme')||'royal-navy',getComputedStyle(r).getPropertyValue('--gold').trim()].join('|')})()", report -> {
             if (isDestroyed() || isFinishing() || !AppLook.save(this, report)) return;
             updateModeBar();
-            // A search page left open behind the app is drawn again in the new language and colours.
-            if (offlineScreenVisible) showOfflineDiscoveryScreen(loadGen.incrementAndGet(), "", finderAuto);
+            if (offlineScreenVisible && wakeIp.isEmpty()) {
+                showOfflineDiscoveryScreen(loadGen.incrementAndGet(), "", finderAuto);
+            }
         });
     }
 
@@ -917,7 +965,7 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface public boolean hasPairedTv(String key) {
             if (!authorized(key)) return false;
-            return !savedTvBases().isEmpty();
+            return vault.hasSavedPairing(savedTvBases());
         }
         @JavascriptInterface public void openTvMode(String key) {
             if (!authorized(key)) return;
@@ -1001,13 +1049,32 @@ public class MainActivity extends Activity {
 
     private void showMode(boolean tv) {
         tvMode = tv;
-        if (!tv) pendingTvIntent = null; // leaving TV mode drops a job the TV never received
+        if (!tv) {
+            pendingTvIntent = null;
+            onReturnToTv = null;
+            finderGen.incrementAndGet();
+            fleetGeneration.incrementAndGet();
+            cancelOfflineWatch();
+            // Keep a loaded Studio (including unsaved edits). A search, wake or
+            // pending navigation must never finish behind the phone app.
+            if (studioStarted && (!pageFinished || !wakeIp.isEmpty())) {
+                loadGen.incrementAndGet();
+                cancelWake();
+                cancelDelayedSplash();
+                cancelLoadWatchdog();
+                if (offlineScreenVisible) webView.evaluateJavascript("if(window.stopCamera)window.stopCamera()", null);
+                offlineScreenVisible = pickerReady = studioStarted = false;
+                expectedLoadUrl = currentTvBase = "";
+                activeLoadGen = 0;
+                pageLoaded = pageFinished = false;
+                webView.stopLoading();
+            }
+        }
         updateModeBar();
         cancelGps();
         webView.setVisibility(tv ? View.VISIBLE : View.GONE);
         sanctuary.setVisibility(tv ? (sanctuary.isBackgroundAudioActive() ? View.INVISIBLE : View.GONE) : View.VISIBLE);
         if (!tv) {
-            if (offlineScreenVisible) webView.evaluateJavascript("if(window.stopCamera)window.stopCamera()", null);
             if (!sanctuaryLoaded) {
                 sanctuaryLoaded = true;
                 sanctuary.post(() -> {
@@ -1030,8 +1097,12 @@ public class MainActivity extends Activity {
 
     private void openTvMode() {
         showMode(true);
-        if (studioStarted) return;
+        if (studioStarted) {
+            if (pageFinished && studioCaps == 0) probeStudio(activeLoadGen);
+            return;
+        }
         studioStarted = true;
+        refreshFleetPins();
         if (savedTvBases().isEmpty()) {
             showOfflineDiscoveryScreen(loadGen.incrementAndGet(), "", true);
         } else {
@@ -1041,6 +1112,7 @@ public class MainActivity extends Activity {
 
     private boolean openTvLink(Uri uri) {
         if (!isLanTv(uri) || !"/customize".equals(uri.getEncodedPath())) return false;
+        pendingTvIntent = null;
         showMode(true);
         studioStarted = true;
         String base = "http://" + uri.getHost() + ":8085";
@@ -1097,12 +1169,7 @@ public class MainActivity extends Activity {
             studioCaps = 0;
             updateModeBar();
             cancelLoadWatchdog();
-            if (optimisticAttempt) {
-                optimisticAttempt = false;
-                scanLanAndLoad(currentTvBase);
-            } else {
-                showOfflineDiscoveryScreen(gen, offlineMsg);
-            }
+            showOfflineDiscoveryScreen(gen, offlineMsg, false, Uri.parse(failedUrl).getHost());
         });
     }
 
@@ -1124,7 +1191,12 @@ public class MainActivity extends Activity {
     }
 
     private void whenConnecting(Runnable task) {
-        mainHandler.post(() -> { if (pairingPage() || trustedPage()) task.run(); });
+        final int gen = loadGen.get();
+        final boolean picker = offlineScreenVisible;
+        mainHandler.post(() -> {
+            // A second tap on the same picker may supersede an in-flight wake.
+            if (resumed && (picker ? pairingPage() : gen == loadGen.get() && trustedPage())) task.run();
+        });
     }
 
     // Synchronous bridge reads run on WebView's bridge thread. Check the
@@ -1148,7 +1220,7 @@ public class MainActivity extends Activity {
         studioCaps = 0;
         if (!trustedPage()) { updateModeBar(); return; }
         webView.evaluateJavascript("!!(window.__itvIntent)", value -> {
-            if (gen != activeLoadGen || isDestroyed() || isFinishing()) return;
+            if (gen != activeLoadGen || gen != loadGen.get() || isDestroyed() || isFinishing()) return;
             studioCaps = "true".equals(value) ? 1 : -1;
             updateModeBar();
             deliverTvIntent();
@@ -1157,7 +1229,7 @@ public class MainActivity extends Activity {
 
     private void deliverTvIntent() {
         final String fragment = pendingTvIntent;
-        if (fragment == null || !tvMode || !pageFinished || !trustedPage() || studioCaps == 0) return;
+        if (fragment == null || !resumed || !tvMode || !pageFinished || !trustedPage() || studioCaps == 0) return;
         pendingTvIntent = null;
         // A job older than a minute (the TV took too long to answer) is dropped, never applied by surprise.
         if (SystemClock.elapsedRealtime() - pendingTvIntentAt > 60_000L) return;
@@ -1169,12 +1241,14 @@ public class MainActivity extends Activity {
     }
 
     private void whenTrusted(Runnable task) {
-        mainHandler.post(() -> { if (trustedPage()) task.run(); });
+        final int gen = loadGen.get();
+        mainHandler.post(() -> { if (gen == loadGen.get() && trustedPage()) task.run(); });
     }
 
     private void saveTvBase(String base) {
-        currentTvBase = base;
-        prefs.edit().putString(KEY_HOST, base).apply();
+        // Keep the ID from this connection's health response. A parallel fleet refresh
+        // can finish later and must not change the identity saved for this page.
+        prefs.edit().putString(KEY_HOST, base).putString(KEY_HOST_ID, loadingDeviceId).apply();
         updateModeBar();
         if (!tvMode && onSanctuaryPage()) {
             sanctuary.evaluateJavascript("if(window.syncPhoneMode)window.syncPhoneMode()", null);
@@ -1219,13 +1293,14 @@ public class MainActivity extends Activity {
         } catch (Exception ignored) {}
     }
 
-    private void loadLiveUrl(String fullUrl) {
-        loadLiveUrl(fullUrl, false);
-    }
-
-    private void loadLiveUrl(String fullUrl, boolean fallbackToScan) {
+    private void loadLiveUrl(String targetBase, String fullUrl, boolean select, String deviceId) {
         final int gen = loadGen.incrementAndGet();
-        final String targetBase = currentTvBase;
+        finderGen.incrementAndGet();
+        cancelOfflineWatch();
+        offlineScreenVisible = pickerReady = false;
+        currentTvBase = targetBase;
+        selectOrigin = select;
+        loadingDeviceId = PinVault.validId(deviceId) ? deviceId : "";
         expectedLoadUrl = fullUrl;
         runOnUiThread(() -> {
             if (gen != loadGen.get() || isDestroyed() || isFinishing()) return;
@@ -1240,8 +1315,7 @@ public class MainActivity extends Activity {
             studioCaps = 0;
             updateModeBar();
             applyModeColors();
-            optimisticAttempt = fallbackToScan;
-            long timeoutMs = fallbackToScan ? 5000L : 8000L;
+            long timeoutMs = 8000L;
             loadWatchdog = () -> {
                 if (gen != loadGen.get() || gen != activeLoadGen || isDestroyed() || isFinishing()) return;
                 if (!targetBase.equals(currentTvBase) || !fullUrl.equals(expectedLoadUrl)) return;
@@ -1251,12 +1325,8 @@ public class MainActivity extends Activity {
                 pageLoaded = false;
                 pageFinished = false;
                 webView.stopLoading();
-                if (optimisticAttempt) {
-                    optimisticAttempt = false;
-                    scanLanAndLoad(targetBase);
-                } else {
-                    showOfflineDiscoveryScreen(gen, text(R.string.tv_timeout));
-                }
+                pendingTvIntent = null;
+                showOfflineDiscoveryScreen(gen, text(R.string.tv_timeout), false, Uri.parse(targetBase).getHost());
             };
             mainHandler.postDelayed(loadWatchdog, timeoutMs);
             webView.loadUrl(fullUrl);
@@ -1280,7 +1350,7 @@ public class MainActivity extends Activity {
             }
             SharedPreferences.Editor editor = prefs.edit().putString(KEY_TVS, clean.toString());
             if (clean.length() == 0) {
-                editor.remove(KEY_HOST);
+                editor.remove(KEY_HOST).remove(KEY_HOST_ID);
                 currentTvBase = "";
             }
             editor.apply();
@@ -1297,57 +1367,75 @@ public class MainActivity extends Activity {
         } catch (org.json.JSONException ignored) {}
     }
 
-    private String wakeButtons() {
+    private String savedTvRows(String primaryIp) {
         StringBuilder buttons = new StringBuilder();
         final Context words = AppLook.words(this);
+        Set<String> shown = new LinkedHashSet<>();
         try {
             JSONArray tvs = new JSONArray(prefs.getString(KEY_TVS, "[]"));
             for (int i = 0; i < tvs.length(); i++) {
-                JSONObject tv = tvs.getJSONObject(i);
+                JSONObject tv = tvs.optJSONObject(i);
+                if (tv == null) continue;
                 String ip = tv.optString("ip"), mac = tv.optString("mac");
-                if (!lanIp(ip) || !mac.matches("[0-9a-fA-F]{12}")) continue;
-                buttons.append(PairingPage.savedTv(words::getString, tv.optString("name", ip), ip, mac));
+                if (!lanIp(ip) || !shown.add(ip)) continue;
+                if (!mac.matches("[0-9a-fA-F]{12}") || mac.equals("000000000000")) mac = "";
+                String row = PairingPage.savedTv(words::getString, tv.optString("name", ip), ip, mac);
+                if (primaryIp.equals(ip)) buttons.insert(0, row);
+                else buttons.append(row);
             }
         } catch (org.json.JSONException ignored) {}
+        if (lanIp(primaryIp) && !shown.contains(primaryIp)) {
+            buttons.insert(0, PairingPage.savedTv(words::getString, text(R.string.tv_named, primaryIp), primaryIp, ""));
+        }
         return buttons.toString();
+    }
+
+    private static String addressField(String address) {
+        return "<input id='ip' value='" + PairingPage.esc(address)
+                + "' dir='ltr' enterkeyhint='go' autocomplete='off' autocapitalize='off' spellcheck='false' placeholder='192.168.1.100'>";
     }
 
     private void showOfflineDiscoveryScreen(int gen, String msg) { showOfflineDiscoveryScreen(gen, msg, false); }
 
     private void showOfflineDiscoveryScreen(int gen, String msg, boolean auto) {
-        studioCaps = 0; // pairing / offline screen: the native bar is the way back to the phone app
-        updateModeBar();
-        String saved = prefs.getString(KEY_HOST, "");
-        String savedIp = saved.replace("http://", "").replace("https://", "").replace(":8085", "");
-        String wakes = wakeButtons();
-        String address = "<input id='ip' value='" + PairingPage.esc(savedIp) + "' placeholder='192.168.1.100'>";
-        final Context words = AppLook.words(this);
-        String html = PairingPage.search(words::getString, AppLook.theme(this), msg, wakes, address);
-        runOnUiThread(() -> {
-            if (gen != loadGen.get() || isDestroyed() || isFinishing()) return;
-            cancelDelayedSplash();
-            cancelLoadWatchdog();
-            currentTvBase = "";
-            expectedLoadUrl = "";
-            activeLoadGen = 0;
-            pageLoaded = false;
-            pageFinished = false;
-            optimisticAttempt = false;
-            offlineScreenVisible = true;
-            offlineScreenGen = gen;
-            showLocalPage(html);
-            if (resumed) {
-                if (!savedTvBases().isEmpty()) startOfflineAutoWatch(gen);
-                mainHandler.postDelayed(() -> { if (gen == loadGen.get()) startFinder(gen, auto); }, 350); // page first
-            } else finderAuto = auto;
-        });
+        showOfflineDiscoveryScreen(gen, msg, auto, "");
     }
 
-    private void verifyAndLoadTv(String base, String fullUrl, boolean fallbackToScan, int probeTimeoutMs, String failMsg) {
+    private void showOfflineDiscoveryScreen(int gen, String msg, boolean auto, String attemptedIp) {
+        if (gen != loadGen.get() || isDestroyed() || isFinishing()) return;
+        cancelDelayedSplash();
+        cancelLoadWatchdog();
+        cancelOfflineWatch();
+        cancelWake();
+        finderGen.incrementAndGet();
+        studioCaps = 0;
+        Uri saved = Uri.parse(prefs.getString(KEY_HOST, ""));
+        String savedIp = isLanTv(saved) ? saved.getHost() : "";
+        final Context words = AppLook.words(this);
+        String rows = savedTvRows(savedIp);
+        if (lanIp(attemptedIp) && !savedTvBases().contains("http://" + attemptedIp + ":8085")) {
+            rows = PairingPage.savedTv(words::getString, text(R.string.tv_named, attemptedIp), attemptedIp, "") + rows;
+        }
+        String address = lanIp(attemptedIp) ? attemptedIp : savedIp;
+        String html = PairingPage.search(words::getString, AppLook.theme(this), msg, rows,
+                addressField(address), auto && !savedIp.isEmpty());
+        currentTvBase = expectedLoadUrl = "";
+        activeLoadGen = 0;
+        pageLoaded = pageFinished = pickerReady = false;
+        offlineScreenVisible = true;
+        offlineScreenGen = gen;
+        finderAuto = auto;
+        showLocalPage(html);
+    }
+
+    private void verifyAndLoadTv(String base, String fullUrl, boolean resumeSaved, int probeTimeoutMs, String failMsg) {
         final int gen = loadGen.incrementAndGet();
         runOnUiThread(() -> {
             if (gen != loadGen.get() || isDestroyed() || isFinishing()) return;
-            offlineScreenVisible = false;
+            offlineScreenVisible = pickerReady = false;
+            onReturnToTv = null;
+            finderGen.incrementAndGet();
+            cancelWake();
             cancelOfflineWatch();
             cancelLoadWatchdog();
             cancelDelayedSplash();
@@ -1357,7 +1445,8 @@ public class MainActivity extends Activity {
             pageLoaded = false;
             pageFinished = false;
             mainFrameError = false;
-            optimisticAttempt = false;
+            studioCaps = 0;
+            updateModeBar();
             delayedSplash = () -> {
                 if (gen != loadGen.get() || pageLoaded || isDestroyed() || isFinishing()) return;
                 showLoadingSplash(gen);
@@ -1365,18 +1454,25 @@ public class MainActivity extends Activity {
             mainHandler.postDelayed(delayedSplash, 250);
         });
         pool.execute(() -> {
-            boolean alive = isIslamicTv(base, probeTimeoutMs);
-            String studio = alive ? studioUrl(base, fullUrl) : fullUrl;
+            JSONObject health = checkedHealth(base, probeTimeoutMs);
+            boolean alive = health != null && (!resumeSaved || matchesSavedTv(health));
+            String studio = alive ? studioUrl(base, fullUrl, health.optString("deviceId")) : fullUrl;
             runOnUiThread(() -> {
                 if (gen != loadGen.get() || isDestroyed() || isFinishing()) return;
                 cancelDelayedSplash();
-                if (alive) {
-                    saveTvBase(base);
-                    loadLiveUrl(studio, fallbackToScan);
-                } else if (fallbackToScan) {
-                    scanLanAndLoad(base);
+                if (!resumed) {
+                    // Network and address may change while the app is away. Recheck
+                    // on return before starting a Studio navigation.
+                    onReturnToTv = () -> {
+                        if (gen == loadGen.get()) verifyAndLoadTv(base, fullUrl, resumeSaved, probeTimeoutMs, failMsg);
+                    };
+                } else if (alive) {
+                    // A proven move resumes the saved TV but opens a different Studio origin.
+                    boolean sameOrigin = resumeSaved && base.equals(prefs.getString(KEY_HOST, ""));
+                    loadLiveUrl(base, studio, !sameOrigin, health.optString("deviceId"));
                 } else {
-                    showOfflineDiscoveryScreen(gen, failMsg);
+                    if (!resumeSaved) pendingTvIntent = null;
+                    showOfflineDiscoveryScreen(gen, failMsg, resumeSaved, Uri.parse(base).getHost());
                 }
             });
         });
@@ -1389,94 +1485,11 @@ public class MainActivity extends Activity {
                 text(R.string.tv_unreachable));
             return;
         }
-        scanLanAndLoad(null);
+        showOfflineDiscoveryScreen(loadGen.incrementAndGet(), "");
     }
 
-    private String probeParallel(List<String> bases, int connectTimeoutMs, int healthTimeoutMs, int poolSize, long totalTimeoutMs) {
-        if (bases.isEmpty()) return null;
-        int threads = Math.min(poolSize, bases.size());
-        ExecutorService scanner = Executors.newFixedThreadPool(threads);
-        CompletionService<String> ecs = new ExecutorCompletionService<>(scanner);
-        try {
-            for (String base : bases) {
-                ecs.submit(() -> {
-                    Uri u = Uri.parse(base);
-                    String ip = u.getHost();
-                    int port = u.getPort() > 0 ? u.getPort() : 8085;
-                    try (Socket s = new Socket()) {
-                        s.connect(new InetSocketAddress(ip, port), connectTimeoutMs);
-                        return isIslamicTv(base, healthTimeoutMs) ? base : null;
-                    } catch (Exception ignored) {
-                        return null;
-                    }
-                });
-            }
-            long deadline = System.currentTimeMillis() + totalTimeoutMs;
-            for (int i = 0; i < bases.size(); i++) {
-                long rem = deadline - System.currentTimeMillis();
-                if (rem <= 0) break;
-                try {
-                    Future<String> f = ecs.poll(rem, TimeUnit.MILLISECONDS);
-                    if (f == null) break;
-                    String r = f.get();
-                    if (r != null) return r;
-                } catch (Exception ignored) {}
-            }
-            return null;
-        } finally {
-            scanner.shutdownNow();
-        }
-    }
-
-    private void scanLanAndLoad(String skipBase) {
-        offlineScreenVisible = false;
-        cancelOfflineWatch();
-        final int gen = loadGen.incrementAndGet();
-        runOnUiThread(() -> {
-            if (gen != loadGen.get() || isDestroyed() || isFinishing()) return;
-            cancelDelayedSplash();
-            cancelLoadWatchdog();
-            currentTvBase = "";
-            expectedLoadUrl = "";
-            activeLoadGen = 0;
-            pageLoaded = false;
-            pageFinished = false;
-            mainFrameError = false;
-            optimisticAttempt = false;
-            showLoadingSplash(gen);
-        });
-        pool.execute(() -> {
-            Set<String> knownSet = new LinkedHashSet<>();
-            String saved = prefs.getString(KEY_HOST, "");
-            if (isLanTv(Uri.parse(saved)) && !saved.equals(skipBase)) knownSet.add(saved);
-            try {
-                JSONArray tvs = new JSONArray(prefs.getString(KEY_TVS, "[]"));
-                for (int i = 0; i < tvs.length(); i++) {
-                    JSONObject tv = tvs.optJSONObject(i);
-                    if (tv == null) continue;
-                    String ip = tv.optString("ip");
-                    if (!lanIp(ip)) continue;
-                    String base = "http://" + ip + ":8085";
-                    if (!base.equals(skipBase)) knownSet.add(base);
-                }
-            } catch (org.json.JSONException ignored) {}
-
-            if (!knownSet.isEmpty()) {
-                String hit = probeParallel(new ArrayList<>(knownSet), 1200, 1500, 48, 2000);
-                if (gen != loadGen.get()) return;
-                if (hit != null) {
-                    runOnUiThread(() -> {
-                        if (gen != loadGen.get() || isDestroyed() || isFinishing()) return;
-                        saveTvBase(hit);
-                        loadLiveUrl(hit + "/customize", false);
-                    });
-                    return;
-                }
-            }
-
-            // Then the whole home network, on a page that lists every TV as it answers.
-            showOfflineDiscoveryScreen(gen, "", true);
-        });
+    private boolean matchesSavedTv(JSONObject health) {
+        return TvTarget.matches(prefs.getString(KEY_HOST_ID, ""), health.optString("deviceId"));
     }
 
     private void showLoadingSplash(int gen) {
@@ -1513,12 +1526,12 @@ public class MainActivity extends Activity {
         }
     }
 
-    private boolean isIslamicTv(String base, int timeoutMs) {
+    private JSONObject checkedHealth(String base, int timeoutMs) {
         JSONObject health = tvHealth(base, timeoutMs);
         String id = health == null ? "" : health.optString("deviceId");
         if (PinVault.validId(id)) fleetIds.put(base, id);
         else fleetIds.remove(base);
-        return health != null;
+        return health;
     }
 
     private JSONObject tvHealth(String base, int timeoutMs) { return tvHealth(base, timeoutMs, timeoutMs, null); }
@@ -1612,7 +1625,7 @@ public class MainActivity extends Activity {
     // ── Finding every TV ──────────────────────────────────────────────────────────────────────────────────────
     private final AtomicInteger finderGen = new AtomicInteger();
     /** TVs that proved themselves at a new address: Studio gets the PIN once, because its own storage is per address. */
-    private final Set<String> movedTvs = ConcurrentHashMap.newKeySet();
+    private final ConcurrentHashMap<String, String> movedTvs = new ConcurrentHashMap<>();
 
     /** Tries every address on the home network. {@code onFound} runs on a worker thread, once per TV. */
     private void findTvs(int gen, Consumer<JSONObject> onFound, Runnable done) {
@@ -1656,40 +1669,50 @@ public class MainActivity extends Activity {
         if (answer == null || !MessageDigest.isEqual(expected.getBytes(StandardCharsets.UTF_8),
                 answer.optString("proof").getBytes(StandardCharsets.UTF_8))) return false;
         vault.rebind(base, id);
-        movedTvs.add(base);
+        movedTvs.put(base, id);
         return true;
     }
 
-    private String studioUrl(String base, String fullUrl) {
-        String id = fleetIds.get(base);
-        if (id == null || !fullUrl.equals(base + "/customize") || !movedTvs.remove(base)) return fullUrl;
+    private String studioUrl(String base, String fullUrl, String id) {
+        // A paused or superseded verification must not consume the handoff.
+        // Retire it only when this device's Studio finishes loading.
+        if (!fullUrl.equals(base + "/customize") || !PinVault.validId(id)
+                || !id.equals(movedTvs.get(base)) || !id.equals(fleetIds.get(base))) return fullUrl;
         String pin = vault.getForHost(base, id);
         return pin.isEmpty() ? fullUrl : fullUrl + "#pin=" + pin;
     }
 
-    /** Keeps the search page filled while it is open. {@code auto}: open the TV by itself when there is no choice to make. */
     private void startFinder(final int gen, final boolean auto) {
         final int finder = finderGen.incrementAndGet();
-        final List<String> found = java.util.Collections.synchronizedList(new ArrayList<>());
-        finderAuto = auto;
-        BooleanSupplier here = () -> offlineScreenVisible && gen == loadGen.get() && resumed && finder == finderGen.get();
+        final List<String> reachable = new ArrayList<>();
+        final JSONArray ips = new JSONArray();
+        final String saved = prefs.getString(KEY_HOST, "");
+        final String savedId = prefs.getString(KEY_HOST_ID, "");
+        BooleanSupplier here = () -> pickerActive(gen) && finder == finderGen.get();
         findTvs(finder, tv -> mainHandler.post(() -> {
             if (!here.getAsBoolean()) return;
+            ips.put(tv.optString("ip"));
             String base = "http://" + tv.optString("ip") + ":8085";
-            if (!tv.optBoolean("blocked")) found.add(base);
-            if (auto && tv.optBoolean("paired") && !tv.optBoolean("blocked")) { openFoundTv(base); return; }
+            if (!tv.optBoolean("blocked")) {
+                reachable.add(base);
+                // A moved TV must still pass the existing pairing proof.
+                if (auto && finderAuto && !saved.equals(base) && TvTarget.moved(savedId, tv.optString("id"), tv.optBoolean("paired"))) {
+                    autoConnect(gen, base, true);
+                }
+            }
             webView.evaluateJavascript("window.__tv&&window.__tv(" + tv + ")", null);
         }), () -> {
             if (!here.getAsBoolean()) return;
-            if (auto && found.size() == 1) { openFoundTv(found.get(0)); return; }
-            webView.evaluateJavascript("window.__scanned&&window.__scanned()", null);
-            mainHandler.postDelayed(() -> { if (here.getAsBoolean()) startFinder(gen, false); }, 6000);
+            webView.evaluateJavascript("window.__scanned&&window.__scanned(" + ips + ")", null);
+            boolean single = auto && TvTarget.onlyChoice(saved, ips.length(), reachable.size());
+            if (single) autoConnect(gen, reachable.get(0), false);
+            // Keep watching for the same moved TV. Never turn a multiple-choice
+            // first scan into an automatic selection when a room disappears.
+            if (!single && saved.isEmpty()) finderAuto = false;
+            mainHandler.postDelayed(() -> {
+                if (here.getAsBoolean()) startFinder(gen, finderAuto && !saved.isEmpty());
+            }, 6000);
         });
-    }
-    private boolean finderAuto;
-
-    private void openFoundTv(String base) {
-        verifyAndLoadTv(base, base + "/customize", false, 3000, text(R.string.tv_silent));
     }
 
     // Physical Android Volume Up/Down keys control the active LG TV directly!
@@ -1756,16 +1779,17 @@ public class MainActivity extends Activity {
             else finish();
             return;
         }
+        final int gen = loadGen.get();
         if (pairingPage()) {
             webView.evaluateJavascript("Boolean(window.__pairBack && window.__pairBack())", val -> {
-                if (pairingPage() && !"true".equals(val)) showMode(false);
+                if (gen == loadGen.get() && pairingPage() && !"true".equals(val)) showMode(false);
             });
             return;
         }
         if (pageLoaded && trustedPage()) {
             webView.evaluateJavascript("(function(){return window.__tvBack ? window.__tvBack() : (window.__onAndroidBack ? window.__onAndroidBack() : false);})()", val -> {
                 if (isDestroyed() || isFinishing()) return;
-                if (tvMode && !"true".equals(val)) showMode(false);
+                if (gen == loadGen.get() && trustedPage() && !"true".equals(val)) showMode(false);
             });
             return;
         }
@@ -1930,11 +1954,15 @@ public class MainActivity extends Activity {
             if (pendingWebPerm != null) {
                 PermissionRequest req = pendingWebPerm;
                 pendingWebPerm = null;
-                if (granted && cameraAllowed(req)) req.grant(new String[]{ PermissionRequest.RESOURCE_VIDEO_CAPTURE });
+                if (granted && pendingWebPermGen == loadGen.get() && cameraAllowed(req)) {
+                    req.grant(new String[]{ PermissionRequest.RESOURCE_VIDEO_CAPTURE });
+                }
                 else req.deny();
             }
-            if (pendingQrOpen) {
-                pendingQrOpen = false;
+            if (pendingQrGen != -1) {
+                int gen = pendingQrGen;
+                pendingQrGen = -1;
+                if (gen != loadGen.get() || !trustedPage()) return;
                 if (granted) {
                     whenTrusted(() -> webView.evaluateJavascript("if(window.__openQrScanner)window.__openQrScanner();", null));
                 } else {
@@ -2121,7 +2149,7 @@ public class MainActivity extends Activity {
                 if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
                     webView.evaluateJavascript("if(window.__openQrScanner)window.__openQrScanner();", null);
                 } else {
-                    pendingQrOpen = true;
+                    pendingQrGen = loadGen.get();
                     requestPermissions(new String[]{ Manifest.permission.CAMERA }, REQ_CAM);
                 }
             });
@@ -2202,8 +2230,10 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void findTvs() {
             whenTrusted(() -> {
                 String origin = currentTvBase;
-                MainActivity.this.findTvs(finderGen.incrementAndGet(), tv -> mainHandler.post(() -> {
-                    if (trustedPage() && origin.equals(currentTvBase))
+                if (!resumed) return;
+                final int finder = finderGen.incrementAndGet();
+                MainActivity.this.findTvs(finder, tv -> mainHandler.post(() -> {
+                    if (finder == finderGen.get() && resumed && trustedPage() && origin.equals(currentTvBase))
                         webView.evaluateJavascript("window.__onTvFound&&window.__onTvFound(" + tv + ")", null);
                 }), () -> {});
             });
@@ -2213,10 +2243,25 @@ public class MainActivity extends Activity {
             if (boundDevice(base, deviceId)) vault.saveForHost(base, deviceId, pin);
         }
 
+        /** Selecting another connection method cancels a pending automatic choice or wake. */
+        @JavascriptInterface
+        public void chooseManually() {
+            mainHandler.post(() -> {
+                if (!pairingPage()) return;
+                finderAuto = false;
+                cancelOfflineWatch();
+                if (!wakeIp.isEmpty()) {
+                    offlineScreenGen = loadGen.incrementAndGet();
+                    cancelWake();
+                    startPicker(offlineScreenGen);
+                }
+            });
+        }
+
         @JavascriptInterface
         public void connectQr(String link) {
             mainHandler.post(() -> {
-                if (!pairingPage()) return;
+                if (!resumed || !pairingPage()) return;
                 if (link == null || link.length() > 4096 || !openTvLink(Uri.parse(link))) {
                     Toast.makeText(MainActivity.this, text(R.string.bad_qr), Toast.LENGTH_SHORT).show();
                 }
@@ -2239,7 +2284,7 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void rescanLan() {
-            whenConnecting(() -> scanLanAndLoad(null));
+            whenConnecting(() -> showOfflineDiscoveryScreen(loadGen.incrementAndGet(), ""));
         }
     }
 
@@ -2247,6 +2292,12 @@ public class MainActivity extends Activity {
     protected void onPause() {
         super.onPause();
         resumed = false;
+        if (!wakeIp.isEmpty()) {
+            offlineScreenGen = loadGen.incrementAndGet();
+            String ip = wakeIp;
+            cancelWake();
+            webView.evaluateJavascript("window.__onWakeCancelled&&window.__onWakeCancelled('" + ip + "')", null);
+        }
         finderGen.incrementAndGet();
         cancelOfflineWatch();
     }
@@ -2255,10 +2306,13 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         resumed = true;
-        if (offlineScreenVisible && offlineScreenGen == loadGen.get()) {
-            if (!savedTvBases().isEmpty()) startOfflineAutoWatch(offlineScreenGen);
-            startFinder(offlineScreenGen, finderAuto);
-        }
+        if (!tvMode) return;
+        if (onReturnToTv != null) {
+            Runnable retry = onReturnToTv;
+            onReturnToTv = null;
+            retry.run();
+        } else if (offlineScreenVisible) startPicker(offlineScreenGen);
+        else if (pageFinished) deliverTvIntent();
     }
 
     @Override

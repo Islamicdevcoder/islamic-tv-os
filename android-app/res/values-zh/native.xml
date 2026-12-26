@@ -2,6 +2,7 @@
 <resources>
     <string name="lang">zh</string>
     <string name="tv_remote">电视遥控</string>
+    <string name="tv_address">电视的 IP 地址</string>
     <string name="pair_tv">配对电视</string>
     <string name="retry">重试</string>
     <string name="choose_tv">选择电视</string>

@@ -158,7 +158,9 @@ final class PhoneAssets {
 
     // addJavascriptInterface is exposed to every frame. Enforce a frame-free
     // Studio document before any page script runs, and never follow redirects.
-    static WebResourceResponse studio(String base, String guard) {
+    static WebResourceResponse studio(String base, String guard, boolean selectOrigin) {
+        // A picker tap or a QR code selects this TV even if its Studio last controlled a peer.
+        if (selectOrigin) guard += TvTarget.SELECT_ORIGIN;
         HttpURLConnection connection = null;
         try {
             connection = (HttpURLConnection) new URL(base + "/customize").openConnection();

@@ -2,6 +2,7 @@
 <resources>
     <string name="lang">fr</string>
     <string name="tv_remote">Télécommande TV</string>
+    <string name="tv_address">Adresse IP du téléviseur</string>
     <string name="pair_tv">Associer la télé</string>
     <string name="retry">Réessayer</string>
     <string name="choose_tv">Choisissez votre télé</string>

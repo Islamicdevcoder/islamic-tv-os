@@ -2,6 +2,7 @@
 <resources>
     <string name="lang">ru</string>
     <string name="tv_remote">Пульт ТВ</string>
+    <string name="tv_address">IP-адрес телевизора</string>
     <string name="pair_tv">Подключить ТВ</string>
     <string name="retry">Повторить</string>
     <string name="choose_tv">Выберите телевизор</string>

@@ -2,6 +2,7 @@
 <resources>
     <string name="lang">en</string>
     <string name="tv_remote">TV Remote</string>
+    <string name="tv_address">TV IP address</string>
     <string name="pair_tv">Pair TV</string>
     <string name="retry">Retry</string>
     <string name="choose_tv">Choose your TV</string>

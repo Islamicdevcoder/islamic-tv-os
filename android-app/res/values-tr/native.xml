@@ -2,6 +2,7 @@
 <resources>
     <string name="lang">tr</string>
     <string name="tv_remote">TV Kumandası</string>
+    <string name="tv_address">TV IP adresi</string>
     <string name="pair_tv">TV\'yi eşle</string>
     <string name="retry">Tekrar dene</string>
     <string name="choose_tv">TV\'nizi seçin</string>

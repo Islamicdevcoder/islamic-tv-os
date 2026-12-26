@@ -2,6 +2,7 @@
 <resources>
     <string name="lang">bn</string>
     <string name="tv_remote">টিভি রিমোট</string>
+    <string name="tv_address">টিভির আইপি ঠিকানা</string>
     <string name="pair_tv">টিভি যুক্ত করুন</string>
     <string name="retry">আবার চেষ্টা করুন</string>
     <string name="choose_tv">আপনার টিভি বেছে নিন</string>

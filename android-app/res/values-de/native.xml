@@ -2,6 +2,7 @@
 <resources>
     <string name="lang">de</string>
     <string name="tv_remote">TV-Fernbedienung</string>
+    <string name="tv_address">IP-Adresse des Fernsehers</string>
     <string name="pair_tv">TV koppeln</string>
     <string name="retry">Erneut versuchen</string>
     <string name="choose_tv">Fernseher auswählen</string>

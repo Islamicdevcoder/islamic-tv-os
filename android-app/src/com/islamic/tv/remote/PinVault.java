@@ -10,6 +10,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.KeyStore;
 import java.util.HashMap;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import javax.crypto.Cipher;
@@ -110,6 +111,21 @@ final class PinVault {
         for (String key : prefs.getAll().keySet()) {
             if (key.startsWith(PREFIX)) get(key.substring(PREFIX.length()));
         }
+    }
+
+    // The phone's paired indicator must not light up merely because Studio
+    // saved a room during boot. Check host bindings without opening the vault.
+    synchronized boolean hasSavedPairing(List<String> bases) {
+        if (bases.isEmpty()) return false;
+        for (String base : sessionHosts.values()) {
+            if (bases.contains(base)) return true;
+        }
+        for (Map.Entry<String, ?> entry : prefs.getAll().entrySet()) {
+            if (!entry.getKey().startsWith(HOST) || !bases.contains(entry.getValue())) continue;
+            String id = entry.getKey().substring(HOST.length());
+            if (validId(id) && !sessionHosts.containsKey(id) && prefs.contains(PREFIX + id)) return true;
+        }
+        return false;
     }
 
     // The health endpoint alone cannot establish a pairing. Credentials created

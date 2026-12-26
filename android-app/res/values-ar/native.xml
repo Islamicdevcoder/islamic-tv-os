@@ -2,6 +2,7 @@
 <resources>
     <string name="lang">ar</string>
     <string name="tv_remote">ريموت التلفاز</string>
+    <string name="tv_address">عنوان IP للتلفاز</string>
     <string name="pair_tv">ربط التلفاز</string>
     <string name="retry">إعادة المحاولة</string>
     <string name="choose_tv">اختر التلفاز</string>

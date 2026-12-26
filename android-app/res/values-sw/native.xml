@@ -2,6 +2,7 @@
 <resources>
     <string name="lang">sw</string>
     <string name="tv_remote">Rimoti ya TV</string>
+    <string name="tv_address">Anwani ya IP ya TV</string>
     <string name="pair_tv">Unganisha TV</string>
     <string name="retry">Jaribu tena</string>
     <string name="choose_tv">Chagua TV yako</string>

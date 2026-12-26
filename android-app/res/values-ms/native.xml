@@ -2,6 +2,7 @@
 <resources>
     <string name="lang">ms</string>
     <string name="tv_remote">Alat Kawalan TV</string>
+    <string name="tv_address">Alamat IP TV</string>
     <string name="pair_tv">Pasangkan TV</string>
     <string name="retry">Cuba lagi</string>
     <string name="choose_tv">Pilih TV anda</string>
