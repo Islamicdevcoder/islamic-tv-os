@@ -4212,7 +4212,7 @@
     }
     if (!YT.filtersBuilt) {
       YT.filtersBuilt = true;
-      $('#yt-filters').innerHTML = ['<button class="chip is-on" data-focusable data-zone="ytf" data-action="ytFilter" data-arg="all">' + ic('star') + 'الكل · أحدث الدروس</button>']
+      $('#yt-filters').innerHTML = ['<button class="chip is-on" data-focusable data-zone="ytf" data-action="ytFilter" data-arg="all">' + ic('star') + '<span data-i18n="sl.all">' + esc(T('sl.all')) + '</span></button>']
         .concat(DATA.sheikhs.map((s) => '<button class="chip" data-focusable data-zone="ytf" data-action="ytFilter" data-arg="' + esc(s.id) + '">' +
           '<span class="avatar' + (s.avatar ? ' has-img' : '') + '" style="--av:' + esc(s.accentColor || '#D4AF37') + '">' +
           (s.avatar ? '<img alt="" loading="lazy" decoding="async" width="38" height="38" src="' + esc(s.avatar) + '">' : esc(initials(s))) +
@@ -4224,6 +4224,7 @@
     }
     const c = YT.cache[YT.filter];
     if (!c || Date.now() - c.at > 20 * 60000) loadYt(YT.filter);
+    else renderYtGrid(c.videos, c.note, true);
   }
   /** Use companion media endpoints only after a successful health check. */
   function reachableCompanionBase() {
@@ -4260,6 +4261,13 @@
   function relDate(v) {
     const t = Date.parse(v);
     if (!t) return '';
+    if (S.lang && S.lang !== 'ar') {
+      const date = new Date(t);
+      try {
+        return N(date.toLocaleDateString(S.lang + '-u-nu-latn-ca-gregory',
+          { year: 'numeric', month: 'short', day: 'numeric' }));
+      } catch (_) { return N(date.toISOString().slice(0, 10)); }
+    }
     const days = Math.floor((Date.now() - t) / 86400000);
     if (days <= 0) return 'اليوم';
     if (days === 1) return 'أمس';
@@ -4297,8 +4305,8 @@
       let note = '';
       if (!videos.length) {
         videos = featuredFor(sh);
-        note = 'لا يتوفر اتصال الآن · نعرض مختارات من دروس المشايخ';
-      } else if (res.fromCache) note = 'آخر نسخة محفوظة من الدروس';
+        note = 'ytFeaturedNote';
+      } else if (res.fromCache) note = 'ytCachedNote';
       YT.cache[filter] = { videos: videos, note: note, at: Date.now() };
       renderYtGrid(videos, note, true);
     });
@@ -4310,12 +4318,12 @@
       if (grid._sig === '__empty__') return;
       grid._sig = '__empty__';
       grid._html = '';
-      grid.innerHTML = '<p class="room-note">لا توجد دروس متاحة الآن. حاول لاحقاً.</p>';
+      grid.innerHTML = '<p class="room-note" data-i18n="ytEmpty">' + esc(T('ytEmpty')) + '</p>';
       invalidateFocusCache();
       return;
     }
     const nowMs = Date.now();
-    let sig = (note || '') + '|' + S.digits + '|' + Math.floor(nowMs / 3600000);
+    let sig = (note || '') + '|' + S.lang + '|' + S.digits + '|' + Math.floor(nowMs / 3600000);
     for (let i = 0; i < videos.length; i++) {
       const v = videos[i];
       sig += '|' + v.id + ':' + (v.title || '') + ':' + (v.duration || '') + ':' + (v.published || '');
@@ -4326,15 +4334,15 @@
     const prevScroll = sc ? sc.scrollTop : 0;
     const hadFocus = Focus.cur && grid.contains(Focus.cur);
     const focusedId = hadFocus ? (Focus.cur.dataset.id || Focus.cur.dataset.arg || '') : '';
-    const html = (note ? '<p class="room-note inline">' + esc(note) + '</p>' : '') + videos.map((v) => {
+    const html = (note ? '<p class="room-note inline" data-i18n="' + esc(note) + '">' + esc(T(note)) + '</p>' : '') + videos.map((v) => {
       const sh = v.sheikh || DATA.sheikhs.find((s) => (v.channelId && s.channelId === v.channelId) || (v.sheikhId && s.id === v.sheikhId)) || null;
-      const sheikhName = sh ? sh.name : (v.author || 'درس علمي');
+      const sheikhName = sh ? sh.name : (v.author || T('heweny.single'));
       const avatar = sh && sh.avatar ? sh.avatar : '';
       const pubMs = v.published ? Date.parse(v.published) : NaN;
-      const isNew = !isNaN(pubMs) && (nowMs - pubMs) < 48 * 3600 * 1000;
+      const isNew = !isNaN(pubMs) && pubMs <= nowMs && (nowMs - pubMs) < 48 * 3600 * 1000;
       return '<button class="yt-card" data-focusable data-zone="ytg" data-action="ytOpen" data-arg="' + esc(v.id) + '" data-id="' + esc(v.id) + '">' +
         '<span class="yt-thumb"><img loading="lazy" decoding="async" width="320" height="180" alt="" src="' + esc(v.thumb) + '" data-fb="' + esc(v.fallbackThumb || '') + '">' +
-        (isNew ? '<span class="yt-new">جديد</span>' : '') +
+        (isNew ? '<span class="yt-new" data-i18n="ytNew">' + esc(T('ytNew')) + '</span>' : '') +
         '<span class="yt-play">' + ic('play') + '</span>' + (v.duration ? '<span class="yt-dur">' + esc(v.duration) + '</span>' : '') + '</span>' +
         '<span class="yt-body"><span class="yt-title">' + esc(v.title) + '</span><span class="yt-meta">' +
         '<span class="yt-sheikh" style="--av:' + esc((sh && sh.accentColor) || '#D4AF37') + '">' +
@@ -5670,6 +5678,9 @@
 
   /* ══════════════════════════════════════════════════════════ modals: picker & settings */
   function openModal(el) {
+    // Opening a layer under a stationary pointer can fire mouseover without
+    // a mouse move. Keep the dialog's chosen focus until the pointer moves.
+    pointerEnabled = false;
     invalidateFocusCache();
     ensureDomI18n(el);
     if (!el._iconsHydrated) { hydrateIcons(el); el._iconsHydrated = true; }
@@ -5734,6 +5745,7 @@
     $('#picker-title').textContent = o.title;
     $('#picker-sub').textContent = o.sub || '';
     const grid = $('#picker-grid');
+    grid.classList.toggle('is-surah-index', !!o.surahIndex);
     grid.style.setProperty('--cols', o.cols || 4);
     grid.innerHTML = o.items.map((it, i) =>
       '<button class="pk-item' + (it.selected ? ' is-selected' : '') + '" data-focusable data-zone="pk" data-action="pickerPick" data-arg="' + i + '">' +
@@ -5787,7 +5799,7 @@
     return DATA.surahs.map((s) => ({ num: +s.num, label: surahName(s.num) || s.name, sub: [s.type ? T(s.type === 'مدنية' ? 'madani' : 'makki', null, s.type) : '', s.ayahs ? T('ayahsN', { n: N(s.ayahs) }, N(s.ayahs) + ' آية') : '', s.startPage ? T('pageAbbr', { n: N(s.startPage) }, 'ص ' + N(s.startPage)) : ''].filter(Boolean).join(' · '), selected: +s.num === selected, value: +s.num }));
   }
   function pickSurah() {
-    openPicker({ title: T('surahIndex', null, 'فهرس السور'), sub: T('surahIndexSub', null, 'اختر سورة لفتح صفحتها في المصحف'), cols: 5, items: surahItems(currentSurahNum()), onPick: (it) => me('goToSurah', it.value) });
+    openPicker({ title: T('surahIndex', null, 'فهرس السور'), sub: T('surahIndexSub', null, 'اختر سورة لفتح صفحتها في المصحف'), cols: 5, surahIndex: true, items: surahItems(currentSurahNum()), onPick: (it) => me('goToSurah', it.value) });
   }
   function pickJuz() {
     const cur = (M.st && M.st.juzNumber) || 1;
@@ -6846,7 +6858,7 @@
       onPick: (it) => { AU.reciterId = it.value; S.audioReciter = it.value; saveSettings(); renderPlayer(); }
     }),
     audioPickSurah: () => openPicker({
-      title: T('chooseSurah'), sub: T('pickSurahSub'), cols: 5, items: surahItems(AU.surah),
+      title: T('chooseSurah'), sub: T('pickSurahSub'), cols: 5, surahIndex: true, items: surahItems(AU.surah),
       onPick: (it) => { AU.surah = it.value; renderPlayer(); }
     }),
     audioPlaySurah: () => playSurah(),
@@ -7140,6 +7152,7 @@
     }
   }
   function onKey(e) {
+    if (e.key === 'Tab' || e.keyCode === 9) pointerEnabled = false;
     if (e.keyCode || (e.key && e.key !== 'Unidentified')) reportActivityDirect(e, 'launcher-key');
     if (familyOpen()) {
       window.FamilySync.onKey(e);
@@ -7348,7 +7361,12 @@
       if (dx * dx + dy * dy > 64) {
         lastPtrX = x;
         lastPtrY = y;
+        const resumePointer = !pointerEnabled;
         pointerEnabled = true;
+        if (resumePointer) {
+          const el = e.target.closest && e.target.closest('[data-focusable]');
+          if (el && el !== Focus.cur && inLayer(el) && isUsable(el)) setFocus(el, { noScroll: true });
+        }
         if (RM.open) wakeReadingControls();
         if (ND.open && !DF.open) wakeNightDim();
         if (activeRoom === 'mushaf' && !ND.open) wakeMushafZen();
@@ -8054,7 +8072,7 @@
             if (YT.cache.all || !res || res.ok === false || !Array.isArray(res.videos)) return;
             const videos = res.videos.map(normVideo).filter((v) => v.id && v.sheikh);
             if (!videos.length) return;
-            YT.cache.all = { videos: videos, note: res.fromCache ? T('ytCachedNote') : '', at: Date.now() };
+            YT.cache.all = { videos: videos, note: res.fromCache ? 'ytCachedNote' : '', at: Date.now() };
           });
         }
       }, 1800);
@@ -8302,7 +8320,7 @@
     getBaseData: () => ({
       sheikhs: BASE_DATA.sheikhs.map((s) => ({ id: s.id, name: s.name, specialty: s.specialty || '', img: s.avatar || '', accent: s.accentColor || '' })),
       radios: BASE_DATA.radios.map((r) => ({ id: r.id, name: radioText(r, 'name'), subtitle: radioText(r, 'subtitle'), img: r.art || '' })),
-      channels: BASE_DATA.channels.map((c) => ({ id: c.id, name: channelText(c, 'name'), subtitle: channelText(c, 'subtitle'), img: c.art || '' }))
+      channels: BASE_DATA.channels.filter((c) => liveFromDish() || canOpenLive(c)).map((c) => ({ id: c.id, name: channelText(c, 'name'), subtitle: channelText(c, 'subtitle'), img: c.art || '' }))
     }),
     applyLocalCustom: (customObj) => {
       lastCustomSig = null;

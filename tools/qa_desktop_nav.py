@@ -122,6 +122,8 @@ def tabs(p):
         p.check(f"!q('#room-{room} h1')||q('#room-{room} h1').textContent===q('#dock [data-arg={tab}] span').textContent", f"the title of {tab} is not the tab's name")
     # What each place holds. The old last tab's Studio and TV card are gone from the rooms.
     p.check("qa('#ch-fav .ch-card').length>=5 && !q('#room-channels .radio-card')", "Live lacks channels, or still has the radios")
+    p.check("app().getBaseData().channels.map(c=>c.id).sort().join()===qa('#ch-fav .ch-card').map(b=>b.dataset.arg).sort().join()",
+            "the default content editor should list exactly the channels this desktop can open")
     p.check("!q('#room-channels .pc-studio, #room-channels .pc-tvcard, .pc-tvcard') && !qa('#room-tv,#ql-tv,[data-action=screenOff],.key').some(seen)", "the Studio, the TV card or TV-only parts still show")
     p.tab("quran")
     p.check("['#m-rail','#book','#mb-play'].every(s=>seen(q(s)))", "the Mushaf lost its page or tools")
@@ -307,6 +309,10 @@ def keyboard(p):
         on("#settings-modal .modal-head button", "Shift+Tab skipped Close")
         p.key("Tab", shift=True)
         p.check("q('#settings-body').contains(document.activeElement) && visibleFocus() && q('#settings-body').scrollTop>0", f"{where}: reverse wrap lost the last control")
+        # Scroll can put another control under a motionless mouse. The next
+        # Tab must still start from the highlighted, keyboard-selected row.
+        p.js("q('#set-uimode button').dispatchEvent(new MouseEvent('mouseover',{bubbles:true}));1")
+        p.check("app().v54.focused()===document.activeElement", f"{where}: a stationary pointer stole keyboard focus")
         p.key("Tab")
         on("#settings-modal .modal-head button", "Tab escaped the last row")
         if newtab:

@@ -981,6 +981,12 @@ html.is-mobile-portrait[data-mobile-ux] #khatmah-body .khr-replan span { white-s
   overflow-wrap: anywhere;
 }
 #stage:not(.is-mobile-portrait) .pk-item { min-height: 92px; }
+/* A transliterated surah name can wrap after its prefix and again in the name. */
+#stage:not(.is-mobile-portrait) #picker-grid.is-surah-index .pk-text b {
+  display: block;
+  overflow: visible;
+  word-wrap: break-word;
+}
 
 /* neon-014 — phone Studio: 44px touch targets; the visible switch track keeps its 30px height */
 #stage.is-mobile-portrait .pc-switch {

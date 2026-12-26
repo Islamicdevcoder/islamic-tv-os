@@ -3428,6 +3428,21 @@
   });
   // v6.6 · the main sections (sections.js), the editions' names, and the words every edition shares. Same language order.
   Object.assign(interfaceStrings, {
+    "ytNew": ["جديد","New","Nouveau","Yeni","نیا","Baru","নতুন","Baharu","Новое","Neu","新","Nuevo","تازه","नया","Mpya"],
+    "ytEmpty": [
+      "لا توجد دروس متاحة الآن. حاول لاحقًا.","No lessons are available right now. Try again later.","Aucun cours disponible pour le moment. Réessayez plus tard.",
+      "Şu anda ders yok. Daha sonra tekrar deneyin.","فی الحال کوئی درس دستیاب نہیں۔ بعد میں دوبارہ کوشش کریں۔","Belum ada kajian. Coba lagi nanti.",
+      "এখন কোনো দরস পাওয়া যাচ্ছে না। পরে আবার চেষ্টা করুন।","Tiada kuliah buat masa ini. Cuba lagi nanti.","Сейчас уроков нет. Повторите попытку позже.",
+      "Derzeit sind keine Lektionen verfügbar. Bitte später erneut versuchen.","暂无课程，请稍后再试。","No hay clases disponibles ahora. Vuelve a intentarlo más tarde.",
+      "در حال حاضر درسی در دسترس نیست. بعداً دوباره تلاش کنید.","अभी कोई दर्स उपलब्ध नहीं है। बाद में फिर कोशिश करें।","Hakuna masomo kwa sasa. Jaribu tena baadaye."
+    ],
+    "ytFeaturedNote": [
+      "تعذّر تحميل أحدث الدروس. نعرض لك دروسًا مختارة.","Couldn’t load the latest lessons. Showing selected lessons.","Impossible de charger les derniers cours. Voici une sélection.",
+      "Son dersler yüklenemedi. Seçilen dersler gösteriliyor.","تازہ دروس لوڈ نہیں ہو سکے۔ منتخب دروس دکھائے جا رہے ہیں۔","Kajian terbaru gagal dimuat. Menampilkan kajian pilihan.",
+      "সর্বশেষ দরস লোড করা যায়নি। বাছাই করা দরস দেখানো হচ্ছে।","Kuliah terkini gagal dimuatkan. Kuliah pilihan dipaparkan.","Не удалось загрузить последние уроки. Показана подборка уроков.",
+      "Die neuesten Lektionen konnten nicht geladen werden. Hier ist eine Auswahl.","无法加载最新课程，正在显示精选课程。","No se pudieron cargar las últimas clases. Se muestra una selección.",
+      "بارگیری تازه‌ترین درس‌ها ممکن نبود. درس‌های برگزیده نمایش داده می‌شوند.","नए दर्स लोड नहीं हो सके। चुने हुए दर्स दिखाए जा रहे हैं।","Masomo ya karibuni hayakupatikana. Tunaonyesha masomo teule."
+    ],
     "nav.home": ["الرئيسية","Home","Accueil","Ana sayfa","ہوم","Beranda","হোম","Utama","Главная","Start","首页","Inicio","خانه","होम","Mwanzo"],
     "nav.quran": ["القرآن","Quran","Coran","Kur'an","قرآن","Al-Qur'an","কুরআন","Al-Quran","Коран","Koran","古兰经","Corán","قرآن","क़ुरआन","Qur'ani"],
     "nav.adhkar": ["الأذكار","Adhkar","Adhkar","Zikirler","اذکار","Zikir","যিকির","Zikir","Азкары","Adhkar","记主","Adhkar","اذکار","अज़कार","Adhkari"],

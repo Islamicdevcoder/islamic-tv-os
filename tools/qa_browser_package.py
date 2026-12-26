@@ -186,6 +186,9 @@ def click(c, selector):
     c.wait(f"!!{node}")
     c.js(f"{node}.scrollIntoView({{block:'center', behavior:'instant'}})")
     point = """(b => {
+      for (let el=b; el; el=el.parentElement) {
+        if (el.getAnimations().some(a=>a.playState==='running' && a.effect.getTiming().iterations!==Infinity)) return false;
+      }
       const r=b.getBoundingClientRect(), x=r.x+r.width/2, y=r.y+r.height/2;
       return b.checkVisibility({checkOpacity:true,checkVisibilityCSS:true}) &&
         b.contains(document.elementFromPoint(x,y)) && {x,y};
@@ -194,10 +197,12 @@ def click(c, selector):
     # Wait for a stable hit target before dispatching exactly one physical click.
     c.wait(point)
     xy = c.js(point)
+    stable = 0
     for _ in range(20):
         time.sleep(.05)
         new = c.js(point)
-        if xy and xy == new:
+        stable = stable + 1 if xy and xy == new else 0
+        if stable >= 3:
             break
         xy = new
     else:

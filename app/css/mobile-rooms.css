@@ -646,6 +646,7 @@ html[data-theme="makkah-kiswah"] #stage.is-mobile-portrait .dk-card:not(.is-done
 }
 #stage.is-mobile-portrait .ch-status.is-net svg { display: none; }
 #stage.is-mobile-portrait .pc-hub-wrap { margin-top: 20px; gap: 12px; padding: 0; grid-template-columns: minmax(0, 1fr); }
+#stage.is-mobile-portrait .pc-hub-card:empty { display: none; }
 #stage.is-mobile-portrait .pc-hub-card {
   gap: 12px;
   min-width: 0;

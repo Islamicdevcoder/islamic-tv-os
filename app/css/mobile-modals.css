@@ -218,7 +218,8 @@ html.is-mobile-portrait[data-mobile-ux] #books-grid .book-pick[aria-checked="tru
 html.is-mobile-portrait[data-mobile-ux] #picker-grid .pk-item { min-width: 0; min-height: 58px; gap: 8px; padding: 9px; border-radius: 14px; }
 html.is-mobile-portrait[data-mobile-ux] #picker-grid .pk-num { width: 30px; height: 30px; font-size: 12px; border-radius: 10px; transform: none; }
 html.is-mobile-portrait[data-mobile-ux] #picker-grid .pk-num > span { transform: none; }
-html.is-mobile-portrait[data-mobile-ux] #picker-grid .pk-text b { white-space: normal; font-size: 15px; line-height: 1.4; }
+html.is-mobile-portrait[data-mobile-ux] #picker-grid .pk-text b { white-space: normal; font-size: 15px; line-height: 1.4; overflow-wrap: anywhere; }
+html.is-mobile-portrait[data-mobile-ux] #picker-grid.is-surah-index .pk-text b { overflow: visible; }
 html.is-mobile-portrait[data-mobile-ux] #picker-grid .pk-text small { font-size: 11px; line-height: 1.45; }
 
 /* Family khatmah */
