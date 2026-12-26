@@ -31,6 +31,7 @@
   let initTask, prefsTask = null, hasLoadedTrack = false, lastWarmedUrl = null, lastWarmedTafsirKey = '';
   let retryTimer = null, navigation = 0, session = 0, repetitions = 0;
   let spreadDebounceTimer = null, pendingSpreadPage = null, pendingSpreadDir = 1, lastSpreadTurnAt = 0;
+  let pendingPick = null;
   let nativeToken = 0, nativePaused = false, activeTrackRef = null;
   let playingBasmala = false, basmalaTargetRef = null;
   let saves = Promise.resolve();
@@ -273,6 +274,7 @@
       spreadDebounceTimer = null;
     }
     pendingSpreadPage = null;
+    pendingPick = null;
     state.pendingTarget = null;
     if (state.pageError) {
       if (state.error === state.pageError) state.error = null;
@@ -401,6 +403,9 @@
       return true;
     }
 
+    // Retry must repeat the actual selection (bookmark, surah or juz), even when
+    // several of them start on the same page. Superseded requests never restore it.
+    pendingPick = pick;
     if (keepWhileLoading) {
       pendingSpreadPage = right;
       state.pendingTarget = right;
@@ -422,6 +427,7 @@
       const r = pair[0], l = pair[1];
       if (seq !== navigation) return false;
       if (pendingSpreadPage === right) pendingSpreadPage = null;
+      pendingPick = null;
       Object.assign(state, {
         rightPage:right, leftPage:left, rightData:r, leftData:l,
         juzNumber:data.JUZ_PAGES.filter(p => p <= n).length, loading:false, error:null, pageError:null, pendingTarget:null
@@ -492,6 +498,7 @@
     }
     // Rapid turn: invalidate any in-flight spread immediately and debounce 120ms
     ++navigation;
+    pendingPick = null;
     pendingSpreadPage = target;
     pendingSpreadDir = delta;
     Object.assign(state, {
@@ -683,7 +690,10 @@
   }
 
   function attemptPlay(el, ref, token, retryIdx) {
-    const current = () => token === session && hasLoadedTrack;
+    // An error event can detach this load and schedule recovery before its
+    // play() promise rejects. Never let the rejection cancel that timer.
+    const handler = el.onplaying;
+    const current = () => token === session && hasLoadedTrack && el.onplaying === handler;
     if (!current()) return;
     Promise.resolve(el.play()).catch(err => {
       if (!current()) return;
@@ -976,8 +986,37 @@
     warmAudio(ref, warmOverrideUrl);
   }
 
+  function finishPausedStep(ref) {
+    // Resume and the next skip must both use the new selection, even if the
+    // paused track was on a different spread.
+    clearRetryTimer();
+    resetTrackRetry();
+    playingBasmala = false;
+    basmalaTargetRef = null;
+    activeTrackRef = null;
+    state.playingAyah = null;
+    state.playbackError = null;
+    if (hasLoadedTrack) {
+      if (useNative()) {
+        nativeToken = 0;
+        nativePaused = false;
+        if (tv && typeof tv.audioStop === 'function') tv.audioStop().catch(() => {});
+      } else {
+        const el = player.getElement();
+        detachHandlers(el);
+        el.pause();
+      }
+      hasLoadedTrack = false;
+    }
+    state.playing = false;
+    if (ref) select(ref);
+    if (player.getState().mode === 'mushaf') external();
+    notify();
+  }
+
   async function step(direction, play, fromEnd) {
-    cancelPendingSpread();
+    // Keep a debounced page turn or its Retry target until we have a replacement.
+    // An off-screen recitation may need a page lookup that fails while offline.
     const anchor = !fromEnd ? (state.playingAyah || activeTrackRef || state.activeAyah) : (state.activeAyah || state.playingAyah);
     const rows = verses();
     const anchorVid = anchor ? (anchor.verseId || data.surahAyahToVerseId(anchor.surah, anchor.ayah)) : 0;
@@ -990,17 +1029,26 @@
       if (play) {
         await playFromAyah(nextSA.surah, nextSA.ayah);
       } else {
-        const token = ++session;
-        const p = await locate(nextSA.surah, nextSA.ayah, token);
-        if (token !== session || !p) return;
-        await spread(p, {
+        const token = ++session, seq = navigation;
+        const p = await locate(nextSA.surah, nextSA.ayah, token).catch(() => null);
+        if (token !== session || seq !== navigation) return;
+        if (!p) {
+          const app = window.__ISLAMIC_APP__;
+          if (app && app.toast) app.toast(loadText('mushaf.errAyahPage', 'تعذر تحميل صفحة الآية', "Couldn't load the page of this ayah"));
+          return;
+        }
+        cancelPendingSpread();
+        const ok = await spread(p, {
+          silent: true,
           pick: r => r.find(v => v.surah === nextSA.surah && v.ayah === nextSA.ayah) || r[0]
         });
+        if (ok && token === session) finishPausedStep();
       }
       return;
     }
 
     if (!rows.length) return;
+    cancelPendingSpread();
     let ref = index >= 0 ? rows[index + direction] : rows[direction > 0 ? 0 : rows.length - 1];
     const single = isSinglePage();
     const target = state.rightPage + (single ? 1 : 2) * direction;
@@ -1020,30 +1068,7 @@
       playingBasmala = false;
       basmalaTargetRef = null;
       start(ref, token);
-    } else {
-      clearRetryTimer();
-      playingBasmala = false;
-      basmalaTargetRef = null;
-      if (hasLoadedTrack) {
-        if (useNative()) {
-          nativeToken = 0;
-          nativePaused = false;
-          activeTrackRef = null;
-          state.playingAyah = null;
-          if (tv && typeof tv.audioStop === 'function') tv.audioStop().catch(() => {});
-        } else {
-          const el = player.getElement();
-          detachHandlers(el);
-          el.pause();
-          state.playingAyah = null;
-        }
-        hasLoadedTrack = false;
-      }
-      state.playing = false;
-      select(ref);
-      if (player.getState().mode === 'mushaf') external();
-      notify();
-    }
+    } else finishPausedStep(ref);
   }
 
   async function locate(s, a, token) {
@@ -1063,7 +1088,6 @@
   }
 
   async function playFromAyah(s, a, page) {
-    cancelPendingSpread();
     const id = data.surahAyahToVerseId(s, a);
     if (!id) return;
     playingBasmala = false;
@@ -1076,10 +1100,11 @@
       if (!ref) {
         const p = page || await locate(s, a, token);
         if (token !== session) return;
+        if (p) cancelPendingSpread();
         if (!p || !await spread(p, { silent: true })) throw new Error(loadText('mushaf.errAyahPage', 'تعذر تحميل صفحة الآية', "Couldn't load the page of this ayah"));
         if (token !== session) return;
         ref = verses().find(v => v.verseId === id);
-      }
+      } else cancelPendingSpread();
       if (!ref) throw new Error(loadText('mushaf.errFind', 'تعذر العثور على الآية في الصفحة', "Couldn't find the ayah on this page"));
       start(ref, token);
     } catch (err) {
@@ -1527,7 +1552,7 @@
     if (mode === 'error' && app && app.v54 && retry) {
       const cur = app.v54.focused();
       if (!cur || cur === book) app.v54.setFocus(retry, { noScroll: true });
-    } else if (!mode && app && app.v54 && retry && app.v54.focused() === retry) {
+    } else if (app && app.v54 && retry && app.v54.focused() === retry) {
       app.v54.setFocus(book, { noScroll: true });
     }
   }
@@ -1560,6 +1585,8 @@
   }
   function retrySpread() {
     const target = state.pendingTarget || state.rightPage || state.savedPage || 1;
+    const ref = state.pendingTarget ? null : state.activeAyah;
+    const pick = pendingPick || (ref ? rows => rows.find(v => v.verseId === ref.verseId) : null);
     const single = isSinglePage();
     const right = single || target % 2 ? target : target - 1;
     cancelPendingSpread();
@@ -1572,9 +1599,8 @@
       });
     }
     state.error = null;
-    loadMode = '';
-    syncLoadState();
-    return spread(target, { force: true }).then(ok => { syncLoadState(); return ok; });
+    showLoadState('');
+    return spread(target, { force: true, pick }).then(ok => { syncLoadState(); return ok; });
   }
   function initLoadStateUi() {
     if (typeof MutationObserver === 'function') {

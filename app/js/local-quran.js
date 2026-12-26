@@ -368,6 +368,7 @@
       addTrack({ num: n, name: it.name, url: it.url, remote: true, id: String(it.id || '') }, it.path || it.name);
     });
     LQ.source = 'usb';
+    LQ.usbSignature = JSON.stringify(list);
     rebuildOrder();
     render();
     announceLoaded();
@@ -454,6 +455,9 @@
    */
   function refreshUsb(autoLoad, manual) {
     if (LQ.probing) return;
+    // A picker selection or Clear replaces this array. A scan that started
+    // earlier can still update the USB button, but must not replace that choice.
+    var originalOrder = LQ.order;
     LQ.probing = true;
     LQ.lastProbeAt = Date.now();
     if (manual && API) API.toast(s('scanning'), 2000);
@@ -462,14 +466,18 @@
       LQ.usbProbed = true;
       LQ.scanStatus = list === null ? 'error' : list.length ? 'ready' : 'empty';
       if (list !== null) LQ.usbTracks = list;
-      if (list && !list.length && LQ.source === 'usb') unload(true);
-      if (list && list.length && (manual || (autoLoad && !LQ.order.length) ||
-          (LQ.source === 'usb' && LQ.usbSignature !== JSON.stringify(list)))) loadUsb(list);
+      var current = originalOrder === LQ.order;
+      var unchanged = LQ.source === 'usb' && list && LQ.usbSignature === JSON.stringify(list);
+      if (current && list && !list.length && LQ.source === 'usb') unload(true);
+      if (current && list && list.length && !unchanged &&
+          (manual || (autoLoad && !LQ.order.length) || LQ.source === 'usb')) loadUsb(list);
       else {
         render();
-        if (manual && (!list || !list.length) && API) API.toast(s(list ? 'usbNone' : 'usbError'));
+        if (current && manual && API) {
+          if (unchanged) announceLoaded();
+          else API.toast(s(list ? 'usbNone' : 'usbError'));
+        }
       }
-      if (list) LQ.usbSignature = JSON.stringify(list);
       return LQ.scanStatus;
     });
   }
@@ -569,7 +577,8 @@
       marked.el.querySelector('.lq-num').textContent = marked.label;
     }
     var el = null;
-    if (cur) el = (marked.el && marked.key === cur) ? marked.el : grid.querySelector('[data-arg="' + cur.replace(/[^a-z0-9]/gi, '') + '"]');
+    // Duplicate recordings have keys such as s1-1. Removing the dash would mark surah 11.
+    if (cur && trackOf(cur)) el = (marked.el && marked.key === cur) ? marked.el : grid.querySelector('[data-arg="' + cur + '"]');
     var label = el && marked.el === el ? marked.label : '';
     if (el) {
       var badge = el.querySelector('.lq-num');

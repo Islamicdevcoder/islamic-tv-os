@@ -138,7 +138,7 @@ html[data-theme="makkah-kiswah"] #reading-modal[data-card-palette="night"] {
 #stage[data-card-palette="night"] #room-home .parchment::before {
   content: '';
   position: absolute;
-  inset: 0;
+  top: 0; right: 0; bottom: 0; left: 0;
   border-radius: inherit;
   pointer-events: none;
   transform: none;
@@ -147,7 +147,7 @@ html[data-theme="makkah-kiswah"] #reading-modal[data-card-palette="night"] {
     repeating-linear-gradient(-45deg, rgba(228, 198, 141, .045) 0 1px, transparent 1px 30px);
 }
 #stage[data-card-palette="night"] #room-home .parchment::after {
-  inset: 12px;
+  top: 12px; right: 12px; bottom: 12px; left: 12px;
   border-radius: 12px;
   box-shadow: none;
   border: 1px solid rgba(228, 198, 141, .34);
@@ -213,14 +213,14 @@ html[data-theme="makkah-kiswah"][dir="ltr"] #stage[data-card-palette="parchment"
 html[data-theme="makkah-kiswah"][dir="ltr"] #stage[data-card-palette="parchment"] #room-home .parchment::before {
   content: '';
   position: absolute;
-  inset: 0;
+  top: 0; right: 0; bottom: 0; left: 0;
   border-radius: inherit;
   pointer-events: none;
   background: url('../assets/img/card-parchment.webp') center bottom / cover no-repeat;
   transform: scaleX(-1);
 }
 html[data-theme="makkah-kiswah"] #stage[data-card-palette="parchment"] #room-home .parchment::after {
-  inset: 0;
+  top: 0; right: 0; bottom: 0; left: 0;
   border-radius: inherit;
   border: 0;
   box-shadow: inset 0 0 32px rgba(120, 88, 36, .18), inset 0 0 0 1px rgba(255, 250, 235, .45);
@@ -276,7 +276,8 @@ html[data-theme="makkah-kiswah"] #stage[data-card-palette="parchment"] #room-hom
   --rm-ui: var(--f-ui, 'Cairo', 'Segoe UI', Tahoma, sans-serif);
 
   position: absolute;
-  inset: 0;
+  /* Explicit edges keep the full-screen reader open on webOS Chromium 68. */
+  top: 0; right: 0; bottom: 0; left: 0;
   z-index: 96;
   display: none;
   overflow: hidden;
@@ -343,7 +344,7 @@ html #reading-modal[data-card-palette="night"] {
 /* page frame */
 #reading-modal .rm-frame {
   position: absolute;
-  inset: 28px;
+  top: 28px; right: 28px; bottom: 28px; left: 28px;
   border-radius: 26px;
   background:
     radial-gradient(ellipse 75% 50% at 50% 0%, var(--rm-line-soft), transparent 70%),
@@ -359,7 +360,7 @@ html #reading-modal[data-card-palette="night"] {
 #reading-modal .rm-frame::before {
   content: '';
   position: absolute;
-  inset: 16px;
+  top: 16px; right: 16px; bottom: 16px; left: 16px;
   border-radius: 16px;
   border: 1px solid var(--rm-line-soft);
   pointer-events: none;
@@ -545,7 +546,6 @@ html[dir="ltr"] #reading-modal .rm-badge { padding: 0 46px 0 34px; clip-path: po
   left: 50%;
   display: flex;
   align-items: center;
-  gap: 14px;
   padding: 12px 16px;
   border-radius: 40px;
   background: var(--rm-line-soft);
@@ -557,7 +557,6 @@ html[dir="ltr"] #reading-modal .rm-badge { padding: 0 46px 0 34px; clip-path: po
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 10px;
   height: 64px;
   min-width: 64px;
   padding: 0 26px;
@@ -587,7 +586,20 @@ html[dir="ltr"] #reading-modal .rm-badge { padding: 0 46px 0 34px; clip-path: po
   box-shadow: 0 0 0 3px var(--rm-focus-fg), 0 0 0 8px rgba(229, 197, 107, .24);
   transform: scale(1.07);
 }
-#reading-modal .rm-btn--back { margin-inline-start: 8px; }
+/* The TV browser ignores flex gap. Keep the focus halo clear in either direction.
+   The touch layout has its own two-row grid. */
+html:not(.is-mobile-portrait) #reading-modal .rm-btn + .rm-btn {
+  -webkit-margin-start: 14px;
+  margin-inline-start: 14px;
+}
+html:not(.is-mobile-portrait) #reading-modal .rm-btn + .rm-btn--back {
+  -webkit-margin-start: 22px;
+  margin-inline-start: 22px;
+}
+html:not(.is-mobile-portrait) #reading-modal .rm-btn i + span {
+  -webkit-margin-start: 10px;
+  margin-inline-start: 10px;
+}
 
 #reading-modal.is-controls-hidden .rm-dock {
   opacity: 0;
@@ -641,8 +653,8 @@ html[dir="ltr"] #reading-modal .rm-timer span { transform-origin: left center; }
   to   { transform: scaleX(1); }
 }
 
-/* large print: roomier dock */
-html[data-fs="large"] #reading-modal .rm-btn { height: 72px; padding: 0 30px; font-size: 26px; }
+/* Allow for long translations without reducing the large-print label size. */
+html[data-fs="large"] #reading-modal .rm-btn { height: 72px; padding: 0 20px; font-size: 26px; }
 html[data-fs="large"] #reading-modal .rm-status { height: 70px; }
 html[data-fs="large"] #reading-modal .rm-progress { font-size: 29px; }
 

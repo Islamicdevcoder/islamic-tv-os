@@ -454,6 +454,14 @@
   transition: none;
 }
 .page img.is-ready { opacity: 1; }
+/* A late decode can finish after a jump has cleared the old page data. */
+.page.is-loading img.is-ready { opacity: 0; }
+
+/* Keep the retry chip on the same dark surface as the night/lamp card. */
+html[data-theme="andalus-sand"] #room-mushaf.m-night .mls-retry:not(.is-focused),
+html[data-theme="andalus-sand"] #room-mushaf.m-lamp .mls-retry:not(.is-focused) {
+  background: rgba(var(--t-gold-rgb), .12);
+}
 
 .ayah-layer {
   position: absolute;
