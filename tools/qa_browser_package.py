@@ -237,6 +237,8 @@ def set_preferences(c):
 
 
 def exercise(c, restored):
+    # The disposable browser can have another blank tab active on startup.
+    c.call("Page.bringToFront")
     if restored:
         check(c.js("__ISLAMIC_APP__.getState()") == {"theme": "andalus-sand", "lang": "ar", "cityId": "london"},
               "Lost user choices")

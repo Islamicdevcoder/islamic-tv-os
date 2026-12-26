@@ -9,6 +9,7 @@ import time
 
 ROOT = Path(__file__).resolve().parents[1]
 TOOLS = ROOT / "tools"
+NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 
 def main():
@@ -27,10 +28,10 @@ def main():
         print(f"\n--- {name} ---", flush=True)
         for command in commands:
             try:
-                code = subprocess.run(command, cwd=ROOT, env=env).returncode
+                code = subprocess.run(command, cwd=ROOT, env=env, creationflags=NO_WINDOW).returncode
                 if retry_startup and code == 2:  # qa_contrast reserves 2 for browser startup errors.
                     print("Retrying Chrome startup once", flush=True)
-                    code = subprocess.run(command, cwd=ROOT, env=env).returncode
+                    code = subprocess.run(command, cwd=ROOT, env=env, creationflags=NO_WINDOW).returncode
                 if code:
                     passed = False
             except OSError as error:
@@ -47,8 +48,11 @@ def main():
     run("Privacy", python("check_privacy"))
     scripts = sorted((ROOT / "app/js").rglob("*.js"))
     scripts.extend(ROOT / p for p in ("android-app/studio-storage.js", "android-app/phone.js", "android-app/pair.js", "android-tv-app/tv-input.js"))
+    scripts.append(ROOT / "desktop-app/tv-remote.js")
     run("JavaScript syntax", *(["node", "--check", path] for path in scripts))
     run("Companion auth", ["node", TOOLS / "qa_companion_auth.js"])
+    run("Prayer, sleep and audio", ["node", "--test", TOOLS / "qa_power.js",
+                                    TOOLS / "qa_prayer_continuity.js", TOOLS / "qa_reading_flows.js"])
     run("TV search", python("qa_tv_search"))
     run("Contrast", python("qa_contrast"), retry_startup=True)
     run("Theme literals", python("qa_theme_lint"))
@@ -57,11 +61,17 @@ def main():
     run("Wallpaper build", python("build_wallpaper"))
     run("Desktop web files", python("build_desktop", "--reuse-standalone"))
     run("Desktop tabs", python("qa_desktop_nav"))
+    run("TV selection", python("qa_tv_picker"))
     run("Desktop updater", python("qa_desktop_update"))
     run("Live wallpaper", python("qa_wallpaper"))
     run("End-to-end smoke", python("qa_e2e_smoke"))
     run("Phone shell", python("qa_phone_shell", "--out", (args.out / "phone-shell").resolve(), *([] if args.full else ["--quick"])))
     run("Phone behaviour", python("qa_phone_behaviour", "--out", (args.out / "phone-behaviour").resolve()))
+    if args.full:
+        run("TV navigation", python("qa_tv_navigation"))
+        run("TV remote", python("qa_remote_controls"))
+        run("Reading and audio", python("qa_reading_flows", "--out", (args.out / "reading").resolve()))
+        run("Scholar navigation", python("qa_scholar_navigation"))
     run("Matrix " + preset, python("qa_full_matrix", "--preset", preset, "--offline",
         "--out", args.out.resolve(), "--fail-on",
         "console,exception,broken-image,missing-episode-thumbnail,missing-portrait,missing-thumbnail,blank-icon,clipped-text"))
