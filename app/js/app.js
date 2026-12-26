@@ -1849,7 +1849,9 @@
       if (lastPrayerSyncDay && lastPrayerSyncDay !== dayNow) {
         pushPrayerScheduleToCompanion();
       }
-      if (lastReportDay && lastReportDay !== dayNow) reportRemoteNow(false);
+      // Only an active page-owned timer needs a fresh report on otherwise idle minutes.
+      const pageSleep = capabilities().isRootedLg && (audioState() || {}).pageSleepEndOfSurah;
+      if ((lastReportDay && lastReportDay !== dayNow) || pageSleep) reportRemoteNow(false);
       lastReportDay = dayNow;
     }
   }
@@ -3029,6 +3031,8 @@
     }
     const payload = {
       room: MJ.open ? 'masjid' : activeRoom,
+      sleepReportedAt: Date.now(),
+      pageSleep: !!(!paused && !document.hidden && np && np.pageSleepEndOfSurah),
       nowPlaying: np && np.active ? { title: np.title || '', sub: np.sub || '', playing: !!np.playing, mode: np.mode || '' } : null,
       prayers: prayersSummary,
       mushaf: mst ? { page: mst.rightPage || mst.page || 1, leftPage: mst.leftPage || 0, surah: currentSurahNum(), juz: mst.juzNumber || 1, tafsirOpen: !!M.tafsirOpen } : null,
@@ -3516,7 +3520,7 @@
       invalidateFocusCache();
       if (activeRoom === 'home') requestAnimationFrame(() => fitCard());
     }
-    const npSig = active ? ['on', !!st.playing, st.mode || '', st.title || ''].join('|') : 'off';
+    const npSig = active ? ['on', !!st.playing, st.mode || '', st.title || '', !!st.sleepEndOfSurah, !!st.error].join('|') : 'off';
     if (npSig !== lastNpReportSig) {
       const first = lastNpReportSig === null;
       lastNpReportSig = npSig;
@@ -7322,6 +7326,7 @@
     paused = covered;
     stage.classList.toggle('paused', covered);
     if (covered) {
+      if (capabilities().isRootedLg && (audioState() || {}).pageSleepEndOfSurah) reportRemoteNow(false);
       clearTimeout(tickTimer);
       stopCardTimer();
       // On Desktop Tauri minimized to tray, keep a lightweight prayer countdown + Adhan scheduler alive.

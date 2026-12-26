@@ -213,6 +213,15 @@
     stopAllPlayback({ keepSuspended: true, companionAdhan: !!(opts && opts.companionAdhan) });
     return suspended;
   }
+  // Explicit timer changes supersede a saved choice, without stopping Adhan or its resumed track.
+  function replacePendingSleep(endsAt) {
+    const saved = suspended || (recentStop && recentStop.snapshot);
+    if (saved) {
+      saved.endOfSurah = false;
+      saved.sleepEndsAt = endsAt;
+    }
+    if (session && session.waitingForStop) session.sleepChanged = true;
+  }
   function resumeAfterAdhan() {
     const saved = suspended;
     suspended = null;
@@ -1044,6 +1053,7 @@
     }
     if (ev.type === 'sleep-update') {
       if (ev.endOfSurah === true) {
+        if (forceElement && ev.trackToken != null) return;
         if (!session || session.mode !== 'surah' || session.options.singleTrack) return;
         sleepSession = session;
         clearSleepTimer(true);
@@ -1057,6 +1067,7 @@
         if (sleepInterval) { clearInterval(sleepInterval); sleepInterval = null; }
         sleepMinutes = mins;
         sleepEndsAt = Date.now() + remSec * 1000;
+        replacePendingSleep(sleepEndsAt);
         sleepRemainingSec = remSec;
         publish({ sleepRemainingSec: remSec, sleepEndOfSurah: false });
         sleepInterval = setInterval(() => {
@@ -1073,6 +1084,7 @@
         }, 15000);
       } else if (ev.remainingSec === 0 && (ev.endOfSurah === false || (!sleepEndOfSurah && sleepEndsAt > 0))) {
         if (ev.endOfSurah === false) sleepEndOfSurah = false;
+        if (ev.userChoice === true) replacePendingSleep(0);
         clearSleepTimer(true);
         publish({ sleepRemainingSec: 0, sleepEndOfSurah });
       }
@@ -1189,7 +1201,7 @@
     sleepSession = sleepEndOfSurah ? session : null;
     if (sleepEndOfSurah) {
       clearSleepTimer(true);
-      if (useNative() && window.TvBridge && typeof window.TvBridge.setSleepTimer === 'function') {
+      if (sessionNative() && window.TvBridge && typeof window.TvBridge.setSleepTimer === 'function') {
         try { Promise.resolve(window.TvBridge.setSleepTimer({ endOfSurah: true })).catch(() => {}); } catch (_) {}
       }
       publish({ sleepRemainingSec: 0, sleepEndOfSurah: true });
@@ -1379,7 +1391,7 @@
       if (token !== attempt || owner !== 'audio') return;
       if (session) session.waitingForStop = false;
       if (!ok) { publish({loading:false,error:'تعذر إيقاف الصوت'}); return; }
-      if (opts.endOfSurah) setSleepEndOfSurah(true);
+      if (opts.endOfSurah && session && !session.sleepChanged) setSleepEndOfSurah(true);
       if (session && nativePaused) return;
       if (startAndroidMedia()) return;
       if (sessionNative()) startNative(token);
@@ -1518,6 +1530,9 @@
       surahNum: currentSurahNum,
       localKey: currentLocal ? String(currentLocal.key) : '',
       sleepRemainingSec: getSleepTimer().remainingSec,
+      pageSleepEndOfSurah: !!(sleepEndOfSurah && owner === 'audio' && forceElement && !androidSession &&
+        session && session === sleepSession && session.started && session.mode === 'surah' &&
+        !session.options.singleTrack && !state.error),
       sleepEndOfSurah
     }),
     setExternalState(change) {

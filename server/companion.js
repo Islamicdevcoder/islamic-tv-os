@@ -1985,6 +1985,7 @@ const TvMedia = (() => {
     }
     sseClients.add(res);
     if (res.isLauncher) {
+      SleepCtrl.resetPageReport();
       // A page delivered by a pre-stamp OTA can still support the protocol.
       // Legacy pages omit the parameter and rely on Glasshouse's own heartbeat.
       res.launcherRev = launcherRev === '' ? 'unstamped' : /^[a-f0-9]{20}$/.test(launcherRev) ? launcherRev : '';
@@ -3588,6 +3589,36 @@ const SleepCtrl = (() => {
   let endOfSurah = false;
   let trackToken = null;
 
+  // Display only. A page seeking in its own media element cannot arm a PCM track.
+  // Reports originate on this TV. Renew once per visible minute and discard on
+  // reconnect, replacement, explicit timer changes or out-of-order delivery.
+  let pageStamp = 0, pageToken = null;
+  function resetPageReport() {
+    pageStamp = Date.now();
+    pageToken = null;
+  }
+  function pageEligible(media) {
+    return hasPcmAudio && !media.playing && !media.paused && !media.loading && !media.isLive &&
+      !media.isAdhan && !media.ended && !media.error && TvMedia.launcherCount() === 1;
+  }
+  function notePageReport(body) {
+    const at = body.sleepReportedAt, np = body.nowPlaying;
+    if (!Number.isSafeInteger(at) || at > Date.now()) return resetPageReport();
+    if (at < pageStamp || (at === pageStamp && body.pageSleep === true)) return;
+    pageStamp = at;
+    const media = TvMedia.status().state;
+    pageToken = body.pageSleep === true && np && np.mode === 'surah' && !endsAt && !endOfSurah &&
+      pageEligible(media) ? media.token : null;
+  }
+  function remoteStatus() {
+    const native = status(), age = Date.now() - pageStamp;
+    if (pageToken == null || native.mode !== 'off') return native;
+    const media = TvMedia.status().state;
+    if (age < 0 || age > 90000 || media.token !== pageToken || !pageEligible(media)) return native;
+    return Object.assign({}, native, { owner: 'launcher', mode: 'surah', endOfSurah: true,
+      end_of_surah: true, untilSurahEnd: true });
+  }
+
   function status() {
     const remainingSec = endsAt > 0 ? Math.max(0, Math.ceil((endsAt - Date.now()) / 1000)) : 0;
     if (remainingSec <= 0 && endsAt > 0) {
@@ -3609,13 +3640,14 @@ const SleepCtrl = (() => {
     return true;
   }
 
-  function set(payload) {
+  function set(payload, userChoice) {
     const rawMinutes = payload.minutes;
     const requested = payload.endOfSurah === true || payload.end_of_surah === true ||
       [payload.mode, rawMinutes].some(v => ['surah', 'endOfSurah', 'end_of_surah'].includes(v));
     const state = TvMedia.status().state;
     const finiteTrack = !state.isLive && !state.isAdhan && (state.playing || state.paused || state.loading);
     if (requested && !finiteTrack && (hasPcmAudio || !RemoteCtrl.browserSurahActive())) fail(400, 'No active finite track');
+    resetPageReport();
     endOfSurah = requested;
     trackToken = endOfSurah && finiteTrack ? state.token : null;
     const mins = endOfSurah ? 0 : Math.min(720, Math.max(0, Math.trunc(Number(rawMinutes) || 0)));
@@ -3623,7 +3655,7 @@ const SleepCtrl = (() => {
     if (!mins) {
       minutes = 0;
       endsAt = 0;
-      TvMedia.emitEvent(Object.assign({ type: 'sleep-update' }, status()));
+      TvMedia.emitEvent(Object.assign({ type: 'sleep-update', userChoice: userChoice === true }, status()));
       return status();
     }
     minutes = mins;
@@ -3646,7 +3678,7 @@ const SleepCtrl = (() => {
     if (timer) { clearTimeout(timer); timer = null; }
   }
 
-  return { set, status, finishTrack, shutdown };
+  return { set, status, finishTrack, shutdown, resetPageReport, notePageReport, remoteStatus };
 })();
 
 // The page holds its words in every language in one table. A TV sends them apart from the page, one file per language
@@ -4859,7 +4891,10 @@ const CustomCtrl = (() => {
           return studioCache;
         }
         const page = studioWords(studioDashboard(await fsp.readFile(studioHtmlPath, 'utf8')));
-        const raw = Buffer.from(page.html);
+        // Keep the source readable without sending the stylesheet notes on each first load.
+        // Only whole comment lines in the bundled styles qualify. Preserve license banners.
+        const raw = Buffer.from(page.html.replace(/<style>[\s\S]*?<\/style>/g, css =>
+          css.replace(/^[\t ]*\/\*(?!!)(?:(?!\*\/)[\s\S])*\*\/[\t ]*\r?$/gm, '')));
         const gz = await gzipAsync(raw, 9);
         const etag = sha1Etag(raw);
         const words = {};
@@ -7404,9 +7439,10 @@ const RemoteCtrl = (() => {
       });
     }
     for (const k of ['room','nowPlaying','catalog','prayers','mushaf','reading']) if (k in body) launcher[k] = stripSecrets(body[k]);
+    if ('nowPlaying' in body) SleepCtrl.notePageReport(body);
     const qiblaDeg = qiblaFor(settings());
     const prayers = launcher.prayers && Object.assign({}, launcher.prayers, { qiblaDeg });
-    TvMedia.emitEvent({ type: 'remote-state', room: launcher.room, nowPlaying: launcher.nowPlaying,
+    TvMedia.emitEvent({ type: 'remote-state', room: launcher.room, nowPlaying: launcher.nowPlaying, sleep: SleepCtrl.remoteStatus(),
       prayers, qiblaDeg, mushaf: launcher.mushaf, reading: launcher.reading || null });
     return { ok: true };
   }
@@ -7501,7 +7537,7 @@ const RemoteCtrl = (() => {
       display: Object.assign({}, displayStatus, { backlight, powerState }),
       backlight,
       powerState,
-      sleep: SleepCtrl.status(),
+      sleep: SleepCtrl.remoteStatus(),
       volume: Object.assign({ level: vol.volume, muted: vol.muteStatus }, vol),
       launcher: { room: launcher.room, nowPlaying: launcher.nowPlaying, prayers: prayersNow, mushaf: launcher.mushaf || null, reading: launcher.reading || null, connected: TvMedia.launcherCount() > 0 },
       prayers: prayersNow,
@@ -7652,7 +7688,7 @@ const RemoteCtrl = (() => {
       case 'stop': return TvMedia.handleStop();
       case 'display': return DisplayCtrl.setStep(payload.step);
       case 'sleep': case 'sleep-after-track': case 'endOfSurah': case 'end_of_surah': {
-        const sleep = SleepCtrl.set(action === 'sleep' ? payload : { endOfSurah: true });
+        const sleep = SleepCtrl.set(action === 'sleep' ? payload : { endOfSurah: true }, true);
         if (sleep.endOfSurah && !hasPcmAudio) await TvMedia.sendCommand('sleep-after-track', payload);
         return sleep;
       }
@@ -8197,7 +8233,7 @@ async function sendJson(req, res, payload) {
 }
 
 function publicAudioField(key, value) {
-  if (/url(s)?$|^(safePin|pinHash|error)$/i.test(key) || (typeof value === 'string' && /https?:\/\//i.test(value))) return undefined;
+  if (/url(s)?$|^(safePin|pinHash|error|userChoice)$/i.test(key) || (typeof value === 'string' && /https?:\/\//i.test(value))) return undefined;
   return value;
 }
 
@@ -8503,7 +8539,7 @@ const server = http.createServer(async (req,res) => {
     }
     else if (req.method === 'POST' && route === '/api/sleep/set') {
       const body = await readBody(req);
-      result = SleepCtrl.set(objectBody(body));
+      result = SleepCtrl.set(objectBody(body), true);
     }
     else if (req.method === 'POST' && route === '/api/power/config') {
       result = await PowerSaverCtrl.updateConfig(await readBody(req));

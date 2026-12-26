@@ -3297,6 +3297,7 @@ off:إيقاف الأذان|Turn off|Désactiver|Kapat|بند کریں|Matikan|�
       refreshSoon();
     }
     if (d.type === 'remote-state') {
+      if (d.sleep) { remote.sleep = d.sleep; if (curTab === 'home') renderSleep(); else dirty.home = true; }
       const hasNp = ('np' in d) || ('nowPlaying' in d);
       if (hasNp) {
         remote.np = npFrom(('nowPlaying' in d) ? d.nowPlaying : d.np);
@@ -3607,6 +3608,7 @@ off:إيقاف الأذان|Turn off|Désactiver|Kapat|بند کریں|Matikan|�
     if (!tv || tv !== activeTv()) return;
     if (curTab === 'remote' && $('offline').hidden && !openId) window.scrollTo(0, 0);
     remote.offline = true;
+    if (remote.sleep && remote.sleep.owner === 'launcher') { remote.sleep = null; renderSleep(); }
     statusMap[tv.id] = err.network ? 'offline' : 'checking';
     $('offline-t').textContent = err.network ? '«' + tv.name + '» غير متصل حاليًا'
       : err.status === 429 ? err.message : 'استجابة غير صالحة من التلفاز';
@@ -6813,6 +6815,7 @@ off:إيقاف الأذان|Turn off|Désactiver|Kapat|بند کریں|Matikan|�
     const sm = t.closest('[data-min]');
     if (sm) {
       const v = sm.dataset.min;
+      if (v === 'surah' && remote.sleep && remote.sleep.owner === 'launcher') return refreshSoon();
       const p = v === 'surah' ? { action: 'end_of_surah' } : { action: 'sleep', minutes: Number(v) };
       remoteAction(p, v === '0' ? 'أُلغي مؤقّت النوم' : 'ضُبط مؤقّت النوم').then(res => {
         if (!res) return;

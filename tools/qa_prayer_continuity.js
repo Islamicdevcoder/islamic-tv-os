@@ -661,7 +661,7 @@ function audioLauncher({ time, ctx, tv, ctrl }, sleep) {
   return { audio, engine, steps, timers, dua, deliver, ui };
 }
 
-async function checkSurahRestore(replyFirst) {
+async function interruptSurah(replyFirst, duringAdhan) {
   const rig = adhanRig(), { time, ctrl } = rig;
   const { sleep, end } = nativeMedia(rig);
   const { audio, engine, steps, timers, dua, deliver, ui } = audioLauncher(rig, sleep);
@@ -685,6 +685,7 @@ async function checkSurahRestore(replyFirst) {
   assert.equal(events.at(-1), 'adhan-fired');
   assert.equal(sleep.status().mode, 'off');
   assert.equal(engine.getState().active, false);
+  if (duringAdhan) await duringAdhan({ rig, engine, sleep, deliver });
   time.now += 2 * minute;
   end();
   assert.deepEqual(deliver(), ['ended', 'adhan-ended']);
@@ -693,12 +694,16 @@ async function checkSurahRestore(replyFirst) {
   assert.equal(timers.size, 1);
   const [resume] = timers;
   assert.equal(resume.ms, 45000);
-  time.now += resume.ms;
+  return { rig, resume, engine, audio, steps, deliver, dua, flush, sleep };
+}
+
+async function resumePage({ rig, resume, engine, audio, steps, dua, flush }, expected = 'surah') {
+  rig.time.now += resume.ms;
   resume.fn();
   await flush();
   assert.equal(dua.hidden, true);
   assert.equal(engine.getState().surahNum, 2);
-  assert.equal(engine.getSleepMode().mode, 'surah');
+  assert.equal(engine.getSleepMode().mode, expected);
   assert.equal(engine.getAutoContinue(), true);
   // An offset resumes on the page element. The companion no longer owns the track.
   assert.equal(audio.plays, 1);
@@ -707,6 +712,13 @@ async function checkSurahRestore(replyFirst) {
   assert.equal(engine.getState().playing, true);
   assert.equal(audio.currentTime, 20);
   assert.deepEqual(steps, []);
+}
+
+async function checkSurahRestore(replyFirst) {
+  const f = await interruptSurah(replyFirst);
+  await resumePage(f);
+  const { engine, audio, steps, flush } = f;
+  assert.equal(engine.getSleepMode().mode, 'surah');
   audio.onended();
   await flush();
   assert.deepEqual(steps, [2]);
@@ -719,3 +731,206 @@ test('scheduled LG Adhan restores the surah offset and sleep after the dua, ahea
 
 test('a play reply preceding the Adhan events resumes the interrupted surah only once',
   () => checkSurahRestore(true));
+
+function remoteSleepRig({ rig, engine }) {
+  const { ctx, time, tv } = rig, html = read('server/customize.html');
+  const report = vm.createContext({ Date: fixedDate(time), hasBridge: () => true, audioState: () => engine.getState(),
+    lastPrayerSnapshot: null, M: {}, ME: null, MJ: {}, activeRoom: 'home', readingSummary: noop,
+    paused: false, document: { hidden: false },
+    bridge(name, value) { assert.equal(name, 'reportRemote'); report.body = JSON.parse(JSON.stringify(value)); } });
+  vm.runInContext(section(app, '  function reportRemoteNow(', '  /** v5.5 room aliases:'), report);
+  const offline = { status: () => ({}) };
+  Object.assign(ctx, { launcher: {}, settings: () => ({}), qiblaFor: noop, computeLocalPrayers: noop,
+    getBacklightCached: noop, getFreeDiskMBAsync: noop, OfflineMushafCtrl: offline, OfflineTafsirCtrl: offline,
+    os: { totalmem: noop, freemem: noop, uptime: noop }, fleet: {}, self: () => ({}),
+    CustomCtrl: { getDeviceId: noop }, COMPANION_VERSION: '', SettingsMirrorCtrl: { hasPin: noop },
+    setTimeout: () => 1, authorizeAction: noop, objectBody: v => v });
+  ctx.PowerSaverCtrl.getConfig = ctx.PowerSaverCtrl.markActivity = noop;
+  ctx.TvMedia.launcherCount = () => 1;
+  vm.runInContext(section(server, 'function stripSecrets(obj)', 'let netIdCache') +
+    section(server, 'const BLOCKED_AUDIO_RE =', '\n') +
+    section(server, '  async function report(body)', '  const HIJRI_MONTHS_AR') +
+    section(server, '  async function state() {', '  const ALLOWED_KEYS =') +
+    section(server, 'function publicAudioField(', 'function allowedOrigin(') +
+    section(server, '  function eventLine(', '  function emitAudio(') +
+    section(server, '  async function action(body, req)', "      case 'volume': {") + '}}', ctx);
+  const client = vm.createContext({ remote: {}, calls: [], refreshSoon: noop,
+    remoteAction: async body => { client.calls.push(body); } });
+  vm.runInContext(section(html, '  function sleepCur()', '  function renderSleep()') +
+    'function tap(sm) {\n' + section(html, '    if (sm) {\n      const v = sm.dataset.min;', '    const src = t.closest(') + '}', client);
+  async function publish() {
+    time.now += 250;
+    report.reportRemoteNow(false);
+    await ctx.report(report.body);
+    const event = tv.events.pop();
+    assert.equal(event.type, 'remote-state');
+    assert.deepEqual(JSON.parse(ctx.eventLine(event, false).slice(6)), { type: 'remote-state' });
+    return event;
+  }
+  async function chip() {
+    client.remote.sleep = JSON.parse(JSON.stringify((await ctx.state()).sleep));
+    return client.sleepCur();
+  }
+  return { report, publish, chip, client, change: minutes => ctx.action({ action: 'sleep', minutes }) };
+}
+
+test('Remote shows active page sleep after dua without arming the native decoder', async () => {
+  const f = await interruptSurah(false), remote = remoteSleepRig(f);
+  let arms = 0;
+  const set = f.sleep.set;
+  f.sleep.set = (body, ...args) => { if (body.endOfSurah) arms++; return set(body, ...args); };
+  await resumePage(f);
+  const event = await remote.publish();
+  assert.equal(await remote.chip(), 'surah');
+  assert.equal(event.sleep.owner, 'launcher');
+  remote.client.tap({ dataset: { min: 'surah' } });
+  assert.equal(remote.client.calls.length, 0);
+  remote.client.tap({ dataset: { min: '0' } });
+  remote.client.tap({ dataset: { min: '15' } });
+  assert.deepEqual(remote.client.calls.map(b => [b.action, b.minutes]), [['sleep', 0], ['sleep', 15]]);
+  f.engine.togglePlay();
+  await remote.publish();
+  assert.equal(f.engine.getState().playing, false);
+  assert.equal(await remote.chip(), 'surah');
+  f.engine.togglePlay();
+  f.audio.onplaying();
+  assert.equal(arms, 0);
+  assert.equal(f.sleep.status().mode, 'off');
+  assert.equal(f.sleep.finishTrack(f.rig.ctx.cur.token), false);
+  assert.throws(() => f.sleep.set({ endOfSurah: true }), /No active finite track/);
+  f.audio.onended();
+  await f.flush();
+  await remote.publish();
+  assert.equal(await remote.chip(), '0');
+  assert.deepEqual(f.steps, [2]);
+});
+
+test('stale, background, displaced and disconnected reports cannot claim sleep', async () => {
+  const f = await interruptSurah(true), remote = remoteSleepRig(f);
+  const { ctx, time } = f.rig;
+  await resumePage(f);
+  await remote.publish();
+  assert.equal(await remote.chip(), 'surah');
+  const old = remote.report.body;
+  time.now += 60000;
+  await remote.publish();
+  time.now += 31000;
+  assert.equal(await remote.chip(), 'surah');
+  time.now += 60000;
+  assert.equal(await remote.chip(), '0');
+  await remote.publish();
+  ctx.TvMedia.launcherCount = () => 0;
+  assert.equal(await remote.chip(), '0');
+  ctx.TvMedia.launcherCount = () => 1;
+  f.sleep.resetPageReport();
+  assert.equal(await remote.chip(), '0');
+  await remote.publish();
+  assert.equal(await remote.chip(), 'surah');
+  remote.report.document.hidden = true;
+  await remote.publish();
+  await ctx.report(old);
+  assert.equal(await remote.chip(), '0');
+  await ctx.report({ ...old, sleepReportedAt: time.now + 1 });
+  assert.equal(await remote.chip(), '0');
+  remote.report.document.hidden = false;
+  await remote.publish();
+  await ctx.report({ nowPlaying: null });
+  assert.equal(await remote.chip(), '0');
+  await remote.publish();
+  for (const flag of ['playing', 'paused', 'loading', 'isLive', 'isAdhan', 'error', 'ended']) {
+    ctx.cur[flag] = true;
+    assert.equal(await remote.chip(), '0');
+    ctx.cur[flag] = false;
+  }
+  ctx.cur.token++;
+  assert.equal(await remote.chip(), '0');
+  ctx.cur.playing = true;
+  const token = f.sleep.set({ endOfSurah: true }).trackToken;
+  await remote.publish();
+  assert.equal((await ctx.state()).sleep.trackToken, token);
+  assert.equal((await ctx.state()).sleep.owner, undefined);
+});
+
+for (const minutes of [0, 15]) {
+  test('Remote selects ' + minutes + ' minutes after page resume without stopping playback', async () => {
+    const f = await interruptSurah(false), remote = remoteSleepRig(f);
+    await resumePage(f);
+    await remote.publish();
+    const previous = remote.report.body;
+    const cur = f.rig.ctx.cur, token = cur.token;
+    await remote.change(minutes);
+    const line = f.rig.ctx.eventLine(f.rig.tv.events[0], false);
+    assert.equal('userChoice' in JSON.parse(line.slice(6)), false);
+    assert.deepEqual(f.deliver(), ['sleep-update']);
+    await f.rig.ctx.report(previous);
+    assert.equal(await remote.chip(), String(minutes));
+    assert.equal(f.engine.getSleepMode().mode, minutes ? 'minutes' : 'off');
+    assert.equal(f.audio.plays, 1);
+    assert.equal(f.engine.getState().playing, true);
+    assert.equal(cur.token, token);
+    assert.deepEqual(f.steps, []);
+    f.audio.onended();
+    await f.flush();
+    assert.equal(f.engine.getState().surahNum, 3);
+    assert.deepEqual(f.steps, []);
+  });
+
+  test('explicit ' + minutes + ' minutes during dua supersedes saved end-of-surah once', async () => {
+    const f = await interruptSurah(true), remote = remoteSleepRig(f);
+    await remote.change(minutes);
+    assert.deepEqual(f.deliver(), ['sleep-update']);
+    await resumePage(f, minutes ? 'minutes' : 'off');
+    assert.equal(f.engine.getSleepMode().mode, minutes ? 'minutes' : 'off');
+    assert.equal(f.engine.getSleepTimer().remainingSec, minutes ? 855 : 0);
+    await remote.publish();
+    assert.equal(await remote.chip(), String(minutes));
+    assert.equal(f.audio.plays, 1);
+    assert.deepEqual(f.steps, []);
+  });
+}
+
+test('a delayed native end-of-track update cannot arm a different page-owned session', async () => {
+  const f = await interruptSurah(false), remote = remoteSleepRig(f);
+  await resumePage(f);
+  await remote.change(0);
+  f.deliver();
+  f.rig.tv.events.push({ type: 'sleep-update', endOfSurah: true, trackToken: 42, remainingSec: 0 });
+  f.deliver();
+  assert.equal(f.engine.getSleepMode().mode, 'off');
+  assert.equal(f.engine.getState().playing, true);
+  assert.deepEqual(f.steps, []);
+});
+
+test('explicit Off while waiting for the previous decoder to stop wins over queued restore', async () => {
+  const f = await interruptSurah(false), remote = remoteSleepRig(f);
+  f.rig.time.now += f.resume.ms;
+  f.resume.fn();
+  // Deliver the explicit event before the pending audioStop promise resolves.
+  f.sleep.set({ minutes: 0 }, true);
+  f.deliver();
+  await f.flush();
+  f.audio.onloadedmetadata();
+  f.audio.onplaying();
+  assert.equal(f.audio.currentTime, 20);
+  assert.equal(f.engine.getSleepMode().mode, 'off');
+  await remote.publish();
+  assert.equal(await remote.chip(), '0');
+  assert.deepEqual(f.steps, []);
+});
+
+test('Off during Adhan respects its audio session and cancels only the saved sleep choice', async () => {
+  const f = await interruptSurah(false, async active => {
+    const remote = remoteSleepRig(active), { ctx, tv } = active.rig;
+    const token = ctx.cur.token, volume = tv.volume;
+    assert.equal(ctx.cur.isAdhan, true);
+    await assert.rejects(ctx.action({ action: 'end_of_surah' }), /No active finite track/);
+    await remote.change(0);
+    assert.deepEqual(active.deliver(), ['sleep-update']);
+    assert.equal(ctx.cur.token, token);
+    assert.equal(ctx.cur.playing, true);
+    assert.equal(tv.volume, volume);
+    assert.equal(active.engine.getState().active, false);
+  });
+  await resumePage(f, 'off');
+  assert.equal(f.audio.plays, 1);
+});
