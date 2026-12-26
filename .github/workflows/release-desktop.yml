@@ -336,7 +336,7 @@ jobs:
   build-macos:
     needs: verify
     if: ${{ !cancelled() && (needs.verify.result == 'success' || (github.event_name == 'workflow_dispatch' && inputs.macos_only && needs.verify.result == 'skipped')) }}
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 45
     continue-on-error: ${{ !inputs.macos_only }}
     outputs:
@@ -385,7 +385,12 @@ jobs:
           fi
       - name: Test desktop shell
         working-directory: desktop-app/src-tauri
-        run: cargo test --locked
+        env:
+          CARGO_PROFILE_TEST_DEBUG: "0"
+        run: |
+          echo "Testing on $(uname -m) at $(date -u)"
+          rustc -Vv
+          time cargo test --locked --timings
       - name: Build native installers
         working-directory: desktop-app
         env:
@@ -396,7 +401,7 @@ jobs:
           if [[ "$HAS_UPDATER_KEY" == "true" ]]; then
             args+=(--config '{"bundle":{"createUpdaterArtifacts":true}}')
           fi
-          npx tauri build "${args[@]}"
+          time npx tauri build "${args[@]}"
       - name: Collect disk image and updater bundle
         env:
           HAS_UPDATER_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
@@ -961,35 +966,64 @@ jobs:
           import json, os, pathlib, sys, time, urllib.error, urllib.request
           base = 'https://api.addons.microsoftedge.microsoft.com/v1/products/' + os.environ['EDGE_PRODUCT_ID'] + '/submissions'
           headers = {'Authorization': 'ApiKey ' + os.environ['EDGE_API_KEY'], 'X-ClientID': os.environ['EDGE_CLIENT_ID']}
+          import urllib.parse
+          # Shared deadline for both operations. Never replay a POST from here.
+          deadline = time.monotonic() + 21 * 60
+
           def submit(endpoint, body, mime):
+              phase = 'upload' if endpoint.endswith('/draft/package') else 'publish'
+              if deadline - time.monotonic() < 100:
+                  raise SystemExit(f'Edge {phase} not started: insufficient time left')
               req = urllib.request.Request(endpoint, body, {**headers, 'Content-Type': mime})
               try:
                   with urllib.request.urlopen(req, timeout=90) as res:
-                      op = res.headers['Location']
-                      if res.status != 202 or not op:
-                          raise SystemExit(f'Edge operation not accepted (HTTP {res.status})')
+                      location = res.headers.get('Location', '')
+                      if res.status != 202 or not location:
+                          raise SystemExit(f'Edge {phase} missing operation (HTTP {res.status}). Check Partner Center before retrying.')
               except urllib.error.HTTPError as err:
-                  err_body = err.read().decode('utf-8', 'replace')
-                  print(f'Edge HTTP {err.code} on {endpoint}: {err_body}', file=sys.stderr)
-                  raise
-              url = endpoint + '/operations/' + op.rstrip('/').split('/')[-1]
-              for _ in range(60):
-                  time.sleep(10)
+                  if b'InProgressSubmission' in err.read():
+                      raise SystemExit(f'Edge {phase}: InProgressSubmission. Check the existing submission in Partner Center before retrying.')
+                  raise SystemExit(f'Edge {phase} HTTP {err.code}. Check Partner Center before retrying.')
+              except (urllib.error.URLError, TimeoutError, ConnectionError):
+                  raise SystemExit(f'Edge {phase} POST outcome unknown. Check Partner Center before retrying.')
+              op = urllib.parse.urlsplit(location).path.rstrip('/').split('/')[-1]
+              if not op or not all(c.isascii() and (c.isalnum() or c in "-_") for c in op):
+                  raise SystemExit(f'Edge {phase}: unexpected operation ID. Check Partner Center before retrying.')
+              url = endpoint + '/operations/' + op
+              print(f'Edge {phase} accepted, operation {op}', flush=True)
+              last, delay = 'accepted', 10
+              while deadline - time.monotonic() > delay + 1:
+                  time.sleep(delay)
+                  remaining = deadline - time.monotonic()
+                  if remaining < 1:
+                      break
                   poll_req = urllib.request.Request(url, headers=headers)
                   try:
-                      with urllib.request.urlopen(poll_req, timeout=30) as poll_res:
-                          payload = json.load(poll_res)
+                      with urllib.request.urlopen(poll_req, timeout=min(30, remaining)) as res:
+                          payload = json.load(res)
                   except urllib.error.HTTPError as err:
-                      err_body = err.read().decode('utf-8', 'replace')
-                      print(f'Edge poll HTTP {err.code} on {url}: {err_body}', file=sys.stderr)
-                      raise
-                  state = payload.get('status')
+                      if err.code not in (408, 429, 500, 502, 503, 504):
+                          raise SystemExit(f'Edge {phase} {op} poll HTTP {err.code}. Check Partner Center before retrying.')
+                      retry = (err.headers or {}).get('Retry-After', '')
+                      delay = max(10, int(retry)) if retry.isdecimal() else min(60, 2 * delay)
+                      continue
+                  except (urllib.error.URLError, TimeoutError, ConnectionError):
+                      delay = min(60, 2 * delay)
+                      continue
+                  delay = 10
+                  state = payload.get('status') if isinstance(payload, dict) else None
                   if state == 'Succeeded':
+                      print(f'Edge {phase} {op} succeeded', flush=True)
                       return
                   if state == 'Failed':
-                      print(f'Edge operation failed payload: {json.dumps(payload)}', file=sys.stderr)
-                      raise SystemExit('Edge operation failed')
-              raise SystemExit('Edge operation timed out')
+                      code = 'InProgressSubmission' if 'InProgressSubmission' in json.dumps(payload) else 'Failed'
+                      raise SystemExit(f'Edge {phase} {op}: {code}. Check Partner Center before retrying.')
+                  if not isinstance(state, str) or not state:
+                      raise SystemExit(f'Edge {phase} {op}: missing status. Check Partner Center before retrying.')
+                  if state != last:
+                      print(f'Edge {phase} {op}: {state!r}', flush=True)
+                      last = state
+              raise SystemExit(f'Edge {phase} {op} unconfirmed, last status {last!r}. Check Partner Center before retrying.')
           submit(base + '/draft/package', pathlib.Path('islamic-tv-extension-chrome.zip').read_bytes(), 'application/zip')
           submit(base, json.dumps({'notes': 'Islamic TV OS ' + os.environ['RELEASE_TAG']}).encode(), 'application/json')
           PY
