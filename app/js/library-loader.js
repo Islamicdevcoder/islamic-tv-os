@@ -84,14 +84,29 @@
   /* ── transport: XHR first (works for packaged file:// apps on webOS), fetch as backup ── */
   function getJSON(url) {
     return new Promise((resolve, reject) => {
-      let done = false;
-      const finish = (err, val) => { if (done) return; done = true; err ? reject(err) : resolve(val); };
+      let done = false, timer = null;
+      const finish = (err, val) => {
+        if (done) return;
+        done = true;
+        if (timer) clearTimeout(timer);
+        err ? reject(err) : resolve(val);
+      };
       const parse = (txt) => { try { finish(null, JSON.parse(txt)); } catch (e) { finish(e); } };
       const viaFetch = () => {
+        if (done || timer) return;
         if (typeof fetch !== 'function') { finish(new Error('No transport for ' + url)); return; }
-        fetch(url, { cache: 'no-cache' })
+        // XHR's timeout does not cover this fallback. Old WebViews may also lack
+        // AbortController, so always settle the shared request on the deadline.
+        const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+        timer = setTimeout(() => {
+          finish(new Error('Timeout ' + url));
+          if (ctrl) ctrl.abort();
+        }, FETCH_TIMEOUT_MS);
+        const options = { cache: 'no-cache' };
+        if (ctrl) options.signal = ctrl.signal;
+        fetch(url, options)
           .then((r) => (r.ok ? r.text() : Promise.reject(new Error('HTTP ' + r.status + ' ' + url))))
-          .then(parse, (e) => finish(e));
+          .then(text => { if (!done) parse(text); }, (e) => finish(e));
       };
       if (typeof XMLHttpRequest !== 'function') { viaFetch(); return; }
       try {

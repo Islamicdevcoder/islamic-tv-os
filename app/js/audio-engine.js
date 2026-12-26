@@ -540,7 +540,7 @@
   }
   function retryNow() {
     if (state.mode === 'mushaf' && window.MushafEngine) return window.MushafEngine.retryNow();
-    if (owner !== 'audio' || !session || nativePaused || androidSession) return false;
+    if (owner !== 'audio' || !session || session.waitingForStop || nativePaused || androidSession) return false;
     resumeOffset = offset();
     radioRetryCount = urlIndex = 0;
     clearTimers();
@@ -884,8 +884,11 @@
     el.src = url;
     attachHandlers(el, token);
     if (resumeOffset > 0 && state.mode === 'surah') {
-      el.onloadedmetadata = () => {
-        if (token !== attempt) return;
+      // Pause changes the attempt, but the pending seek still belongs to this source.
+      // Replacing or releasing the source detaches this handler.
+      el.onloadedmetadata = function seekOnLoad() {
+        if (el.onloadedmetadata !== seekOnLoad) return;
+        el.onloadedmetadata = null;
         try { el.currentTime = resumeOffset; } catch (_) {}
         resumeOffset = 0;
       };
@@ -1361,7 +1364,7 @@
     if (mode === 'radio' || mode === 'surah') {
       session = { id: ++sessionSeq, mode, title, reciter: currentReciter, surah: currentSurahNum, local: currentLocal,
         radio: currentRadio && currentRadio.radio, queue: opts.queue || window.IslamicData.QURAN_RADIOS || [],
-        options: opts, originRoom, position: resumeOffset, since: 0, started: false };
+        options: opts, originRoom, position: resumeOffset, since: 0, started: false, waitingForStop: waitForNative };
     }
     if (fadeMs) nativeExtra = Object.assign({}, nativeExtra, { fadeMs });
     if (opts.suhoorOccurrenceId) nativeExtra = Object.assign({}, nativeExtra, { suhoorOccurrenceId: opts.suhoorOccurrenceId });
@@ -1374,8 +1377,10 @@
       originRoom, nextItem:nextItem(),retryCount:0,retryAt:0});
     function launch(ok) {
       if (token !== attempt || owner !== 'audio') return;
+      if (session) session.waitingForStop = false;
       if (!ok) { publish({loading:false,error:'تعذر إيقاف الصوت'}); return; }
       if (opts.endOfSurah) setSleepEndOfSurah(true);
+      if (session && nativePaused) return;
       if (startAndroidMedia()) return;
       if (sessionNative()) startNative(token);
       else {
@@ -1399,6 +1404,14 @@
     }
     if (state.mode === 'mushaf' && window.MushafEngine) return window.MushafEngine.togglePlay();
     if (owner !== 'audio' || !activeUrls.length) return;
+    // The previous native track may still be stopping. Remember explicit Pause
+    // and Play here, but let launch() start the new source only once, in order.
+    if (session && session.waitingForStop) {
+      if (state.loading && sessionNative() && command !== 'pause') return;
+      nativePaused = state.loading;
+      publish({playing:false,loading:!nativePaused});
+      return;
+    }
     if (!state.playing && !state.loading && session && session.options.nativeMedia && !currentLocal && canDelegateNativeMedia()) return retryNow();
     if (sessionNative()) {
       if (state.playing) {
@@ -1420,7 +1433,7 @@
           radioRetryCount = 0;
           nativePaused = true;
           nativeToken = 0;
-          publish({playing:false,loading:false,error:null});
+          publish({playing:false,loading:false,error:null,retryCount:0,retryAt:0});
           return;
         }
         // Ignore duplicate OK/Play presses while stream is still starting.
@@ -1452,12 +1465,12 @@
       // A paused fade-in resumes at full volume rather than staying whisper-quiet.
       cancelFade(true);
       el.pause();
-      publish({playing:false,loading:false});
+      publish({playing:false,loading:false,retryCount:0,retryAt:0});
     } else {
       const token = ++attempt;
       radioRetryCount = 0;
       nativePaused = false;
-      if (el.error || !el.src || state.mode === 'radio') {
+      if (el.error || !el.src || state.mode === 'radio' || (resumeOffset > 0 && !el.onloadedmetadata)) {
         loadCurrentUrl(token);
       } else {
         attachHandlers(el, token);
