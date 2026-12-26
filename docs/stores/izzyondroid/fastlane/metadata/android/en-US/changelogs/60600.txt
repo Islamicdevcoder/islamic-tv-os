@@ -1,0 +1,5 @@
+Islamic TV OS 6.6.0
+• Open Quran, Adhkar, Scholars and Live from the same places as on TV and desktop.
+• Go straight to the TV remote. Reconnect to the chosen room even if another TV answers first.
+• Return to your reading position after opening a menu. Text and controls fit small screens better.
+• Enter a TV address using Arabic or Persian digits.

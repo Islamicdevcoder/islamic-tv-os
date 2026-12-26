@@ -1,0 +1,5 @@
+Islamic TV OS 6.6.0
+• Find the Mushaf, recitations and Quran radio under Quran. Live brings together Islamic channels.
+• Open TV for available inputs and apps. On TVs with a supported tuner, press OK from Home to watch TV.
+• Back and the arrow keys keep your place in menus. Holding a button no longer repeats one-time shortcuts.
+• Retrying a Mushaf page keeps the surah you selected.

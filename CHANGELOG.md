@@ -4,6 +4,34 @@ All notable changes to **Islamic TV OS** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [6.6.0] - 2026-12-26
+
+### الجديد في هذا الإصدار
+
+- **على الكمبيوتر** تفتح خيارات خلفية ويندوز وريموت التلفزيون داخل نافذة البرنامج نفسها. ارجع بزر الرجوع أو Escape من غير ما تفقد مكانك.
+- **على التلفزيون** يبدأ التحديد على «البث التلفزيوني» في الأجهزة اللي فيها مستقبل قنوات مدعوم. اضغط موافق للمشاهدة، حتى في الوضع المبسّط.
+- **على الموبايل** افتح الريموت مباشرة وارجع للتلفزيون اللي اخترته بعد انقطاع الاتصال. الرجوع من القوائم يحافظ على موضع القراءة.
+- **في المتصفح** تلاقي زر التلفزيون من أول مرة. الريموت يفتح في تبويب عادي، من غير صلاحيات إضافية للإضافة.
+
+### One set of sections
+
+- **Home, Quran, Adhkar, Scholars and Live** follow the same order on every screen. Quran includes the Mushaf, recitations and Quran radio. Live brings together the Islamic channels. Supported TVs also have a TV section for the guide, apps and inputs.
+- **On TVs with a supported tuner**, Home starts on TV Broadcast. Press OK once to watch, including in Simple Mode.
+
+### Desktop and browsers
+
+- **Windows wallpaper settings and the desktop TV Remote** now open in the main app window. Use Back or Escape to return. If a TV is asleep, retry, wake a saved TV or choose another room. On Linux you may need to pair again once.
+- **Chrome, Edge, Firefox and the web app** have a TV shortcut before first pairing. The browser opens the TV’s own controls in a regular tab. The extensions request no new permissions.
+- Keyboard navigation keeps focused controls in view and returns to the opening button after closing a dialog.
+
+### Phone, TV and playback
+
+- Open the remote directly. A reconnect keeps the chosen room when another TV responds first. TV addresses accept Arabic and Persian digits. Pairing feedback reflects actual approval.
+- Back restores the reading position. Smaller screens, landscape remotes and older TV browsers have clearer labels and more room for controls. Holding a shortcut no longer repeats a single action on Android TV.
+- Retrying a Mushaf page keeps the selected surah. Prayer reminders, audio resumption and the sleep timer respect the latest choice through the Adhan and dua.
+
+Get the [installer for your device](https://islamicdevcoder.github.io/islamic-tv-os/get.html) or choose a file below. Store updates appear after each store completes its review.
+
 ## [6.5.0] - 2026-12-24
 
 ### Added

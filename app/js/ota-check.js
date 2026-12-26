@@ -46,7 +46,7 @@
 
   function currentVersion() {
     if (desktopInfo && desktopInfo.version) return desktopInfo.version;
-    return root.dataset.appVersion || '6.5.0';
+    return root.dataset.appVersion || '6.6.0';
   }
 
   function newer(tag) {

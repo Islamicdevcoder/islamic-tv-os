@@ -1,4 +1,4 @@
-# Islamic TV OS v6.5.0 — System architecture
+# Islamic TV OS v6.6.0 — System architecture
 
 The shared frontend runs on LG webOS with or without root, in a standalone Android TV APK, on desktop and in browsers. The [device picker](https://islamicdevcoder.github.io/islamic-tv-os/get.html) comes from `app/get.html`. The [Pages workflow](.github/workflows/pages.yml) publishes the standalone build, including the Arabic picker at `get.html?lang=ar`.
 
@@ -8,7 +8,7 @@ Prayer calculations and the 10-book library run locally. LG hardware controls an
 
 ## 1. LG webOS and Android Phone App
 
-**Start with the standalone app.** The webOS package `com.islamic.tv.sanctuary_6.5.0_all.ipk` wraps the standalone build with `appinfo.json` and `index.html`. Install it through LG Developer Mode or an existing webOS Homebrew Channel. It runs alongside LG Home and needs no root, SSH, Glasshouse or companion. Developer Mode installations depend on the LG developer session remaining active.
+**Start with the standalone app.** The webOS package `com.islamic.tv.sanctuary_6.6.0_all.ipk` wraps the standalone build with `appinfo.json` and `index.html`. Install it through LG Developer Mode or an existing webOS Homebrew Channel. It runs alongside LG Home and needs no root, SSH, Glasshouse or companion. Developer Mode installations depend on the LG developer session remaining active.
 
 **Optional rooted setup.** The diagram shows the Glasshouse deployment. Only this path runs the companion that provides USB access, hardware control, system-wide Adhan and Android TV Remote pairing.
 
@@ -40,7 +40,7 @@ Prayer calculations and the 10-book library run locally. LG hardware controls an
                                    │ Home Wi-Fi LAN (Zero Cloud)
                                    ▼
 ┌─────────────────────────────────────────────────────────────────────────┐
-│           Unified Android Phone App & TV Remote Hub (v6.5.0)            │
+│           Unified Android Phone App & TV Remote Hub (v6.6.0)            │
 │  - Full offline sanctuary (prayer times, 5 Adhan clips, Mushaf, books)  │
 │  - Built-in LG TV Remote & Studio WebView + trusted-origin JS bridge    │
 │  - QR Camera Scanner, GPS Sync, Haptics, Hardware Volume → TV Volume    │
@@ -72,7 +72,7 @@ Glasshouse supplies `/assets/home-kit.js` (`window.Glasshouse`) on LG. The theme
 15. [`app/js/ota-check.js`](app/js/ota-check.js) — Desktop and web release notifications. It skips LG, new tabs, extensions and wallpaper. The native TV APK omits this script.
 16. `js/scholar-libraries.js` — **Scholars Hub** with curated scholar portraits/emblems, featured series showcase, and weekly refreshed playlist catalogs (`app/assets/library/scholars/`).
 
-### Reading, audio, Scholars Hub, Content Studio and prayer features in v6.5.0
+### Reading, audio, Scholars Hub, Content Studio and prayer features in v6.6.0
 
 - **Scholars Hub & Content Studio.** `app/js/scholar-libraries.js` renders curated scholar libraries with portraits, topic filters, and weekly refreshed YouTube catalogs (`app/assets/library/scholars/index.json` + per-scholar JSONs). The Local Content Studio (a page of Settings on computers, part of the Live room on phones) provides four tabs (Scholars, Sheikhs, Radios, Channels) with avatars, search, and hide/show/pin switches, localized across all 15 languages.
 - **Library index.** [The source index](app/assets/library/manifest.json) lives at `app/assets/library/manifest.json`. [The MV3 builder](tools/build_extension.py) renames the packaged copy to `assets/library/catalog.json` so Chrome and Edge see only the extension’s root `manifest.json`. [The loader](app/js/library-loader.js) tries the catalog first in extensions and the manifest first elsewhere, then tries the alternate filename before falling back to bundled data.
@@ -80,8 +80,12 @@ Glasshouse supplies `/assets/home-kit.js` (`window.Glasshouse`) on LG. The theme
 - **Full Ramadan Mode.** `app/js/ramadan-mode.js` uses the prayer schedule for a gradual Suhoor alarm and an automatic Iftar dua card at Maghrib. The Tarawih action opens the night’s juz in the Mushaf. The Khatmah tracker compares reading progress with a 30-day schedule.
 - **Qibla and accessibility.** `Prayer.qibla(lat, lng)` calculates the bearing clockwise from true north for the selected location. `Prayer.qiblaInfo` adds a rounded degree value and compass direction for display on the Masjid Board and remote. `app/css/v53-features.css` styles the new controls. Simple Mode reduces motion and enlarges text for older readers.
 
+### Timer continuity
+
+The player saves the current surah, position and sleep choice before the Adhan. Choosing Off or another duration during the Adhan or dua updates that saved choice. When the page resumes a seekable surah itself, a fresh launcher report can show the end-of-surah setting on the Remote. That indicator expires and cannot authorize a native playback action. The companion still checks the active track before arming a native timer.
+
 ### Rooms & Overlays
-- **6 sections, the same on every edition** (`app/js/sections.js`): Home (`home`) · Quran (`mushaf` + `audio`: recitations, local files and Quran radio) · Adhkar (`adhkar`) · Scholars (`youtube`) · Live (`channels`: the curated Islamic channels; on a TV with a tuner they play from its own dish, elsewhere as online streams, and a stream that would leave the app asks first) · TV (`tv`: the tuner guide, installed apps and inputs, without repeating the curated list). TV appears only on a rooted LG and on Android TV. On a TV with a tuner, Home has a TV Broadcast tile that opens the tuner in one press, and the remote starts on it. Room ids are kept for saved state, deep links and the companion. The family's hidden section "channels" closes Live and TV.
+- **Five common sections and a TV section on supported devices** (`app/js/sections.js`): Home (`home`) · Quran (`mushaf` + `audio`: recitations, local files and Quran radio) · Adhkar (`adhkar`) · Scholars (`youtube`) · Live (`channels`: the curated Islamic channels; on a TV with a tuner they play from its own dish, elsewhere as online streams, and a stream that would leave the app asks first) · TV (`tv`: the tuner guide, installed apps and inputs, without repeating the curated list). TV appears only on a rooted LG and on Android TV. On a TV with a tuner, Home selects TV Broadcast at startup in both the normal and Simple modes. One press opens the tuner. Room ids are kept for saved state, deep links and the companion. The family's hidden section "channels" closes Live and TV.
 - **Overlays & Modals:** `reading-modal` (Full-Screen Contemplative Reading), `books-modal` (10 Books + Favorites), `masjid-overlay` (Masjid Board), `night-dim-overlay` (Active Clock + Quran Controls + Sleep Timer), `dhikr-focus` (Single-Dhikr Focus with circular SVG Tasbih counter), `khatmah-modal`, `settings-modal`, `wizard-modal` (First-Run 4-step Onboarding), `pin-modal` (Child Safe Mode), `post-adhan-dua` (Bukhari 614), `prayer-banner` (Cross-Room Approaching Prayer Alert).
 
 ### Performance & Theme Engineering
@@ -107,7 +111,7 @@ Runs as a single lightweight Node.js daemon installed by `tools/deploy.py` to `/
 
 [`server/smarthome.js`](server/smarthome.js) uses Node built-ins for MQTT 3.1.1 auto-discovery and HTTP/HTTPS webhooks. It publishes TV state and can trigger automations on Adhan, Night Dim and Screen Off. See [Home Assistant setup](docs/HOME_ASSISTANT.md) for broker permissions, topics and webhook examples.
 
-Mobile Studio calls [`server/ota.js`](server/ota.js) through the companion. After initial deployment, the TV downloads and verifies `islamic-tv.zip` and the optional `Islamic-TV-Remote.apk` against `SHA256SUMS.txt`. It stages the files, backs up the companion, replaces the local files and uploads the launcher to Glasshouse on loopback. A separate worker restarts the service and automatically restores the companion backup if the health check fails. No PC or SSH session is needed for these updates.
+Mobile Studio calls [`server/ota.js`](server/ota.js) through the companion. After initial deployment, the TV downloads and verifies `islamic-tv.zip` and the optional `Islamic-TV-Remote.apk` using the authenticated release manifest and checksums. It stages the files, backs up the companion, replaces the local files and uploads the launcher to Glasshouse on loopback. A separate worker restarts the service and automatically restores the companion backup if the health check fails. No PC or SSH session is needed for these updates.
 
 | Method | Companion route | Behavior |
 | --- | --- | --- |
@@ -124,7 +128,7 @@ All POST routes above require the pairing PIN for LAN callers.
 
 ### Pairing and launcher events
 
-When pairing is needed, the remote automatically calls `POST /api/remote/pair-prompt` to display the pairing PIN on the TV. This rate-limited request returns status only. The launcher reads the PIN locally from `GET /api/custom`. LAN responses omit the pairing PIN and the Child Safe PIN (`safePin`), and protected LAN requests require `X-Studio-Pin`. The companion rate-limits incorrect attempts per client IP.
+When pairing is needed, the Remote can request approval on the TV. A request alone does not confirm pairing. Manual pairing can use the rate-limited `POST /api/remote/pair-prompt` to display the code on the TV. This endpoint returns status only. The launcher reads the PIN locally from `GET /api/custom`. LAN responses omit the pairing PIN and the Child Safe PIN (`safePin`), and protected LAN requests require `X-Studio-Pin`. The companion rate-limits incorrect attempts per client IP.
 
 For `GET /api/audio/events?client=launcher`, the companion checks the socket’s remote address. Only loopback connections claiming the launcher role receive `remote-cmd` and `next-room` server-sent events (SSE). The pairing event signals the launcher to show the prompt without carrying the PIN.
 
@@ -132,15 +136,15 @@ For `GET /api/audio/events?client=launcher`, the companion checks the socket’s
 
 ## 4. Android apps
 
-### Standalone Android TV APK v6.5.0
+### Standalone Android TV APK v6.6.0
 
 [`android-tv-app/`](android-tv-app/) packages the standalone frontend for Android TV, Google TV and Android-based Fire TV devices. The Leanback launcher banner opens a WebView backed by bundled files at `appassets.islamic.tv`. `MainActivity` maps native D-Pad, Back and media keys to the shared interface. The bundled library and prayer engine work offline without root or an LG companion.
 
 `OtaUpdater` retrieves `Islamic-TV-AndroidTV.apk` and `SHA256SUMS.txt` from the release. It checks the digest, application identity, version and signing certificate before handing the APK to the Android installer for confirmation.
 
-### Unified Android Phone App & TV Remote v6.5.0 (`android-app/` + `server/customize.html`)
+### Unified Android Phone App & TV Remote v6.6.0 (`android-app/` + `server/customize.html`)
 
-- **Unified Native App (`MainActivity.java`, `Islamic-TV-Remote.apk` `v6.5.0`):** Combines the complete offline Islamic TV OS phone sanctuary (prayer times, five built-in Adhan recordings, offline Madinah Mushaf text via `phone.js`/`phone.css`, and bundled daily readings) with the built-in LG TV Remote & Multi-TV Sync Hub. Built with zero heavyweight frameworks via `tools/build_android_apk.py`, reading live `PackageInfo` versions for accurate LAN OTA detection.
+- **Unified Native App (`MainActivity.java`, `Islamic-TV-Remote.apk` `v6.6.0`):** Combines the complete offline Islamic TV OS phone sanctuary (prayer times, five built-in Adhan recordings, offline Madinah Mushaf text via `phone.js`/`phone.css`, and bundled daily readings) with the built-in LG TV Remote & Multi-TV Sync Hub. Built with zero heavyweight frameworks via `tools/build_android_apk.py`, reading live `PackageInfo` versions for accurate LAN OTA detection.
 - **Native JS bridge (`window.AndroidBridge`)** exposes `getAppVersionCode`, `getAppVersionName`, `haptic`, `requestGps`, `isNative`, `scanQr`, `wakeOnLan`, `setThemeColors`, `installApk`, `saveKnownTvs`, `connectIp`, `rescanLan` and the pairing and wake methods below. Sensitive operations check that the WebView is on the app’s local page or the current TV’s origin. Android validates downloaded APKs before installation.
   - `saveDevicePin(deviceId, pin)` stores a four-digit PIN in Android preferences under the TV’s persistent hexadecimal `deviceId` from `GET /api/health`. When DHCP changes the address, the app can restore pairing after rediscovering the TV.
   - `getSavedPin(deviceId)` returns the stored PIN or an empty string if the ID or PIN is invalid, the entry is missing or the caller fails the trust check.
@@ -153,22 +157,24 @@ For `GET /api/audio/events?client=launcher`, the companion checks the socket’s
 
 These targets share the standalone frontend built by `tools/build_standalone.py`.
 
-- **Native Desktop App (`desktop-app/` — Tauri v2):** Lightweight Rust/WebView shell (`~4 MB` Windows NSIS installer, plus `.msi`, macOS `.dmg`, Linux `.deb`/`.AppImage` built automatically by `.github/workflows/release-desktop.yml`). Includes System Tray with live next-prayer tooltip, minimize-to-tray background Adhan & native OS prayer notifications, launch-at-startup (`--minimized`), single-instance lock, `F11` fullscreen ambient mode, and `desktop:tray-hidden` animation pausing (~0% GPU when hidden).
+- **Native desktop app** in [desktop-app](desktop-app/) uses Tauri v2. The tray shows the next prayer and supports background Adhan, notifications and startup. Windows wallpaper options from the toolbar, tray and Settings use the same sheet in the main window. Closing the sheet restores the previous keyboard target.
+- **Desktop TV Remote** uses a separate Wry webview below a local navigation bar in the same native window. The main document stays loaded. The selected TV must have a private IPv4 address on the companion port. A reported device address that conflicts with the saved MAC requires reselection. The remote view can signal readiness and Back. It has no Tauri commands. The local bar handles offline status, retry and wake. Windows reuses the main WebView2 environment. Linux uses its own remote profile, so an upgrade may require pairing again.
+- **Browser TV Remote** opens the chosen TV's controls in a regular tab with no opener. On desktop, the web app and New Tab extension ask for the local TV address and store the selection locally. They do not search the network or send wake packets. The desktop program has its own discovery and wake controls.
 - **Browser New Tab Extension (`tools/build_extension.py`):** Packages Manifest V3 builds for Chrome/Edge (`islamic-tv-extension-chrome.zip`) and Firefox (`islamic-tv-extension-firefox.zip`) with `permissions: []`, zero inline scripts, weather disabled by default, and search kept in the browser’s native address bar.
 - **Live Desktop Wallpaper (`tools/build_wallpaper.py`):** Packages `islamic-tv-wallpaper.zip` with `LivelyInfo.json` / `LivelyProperties.json` (Lively Wallpaper) and `project.json` (Wallpaper Engine) for clutter-free ambient desktop display with live theme, language, city, and night-dim controls.
 - **Offline desktop and mobile PWA** ships `manifest.webmanifest` and `sw.js` via GitHub Pages. The service worker precaches the shell, prayer scripts and all 10 books (851 entries). It fetches known same-origin assets from the network first and falls back to their cached copies. Empty or partial responses are rejected. An incomplete core download leaves the previous worker active. A new worker activates automatically after installation.
 
 ### One-tag CI release pipeline and OTA verification
 
-A single version tag such as `v6.5.0` starts the [release workflow](.github/workflows/release-desktop.yml). CI builds the web packages, desktop installers and standalone LG IPK. It builds and signs the Android TV and unified Android Phone/Remote v6.5.0 APKs when the Android signing credentials are present. Otherwise, both signed APKs must already be attached to that tag’s release. The packaging job validates the assets, builds the rooted LG launcher bundle and generates the update metadata.
+A single version tag such as `v6.6.0` starts the [release workflow](.github/workflows/release-desktop.yml). CI builds the web packages, desktop installers and standalone LG IPK. It builds and signs the Android TV and unified Android Phone/Remote v6.6.0 APKs when the Android signing credentials are present. Otherwise, both signed APKs must already be attached to that tag’s release. The packaging job validates the assets, builds the rooted LG launcher bundle and generates the update metadata.
 
 | Release file | Consumer and verification |
 | --- | --- |
 | `SHA256SUMS.txt` | The LG companion and Android TV updater compare downloaded assets with their SHA-256 digests. Android also enforces app signing. |
-| `update-manifest.json` | Records the version, tag, generation time, URLs, sizes and SHA-256 digests. The optional detached Ed25519 signature is `update-manifest.json.sig`. |
+| `update-manifest.json` | Records the version, tag, generation time, URLs, sizes and SHA-256 digests. The required detached Ed25519 signature is `update-manifest.json.sig`. |
 | `com.islamic.tv.sanctuary.manifest.json` | The webOS Homebrew Channel manifest identifies the standalone IPK by relative URL and SHA-256 and declares `rootRequired: false`. |
 
-When the `RELEASE_SIGNING_PRIVATE_KEY` secret is configured, CI signs the manifest and embeds only its public key in the bundled `server/ota.js`. With that key or a trusted override via `ISLAMIC_TV_OTA_PUBLIC_KEY`, the LG companion requires a valid Ed25519 signature over the exact manifest bytes. It checks the release tag and version, then verifies each asset’s URL, size and SHA-256. A missing or invalid signature stops the update. Installations without a configured key retain the checksum check. Keep the signing key in CI secrets.
+CI requires the OTA signing identity to match the public key already trusted by the companion. The LG updater authenticates the exact manifest bytes, checks the release tag and version, then verifies each selected file's URL, size and SHA-256. A missing or invalid signature stops the update on pinned installations. The desktop updater uses its own pinned key and requires signed installer artifacts. Neither private key ships with the application.
 
 The update channels are [Chrome Web Store](https://chromewebstore.google.com/detail/fckijnloohonggkipfeedfcclibfapma), [Microsoft Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/meellfgjfakonbkdioggenanbgbdkonc), Firefox AMO, webOS Homebrew Channel, Android TV APK, Android Remote APK, the [macOS Homebrew tap](https://github.com/Islamicdevcoder/homebrew-tap) and WinGet. After the GitHub release is published, separate jobs submit the browser extensions, update the Homebrew cask and propose WinGet packages when their respective credentials are configured. Store approval and installation timing remain channel-specific. See the [distribution status](docs/stores/PUBLISHING_CHECKLIST.md) for pending listings.
 
