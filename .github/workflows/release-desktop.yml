@@ -336,7 +336,10 @@ jobs:
   build-macos:
     needs: verify
     if: ${{ !cancelled() && (needs.verify.result == 'success' || (github.event_name == 'workflow_dispatch' && inputs.macos_only && needs.verify.result == 'skipped')) }}
-    runs-on: macos-26
+    # Test the shell on the hosted Intel Mac, then cross-compile the shipped
+    # app for Apple Silicon. The arm64 runner pool has repeatedly timed out
+    # in the queue before acquiring a machine.
+    runs-on: macos-26-intel
     timeout-minutes: 45
     continue-on-error: ${{ !inputs.macos_only }}
     outputs:
@@ -409,6 +412,11 @@ jobs:
           mkdir installers
           version=$(python -c 'import json; print(json.load(open("desktop-app/src-tauri/tauri.conf.json"))["version"])')
           bundle="desktop-app/src-tauri/target/aarch64-apple-darwin/release/bundle"
+          apps=("$bundle"/macos/*.app)
+          [[ ${#apps[@]} == 1 && -d "${apps[0]}" ]]
+          exe=$(plutil -extract CFBundleExecutable raw -o - "${apps[0]}/Contents/Info.plist")
+          [[ -n "$exe" && "$exe" != */* ]]
+          lipo "${apps[0]}/Contents/MacOS/$exe" -verify_arch arm64
           cp "$bundle"/dmg/*.dmg "installers/Islamic.TV.OS_${version}_aarch64.dmg"
           if [[ "$HAS_UPDATER_KEY" == "true" ]]; then
             cp "$bundle"/macos/*.app.tar.gz "installers/Islamic.TV.OS_${version}_aarch64.app.tar.gz"
