@@ -1,4 +1,4 @@
-/* Islamic TV OS · Live wallpaper (wallpaper package only). Two styles share the icon panels, the quiet controls and
+/* Islamic TV OS · Live wallpaper and desktop settings. Two styles share the icon panels, the quiet controls and
    the settings sheet:
    - Live Sky: the shared app keeps computing times, dates and cards inside the hidden #stage; this file draws them as
      a sky that follows the day's real prayer times, a crisp skyline, and text clear of the desktop icons.
@@ -305,18 +305,9 @@
     el.ctl.style.bottom = H - b.bottom + up + 'px';
     fitSheet();
   }
-  /* In its own window the sheet is the window. */
-  function fitWindow() {
-    var s = W / 1120;
-    for (var i = 0; i < 4; i++) {
-      el.sheet.style.setProperty('--u', s + 'px');
-      if (el.sheet.scrollHeight <= H) break;
-      s *= H / el.sheet.scrollHeight * .99;
-    }
-  }
   function fitSheet() {
     if (el.sheet.hidden) return;
-    if (api.remote) { fitWindow(); return; }
+    if (api.remote) return;
     var tall = wp.classList.contains('is-tall'), l = tall ? 0 : side('left'), r = tall ? 0 : side('right'), high = H - taskbar() - 28;
     var s = Math.min(u * 1.25, (W - l - r - 32) / 1120);
     for (var i = 0; i < 4; i++) {
@@ -532,16 +523,15 @@
   /* ── Settings, changed on the wallpaper itself ──
      A choice made here wins over the host's own panel (Lively, Wallpaper Engine) until that panel is changed again. */
   var STORE = 'itv-wallpaper', saved = { host: {}, own: {} }, kept = false, view = '', page = 0;
-  try { var old = JSON.parse(localStorage.getItem(STORE)); if (old && old.host && old.own) { saved = old; kept = true; } } catch (_) {}
   function save() { try { localStorage.setItem(STORE, JSON.stringify(saved)); } catch (_) {} }
   function put1(name, value) { if (!set(name, value) && api.base) api.base(name, value); }
   function choose(name, value) {
-    if (!api.remote) { saved.own[name] = value; save(); }
+    if (api.remote) { api.remote.save(name, value); return; }
+    saved.own[name] = value; save();
     put1(name, value);
-    if (api.remote) { failed = false; api.remote.send(name, value).catch(function () { failed = true; drawSheet(); }); }
     drawSheet();
   }
-  var failed = false, settled = 0;
+  var settled = 0;
   function host(name, value) {
     var key = JSON.stringify(value);
     var same = !(name in saved.host) || saved.host[name] === key; // the host repeats its values at every start; later calls are the person's own
@@ -640,6 +630,8 @@
   function go(to, icon, label, value) { return '<button type="button" class="wp-line" data-go="' + esc(to) + '">' + mark(icon) + '<span>' + esc(label) + '</span><em>' + esc(value) + '</em>' + ICON.next + '</button>'; }
   function group(icon, title, body) { return '<section class="wp-group"><h3>' + mark(icon) + esc(title) + '</h3>' + body + '</section>'; }
   function grid(items, per) {
+    // Desktop has a scrollable dialog, so a country can be reached without paging.
+    if (api.remote) return '<div class="wp-grid">' + items.join('') + '</div>';
     var pages = Math.ceil(items.length / per);
     if (page < 0) page = Math.max(0, items.findIndex(function (h) { return h.indexOf('aria-pressed="true"') > 0; })) / per | 0; // open on the current choice
     page = Math.max(0, Math.min(page, pages - 1));
@@ -647,13 +639,14 @@
       '<div class="wp-pages"><button type="button" data-page="-1"' + (page ? '' : ' disabled') + '>' + ICON.prev + '</button><button type="button" data-page="1"' + (page < pages - 1 ? '' : ' disabled') + '>' + ICON.next + '</button></div>');
   }
   function drawSheet() {
-    if (!wp || el.sheet.hidden) return;
-    var w = words(), k = WORDS[(root.lang || 'ar').slice(0, 2)] || WORDS.en, s = app.getState(), ar = root.lang === 'ar', title = T('settings'), body;
+    if (!el.sheet || el.sheet.hidden) return;
+    var w = words(), k = WORDS[(root.lang || 'ar').slice(0, 2)] || WORDS.en, s = app.getState(), ar = root.lang === 'ar', title = T(api.remote ? 'dtWallpaper' : 'settings'), body;
     var cities = app.wallpaper.cities(), here = cities.filter(function (c) { return c.id === s.cityId; })[0], zone = !api.zone || !!api.zone(), auto = zone && (!opts.city || String(opts.city).toLowerCase() === 'auto');
+    var place = auto ? (api.remote ? api.remote.place() : app.wallpaper.place()) : '';
     var land = function (c) { return ar ? c.countryAr : c.countryEn; };
     if (view === 'language') {
       title = T('langLabel');
-      body = grid(Object.keys(NAMES).map(function (c) { return chip('language', c, NAMES[c], s.lang === c); }), 45);
+      body = grid((api.remote ? [chip('language', 'auto', esc(w[16]), s.lang === 'auto')] : []).concat(Object.keys(NAMES).map(function (c) { return chip('language', c, NAMES[c], s.lang === c); })), 45);
     } else if (view === 'city') {
       title = T('pickCountryTitle');
       var lands = {};
@@ -675,16 +668,17 @@
         group('content', w[21],
           field(w[20], seg('show', kind, KINDS.map(function (n, i) { return [n, k[i]]; }))) +
           field(w[14], seg('every', opts.every, EVERY.map(function (e) { return [e[0], span(e)]; }))) +
-          go('city', 'city', w[15], (auto ? app.wallpaper.place() : here ? (ar ? here.ar : here.en) : '') + (auto ? ' · ' + w[16] : '')) + go('language', 'language', T('langLabel'), NAMES[s.lang] || s.lang)) + '</div>' +
-        '<footer><button type="button" class="wp-reset" data-reset="1">' + esc(w[22]) + '</button><p>' + (api.remote ? (failed ? esc(T('dtSaveError')) : '') : api.lively && !kept ? esc(w[19]) : '') + '</p><button type="button" class="wp-done" data-close="1">' + esc(w[23]) + '</button></footer>';
+          go('city', 'city', w[15], auto ? (place ? place + ' · ' : '') + w[16] : here ? (ar ? here.ar : here.en) : opts.city) + go('language', 'language', T('langLabel'), s.lang === 'auto' ? w[16] : NAMES[s.lang] || s.lang)) + '</div>' +
+        '<footer><button type="button" class="wp-reset" data-reset="1">' + esc(w[22]) + '</button><p>' + (api.lively && !kept ? esc(w[19]) : '') + '</p><button type="button" class="wp-done" data-close="1">' + esc(w[23]) + '</button></footer>';
     }
     var f = document.activeElement, back = el.sheet.contains(f) && f.getAttribute('data-n');
-    if (back) back = '[data-n="' + back + '"]' + (f.getAttribute('role') === 'switch' ? '' : '[data-v="' + f.getAttribute('data-v') + '"]');
-    el.sheet.style.setProperty('--sheet', tv() ? mix((TINT[s.theme] || TINT['royal-navy'])[1], '#05080f', .25) : '#08111F');
+    if (!api.remote && back) back = '[data-n="' + back + '"]' + (f.getAttribute('role') === 'switch' ? '' : '[data-v="' + f.getAttribute('data-v') + '"]');
+    if (!api.remote) el.sheet.style.setProperty('--sheet', tv() ? mix((TINT[s.theme] || TINT['royal-navy'])[1], '#05080f', .25) : '#08111F');
     el.sheet.setAttribute('aria-label', title);
     el.sheet.innerHTML = '<header>' + (view ? '<button type="button" class="wp-round" data-go="' + (view.indexOf('city:') ? '' : 'city') + '" aria-label="' + esc(T('back')) + '">' + ICON.prev + '</button>' :
       '<svg class="wp-star" viewBox="0 0 48 48" aria-hidden="true"><path d="M11 11h26v26H11z"/><path d="M11 11h26v26H11z" transform="rotate(45 24 24)"/><circle cx="24" cy="24" r="5.500"/></svg>') +
       '<h2>' + esc(title) + '</h2><button type="button" class="wp-round" data-close="1" aria-label="' + esc(T('close')) + '">' + ICON.close + '</button></header>' + body;
+    if (api.remote) { api.remote.drawn(view, f); return; }
     fitSheet();
     if (back && (back = $(back, el.sheet))) back.focus(); else el.sheet.focus();
   }
@@ -702,18 +696,19 @@
   function pick(e) {
     var b = e.target.closest('button');
     rest();
-    if (!b) return;
-    if (b.hasAttribute('data-close')) { openSheet(false); return; }
-    if (b.hasAttribute('data-reset')) { Object.keys(FIRST).forEach(function (n) { choose(n, FIRST[n]); }); return; }
+    if (!b || b.disabled) return;
+    if (b.hasAttribute('data-close')) {
+      if (api.remote) api.remote.close(b.classList.contains('wp-done')); else openSheet(false);
+      return;
+    }
+    if (b.hasAttribute('data-reset')) {
+      if (api.remote) api.remote.reset(FIRST); else Object.keys(FIRST).forEach(function (n) { choose(n, FIRST[n]); });
+      return;
+    }
     if (b.hasAttribute('data-page')) { page += +b.getAttribute('data-page'); drawSheet(); return; }
     if (b.hasAttribute('data-go')) { view = b.getAttribute('data-go'); page = -1; drawSheet(); return; }
     var n = b.getAttribute('data-n'), v = b.getAttribute('data-v');
-    if (n === 'live') {
-      failed = false;
-      api.remote.show(v === '1').catch(function () { failed = true; }).then(drawSheet);
-      drawSheet();
-      return;
-    }
+    if (n === 'live') { api.remote.show(v === '1'); return; }
     if (n === 'panels' || n === 'nightDim') v = v === '1';
     if (n === 'every') v = +v;
     if (n === 'city' || n === 'language') { view = ''; page = 0; }
@@ -733,17 +728,44 @@
     return true;
   }
 
-  function showWindow() {
-    root.classList.add('wp-window');
-    api.remote.ready.catch(function () { failed = true; }).then(function () { layout(); openSheet(true); });
+  function back() {
+    if (!view) { openSheet(false); return; }
+    view = view.indexOf('city:') === 0 ? 'city' : '';
+    drawSheet();
+  }
+
+  // The desktop reuses the renderer and previews with an isolated model. No wallpaper
+  // boot, host listeners, localStorage or setters on the running desktop app.
+  var api = { host: host, set: set, skyAt: skyAt, redraw: drawSheet };
+  if (document.currentScript && document.currentScript.hasAttribute('data-options')) {
+    window.WallpaperSheet = function (node, controller) {
+      var lists = { style: ['sky', 'classic'], icons: ['both', 'left', 'right', 'none'], sky: ['auto', 'night'],
+        show: KINDS, every: EVERY.map(function (e) { return e[0]; }), theme: THEME_LIST, language: Object.keys(NAMES).concat('auto') };
+      var state;
+      app = { getState: function () { return state; }, wallpaper: window.__ISLAMIC_APP__.wallpaper };
+      api.remote = controller;
+      el.sheet = node;
+      node.onclick = pick;
+      return {
+        back: back,
+        stored: function (name, value) { return lists[name] ? lists[name].indexOf(value) : value; },
+        render: function (values, first) {
+          if (first) view = '';
+          function read(n) { return lists[n][values[n]] || FIRST[n]; }
+          opts = { style: read('style'), icons: read('icons'), panels: values.panels !== false, sky: read('sky'),
+            dim: !!values.nightDim, every: read('every'), city: values.city || 'auto' };
+          kind = read('show');
+          state = { lang: read('language') || 'auto', cityId: opts.city, theme: read('theme') };
+          drawSheet();
+        }
+      };
+    };
+    return;
   }
 
   /* Host settings arrive before or after boot; both orders end in the same place. */
-  var api = window.WallpaperSky = {
-    host: host, set: set, skyAt: skyAt, redraw: drawSheet,
-    window: function (remote) { api.remote = remote; if (app) showWindow(); },
-    lists: { style: ['sky', 'classic'], icons: ['both', 'left', 'right', 'none'], sky: ['auto', 'night'], show: KINDS, every: EVERY.map(function (e) { return e[0]; }), theme: THEME_LIST, language: Object.keys(NAMES) }
-  };
+  window.WallpaperSky = api;
+  try { var old = JSON.parse(localStorage.getItem(STORE)); if (old && old.host && old.own) { saved = old; kept = true; } } catch (_) {}
   (function wait() {
     var a = window.__ISLAMIC_APP__;
     if (!a || !a.wallpaper || !a.wallpaper.prayer() || !$('#prayer-list .pr-row')) { setTimeout(wait, 60); return; }
@@ -753,6 +775,5 @@
     if (kind !== 'all') app.wallpaper.show(kind);
     settled = performance.now() + 4000;
     apply();
-    if (api.remote) showWindow();
   })();
 })();

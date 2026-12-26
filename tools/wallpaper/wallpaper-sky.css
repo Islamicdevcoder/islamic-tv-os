@@ -1,5 +1,5 @@
 /* Islamic TV OS · Live wallpaper: Live Sky, the TV style between icon panels, and the settings sheet.
-   Shipped only inside the wallpaper package (tools/build_wallpaper.py). Every length is a multiple of --u, which
+   The desktop app also uses the settings sheet. Every length is a multiple of --u, which
    wallpaper-sky.js derives from the window, so the page fills any monitor shape with no bars and no scaling blur. */
 
 html.wp-sky-on, html.wp-sky-on body { background: #050b18 !important; }
@@ -281,13 +281,105 @@ html[dir="ltr"] .wp-sheet .wp-flip { transform: scaleX(-1); }
 .wp-sheet .wp-pages button { width: calc(60 * var(--u)); height: calc(50 * var(--u)); margin: 0 calc(6 * var(--u)); display: flex; align-items: center; justify-content: center; border-radius: calc(14 * var(--u)); background: rgba(255, 255, 255, .08); }
 .wp-pages svg { width: calc(26 * var(--u)); height: calc(26 * var(--u)); }
 
-/* the sheet as a window of the desktop app */
 html.wp-live .wp-ctl { display: none; } /* behind the desktop icons nothing can be clicked */
-html.wp-window #stage, html.wp-window #wp > :not(.wp-sheet), html.wp-window #wp::before, html.wp-window #wp::after { display: none !important; }
-html.wp-window .wp-sheet { inset: 0; width: 100%; max-width: none; overflow-y: auto; transform: none; animation: none; border-radius: 0; box-shadow: none; display: flex; flex-direction: column; justify-content: center; }
-html.wp-window .wp-sheet[hidden] { display: none; }
-html.wp-window .wp-sheet > header > [data-close] { display: none; }
-html.wp-window .wp-grid { flex: none; }
+
+/* In the desktop app the dialog inherits the app palette. Only the miniature
+   previews change when a different wallpaper style or colour is chosen. */
+#wp-options {
+  --u: clamp(.65px, min(.082vw, .100vh), 1.04px);
+  --sheet: var(--navy-950);
+  --line: var(--gold-line);
+  --gold: var(--gold-hi);
+  position: fixed;
+  margin: auto;
+  top: 0; right: 0; bottom: 0; left: 0;
+  width: min(94vw, calc(1240 * var(--u)));
+  max-height: 95vh;
+  transform: none;
+  animation: none;
+  border: 1px solid var(--gold-line-strong);
+  background: radial-gradient(ellipse at top, var(--gold-wash), transparent 60%), var(--sheet);
+  color: var(--alabaster);
+  font: 600 calc(21 * var(--u))/1.4 var(--f-ui);
+  box-shadow: 0 12px 60px rgba(0, 0, 0, .5);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding: 12px;
+}
+#wp-options::backdrop { background: rgba(3, 8, 18, .68); }
+#wp-options:not([open]) { display: none; }
+#wp-options .wp-round[aria-keyshortcuts] { width: auto; padding: 0 12px; border-radius: 24px; }
+#wp-options kbd { margin-inline-start: 5px; font: 600 13px/1 var(--f-ui); }
+#wp-options .wp-styles button { display: flex; align-items: stretch; }
+#wp-options .wp-thumb { width: 53%; height: auto; min-height: 82px; }
+#wp-options .wp-styles b { flex: 1; text-align: start; }
+#wp-options .wp-styles b i { flex: none; margin-inline-start: 6px; }
+#wp-options.wp-choosing { scroll-padding-top: calc(100 * var(--u)); }
+#wp-options.wp-choosing header {
+  position: sticky;
+  top: calc(-20 * var(--u));
+  z-index: 2;
+  margin-top: calc(-20 * var(--u));
+  padding: calc(14 * var(--u)) 0;
+  background: var(--sheet);
+  border-bottom: 1px solid var(--line);
+}
+#wp-options .wp-styles b i { border-color: var(--alabaster-30); }
+#wp-options .wp-styles button:hover { box-shadow: 0 0 0 2px var(--gold); }
+#wp-options .wp-styles button[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--gold); }
+#wp-options .wp-grid button:hover, #wp-options .wp-group button:hover { box-shadow: inset 0 0 0 1px var(--gold); }
+#wp-options .wp-done:hover { filter: brightness(1.12); }
+#wp-options .wp-group, #wp-options .wp-styles button, #wp-options .wp-grid button { background: var(--navy-850); }
+#wp-options .wp-group, #wp-options .wp-grid button { box-shadow: inset 0 0 0 1px var(--line); }
+#wp-options .wp-line { border-color: var(--line); }
+#wp-options .wp-label, #wp-options small, #wp-options p { color: var(--alabaster-70); }
+#wp-options .wp-reset { color: inherit; box-shadow: inset 0 0 0 1px var(--alabaster-30); }
+#wp-options .wp-seg { background: var(--navy-990); }
+#wp-options .wp-seg button { color: inherit; }
+#wp-options .wp-seg button, #wp-options .wp-grid button, #wp-options .wp-line { overflow-wrap: anywhere; }
+#wp-options .wp-seg button { align-self: stretch; }
+#wp-options .wp-line em { max-width: 57%; text-align: end; }
+#wp-options .wp-round, #wp-options .wp-line[data-n="live"], #wp-options button:hover { background-color: var(--gold-wash); }
+#wp-options [aria-pressed="true"] b { background: var(--gold-wash); color: var(--gold); }
+#wp-options .wp-grid button[aria-pressed="true"], #wp-options .wp-seg:not(.wp-dots) button[aria-pressed="true"],
+#wp-options .wp-done { background: var(--gold-grad); color: #111824; }
+#wp-options .wp-switch { background: var(--alabaster-30); }
+#wp-options [aria-checked="true"] .wp-switch { background: var(--gold); }
+#wp-options .wp-dots button[aria-pressed="true"] { background: var(--gold-wash); }
+#wp-options .wp-dots [aria-pressed="true"] i { box-shadow: 0 0 0 2px var(--sheet), 0 0 0 4px var(--gold); }
+#wp-options button:focus-visible { outline: 3px solid var(--alabaster); outline-offset: 2px; z-index: 1; }
+#wp-options p.wp-error { color: var(--alabaster); font-weight: 700; }
+#wp-options > p { margin: 24px 0; }
+#wp-options > .wp-done { padding: 10px 20px; border-radius: 12px; }
+#wp-options .wp-grid { grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); }
+html[data-theme="andalus-sand"] #wp-options .wp-grid button[aria-pressed="true"],
+html[data-theme="andalus-sand"] #wp-options .wp-seg:not(.wp-dots) button[aria-pressed="true"],
+html[data-theme="andalus-sand"] #wp-options .wp-done { color: #fff; }
+html[data-theme="andalus-sand"] #wp-options [aria-checked="true"] .wp-switch::after,
+html[data-theme="andalus-sand"] #wp-options .wp-styles [aria-pressed="true"] i { color: #fff; }
+html[data-theme="andalus-sand"] #wp-options [aria-checked="true"] .wp-switch::after { background: #fff; }
+@media (max-height: 660px) {
+  #wp-options .wp-thumb { width: 46%; min-height: 66px; }
+}
+@media (max-width: 780px) {
+  #wp-options .wp-cols { grid-template-columns: 1fr; }
+  #wp-options .wp-styles button { display: block; }
+  #wp-options .wp-thumb { width: 100%; min-height: 0; }
+  #wp-options .wp-styles b { min-height: 48px; }
+  #wp-options .wp-grid { grid-template-columns: repeat(auto-fit, minmax(116px, 1fr)); }
+}
+@media (max-width: 480px) {
+  #wp-options { padding: 12px; }
+  #wp-options kbd { display: none; }
+  #wp-options .wp-round[aria-keyshortcuts] { padding: 0 8px; }
+  #wp-options .wp-group { padding: 10px; }
+  #wp-options .wp-done { min-width: 0; }
+  #wp-options .wp-seg button { padding-inline: 3px; }
+  #wp-options .wp-seg svg:not(.wp-room) { display: none; }
+  #wp-options .wp-styles b { font-size: 14px; padding: 6px; }
+  #wp-options footer { flex-wrap: wrap; }
+  #wp-options footer p { order: 1; flex-basis: 100%; }
+}
 
 /* ── Prayer times on the dark skyline ── */
 .wp-strip { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); grid-column-gap: calc(8 * var(--u)); }

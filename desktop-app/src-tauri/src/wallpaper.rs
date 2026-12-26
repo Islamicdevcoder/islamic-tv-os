@@ -5,14 +5,15 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, SystemTime};
 
 use serde::Serialize;
 use serde_json::{json, Map, Value};
-use tauri::{webview::NewWindowResponse, AppHandle, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
+use tauri::{AppHandle, Emitter, Manager, WebviewWindow};
 
-const LABEL: &str = "wallpaper-settings";
+static REQUESTED: AtomicBool = AtomicBool::new(false);
 const NAMES: [&str; 10] = [
     "style", "icons", "panels", "sky", "show", "every", "theme", "language", "city", "nightDim",
 ];
@@ -146,14 +147,15 @@ fn home(app: &AppHandle) -> Value {
     crate::read_config(app, HOME).unwrap_or_default()
 }
 
-fn own_values(app: &AppHandle) -> Map<String, Value> {
-    let saved: Map<String, Value> = crate::read_config(app, OWN).unwrap_or_default();
-    complete(&saved, &home(app))
+fn own_values(app: &AppHandle) -> Result<Map<String, Value>, String> {
+    // A missing file is a first run. A failed read must not overwrite existing preferences with defaults.
+    let saved: Map<String, Value> = crate::read_config(app, OWN)?;
+    Ok(complete(&saved, &home(app)))
 }
 
 /// What the wallpaper's page gets: its settings, and the app's city and calculation beside them.
 fn page_values(app: &AppHandle) -> Map<String, Value> {
-    let mut all = own_values(app);
+    let mut all = own_values(app).unwrap_or_else(|_| complete(&Map::new(), &home(app)));
     all.insert("home".into(), home(app));
     all
 }
@@ -166,7 +168,7 @@ fn send(app: &AppHandle) -> Result<(), String> {
 
 fn change_own(app: &AppHandle, changes: Map<String, Value>) -> Result<(), String> {
     let _guard = OWN_FILE.lock().map_err(|_| "Wallpaper settings unavailable")?;
-    let mut all = own_values(app);
+    let mut all = own_values(app)?;
     all.extend(changes.into_iter().filter(|(n, v)| fits(n, v)));
     crate::write_config(app, OWN, &all)
 }
@@ -262,27 +264,18 @@ fn change(name: &str, value: &Value) -> Result<(), String> {
     Err("Lively Wallpaper did not accept the change".into())
 }
 
-/// Must run off the main thread: creating a window from a menu or a synchronous command deadlocks WebView2.
-pub fn open(app: &AppHandle, title: &str) -> Result<(), String> {
-    if let Some(window) = app.get_webview_window(LABEL) {
-        window.unminimize().map_err(|e| e.to_string())?;
-        return window.set_focus().map_err(|e| e.to_string());
-    }
-    // The page runs the wallpaper's own code, so it keeps separate storage and never touches the main app's settings.
-    let storage = app.path().app_local_data_dir().map_err(|e| e.to_string())?.join(LABEL);
-    crate::create_window(|| {
-        WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App("wallpaper-settings.html".into()))
-            .data_directory(storage.clone())
-            .incognito(true)
-            .on_new_window(|_, _| NewWindowResponse::Deny)
-            .title(title)
-            .inner_size(1000.0, 790.0)
-            .min_inner_size(640.0, 520.0)
-            .background_color(tauri::window::Color(8, 17, 31, 255))
-            .center()
-            .build()
-    })
-    .map(|_| ())
+/// The tray can be ready before the main page registers its listener. Keep one request
+/// until that page consumes it, whether on startup or in response to the event.
+pub fn open(app: &AppHandle) -> Result<(), String> {
+    crate::show_main(app)?;
+    REQUESTED.store(true, Ordering::SeqCst);
+    app.emit_to("main", "desktop:wallpaper-settings", ()).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn take_wallpaper_request(window: WebviewWindow) -> Result<bool, String> {
+    allowed(&window)?;
+    Ok(REQUESTED.swap(false, Ordering::SeqCst))
 }
 
 #[derive(Serialize)]
@@ -294,7 +287,7 @@ pub struct WallpaperState {
 }
 
 fn allowed(window: &WebviewWindow) -> Result<(), String> {
-    if ["main", LABEL].contains(&window.label()) { Ok(()) } else { Err("forbidden".into()) }
+    if window.label() == "main" { Ok(()) } else { Err("forbidden".into()) }
 }
 
 async fn off_main<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> Result<T, String> {
@@ -325,9 +318,7 @@ pub async fn show_wallpaper(window: WebviewWindow, app: AppHandle, on: bool) -> 
 /// The app's language, city and prayer calculation, at every start and whenever they change.
 #[tauri::command]
 pub async fn wallpaper_home(window: WebviewWindow, app: AppHandle, times: Value) -> Result<(), String> {
-    if window.label() != "main" {
-        return Err("forbidden".into());
-    }
+    allowed(&window)?;
     if !times.is_object() || times.to_string().len() > 4000 {
         return Err("Invalid wallpaper setting".into());
     }
@@ -344,56 +335,48 @@ pub async fn wallpaper_home(window: WebviewWindow, app: AppHandle, times: Value)
     .await?
 }
 
-#[tauri::command]
-pub async fn open_wallpaper_settings(window: WebviewWindow, app: AppHandle, title: String) -> Result<(), String> {
-    if window.label() != "main" {
-        return Err("forbidden".into());
-    }
-    open(&app, title.trim())
-}
-
+/// Keep the source with the choices. A tray switch while the sheet is open must
+/// never send a change meant for Lively to the app's independent wallpaper or vice versa.
 #[tauri::command]
 pub async fn wallpaper_values(window: WebviewWindow, app: AppHandle) -> Result<Map<String, Value>, String> {
-    if window.label() != LABEL {
-        return Err("forbidden".into());
-    }
+    allowed(&window)?;
     off_main(move || {
-        let lively = if shown(&app) { None } else { current_file().and_then(|f| values(&f)) };
-        match lively {
-            Some(mut all) => {
-                all.insert("home".into(), Value::Null); // Lively cannot follow the app, so the window must not say it does
-                all
-            }
-            None => page_values(&app),
-        }
-    })
-    .await
-}
-
-#[tauri::command]
-pub async fn set_wallpaper_value(window: WebviewWindow, app: AppHandle, name: String, value: Value) -> Result<(), String> {
-    if window.label() != LABEL {
-        return Err("forbidden".into());
-    }
-    off_main(move || {
-        if !shown(&app) && current_file().is_some() {
-            return change(&name, &value);
-        }
-        if !fits(&name, &value) {
-            return Err("Invalid wallpaper setting".into());
-        }
-        change_own(&app, Map::from_iter([(name, value)]))?;
-        send(&app)
+        let _guard = SWITCH.lock().map_err(|_| "Wallpaper settings unavailable")?;
+        let file = if shown(&app) { None } else { current_file() };
+        let mut all = match file.as_ref() {
+            Some(file) => values(file).ok_or("Could not read the wallpaper settings")?,
+            None => own_values(&app)?,
+        };
+        all.insert("lively".into(), Value::Bool(file.is_some()));
+        Ok(all)
     })
     .await?
 }
 
 #[tauri::command]
-pub fn close_wallpaper_settings(window: WebviewWindow) -> Result<(), String> {
-    if window.label() != LABEL {
-        return Err("forbidden".into());
+pub async fn set_wallpaper_value(
+    window: WebviewWindow,
+    app: AppHandle,
+    name: String,
+    value: Value,
+    lively: bool,
+) -> Result<(), String> {
+    allowed(&window)?;
+    if !cfg!(target_os = "windows") || !fits(&name, &value) {
+        return Err("Invalid wallpaper setting".into());
     }
-    window.close().map_err(|e| e.to_string())
+    off_main(move || {
+        let _guard = SWITCH.lock().map_err(|_| "Wallpaper settings unavailable")?;
+        if lively != (!shown(&app) && current_file().is_some()) {
+            return Err("The wallpaper changed".into());
+        }
+        if lively {
+            return change(&name, &value);
+        }
+        change_own(&app, Map::from_iter([(name, value)]))?;
+        send(&app)
+    })
+    .await?
 }
 
 #[cfg(test)]

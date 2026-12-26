@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Build the web files for the desktop app: `dist/desktop/` is the standalone app plus the live wallpaper and its settings page.
+Build the web files for the desktop app: `dist/desktop/` is the standalone app plus the live wallpaper and its in-app controls.
 
 Usage:
     python tools/build_desktop.py [--reuse-standalone]
@@ -24,13 +24,17 @@ def build(reuse_standalone=False):
     for name in ("wallpaper-words.js", "wallpaper-window.js", "wallpaper-live.js", "desktop-wallpaper.js"):
         shutil.copy2(LAYOUT_DIR / name, OUT_DIR / "js" / name)
     index = (OUT_DIR / "index.html").read_text(encoding="utf-8")
-    for page, scripts in (("wallpaper-settings.html", ("wallpaper-words.js", "wallpaper-window.js")),
-                          ("wallpaper-live.html", ("wallpaper-live.js",))):
-        html = wallpaper_page(index, ("wallpaper-sky.js", "wallpaper-host.js") + scripts)
-        (OUT_DIR / page).write_text(html, encoding="utf-8")
-    # The wallpaper button belongs to the desktop app alone, so no other platform downloads it.
+    live = wallpaper_page(index, ("wallpaper-sky.js", "wallpaper-host.js", "wallpaper-live.js"))
+    (OUT_DIR / "wallpaper-live.html").write_text(live, encoding="utf-8")
+    # Load only the sheet renderer in main. The wallpaper host and its listeners stay on the live page.
+    index = index.replace("</head>", '  <link rel="stylesheet" href="css/wallpaper-sky.css">\n</head>', 1)
+    scripts = """
+  <script defer src="js/wallpaper-words.js"></script>
+  <script defer src="js/wallpaper-sky.js" data-options></script>
+  <script defer src="js/wallpaper-window.js"></script>
+  <script defer src="js/desktop-wallpaper.js"></script>"""
     index, count = re.subn(r'(<script\b[^>]*\bsrc="js/desktop-modes\.js"[^>]*></script>)',
-                           r'\1\n  <script defer src="js/wallpaper-words.js"></script>\n  <script defer src="js/desktop-wallpaper.js"></script>', index, count=1)
+                           r'\1' + scripts, index, count=1)
     if not count:
         raise ValueError("Missing desktop-modes.js")
     (OUT_DIR / "index.html").write_text(index, encoding="utf-8")

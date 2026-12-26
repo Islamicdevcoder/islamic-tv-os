@@ -1,4 +1,4 @@
-/* Islamic TV OS · Desktop app: the words of the live wallpaper's on/off switch, for the app's page and the settings window. */
+/* Islamic TV OS · Desktop app: the words of the live wallpaper's on/off switch, for the app's page and the in-app settings panel. */
 (function () {
   'use strict';
   // [switch, where it appears, Lively can be closed, Lively shows it now, battery saver, could not be shown]
@@ -18,6 +18,27 @@
     fa: ['نمایش تصویر زمینهٔ زنده', 'پشت آیکون‌های دسکتاپ', 'اکنون خود برنامه تصویر زمینه را نشان می‌دهد. می‌توانید Lively را ببندید.', 'اکنون Lively آن را نشان می‌دهد. این را روشن کنید تا خود برنامه نشان دهد.', 'تا وقتی صرفه‌جویی باتری روشن است متوقف است.', 'نمایش تصویر زمینه ممکن نشد. خاموش و دوباره روشن کنید.'],
     hi: ['लाइव वॉलपेपर दिखाएँ', 'डेस्कटॉप आइकन के पीछे', 'अब ऐप खुद वॉलपेपर दिखा रहा है। आप Lively बंद कर सकते हैं।', 'अभी Lively दिखा रहा है। ऐप से दिखाने के लिए इसे चालू करें।', 'बैटरी सेवर चालू रहने तक रुका है।', 'वॉलपेपर नहीं दिखाया जा सका। बंद करके फिर चालू करें।'],
     sw: ['Onyesha mandhari hai', 'Nyuma ya ikoni za kompyuta', 'Programu sasa inaonyesha mandhari yenyewe. Unaweza kufunga Lively.', 'Lively inaionyesha sasa. Washa hii ili programu iionyeshe yenyewe.', 'Imesitishwa wakati kiokoa betri kimewashwa.', 'Mandhari haikuweza kuonyeshwa. Izime kisha uiwashe tena.']
+  };
+  // [Loading settings, read failed, Saving, Saved]
+  var STATUS = {
+    ar: ['جارٍ تحميل الإعدادات…', 'تعذّر تحميل الإعدادات.', 'جارٍ الحفظ…', 'تم الحفظ'],
+    en: ['Loading settings…', 'Could not load settings.', 'Saving…', 'Saved'],
+    fr: ['Chargement des réglages…', 'Impossible de charger les réglages.', 'Enregistrement…', 'Enregistré'],
+    tr: ['Ayarlar yükleniyor…', 'Ayarlar yüklenemedi.', 'Kaydediliyor…', 'Kaydedildi'],
+    ur: ['ترتیبات لوڈ ہو رہی ہیں…', 'ترتیبات لوڈ نہیں ہو سکیں۔', 'محفوظ ہو رہا ہے…', 'محفوظ ہو گیا'],
+    id: ['Memuat pengaturan…', 'Tidak dapat memuat pengaturan.', 'Menyimpan…', 'Tersimpan'],
+    bn: ['সেটিংস লোড হচ্ছে…', 'সেটিংস লোড করা যায়নি।', 'সংরক্ষণ করা হচ্ছে…', 'সংরক্ষিত হয়েছে'],
+    ms: ['Memuatkan tetapan…', 'Tetapan tidak dapat dimuatkan.', 'Menyimpan…', 'Disimpan'],
+    ru: ['Загрузка настроек…', 'Не удалось загрузить настройки.', 'Сохранение…', 'Сохранено'],
+    de: ['Einstellungen werden geladen…', 'Einstellungen konnten nicht geladen werden.', 'Wird gespeichert…', 'Gespeichert'],
+    zh: ['正在加载设置…', '无法加载设置。', '正在保存…', '已保存'],
+    es: ['Cargando ajustes…', 'No se pudieron cargar los ajustes.', 'Guardando…', 'Guardado'],
+    fa: ['در حال بارگیری تنظیمات…', 'تنظیمات بارگیری نشد.', 'در حال ذخیره…', 'ذخیره شد'],
+    hi: ['सेटिंग लोड हो रही हैं…', 'सेटिंग लोड नहीं हो सकीं।', 'सहेजा जा रहा है…', 'सहेजा गया'],
+    sw: ['Inapakia mipangilio…', 'Imeshindwa kupakia mipangilio.', 'Inahifadhi…', 'Imehifadhiwa']
+  };
+  window.WallpaperStatus = function (i) {
+    return (STATUS[(document.documentElement.lang || 'ar').slice(0, 2)] || STATUS.en)[i];
   };
   /** The switch's label and the one line under it, for the state the app reports. */
   window.WallpaperLive = function (state) {
