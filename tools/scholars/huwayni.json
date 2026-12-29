@@ -31,6 +31,8 @@
   "accent": "#dfb25f",
   "bundled": true,
   "source": "heweny-library.json",
+  "revision": 1,
+  "expected": [144, 1609, 4609],
   "portrait": "assets/img/scholars/huwayni.webp",
   "portraitStyle": "photo"
 }

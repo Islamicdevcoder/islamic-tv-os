@@ -32,12 +32,17 @@ CATEGORIES = {
     "books": ("الكتب وطلب العلم", "Books & Seeking Knowledge"),
     "youth": ("بناء الجيل الصاعد", "Children & Youth"),
     "family": ("الأسرة والتربية", "Marriage & Family"),
+    "clips": ("مقاطع وفتاوى قصيرة", "Short clips & fatwas"),
 }
 VIDEO = re.compile(r"[A-Za-z0-9_-]{11}")
 # YouTube also issues 11-character suffixes, e.g. PLbTaPRF6tsYY.
 PLAYLIST = re.compile(r"PL[A-Za-z0-9_-]{11,36}")
 CHANNEL_URL = re.compile(r"https://www\.youtube\.com/channel/(UC[A-Za-z0-9_-]{22})/playlists")
 MAX_BYTES = 2_000_000
+# The Huwayni list comes from the corrected library, where many series are no YouTube playlist.
+OWN_LIST = re.compile(r"[A-Za-z0-9_-]{2,128}")
+# Never 11 characters, and longer than installed versions keep: they must not take it for a YouTube video.
+OTHER_SOURCE = re.compile(r"huwayni-(?:soundcloud|islamway)-[A-Za-z0-9_-]{4,64}")
 PROMO = re.compile(r"\b(?:shorts|promos?|trailers?)\b|برومو|تشويقة فقط")
 # A family app: never auto-import vlogs, livestream dumps, travel/entertainment clips or
 # political TV shows. Applies to discovered playlist titles and to their episode titles
@@ -387,6 +392,25 @@ def build(recipe):
     return assemble(recipe, pinned, extra)
 
 
+def check_other_sources(doc):
+    """The "x" part: lessons that are not on YouTube. Old versions of the app ignore it."""
+    x = doc.get("x")
+    if x is None:
+        return
+    require(x["v"] == 1, "x: version")
+    base = {e["id"] for row in doc["lists"] for e in row["e"]}
+    entries = [e for row in x["lists"] for e in row["e"]] + [e for add in x["add"].values() for _, e in add]
+    others = [e["id"] for e in entries if "s" in e]
+    require(len(others) == len(set(others)), "x: repeated lesson")
+    for e in entries:
+        if "s" in e:
+            require(OTHER_SOURCE.fullmatch(e["id"]) and e["s"] in x["src"] and e["u"] and valid_title(e["t"]), f"x: {e['id']}")
+        else:
+            require(e["id"] in x["move"] and e["id"] in base, f"x: {e['id']} stands in two places")
+    require(all(s["base"].startswith("https://") for s in x["src"].values()), "x: insecure source")
+    require(set(x["add"]) <= {row["id"] for row in doc["lists"]}, "x: unknown list")
+
+
 def inspect(recipe, raw):
     sid, lang = recipe["id"], recipe["lang"]
     require(len(raw) < MAX_BYTES, f"{sid}: {len(raw)} bytes exceeds catalog budget")
@@ -401,7 +425,8 @@ def inspect(recipe, raw):
     total = 0
     for row in lists:
         pid = row["id"]
-        require(PLAYLIST.fullmatch(pid) and valid_title(row["t"]), f"{sid}: invalid playlist {pid}")
+        require((OWN_LIST if sid == "huwayni" else PLAYLIST).fullmatch(pid) and valid_title(row["t"]),
+                f"{sid}: invalid playlist {pid}")
         require(row["c"] in topics and row["o"] in (0, 1), f"{pid}: category or order")
         entries = row["e"]
         require(entries and len(entries) == row["n"], f"{pid}: episode count")
@@ -411,10 +436,17 @@ def inspect(recipe, raw):
         total += len(entries)
     used = {row["c"] for row in lists}
     if sid == "huwayni":
-        # The exact legacy migration intentionally shares videos across series.
-        require(doc == migrate(recipe) and (len(lists), total, len(topics)) == (64, 2524, 9),
-                "Legacy catalog mismatch")
-        used.add("books")  # The standalone book shelf has its own category.
+        require(doc == migrate(recipe), "Catalog differs from its source file")
+        # A lesson that belongs to two series stands in both; never twice in one, nor among singles or clips too.
+        require(all(len({e["id"] for e in row["e"]}) == row["n"] for row in lists), f"{sid}: repeated video")
+        series = [row for row in lists if not row["id"].startswith(("singles-", "clips-"))]
+        whole = {e["id"] for row in series for e in row["e"]}
+        others = [e["id"] for row in lists if row not in series for e in row["e"]]
+        require(len(set(others)) == len(others) and not whole & set(others), f"{sid}: a lesson stands in two sections")
+        lessons = sum(row["n"] for row in lists if row["c"] != "clips")
+        # The export prints these numbers. A damaged or half-written file must not pass.
+        require([len(series), lessons, total] == recipe["expected"], f"{sid}: {len(series)}, {lessons}, {total}")
+        check_other_sources(doc)
         for e in doc.get("videos", []):
             require(VIDEO.fullmatch(e["id"]) and valid_title(e["t"]) and e["c"] in topics,
                     "Invalid standalone video")
@@ -460,7 +492,12 @@ def inspect(recipe, raw):
             if row["e"] and not any(f["id"] == row["id"] for f in featured):
                 featured.append({"id": row["id"], "t": row["t"], "c": row["c"], "n": row["n"], "thumbVid": row["e"][0]["id"]})
     meta["featured"] = featured
-    meta.update(langs=[lang], topics=topics, counts={"lists": len(lists), "episodes": total},
+    counts = {"lists": len(lists), "episodes": total}
+    if sid == "huwayni":  # Say how many series and whole lessons there are; clips are not lessons.
+        counts = {"lists": len(series), "episodes": lessons}
+    if recipe.get("revision"):
+        meta["revision"] = recipe["revision"]
+    meta.update(langs=[lang], topics=topics, counts=counts,
                 catalog=sid + ".json", sha256=hashlib.sha256(raw).hexdigest())
     if sid == "huwayni":
         meta.update(radio=doc["radio"], books=doc["books"])

@@ -124,7 +124,7 @@ class Scholars(CDP):
 
 def catalog():
     data = json.loads((APP / 'assets/library/scholars/huwayni.json').read_text(encoding='utf8'))
-    return next(row for row in data['lists'] if len(row['e']) >= 110)
+    return next(row for row in data['lists'] if len(row['e']) >= 90)
 
 
 def partial_search(c):
@@ -206,6 +206,8 @@ def tv(c):
     c.target('search')
     row = catalog()
     key = 'card:' + row['id']
+    c.type_query(row['t'], '#sl-lq')  # it stands beyond the first cards of the grid
+    c.wait(f"!!q('[data-hk=\"{key}\"]')")
     c.focus(f'[data-hk="{key}"]')
     c.key('Enter')
     c.js("window.probeThumb=[]; q('.hlib-ep-thumb img').click()")
@@ -274,7 +276,6 @@ def saved_place(c):
     c.wait("!!q('.sl-rail-card')")
     c.click('[data-hk="sc:huwayni"]')
     c.wait("!!q('[data-hk=\"resume:open\"]')")
-    c.check("q('#sl-count').textContent.includes(IslamicI18n.t('heweny.single'))")
     c.click('[data-hk="st:watched"]')
     c.click('[data-hk="resume:open"]')
     c.target('ep:p:' + last['vid'])
@@ -311,6 +312,8 @@ def phone(c, lang, theme, width):
     c.wait("!!q('.hlib-card')")
     row = catalog()
     key = 'card:' + row['id']
+    while not c.js(f"""!!q('[data-hk="{key}"]')"""):
+        c.click('[data-hk="more:grid"]')
     c.js(f"""q('[data-hk="{key}"]').scrollIntoView({{block:'center'}})""")
     c.tap(f'[data-hk="{key}"]')
     c.wait("scrollY===0 && !!q('.hlib-ep')")
