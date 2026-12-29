@@ -230,6 +230,9 @@
       session, sleepEndsAt, endOfSurah: sleepEndOfSurah || !!(session && session.pendingEndOfSurah) };
   }
   function suspendForAdhan(opts) {
+    // The Android service already waits for its own Adhan. Reopening the
+    // page after focus loss must not turn its temporary pause into Stop.
+    if (opts && opts.phoneAdhan && (androidSession || externalProxyId)) return null;
     if (opts && opts.companionAdhan && recentStop && Date.now() - recentStop.at < 10000 && !suspended) {
       suspended = recentStop.snapshot;
       recentStop = null;
@@ -957,6 +960,12 @@
     };
   }
 
+  /** The phone's own Adhan is sounding. Page audio would take the speaker from it. */
+  function nativeAdhanPlaying() {
+    const phone = window.IslamicAndroid;
+    try { return !!(phone && typeof phone.isNativeAdhanPlaying === 'function' && phone.isNativeAdhanPlaying()); } catch (_) { return false; }
+  }
+
   function tryPlay(el, token, retryIdx) {
     if (token !== attempt || owner !== 'audio') return;
     const handler = el.onplaying;
@@ -964,6 +973,9 @@
     publish({playing:false,loading:true,error:null});
     if (!current()) return;
     armStallWatchdog(token);
+    // The service has heard of this Play and returns it after the Adhan. Without
+    // the service, the watchdog and the usual retries bring it back.
+    if (nativeAdhanPlaying() && !/^(adhan|eid)/.test(state.mode)) return;
     Promise.resolve(el.play()).catch(err => {
       if (!current() || state.playing || !state.loading) return;
       const mediaErr = el.error;
@@ -1665,7 +1677,7 @@
   window.AudioEngine = {
     stopAllPlayback, suspendForAdhan, resumeAfterAdhan, getLastListening, resumeLastListening,
     isBlockedAudio, restoreNativeMediaState,
-    retryNow, claimPlayback, canDelegateNativeMedia, syncNativeMediaState, syncExternalMediaEvent,
+    retryNow, claimPlayback, nativeAdhanPlaying, canDelegateNativeMedia, syncNativeMediaState, syncExternalMediaEvent,
     getElement,
     claim,
     releaseElement,

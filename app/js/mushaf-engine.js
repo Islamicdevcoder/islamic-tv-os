@@ -753,6 +753,9 @@
       }
       retryTrack(ref, token);
     };
+    // external(true) has told Android about this pending Play. Let the
+    // proxy return it after the Adhan before Chromium can take audio focus.
+    if (player.nativeAdhanPlaying()) return;
     try { Promise.resolve(el.play()).catch(failed); }
     catch (err) { failed(err); }
   }

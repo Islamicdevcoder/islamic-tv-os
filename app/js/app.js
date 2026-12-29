@@ -1528,7 +1528,7 @@
     cancelPendingPostAdhan();
     companionPreview = false;
     previewGeneration++;
-    ae('suspendForAdhan', { companionAdhan: source === 'companion' || capabilities().isRootedLg });
+    ae('suspendForAdhan', { phoneAdhan: source === 'phone', companionAdhan: source === 'companion' || capabilities().isRootedLg });
     pendingPostAdhan = { key, id: occurrenceId, source, timer: null };
     if (source === 'companion') {
       pendingPostAdhan.timer = setTimeout(() => finishInterruption({ occurrenceId, type: 'adhan-timeout' }, source), 600000);

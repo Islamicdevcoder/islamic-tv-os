@@ -699,6 +699,42 @@ test('Android service retains ownership of selection, resume position and extern
   assert.equal(f.calls.length, 0);
 });
 
+test('page audio on a phone waits for the native Adhan, then plays once', () => {
+  let sounding = true, id = '';
+  const phone = {
+    isNativeAdhanPlaying: () => sounding,
+    nativeMediaUpdateExternal(json) { id = JSON.parse(json).sessionId; }
+  };
+  for (const paused of [false, true]) {
+    sounding = true;
+    const f = player({ phone });
+    const send = (type, reason) => f.audio.syncExternalMediaEvent({ source: 'proxy', sessionId: id, type, reason });
+    f.audio.playLocal({ resolve: () => ({ title: 'Local', url: 'blob:one' }) }, 'one');
+    assert.equal(f.calls.length, 0, 'Play cut the Adhan');
+    assert.ok(send('remote-pause', 'focus-transient'));
+    f.audio.togglePlay('play');
+    assert.equal(f.calls.length, 0, 'a second Play cut the Adhan');
+    send('remote-pause', 'focus-transient');
+    if (paused) f.audio.togglePlay('pause');
+    f.advance(60000);
+    sounding = false;
+    send('remote-play', 'focus-gain');
+    assert.equal(f.calls.length, paused ? 0 : 1);
+  }
+});
+
+test('reopening the page during a phone Adhan leaves the waiting service alone', () => {
+  const f = android();
+  f.surah({ nativeMedia: true });
+  f.emit('playing', 25000);
+  f.emit('paused', 26000);
+  assert.equal(f.audio.suspendForAdhan({ phoneAdhan: true }), null);
+  assert.deepEqual(f.commands, []);
+  assert.equal(f.emit('playing', 26000), true);
+  assert.equal(f.audio.resumeAfterAdhan(), false);
+  assert.equal(f.requests.length, 1);
+});
+
 test('the next surah reuses the running Android service, as a locked phone requires', () => {
   const f = android();
   f.surah({ nativeMedia: true });

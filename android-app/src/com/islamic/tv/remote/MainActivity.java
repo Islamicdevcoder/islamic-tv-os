@@ -875,6 +875,10 @@ public class MainActivity extends Activity {
             return AdhanScheduler.schedule(getApplicationContext(), scheduleJson);
         }
 
+        @JavascriptInterface public boolean isNativeAdhanPlaying(String key) {
+            return authorized(key) && AdhanPlaybackService.sounding != null;
+        }
+
         @JavascriptInterface public void stopNativeAdhan(String key) {
             if (!authorized(key)) return;
             stopService(new Intent(MainActivity.this, AdhanPlaybackService.class));

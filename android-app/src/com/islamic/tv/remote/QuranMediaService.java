@@ -82,6 +82,10 @@ public final class QuranMediaService extends PlaybackService {
 
     static String getState() { return snapshot; }
 
+    static void adhanStarting() {
+        if (active != null && active.proxyMode) active.interruptProxy();
+    }
+
     static void adhanEnded() {
         if (active != null && AdhanPlaybackService.sounding == null) active.afterAdhan();
     }
@@ -553,7 +557,10 @@ public final class QuranMediaService extends PlaybackService {
         startForeground(ID, controls());
         if (playWhenReady) {
             // Android 15 requires a foreground service before requesting focus.
-            if (!requestFocus(AudioManager.AUDIOFOCUS_GAIN)) {
+            // WebView takes focus itself for an ayah or a recording it plays. A
+            // second request from the proxy makes the two pause each other.
+            boolean pageOwnsFocus = "mushaf".equals(proxyKind) || "local".equals(proxyKind);
+            if (!pageOwnsFocus && !requestFocus(AudioManager.AUDIOFOCUS_GAIN)) {
                 proxyRemotePause("focus-denied", false);
                 return;
             }
