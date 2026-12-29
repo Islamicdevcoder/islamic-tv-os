@@ -613,7 +613,13 @@ public final class QuranMediaService extends PlaybackService {
     private void resume() {
         // During a transient loss we retain the focus request. Its presence
         // alone does not mean we may play, even on a second Bluetooth Play.
-        if (player == null || started || resumeAfterFocus) return;
+        if (player == null || started) return;
+        if (resumeAfterFocus) {
+            // Still waiting for the call to end. Answer the button, so the
+            // page and the lock screen do not stay on a loading state.
+            update("paused");
+            return;
+        }
         playWhenReady = true;
         if (completionPending) {
             // The WebView ignores an end received while paused. A permitted
