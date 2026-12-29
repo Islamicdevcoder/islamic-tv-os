@@ -76,16 +76,28 @@
   }
   function cancelTouch() { gesture = null; }
   function moveTouch(event) {
-    if (!gesture || !event.cancelable || event.touches.length !== 1) return;
+    if (!gesture) return;
+    if (event.touches.length !== 1) { cancelTouch(); return; }
+    // Chromium can deliver non-cancelable moves from the very first frame
+    // when CSS already reserves horizontal gestures for the reader.
+    if (!event.cancelable) {
+      if (gesture.ownsHorizontal === undefined) {
+        const action = typeof getComputedStyle === 'function' ? getComputedStyle(gesture.area).touchAction : '';
+        gesture.ownsHorizontal = /\bpan-y\b/.test(action) && !/\bpan-(x|left|right)\b/.test(action);
+      }
+      if (!gesture.ownsHorizontal) { cancelTouch(); return; }
+    }
     const dx = Math.abs(event.touches[0].clientX - gesture.x);
     const dy = Math.abs(event.touches[0].clientY - gesture.y);
+    // A scroll that curves sideways on release must not also turn a page.
+    if (dy > 10 && dy > dx * 1.4) { cancelTouch(); return; }
     // Claim a horizontal drag before the browser starts inertial scrolling.
-    if (dx > 10 && dx > dy * 1.4) event.preventDefault();
+    if (event.cancelable && dx > 10 && dx > dy * 1.4) event.preventDefault();
   }
   function endTouch(event) {
     const start = gesture;
     gesture = null;
-    if (!start || event.touches.length || !event.changedTouches.length) return;
+    if (!start || !event.cancelable || event.touches.length || !event.changedTouches.length) return;
     const touch = event.changedTouches[0];
     const dx = touch.clientX - start.x;
     const dy = touch.clientY - start.y;
@@ -95,7 +107,7 @@
     const action = stage.querySelector('[data-action="' + prefix + (next ? 'Next' : 'Prev') + '"]');
     if (!action || action.disabled) return;
     // Consume only a completed swipe. Taps, vertical scrolling and pinch zoom stay native.
-    if (event.cancelable) event.preventDefault();
+    event.preventDefault();
     action.click();
   }
   function skipTouchHover(event) {

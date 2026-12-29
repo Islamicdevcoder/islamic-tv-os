@@ -636,6 +636,13 @@
   function advancedOnly(name) { return name === 'tv' && S.uiMode === 'simple'; }
   function applyUiMode(mode) {
     notifyUiSync();
+    const before = Focus.cur;
+    const hadNativeFocus = before && document.activeElement === before;
+    // Measure distance in the row people saw before the update. A trip to
+    // the dock leaves that same tile as the destination of Up.
+    const tile = Focus.roomMem.home;
+    const row = tile && tile.matches('#quick-launch .ql-card') && inLayer(tile)
+      ? $$('#quick-launch .ql-card').filter(isUsable) : null;
     SEC.hide(S.hiddenTabs);
     if (window.FamilySync) window.FamilySync.applyHiddenTabsStyle(S.hiddenTabs);
     invalidateFocusCache();
@@ -656,7 +663,19 @@
       ROOM_ENTER.youtube();
     }
     // Family changes can hide just the focused tile, tab or shortcut without changing rooms.
+    if (row && !isUsable(tile) && inLayer(tile)) {
+      const next = survivingHomeTile(row, tile) || defaultFocus();
+      if (Focus.cur === tile) setFocus(next);
+      else Focus.roomMem.home = next;
+    }
     if (Focus.cur && (!isUsable(Focus.cur) || !inLayer(Focus.cur))) setFocus(defaultFocus());
+    // A queued OK may still be for the withdrawn control, including when its
+    // whole room closed. Let the first OK settle on the new Home selection.
+    if (before && Focus.cur && Focus.cur !== before && activeRoom === 'home' && Focus.cur.closest('#room-home') && inLayer(Focus.cur)) {
+      Focus.homeNeedsOK = true;
+      pointerEnabled = false;
+      if (hadNativeFocus && !familyOpen() && document.activeElement !== Focus.cur) Focus.cur.focus({ preventScroll: true });
+    }
   }
   function applyLargePrint(on) {
     if (on) document.documentElement.dataset.fs = 'large';
@@ -2638,7 +2657,7 @@
   }
 
   /* ══════════════════════════════════════════════════════════ focus engine (spatial D-pad) */
-  const Focus = { cur: null, roomMem: {}, tabbing: false };
+  const Focus = { cur: null, roomMem: {}, tabbing: false, homeNeedsOK: false };
   // fable-010: in the phone layout the D-pad ring (.is-focused) shows only while the last input was a key press,
   // so a tap or a deep link never leaves a gold ring that looks like a selection. Focus.cur is still tracked.
   let keyInput = false;
@@ -2808,7 +2827,10 @@
     // Strict read-before-write to guarantee zero forced synchronous reflow per keypress.
     const studio = el.matches(NATIVE_FOCUS);
     const scrollOp = !studio && (!opts || !opts.noScroll) ? computeScrollDelta(el, opts && opts.rect, opts && opts.scInfo) : null;
-    if (Focus.cur && Focus.cur !== el) Focus.cur.classList.remove('is-focused');
+    if (Focus.cur && Focus.cur !== el) {
+      Focus.cur.classList.remove('is-focused');
+      Focus.homeNeedsOK = false;
+    }
     Focus.cur = el;
     if (studio) {
       if (el !== document.activeElement) el.focus({ preventScroll: true });
@@ -2817,7 +2839,7 @@
         el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
         invalidateFocusCache();
       }
-    } else if (Focus.tabbing && el !== document.activeElement && el.tagName === 'BUTTON') {
+    } else if (Focus.tabbing && el !== document.activeElement && el.tagName === 'BUTTON' && !familyOpen()) {
       el.focus({ preventScroll: true });
     } else if (document.activeElement && document.activeElement.matches(NATIVE_FOCUS)) {
       document.activeElement.blur();
@@ -2942,6 +2964,18 @@
 
   /** Where the remote starts on Home: the tuner on TVs that have one (the owner's choice, as in v6.5.0), else Quran. */
   const HOME_FIRST = '#ql-tv[data-action="openLiveTv"]';
+  function survivingHomeTile(row, before) {
+    // Broadcast keeps its established fallback to Quran when channels close.
+    if (before.matches(HOME_FIRST)) return null;
+    const index = row.indexOf(before);
+    if (index < 0) return null;
+    // In both reading directions prefer the following tile at equal distance.
+    for (let step = 1; step < row.length; step++) {
+      if (isUsable(row[index + step])) return row[index + step];
+      if (isUsable(row[index - step])) return row[index - step];
+    }
+    return null;
+  }
   function defaultFocus() {
     const m = topModal();
     if (m && m.id === 'reading-modal') return $('#rm-canvas');
@@ -2979,6 +3013,7 @@
 
   function activate(el, user) {
     if (!el) return;
+    Focus.homeNeedsOK = false;
     invalidateFocusCache();
     el.classList.add('is-pressed');
     setTimeout(() => el.classList.remove('is-pressed'), 85);
@@ -3340,12 +3375,18 @@
     const mode = st && st.active ? st.mode : null;
     if (cmd === 'play' || cmd === 'pause') {
       const playing = !!(st && (st.playing || st.loading));
-      if (playing === (cmd === 'play')) return;
+      if (cmd === 'play' && playing) return;
+      if (cmd === 'pause' && !playing) {
+        // The engine may be holding a resume for after Adhan or a focus loss.
+        // Forward the explicit intent without toggling a quiet player on.
+        if (st) ae('togglePlay', 'pause');
+        return;
+      }
       if (mode === 'scholar' && window.ScholarLibraries) {
         window.ScholarLibraries[cmd === 'play' ? 'resumePlayer' : 'pausePlayer']();
         return;
       }
-      if (mode && mode !== 'mushaf') { ae('togglePlay', cmd); return; }
+      if (mode) { ae('togglePlay', cmd); return; }
       cmd = 'toggle';
     }
     if (cmd === 'toggle') {
@@ -5054,6 +5095,7 @@
    * never the result of OK on a channel: the user picks it here. After a failed tuner lookup, Retry comes first.
    */
   function askStream(id) {
+    if (hiddenRoom('channels')) return;
     const ch = channelById(id);
     if (!ch) return;
     const dish = capabilities().hasSatellite, items = [];
@@ -5117,6 +5159,7 @@
     if (!ch) return;
     const name = channelText(ch, 'name'), link = channelLink(ch);
     guardSafeMode(() => {
+      if (hiddenRoom('channels')) return;
       if (link && canOpenLive(ch)) {
         toast(() => T('tstOpeningLive', { name }));
         return Promise.resolve(IS_TV && !capabilities().isAndroidTv ? bridge('openWebOnTv', link) : openExternal(link)).then((ok) => { if (!ok) toast(T('tstChannelFail')); });
@@ -5126,12 +5169,16 @@
     }, name);
   }
   function openFav(id) {
+    if (hiddenRoom('channels')) return;
     const ch = channelById(id);
     if (!ch) return;
     const s = CH.sat[ch.id];
     if (s) {
       toast(() => T('tstOpenSat', { name: channelText(ch, 'name'), n: N(s.number) }));
-      guardSafeMode(() => bridge('openChannel', s.id).then(ok => { if (!ok) toast(T('tstChannelFail')); }), channelText(ch, 'name'));
+      guardSafeMode(() => {
+        if (hiddenRoom('channels')) return;
+        return bridge('openChannel', s.id).then(ok => { if (!ok) toast(T('tstChannelFail')); });
+      }, channelText(ch, 'name'));
     } else if (s === undefined && !CH.failed) {
       // Not known yet whether the dish has it: never leave for the browser on a guess.
       CH.want = { arg: String(id), room: activeRoom };
@@ -5170,13 +5217,17 @@
   /** Rooted LG: straight to the tuner. */
   function openLiveTv() {
     guardSafeMode(() => {
+      if (hiddenRoom('channels')) return;
+      const verified = S.safeMode;
       toast(T('tstOpeningLiveTv'));
       return bridge('getCatalogue').then((res) => {
+        // A family update can arrive while the tuner list is in flight.
+        if (hiddenRoom('channels') || (S.safeMode && !verified)) return;
         const inputs = (res && Array.isArray(res.inputs)) ? res.inputs : [];
         const tuner = inputs.find(isTuner);
-        if (tuner) return bridge('openInput', tuner.id);
-        return bridge('openApp', 'com.webos.app.livetv');
-      }).then((ok) => { if (!ok) toast(T('tstLiveTvFail')); });
+        const launch = tuner ? bridge('openInput', tuner.id) : bridge('openApp', 'com.webos.app.livetv');
+        return launch.then((ok) => { if (!ok) toast(T('tstLiveTvFail')); });
+      });
     }, T('safeVerifyLiveTv'));
   }
   function openTile(i) {
@@ -5184,6 +5235,7 @@
     if (!t) return;
     if (t.kind === 'live') { openLiveTv(); return; }
     guardSafeMode(() => {
+      if (hiddenRoom('tv') || advancedOnly('tv')) return;
       if (capabilities().isAndroidTv) {
         return bridge('openApp', t.id).then(ok => {
           if (!ok) toast(T('tstOpenFail', { name: t.title }));
@@ -5237,6 +5289,7 @@
   function openSat(id) {
     const c = CH.list.find((x) => String(x.id) === String(id));
     guardSafeMode(() => {
+      if (hiddenRoom('tv') || advancedOnly('tv')) return;
       toast(T('tstOpening', { name: c ? c.name : T('nav.tv') }));
       return bridge('openChannel', c ? c.id : id).then((ok) => { if (!ok) toast(T('tstChannelFail')); });
     }, c ? c.name : T('nav.tv'));
@@ -7148,8 +7201,8 @@
   }
   let pointerEnabled = false, lastPtrX = -1, lastPtrY = -1, lastRepeatAt = 0;
   const ND_IDLE_PASSTHROUGH = [461, 27, 8, 403, 404, 37, 39, 412, 413, 415, 417, 19, 10252, 179];
-  const KEY_NAME_CODES = { Enter: 13, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40, Backspace: 8,
-    Escape: 27, MediaPlayPause: 179, MediaStop: 178, MediaTrackNext: 176, MediaTrackPrevious: 177 };
+  const NAV_KEY_CODES = { Enter: 13, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40, Backspace: 8, Escape: 27 };
+  const KEY_NAME_CODES = Object.assign({ MediaPlayPause: 179, MediaStop: 178, MediaTrackNext: 176, MediaTrackPrevious: 177 }, NAV_KEY_CODES);
   function reportActivityDirect(e, source) {
     // The key code lets the companion tell a remote button from a key event the TV sends by itself.
     if (e.isTrusted && capabilities().isRootedLg && hasBridge('reportActivity')) {
@@ -7163,12 +7216,8 @@
       window.FamilySync.onKey(e);
       return;
     }
-    if (!e.defaultPrevented && e.key === '?' && ACTIONS.dtKeyboardHelp && !topModal() && !e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey &&
-        !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && !e.target.isContentEditable) {
-      e.preventDefault(); ACTIONS.dtKeyboardHelp(); return;
-    }
     if (document.body.classList.contains('mode-wallpaper')) return;
-    const tgt = e.target || document.activeElement;
+    const tgt = e.target && e.target !== document ? e.target : document.activeElement;
     if (tgt && tgt.matches && tgt.matches('.tvp-manual input') && e.keyCode === 13 &&
         (!settingsAuthoritative || S.safeMode)) {
       e.preventDefault();
@@ -7179,12 +7228,14 @@
     if (tgt && (tgt.tagName === 'INPUT' || tgt.tagName === 'TEXTAREA' || tgt.tagName === 'SELECT' || tgt.isContentEditable)) {
       return;
     }
-    let k = e.keyCode;
-    if (!e.ctrlKey && !e.altKey && !e.metaKey) {
-      // PC-preview shortcuts: R/G/Y/B = colour keys, Space = play/pause.
-      const map = { 82: 403, 71: 404, 89: 405, 66: 406, 32: 10252 };
-      if (map[k]) k = map[k];
+    if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || e.ctrlKey || e.altKey || e.metaKey) return;
+    if (e.key === '?' && ACTIONS.dtKeyboardHelp && !topModal() && !e.repeat) {
+      e.preventDefault(); ACTIONS.dtKeyboardHelp(); return;
     }
+    let k = e.keyCode || (e.key === 'Tab' ? 9 : NAV_KEY_CODES[e.key]);
+    // PC-preview shortcuts: R/G/Y/B = colour keys, Space = play/pause.
+    const map = { 82: 403, 71: 404, 89: 405, 66: 406, 32: 10252 };
+    if (map[k]) k = map[k];
     if (DM.blackFallback) {
       hideBlackFallback();
       DM.step = 0;
@@ -7194,7 +7245,7 @@
     }
     if (activeRoom === 'mushaf' && !ND.open) wakeMushafZen();
     if (RM.open) wakeReadingControls();
-    if (e.repeat && (k === 13 || k === 461 || k === 27 || k === 8 || (k >= 403 && k <= 406))) {
+    if (e.repeat && (k === 13 || k === 461 || k === 27 || k === 8 || e.keyCode === 32 || (k >= 403 && k <= 406))) {
       e.preventDefault();
       return;
     }
@@ -7204,11 +7255,13 @@
       if (wasIdle && ND_IDLE_PASSTHROUGH.indexOf(k) < 0) { e.preventDefault(); return; }
     }
     let handled = true;
-    if (IS_TV && k === 9 && !e.altKey && !e.ctrlKey && !e.metaKey) {
+    if (IS_TV && k === 9) {
       // A USB keyboard shares the D-pad cursor. Native Tab otherwise starts on
       // Home even with a dialog open and Enter acts on a different button.
       Focus.tabbing = true;
       pointerEnabled = false;
+      // A tab stop or its parent may have disappeared during a held arrow.
+      invalidateFocusCache();
       const items = measureFocusables();
       const i = items.findIndex(it => it.el === Focus.cur);
       if (i < 0) setFocus(defaultFocus());
@@ -7227,15 +7280,15 @@
       pointerEnabled = false;
       switch (k) {
         case 13:
-          // Another OK can arrive before openModal's first animation frame on webOS.
-          if (topModal() && !topModal().contains(Focus.cur)) setFocus(defaultFocus());
+          // Another OK can arrive before the first focus frame of a modal or overlay.
+          if (!isUsable(Focus.cur) || !inLayer(Focus.cur)) setFocus(defaultFocus());
+          else if (Focus.homeNeedsOK) Focus.homeNeedsOK = false;
           else if (DF.open && !topModal()) {
             const act = Focus.cur && (Focus.cur.dataset.action || Focus.cur.dataset.act);
             if (act === 'df-prev' || act === 'df-next' || act === 'df-close' || act === 'dfPrev' || act === 'dfNext' || act === 'dfClose') activate(Focus.cur);
             else dhikrFocusTap();
           } else if (activeRoom === 'mushaf' && Focus.cur === bookEl() && M.cursor >= 0 && !topModal() && !ND.open) playCursor();
-          else if (Focus.cur && isUsable(Focus.cur)) activate(Focus.cur, e.isTrusted);
-          else setFocus(defaultFocus());
+          else activate(Focus.cur, e.isTrusted);
           break;
         case 461: case 27: case 8: goBack(e.isTrusted); break;
         case 403: if (ND.open) closeNightDim(e.isTrusted); else openNightDim(); break;
@@ -7355,6 +7408,11 @@
       if (gnpInfo && inLayer(gnpInfo)) { ACTIONS.npOpen(); return; }
       const el = e.target.closest && e.target.closest('[data-focusable]');
       if (!el || !inLayer(el)) return;
+      if (el.closest('#quick-launch, #dock')) {
+        // A late click can still target a hidden tuner tile. A modified Enter
+        // left to the browser can also send a native keyboard click.
+        if (familyOpen() || !isUsable(el) || (e.detail === 0 && (e.altKey || e.ctrlKey || e.metaKey))) return;
+      }
       if (el === bookEl() || el.hasAttribute('data-scrollbox')) { setFocus(el, { noScroll: true }); return; }
       setFocus(el, { noScroll: true });
       activate(el, e.isTrusted);

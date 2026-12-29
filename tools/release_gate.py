@@ -14,7 +14,7 @@ NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--full", action="store_true", help="Capture every release view")
+    parser.add_argument("--full", action="store_true", help="Capture every release view and test Android playback (JDK 11+)")
     parser.add_argument("--out", type=Path, default=ROOT / ".qa/release-gate")
     parser.add_argument("--tag", help="Require a matching release tag")
     args = parser.parse_args()
@@ -46,7 +46,8 @@ def main():
         return [sys.executable, TOOLS / (script + ".py"), *options]
 
     run("Versions", python("check_versions", *(["--tag", args.tag] if args.tag else [])))
-    run("Release assets", python("check_release_assets"))
+    run("Release assets", python("check_release_assets"), python("qa_release_assets"))
+    run("Standalone reuse", python("qa_standalone_reuse"))
     run("Privacy", python("check_privacy"))
     scripts = sorted((ROOT / "app/js").rglob("*.js"))
     scripts.extend(ROOT / p for p in ("android-app/studio-storage.js", "android-app/phone.js", "android-app/pair.js", "android-tv-app/tv-input.js"))
@@ -55,6 +56,14 @@ def main():
     run("Companion auth", ["node", TOOLS / "qa_companion_auth.js"])
     run("Prayer, sleep and audio", ["node", "--test", TOOLS / "qa_power.js",
                                     TOOLS / "qa_prayer_continuity.js", TOOLS / "qa_reading_flows.js"])
+    run("Playback and navigation", ["node", "--test", "--test-concurrency=2",
+                                    TOOLS / "qa_audio_resilience.js", TOOLS / "qa_mushaf_resilience.js",
+                                    TOOLS / "qa_focus_recovery.js", TOOLS / "qa_phone_edge.js",
+                                    TOOLS / "qa_desktop_edge.js"])
+    run("Languages and downloads", ["node", "--test", TOOLS / "qa_i18n_runtime.js",
+                                    TOOLS / "qa_download_parity.js"])
+    if args.full:
+        run("Android playback", python("qa_android_resilience"))
     run("TV search", python("qa_tv_search"))
     run("Contrast", python("qa_contrast"), retry_startup=True)
     run("Theme literals", python("qa_theme_lint"))

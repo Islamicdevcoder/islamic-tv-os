@@ -234,6 +234,19 @@ html[dir="ltr"] #stage.is-mobile-portrait #room-mushaf .m-turn[data-action="mNex
 #stage.is-mobile-portrait #room-mushaf #m-rail:not(.mr-open) .mr-now {
   display: none;
 }
+/* During recovery all five transport controls can be visible together.
+   Wrap More below them before squeezing a skip or retry target. */
+@media (max-width: 400px) {
+  #stage.is-mobile-portrait #room-mushaf #m-rail.m-bar:not(.mr-open) {
+    display: flex;
+    justify-content: center;
+  }
+  /* Keep the idle player centred. Older engines can always use wrapping. */
+  #stage.is-mobile-portrait #room-mushaf #m-rail.m-bar:not(.mr-open):has(#mb-stop[hidden]) {
+    display: grid;
+  }
+  #stage.is-mobile-portrait #room-mushaf #m-rail .mr-skip { min-width: 44px; }
+}
 #stage.is-mobile-portrait #room-mushaf #m-rail.mr-open {
   padding: 8px 10px;
 }

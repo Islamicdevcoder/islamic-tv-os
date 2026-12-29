@@ -28,7 +28,7 @@ ZIP_PATH = DIST / "islamic-tv-wallpaper.zip"
 PREVIEW_SRC = ROOT / "docs" / "gallery" / "07-live-wallpaper.webp"
 VERSION = "6.6.0"
 
-SKIP_FILES = {"get.html", "appinfo.json", "manifest.webmanifest", "sw.js", ".nojekyll", "README-STANDALONE.md"}
+SKIP_FILES = {"get.html", "appinfo.json", "manifest.webmanifest", "sw.js", ".nojekyll", "README-STANDALONE.md", "resources"}
 
 # Lively saves dropdown indices. Append Auto to keep existing manual selections stable.
 LANGUAGES = {
@@ -148,6 +148,7 @@ def build(reuse_standalone=False):
     copy_layout(OUT_DIR)
     idx_path.write_text(html, encoding="utf-8")
     for excluded in (
+        Path("resources/ar/appinfo.json"),
         Path("assets/img/social-preview.png"),
         Path("assets/img/app-icon-512.png"),
         Path("js/heweny-library.js"),

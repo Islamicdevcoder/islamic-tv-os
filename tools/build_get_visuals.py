@@ -320,11 +320,11 @@ p{font-size:21px;font-weight:500;color:#f4f1e8}
 
 def copy_block(social):
     if social:
-        tagline = "Every Screen in Your Home · 100% Offline & Local"
+        tagline = "Offline Prayer Times · 15 Languages"
         tags = ["TV · PC · Browser · Phone", "604-Page Mushaf", "Ramadan & Scholars", "Zero Ads · MIT"]
     else:
         tagline = "Prayer Times · 604-Page Mushaf · Ramadan · Scholar Library"
-        tags = ["100% Free & MIT", "Zero Ads & Tracking", "15 Languages · Offline"]
+        tags = ["100% Free & MIT", "Zero Ads & Tracking", "15 Languages"]
     return f"""<section class="copy">
         <div class="seal"><img data-key="icon"></div>
         <h1>Islamic TV <span>OS</span></h1>

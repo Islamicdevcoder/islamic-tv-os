@@ -116,7 +116,7 @@
   var LATIN_ALT = { yasin: 36, yaasin: 36, ysin: 36, imraan: 3, alimran: 3, tauba: 9, taubah: 9, bara: 9, baraa: 9,
     mumin: 40, ghafir: 40, hamim: 41, fusilat: 41, insaan: 76, dahr: 76, lail: 92, inshirah: 94, sharh: 94, lahab: 111,
     tabbat: 111, kausar: 108, kauthar: 108, kausr: 108, kafirun: 109, kafiroon: 109, fil: 105, quraish: 106, qurais: 106,
-    bani: 17, israil: 17, muzzamil: 73, muddathir: 74, mudathir: 74, mutaffifin: 83, tatfif: 83 };
+    bani: 17, israil: 17, muzzamil: 73, muddathir: 74, mudathir: 74, muddaththir: 74, mutaffifin: 83, tatfif: 83 };
   function normLatin(w) {
     return String(w || '').toLowerCase()
       .replace(/[^a-z]/g, '')
@@ -142,8 +142,11 @@
   function arabicNames() {
     if (ARABIC_NAMES) return ARABIC_NAMES;
     ARABIC_NAMES = [];
+    // The display helper returns Latin transliterations in many UI languages.
+    var data = window.IslamicData;
     for (var i = 1; i <= 114; i++) {
-      var nm = surahNameOf(i);
+      var chapter = data && data.getSurahByNumber && data.getSurahByNumber(i);
+      var nm = chapter && chapter.name || surahNameOf(i);
       if (!nm) continue;
       var full = normArabic(nm);
       ARABIC_NAMES.push({ n: i, s: full });
@@ -181,9 +184,13 @@
     }
     // Arabic surah names
     if (/[؀-ۿ]/.test(base)) {
-      var hay = ' ' + normArabic(base) + ' ';
+      var normalized = normArabic(base);
+      var hay = ' ' + normalized + ' ';
+      var title = normalized.replace(/^سوره\s+/, '');
       var names = arabicNames();
       for (var i = 0; i < names.length; i++) {
+        // Single-letter titles are unambiguous only as a whole title.
+        if (title === names[i].s) return names[i].n;
         if (names[i].s.length >= 2 && hay.indexOf(' ' + names[i].s + ' ') >= 0) return names[i].n;
       }
     }
@@ -208,7 +215,7 @@
   }
 
   function isAudioFile(f) {
-    if (!f || !AE || AE.isBlockedAudio([f.name, f.webkitRelativePath])) return false;
+    if (!f || f.size === 0 || !AE || AE.isBlockedAudio([f.name, f.webkitRelativePath])) return false;
     var name = String(f.name || '');
     if (/^\./.test(name)) return false; // macOS "._001.mp3" resource forks and hidden files
     if (f.type && /^audio\//i.test(f.type)) return true;
@@ -225,7 +232,7 @@
     usbTracks: null,     // last USB listing (array) or null when none / not probed
     usbProbed: false,
     usbEndpoint: false,  // the companion answered GET /api/usb-quran at least once (so a rescan makes sense)
-    probing: false,
+    probing: null,       // one automatic/manual scan shared by all callers
     lastProbeAt: 0,
     built: false
   };
@@ -291,13 +298,10 @@
       try { URL.revokeObjectURL(LQ.urls[i]); } catch (_) {}
     }
     LQ.urls = [];
-    Object.keys(LQ.surahs).forEach(function (k) {
-      var tr = LQ.surahs[k];
+    Object.keys(LQ.byKey || {}).forEach(function (k) {
+      var tr = LQ.byKey[k];
       if (tr && !tr.remote) tr.url = null;
     });
-    for (var j = 0; j < LQ.custom.length; j++) {
-      if (LQ.custom[j] && !LQ.custom[j].remote) LQ.custom[j].url = null;
-    }
   }
   /** Stops our own playback first (a revoked URL mid-play would error), then frees every object URL. */
   function unload(silent) {
@@ -305,12 +309,18 @@
       try { AE.stop(); } catch (_) {}
     }
     revokeAll();
+    // A directory input retains its entire FileList independently of the queue.
+    ['lq-input-dir', 'lq-input-files'].forEach(function (id) {
+      var input = $(id);
+      if (input) try { input.value = ''; } catch (_) {}
+    });
     LQ.surahs = {};
     LQ.byKey = Object.create(null);
     LQ.classified = [];
     LQ.custom = [];
     LQ.order = [];
     LQ.source = '';
+    LQ.usbSignature = '';
     render();
     if (!silent && API) API.toast(s('cleared'));
   }
@@ -356,10 +366,22 @@
     announceLoaded();
   }
 
+  function usbSignature(list) {
+    // Equal filenames in different folders can arrive in either order. Keep
+    // the original queue and its duplicate keys when the recordings are unchanged.
+    return list.map(function (tr) { return JSON.stringify(tr); }).sort().join('\n');
+  }
+
   /** Builds the library from the companion's USB listing (remote http URLs; no object URLs to revoke). */
-  function loadUsb(list) {
+  function loadUsb(list, manual) {
     if (!Array.isArray(list) || !list.length) {
       if (API) API.toast(s('usbNone'));
+      return;
+    }
+    var signature = usbSignature(list);
+    if (LQ.source === 'usb' && LQ.usbSignature === signature) {
+      render();
+      if (manual) announceLoaded();
       return;
     }
     unload(true);
@@ -368,7 +390,7 @@
       addTrack({ num: n, name: it.name, url: it.url, remote: true, id: String(it.id || '') }, it.path || it.name);
     });
     LQ.source = 'usb';
-    LQ.usbSignature = JSON.stringify(list);
+    LQ.usbSignature = signature;
     rebuildOrder();
     render();
     announceLoaded();
@@ -428,7 +450,9 @@
       })
       .then(function (body) {
         var arr = Array.isArray(body) ? body : (body && (Array.isArray(body.files) ? body.files : (Array.isArray(body.tracks) ? body.tracks : null)));
-        if (!arr) return null;
+        // The companion can return a partial listing with a read error count.
+        // Only a successful empty scan confirms that a stick was removed.
+        if (!arr || body.ok === false || (body.errors > 0 && (LQ.order.length || !arr.length))) return null;
         var out = [];
         arr.forEach(function (it) {
           if (!it || !AE || AE.isBlockedAudio(it)) return;
@@ -444,7 +468,7 @@
           var path = it.relativePath || it.path || ((it.folder || it.reciter || '') + '/' + (it.name || it.file || name));
           out.push({ id: id, name: name, url: u, path: path });
         });
-        return out;
+        return arr.length && !out.length ? null : out;
       })
       .catch(function () { return null; })
       .then(function (res) { if (timer) clearTimeout(timer); return res; });
@@ -454,32 +478,34 @@
    * or an earlier probe that timed out / came back empty, is picked up. manual: the user asked, so say the result.
    */
   function refreshUsb(autoLoad, manual) {
-    if (LQ.probing) return;
+    if (LQ.probing) {
+      if (manual) {
+        LQ.probing.manual = true;
+        LQ.probing.order = LQ.order;
+      }
+      return LQ.probing.promise;
+    }
     // A picker selection or Clear replaces this array. A scan that started
     // earlier can still update the USB button, but must not replace that choice.
-    var originalOrder = LQ.order;
-    LQ.probing = true;
+    var scan = LQ.probing = { order: LQ.order, manual: manual };
     LQ.lastProbeAt = Date.now();
     if (manual && API) API.toast(s('scanning'), 2000);
-    return probeUsb().then(function (list) {
-      LQ.probing = false;
+    scan.promise = probeUsb().then(function (list) {
+      LQ.probing = null;
       LQ.usbProbed = true;
       LQ.scanStatus = list === null ? 'error' : list.length ? 'ready' : 'empty';
-      if (list !== null) LQ.usbTracks = list;
-      var current = originalOrder === LQ.order;
-      var unchanged = LQ.source === 'usb' && list && LQ.usbSignature === JSON.stringify(list);
+      LQ.usbTracks = list;
+      var current = scan.order === LQ.order;
       if (current && list && !list.length && LQ.source === 'usb') unload(true);
-      if (current && list && list.length && !unchanged &&
-          (manual || (autoLoad && !LQ.order.length) || LQ.source === 'usb')) loadUsb(list);
+      if (current && list && list.length &&
+          (scan.manual || (autoLoad && !LQ.order.length) || LQ.source === 'usb')) loadUsb(list, scan.manual);
       else {
         render();
-        if (current && manual && API) {
-          if (unchanged) announceLoaded();
-          else API.toast(s(list ? 'usbNone' : 'usbError'));
-        }
+        if (current && scan.manual && API) API.toast(s(list ? 'usbNone' : 'usbError'));
       }
       return LQ.scanStatus;
     });
+    return scan.promise;
   }
 
   /* ── pickers ── */
@@ -627,7 +653,7 @@
       },
       lqPickFiles: function () { openInput('lq-input-files'); },
       lqUsb: function () {
-        if (LQ.usbTracks && LQ.usbTracks.length) loadUsb(LQ.usbTracks);
+        if (!LQ.probing && LQ.usbTracks && LQ.usbTracks.length) loadUsb(LQ.usbTracks, true);
         else refreshUsb(true, true);
       },
       lqRescan: function () { refreshUsb(true, true); },

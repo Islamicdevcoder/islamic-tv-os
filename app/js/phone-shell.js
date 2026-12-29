@@ -71,6 +71,7 @@
     chevdown: '<path d="m6 9 6 6 6-6"/>',
     back: '<path d="M19 12H5"/><path d="m12 19-7-7 7-7"/>',
     play: '<path d="M7 4.5v15l12.5-7.5z" fill="currentColor" stroke="none"/>',
+    stop: '<rect x="5" y="5" width="14" height="14" rx="2" fill="currentColor" stroke="none"/>',
     pause: '<rect x="6" y="4.5" width="4" height="15" rx="1" fill="currentColor" stroke="none"/><rect x="14" y="4.5" width="4" height="15" rx="1" fill="currentColor" stroke="none"/>',
     pin: '<path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/>',
     moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
@@ -116,7 +117,7 @@
   var CATS = { 'الحرمين': 'haramain', 'إذاعات': 'stations', 'القراء': 'reciters', 'التفسير والسيرة': 'study' };
   var ST = { active: false, built: false, view: 'shell', tab: 'home', route: null, sheet: null, menu: false,
     pendingRoute: null, quranSeg: 'surah', lastSig: '', pinOk: false, opener: null,
-    routeY: 0, roomOrigin: null };
+    routeOrigin: null, roomOrigin: null, radioOrigin: null, dhikrOrigin: null, surahQuery: '' };
   var el = {};
 
   /* ── family hidden sections and Safe Mode ────────────────────────── */
@@ -200,7 +201,9 @@
     root.style.removeProperty('--pn-home-zoom');
     root.removeAttribute('data-pn-big');
     root.removeAttribute('data-pn-small');
+    releaseDhikr();
     if (el.pn) el.pn.hidden = true;
+    root.removeAttribute('data-pn-nonav');
     stopSensor();
     stopTicker();
     stopModalPoll();
@@ -235,6 +238,8 @@
     el.sheet = $('#pn-sheet', pn);
     pn.addEventListener('click', onClick);
     el.home = document.getElementById('room-home');
+    el.dhikr = document.getElementById('dhikr-focus');
+    if (el.dhikr) new MutationObserver(onDhikrClose).observe(el.dhikr, { attributes: true, attributeFilter: ['hidden'] });
     el.home.addEventListener('click', function (e) {
       if (!ST.active) return;
       // The city picker changes settings, so it asks for the parent PIN here too.
@@ -250,12 +255,59 @@
       if (!ST.active) return false;
       if (ST.sheet || ST.menu) { closeOverlays(); return true; }
       if (ST.route) { closeRoute(); return true; }
+      if (ST.view === 'shell' && ST.tab === 'quran' && ST.quranSeg === 'radio' && ST.radioOrigin) {
+        var from = ST.radioOrigin;
+        ST.quranSeg = from.segment;
+        goTab(from.tab);
+        returnToList(from);
+        return true;
+      }
       if (ST.view === 'shell' && ST.tab !== 'home') { goTab('home'); return true; }
       return false;
     });
   }
 
   /* ── view / tab / route ──────────────────────────────────────────── */
+  // Rendering replaces the buttons. Match within the original screen, not a
+  // duplicate action in a sheet, a hidden screen or the suggested Adhkar card.
+  function rememberControl(node) {
+    if (!node || !node.closest) return null;
+    var button = node.closest('[data-pn]');
+    if (!button) return null;
+    var scope = button.closest('.pn-screen, #room-home, #pn-nav, #pn-menu, #pn-sheet, #pn-mini');
+    return scope && { scope: scope, action: button.dataset.pn, arg: button.dataset.arg, feature: !!button.closest('.pn-feature') };
+  }
+  function restoreControl(saved) {
+    if (!saved || app().topModal()) return;
+    if (saved.node) {
+      if (saved.node.isConnected && !saved.node.closest('[inert]')) saved.node.focus({ preventScroll: true });
+      return;
+    }
+    if (saved.scope.closest('[inert]')) return;
+    var button = $$('[data-pn]', saved.scope).find(function (b) {
+      // Continue reading is still the same button after the reader advances.
+      return b.dataset.pn === saved.action && (saved.action === 'openPage' || b.dataset.arg === saved.arg) &&
+        !!b.closest('.pn-feature') === saved.feature;
+    });
+    if (!button || button.disabled || !button.offsetParent) return;
+    if (button !== document.activeElement) button.focus({ preventScroll: true });
+    return button;
+  }
+  function listLayout() {
+    return [window.innerWidth, window.innerHeight, window.getComputedStyle(root).fontSize].join('|');
+  }
+  function origin(control) {
+    return { tab: ST.tab, y: window.scrollY, layout: listLayout(), control: control };
+  }
+  function returnToList(from) {
+    var same = from && !ST.route && from.tab === ST.tab;
+    window.scrollTo(0, same ? from.y : 0);
+    var button = same && restoreControl(from.control);
+    // After rotation or a text size change the same pixel can show another row.
+    if (button && from.layout !== listLayout() && button.closest('.pn-section')) {
+      button.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
+  }
   function syncView() {
     var a = app();
     if (!a) return;
@@ -263,6 +315,8 @@
     var returning = room === 'home' && ST.view === 'room';
     if (room === 'home') {
       ST.view = 'shell';
+      // The mini player can open the audio room from another tab.
+      if (returning && ST.roomOrigin && !ST.route) ST.tab = ST.roomOrigin.tab;
       // The Simple Mode choice is about the bar only: a Home tile still opens a section that is not in it.
       if (ST.tab === 'scholars' || !TABS.some(function (t) { return t.id === ST.tab && !tabHidden(t); })) ST.tab = 'home';
     } else {
@@ -278,11 +332,13 @@
       // A shortcut or deep link may have opened the reader before its tab was ever built.
       // Rebuild even on repeat visits so Continue reading reflects the page just left.
       renderScreen(ST.route || ST.tab);
-      window.scrollTo(0, !ST.route && ST.roomOrigin && ST.roomOrigin.tab === ST.tab ? ST.roomOrigin.y : 0);
-      ST.roomOrigin = null;
     }
     renderNav();
     renderMini();
+    if (returning) {
+      returnToList(ST.roomOrigin);
+      ST.roomOrigin = null;
+    }
     a.syncHistory();
   }
   function showScreen() {
@@ -296,6 +352,8 @@
     var tab = TABS.filter(function (t) { return t.id === id; })[0];
     if (!tab || tabHidden(tab)) id = 'home';
     ST.roomOrigin = null;
+    ST.routeOrigin = null;
+    ST.radioOrigin = null;
     closeOverlays(true);
     ST.route = null;
     ST.pinOk = false;
@@ -313,26 +371,29 @@
     window.scrollTo(0, 0);
   }
   /* Settings always passes the Safe Mode PIN first (the app's guardSafeMode), like the Settings dialog on TV. */
-  function route(name) {
+  function route(name, trigger) {
     if (name === 'settings') {
       var a = app();
+      var opener = ST.opener || rememberControl(trigger || document.activeElement);
       closeOverlays(true);
       a.guard(function () {
         if (!ST.active) return false;
         a.closeModals();
         if (a.activeRoom() !== 'home') a.showRoom('home');
-        if (!ST.route) ST.routeY = ST.view === 'shell' ? window.scrollY : 0;
+        if (!ST.route) ST.routeOrigin = ST.view === 'shell' ? origin(opener) : null;
         ST.route = 'settings';
         ST.pinOk = safeOn() ? 'pin' : 'open';
         renderSettings();
         syncView();
         window.scrollTo(0, 0);
+        var back = $('#pn-settings [data-pn="back"]');
+        if (back) back.focus({ preventScroll: true });
         return true;
       });
       return true;
     }
     // A hidden Qibla stays closed, but the call counts as handled so the legacy screen does not open either.
-    if (name === 'qibla') { if (!hidden('qibla')) openSheet('qibla'); return true; }
+    if (name === 'qibla') { if (!hidden('qibla')) openSheet('qibla', trigger); return true; }
     return false;
   }
   function closeRoute() {
@@ -340,7 +401,8 @@
     ST.pinOk = false;
     renderScreen(ST.tab);
     syncView();
-    window.scrollTo(0, ST.routeY);
+    returnToList(ST.routeOrigin);
+    ST.routeOrigin = null;
   }
 
   /* ── overlays: one sheet or the menu at a time ───────────────────── */
@@ -352,10 +414,11 @@
     var a = app();
     a.closeModals();
     closeOverlays(true);
-    ST.opener = opener || document.activeElement;
+    ST.opener = rememberControl(opener || document.activeElement);
     renderMenu();
     ST.menu = true;
     setInert(true);
+    el.menu.removeAttribute('inert');
     el.menu.scrollTop = 0;
     el.menu.classList.add('open');
     el.scrim.classList.add('open');
@@ -367,11 +430,15 @@
   function openSheet(id, opener) {
     var a = app();
     a.closeModals();
-    var back = opener || (ST.menu ? ST.opener : document.activeElement);
+    // The compass can also open from a shared app button, and GPS updates
+    // rebuild the sheet. Retain its original launcher across both paths.
+    var node = opener || document.activeElement;
+    var back = ST.menu || ST.sheet ? ST.opener : rememberControl(node) || (node && node !== body && { node: node });
     closeOverlays(true);
     ST.opener = back;
     ST.sheet = id;
     setInert(true);
+    el.sheet.removeAttribute('inert');
     el.sheet.innerHTML = '<div class="handle" aria-hidden="true"></div>' + sheetHtml(id);
     var h = $('h2', el.sheet);
     el.sheet.setAttribute('aria-label', h ? h.textContent : '');
@@ -391,6 +458,9 @@
     ST.sheet = null;
     ST.menu = false;
     if (!el.pn) return;
+    // Visibility transitions continue to paint closed actions for up to 320 ms.
+    el.sheet.setAttribute('inert', '');
+    el.menu.setAttribute('inert', '');
     el.sheet.classList.remove('open');
     el.sheet.style.transform = '';
     el.menu.classList.remove('open');
@@ -403,21 +473,28 @@
     if (had && a && !silent) {
       a.syncHistory();
       var ae = document.activeElement;
-      if (opener && opener.isConnected && opener.offsetParent && (!ae || ae === body || !ae.isConnected || el.sheet.contains(ae) || el.menu.contains(ae))) {
-        try { opener.focus({ preventScroll: true }); } catch (e) { /* detached */ }
-      }
+      if (!ae || ae === body || !ae.isConnected || el.sheet.contains(ae) || el.menu.contains(ae)) restoreControl(opener);
     }
   }
-  /* role=menu keys: Up/Down wrap, Home/End jump. */
-  function onMenuKey(e) {
-    if (!ST.menu) return;
-    var items = $$('[role="menuitem"]', el.menu);
+  /* Move through choices without activating one or moving the shared TV cursor. */
+  function onChoiceKey(e) {
+    var items = ST.menu ? $$('[role="menuitem"]', el.menu) : $$('[data-pn="lang"]', el.sheet);
     var i = items.indexOf(document.activeElement), n = items.length;
     if (!n) return;
-    var to = e.key === 'ArrowDown' ? (i + 1) % n : e.key === 'ArrowUp' ? (i - 1 + n) % n : e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : -1;
-    if (to < 0) return;
+    var to = e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : e.key === 'ArrowDown' ? (i + 1) % n : (i < 0 ? n - 1 : (i - 1 + n) % n);
     e.preventDefault();
     items[to].focus();
+  }
+  function cycleDialogFocus(e, dialog) {
+    var controls = $$('button:not(:disabled), .df-body', dialog).filter(function (b) {
+      return b.offsetParent && b.tabIndex >= 0 && (!b.classList.contains('df-body') || b.scrollHeight > b.clientHeight);
+    });
+    if (!controls.length) return;
+    var i = controls.indexOf(document.activeElement);
+    if (i < 0 && e.shiftKey) i = 0;
+    e.stopPropagation();
+    e.preventDefault();
+    controls[(i + (e.shiftKey ? -1 : 1) + controls.length) % controls.length].focus();
   }
   function bindSheetDrag() {
     var y0 = null, pointer = null;
@@ -518,7 +595,7 @@
     else if (id === 'settings') renderSettings();
   }
   function menuBtn() {
-    return '<button type="button" class="pn-iconbtn" data-pn="menu" aria-label="' + esc(T('pn.more')) + '" aria-haspopup="menu" aria-expanded="false">' + ic('more') + '</button>';
+    return '<button type="button" class="pn-iconbtn" data-pn="menu" aria-label="' + esc(T('pn.more')) + '" aria-haspopup="menu" aria-expanded="' + ST.menu + '">' + ic('more') + '</button>';
   }
   function tvChip() {
     return '<button type="button" class="pn-tvchip' + (tvPaired() ? ' is-paired' : '') + '" data-pn="tv" aria-label="' + esc(T('tvRemoteBtn')) + '">' +
@@ -542,7 +619,11 @@
       return '<button type="button" data-pn="tab" data-arg="' + t.id + '"' + (t.id === cur ? ' aria-current="page"' : '') + '>' +
         '<span class="pill">' + ic(t.icon) + '</span><span class="lbl">' + esc(T(t.label)) + '</span></button>';
     }).join('');
-    if (el.nav.innerHTML !== html) el.nav.innerHTML = html;
+    if (el.nav.innerHTML !== html) {
+      var focused = el.nav.contains(document.activeElement) && rememberControl(document.activeElement);
+      el.nav.innerHTML = html;
+      restoreControl(focused);
+    }
     root.toggleAttribute('data-pn-nonav', el.nav.hidden);
   }
 
@@ -669,7 +750,9 @@
     var a = app(), st = a.state();
     var scr = $('#pn-quran');
     if (!st || !scr) return;
-    var input = $('#pn-surah-q', scr), query = input && input.value;
+    var input = $('#pn-surah-q', scr);
+    // The search field leaves the DOM on the Juz and Radio tabs.
+    if (input) ST.surahQuery = input.value;
     var editing = input && input === document.activeElement;
     var lp = st.lastPage || st.khatmah.lastPage || 1;
     var s = surahAtPage(lp);
@@ -690,18 +773,44 @@
         '<span class="t"><b>' + esc(T('khatmahTitle')) + '</b><span class="num">' + esc(T('pn.khatmahProg', { p: pctText(pct), page: N(st.khatmah.lastPage) })) + '</span>' +
         '<span class="pn-progress mini"><i style="width:' + pct + '%"></i></span></span>' + ic('chev', 'chev flip') + '</button></div></section>') +
       (segs.length > 1 ? '<section class="pn-section"><div class="pn-seg" role="tablist" aria-label="' + esc(T('nav.quran')) + '">' + segs.map(function (id) {
-        return '<button type="button" role="tab" data-pn="quranSeg" data-arg="' + id + '" aria-selected="' + (seg === id) + '">' + esc(T(names[id])) + '</button>';
+        return '<button type="button" role="tab" id="pn-seg-' + id + '" aria-controls="pn-quran-list" tabindex="' + (seg === id ? 0 : -1) +
+          '" data-pn="quranSeg" data-arg="' + id + '" aria-selected="' + (seg === id) + '">' + esc(T(names[id])) + '</button>';
       }).join('') + '</div></section>' : '') +
-      '<section class="pn-section' + (hidden('mushaf') ? ' first' : '') + '" id="pn-quran-list">' + (seg === 'juz' ? juzHtml(st) : seg === 'radio' ? radiosHtml() : surahsHtml()) + '</section>';
+      '<section class="pn-section' + (hidden('mushaf') ? ' first' : '') + '" id="pn-quran-list"' +
+        (segs.length > 1 ? ' role="tabpanel" aria-labelledby="pn-seg-' + seg + '"' : '') + '>' +
+        (seg === 'juz' ? juzHtml(st) : seg === 'radio' ? radiosHtml() : surahsHtml()) + '</section>';
     var search = $('#pn-surah-q', scr);
-    if (search && query) {
-      search.value = query;
-      filterSurahs(query);
+    if (search && ST.surahQuery) {
+      search.value = ST.surahQuery;
+      filterSurahs(ST.surahQuery);
     }
     if (search && editing) {
       search.focus({ preventScroll: true });
       search.setSelectionRange(input.selectionStart, input.selectionEnd);
     }
+  }
+  function selectQuranSegment(id, byKey) {
+    if (quranSegs().indexOf(id) < 0) return;
+    if (ST.quranSeg !== id) {
+      ST.radioOrigin = null;
+      ST.quranSeg = id;
+      renderQuran();
+    }
+    var selected = $('#pn-quran [role="tab"][aria-selected="true"]');
+    if (selected) {
+      selected.focus({ preventScroll: true });
+      if (byKey) selected.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
+  }
+  function onSegmentKey(e) {
+    var segs = quranSegs(), i = segs.indexOf(ST.quranSeg);
+    if (i < 0 || segs.length < 2) return;
+    var next = root.dir === 'rtl' ? 'ArrowLeft' : 'ArrowRight';
+    var to = e.key === 'Home' ? 0 : e.key === 'End' ? segs.length - 1 :
+      (i + (e.key === next ? 1 : -1) + segs.length) % segs.length;
+    e.stopPropagation();
+    e.preventDefault();
+    selectQuranSegment(segs[to], true);
   }
   // Match the number printed on the row and common Arabic spellings, without changing the displayed name.
   function surahKey(s) {
@@ -710,7 +819,7 @@
   }
   function surahsHtml() {
     return '<label class="pn-search">' + ic('search', 'sm') + '<span class="vh">' + esc(T('pn.findSurah')) + '</span>' +
-      '<input type="search" id="pn-surah-q" placeholder="' + esc(T('pn.findSurah')) + '" autocomplete="off" enterkeyhint="search"></label>' +
+        '<input type="search" id="pn-surah-q" dir="auto" placeholder="' + esc(T('pn.findSurah')) + '" autocomplete="off" enterkeyhint="search"></label>' +
       '<ul class="pn-list pn-card" id="pn-surahs">' + surahList().map(function (s) {
         return '<li data-q="' + esc(surahKey(s.ar + ' ' + s.name + ' ' + s.num)) + '"><button type="button" class="pn-row" data-pn="openSurah" data-arg="' + s.num + '">' +
           '<span class="snum">' + ic('star8') + '<b class="num">' + esc(N(s.num)) + '</b></span>' +
@@ -730,6 +839,50 @@
   }
 
   /* Adhkar */
+  function openDhikr(button, id) {
+    if (hidden('adhkar')) return;
+    var from = origin(rememberControl(button));
+    app().openAdhkar(id);
+    if (!el.dhikr || el.dhikr.hidden) return;
+    ST.dhikrOrigin = from;
+    el.pn.setAttribute('inert', '');
+    el.dhikr.setAttribute('role', 'dialog');
+    el.dhikr.setAttribute('aria-modal', 'true');
+    el.dhikr.setAttribute('aria-labelledby', 'df-group df-pos');
+    var reading = $('.df-body', el.dhikr), progress = $('.df-count-num', el.dhikr);
+    var count = $('#df-count-btn', el.dhikr);
+    if (reading) reading.tabIndex = 0;
+    if (count && progress) {
+      progress.id = 'pn-dhikr-progress';
+      count.setAttribute('aria-describedby', progress.id);
+    }
+    if (count) count.focus({ preventScroll: true });
+  }
+  function releaseDhikr() {
+    if (!ST.dhikrOrigin) return;
+    ST.dhikrOrigin = null;
+    el.pn.removeAttribute('inert');
+    el.dhikr.removeAttribute('role');
+    el.dhikr.removeAttribute('aria-modal');
+    el.dhikr.removeAttribute('aria-labelledby');
+    var reading = $('.df-body', el.dhikr), progress = $('.df-count-num', el.dhikr);
+    var count = $('#df-count-btn', el.dhikr);
+    if (reading) reading.removeAttribute('tabindex');
+    if (progress) progress.removeAttribute('id');
+    if (count) count.removeAttribute('aria-describedby');
+  }
+  // The shared reader is a separate overlay, not an app modal or a room.
+  // Both the close button and platform Back hide it. Refresh today's counts
+  // only on exit so a tap on the counter never moves the reading position.
+  function onDhikrClose() {
+    if (!el.dhikr.hidden || !ST.dhikrOrigin) return;
+    var from = ST.dhikrOrigin;
+    releaseDhikr();
+    if (ST.active && ST.view === 'shell' && ST.tab === 'adhkar' && !ST.route && !hidden('adhkar')) {
+      renderAdhkar();
+      returnToList(from);
+    }
+  }
   function suggestedGroup(st) {
     var now = Date.now(), times = {};
     st.rows.forEach(function (r) { times[r.key] = r.ms; });
@@ -768,8 +921,13 @@
   }
 
   /* Radio, a part of the Quran tab */
+  function playbackStatus(st) {
+    if (st.loading) return T('pn.loading');
+    if (st.error) return T(st.retryAt ? 'pn.audioError' : 'playFailed');
+    return T(st.playing ? 'pn.playing' : 'pn.paused');
+  }
   function radiosHtml() {
-    var a = app();
+    var a = app(), st = a.audio() || {}, status = playbackStatus(st);
     var groups = {}, order = [];
     a.radios().forEach(function (r) {
       var k = CATS[r.category] || 'other';
@@ -778,10 +936,13 @@
     });
     var html = order.map(function (k) {
       return '<p class="pn-grp">' + esc(T('pn.cat.' + k)) + '</p><ul class="pn-list pn-card">' + groups[k].map(function (r) {
-        return '<li><button type="button" class="pn-row' + (r.active ? ' is-playing' : '') + '" data-pn="radio" data-arg="' + esc(r.id) + '" aria-pressed="' + r.active + '">' +
+        // The active station stays selected while paused or reconnecting.
+        // Tapping its row stops it. Pause and resume live in the mini player.
+        var label = r.active ? ' aria-label="' + esc(r.name + ' · ' + status + ' · ' + T('pn.stop')) + '"' : '';
+        return '<li><button type="button" class="pn-row' + (r.active ? ' is-playing' : '') + '" data-pn="radio" data-arg="' + esc(r.id) + '" aria-pressed="' + r.active + '"' + label + '>' +
           (r.art ? '<img class="pn-thumb" src="' + esc(r.art) + '" alt="" loading="lazy" decoding="async">' : '<span class="pn-lead-ic">' + ic('radio') + '</span>') +
-          '<span class="t"><b>' + esc(r.name) + '</b>' + (r.active ? '<span class="live-l"><i class="dot-live" aria-hidden="true"></i>' + esc(T('pn.playing')) + '</span>' : (r.subtitle ? '<span>' + esc(r.subtitle) + '</span>' : '')) + '</span>' +
-          '<span class="play-c' + (r.active ? ' on' : '') + '" aria-hidden="true">' + ic(r.active ? 'pause' : 'play', 'sm') + '</span>' +
+          '<span class="t"><b>' + esc(r.name) + '</b>' + (r.active ? '<span class="live-l">' + (st.playing && !st.loading && !st.error ? '<i class="dot-live" aria-hidden="true"></i>' : '') + esc(status) + '</span>' : (r.subtitle ? '<span>' + esc(r.subtitle) + '</span>' : '')) + '</span>' +
+          '<span class="play-c' + (r.active ? ' on' : '') + '" aria-hidden="true">' + ic(r.active ? 'stop' : 'play', 'sm') + '</span>' +
           '</button></li>';
       }).join('') + '</ul>';
     }).join('');
@@ -951,15 +1112,17 @@
     var show = !!(st && st.active && st.mode !== 'mushaf' && !(room === 'audio' && ST.view === 'room'));
     if (show) {
       var title = st.title || T('nav.live');
-      var sub = st.loading ? T('pn.loading') : (st.error ? T('pn.audioError') : (st.subtitle || T(st.playing ? 'pn.playing' : 'pn.paused')));
+      var sub = st.playing && !st.loading && !st.error && st.subtitle || playbackStatus(st);
       var art = radioArt(st);
       var sig = [title, sub, st.playing, art, root.lang].join('|');
       if (el.mini.dataset.sig !== sig) {
+        var focused = el.mini.contains(document.activeElement) && rememberControl(document.activeElement);
         el.mini.dataset.sig = sig;
         el.mini.innerHTML = (art ? '<img src="' + esc(art) + '" alt="">' : '<span class="pn-lead-ic">' + ic(st.mode === 'radio' ? 'radio' : 'headphones') + '</span>') +
           '<button type="button" class="t" data-pn="miniOpen"><b>' + esc(title) + '</b><span>' + (st.playing ? '<i class="dot-live" aria-hidden="true"></i>' : '') + esc(sub) + '</span></button>' +
           '<button type="button" class="pn-iconbtn" data-pn="miniStop" aria-label="' + esc(T('pn.stop')) + '">' + ic('x') + '</button>' +
           '<button type="button" class="play" data-pn="miniToggle" aria-label="' + esc(T(st.playing ? 'pn.pause' : 'pn.play')) + '">' + ic(st.playing ? 'pause' : 'play') + '</button>';
+        restoreControl(focused);
       }
     }
     if (el.mini.hidden === show) el.mini.hidden = !show;
@@ -1173,6 +1336,18 @@
     } catch (e) { gpsFail(); }
   }
 
+  // The player and the content editor follow long lists. Let the room
+  // observers complete their normal scroll reset before revealing the tool.
+  function revealRoomTool(room) {
+    requestAnimationFrame(function () {
+      var a = app();
+      if (!ST.active || a.activeRoom() !== room || a.topModal()) return;
+      var target = room === 'audio' ? $('#radio-grid + .sec-title') :
+        room === 'channels' ? $('#room-channels .pc-studio') : null;
+      if (target && target.offsetHeight) target.scrollIntoView({ block: 'start', behavior: 'instant' });
+    });
+  }
+
   /* ── events ──────────────────────────────────────────────────────── */
   function onClick(e) {
     var t = e.target.closest('[data-pn]');
@@ -1183,15 +1358,15 @@
     var a = app();
     if (!a) return;
     if (act === 'openPage' || act === 'openSurah' || act === 'openJuz' || act === 'openHadith' || act === 'room') {
-      ST.roomOrigin = { tab: ST.tab, y: window.scrollY };
+      ST.roomOrigin = origin(rememberControl(t));
     }
     switch (act) {
       case 'tab': goTab(arg); break;
       case 'menu': if (ST.menu) closeOverlays(); else openMenu(t); break;
       case 'close': closeOverlays(); break;
       case 'back': closeRoute(); break;
-      case 'settings': route('settings'); break;
-      case 'qibla': route('qibla'); break;
+      case 'settings': route('settings', t); break;
+      case 'qibla': route('qibla', t); break;
       case 'khatmah': closeOverlays(true); a.act('openKhatmah'); break;
       case 'tasbih': closeOverlays(true); if (!hidden('adhkar')) a.openAdhkar('prayer'); break;
       case 'night': closeOverlays(true); a.act('nightDim'); break;
@@ -1206,14 +1381,7 @@
         closeOverlays(true);
         if (hidden(arg)) break;
         a.showRoom(arg);
-        // These links open a tool below the same stations or channels the user just browsed.
-        // Let the room-change observers finish their normal scroll reset first.
-        requestAnimationFrame(function () {
-          if (!ST.active || a.activeRoom() !== arg || a.topModal()) return;
-          var target = arg === 'audio' ? $('#radio-grid + .sec-title') :
-            arg === 'channels' ? $('#room-channels .pc-studio') : null;
-          if (target && target.offsetHeight) target.scrollIntoView({ block: 'start', behavior: 'instant' });
-        });
+        revealRoomTool(arg);
         break;
       case 'allSettings': a.openFullSettings(); break;
       case 'bells': guarded(function () { openSheet('bells', t); ST.pinOk = safeOn() ? 'pin' : 'open'; }); break;
@@ -1239,8 +1407,8 @@
       case 'openSurah': a.openSurah(+arg); break;
       case 'openJuz': { var v = window.__ISLAMIC_APP__.v53; if (v && v.openJuz) v.openJuz(+arg); break; }
       case 'listenSurah': a.act('audioQuick', String(+arg || 1)); setTimeout(refreshAudio, 250); break;
-      case 'quranSeg': ST.quranSeg = arg; renderQuran(); break;
-      case 'openAdhkar': if (!hidden('adhkar')) a.openAdhkar(arg); break;
+      case 'quranSeg': selectQuranSegment(arg, false); break;
+      case 'openAdhkar': openDhikr(t, arg); break;
       case 'openHadith': if (!hidden('adhkar')) a.openHadith(); break;
       case 'radio': if (!hidden('audio')) { a.playRadio(arg); setTimeout(refreshAudio, 250); } break;
       case 'channel': if (!hidden('channels')) a.openChannel(arg); break;
@@ -1248,13 +1416,35 @@
       case 'miniStop': a.act('npStop'); setTimeout(refreshAudio, 200); break;
       case 'miniOpen': {
         var au = a.audio() || {};
-        if (au.mode === 'radio') { ST.quranSeg = 'radio'; goTab('quran'); } else a.act('npOpen');
+        var from = ST.view === 'shell' && !ST.route && origin(rememberControl(t));
+        if (au.mode === 'radio') {
+          if (hidden('audio')) break;
+          // A mini player shortcut is reversible even though radio is a tab,
+          // unlike the shared recitation room. Explicit tab changes clear it.
+          if (!from || ST.tab !== 'quran' || ST.quranSeg !== 'radio') {
+            if (from) from.segment = ST.quranSeg;
+            ST.quranSeg = 'radio';
+            goTab('quran');
+            ST.radioOrigin = from;
+          }
+          var station = $('#pn-quran [data-pn="radio"][aria-pressed="true"]');
+          if (station) {
+            station.focus({ preventScroll: true });
+            station.scrollIntoView({ block: 'center' });
+          }
+        } else {
+          a.act('npOpen');
+          if (a.activeRoom() === 'audio') {
+            if (from) ST.roomOrigin = from;
+            revealRoomTool('audio');
+          }
+        }
         break;
       }
       case 'uiMode': guarded(function () { a.act('setUiMode', arg); setTimeout(refresh, 80); }); break;
       case 'simpleTab': guarded(function () { toggleSimpleTab(arg); }); break;
       case 'langSheet': openSheet('lang', t); break;
-      case 'lang': closeOverlays(true); guarded(function () { a.act('setLang', arg); setTimeout(refresh, 30); }); break;
+      case 'lang': closeOverlays(); guarded(function () { a.act('setLang', arg); setTimeout(refresh, 30); }); break;
       case 'theme': guarded(function () { a.act('setTheme', arg); setTimeout(refresh, 30); }); break;
       case 'largeText': guarded(function () { a.act('toggleLargePrint'); setTimeout(refresh, 30); }); break;
       case 'applyTv': guarded(function () { openTv('tab=settings&theme=' + a.state().theme); }); break;
@@ -1283,7 +1473,8 @@
   }
   function onInput(e) {
     if (e.target.id !== 'pn-surah-q') return;
-    filterSurahs(e.target.value);
+    ST.surahQuery = e.target.value;
+    filterSurahs(ST.surahQuery);
   }
   function filterSurahs(value) {
     var q = surahKey(value), any = false;
@@ -1352,28 +1543,25 @@
     if (!ST.active) return;
     renderMini();
     var st = app().audio() || {};
-    var sig = [st.active, st.mode, st.radioId, st.playing].join('|');
+    var sig = [st.active, st.mode, st.radioId, st.playing, st.loading, !!st.error, !!st.retryAt].join('|');
     if (sig === lastAudioSig) return;
     lastAudioSig = sig;
     if (ST.view === 'shell' && !ST.route && ST.tab === 'quran' && ST.quranSeg === 'radio') {
       var y = window.scrollY;
+      var focused = rememberControl(document.activeElement);
       renderScreen(ST.tab);
       window.scrollTo(0, y);
+      restoreControl(focused);
     }
   }
   function refresh() {
     if (!ST.active) return;
     var y = window.scrollY;
-    var focusSel = document.activeElement && document.activeElement.closest && document.activeElement.closest('#pn [data-pn]');
-    var key = focusSel ? focusSel.getAttribute('data-pn') + '|' + (focusSel.getAttribute('data-arg') || '') : '';
+    var focused = rememberControl(document.activeElement);
     renderCurrent();
     syncView();
     window.scrollTo(0, y);
-    if (key) {
-      var parts = key.split('|');
-      var again = $$('#pn [data-pn="' + parts[0] + '"]').filter(function (b) { return (b.getAttribute('data-arg') || '') === parts[1] && b.offsetParent; })[0];
-      if (again) again.focus({ preventScroll: true });
-    }
+    restoreControl(focused);
   }
 
   /* ── wiring ──────────────────────────────────────────────────────── */
@@ -1411,7 +1599,12 @@
   // Run before the shared TV key handler. Its D-pad cursor may still point at a different
   // Home action behind the menu. Leave native button activation and platform Back intact.
   window.addEventListener('keydown', function (e) {
-    if (!ST.active || app().topModal()) return;
+    if (!ST.active || e.defaultPrevented || e.isComposing || e.altKey || e.ctrlKey || e.metaKey || app().topModal()) return;
+    if (e.key === 'Tab') {
+      if (ST.menu) closeOverlays();
+      else if (ST.sheet || ST.dhikrOrigin) cycleDialogFocus(e, ST.sheet ? el.sheet : el.dhikr);
+      return;
+    }
     if (e.key === 'Escape' && (ST.sheet || ST.menu)) {
       e.stopPropagation();
       e.preventDefault();
@@ -1419,15 +1612,30 @@
       return;
     }
     var t = e.target;
-    if (!t || !t.closest || !t.closest('#pn, #room-home [data-pn]')) return;
+    if (!t || !t.closest) return;
+    var inDhikr = ST.dhikrOrigin && el.dhikr.contains(t);
+    if (!inDhikr && !t.closest('#pn, #room-home [data-pn], #m-more-btn')) return;
+    // Leave native scrolling to the focused text instead of moving the TV cursor.
+    if (inDhikr && t.closest('.df-body') && /^(ArrowUp|ArrowDown|PageUp|PageDown|Home|End| )$/.test(e.key)) {
+      e.stopPropagation();
+      return;
+    }
     if (e.key === 'Enter' || e.key === ' ') {
       if (t.closest('button')) {
         e.stopPropagation();
         if (e.repeat) e.preventDefault();
       }
-    } else if (ST.menu && /^(ArrowUp|ArrowDown|Home|End)$/.test(e.key)) {
+    } else if ((ST.menu || ST.sheet) && /^(ArrowUp|ArrowDown|Home|End)$/.test(e.key)) {
       e.stopPropagation();
-      onMenuKey(e);
+      if (ST.menu || ST.sheet === 'lang') onChoiceKey(e);
+    } else if (inDhikr && t.id === 'df-count-btn' && /^(ArrowLeft|ArrowRight)$/.test(e.key)) {
+      // The shared reader's D-pad direction is fixed to the Arabic layout.
+      e.stopPropagation();
+      e.preventDefault();
+      var forward = root.dir === 'rtl' ? 'ArrowLeft' : 'ArrowRight';
+      $(e.key === forward ? '#df-next' : '#df-prev', el.dhikr).click();
+    } else if (t.closest('[data-pn="quranSeg"]') && /^(ArrowLeft|ArrowRight|Home|End)$/.test(e.key)) {
+      onSegmentKey(e);
     }
   }, true);
 

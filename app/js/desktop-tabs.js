@@ -60,8 +60,28 @@
     if (inPage(el, dialog(nav)) && nav.isUsable(el)) nav.setFocus(el, { noScroll: true });
   });
 
+  // Keep horizontal navigation inside the Content tablist. The spatial
+  // search can otherwise jump to Back or a list action at either end.
   document.addEventListener('keydown', function (event) {
-    if (event.key !== 'Tab' || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (!/^(ArrowLeft|ArrowRight|Home|End)$/.test(event.key) || event.defaultPrevented ||
+        event.isComposing || event.keyCode === 229 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    var tab = event.target;
+    if (!tab.matches || !tab.matches('#content-modal .pc-tab')) return;
+    var nav = navigation(), layer = nav && nav.topModal();
+    if (!layer || !layer.contains(tab)) return;
+    var tabs = Array.prototype.filter.call(layer.querySelectorAll('.pc-tab'), nav.isUsable);
+    var pos = tabs.indexOf(tab);
+    if (pos < 0) return;
+    var forward = (event.key === 'ArrowRight') !== (document.documentElement.dir === 'rtl');
+    var next = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 :
+      (pos + (forward ? 1 : -1) + tabs.length) % tabs.length;
+    event.preventDefault();
+    nav.setFocus(tabs[next]); // Enter still chooses the tab.
+  }, true);
+
+  document.addEventListener('keydown', function (event) {
+    if (event.key !== 'Tab' || event.defaultPrevented || event.isComposing || event.keyCode === 229 ||
+        event.altKey || event.ctrlKey || event.metaKey) return;
     var nav = navigation();
     if (!nav) return;
     var layer = dialog(nav), cur = nav.focused(), active = document.activeElement;

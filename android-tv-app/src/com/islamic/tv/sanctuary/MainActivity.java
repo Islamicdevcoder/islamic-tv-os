@@ -50,6 +50,7 @@ public final class MainActivity extends Activity {
     private OtaUpdater ota;
     private WebView web;
     private long lastBack = -1;
+    private int backGeneration;
     private boolean menuDown;
     private final Runnable holdMenu = () -> {
         if (!menuDown) return;
@@ -180,7 +181,7 @@ public final class MainActivity extends Activity {
         if (focused) hideSystemBars();
         else {
             cancelMenu();
-            clearExitHint();
+            cancelPendingBack();
         }
     }
 
@@ -402,7 +403,7 @@ public final class MainActivity extends Activity {
             if (down && event.getRepeatCount() == 0) onBackPressed();
             return true;
         }
-        if (down) clearExitHint();
+        if (down) cancelPendingBack();
         // Delay the tap until release. Holding Menu must never open Night Dim
         // first, and remotes that don't emit repeated keydowns still work.
         if (key == KeyEvent.KEYCODE_MENU) {
@@ -433,15 +434,16 @@ public final class MainActivity extends Activity {
     @Override
     public void onBackPressed() {
         long now = SystemClock.elapsedRealtime();
+        int generation = backGeneration;
         // Sample Home before Escape. Closing the last overlay or returning
         // from a room should never count as the first press to exit.
         web.evaluateJavascript("(function(){if(!window.dispatchTvKey)return true;"
                 + "var home=dispatchTvKey(27,true,false);dispatchTvKey(27,false,false);"
                 + "return home;})()", result -> {
-            if (isFinishing() || isDestroyed() || !hasWindowFocus()) return;
-            if ("false".equals(result)) {
+            if (generation != backGeneration || isFinishing() || isDestroyed() || !hasWindowFocus()) return;
+            if (!"true".equals(result)) {
                 clearExitHint();
-            } else if (lastBack >= 0 && now - lastBack <= 2000) {
+            } else if (lastBack >= 0 && now >= lastBack && now - lastBack <= 2000) {
                 clearExitHint();
                 finish();
             } else {
@@ -451,6 +453,13 @@ public final class MainActivity extends Activity {
                 exitHint.show();
             }
         });
+    }
+
+    private void cancelPendingBack() {
+        // The WebView may answer after focus has returned or a different key
+        // was pressed. Two uninterrupted Back presses can still be in flight.
+        backGeneration++;
+        clearExitHint();
     }
 
     private void clearExitHint() {
@@ -472,7 +481,7 @@ public final class MainActivity extends Activity {
     protected void onPause() {
         cancelMenu();
         ota.onPause();
-        clearExitHint();
+        cancelPendingBack();
         web.onPause();
         super.onPause();
     }

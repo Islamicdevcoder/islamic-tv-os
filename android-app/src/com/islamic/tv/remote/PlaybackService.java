@@ -61,7 +61,12 @@ abstract class PlaybackService extends Service {
     }
 
     void prepare(String url, int usage) {
-        releasePlayer();
+        prepare(url, usage, false);
+    }
+
+    void prepare(String url, int usage, boolean retainFocus) {
+        releaseSource();
+        if (!retainFocus) abandonFocus();
         try {
             MediaPlayer p = player = new MediaPlayer();
             attributes = new AudioAttributes.Builder().setUsage(usage)
@@ -119,20 +124,28 @@ abstract class PlaybackService extends Service {
         }
     }
 
-    void releasePlayer() {
+    private void releaseSource() {
         handler.removeCallbacks(timeout);
         if (player != null) {
             MediaPlayer old = player;
             player = null;
             old.release();
         }
+    }
+
+    void releasePlayer() {
+        releaseSource();
         abandonFocus();
     }
 
-    void finishPlayback() {
+    void clearPlayback() {
         handler.removeCallbacksAndMessages(null);
         releasePlayer();
         stopForeground(STOP_FOREGROUND_REMOVE);
+    }
+
+    void finishPlayback() {
+        clearPlayback();
         stopSelf();
     }
 

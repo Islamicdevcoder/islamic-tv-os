@@ -119,6 +119,7 @@ public class MainActivity extends Activity {
     private FrameLayout rootLayout;
     private WebView webView; // Live Studio and its built-in pairing page only.
     private SanctuaryWebView sanctuary;
+    private String sanctuaryProxyId;
     private LinearLayout modes;
     private String pendingTvIntent;
     private long pendingTvIntentAt;
@@ -155,10 +156,12 @@ public class MainActivity extends Activity {
                         JSONObject ev = new JSONObject(json);
                         if ("proxy".equals(ev.optString("source"))) {
                             String evType = ev.optString("type");
-                            if (!QuranMediaService.acceptsProxyEvent(ev.optString("sessionId"),
-                                    "remote-stop".equals(evType))) return;
+                            String id = ev.optString("sessionId");
+                            if (!id.equals(sanctuaryProxyId) || !QuranMediaService.acceptsProxyEvent(
+                                    id, evType, ev.optLong("pauseGen", -1))) return;
                             String reason = ev.optString("reason");
                             if ("remote-stop".equals(evType)) {
+                                sanctuaryProxyId = null;
                                 setSanctuaryBackgroundAudio(false);
                             } else if ("remote-pause".equals(evType) && !"focus-transient".equals(reason)) {
                                 setSanctuaryBackgroundAudio(false);
@@ -182,6 +185,8 @@ public class MainActivity extends Activity {
     private static final int PARCHMENT_BORDER = 0x8f875b16;
     private static final int PARCHMENT_ACTIVE_TXT = 0xfffff9ee;
     private ValueCallback<Uri[]> filePathCallback;
+    private int filePickerGen;
+    private boolean fileForSanctuary;
     private PermissionRequest pendingWebPerm;
     private int pendingWebPermGen;
     private int pendingQrGen = -1;
@@ -215,6 +220,7 @@ public class MainActivity extends Activity {
     private Runnable offlineWatchTask = null;
     private Future<?> wakeTask;
     private boolean resumed;
+    private int backGeneration;
     private volatile boolean offlineScreenVisible = false;
     private volatile int offlineScreenGen = 0;
 
@@ -426,9 +432,12 @@ public class MainActivity extends Activity {
 
             @Override
             public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
-                if (!trustedPage()) return false;
-                if (filePathCallback != null) filePathCallback.onReceiveValue(null);
+                // Both WebViews share REQ_FILE. Never hand an earlier result
+                // to a replacement callback or a different Studio page.
+                if (!trustedPage() || filePathCallback != null) return false;
                 filePathCallback = callback;
+                filePickerGen = loadGen.get();
+                fileForSanctuary = false;
                 try {
                     Intent i = params.createIntent();
                     startActivityForResult(i, REQ_FILE);
@@ -600,11 +609,18 @@ public class MainActivity extends Activity {
                     return;
                 }
                 prefs.edit().putBoolean(done, true).apply();
-                storageCleanup = null;
-                mainHandler.post(view::destroy);
+                // Keep ownership until destruction actually runs. onDestroy
+                // cancels the handler queue if the Activity goes away first.
+                mainHandler.post(MainActivity.this::destroyStorageCleanup);
             }
         });
         storageCleanup.loadDataWithBaseURL(bases.remove(0), guard, "text/html", "UTF-8", null);
+    }
+
+    private void destroyStorageCleanup() {
+        WebView page = storageCleanup;
+        storageCleanup = null;
+        if (page != null) page.destroy();
     }
 
     @Override
@@ -739,6 +755,15 @@ public class MainActivity extends Activity {
         }
     }
 
+    private void stopSanctuaryProxy(String id) {
+        // An older Activity may go away after a replacement has taken over.
+        // Even an unqualified Stop belongs to this WebView's last session.
+        if (sanctuaryProxyId == null || (id != null && !id.isEmpty() && !id.equals(sanctuaryProxyId))) return;
+        QuranMediaService.stopProxy(getApplicationContext(), sanctuaryProxyId);
+        sanctuaryProxyId = null;
+        setSanctuaryBackgroundAudio(false);
+    }
+
     private SanctuaryWebView createSanctuary() {
         SanctuaryWebView view = new SanctuaryWebView(this);
         view.setBackgroundColor(sanctuaryBgColor);
@@ -769,6 +794,7 @@ public class MainActivity extends Activity {
                             .addCategory(Intent.CATEGORY_OPENABLE).setType("audio/*")
                             .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
                     filePathCallback = callback;
+                    fileForSanctuary = true;
                     startActivityForResult(picker, REQ_FILE);
                     return true;
                 } catch (RuntimeException unavailable) {
@@ -900,7 +926,11 @@ public class MainActivity extends Activity {
         }
 
         private void mediaCommand(String command, long position) {
-            mainHandler.post(() -> QuranMediaService.command(getApplicationContext(), command, position));
+            mainHandler.post(() -> {
+                if (isDestroyed() || !onSanctuaryPage()) return;
+                if ("stop".equals(command)) setSanctuaryBackgroundAudio(false);
+                QuranMediaService.command(getApplicationContext(), command, position);
+            });
         }
         @JavascriptInterface public void nativeMediaPause(String key) {
             if (!authorized(key)) return;
@@ -912,10 +942,7 @@ public class MainActivity extends Activity {
         }
         @JavascriptInterface public void nativeMediaStop(String key) {
             if (!authorized(key)) return;
-            mainHandler.post(() -> {
-                setSanctuaryBackgroundAudio(false);
-                QuranMediaService.command(getApplicationContext(), "stop", 0);
-            });
+            mediaCommand("stop", 0);
         }
         @JavascriptInterface public void nativeMediaSeek(String key, long ms) {
             if (!authorized(key)) return;
@@ -940,16 +967,20 @@ public class MainActivity extends Activity {
             if (stateJson == null || stateJson.length() > 4096) return;
             mainHandler.post(() -> {
                 if (isDestroyed() || isFinishing() || !onSanctuaryPage()) return;
-                boolean keepAlive = false;
+                JSONObject obj;
                 try {
-                    JSONObject obj = new JSONObject(stateJson);
-                    keepAlive = obj.optBoolean("active", false) && !obj.optBoolean("userPaused", false)
-                            && (obj.optBoolean("playing", false) || obj.optBoolean("buffering", false));
+                    obj = new JSONObject(stateJson);
                 } catch (JSONException invalid) {
                     return;
                 }
+                if (!obj.optBoolean("active")) {
+                    stopSanctuaryProxy(obj.optString("sessionId"));
+                    return;
+                }
                 if (QuranMediaService.updateProxy(getApplicationContext(), stateJson)) {
-                    setSanctuaryBackgroundAudio(keepAlive);
+                    sanctuaryProxyId = obj.optString("sessionId");
+                    setSanctuaryBackgroundAudio(!obj.optBoolean("userPaused")
+                            && (obj.optBoolean("playing") || obj.optBoolean("buffering")));
                 }
             });
         }
@@ -957,9 +988,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void nativeMediaStopExternal(String key, String sessionId) {
             if (!authorized(key)) return;
             mainHandler.post(() -> {
-                if (!isDestroyed() && QuranMediaService.stopProxy(getApplicationContext(), sessionId)) {
-                    setSanctuaryBackgroundAudio(false);
-                }
+                if (!isDestroyed()) stopSanctuaryProxy(sessionId);
             });
         }
 
@@ -1048,6 +1077,7 @@ public class MainActivity extends Activity {
     }
 
     private void showMode(boolean tv) {
+        backGeneration++;
         tvMode = tv;
         if (!tv) {
             pendingTvIntent = null;
@@ -1715,18 +1745,28 @@ public class MainActivity extends Activity {
         });
     }
 
-    // Physical Android Volume Up/Down keys control the active LG TV directly!
+    // Keep a held volume key with the target of its initial press. A TV can
+    // change or finish loading between repeats. -1 delegates to the handset.
+    private final int[] volumePressGeneration = {-1, -1};
+
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
         int code = event.getKeyCode();
-        if ((code == KeyEvent.KEYCODE_VOLUME_UP || code == KeyEvent.KEYCODE_VOLUME_DOWN)
-                && tvMode && pageLoaded && trustedPage()) {
-            if (event.getAction() == KeyEvent.ACTION_DOWN) {
-                int delta = (code == KeyEvent.KEYCODE_VOLUME_UP) ? 3 : -3;
-                webView.evaluateJavascript(volumeScript(delta), null);
-                webView.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+        if (code == KeyEvent.KEYCODE_VOLUME_UP || code == KeyEvent.KEYCODE_VOLUME_DOWN) {
+            int key = code == KeyEvent.KEYCODE_VOLUME_UP ? 0 : 1;
+            boolean down = event.getAction() == KeyEvent.ACTION_DOWN;
+            boolean remote = resumed && tvMode && pageLoaded && trustedPage();
+            if (down && event.getRepeatCount() == 0) {
+                volumePressGeneration[key] = remote ? loadGen.get() : -1;
             }
-            return true;
+            if (volumePressGeneration[key] != -1) {
+                if (event.getAction() == KeyEvent.ACTION_UP) volumePressGeneration[key] = -1;
+                else if (down && remote && volumePressGeneration[key] == loadGen.get()) {
+                    webView.evaluateJavascript(volumeScript(key == 0 ? 3 : -3), null);
+                    webView.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+                }
+                return true;
+            }
         }
         return super.dispatchKeyEvent(event);
     }
@@ -1763,12 +1803,13 @@ public class MainActivity extends Activity {
     }
 
     private void handleBackNavigation() {
+        final int generation = backGeneration;
         if (!tvMode) {
             if (onSanctuaryPage()) {
                 sanctuary.evaluateJavascript(
                         "(function(){return window.__ISLAMIC_BACK__?Boolean(window.__ISLAMIC_BACK__()):false;})()",
                         val -> {
-                            if (isDestroyed() || isFinishing() || tvMode) return;
+                            if (generation != backGeneration || isDestroyed() || isFinishing() || tvMode) return;
                             if ("true".equals(val)) return;
                             if (sanctuary.canGoBack()) sanctuary.goBack();
                             else finish();
@@ -1782,13 +1823,13 @@ public class MainActivity extends Activity {
         final int gen = loadGen.get();
         if (pairingPage()) {
             webView.evaluateJavascript("Boolean(window.__pairBack && window.__pairBack())", val -> {
-                if (gen == loadGen.get() && pairingPage() && !"true".equals(val)) showMode(false);
+                if (generation == backGeneration && gen == loadGen.get() && pairingPage() && !"true".equals(val)) showMode(false);
             });
             return;
         }
         if (pageLoaded && trustedPage()) {
             webView.evaluateJavascript("(function(){return window.__tvBack ? window.__tvBack() : (window.__onAndroidBack ? window.__onAndroidBack() : false);})()", val -> {
-                if (isDestroyed() || isFinishing()) return;
+                if (generation != backGeneration || isDestroyed() || isFinishing()) return;
                 if (gen == loadGen.get() && trustedPage() && !"true".equals(val)) showMode(false);
             });
             return;
@@ -1913,11 +1954,21 @@ public class MainActivity extends Activity {
             + "else if(window.__onAndroidGpsError)window.__onAndroidGpsError('" + safe + "');", null));
     }
 
+    private void finishFilePicker(Uri[] files) {
+        ValueCallback<Uri[]> callback = filePathCallback;
+        filePathCallback = null;
+        if (callback != null) callback.onReceiveValue(files);
+    }
+
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode == REQ_FILE && filePathCallback != null) {
-            Uri[] result = null;
+        if (requestCode != REQ_FILE || filePathCallback == null) return;
+        Uri[] result = null;
+        try {
+            if (isFinishing() || isDestroyed()) return;
+            if (fileForSanctuary ? tvMode || !onSanctuaryPage()
+                    : filePickerGen != loadGen.get() || !trustedPage()) return;
             if (resultCode == RESULT_OK && data != null && data.getClipData() != null
                     && data.getClipData().getItemCount() > 0) {
                 ClipData clip = data.getClipData();
@@ -1930,8 +1981,10 @@ public class MainActivity extends Activity {
             } else {
                 result = WebChromeClient.FileChooserParams.parseResult(resultCode, data);
             }
-            filePathCallback.onReceiveValue(result);
-            filePathCallback = null;
+        } catch (RuntimeException invalidResult) {
+            // A document provider may be gone by the time Android returns.
+        } finally {
+            finishFilePicker(result);
         }
     }
 
@@ -2291,6 +2344,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
+        backGeneration++;
         resumed = false;
         if (!wakeIp.isEmpty()) {
             offlineScreenGen = loadGen.incrementAndGet();
@@ -2317,8 +2371,8 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        stopSanctuaryProxy(null);
         setSanctuaryBackgroundAudio(false);
-        QuranMediaService.stopProxy(getApplicationContext(), "");
         unregisterReceiver(mediaEvents);
         offlineScreenVisible = false;
         cancelOfflineWatch();
@@ -2330,7 +2384,8 @@ public class MainActivity extends Activity {
         pool.shutdownNow();
         fleetGeneration.incrementAndGet();
         fleetLookup.shutdownNow();
-        if (storageCleanup != null) storageCleanup.destroy();
+        finishFilePicker(null);
+        destroyStorageCleanup();
         for (WebView page : new WebView[]{webView, sanctuary}) {
             ((FrameLayout) page.getParent()).removeView(page);
             page.stopLoading();

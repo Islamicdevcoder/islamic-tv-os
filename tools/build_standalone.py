@@ -139,8 +139,27 @@ def add_metadata(page):
     page.write_text(head + additions + closing + body, encoding="utf-8")
 
 
+def tree_digest(folder):
+    """Include names as well as bytes so added, removed and renamed files count."""
+    root = Path(folder)
+    digest = hashlib.sha256()
+    for path in sorted(p for p in root.rglob("*") if p.is_file()):
+        digest.update(path.relative_to(root).as_posix().encode("utf-8") + b"\0")
+        digest.update(hashlib.sha256(path.read_bytes()).digest())
+    return digest.hexdigest()
+
+
+def standalone_inputs():
+    digest = hashlib.sha256(tree_digest(APP_DIR).encode("ascii"))
+    for path in (Path(__file__), Path(ROOT) / "docs/social-preview.png",
+                 Path(ROOT) / "server/mobile-assets/app-icon-192.png",
+                 Path(ROOT) / "server/mobile-assets/app-icon-512.png"):
+        digest.update(hashlib.sha256(path.read_bytes()).digest())
+    return digest.hexdigest()
+
+
 def ensure_standalone(reuse=False):
-    """By default build from source. CI can share one verified, same-version build."""
+    """Only share a build while both its inputs and packaged tree still match."""
     if not reuse:
         build()
         return
@@ -149,9 +168,21 @@ def ensure_standalone(reuse=False):
         raise ValueError("Run build_standalone.py before --reuse-standalone")
     if json.loads((out / "appinfo.json").read_bytes()).get("version") != VERSION:
         raise ValueError("Standalone version mismatch. Rebuild before packaging.")
+    stamp = out.parent / ".standalone-build.json"
+    try:
+        recorded = json.loads(stamp.read_bytes())
+    except (OSError, ValueError) as error:
+        raise ValueError("Missing or invalid standalone build record. Rebuild before packaging.") from error
+    if recorded != {"inputs": standalone_inputs(), "output": tree_digest(out)}:
+        raise ValueError("Standalone sources or output changed. Rebuild before packaging.")
 
 
 def build():
+    # Keep this record outside every distributable. A failed rebuild must not
+    # leave a previously verified tree eligible for reuse.
+    stamp = Path(OUT_DIR).parent / ".standalone-build.json"
+    stamp.unlink(missing_ok=True)
+    inputs = standalone_inputs()
     if os.path.exists(OUT_DIR):
         shutil.rmtree(OUT_DIR)
     os.makedirs(OUT_DIR, exist_ok=True)
@@ -389,6 +420,9 @@ Works on **any Smart TV, Android TV, non-rooted LG webOS TV (Developer Mode / Co
             total_bytes += sz
     if empty_files:
         raise ValueError(f"Zero-byte files detected in standalone build: {empty_files}")
+    if standalone_inputs() != inputs:
+        raise ValueError("Standalone sources changed during the build. Rebuild before packaging.")
+    stamp.write_text(json.dumps({"inputs": inputs, "output": tree_digest(out)}), encoding="utf-8")
     print(f"Built Non-Rooted Standalone Edition -> {OUT_DIR}")
     print(f"Files: {files} | Total size: {total_bytes / (1024 * 1024):.2f} MB")
 

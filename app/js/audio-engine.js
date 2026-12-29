@@ -66,8 +66,8 @@
   let radioRetryCount = 0;
   let nativeLoadingTimer = null;
   let nativeToken = 0;
-  let nativePlayingTrack = 0;
-  let nativePlayingRev = 0;
+  let nativeTrack = 0;
+  let nativeRevision = 0;
   let nativePaused = false;
   const listeners = new Set();
   let suspended = null, session = null, sleepSession = null, sessionSeq = 0;
@@ -76,6 +76,7 @@
   let pendingStop = null;
   let resumeOffset = 0, lastWrite = 0, singleTimer = null, androidSession = 0;
   let externalProxyId = '', lastProxySig = '', lastMediaMetaSig = '', lastPosPush = 0;
+  let proxyPause = '';
   const listeningKey = 'itv.lastListening';
   const ownershipKey = 'islamic-tv-audio';
   let channel, lastClaim = 0;
@@ -100,6 +101,7 @@
       window.ScholarLibraries.pausePlayer();
       return;
     }
+    if (externalProxyId && proxyPause === 'focus') togglePlay('pause');
     if (!state.active || (!state.playing && !state.loading)) return;
     if (state.loading || state.mode === 'adhan') stop();
     else togglePlay();
@@ -115,7 +117,12 @@
       if (event.key === ownershipKey) try { otherPlayback(JSON.parse(event.newValue)); } catch (_) {}
     });
     window.addEventListener('pagehide', () => remember(true));
-    window.addEventListener('online', () => { if (state.error || radioReconnectTimer || state.loading) retryNow(); });
+    // A network hint isn't a manual Retry. Leave in-flight loads, backoff and
+    // exhausted retry budgets alone. Mushaf manages its own recovery.
+    window.addEventListener('online', () => {
+      if (!session || !listeningOwner || session.pauseRequested || session.retryStop) return;
+      if (state.error && !state.loading && !state.retryAt && radioRetryCount < RADIO_MAX_RETRIES) retryNow();
+    });
     // Native LG playback has no HTML timeupdate event.
     setInterval(() => { if (nativeToken && state.playing) remember(false); }, 10000);
   }
@@ -199,9 +206,12 @@
     }
     const ref = state.mode === 'mushaf' && window.MushafEngine && window.MushafEngine.getState().playingAyah;
     if ((!ref && !session) || (session && session.options.singleTrack)) return null;
+    // A loading stream still has a pending Play, including between attempts.
+    // Leave Mushaf and scholar recovery to their own players.
     return { mode: state.mode, reciter: currentReciter, surah: currentSurahNum,
-      time: offset(), stationId: currentRadioId, wasPlaying: state.playing, ref,
-      session, sleepEndsAt, endOfSurah: sleepEndOfSurah };
+      time: offset(), stationId: currentRadioId, wasPlaying: state.playing || !!(session && state.loading), ref,
+      resumeRetry: radioRetryCount ? { count: radioRetryCount, at: state.retryAt } : null,
+      session, sleepEndsAt, endOfSurah: sleepEndOfSurah || !!(session && session.pendingEndOfSurah) };
   }
   function suspendForAdhan(opts) {
     if (opts && opts.companionAdhan && recentStop && Date.now() - recentStop.at < 10000 && !suspended) {
@@ -210,7 +220,9 @@
     }
     if (suspended) return suspended;
     suspended = interruptionSnapshot();
-    if (!suspended) return null;
+    // A pending ayah lookup has no track to resume, but must still be
+    // cancelled before its late response can start playback over Adhan.
+    if (!suspended && !(state.mode === 'mushaf' && state.loading)) return null;
     stopAllPlayback({ keepSuspended: true, companionAdhan: !!(opts && opts.companionAdhan) });
     return suspended;
   }
@@ -221,9 +233,12 @@
       saved.endOfSurah = false;
       saved.sleepEndsAt = endsAt;
     }
-    if (session && session.waitingForStop) session.sleepChanged = true;
+    if (session) session.pendingEndOfSurah = false;
   }
   function resumeAfterAdhan() {
+    // A page Adhan releases the element before the launcher runs its dua timer.
+    // An earlier completion from a different interruption has no claim on it.
+    if (state.mode === 'adhan' && (state.playing || state.loading)) return false;
     const saved = suspended;
     suspended = null;
     if (!saved || !saved.wasPlaying || (saved.sleepEndsAt && saved.sleepEndsAt <= Date.now())) return false;
@@ -233,7 +248,9 @@
     const s = saved.session;
     if (saved.ref) window.MushafEngine.playFromAyah(saved.ref.surah, saved.ref.ayah, saved.ref.page);
     else {
-      const options = Object.assign({}, s.options, { offset: saved.time, endOfSurah: saved.endOfSurah });
+      const options = Object.assign({}, s.options, {
+        offset: saved.time, endOfSurah: saved.endOfSurah, resumeRetry: saved.resumeRetry
+      });
       if (s.local) {
         const info = s.local.provider.describe && s.local.provider.describe(s.local.key);
         if (s.local.identity && (!info || info.identity !== s.local.identity)) return false;
@@ -305,7 +322,12 @@
     return '';
   }
   function setMediaHandler(ms, action, fn) {
-    try { ms.setActionHandler(action, fn); } catch (_) {}
+    const token = attempt;
+    try {
+      ms.setActionHandler(action, fn && (details => {
+        if (token === attempt && state.active) fn(details);
+      }));
+    } catch (_) {}
   }
   function syncBrowserMediaSession() {
     if (state.mode === 'scholar') return;
@@ -334,23 +356,17 @@
     const artSrc = resolveMediaArt(artRel);
     const metaSig = [state.mode, title, artist, album, artSrc].join('|');
     if (metaSig !== lastMediaMetaSig && typeof window.MediaMetadata === 'function') {
-      lastMediaMetaSig = metaSig;
       try {
         const meta = { title: title, artist: artist, album: album };
         if (artSrc) meta.artwork = [{ src: artSrc, sizes: '512x512', type: 'image/webp' }];
         ms.metadata = new window.MediaMetadata(meta);
       } catch (_) {}
     }
+    lastMediaMetaSig = metaSig;
     try { ms.playbackState = state.playing ? 'playing' : 'paused'; } catch (_) {}
     const skippable = canSkipCurrent();
-    setMediaHandler(ms, 'play', () => {
-      if (!state.active) return;
-      if (!state.playing && !state.loading) togglePlay();
-    });
-    setMediaHandler(ms, 'pause', () => {
-      if (!state.active) return;
-      if (state.playing || state.loading) togglePlay();
-    });
+    setMediaHandler(ms, 'play', () => togglePlay('play'));
+    setMediaHandler(ms, 'pause', () => togglePlay('pause'));
     setMediaHandler(ms, 'stop', () => { stop(); });
     setMediaHandler(ms, 'previoustrack', skippable ? () => {
       if (state.mode === 'mushaf' && window.MushafEngine && typeof window.MushafEngine.prevAyah === 'function') {
@@ -418,6 +434,7 @@
       stopAndroidExternalProxy();
       return;
     }
+    if (!externalProxyId || state.playing || state.loading) proxyPause = '';
     if (!externalProxyId) externalProxyId = 'ae:' + tabId + ':' + (++sessionSeq);
     const el = sharedEl || document.getElementById('tvAudio');
     const posMs = el && Number.isFinite(el.currentTime) ? Math.round(Math.max(0, el.currentTime) * 1000) : 0;
@@ -430,25 +447,33 @@
       subtitle: state.subtitle || 'Islamic TV OS',
       playing: !!state.playing,
       buffering: !!state.loading,
+      userPaused: proxyPause === 'user',
       canSkip: canSkipCurrent(),
       positionMs: posMs,
       durationMs: durMs
     };
-    const sig = [payload.sessionId, payload.kind, payload.title, payload.subtitle, payload.playing, payload.buffering, payload.canSkip, Math.floor(durMs / 1000)].join('|');
+    const sig = [payload.sessionId, payload.kind, payload.title, payload.subtitle, payload.playing, payload.buffering, payload.userPaused, payload.canSkip, Math.floor(durMs / 1000)].join('|');
     if (sig === lastProxySig) return;
     lastProxySig = sig;
     try { phone.nativeMediaUpdateExternal(JSON.stringify(payload)); } catch (_) {}
   }
   function syncExternalMediaEvent(ev) {
     if (!ev || ev.source !== 'proxy') return false;
-    if (!externalProxyId || (ev.sessionId && String(ev.sessionId) !== String(externalProxyId))) return false;
+    if (!externalProxyId || ev.sessionId !== externalProxyId) return false;
     if (!state.active || state.mode === 'scholar') return false;
     if (ev.type === 'remote-play') {
-      if (!state.playing && !state.loading) togglePlay();
+      // Only a transient pause from this proxy authorizes its automatic gain.
+      if (ev.reason === 'focus-gain' && proxyPause !== 'focus') {
+        // The service enters buffering before sending Play. Reconfirm Pause
+        // if the command crossed a user decision on its way to the WebView.
+        if (proxyPause === 'user') { lastProxySig = ''; syncAndroidExternalProxy(); }
+        return false;
+      }
+      togglePlay('play');
       return true;
     }
     if (ev.type === 'remote-pause') {
-      if (state.playing || state.loading) togglePlay();
+      togglePlay('pause', ev.reason === 'focus-transient');
       return true;
     }
     if (ev.type === 'remote-stop') {
@@ -481,6 +506,7 @@
   function startAndroidMedia() {
     if (!session || currentLocal || !session.options.nativeMedia || !canDelegateNativeMedia()) return false;
     const bridge = androidBridge(), startMs = Math.round(resumeOffset * 1000);
+    session.pauseRequested = false;
     try {
       if (typeof bridge.nativeMediaPlaySession === 'function') {
         const androidSessionId = tabId + ':' + attempt;
@@ -529,6 +555,10 @@
     } else if (event.token != null ? Number(event.token) !== androidSession : event.url !== activeUrls[0]) return false;
     if (Number.isFinite(event.positionMs)) event.position = event.positionMs / 1000;
     if (event.type === 'state') event.type = event.state;
+    // Android commands are asynchronous. Status queued before Pause must not
+    // re-arm a deferred resume while the service is acknowledging the command.
+    if (session.pauseRequested && (event.type === 'playing' || event.type === 'buffering')) return false;
+    if (event.type === 'paused') session.pauseRequested = false;
     if (event.type === 'next' || event.type === 'previous' || event.type === 'prev') {
       const delta = event.type === 'next' ? 1 : -1;
       if (session.radio) stepRadio(delta);
@@ -537,10 +567,11 @@
     }
     if (Number.isFinite(event.position)) { session.position = event.position; session.since = state.playing ? Date.now() : 0; }
     if (event.type === 'ended') {
-      if (state.mode === 'surah') handleSurahEnded(attempt);
+      if (state.mode === 'surah' && (state.playing || state.loading)) handleSurahEnded(attempt);
       else stop();
     } else if (event.type === 'error' || event.type === 'stopped') {
       resumeOffset = offset();
+      if (!state.playing && !state.loading) session.pauseRequested = true;
       androidSession = 0;
       publish({ playing:false, loading:false, error:event.type === 'error' ? 'تعذر تشغيل الصوت' : null });
     } else if (event.type === 'buffering') publish({ playing:false, loading:true, error:null });
@@ -551,11 +582,17 @@
   function retryNow() {
     if (state.mode === 'mushaf' && window.MushafEngine) return window.MushafEngine.retryNow();
     if (owner !== 'audio' || !session || session.waitingForStop || nativePaused || androidSession) return false;
+    if (session.retryStop) {
+      afterNativeStop(attempt, stopNative(), session.retryStop);
+      publish({loading:true,error:null});
+      return true;
+    }
     resumeOffset = offset();
     radioRetryCount = urlIndex = 0;
     clearTimers();
     const token = ++attempt;
-    publish({retryCount:0,retryAt:0,loading:true,error:null});
+    publish({retryCount:0,retryAt:0,playing:false,loading:true,error:null});
+    if (token !== attempt || nativePaused) return false;
     if (startAndroidMedia()) return true;
     if (sessionNative()) startNative(token);
     else loadCurrentUrl(token);
@@ -594,10 +631,11 @@
     }, 250);
   }
 
+  let fallbackNativeToken = 0;
   function nextNativeToken() {
     return (window.TvBridge && typeof window.TvBridge.nextAudioToken === 'function')
       ? window.TvBridge.nextAudioToken()
-      : ++attempt;
+      : ++fallbackNativeToken;
   }
 
   function publish(change) {
@@ -679,13 +717,31 @@
     el.pause();
     el.removeAttribute('src');
     el.load();
-    if (shouldStopNative && window.TvBridge && typeof window.TvBridge.audioStop === 'function') {
-      const task = Promise.resolve(window.TvBridge.audioStop()).then(result => result !== false, () => false);
-      pendingStop = task;
-      task.then(() => { if (pendingStop === task) pendingStop = null; });
-      return task;
-    }
+    if (shouldStopNative && window.TvBridge && typeof window.TvBridge.audioStop === 'function') return stopNative();
     return skipNative ? Promise.resolve(true) : pendingStop || Promise.resolve(true);
+  }
+
+  function stopNative() {
+    const task = Promise.resolve(window.TvBridge.audioStop()).then(result => result !== false, () => false);
+    pendingStop = task;
+    task.then(() => { if (pendingStop === task) pendingStop = null; });
+    return task;
+  }
+
+  // Both the initial launch and USB fallback must wait for native release.
+  // If it fails, a manual Retry must repeat that stop before opening the page.
+  function afterNativeStop(token, stopped, launch) {
+    if (token !== attempt || owner !== 'audio') return;
+    if (session) session.waitingForStop = true;
+    stopped.then(ok => {
+      if (token !== attempt || owner !== 'audio') return;
+      if (session) {
+        session.waitingForStop = false;
+        session.retryStop = ok ? null : launch;
+      }
+      if (!ok) { publish({loading:false,retryAt:0,error:'تعذر إيقاف الصوت'}); return; }
+      launch();
+    });
   }
 
   function normalizeUrls(urlList) {
@@ -699,12 +755,14 @@
   }
 
   function armStallWatchdog(token) {
-    if (stallTimer || (!session && state.mode !== 'adhan' && state.mode !== 'adhanPreview') || owner !== 'audio' || nativePaused || radioReconnectTimer) return;
+    if (token !== attempt || stallTimer || owner !== 'audio' || nativePaused || radioReconnectTimer) return;
+    if (!session && state.mode !== 'adhan' && state.mode !== 'adhanPreview') return;
     const el = getElement(), previous = el.currentTime;
     stallTimer = setTimeout(() => {
       stallTimer = null;
       if (token !== attempt || owner !== 'audio' || nativePaused || el.ended) return;
-      if (el.currentTime > previous) { armStallWatchdog(token); return; }
+      // A listener can also seek backwards within the current window.
+      if (Number.isFinite(el.currentTime) && el.currentTime !== previous) { armStallWatchdog(token); return; }
       fallbackOrFail(token, 'تعذر تحميل الصوت');
     }, STALL_TIMEOUT_MS);
   }
@@ -801,31 +859,40 @@
   }
 
   function attachHandlers(el, token) {
-    el.onplaying = () => {
-      if (token !== attempt || owner !== 'audio') return;
-      clearTimers();
+    let started = false;
+    // One Play request can try several URLs, or the same URL again. Retire
+    // callbacks per attachment while keeping the request cancellable throughout.
+    const current = () => token === attempt && owner === 'audio' && el.onplaying === playing;
+    function playing() {
+      if (!current() || el.paused || (state.playing && !state.loading)) return;
+      // Give the first start its full stall window. Repeated playing/waiting
+      // events cannot extend it. The watchdog checks for actual movement.
+      if (!started) { clearTimers(); started = true; }
       publish({playing:true,loading:false,error:null,retryAt:0});
+      if (!current()) return;
       armStallWatchdog(token);
       armRadioStableTimer(token);
-    };
+    }
+    el.onplaying = playing;
     el.onwaiting = el.onstalled = () => {
-      if (token !== attempt || owner !== 'audio' || el.paused) return;
+      if (!current() || el.paused) return;
+      if (radioStableTimer) { clearTimeout(radioStableTimer); radioStableTimer = null; }
       publish({loading:true});
       armStallWatchdog(token);
     };
     el.onpause = () => {
-      if (token !== attempt || owner !== 'audio' || retryTimer || radioReconnectTimer || !el.paused || el.ended) return;
+      if (!current() || retryTimer || radioReconnectTimer || !el.paused || el.ended || el.error) return;
       clearTimers();
       publish({playing:false,loading:false});
     };
     el.onerror = () => {
-      if (token !== attempt || owner !== 'audio') return;
+      if (!current() || (!state.playing && !state.loading)) return;
       const mediaErr = el.error;
       console.warn('[AudioEngine] element error', mediaErr && mediaErr.code);
       fallbackOrFail(token, 'تعذر تحميل الصوت');
     };
     el.onended = () => {
-      if (token !== attempt || owner !== 'audio') return;
+      if (!current() || (!state.playing && !state.loading)) return;
       if (state.mode === 'radio') {
         console.warn('[AudioEngine] live radio stream ended:');
         fallbackOrFail(token, 'تعذر تحميل البث المباشر');
@@ -844,23 +911,22 @@
       stop();
     };
     el.ontimeupdate = () => {
-      if (token === attempt && owner === 'audio') {
-        remember(false);
-        pushBrowserPositionState(el, false);
-      }
-      if (token !== attempt || owner !== 'audio' || state.mode !== 'surah' || !sleepEndOfSurah) return;
+      if (!current()) return;
+      remember(false);
+      pushBrowserPositionState(el, false);
       watchSurahEnd(el, token);
     };
   }
 
   function tryPlay(el, token, retryIdx) {
     if (token !== attempt || owner !== 'audio') return;
-    publish({loading:true,error:null});
+    const handler = el.onplaying;
+    const current = () => token === attempt && owner === 'audio' && el.onplaying === handler;
+    publish({playing:false,loading:true,error:null});
+    if (!current()) return;
     armStallWatchdog(token);
-    const sourceIndex = urlIndex;
     Promise.resolve(el.play()).catch(err => {
-      // An error event may already have moved this attempt to its fallback URL.
-      if (token !== attempt || owner !== 'audio' || sourceIndex !== urlIndex || radioReconnectTimer) return;
+      if (!current() || state.playing || !state.loading) return;
       const mediaErr = el.error;
       console.warn('[AudioEngine] play() failed:', {
         name: err && err.name,
@@ -872,7 +938,7 @@
         if (retryTimer) clearTimeout(retryTimer);
         retryTimer = setTimeout(() => {
           retryTimer = null;
-          if (token === attempt && owner === 'audio') tryPlay(el, token, retryIdx + 1);
+          if (current()) tryPlay(el, token, retryIdx + 1);
         }, RETRY_DELAYS[retryIdx]);
         return;
       }
@@ -912,31 +978,35 @@
     radioStableTimer = setTimeout(() => {
       radioStableTimer = null;
       if (token === attempt && owner === 'audio' && state.playing && !state.loading) {
-        publish({retryCount:0,retryAt:0});
         radioRetryCount = 0;
+        publish({retryCount:0,retryAt:0});
       }
     }, RADIO_STABLE_MS);
   }
 
-  function scheduleRadioReconnect(token, isNative) {
+  function scheduleRadioReconnect(token, isNative, retryAt) {
     if (token !== attempt || owner !== 'audio' || !session || nativePaused || !activeUrls.length) return false;
     if (radioReconnectTimer) return true;
-    if (radioRetryCount >= RADIO_MAX_RETRIES) return false;
-    const delay = RADIO_BACKOFF_MS[Math.min(radioRetryCount, RADIO_BACKOFF_MS.length - 1)];
-    radioRetryCount++;
+    // Re-arming after Adhan spends no additional retry and keeps the original deadline.
+    if (!retryAt) {
+      if (radioRetryCount >= RADIO_MAX_RETRIES) return false;
+      retryAt = Date.now() + RADIO_BACKOFF_MS[Math.min(radioRetryCount, RADIO_BACKOFF_MS.length - 1)];
+      radioRetryCount++;
+    }
     clearTimers();
-    publish({playing:false,loading:true,error:null,retryCount:radioRetryCount,retryAt:Date.now()+delay});
     radioReconnectTimer = setTimeout(() => {
       radioReconnectTimer = null;
       if (token !== attempt || owner !== 'audio' || !session || nativePaused) return;
       publish({ retryAt:0 });
+      if (token !== attempt || owner !== 'audio' || nativePaused) return;
       if (isNative) {
         startNative(token);
       } else {
         urlIndex = 0;
         loadCurrentUrl(token);
       }
-    }, delay);
+    }, Math.max(0, retryAt - Date.now()));
+    publish({playing:false,loading:true,error:null,retryCount:radioRetryCount,retryAt});
     return true;
   }
 
@@ -944,32 +1014,22 @@
     if (nativeLoadingTimer) { clearTimeout(nativeLoadingTimer); nativeLoadingTimer = null; }
     if (!sessionNative() || owner !== 'audio') return;
     const base = window.TvBridge && window.TvBridge.companionBaseUrl;
-    const recover = () => {
-      if (token === attempt && owner === 'audio' && nativeToken === nTok && state.loading && !radioReconnectTimer)
-        handleNativeEvent({ type: 'error', token: nTok });
-    };
+    const current = () => token === attempt && owner === 'audio' && nativeToken === nTok && state.loading && !radioReconnectTimer;
+    const recover = () => { if (current()) handleNativeEvent({ type: 'error', token: nTok }); };
     nativeLoadingTimer = setTimeout(() => {
       nativeLoadingTimer = null;
-      if (token !== attempt || owner !== 'audio' || nativeToken !== nTok || !state.loading) return;
+      if (!current()) return;
       if (!base || typeof fetch !== 'function') { recover(); return; }
       nativeLoadingTimer = setTimeout(recover, 5000);
       fetch(base + '/api/audio/status')
         .then(r => r.ok ? r.json() : null)
         .then(res => {
-          if (token !== attempt || owner !== 'audio' || nativeToken !== nTok || !state.loading) return;
+          if (!current()) return;
           const st = res && res.state;
           if (!st || (st.token && st.token !== nTok)) { recover(); return; }
-          if (st.playing) {
-            handleNativeEvent({ type: 'playing', token: nTok, trackToken: st.trackToken, rev: st.rev, url: st.url });
-          } else if (st.paused) {
-            handleNativeEvent({ type: 'paused', token: nTok, url: st.url });
-          } else if (st.ended) {
-            handleNativeEvent({ type: 'ended', token: nTok, url: st.url });
-          } else if (st.error) {
-            handleNativeEvent({ type: 'error', token: nTok, url: st.url, error: st.error });
-          } else if (!st.token || st.stopped || (!st.loading && !st.playing && !st.paused)) {
-            recover();
-          }
+          const type = st.playing ? 'playing' : st.paused ? 'paused' : st.ended ? 'ended' : st.error ? 'error' : '';
+          if (type) handleNativeEvent({ type, token: nTok, trackToken: st.trackToken, rev: st.rev, url: st.url, error: st.error });
+          else if (!st.token || st.stopped || !st.loading) recover();
         })
         .catch(recover);
     }, NATIVE_LOADING_WATCHDOG_MS);
@@ -981,13 +1041,14 @@
     nativePaused = false;
     const nTok = nextNativeToken();
     nativeToken = nTok;
-    nativePlayingTrack = nTok;
-    nativePlayingRev = 0;
+    nativeTrack = nTok;
+    nativeRevision = 0;
     publish({loading:true,error:null});
+    if (token !== attempt || nativeToken !== nTok) return;
     armNativeLoadingWatchdog(token, nTok);
     const extra = Object.assign({}, nativeExtra, { offset: offset() });
     window.TvBridge.audioPlay(activeUrls, nTok, state.mode === 'radio', undefined, extra).catch(err => {
-      if (token !== attempt || owner !== 'audio' || nativeToken !== nTok) return;
+      if (token !== attempt || owner !== 'audio' || nativeToken !== nTok || !state.loading || radioReconnectTimer) return;
       console.warn('[AudioEngine] native audioPlay failed', err && err.name);
       if (canFallBackToElement()) { nativeToElement(token); return; }
       if (!nativePaused && scheduleRadioReconnect(token, true)) return;
@@ -1012,32 +1073,30 @@
     if (token !== attempt || owner !== 'audio') return;
     console.warn('[AudioEngine] native playback failed for a local track; continuing in the page player');
     clearTimers();
-    const hadNative = !!nativeToken;
+    resumeOffset = offset();
     nativeToken = 0;
     nativePaused = false;
     forceElement = true;
     nativeExtra = null;
-    const stopped = hadNative ? window.TvBridge.audioStop() : Promise.resolve();
     urlIndex = 0;
-    publish({ loading: true, error: null });
-    stopped.then(() => loadCurrentUrl(token)).catch(() => {
-      if (token === attempt) publish({loading:false,error:'تعذر إيقاف الصوت'});
+    afterNativeStop(token, stopNative(), () => {
+      if (!nativePaused) loadCurrentUrl(token);
     });
+    publish({ playing: false, loading: true, error: null });
   }
 
   function handleNativeEvent(ev) {
     if (!ev) return;
-    if (nativeToken && (ev.type === 'stopped' || ev.type === 'playing')) {
+    // A status fetch can finish after a newer SSE event for the same decoder.
+    if (nativeToken && /^(playing|paused|stopped|ended|error)$/.test(ev.type)) {
       if (ev.token == null) ev = Object.assign({}, ev, { token: ev.trackToken });
       if (ev.token !== nativeToken) return;
       const trackToken = Number.isFinite(ev.trackToken) ? ev.trackToken : ev.token;
-      if (trackToken < nativePlayingTrack) return;
-      if (ev.type === 'stopped' && nativePlayingRev && Number.isFinite(ev.rev) && ev.rev <= nativePlayingRev) return;
-      if (ev.type === 'playing') {
-        if (trackToken !== nativePlayingTrack) nativePlayingRev = 0;
-        nativePlayingTrack = trackToken;
-        if (Number.isFinite(ev.rev)) nativePlayingRev = Math.max(nativePlayingRev, ev.rev);
-      }
+      if (trackToken < nativeTrack) return;
+      if (trackToken !== nativeTrack) nativeRevision = 0;
+      if (nativeRevision && Number.isFinite(ev.rev) && ev.rev <= nativeRevision) return;
+      nativeTrack = trackToken;
+      if (Number.isFinite(ev.rev)) nativeRevision = ev.rev;
     }
     // The launcher owns occurrence deduplication and calls suspendForAdhan once.
     if (ev.type === 'stopped' && (state.mode === 'mushaf' || (nativeToken && ev.token === nativeToken))) {
@@ -1095,7 +1154,10 @@
       return;
     }
     if (owner !== 'audio' || !nativeToken || ev.token !== nativeToken) return;
+    if (radioReconnectTimer && ev.type !== 'stopped') return;
+    if (nativePaused && !state.loading && (ev.type === 'ended' || ev.type === 'error')) return;
     if (ev.type === 'playing') {
+      if (state.playing && !state.loading) return;
       clearTimers();
       nativePaused = false;
       publish({playing:true,loading:false,error:null,retryAt:0});
@@ -1376,7 +1438,8 @@
     const token = ++attempt;
     nativeToken = 0;
     nativePaused = false;
-    radioRetryCount = 0;
+    const retry = opts.resumeRetry;
+    radioRetryCount = retry ? retry.count : 0;
     clearTimers();
     const el = getElement();
     detachHandlers(el);
@@ -1409,7 +1472,8 @@
     if (mode === 'radio' || mode === 'surah') {
       session = { id: ++sessionSeq, mode, title, reciter: currentReciter, surah: currentSurahNum, local: currentLocal,
         radio: currentRadio && currentRadio.radio, queue: opts.queue || window.IslamicData.QURAN_RADIOS || [],
-        options: opts, originRoom, position: resumeOffset, since: 0, started: false, waitingForStop: waitForNative };
+        options: opts, originRoom, position: resumeOffset, since: 0, started: false,
+        waitingForStop: waitForNative, pendingEndOfSurah: !!opts.endOfSurah };
     }
     if (fadeMs) nativeExtra = Object.assign({}, nativeExtra, { fadeMs });
     if (opts.suhoorOccurrenceId) nativeExtra = Object.assign({}, nativeExtra, { suhoorOccurrenceId: opts.suhoorOccurrenceId });
@@ -1419,13 +1483,15 @@
     }
     publish({active:true,mode,title,subtitle,playing:false,loading:true,error:null,radioId:currentRadioId,
       surahNum:currentSurahNum,localKey:currentLocal ? String(currentLocal.key) : '',sleepRemainingSec,sleepEndOfSurah,
-      originRoom, nextItem:nextItem(),retryCount:0,retryAt:0});
-    function launch(ok) {
+      originRoom, nextItem:nextItem(),retryCount:radioRetryCount,retryAt:retry && retry.at > Date.now() ? retry.at : 0});
+    function launch() {
       if (token !== attempt || owner !== 'audio') return;
-      if (session) session.waitingForStop = false;
-      if (!ok) { publish({loading:false,error:'تعذر إيقاف الصوت'}); return; }
-      if (opts.endOfSurah && session && !session.sleepChanged) setSleepEndOfSurah(true);
-      if (session && nativePaused) return;
+      if (session && session.pendingEndOfSurah) {
+        session.pendingEndOfSurah = false;
+        setSleepEndOfSurah(true);
+      }
+      if (token !== attempt || nativePaused) return;
+      if (session && state.retryAt && scheduleRadioReconnect(token, sessionNative(), state.retryAt)) return;
       if (startAndroidMedia()) return;
       if (sessionNative()) startNative(token);
       else {
@@ -1433,31 +1499,54 @@
         loadCurrentUrl(token);
       }
     }
-    if (waitForNative) stopped.then(launch);
-    else launch(true);
+    if (waitForNative) afterNativeStop(token, stopped, launch);
+    else launch();
   }
 
-  function togglePlay(command) {
-    if (command === 'play' && (state.playing || state.loading)) return;
-    if (command === 'pause' && !state.playing && !state.loading) return;
+  function togglePlay(command, focusLoss) {
+    const busy = state.playing || state.loading;
+    if (command === 'play' && busy) return;
+    // During an interruption the transport can already be idle. A user's
+    // Pause still cancels the deferred resume, including an LG stop snapshot.
     suspended = recentStop = null;
-    if (!state.playing && !state.loading && state.active) claimPlayback();
+    if (command === 'pause' && !busy) {
+      // A second Pause while temporarily quiet is still a change of intent.
+      if (session && state.error) session.pauseRequested = true;
+      if (androidSession) androidBridge().nativeMediaPause();
+      if (externalProxyId && !focusLoss && proxyPause !== 'user') {
+        proxyPause = 'user';
+        syncAndroidExternalProxy();
+      }
+      return;
+    }
+    if (externalProxyId) proxyPause = focusLoss ? 'focus' : (busy ? 'user' : '');
+    if (!busy && state.active) claimPlayback();
     if (androidSession) {
-      if (state.playing || state.loading) androidBridge().nativeMediaPause();
+      const id = androidSession;
+      session.pauseRequested = busy;
+      publish({playing:false,loading:!busy});
+      if (id !== androidSession || session.pauseRequested !== busy) return;
+      if (busy) androidBridge().nativeMediaPause();
       else androidBridge().nativeMediaResume();
       return;
     }
-    if (state.mode === 'mushaf' && window.MushafEngine) return window.MushafEngine.togglePlay();
+    if (state.mode === 'mushaf' && window.MushafEngine) return window.MushafEngine.togglePlay(command);
     if (owner !== 'audio' || !activeUrls.length) return;
     // The previous native track may still be stopping. Remember explicit Pause
     // and Play here, but let launch() start the new source only once, in order.
     if (session && session.waitingForStop) {
       if (state.loading && sessionNative() && command !== 'pause') return;
       nativePaused = state.loading;
-      publish({playing:false,loading:!nativePaused});
+      radioRetryCount = 0;
+      publish({playing:false,loading:!nativePaused,retryCount:0,retryAt:0});
       return;
     }
-    if (!state.playing && !state.loading && session && session.options.nativeMedia && !currentLocal && canDelegateNativeMedia()) return retryNow();
+    if (session && session.retryStop) {
+      nativePaused = false;
+      return retryNow();
+    }
+    // A bridge that rejected the original start left a resumable page player.
+    if (!busy && !nativePaused && session && session.options.nativeMedia && !currentLocal && canDelegateNativeMedia()) return retryNow();
     if (sessionNative()) {
       if (state.playing) {
         clearTimers();
@@ -1488,11 +1577,12 @@
         radioRetryCount = 0;
         startNative(++attempt);
       } else if (nativePaused && nativeToken && !state.error) {
-        const curTok = nativeToken;
+        const curTok = nativeToken, token = ++attempt;
         publish({loading:true,error:null});
-        armNativeLoadingWatchdog(attempt, curTok);
+        if (token !== attempt || nativeToken !== curTok) return;
+        armNativeLoadingWatchdog(token, curTok);
         window.TvBridge.audioResume().catch(() => {
-          if (owner === 'audio' && nativeToken === curTok) {
+          if (token === attempt && owner === 'audio' && nativeToken === curTok && state.loading && !radioReconnectTimer) {
             startNative(++attempt);
           }
         });
@@ -1502,7 +1592,7 @@
       return;
     }
     const el = getElement();
-    if (state.playing || state.loading) {
+    if (busy) {
       ++attempt;
       radioRetryCount = 0;
       nativePaused = true;

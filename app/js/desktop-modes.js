@@ -121,6 +121,16 @@
     return v && v !== key ? v : fallback;
   }
 
+  // Retained forms participate in the same language refresh as static labels.
+  function formStatus(el, key, fallback) {
+    if (!el) return;
+    if (DT) {
+      if (key) el.setAttribute('data-i18n', key);
+      else el.removeAttribute('data-i18n');
+    }
+    el.textContent = key ? i18nText(key, fallback) : '';
+  }
+
   /* ════════════════════════════════════════════════ 2. WALLPAPER MODE */
   var WALLPAPER_THEMES = ['damascus-teal', 'royal-navy', 'madinah-emerald', 'makkah-kiswah', 'andalus-sand'];
   var WALLPAPER_LANGS = ['ar', 'en', 'fr', 'tr', 'ur', 'id', 'bn', 'ms', 'ru', 'de', 'zh', 'es', 'fa', 'hi', 'sw'];
@@ -460,14 +470,14 @@
         hideToTray: function () { return invokeTauri('hide_to_tray'); }
       };
 
+      // Capture F11 before a Content field stops propagation. Leave IME
+      // candidate shortcuts and modified browser shortcuts alone.
       document.addEventListener('keydown', function (ev) {
-        if (ev.key === 'F11' && hasTauri) {
-          ev.preventDefault();
-          invokeTauri('toggle_fullscreen').then(function (isFs) {
-            fsBtn.classList.toggle('is-active', !!isFs);
-          });
-        }
-      });
+        if (ev.key !== 'F11' || !hasTauri || ev.defaultPrevented || ev.isComposing || ev.keyCode === 229 ||
+            ev.ctrlKey || ev.altKey || ev.metaKey || ev.shiftKey) return;
+        ev.preventDefault();
+        if (!ev.repeat) doToggleFullscreen();
+      }, true);
     }
 
     // Listen for Tauri tray hide/show events so GPU usage drops to ~0% when hidden
@@ -710,6 +720,11 @@
     function locked() { return !authorized && safeMode(); }
     function lockStudio() {
       authorized = false;
+      // Revoking a visit must still clear protected content and cancel a pending save.
+      // On an unprotected computer, switching tabs to copy a URL keeps the unfinished edit.
+      var submit = studioCard.querySelector('.pc-addform button');
+      if (page && page.classList.contains('is-open') && !locked() && !(submit && submit.disabled) &&
+          (ST.addOpen || ST.q || document.activeElement === studioCard.querySelector('.pc-search-input'))) return;
       ST.q = '';
       ST.addOpen = false;
       renderStudio();
@@ -763,7 +778,7 @@
         api.openModal(m);
       }
       new MutationObserver(function () {
-        if (m.getAttribute('aria-hidden') !== 'true' || !authorized) return;
+        if (m.getAttribute('aria-hidden') !== 'true') return;
         lockStudio();
         if (fromScholars) setTimeout(function () {
           var api = window.__ISLAMIC_APP__.v54, back = document.querySelector('#slib [data-hk="customize"]');
@@ -781,7 +796,7 @@
       return m;
     }
     document.addEventListener('visibilitychange', function () {
-      if (authorized && document.hidden) lockStudio();
+      if (document.hidden && (authorized || (page && ST.addOpen))) lockStudio();
     });
     if (safeBadge) new MutationObserver(function () {
       if (authorized || locked() !== !!studioCard.querySelector('.pc-unlock')) lockStudio();
@@ -823,7 +838,7 @@
     }
     function stopKeys(input) {
       input.addEventListener('keydown', function (ev) {
-        if (ev.key === 'Escape') { input.blur(); return; }
+        if (ev.key === 'Escape' && !ev.isComposing && ev.keyCode !== 229) { input.blur(); return; }
         ev.stopPropagation();
       }, false);
     }
@@ -881,14 +896,17 @@
     function renderStudio(keepScroll) {
       var api = window.__ISLAMIC_APP__ && window.__ISLAMIC_APP__.v54, cur = api && api.focused && api.focused();
       if (!cur || !studioCard.contains(cur) || !cur.classList.length || cur.matches('input')) { drawStudio(keepScroll); return; }
-      var kind = '.' + cur.classList[0], row = cur.closest('.pc-item'), key = row && row.getAttribute('data-q');
+      var kind = '.' + cur.classList[0], row = cur.closest('.pc-item'), key = row && row.dataset.item;
       var place = [].indexOf.call(studioCard.querySelectorAll(kind), cur);
       drawStudio(keepScroll);
+      // The app cursor can still point at the last button while a native input owns the caret.
+      if (page && (cur.isConnected || api.topModal() !== page || studioCard.contains(document.activeElement))) return;
       if (row) {
-        row = [].filter.call(studioCard.querySelectorAll('.pc-item'), function (r) { return r.getAttribute('data-q') === key; })[0];
+        row = [].filter.call(studioCard.querySelectorAll('.pc-item'), function (r) { return r.dataset.item === key; })[0];
         cur = row && row.querySelector(kind);
       } else cur = studioCard.querySelectorAll(kind)[place];
-      if (cur) api.setFocus(cur, { noScroll: true });
+      if (page && !api.isUsable(cur)) cur = studioCard.querySelector('.pc-tab.is-on, .pc-unlock');
+      if (cur) api.setFocus(cur, { noScroll: !page || !row });
     }
     function drawStudio(keepScroll) {
       if (locked()) {
@@ -908,7 +926,15 @@
       var rows = tabRows();
       var shown = rows.filter(function (r) { return !r.hidden; }).length;
       var hiddenN = rows.length - shown;
-      studioCard.innerHTML = '';
+      // On a same-tab refresh leave the editor attached. Moving an input even
+      // briefly cancels composition, loses its caret and interrupts a stream check.
+      var bar = page && keepScroll ? studioCard.querySelector('.pc-toolbar') : null;
+      var form = bar && ST.addOpen ? studioCard.querySelector('.pc-addform') : null;
+      if (bar) {
+        Array.from(studioCard.children).forEach(function (child) {
+          if (child !== bar && child !== form) child.remove();
+        });
+      } else studioCard.innerHTML = '';
 
       var head = el('div', 'pc-hub-head pc-studio-head');
       var headText = el('div', 'pc-head-text');
@@ -943,39 +969,18 @@
         });
         tabs.appendChild(b);
       });
-      studioCard.appendChild(tabs);
-
-      // Toolbar: live search + Add toggle
-      var bar = el('div', 'pc-toolbar');
-      var search = el('label', 'pc-search');
-      search.innerHTML = svg('search');
-      var sIn = el('input', 'pc-search-input');
-      sIn.type = 'search';
-      sIn.dir = 'auto';
-      sIn.autocomplete = 'off';
-      sIn.spellcheck = false;
+      studioCard.insertBefore(tabs, bar);
+      if (!bar) bar = studioCard.appendChild(studioToolbar());
+      var sIn = bar.querySelector('.pc-search-input');
       sIn.placeholder = L('ابحث في القائمة…', 'Filter this list…');
       sIn.setAttribute('aria-label', sIn.placeholder);
-      sIn.value = ST.q;
-      stopKeys(sIn);
-      search.appendChild(sIn);
-      bar.appendChild(search);
       if (ST.tab !== 'libs') {
-        var addT = el('button', 'pc-btn-ghost pc-add-toggle' + (ST.addOpen ? ' is-on' : ''));
-        addT.type = 'button';
+        var addT = bar.querySelector('.pc-add-toggle');
+        addT.classList.toggle('is-on', ST.addOpen);
         addT.setAttribute('aria-expanded', ST.addOpen ? 'true' : 'false');
-        addT.innerHTML = svg('plus') + '<span></span>';
         addT.querySelector('span').textContent = ST.tab === 'sheikhs' ? i18nText('pcAddBookmark') : ST.tab === 'radios' ? L('إضافة إذاعة', 'Add radio') : i18nText('pcAddLink');
-        addT.addEventListener('click', function () {
-          ST.addOpen = !ST.addOpen;
-          renderStudio(true);
-          if (ST.addOpen) { var f = studioCard.querySelector('.pc-addform .pc-input'); if (f) f.focus(); }
-        });
-        bar.appendChild(addT);
+        if (ST.addOpen) labelAddForm(form || studioCard.appendChild(addForm()));
       }
-      studioCard.appendChild(bar);
-
-      if (ST.tab !== 'libs' && ST.addOpen) studioCard.appendChild(addForm());
       if (ST.tab === 'libs') {
         var note = el('p', 'pc-note');
         note.innerHTML = svg('info') + '<span></span>';
@@ -989,7 +994,9 @@
       if (!rows.length) {
         var waiting = ST.tab === 'libs' && lib() && typeof lib().ready === 'function';
         list.appendChild(emptyRow(waiting ? L('جارٍ تحميل المكتبات…', 'Loading libraries…') : L('لا توجد عناصر بعد', 'Nothing here yet')));
-        if (waiting) lib().ready().then(function (r) { if (r && r.scholars && ST.tab === 'libs') renderStudio(); }, function () {});
+        if (waiting) lib().ready().then(function (r) {
+          if (r && r.scholars && ST.tab === 'libs' && list.isConnected) renderStudio(true);
+        }, function () {});
       }
       rows.forEach(function (r) { list.appendChild(rowEl(r)); });
       var none = emptyRow(L('لا توجد نتائج مطابقة', 'No matching items'));
@@ -1033,8 +1040,33 @@
       if (page) recovery.insertBefore(counts, recovery.firstChild);
       applyFilter();
       if (scrollTop) list.scrollTop = scrollTop;
-
+    }
+    function studioToolbar() {
+      var bar = el('div', 'pc-toolbar');
+      var search = el('label', 'pc-search');
+      search.innerHTML = svg('search');
+      var sIn = el('input', 'pc-search-input');
+      sIn.type = 'search';
+      sIn.dir = 'auto';
+      sIn.autocomplete = 'off';
+      sIn.spellcheck = false;
+      sIn.value = ST.q;
+      stopKeys(sIn);
       sIn.addEventListener('input', function () { ST.q = sIn.value; applyFilter(); });
+      search.appendChild(sIn);
+      bar.appendChild(search);
+      if (ST.tab !== 'libs') {
+        var addT = el('button', 'pc-btn-ghost pc-add-toggle');
+        addT.type = 'button';
+        addT.innerHTML = svg('plus') + '<span></span>';
+        addT.addEventListener('click', function () {
+          ST.addOpen = !ST.addOpen;
+          renderStudio(true);
+          if (ST.addOpen) { var f = studioCard.querySelector('.pc-addform .pc-input'); if (f) f.focus(); }
+        });
+        bar.appendChild(addT);
+      }
+      return bar;
     }
     function emptyRow(text) {
       var e = el('div', 'pc-item pc-empty');
@@ -1057,8 +1089,8 @@
       var items = studioCard.querySelectorAll('.pc-item[data-q]'), off = 0;
       for (var i = 0; i < items.length; i++) if (items[i].classList.contains('is-hidden')) off++;
       var on = studioCard.querySelector('.pc-count-n[data-k="on"]'), of = studioCard.querySelector('.pc-count-n[data-k="off"]');
-      if (on) on.textContent = String(items.length - off);
-      if (of) of.textContent = String(off);
+      if (on) on.textContent = num(items.length - off);
+      if (of) of.textContent = num(off);
     }
     function thumbEl(r) {
       var t = el('span', 'pc-thumb' + (r.round ? ' is-round' : '') + (r.emblem ? ' is-emblem' : ''));
@@ -1107,6 +1139,7 @@
     function rowEl(r) {
       var row = el('div', 'pc-item' + (r.hidden ? ' is-hidden' : '') + (r.kind === 'custom' ? ' is-custom' : ''));
       row.setAttribute('role', 'listitem');
+      row.dataset.item = r.kind + ':' + r.id;
       row.setAttribute('data-q', fold(r.name + ' ' + r.sub));
       row.appendChild(thumbEl(r));
 
@@ -1180,21 +1213,23 @@
       row.appendChild(act);
       return row;
     }
-    function addForm() {
-      var form = el('form', 'pc-form pc-addform');
-      var nameIn = el('input', 'pc-input');
+    function labelAddForm(form) {
+      var fields = form.querySelectorAll('input'), nameIn = fields[0], urlIn = fields[1];
       nameIn.placeholder = ST.tab === 'sheikhs' ? L('اسم الشيخ أو القناة…', 'Scholar or channel name…')
         : ST.tab === 'radios' ? L('اسم الإذاعة…', 'Radio name…') : L('اسم القناة…', 'Channel name…');
       nameIn.setAttribute('aria-label', nameIn.placeholder);
-      var urlIn = el('input', 'pc-input');
-      urlIn.dir = 'ltr';
       urlIn.placeholder = ST.tab === 'sheikhs' ? L('رابط قناة يوتيوب أو @handle…', 'YouTube URL or @handle…')
         : ST.tab === 'radios' ? L('رابط البث الصوتي (https://…)', 'Audio stream URL (https://…)') : L('رابط البث المباشر (YouTube / Web)…', 'Live stream URL (https://…)');
       urlIn.setAttribute('aria-label', urlIn.placeholder);
+      form.querySelector('button span').textContent = L('إضافة', 'Add');
+    }
+    function addForm() {
+      var form = el('form', 'pc-form pc-addform');
+      var nameIn = el('input', 'pc-input'), urlIn = el('input', 'pc-input');
+      urlIn.dir = 'ltr';
       var addBtn = el('button', 'pc-btn');
       addBtn.type = 'submit';
       addBtn.innerHTML = svg('plus') + '<span></span>';
-      addBtn.querySelector('span').textContent = L('إضافة', 'Add');
       stopKeys(nameIn);
       stopKeys(urlIn);
       form.appendChild(nameIn);
@@ -1203,13 +1238,21 @@
       var status = el('small', 'pc-form-err');
       status.setAttribute('role', 'status');
       form.appendChild(status);
+      if (page) {
+        status.id = 'pc-add-status';
+        urlIn.setAttribute('aria-describedby', status.id);
+        urlIn.addEventListener('input', function () {
+          urlIn.removeAttribute('aria-invalid');
+          formStatus(status);
+        });
+      }
       form.addEventListener('submit', function (ev) {
         ev.preventDefault();
         if (addBtn.disabled || locked()) return;
         var nm = nameIn.value.trim(), u = urlIn.value.trim(), tab = ST.tab;
         if (!nm || !u) { (nm ? urlIn : nameIn).focus(); return; }
-        function error(msg) {
-          status.textContent = msg;
+        function error(key) {
+          formStatus(status, key);
           urlIn.setAttribute('aria-invalid', 'true');
           urlIn.focus();
         }
@@ -1234,7 +1277,7 @@
             });
           }
           if (!savePcCustom(next)) {
-            status.textContent = i18nText('pcStorageError');
+            formStatus(status, 'pcStorageError');
             return;
           }
           toastMsg((tab === 'radios' ? i18nText('pcAddedAudio') + ' · ' : L('تمت الإضافة: ', 'Added: ')) + nm);
@@ -1245,20 +1288,20 @@
         urlIn.removeAttribute('aria-invalid');
         if (tab === 'sheikhs') {
           var bookmark = normalizeYouTubeUrl(u);
-          if (!bookmark) return error(i18nText('pcYoutubeUrl'));
+          if (!bookmark) return error('pcYoutubeUrl');
           return save(bookmark);
         }
         var parsed = webUrl(u);
-        if (!parsed) return error(i18nText('pcFullUrl'));
+        if (!parsed) return error('pcFullUrl');
         if (tab !== 'radios') return save(parsed.href);
-        if (!allowedRadio([nm, u, parsed.href])) return error(i18nText('pcStreamError'));
-        status.textContent = i18nText('pcChecking');
+        if (!allowedRadio([nm, u, parsed.href])) return error('pcStreamError');
+        formStatus(status, 'pcChecking');
         nameIn.readOnly = urlIn.readOnly = addBtn.disabled = true;
         checkRadioStream(parsed.href).then(function (ok) {
           if (!studioCard.contains(form)) return;
           nameIn.readOnly = urlIn.readOnly = addBtn.disabled = false;
           if (ok) save(parsed.href);
-          else error(i18nText('pcStreamError'));
+          else error('pcStreamError');
         });
       });
       return form;
@@ -1294,7 +1337,8 @@
       if (tvPicker.el && tvPicker.el.classList.contains('is-open') && !tvPicker.scanning &&
           (page || !tvPicker.el.contains(document.activeElement))) {
         renderTvPicker();
-        if (page && document.activeElement.tagName !== 'INPUT') window.__ISLAMIC_APP__.v53.focusIfLost();
+        var app = window.__ISLAMIC_APP__;
+        if (page && app.v54.topModal() === tvPicker.el && document.activeElement.tagName !== 'INPUT') app.v53.focusIfLost();
       }
     }
     if (hasTauri) {
@@ -1510,7 +1554,7 @@
       renderTv();
       // The delayed boot render can replace the last focused control in an empty Channels room.
       var app = window.__ISLAMIC_APP__;
-      if (app && app.v54 && app.v54.activeRoom() === 'channels') app.v53.focusIfLost();
+      if (app && app.v54 && app.v54.activeRoom() === 'channels' && (!page || !app.v54.topModal())) app.v53.focusIfLost();
     }
     if (hasTauri && !window.__ISLAMIC_AUTO_SCANNED__) {
       window.__ISLAMIC_AUTO_SCANNED__ = true;
@@ -1532,7 +1576,8 @@
         if (app && app.applyLocalCustom) app.applyLocalCustom(loadPcCustom());
         renderStudio(true);
       }
-      if (!e || e.key === PC_TVS_KEY) renderTv();
+      if (page && (!e || !e.key || e.key === PC_TVS_KEY || e.key === TV_IP_KEY)) updateTvList();
+      else if (!page && (!e || e.key === PC_TVS_KEY)) renderTv();
     });
   }
 
@@ -1542,7 +1587,7 @@
   // http://<TV_IP>:8085/customize opens in a normal browser tab.
   var TV_IP_KEY = 'itv.tvStudio.ip';
   var isExtension = caps.isExtension || /^(chrome|moz|edge|safari-web)-extension:$/i.test(location.protocol || '');
-  var tvPicker = { el: null, found: [], scanning: false, status: '' };
+  var tvPicker = { el: null, found: [], scanning: false, scanCount: null };
   var waking = {};
 
   // Respect local removals across saved caches and automatic discovery until the TV
@@ -1844,14 +1889,25 @@
     var action = cur && cur.closest('#tvp-body') && cur.dataset.action, arg = action && cur.dataset.arg;
     var row = action && cur.closest('.tvp-row'), mac = row && row.dataset.mac;
     var nativeFocus = cur && cur === document.activeElement;
+    var rowIndex = DT && row && nativeFocus ? [].indexOf.call(row.parentNode.children, row) : -1;
     drawTvPicker();
-    if (!action || cur.isConnected) return;
+    if (!action || (DT && app.topModal() !== tvPicker.el)) return;
+    if (cur.isConnected) {
+      // Search results can insert several rows above the live address form.
+      if (DT && nativeFocus && app.isUsable(cur)) app.setFocus(cur);
+      return;
+    }
     var again = Array.from(document.querySelectorAll('#tvp-body [data-action="' + action + '"]')).find(function (b) {
       var group = b.closest('.tvp-row');
       return mac && group ? group.dataset.mac === mac : b.dataset.arg === arg;
     });
+    // If a row disappeared, stay nearby without priming another Remove action.
+    if (!again && rowIndex >= 0) {
+      var remaining = tvPicker.el.querySelectorAll('.tvp-tv');
+      again = remaining[Math.min(rowIndex, remaining.length - 1)] || document.getElementById('tvp-name');
+    }
     if (again && app.isUsable(again)) {
-      app.setFocus(again, { noScroll: true });
+      app.setFocus(again, { noScroll: !DT || !nativeFocus });
       if (nativeFocus) again.focus({ preventScroll: true });
     }
   }
@@ -1867,7 +1923,6 @@
     var body = document.getElementById('tvp-body');
     // Desktop: a search that ends while someone types keeps the form they are in, caret and all.
     var draft = DT ? body.querySelector('.tvp-manual') : null;
-    if (draft && draft.lang !== document.documentElement.lang) draft = null;
     // An untouched form steps aside once the search has found a TV.
     if (draft && !tvPicker.manual && (tvPicker.found.length || loadSavedTvs().length) && !draft.contains(document.activeElement) &&
         Array.from(draft.querySelectorAll('input')).every(function (n) { return !n.value; })) draft = null;
@@ -1882,7 +1937,10 @@
       var st = document.createElement('small');
       st.className = 'tvp-status';
       st.setAttribute('role', 'status');
-      st.textContent = tvPicker.status;
+      if (tvPicker.scanning) st.textContent = i18nText('tvScanning', 'Scanning your network…');
+      else if (tvPicker.scanCount !== null) st.textContent = tvPicker.scanCount
+        ? i18nText('tvFound', 'Found {n} TV(s)').split('{n}').join(num(tvPicker.scanCount))
+        : i18nText('tvNoneFound', 'No TV found — enter its address manually');
       scanRow.appendChild(st);
       body.insertBefore(scanRow, draft);
     }
@@ -1921,6 +1979,7 @@
         return;
       }
       if (!draft) body.appendChild(tvForm());
+      labelTvForm(draft || body.querySelector('.tvp-full'));
       body.querySelector('.tvp-label').textContent = i18nText(rows.length ? 'pcs.Add another TV manually' : 'pcs.Enter your TV address');
       var app53 = window.__ISLAMIC_APP__ && window.__ISLAMIC_APP__.v53;
       if (app53) app53.invalidateFocus();
@@ -2029,23 +2088,29 @@
     row.appendChild(del);
     return row;
   }
+  function labelTvForm(form) {
+    form.lang = document.documentElement.lang;
+    var labels = [i18nText('pcs.TV name (e.g. Living Room)'), i18nText('pcs.TV IP address'),
+      i18nText('tvMacLabel', 'TV MAC address (optional, for Wake TV)')];
+    form.querySelectorAll('.tvp-field span').forEach(function (span, i) { span.textContent = labels[i]; });
+    form.querySelector('.tvp-go b').textContent = i18nText('pcs.Save & Open');
+  }
   function tvForm() {
     var box = document.createDocumentFragment(), form = document.createElement('form'), lab = document.createElement('p');
     form.className = 'tvp-manual tvp-full' + (hasTauri ? ' has-mac' : '');
-    form.lang = document.documentElement.lang;
     lab.className = 'tvp-label';
     form.appendChild(lab);
-    var go = tvpButton('set-btn is-on tvp-go', 'tvpManual', null, i18nText('pcs.Save & Open'));
-    var fields = [['tvp-name', i18nText('pcs.TV name (e.g. Living Room)')], ['tvp-ip', i18nText('pcs.TV IP address'), '192.168.1.x']];
+    var go = tvpButton('set-btn is-on tvp-go', 'tvpManual', null, '');
+    var fields = [['tvp-name'], ['tvp-ip', '192.168.1.x']];
     // MAC: optional, lets the app wake a TV that is fully off (Wake-on-LAN).
-    if (hasTauri) fields.push(['tvp-mac', i18nText('tvMacLabel', 'TV MAC address (optional, for Wake TV)'), 'AA:BB:CC:DD:EE:FF']);
+    if (hasTauri) fields.push(['tvp-mac', 'AA:BB:CC:DD:EE:FF']);
     fields = fields.map(function (f) {
       var box = document.createElement('label'), input = document.createElement('input');
       box.className = 'tvp-field';
-      box.appendChild(document.createElement('span')).textContent = f[1];
+      box.appendChild(document.createElement('span'));
       input.id = f[0];
       input.className = 'pc-input tvp-input';
-      if (f[2]) { input.placeholder = f[2]; input.dir = 'ltr'; }
+      if (f[1]) { input.placeholder = f[1]; input.dir = 'ltr'; }
       input.autocomplete = 'off';
       input.spellcheck = false;
       input.setAttribute('data-focusable', '');
@@ -2068,6 +2133,12 @@
       });
     });
     fields.forEach(function (input, i) {
+      if (i) {
+        input.setAttribute('aria-describedby', 'tvp-err');
+        input.addEventListener('input', function () {
+          if (input.hasAttribute('aria-invalid')) tvFormError();
+        });
+      }
       input.addEventListener('keydown', function (ev) {
         var app = window.__ISLAMIC_APP__ && window.__ISLAMIC_APP__.v54;
         if (ev.isComposing || ev.keyCode === 229) return;
@@ -2099,6 +2170,7 @@
   /** Wake needs the TV's MAC: without one, open the form on that TV with the caret in the missing field. */
   function askMac(ip) {
     if (!document.getElementById('tvp-name')) { tvPicker.manual = true; renderTvPicker(); }
+    tvFormError();
     var tv = savedTv(ip) || tvPicker.found.filter(function (t) { return t.ip === ip; })[0] || {};
     var label = document.getElementById('tvp-name');
     label.value = label.dataset.suggestion = tv.name || '';
@@ -2108,22 +2180,22 @@
     mac.focus();
     toastMsg(i18nText('pcs.Add the TV MAC address in the form below to enable Wake'));
   }
+  function tvFormError(input, key) {
+    if (DT) {
+      var old = document.querySelector('#tvp-body [aria-invalid]');
+      if (old) old.removeAttribute('aria-invalid');
+      if (input) input.setAttribute('aria-invalid', 'true');
+    }
+    formStatus(document.getElementById('tvp-err'), key, key === 'tvInvalidIp' ? 'Enter a valid local IPv4 address' : '');
+    if (input) input.focus();
+  }
   function submitManual() {
     var input = document.getElementById('tvp-ip');
-    var err = document.getElementById('tvp-err');
     var ip = cleanTvIp(input ? input.value : '');
-    if (!ip) {
-      if (err) err.textContent = i18nText('tvInvalidIp', 'Enter a valid local IPv4 address');
-      if (input) input.focus();
-      return;
-    }
-    if (err) err.textContent = '';
+    if (!ip) return tvFormError(input, 'tvInvalidIp');
     var macEl = document.getElementById('tvp-mac');
-    if (macEl && macEl.value.trim() && !cleanMac(macEl.value)) {
-      if (err) err.textContent = i18nText('tvMacError');
-      macEl.focus();
-      return;
-    }
+    if (macEl && macEl.value.trim() && !cleanMac(macEl.value)) return tvFormError(macEl, 'tvMacError');
+    tvFormError();
     var nameEl = document.getElementById('tvp-name');
     if (!launchTvStudio(ip, nameEl ? nameEl.value.trim() : '', macEl ? macEl.value : '')) return;
     var saved = savedTv(ip);
@@ -2137,18 +2209,16 @@
   function scanTvs() {
     if (!hasTauri || tvPicker.scanning) return;
     tvPicker.scanning = true;
-    tvPicker.status = i18nText('tvScanning', 'Scanning your network…');
     renderTvPicker();
     discoverNativeTvs().then(function (list) {
       tvPicker.scanning = false;
       tvPicker.found = list;
-      tvPicker.status = list.length
-        ? i18nText('tvFound', 'Found {n} TV(s)').split('{n}').join(String(list.length))
-        : i18nText('tvNoneFound', 'No TV found — enter its address manually');
+      tvPicker.scanCount = list.length;
       if (tvPicker.el && tvPicker.el.classList.contains('is-open')) {
         renderTvPicker();
-        if (DT && tvPicker.el.contains(document.activeElement) && document.activeElement.tagName === 'INPUT') return;
         var app = window.__ISLAMIC_APP__ && window.__ISLAMIC_APP__.v54;
+        if (DT && (!app || app.topModal() !== tvPicker.el ||
+            (tvPicker.el.contains(document.activeElement) && document.activeElement.tagName === 'INPUT'))) return;
         var cur = app && app.focused();
         if (cur && tvPicker.el.contains(cur) && cur.dataset.action !== 'tvpScan' && app.isUsable(cur)) return;
         var first = tvPicker.el.querySelector('.tvp-tv') || document.getElementById('tvp-ip');
