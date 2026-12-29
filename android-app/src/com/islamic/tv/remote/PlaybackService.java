@@ -27,6 +27,8 @@ abstract class PlaybackService extends Service {
     private AudioFocusRequest focus;
     private AudioAttributes attributes;
     private int focusToken;
+    /** Android queued our request behind a call and will report the gain. */
+    boolean focusDelayed;
     private final Runnable timeout = this::failed;
 
     @Override public IBinder onBind(Intent intent) { return null; }
@@ -98,7 +100,11 @@ abstract class PlaybackService extends Service {
     }
 
     boolean requestFocus(int gain) {
-        if (focus != null) return true;
+        return requestFocus(gain, false);
+    }
+
+    boolean requestFocus(int gain, boolean wait) {
+        if (focus != null) return !focusDelayed;
         AudioManager audio = getSystemService(AudioManager.class);
         if (audio == null) return false;
         if (attributes == null) {
@@ -107,16 +113,21 @@ abstract class PlaybackService extends Service {
         }
         final int token = ++focusToken;
         AudioFocusRequest request = new AudioFocusRequest.Builder(gain).setAudioAttributes(attributes)
-                .setWillPauseWhenDucked(true).setOnAudioFocusChangeListener(change -> {
-                    if (token == focusToken && focus != null) focusChanged(change);
+                .setWillPauseWhenDucked(true).setAcceptsDelayedFocusGain(wait).setOnAudioFocusChangeListener(change -> {
+                    if (token != focusToken || focus == null) return;
+                    if (change == AudioManager.AUDIOFOCUS_GAIN) focusDelayed = false;
+                    focusChanged(change);
                 }, handler).build();
-        if (audio.requestAudioFocus(request) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) return false;
+        int answer = audio.requestAudioFocus(request);
+        focusDelayed = answer == AudioManager.AUDIOFOCUS_REQUEST_DELAYED;
+        if (answer != AudioManager.AUDIOFOCUS_REQUEST_GRANTED && !focusDelayed) return false;
         focus = request;
-        return true;
+        return !focusDelayed;
     }
 
     void abandonFocus() {
         focusToken++;
+        focusDelayed = false;
         if (focus != null) {
             AudioManager audio = getSystemService(AudioManager.class);
             if (audio != null) audio.abandonAudioFocusRequest(focus);

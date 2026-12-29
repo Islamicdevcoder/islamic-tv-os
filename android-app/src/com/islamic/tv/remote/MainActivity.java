@@ -2,6 +2,7 @@ package com.islamic.tv.remote;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.BroadcastReceiver;
 import android.content.IntentFilter;
 import android.content.ClipData;
@@ -112,6 +113,7 @@ public class MainActivity extends Activity {
     private static final int REQ_FILE = 1002;
     private static final int REQ_CAM = 1003;
     private static final int REQ_NOTIFICATIONS = 1004;
+    private AlertDialog adhanStop;
     static final String PREFS = "islamic_tv_remote_prefs";
     private static final String KEY_HOST = "tv_url";
     private static final String KEY_HOST_ID = "tv_device_id";
@@ -2346,11 +2348,29 @@ public class MainActivity extends Activity {
         }
     }
 
+    /** Without notifications the Adhan has no Stop button anywhere else. */
+    private void offerAdhanStop() {
+        closeAdhanStop();
+        String title = AdhanPlaybackService.sounding;
+        if (title == null || !resumed || isFinishing() || isDestroyed() || AdhanScheduler.notificationsAllowed(this)) return;
+        adhanStop = new AlertDialog.Builder(this).setTitle(title)
+                .setPositiveButton(text(R.string.stop), (dialog, which) ->
+                        stopService(new Intent(this, AdhanPlaybackService.class)))
+                .show();
+    }
+
+    private void closeAdhanStop() {
+        if (adhanStop != null) adhanStop.dismiss();
+        adhanStop = null;
+    }
+
     @Override
     protected void onPause() {
         super.onPause();
         backGeneration++;
         resumed = false;
+        AdhanPlaybackService.watcher = null;
+        closeAdhanStop();
         if (!wakeIp.isEmpty()) {
             offlineScreenGen = loadGen.incrementAndGet();
             String ip = wakeIp;
@@ -2365,6 +2385,8 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         resumed = true;
+        AdhanPlaybackService.watcher = this::offerAdhanStop;
+        offerAdhanStop();
         if (!tvMode) return;
         if (onReturnToTv != null) {
             Runnable retry = onReturnToTv;

@@ -7,6 +7,8 @@ import android.content.Context;
 import android.content.Intent;
 import android.media.AudioAttributes;
 import android.media.AudioManager;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.SystemClock;
 
 import org.json.JSONObject;
@@ -14,6 +16,10 @@ import org.json.JSONObject;
 public final class AdhanPlaybackService extends PlaybackService {
     static final String CHANNEL = "adhan_alerts";
     private static final int ID = 4101;
+    /** The Adhan now sounding, or null. Main looper only. Our own recitation waits for it: Android would let it cut in. */
+    static String sounding;
+    /** Told when an Adhan starts or ends, while the app is on screen. */
+    static Runnable watcher;
     private JSONObject prayer;
     private String fallback;
     private long started;
@@ -57,6 +63,7 @@ public final class AdhanPlaybackService extends PlaybackService {
         try {
             notifyEnded(false);
             prayer = new JSONObject(intent.getStringExtra("prayer"));
+            setSounding(prayer.optString("title", AppLook.text(this, R.string.adhan)));
             Notification.Action stop = action("stop", android.R.drawable.ic_menu_close_clear_cancel, AppLook.text(this, R.string.stop));
             startForeground(ID, alert(this, prayer).addAction(stop).setDeleteIntent(stop.actionIntent).build());
             handler.removeCallbacksAndMessages(null);
@@ -79,6 +86,13 @@ public final class AdhanPlaybackService extends PlaybackService {
             finishPlayback();
         }
         return START_NOT_STICKY;
+    }
+
+    private static void setSounding(String title) {
+        sounding = title;
+        if (watcher != null) watcher.run();
+        // Posted, so this player has let go of the audio before a waiting recitation returns.
+        if (title == null) new Handler(Looper.getMainLooper()).post(QuranMediaService::adhanEnded);
     }
 
     private boolean allowed() {
@@ -119,6 +133,7 @@ public final class AdhanPlaybackService extends PlaybackService {
         if (prayer == null) return;
         JSONObject item = prayer;
         prayer = null;
+        setSounding(null);
         AdhanAlarmReceiver.ended(this, item, completed);
     }
 

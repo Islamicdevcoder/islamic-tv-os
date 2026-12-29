@@ -30,7 +30,7 @@ def media_harness():
         'private final Runnable resumeFromInterruption',
         'private void checkResume(', 'private void interruptProxy(',
         'private void proxyRemotePlay(', 'private void proxyRemotePause(',
-        'private void cancelProxyResume(', 'private void resume(',
+        'private void cancelProxyResume(', 'private void resume(', 'static void adhanEnded(', 'private void afterAdhan(',
         'private void pause(', 'void focusChanged(', 'private void prepareNext(',
         'private void stop(', 'void finishPlayback(', 'void completed(', 'private void seek(',
         'private static String clamp(', 'private static void invalidateProxy(',
@@ -96,7 +96,8 @@ class MediaChecks extends Checks {
     }
     final Handler handler = new Handler();
     MediaPlayer player = new MediaPlayer();
-    boolean canSeek = true, completionPending;
+    boolean canSeek = true, completionPending, waitingForAdhan, focusDelayed, delay;
+    static class AdhanPlaybackService { static String sounding; }
     boolean ready = true, started, resumeAfterFocus, playWhenReady, stalled;
     boolean proxyMode, interruptionActive, resumeAfterInterruption, focusSuspended, userPaused;
     boolean grant = true, call;
@@ -105,7 +106,8 @@ class MediaChecks extends Checks {
     long position, proxyPauseGen;
     boolean inCall() { return call; }
     boolean requestFocus(int gain) { return grant; }
-    void abandonFocus() {}
+    boolean requestFocus(int gain, boolean wait) { focusDelayed = wait && delay; return grant && !focusDelayed; }
+    void abandonFocus() { focusDelayed = false; }
     void failed() { throw new AssertionError("unexpected player error"); }
     String previousState;
     void update(String next) { previousState = state; state = next; }
@@ -178,6 +180,40 @@ class MediaChecks extends Checks {
         end.seek(1200);
         end.resume();
         check("playing".equals(end.state), "seeking back must cancel deferred completion");
+
+        for (String during : new String[]{"nothing", "pause", "stop", "play"}) {
+            MediaChecks next = new MediaChecks();
+            active = next;
+            AdhanPlaybackService.sounding = "Isha";
+            next.playWhenReady = true;
+            next.resume(); // the next surah became ready while the Adhan sounds
+            check(!next.started && "paused".equals(next.state), "the next surah cut the Adhan");
+            if (during.equals("pause")) next.pause(false);
+            if (during.equals("stop")) next.stop();
+            if (during.equals("play")) next.resume();
+            adhanEnded();
+            check(!next.started, "recitation returned before the Adhan ended");
+            AdhanPlaybackService.sounding = null;
+            adhanEnded();
+            adhanEnded();
+            boolean wanted = during.equals("nothing") || during.equals("play");
+            check(next.started == wanted, "after the Adhan with " + during);
+        }
+        active = null;
+        MediaChecks call = new MediaChecks();
+        call.delay = true;
+        call.resume();
+        check(!call.started && call.resumeAfterFocus, "a surah starting during a call must wait");
+        call.delay = false;
+        call.focusChanged(1);
+        check(call.started, "the waiting surah must start after the call");
+        call = new MediaChecks();
+        call.delay = true;
+        call.resume();
+        call.pause(false);
+        call.delay = false;
+        call.focusChanged(1);
+        check(!call.started, "Pause during the call must win");
 
         proxyMode = true;
         proxyRemotePlay("user");

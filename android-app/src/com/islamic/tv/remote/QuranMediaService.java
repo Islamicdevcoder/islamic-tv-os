@@ -46,7 +46,7 @@ public final class QuranMediaService extends PlaybackService {
     private final ArrayDeque<String> fallbackUrls = new ArrayDeque<>();
     private String state = "stopped", url = "", title = "", subtitle = "", proxyKind = "";
     private boolean canSeek, canSkip, ready, started, resumeAfterFocus, playWhenReady, stalled;
-    private boolean completionPending;
+    private boolean completionPending, waitingForAdhan;
     private boolean proxyMode, interruptionActive, resumeAfterInterruption;
     private boolean focusSuspended, userPaused, watchdogArmed;
     private long proxyPauseGen;
@@ -64,7 +64,8 @@ public final class QuranMediaService extends PlaybackService {
     private AudioManager.AudioPlaybackCallback playbackCallback;
     private final Runnable expire = this::stop;
     private final Runnable resumeFromInterruption = () -> {
-        if (!proxyMode || !resumeAfterInterruption || userPaused || focusSuspended || interruptionActive) return;
+        if (!proxyMode || !resumeAfterInterruption || userPaused || focusSuspended || interruptionActive
+                || AdhanPlaybackService.sounding != null) return;
         if (inCall()) {
             handler.postDelayed(this::checkResume, 1000L);
             return;
@@ -80,6 +81,20 @@ public final class QuranMediaService extends PlaybackService {
     };
 
     static String getState() { return snapshot; }
+
+    static void adhanEnded() {
+        if (active != null && AdhanPlaybackService.sounding == null) active.afterAdhan();
+    }
+
+    private void afterAdhan() {
+        if (proxyMode) { checkResume(); return; }
+        // A Pause or Stop during the Adhan has already cleared resumeAfterFocus.
+        boolean wanted = waitingForAdhan && resumeAfterFocus;
+        waitingForAdhan = false;
+        if (!wanted) return;
+        resumeAfterFocus = false;
+        resume();
+    }
 
     static boolean acceptsProxyEvent(String id, String type, long pauseGen) {
         if ("remote-stop".equals(type)) {
@@ -370,7 +385,7 @@ public final class QuranMediaService extends PlaybackService {
         currentSessionId = stringExtra(intent, "sessionId");
         fallbackUrls.clear();
         fallbackUrls.addAll(intent.getStringArrayListExtra("urls"));
-        resumeAfterFocus = false;
+        resumeAfterFocus = waitingForAdhan = false;
         playWhenReady = true;
         title = stringExtra(intent, "title");
         subtitle = stringExtra(intent, "subtitle");
@@ -442,7 +457,7 @@ public final class QuranMediaService extends PlaybackService {
         registerPlaybackMonitor();
         session.setActive(true);
         metadata();
-        if (playWhenReady && (focusSuspended || interruptionActive || inCall())) {
+        if (playWhenReady && (focusSuspended || interruptionActive || inCall() || AdhanPlaybackService.sounding != null)) {
             interruptProxy();
             checkResume();
             return;
@@ -475,7 +490,7 @@ public final class QuranMediaService extends PlaybackService {
         // The page ignores Play when it is already playing or loading. There
         // would be no new acknowledgement to disarm the buffering watchdog.
         if (!proxyMode || playWhenReady) return;
-        if (focusSuspended || interruptionActive || inCall()) return;
+        if (focusSuspended || interruptionActive || inCall() || AdhanPlaybackService.sounding != null) return;
         userPaused = resumeAfterInterruption = false;
         handler.removeCallbacks(resumeFromInterruption);
         playWhenReady = true;
@@ -630,7 +645,15 @@ public final class QuranMediaService extends PlaybackService {
         }
         if (!ready) { update("buffering"); return; }
         try {
-            if (!requestFocus(AudioManager.AUDIOFOCUS_GAIN)) { pause(false); return; }
+            // The next surah can become ready in the middle of an Adhan or a call. It waits, and returns by itself.
+            waitingForAdhan = AdhanPlaybackService.sounding != null;
+            if (waitingForAdhan || !requestFocus(AudioManager.AUDIOFOCUS_GAIN, true)) {
+                if (!waitingForAdhan && !focusDelayed) { pause(false); return; }
+                resumeAfterFocus = true;
+                playWhenReady = false;
+                update("paused");
+                return;
+            }
             player.start();
             started = true;
             update(stalled ? "buffering" : "playing");
@@ -777,7 +800,7 @@ public final class QuranMediaService extends PlaybackService {
     }
 
     @Override void finishPlayback() {
-        playWhenReady = resumeAfterFocus = started = completionPending = false;
+        playWhenReady = resumeAfterFocus = started = completionPending = waitingForAdhan = false;
         clearPlayback();
         // A Stop or expiry for A may run while Android is already delivering
         // LOAD for B. Unconditional stopSelf() would cancel that newer start.

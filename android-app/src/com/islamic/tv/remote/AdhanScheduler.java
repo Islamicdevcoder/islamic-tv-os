@@ -180,7 +180,7 @@ final class AdhanScheduler {
         return armed;
     }
 
-    private static boolean notificationsAllowed(Context context) {
+    static boolean notificationsAllowed(Context context) {
         try {
             if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
                     != PackageManager.PERMISSION_GRANTED) return false;
