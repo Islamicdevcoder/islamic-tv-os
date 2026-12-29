@@ -52,6 +52,8 @@
   const RADIO_BACKOFF_MS = [5000, 15000, 30000, 60000];
   const RADIO_MAX_RETRIES = 8;
   const ONLINE_RETRY_GAP_MS = 5000;
+  const ONLINE_ERROR_MS = 30000; // Android can report the lost stream this long after the network is back
+  let lastOnlineAt = -Infinity;
   const RADIO_STABLE_MS = 20000;
   const NATIVE_LOADING_WATCHDOG_MS = 20000;
 
@@ -124,6 +126,7 @@
     // native stop are left alone, and a flapping connection gets one try per gap.
     let lastOnlineRetry = -Infinity;
     window.addEventListener('online', () => {
+      lastOnlineAt = Date.now();
       if (!listeningOwner || Date.now() - lastOnlineRetry < ONLINE_RETRY_GAP_MS) return;
       let retried = false;
       if (state.mode === 'mushaf') {
@@ -591,6 +594,14 @@
       if (!state.playing && !state.loading) session.pauseRequested = true;
       androidSession = 0;
       publish({ playing:false, loading:false, error:event.type === 'error' ? 'تعذر تشغيل الصوت' : null });
+      if (event.type === 'error' && session && !session.pauseRequested && Date.now() - lastOnlineAt < ONLINE_ERROR_MS) {
+        // The network returned before this error arrived. Spend that hint on one retry.
+        const lost = session;
+        lastOnlineAt = -Infinity;
+        setTimeout(() => {
+          if (session === lost && owner === 'audio' && state.error && !state.loading && !lost.pauseRequested) retryNow();
+        }, 1000);
+      }
     } else if (event.type === 'buffering') publish({ playing:false, loading:true, error:null });
     else if (event.type === 'playing' || event.type === 'paused') publish({ playing:event.type === 'playing', loading:false, error:null });
     else remember(false);
@@ -832,6 +843,9 @@
     if (autoContinue && currentReciter && currentSurahNum) {
       const rec = currentReciter;
       const nextNum = currentSurahNum < 114 ? currentSurahNum + 1 : 1;
+      // A locked Android phone refuses to start the service again. Let the finished
+      // session go without a Stop, so the next surah reuses the service still running.
+      androidSession = 0;
       playSurah(rec, nextNum, { originRoom: session.originRoom, nativeMedia: session.options.nativeMedia });
       return;
     }

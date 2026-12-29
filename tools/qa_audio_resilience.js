@@ -699,6 +699,38 @@ test('Android service retains ownership of selection, resume position and extern
   assert.equal(f.calls.length, 0);
 });
 
+test('the next surah reuses the running Android service, as a locked phone requires', () => {
+  const f = android();
+  f.surah({ nativeMedia: true });
+  f.emit('playing', 25000);
+  f.emit('ended', 60000);
+  assert.equal(f.requests.length, 2);
+  assert.deepEqual(f.commands, [], 'a Stop here ends the service that a locked phone cannot start again');
+  assert.equal(f.emit('playing', 0), true);
+  assert.equal(f.state().surahNum, 3);
+  assert.equal(f.state().playing, true);
+});
+
+test('an Android stream error just after the network returned gets one retry, never after a Pause', () => {
+  for (const [wait, pause, expected] of [[8000, false, 2], [8000, true, 1], [40000, false, 1]]) {
+    const f = android();
+    f.radio({ nativeMedia: true });
+    f.emit('playing');
+    f.emit('buffering');
+    f.listeners.online();
+    f.advance(wait);
+    f.emit('error');
+    if (pause) f.audio.togglePlay('pause');
+    f.advance(2000);
+    assert.equal(f.requests.length, expected);
+    if (expected === 2) {
+      f.emit('error');
+      f.advance(60000);
+      assert.equal(f.requests.length, 2, 'one hint, one retry');
+    }
+  }
+});
+
 test('a backward seek gets a full progress window, but waiting/playing chatter cannot mask a freeze', () => {
   const f = player();
   f.surah();

@@ -2002,6 +2002,11 @@ public class MainActivity extends Activity {
             } else {
                 deliverGpsError(text(R.string.gps_denied));
             }
+        } else if (requestCode == REQ_NOTIFICATIONS) {
+            // The dialog does not hide the page, so ask it to read the new permission and show the next step.
+            if (sanctuary != null && !isDestroyed() && !isFinishing() && onSanctuaryPage()) {
+                sanctuary.evaluateJavascript("document.dispatchEvent(new Event('visibilitychange'))", null);
+            }
         } else if (requestCode == REQ_CAM) {
             boolean granted = grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED;
             if (pendingWebPerm != null) {

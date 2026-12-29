@@ -6743,6 +6743,8 @@
       setTafsirTab(code && code !== 'ar' ? 'tr' : 'ar');
       updateKhatmahBadge();
       applySettings({ digitsChanged: true });
+      // Android keeps the words of the coming Adhans with its alarms.
+      if (nativeAlarms()) pushPrayerScheduleToCompanion();
       toast(T('langChangedToast') || 'تم تغيير اللغة ✓');
     },
     setIqama: (arg) => {
@@ -8291,6 +8293,7 @@
         setTafsirTab(code && code !== 'ar' ? 'tr' : 'ar');
         updateKhatmahBadge();
         applySettings({ digitsChanged: true });
+        if (nativeAlarms()) pushPrayerScheduleToCompanion();
         refitAll();
       });
     },
