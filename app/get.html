@@ -990,9 +990,6 @@
     // on the next visit, without a Pages rebuild.
     const tag = byId('version').textContent.trim();
     const assetName = link => link.dataset.releaseAsset.replace('{version}', tag.slice(1));
-    const releaseLinks = all('a[data-release-asset]').map(link => ({
-      link, icon: link.querySelector('use').getAttribute('href')
-    }));
     const isFallback = link => link.href === byId('releases').href;
     async function resolveDownloads() {
       const repo = 'Islamicdevcoder/islamic-tv-os';
@@ -1006,7 +1003,7 @@
         const uploaded = new Set(release.assets.filter(a => a && a.state === 'uploaded' &&
           Number.isSafeInteger(a.size) && a.size > 0).map(a => a.name));
         byId('version').href = byId('releases').href + '/tag/' + tag;
-        for (const { link } of releaseLinks) {
+        for (const link of all('a[data-release-asset]')) {
           const filename = assetName(link);
           if (uploaded.has(filename)) {
             link.href = 'https://github.com/' + repo + '/releases/download/' + tag + '/' + encodeURIComponent(filename);
@@ -1086,14 +1083,6 @@
       all('[data-demo]').forEach(link => { link.href = appUrl(true); });
       // The installable app needs real first-run city setup. Only previews skip it.
       byId('pwa').href = appUrl(false);
-      for (const { link, icon } of releaseLinks) {
-        const fallback = isFallback(link);
-        link.title = assetName(link);
-        if (fallback && link.classList.contains('btn')) {
-          link.querySelector('span').textContent = local('View releases', 'عرض الإصدارات');
-        }
-        link.querySelector('use').setAttribute('href', fallback ? '#i-external' : icon);
-      }
       const toggle = byId('language').querySelector('span');
       toggle.lang = local('ar', 'en');
       toggle.textContent = local('العربية', 'English');
@@ -1112,11 +1101,8 @@
       }
       install.href = target ? target.href : profile === computerChoices ? '#tab-computer' : '#devices';
       const fallback = target && isFallback(target);
-      if (fallback) {
-        byId('cta-label').textContent = local('View GitHub releases', 'عرض إصدارات GitHub');
-        byId('cta-sub').textContent = assetName(target);
-      }
-      const icon = target ? target.querySelector('use').getAttribute('href') : '#i-arrow';
+      if (fallback) byId('cta-label').textContent = local('View GitHub releases', 'عرض إصدارات GitHub');
+      const icon = !target ? '#i-arrow' : fallback ? '#i-external' : target.querySelector('use').getAttribute('href');
       install.querySelector('use').setAttribute('href', icon);
       labelTheme();
     }

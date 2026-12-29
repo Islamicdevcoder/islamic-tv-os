@@ -105,13 +105,13 @@ test('failed or unpublished release lookups never advertise a direct download, i
     { ...stable, tag_name: 'v0' }, { ...stable, assets: null }, { ...stable, draft: undefined }]) {
     const { id, all } = await visit('Android 12', { data });
     assert.ok(all('a[data-release-asset]').every(a => a.href === releases));
-    assert.ok(all('a[data-release-asset]').every(a => a.querySelector('use').getAttribute('href') === '#i-external'));
     assert.equal(id('version').href, releases);
     assert.equal(id('install').href, releases);
-    assert.equal(id('cta-sub').textContent, files['android-app']);
-    assert.match(id('android-app').querySelector('span').textContent, /releases/i);
+    assert.equal(id('install').querySelector('use').getAttribute('href'), '#i-external');
+    assert.match(id('cta-label').textContent, /releases/i);
+    // The cards keep their own Download label even when the button opens the Releases page.
+    assert.doesNotMatch(id('android-app').querySelector('span').textContent, /releases/i);
     id('language').click();
-    assert.match(id('android-app').querySelector('span').textContent, /إصدارات/);
     assert.match(id('cta-label').textContent, /إصدارات/);
   }
 });
@@ -132,7 +132,6 @@ test('partial uploads promote the matching Windows MSI and keep missing or incom
   assert.equal(linux.id('install').href, releases, 'Do not assume every Linux distribution can install .deb');
   const mac = await visit('Macintosh; Apple Silicon', { data: { ...stable, assets } });
   assert.equal(mac.id('install').href, releases);
-  assert.equal(mac.id('cta-sub').textContent, files.mac);
 });
 
 test('device and CPU selection avoids unsupported native packages', async () => {
