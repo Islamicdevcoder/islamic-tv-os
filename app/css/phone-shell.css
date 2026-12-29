@@ -673,7 +673,17 @@ html.pn-on[data-pn-mini] #toast { bottom: var(--pn-bottom) !important; }
 @media (max-width: 480px) {
   html.pn-on[data-pn-big] .pn-sheet { overflow-y: auto; }
   html.pn-on[data-pn-big] .pn-sheet .sbody { flex: none; overflow: visible; }
-  html.pn-on[data-pn-big] .pn-sheet .shead { touch-action: pan-y pinch-zoom; }
+  /* The heading scrolls away, Close stays. An upward drag on the heading
+     scrolls, a downward one closes the sheet. */
+  html.pn-on[data-pn-big] .pn-sheet .shead { display: contents; }
+  html.pn-on[data-pn-big] .pn-sheet .shead > div {
+    flex: none; padding: 0 var(--gutter) var(--s-3); padding-inline-end: calc(var(--tap) + 1rem);
+    touch-action: pan-y pinch-zoom; touch-action: pan-down pinch-zoom;
+  }
+  html.pn-on[data-pn-big] .pn-sheet .shead > .pn-iconbtn {
+    order: -1; position: sticky; top: 8px; z-index: 1; align-self: flex-end; margin: 24px .5rem calc(-24px - var(--tap));
+    background: var(--p-sheet);
+  }
   html.pn-on[data-pn-big] .pn-sheet .handle { height: 24px; }
 }
 @media (max-height: 540px) {

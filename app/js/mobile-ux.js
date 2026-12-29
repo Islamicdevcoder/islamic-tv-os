@@ -90,7 +90,8 @@
     const dx = Math.abs(event.touches[0].clientX - gesture.x);
     const dy = Math.abs(event.touches[0].clientY - gesture.y);
     // A scroll that curves sideways on release must not also turn a page.
-    if (dy > 10 && dy > dx * 1.4) { cancelTouch(); return; }
+    // Give a slanted page turn its first 24 px to straighten out.
+    if (dy > 24 && dy > dx * 1.4) { cancelTouch(); return; }
     // Claim a horizontal drag before the browser starts inertial scrolling.
     if (event.cancelable && dx > 10 && dx > dy * 1.4) event.preventDefault();
   }

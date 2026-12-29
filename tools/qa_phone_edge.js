@@ -384,16 +384,17 @@ test('selected radio row identifies Stop and reports pause, failure, retry and l
   quran.button('quranSeg', 'radio').click();
   assert.match(quran.html, /href="#pni-stop"/);
   assert.equal(quran.button('radio').getAttribute('aria-label'), 'Station · pn.playing · pn.stop');
-  for (const [change, expected] of [
-    [{ playing: false }, 'pn.paused'], [{ error: true }, 'playFailed'],
+  // The mini player keeps the reciter or station line while paused: its button shows the rest.
+  for (const [change, expected, mini] of [
+    [{ playing: false }, 'pn.paused', 'Station subtitle'], [{ error: true }, 'playFailed'],
     [{ retryAt: 12345 }, 'pn.audioError'], [{ loading: true, error: false }, 'pn.loading']
-  ]) {
+  ].map(([change, expected, mini = expected]) => [change, expected, mini])) {
     Object.assign(audio, change);
     ticks[1000]();
     assert.equal(quran.button('radio').getAttribute('aria-pressed'), 'true');
     assert.ok(quran.button('radio').getAttribute('aria-label').includes(expected));
     assert.ok(!quran.html.includes('dot-live" aria-hidden="true"></i>pn.playing'));
-    assert.ok(nodes['pn-mini'].html.includes(expected));
+    assert.ok(nodes['pn-mini'].html.includes(mini));
   }
 });
 
@@ -452,6 +453,14 @@ test('pan-y reserves a horizontal book swipe even with passive Chromium moves', 
     r.start(); r.move(sign * 19.5, 0, false); r.move(sign * 78, 0, false); r.end(sign * 78, 0);
     r.start(); r.move(1, 30, false); r.end(sign * 90, 35);
     r.start(); r.move(sign * 70, 0, false, 2); r.end(sign * 90, 0);
+    assert.deepEqual(r.clicks, ['mNext']);
+  }
+});
+
+test('a page turn that starts a little slanted still counts', () => {
+  for (const dir of ['ltr', 'rtl']) {
+    const r = reader(dir), sign = dir === 'ltr' ? -1 : 1;
+    r.start(); r.move(sign * 5, 12); r.move(sign * 50, 20); r.end(sign * 90, 25);
     assert.deepEqual(r.clicks, ['mNext']);
   }
 });

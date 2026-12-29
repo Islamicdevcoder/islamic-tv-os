@@ -1112,7 +1112,8 @@
     var show = !!(st && st.active && st.mode !== 'mushaf' && !(room === 'audio' && ST.view === 'room'));
     if (show) {
       var title = st.title || T('nav.live');
-      var sub = st.playing && !st.loading && !st.error && st.subtitle || playbackStatus(st);
+      // The button already shows a pause. Keep the reciter or station line for it.
+      var sub = !st.loading && !st.error && st.subtitle || playbackStatus(st);
       var art = radioArt(st);
       var sig = [title, sub, st.playing, art, root.lang].join('|');
       if (el.mini.dataset.sig !== sig) {
