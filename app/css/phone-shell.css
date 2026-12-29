@@ -257,8 +257,13 @@ html.pn-on #pn-mini .t { flex: 1; min-width: 0; background: none; border: 0; col
 html.pn-on #pn-mini .t b { display: block; font-size: min(var(--t-body-s), 21px); line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 html.pn-on #pn-mini .t span { display: flex; align-items: center; gap: .35rem; font-size: min(var(--t-caption), 17px); line-height: 1.4; color: var(--p-live); white-space: nowrap; overflow: hidden; }
 html.pn-on #pn-mini .play { width: var(--mini-size); height: var(--mini-size); border-radius: 50%; border: 0; background: var(--p-accent-grad); color: var(--p-on-accent); display: grid; place-items: center; cursor: pointer; flex: none; }
+html.pn-on #pn-mini .t .tx { display: block; min-width: 0; text-overflow: ellipsis; }
 @media (max-width: 359px) {
   html.pn-on #pn-mini > :is(img, .pn-lead-ic) { display: none; }
+}
+/* With large text the names need the picture's place on ordinary phones too. */
+@media (max-width: 412px) {
+  html.pn-on[data-pn-big] #pn-mini > :is(img, .pn-lead-ic) { display: none; }
 }
 
 /* ── Sheets, menu, scrim (one at a time) ───────────────────────────── */
@@ -677,14 +682,16 @@ html.pn-on[data-pn-mini] #toast { bottom: var(--pn-bottom) !important; }
      scrolls, a downward one closes the sheet. */
   html.pn-on[data-pn-big] .pn-sheet .shead { display: contents; }
   html.pn-on[data-pn-big] .pn-sheet .shead > div {
-    flex: none; padding: 0 var(--gutter) var(--s-3); padding-inline-end: calc(var(--tap) + 1rem);
+    flex: none; padding: 0 var(--gutter) var(--s-3);
     touch-action: pan-y pinch-zoom; touch-action: pan-down pinch-zoom;
   }
   html.pn-on[data-pn-big] .pn-sheet .shead > .pn-iconbtn {
-    order: -1; position: sticky; top: 8px; z-index: 1; align-self: flex-end; margin: 24px .5rem calc(-24px - var(--tap));
-    background: var(--p-sheet);
+    order: -1; position: sticky; top: 8px; z-index: 2; align-self: flex-end; margin: 8px .5rem calc(-8px - var(--tap));
   }
-  html.pn-on[data-pn-big] .pn-sheet .handle { height: 24px; }
+  /* An opaque strip behind Close, so no bell shows half hidden under it. */
+  html.pn-on[data-pn-big] .pn-sheet .handle {
+    position: sticky; top: 0; z-index: 1; height: calc(var(--tap) + 16px); background: var(--p-sheet);
+  }
 }
 @media (max-height: 540px) {
   html.pn-on .pn-sheet { overflow-y: auto; max-height: calc(100vh - var(--sat) - 12px); max-height: calc(100dvh - var(--sat) - 12px); }

@@ -2825,6 +2825,8 @@
   function setFocus(el, opts) {
     if (!el) return;
     // Strict read-before-write to guarantee zero forced synchronous reflow per keypress.
+    // A closing window puts other buttons under a resting pointer. Wait for a real move.
+    if (opts && opts.still) pointerEnabled = false;
     const studio = el.matches(NATIVE_FOCUS);
     const scrollOp = !studio && (!opts || !opts.noScroll) ? computeScrollDelta(el, opts && opts.rect, opts && opts.scInfo) : null;
     if (Focus.cur && Focus.cur !== el) {
@@ -4636,6 +4638,8 @@
       toast(T('tstPlaybackStopped', null, 'تم إيقاف التلاوة'));
       return;
     }
+    // Listen on the phone's Quran page can come before the player ever opened.
+    if (!AU.reciterId) AU.reciterId = S.audioReciter || (DATA.reciters[0] && DATA.reciters[0].id) || '';
     const rc = reciterById(AU.reciterId);
     if (!rc) { toast(T('tstPickReciter')); return; }
     const num = AU.surah;

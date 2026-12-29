@@ -26,7 +26,7 @@
     viewer.close();
     nav.syncHistory();
     if (trigger && trigger.isConnected && nav.isUsable(trigger)) {
-      nav.setFocus(trigger, { noScroll: true });
+      nav.setFocus(trigger, { noScroll: true, still: true });
       trigger.focus({ preventScroll: true });
     }
     trigger = null;

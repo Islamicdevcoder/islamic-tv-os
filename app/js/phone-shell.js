@@ -1120,7 +1120,7 @@
         var focused = el.mini.contains(document.activeElement) && rememberControl(document.activeElement);
         el.mini.dataset.sig = sig;
         el.mini.innerHTML = (art ? '<img src="' + esc(art) + '" alt="">' : '<span class="pn-lead-ic">' + ic(st.mode === 'radio' ? 'radio' : 'headphones') + '</span>') +
-          '<button type="button" class="t" data-pn="miniOpen"><b>' + esc(title) + '</b><span>' + (st.playing ? '<i class="dot-live" aria-hidden="true"></i>' : '') + esc(sub) + '</span></button>' +
+          '<button type="button" class="t" data-pn="miniOpen"><b>' + esc(title) + '</b><span>' + (st.playing ? '<i class="dot-live" aria-hidden="true"></i>' : '') + '<span class="tx">' + esc(sub) + '</span></span></button>' +
           '<button type="button" class="pn-iconbtn" data-pn="miniStop" aria-label="' + esc(T('pn.stop')) + '">' + ic('x') + '</button>' +
           '<button type="button" class="play" data-pn="miniToggle" aria-label="' + esc(T(st.playing ? 'pn.pause' : 'pn.play')) + '">' + ic(st.playing ? 'pause' : 'play') + '</button>';
         restoreControl(focused);

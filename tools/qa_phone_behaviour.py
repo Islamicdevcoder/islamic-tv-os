@@ -278,6 +278,11 @@ CHECKS = {
   const row = name => rows().find(r => r.textContent.includes(name));
   P.tab('quran'); await until(() => $('[data-pn="quranSeg"][data-arg="radio"]'));
   $('[data-pn="quranSeg"][data-arg="radio"]').click(); await until(() => rows().length > 5);
+  // 0. Listen works on a new phone, before the full player was ever opened.
+  const recited = [];
+  window.AudioEngine.playSurah = (reciter, surah) => { recited.push((reciter && reciter.id ? 'reciter' : 'nobody') + ':' + surah); };
+  $('#pn-quran [data-pn="listenSurah"]').click(); await until(() => recited.length);
+  expect(recited.join() === 'reciter:1', 'Listen on a new phone played ' + (recited.join() || 'nothing'));
   // 1. The tap lands in the same moment as the change, on the row still on screen.
   const madinah = row('Madinah');
   expect(!!madinah && !!row('Cairo'), 'the radios do not start with the usual stations');
