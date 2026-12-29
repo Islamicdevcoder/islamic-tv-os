@@ -112,6 +112,12 @@ public final class AdhanPlaybackService extends PlaybackService {
     };
 
     @Override void prepared() {
+        // WebView may briefly reclaim focus while it tears down the lesson.
+        // Let it acknowledge Pause first, with a bound if the page is unresponsive.
+        if (QuranMediaService.awaitingScholarPause()) {
+            handler.postDelayed(this::prepared, 20);
+            return;
+        }
         fallback = null;
         if (!allowed() || !requestFocus(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)) {
             finishPlayback();

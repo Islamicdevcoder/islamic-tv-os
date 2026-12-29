@@ -1758,6 +1758,13 @@ public class MainActivity extends Activity {
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
         int code = event.getKeyCode();
+        // WebView can turn a dedicated Pause key into Play/Pause. Cancel
+        // pending playback directly while the phone's Adhan is sounding.
+        if (!tvMode && code == KeyEvent.KEYCODE_MEDIA_PAUSE && AdhanPlaybackService.sounding != null) {
+            if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0)
+                QuranMediaService.command(getApplicationContext(), "pause", 0);
+            return true;
+        }
         if (code == KeyEvent.KEYCODE_VOLUME_UP || code == KeyEvent.KEYCODE_VOLUME_DOWN) {
             int key = code == KeyEvent.KEYCODE_VOLUME_UP ? 0 : 1;
             boolean down = event.getAction() == KeyEvent.ACTION_DOWN;

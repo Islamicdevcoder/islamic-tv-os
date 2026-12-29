@@ -232,7 +232,7 @@
   function suspendForAdhan(opts) {
     // The Android service already waits for its own Adhan. Reopening the
     // page after focus loss must not turn its temporary pause into Stop.
-    if (opts && opts.phoneAdhan && (androidSession || externalProxyId)) return null;
+    if (opts && opts.phoneAdhan && (androidSession || externalProxyId || state.mode === 'scholar')) return null;
     if (opts && opts.companionAdhan && recentStop && Date.now() - recentStop.at < 10000 && !suspended) {
       suspended = recentStop.snapshot;
       recentStop = null;

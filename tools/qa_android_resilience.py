@@ -359,8 +359,13 @@ def phone_harness():
     )]
     return r'''
 class PhoneChecks extends Checks {
+    static class AdhanPlaybackService { static String sounding; }
     static class QuranMediaService {
         static String owner;
+        static int pauses;
+        static void command(Object context, String cmd, long position) {
+            if ("pause".equals(cmd)) pauses++;
+        }
         static void stopProxy(Object context, String id) {
             if (id.isEmpty() || id.equals(owner)) owner = null;
         }
@@ -382,7 +387,7 @@ class PhoneChecks extends Checks {
     }
     static class HapticFeedbackConstants { static final int KEYBOARD_TAP = 3; }
     static class KeyEvent {
-        static final int KEYCODE_VOLUME_UP = 24, KEYCODE_VOLUME_DOWN = 25, ACTION_DOWN = 0, ACTION_UP = 1;
+        static final int KEYCODE_MEDIA_PAUSE = 127, KEYCODE_VOLUME_UP = 24, KEYCODE_VOLUME_DOWN = 25, ACTION_DOWN = 0, ACTION_UP = 1;
         int code = KEYCODE_VOLUME_UP, action = ACTION_DOWN, repeat;
         int getKeyCode() { return code; }
         int getAction() { return action; }
@@ -470,6 +475,12 @@ class PhoneChecks extends Checks {
         onActivityResult(REQ_FILE, RESULT_OK, new Intent());
         check(deliveries == 1 && selected == 0, "old Studio result must be discarded");
         tvMode = false;
+        key.code = KeyEvent.KEYCODE_MEDIA_PAUSE;
+        check(!dispatchKeyEvent(key), "handset Pause outside Adhan");
+        AdhanPlaybackService.sounding = "Isha";
+        check(dispatchKeyEvent(key) && QuranMediaService.pauses == 1, "Pause cancels pending media during Adhan");
+        key.action = KeyEvent.ACTION_UP;
+        check(dispatchKeyEvent(key) && QuranMediaService.pauses == 1, "Pause release does not restart playback");
         fileForSanctuary = true;
         filePathCallback = this::receive;
         onActivityResult(REQ_FILE, RESULT_OK, new Intent());

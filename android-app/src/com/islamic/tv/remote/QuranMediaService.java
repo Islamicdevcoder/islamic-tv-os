@@ -82,8 +82,17 @@ public final class QuranMediaService extends PlaybackService {
 
     static String getState() { return snapshot; }
 
+    private long scholarPauseDeadline;
+
+    static boolean awaitingScholarPause() {
+        return active != null && active.proxyMode && SystemClock.elapsedRealtime() < active.scholarPauseDeadline;
+    }
+
     static void adhanStarting() {
-        if (active != null && active.proxyMode) active.interruptProxy();
+        if (active == null || !active.proxyMode) return;
+        if (active.playWhenReady && "scholar".equals(active.proxyKind))
+            active.scholarPauseDeadline = SystemClock.elapsedRealtime() + 2000;
+        active.interruptProxy();
     }
 
     static void adhanEnded() {
@@ -447,9 +456,18 @@ public final class QuranMediaService extends PlaybackService {
         position = Math.max(0L, info.optLong("positionMs"));
         duration = Math.max(0L, info.optLong("durationMs"));
         boolean playing = info.optBoolean("playing"), buffering = info.optBoolean("buffering");
+        if (fresh || (!playing && !buffering)) scholarPauseDeadline = 0;
         // A transient pause acknowledgement is not a user pause. Explicit pause
         // intent always cancels auto-resume, even between loss and gain.
         boolean explicitPause = info.optBoolean("userPaused", false);
+        // WebView can report YouTube's pause before the ringtone callback.
+        // Keep the same transient resume as a call that reached the monitor first.
+        if (!fresh && "scholar".equals(proxyKind) && playWhenReady
+                && !playing && !buffering && !explicitPause && inCall()) {
+            interruptProxy();
+            checkResume();
+            return;
+        }
         if (explicitPause) proxyPauseGen++;
         playWhenReady = !explicitPause && (playing || buffering);
         if (explicitPause || (!playWhenReady && !resumeAfterInterruption)) {
