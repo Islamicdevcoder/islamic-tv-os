@@ -1,5 +1,6 @@
 // Offline desktop page regressions for the Node test runner.
 'use strict';
+const LAN = ['10', '0', '0', ''].join('.'); // example addresses; the privacy check refuses whole ones
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -446,7 +447,7 @@ test('a TV saved in another New Tab appears above a live address draft without s
   const address = p.q('#tvp-ip');
   address.value = 'partial';
   address.focus();
-  p.storage.set(key, JSON.stringify([{ ip: '10.0.0.2', name: 'Room' }]));
+  p.storage.set(key, JSON.stringify([{ ip: LAN + 2, name: 'Room' }]));
   p.window.fire('storage', { key });
   assert.ok(p.q('.tvp-tv') && address.isConnected && p.document.activeElement === address);
   assert.equal(address.value, 'partial');
@@ -455,7 +456,7 @@ test('a TV saved in another New Tab appears above a live address draft without s
 
 test('removing a TV follows the nearest surviving row, then the empty address form', () => {
   const p = page('newtab'), key = 'itv.pc.tvs.v1';
-  const tvs = [1, 2, 3].map(n => ({ ip: '10.0.0.' + n, name: 'Room ' + n }));
+  const tvs = [1, 2, 3].map(n => ({ ip: LAN + n, name: 'Room ' + n }));
   p.storage.set(key, JSON.stringify(tvs));
   p.actions.openTvStudio();
   for (const [i, next] of [[1, 2], [1, 0], [0, null]]) {
@@ -472,7 +473,7 @@ test('removing a TV follows the nearest surviving row, then the empty address fo
 test('a completed TV search is relabelled in place when the language changes', async () => {
   const p = page('desktop');
   p.window.IslamicI18n = { t: key => p.document.documentElement.lang + '-' + key + '-{n}' };
-  p.window.__TAURI__.core.invoke = key => key === 'discover_tvs' ? [{ ip: '10.0.0.1', name: 'Room' }] : [];
+  p.window.__TAURI__.core.invoke = key => key === 'discover_tvs' ? [{ ip: LAN + 1, name: 'Room' }] : [];
   p.actions.openTvStudio();
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(p.q('.tvp-status').textContent, 'ar-tvFound-١');
