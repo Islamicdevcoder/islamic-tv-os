@@ -356,6 +356,35 @@ test('Remote fallback applies the TV clock correction to labels without moving p
   }
 });
 
+test('every engine agrees on the Umm al-Qura date, Ramadan and the Eid eve Isha, with or without its own calendar', () => {
+  // The LG service runs on a Node without Islamic calendars. Load the same file as it does there.
+  const box = vm.createContext({});
+  vm.runInContext('delete globalThis.Intl;', box);
+  vm.runInContext(read('app/js/adhan.js'), box);
+  vm.runInContext(read('app/js/prayer.js'), box);
+  const bare = box.Prayer, day = 86400000;
+  const calendar = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura', { timeZone: 'UTC', day: 'numeric', month: 'numeric', year: 'numeric' });
+  const plain = h => [h.year, h.month + 1, h.day].join('-');
+  for (let t = Date.UTC(2024, 6, 7, 12); t < Date.UTC(2077, 10, 17); t += day) {
+    const at = new Date(t), ymd = [at.getUTCFullYear(), at.getUTCMonth(), at.getUTCDate()], o = {};
+    for (const p of calendar.formatToParts(at)) o[p.type] = parseInt(p.value, 10);
+    const want = [o.year, o.month, o.day].join('-');
+    assert.equal(plain(bare.hijriOf(...ymd)), want, at.toISOString());
+    assert.equal(plain(P.hijriOf(...ymd)), want);
+  }
+  // Published by ummulqura.org.sa: 1 Ramadan 1448 = 8 February 2027, 1 Shawwal = 9 March 2027.
+  assert.equal(plain(bare.hijriOf(2027, 1, 8)), '1448-9-1');
+  assert.equal(plain(bare.hijriOf(2027, 2, 9)), '1448-10-1');
+  for (const id of ['makkah', 'riyadh', 'madinah']) {
+    const times = [P, bare].map(lib => Array.from(lib.timesFor({}, new lib.Clock(lib.cityById(id), false), Date.UTC(2027, 2, 8, 9))));
+    assert.deepEqual(times[0], times[1], id);
+    assert.equal((times[1][5] - times[1][4]) / minute, 90, id + ' Eid eve');
+  }
+  // Outside the built-in years both older paths still answer.
+  assert.equal(P.hijriOf(2020, 3, 24).month, 8);
+  assert.ok(Math.abs(bare.hijriOf(2020, 3, 26).day - 3) <= 2);
+});
+
 test('Umm al-Qura evening interval and Hijri rollover follow the same adjusted Ramadan boundary', () => {
   const c = cityClock('makkah');
   for (const hijriAdjust of [-1, 0, 1]) {

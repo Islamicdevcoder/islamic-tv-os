@@ -569,11 +569,37 @@
 
   var hijriFmt;
   /**
-   * The Umm al-Qura date of a calendar day (month 0-based; the day may run past the month's end), as Android's ICU
-   * IslamicCalendar gives it: {day, month (0 = Muharram), year}. Where the engine has no Islamic calendars (Node 8's
-   * small ICU), the tabular (Kuwaiti) one, at most a day off.
+   * Umm al-Qura month lengths, 1446 to 1500 AH (7 July 2024 to 16 November 2077): one number a year, bit 0 = Muharram,
+   * set for a 30-day month. Built in, so the page, the LG service (Node 8 has no Islamic calendars) and older TV
+   * browsers agree on Ramadan, Eid and the Umm al-Qura Isha. Two sources confirm 1446 to 1450. Later years follow
+   * the calendar in today's browsers and Android: check them against the published one before May 2029.
+   */
+  var UQ_YEAR = 1446, UQ_FIRST_DAY = 19911; // 1 Muharram 1446, in days since 1970-01-01
+  var UQ_MONTHS = [
+    622, 1373, 2778, 1748, 1701, 2855, 2637, 1197, 1389, 2906, 1876, 3913, 3730, 3366, 2646, 854, 1717, 2986, 2962,
+    2853, 1675, 2715, 1370, 2778, 1460, 3497, 2898, 2714, 1334, 630, 1397, 2802, 1748, 1705, 1365, 685, 1213, 2490,
+    1396, 2921, 2898, 2709, 1325, 2653, 1242, 2777, 1714, 3733, 3626, 3222, 2350, 2733, 1386, 3429, 3402
+  ];
+  function builtInHijri(days) {
+    var left = days - UQ_FIRST_DAY;
+    if (!(left >= 0)) return null;
+    for (var i = 0; i < UQ_MONTHS.length; i++) {
+      for (var mo = 0; mo < 12; mo++) {
+        var length = 29 + (UQ_MONTHS[i] >> mo & 1);
+        if (left < length) return { day: left + 1, month: mo, year: UQ_YEAR + i };
+        left -= length;
+      }
+    }
+    return null;
+  }
+  /**
+   * The Umm al-Qura date of a calendar day (month 0-based; the day may run past the month's end):
+   * {day, month (0 = Muharram), year}. Outside the built-in years it comes from the engine's own calendar, or from
+   * the tabular (Kuwaiti) one where the engine has none, up to two days off.
    */
   function hijriOf(y, m, d) {
+    var known = builtInHijri(Math.floor(Date.UTC(y, m, d) / 86400000));
+    if (known) return known;
     try {
       if (hijriFmt === undefined) {
         var fmt = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura', { timeZone: 'UTC', day: 'numeric', month: 'numeric', year: 'numeric' });
