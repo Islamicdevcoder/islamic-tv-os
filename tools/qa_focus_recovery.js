@@ -143,11 +143,12 @@ function fixture(caps = { hasSatellite: true }, rtl = false, hidden = [], mode =
     button.setAttribute('data-focusable', '');
   }
   const noop = () => {};
+  let clock = 1000;
   const window = { innerHeight: 1080, addEventListener: noop, TvBridge: { getPlatformCapabilities: () => caps } };
   const api = launcher.runInNewContext({
     window, document, S, calls, M: { cursor: -1 }, DF: {}, ND: {}, RM: {}, DM: {}, CH: {}, PK: {},
     IS_TV: !!(caps.isAndroidTv || caps.hasLgApps || caps.hasSatellite), SCALE: 1, settingsAuthoritative: true,
-    setTimeout: noop, clearTimeout: noop, performance: { now: () => 1000 },
+    setTimeout: noop, clearTimeout: noop, performance: { now: () => clock },
     guardSafeMode: () => calls.push('guard'), T: key => key, bridge: () => assert.fail('Unexpected bridge call'),
     notifyUiSync: noop, syncHistory: noop, scheduleTick: noop, startCardTimer: noop, stopCardTimer: noop,
     syncGlobalNowPlaying: noop, audioState: noop, previewingAdhan: noop, emitV53: noop, reportRemoteNow: noop,
@@ -175,7 +176,7 @@ function fixture(caps = { hasSatellite: true }, rtl = false, hidden = [], mode =
   }
   patch(hidden, mode);
   api.setFocus(api.defaultFocus());
-  return { ...api, calls, patch, key, find, at, row, dock, document, window,
+  return { ...api, wait: ms => { clock += ms; }, calls, patch, key, find, at, row, dock, document, window,
     focus: id => api.setFocus(find(id)), click: (id, options) => stage.dispatch('click', { detail: 1, target: find(id), ...options }) };
 }
 
@@ -256,6 +257,18 @@ test('withdrawing a tile cannot turn the next OK into a launch, even on a tuner'
   f.at('ql-scholars');
   f.key(13);
   assert.equal(f.room(), 'youtube');
+});
+
+test('a settings change made earlier never costs a second OK', () => {
+  for (const [start, hidden, tile, room] of [['ql-adhkar', 'adhkar', 'ql-scholars', 'youtube'], ['ql-tv', 'channels', 'ql-quran', 'mushaf']]) {
+    const f = fixture();
+    f.focus(start);
+    f.patch([hidden]);
+    f.at(tile);
+    f.wait(1000);
+    f.key(13);
+    assert.equal(f.room(), room);
+  }
 });
 
 test('closing channels keeps the tested Quran fallback and does not accept a late Broadcast click', () => {

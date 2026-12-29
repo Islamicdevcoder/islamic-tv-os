@@ -669,10 +669,10 @@
       else Focus.roomMem.home = next;
     }
     if (Focus.cur && (!isUsable(Focus.cur) || !inLayer(Focus.cur))) setFocus(defaultFocus());
-    // A queued OK may still be for the withdrawn control, including when its
-    // whole room closed. Let the first OK settle on the new Home selection.
+    // An OK already on its way may be for the withdrawn control, including when
+    // its whole room closed. For one second it only settles on the new selection.
     if (before && Focus.cur && Focus.cur !== before && activeRoom === 'home' && Focus.cur.closest('#room-home') && inLayer(Focus.cur)) {
-      Focus.homeNeedsOK = true;
+      Focus.confirmUntil = performance.now() + 1000;
       pointerEnabled = false;
       if (hadNativeFocus && !familyOpen() && document.activeElement !== Focus.cur) Focus.cur.focus({ preventScroll: true });
     }
@@ -2657,7 +2657,7 @@
   }
 
   /* ══════════════════════════════════════════════════════════ focus engine (spatial D-pad) */
-  const Focus = { cur: null, roomMem: {}, tabbing: false, homeNeedsOK: false };
+  const Focus = { cur: null, roomMem: {}, tabbing: false, confirmUntil: 0 };
   // fable-010: in the phone layout the D-pad ring (.is-focused) shows only while the last input was a key press,
   // so a tap or a deep link never leaves a gold ring that looks like a selection. Focus.cur is still tracked.
   let keyInput = false;
@@ -2829,7 +2829,7 @@
     const scrollOp = !studio && (!opts || !opts.noScroll) ? computeScrollDelta(el, opts && opts.rect, opts && opts.scInfo) : null;
     if (Focus.cur && Focus.cur !== el) {
       Focus.cur.classList.remove('is-focused');
-      Focus.homeNeedsOK = false;
+      Focus.confirmUntil = 0;
     }
     Focus.cur = el;
     if (studio) {
@@ -3013,7 +3013,7 @@
 
   function activate(el, user) {
     if (!el) return;
-    Focus.homeNeedsOK = false;
+    Focus.confirmUntil = 0;
     invalidateFocusCache();
     el.classList.add('is-pressed');
     setTimeout(() => el.classList.remove('is-pressed'), 85);
@@ -7281,8 +7281,10 @@
       switch (k) {
         case 13:
           // Another OK can arrive before the first focus frame of a modal or overlay.
-          if (!isUsable(Focus.cur) || !inLayer(Focus.cur)) setFocus(defaultFocus());
-          else if (Focus.homeNeedsOK) Focus.homeNeedsOK = false;
+          if (!isUsable(Focus.cur) || !inLayer(Focus.cur)) {
+            setFocus(defaultFocus());
+            if (DF.open && !topModal()) dhikrFocusTap();
+          } else if (Focus.confirmUntil > performance.now()) Focus.confirmUntil = 0;
           else if (DF.open && !topModal()) {
             const act = Focus.cur && (Focus.cur.dataset.action || Focus.cur.dataset.act);
             if (act === 'df-prev' || act === 'df-next' || act === 'df-close' || act === 'dfPrev' || act === 'dfNext' || act === 'dfClose') activate(Focus.cur);
