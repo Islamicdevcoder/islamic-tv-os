@@ -679,10 +679,6 @@ test('the audio Retry button repeats a failed page lookup with the original reci
   assert.ok(h.A.getState().title.includes(data.getSurahByNumber(114).name));
   assert.match(h.A.getState().title, /Ayah 4$/);
   h.read = page;
-  h.emit('online');
-  await settle();
-  assert.equal(h.el.starts, 0);
-  assert.ok(h.st().playbackError);
   assert.equal(h.M.retryNow(), true);
   await settle();
   position(h.st().playingAyah, 604, 114, 4);
@@ -690,6 +686,30 @@ test('the audio Retry button repeats a failed page lookup with the original reci
   assert.ok(h.el.src.endsWith('/' + folder + '/114004.mp3'));
   assert.equal(h.el.starts, 1);
 });
+for (const native of [false, true]) {
+  test((native ? 'LG' : 'HTML') + ' a returning network resumes the exact ayah once after retries ran out', async () => {
+    for (const block of ['', 'pause', 'adhan', 'moved']) {
+      const h = setup({ native });
+      const starts = () => native ? h.native.length : h.el.starts;
+      const src = () => native ? h.native[h.native.length - 1].src : h.el.src;
+      await h.M.playFromAyah(114, 4, 604);
+      for (let attempt = 0; attempt <= 8; attempt++) {
+        if (native) h.audio('error'); else h.el.onerror();
+        if (attempt < 8) h.fire([5000, 15000, 30000, 60000][Math.min(attempt, 3)]);
+      }
+      assert.ok(h.st().playbackError);
+      if (block === 'pause') h.A.togglePlay('pause');
+      if (block === 'adhan') h.A.suspendForAdhan({ companionAdhan: true });
+      if (block === 'moved') await h.M.goToPage(42);
+      const before = starts();
+      for (let i = 0; i < 5; i++) h.emit('online');
+      await settle();
+      assert.equal(starts() - before, block ? 0 : 1, block || 'network return');
+      if (!block) assert.match(src(), /114004\.mp3$/);
+      else if (block !== 'moved') assert.equal(h.M.retryNow(), true, 'Retry still works after ' + block);
+    }
+  });
+}
 test('a failed audio search retries its ayah even with an unrelated reader retry pending', async () => {
   const h = setup();
   h.read = () => { throw Error('offline'); };

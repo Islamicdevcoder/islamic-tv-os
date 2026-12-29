@@ -637,7 +637,16 @@
   }
 
   let trackRetries = 0, trackRetryAt = 0, trackWatch = null, retryTrackInfo = null, retryOffset = 0;
+  // Where the reader was when the recitation failed. -1 after a Pause or an Adhan.
+  let retryNavigation = -1;
+  function holdRetry() { retryNavigation = -1; }
+  /** The network returned: repeat the failed ayah once, unless the reader paused or moved on. */
+  function networkRetry() {
+    if (retryNavigation !== navigation || !retryTrackInfo || !(trackRetryAt || state.playbackError)) return false;
+    return retryNow();
+  }
   function resetTrackRetry() {
+    retryNavigation = -1;
     clearTimeout(trackWatch);
     trackWatch = null;
     trackRetries = trackRetryAt = retryOffset = 0;
@@ -668,6 +677,7 @@
     // Exhausting automatic recovery releases the player. Manual Retry still
     // needs the failed clip, including the opening basmala before the ayah.
     retryTrackInfo = { ref, basmala: playingBasmala };
+    retryNavigation = navigation;
     state.playing = false;
     if (trackRetries >= 8) { playError(); return; }
     const delay = [5000, 15000, 30000, 60000][Math.min(trackRetries++, 3)];
@@ -774,6 +784,7 @@
         ref: data.verseIdToSurahAyah(verseId),
         restart: () => playPage(page, null, verseId, opts)
       };
+      retryNavigation = navigation;
       playError(state.pageError || state.error);
       return;
     }
@@ -1433,7 +1444,7 @@
   }
 
   window.MushafEngine = {
-    getKhatmahStats, markPageRead, markPagesReadUpTo, resolveAutoTheme, retryNow,
+    getKhatmahStats, markPageRead, markPagesReadUpTo, resolveAutoTheme, retryNow, networkRetry, holdRetry,
     downloadOfflineTafsirPack, getOfflineTafsirStatus, clearOfflineTafsirPack, lookupOfflineTafsir,
     init,
     loadPrefs,

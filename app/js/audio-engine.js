@@ -50,6 +50,7 @@
   const STALL_TIMEOUT_MS = 15000;
   const RADIO_BACKOFF_MS = [5000, 15000, 30000, 60000];
   const RADIO_MAX_RETRIES = 8;
+  const ONLINE_RETRY_GAP_MS = 5000;
   const RADIO_STABLE_MS = 20000;
   const NATIVE_LOADING_WATCHDOG_MS = 20000;
 
@@ -117,11 +118,21 @@
       if (event.key === ownershipKey) try { otherPlayback(JSON.parse(event.newValue)); } catch (_) {}
     });
     window.addEventListener('pagehide', () => remember(true));
-    // A network hint isn't a manual Retry. Leave in-flight loads, backoff and
-    // exhausted retry budgets alone. Mushaf manages its own recovery.
+    // The network is back: try now instead of waiting out a backoff or a spent
+    // retry budget. An explicit Pause, a load already in flight and an unconfirmed
+    // native stop are left alone, and a flapping connection gets one try per gap.
+    let lastOnlineRetry = -Infinity;
     window.addEventListener('online', () => {
-      if (!session || !listeningOwner || session.pauseRequested || session.retryStop) return;
-      if (state.error && !state.loading && !state.retryAt && radioRetryCount < RADIO_MAX_RETRIES) retryNow();
+      if (!listeningOwner || Date.now() - lastOnlineRetry < ONLINE_RETRY_GAP_MS) return;
+      let retried = false;
+      if (state.mode === 'mushaf') {
+        const mushaf = window.MushafEngine;
+        retried = !!(mushaf && mushaf.networkRetry && mushaf.networkRetry());
+      } else if (session && !session.pauseRequested && !session.retryStop && !nativePaused &&
+          (radioReconnectTimer || (state.error && !state.loading))) {
+        retried = retryNow();
+      }
+      if (retried) lastOnlineRetry = Date.now();
     });
     // Native LG playback has no HTML timeupdate event.
     setInterval(() => { if (nativeToken && state.playing) remember(false); }, 10000);
@@ -220,6 +231,8 @@
     }
     if (suspended) return suspended;
     suspended = interruptionSnapshot();
+    // A failed ayah must not retry over the Adhan when the network returns.
+    if (state.mode === 'mushaf' && window.MushafEngine && window.MushafEngine.holdRetry) window.MushafEngine.holdRetry();
     // A pending ayah lookup has no track to resume, but must still be
     // cancelled before its late response can start playback over Adhan.
     if (!suspended && !(state.mode === 'mushaf' && state.loading)) return null;
@@ -882,6 +895,9 @@
     };
     el.onpause = () => {
       if (!current() || retryTimer || radioReconnectTimer || !el.paused || el.ended || el.error) return;
+      // The system paused an Adhan that has not sounded yet. play() rejects next
+      // and its retries need the pending state. A user's Pause retires this attempt.
+      if (state.mode === 'adhan' && state.loading && !started) return;
       clearTimers();
       publish({playing:false,loading:false});
     };
@@ -892,7 +908,9 @@
       fallbackOrFail(token, 'تعذر تحميل الصوت');
     };
     el.onended = () => {
-      if (!current() || (!state.playing && !state.loading)) return;
+      // Some TV browsers report a pause just before the end. The Adhan still has
+      // to finish, so that the dua and the interrupted recitation follow it.
+      if (!current() || (!state.playing && !state.loading && state.mode !== 'adhan')) return;
       if (state.mode === 'radio') {
         console.warn('[AudioEngine] live radio stream ended:');
         fallbackOrFail(token, 'تعذر تحميل البث المباشر');
@@ -1512,6 +1530,7 @@
     if (command === 'pause' && !busy) {
       // A second Pause while temporarily quiet is still a change of intent.
       if (session && state.error) session.pauseRequested = true;
+      if (state.mode === 'mushaf' && window.MushafEngine && window.MushafEngine.holdRetry) window.MushafEngine.holdRetry();
       if (androidSession) androidBridge().nativeMediaPause();
       if (externalProxyId && !focusLoss && proxyPause !== 'user') {
         proxyPause = 'user';

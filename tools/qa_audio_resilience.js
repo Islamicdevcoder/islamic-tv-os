@@ -65,31 +65,41 @@ function player({ urls = ['A'], bridge, phone, fetch } = {}) {
     radio: opts => audio.playRadio(station, opts), surah: opts => audio.playSurah(reciter, 2, opts) };
 }
 
-test('online hints cannot restart loading or shorten a reconnect countdown', () => {
+test('a returning network tries once at once, a flapping one cannot start a storm', () => {
   const f = player();
   f.radio();
   f.listeners.online();
+  assert.equal(f.calls.length, 1, 'a load already in flight is left alone');
   f.media.onerror();
-  const due = f.state().retryAt;
-  for (let i = 0; i < 30; i++) {
+  for (let i = 0; i < 49; i++) {
     f.advance(100);
     f.listeners.online();
     if (f.media.onerror) f.media.onerror();
   }
-  assert.equal(f.calls.length, 1);
-  assert.equal(f.state().retryAt, due);
-  f.advance(1999);
-  assert.equal(f.calls.length, 1);
-  f.advance(1);
-  assert.deepEqual(f.calls[1], [5000, 'A']);
+  assert.deepEqual(f.calls, [[0, 'A'], [100, 'A']]);
+  f.advance(200);
+  assert.deepEqual(f.calls[2], [5100, 'A'], 'the normal backoff still runs');
   f.media.onerror();
   assert.equal(f.state().retryCount, 2);
   assert.equal(f.audio.retryNow(), true);
-  assert.deepEqual(f.calls[2], [5000, 'A']);
+  assert.deepEqual(f.calls[3], [5100, 'A']);
   assert.equal(f.state().retryCount, 0);
 });
 
-test('the two-source outage retains all eight backoffs and requires manual retry at exhaustion', () => {
+test('a long backoff ends as soon as the network returns', () => {
+  const f = player();
+  f.radio();
+  for (const ms of [5000, 15000, 30000]) { f.media.onerror(); f.advance(ms); }
+  f.media.onerror();
+  assert.equal(f.state().retryAt - 100000, 110000);
+  f.advance(1000);
+  f.listeners.online();
+  assert.deepEqual(f.calls[4], [51000, 'A']);
+  f.media.onplaying();
+  assert.equal(f.state().playing, true);
+});
+
+test('the two-source outage retains all eight backoffs, then waits for the network or a manual retry', () => {
   const f = player({ urls: ['A', 'B'] });
   f.radio();
   const times = [0, 5000, 20000, 50000, 110000, 170000, 230000, 290000, 350000];
@@ -99,11 +109,60 @@ test('the two-source outage retains all eight backoffs and requires manual retry
     f.media.onerror();
   }
   assert.ok(f.state().error);
-  f.listeners.online();
   f.advance(60000);
   assert.deepEqual(f.calls, times.flatMap(t => [[t, 'A'], [t, 'B']]));
-  assert.equal(f.audio.retryNow(), true);
+  for (let i = 0; i < 30; i++) f.listeners.online();
   assert.equal(f.calls.length, 19);
+  assert.deepEqual(f.calls[18], [410000, 'A']);
+  f.media.onplaying();
+  assert.equal(f.state().playing, true);
+});
+
+test('an explicit Pause after the last retry keeps a returning network quiet', () => {
+  const f = player();
+  f.radio();
+  for (const ms of [5000, 15000, 30000, 60000, 60000, 60000, 60000, 60000]) { f.media.onerror(); f.advance(ms); }
+  f.media.onerror();
+  assert.ok(f.state().error);
+  f.audio.togglePlay('pause');
+  f.listeners.online();
+  f.advance(60000);
+  assert.equal(f.calls.length, 9);
+});
+
+test('a page Adhan paused by the system before it sounds is retried, a paused one is not', async () => {
+  for (const user of [false, true]) {
+    const f = player();
+    f.media.playResult = Promise.reject(Object.assign(new Error('interrupted'), { name: 'AbortError' }));
+    f.audio.playAdhan('Fixture', ['alert'], 'adhan');
+    const paused = f.media.onpause;
+    if (user) f.audio.togglePlay('pause');
+    else f.media.paused = true;
+    if (paused) paused();
+    f.media.playResult = undefined;
+    await flush();
+    f.advance(5000);
+    assert.equal(f.calls.length, user ? 1 : 2);
+    if (!user) {
+      f.media.onplaying();
+      assert.equal(f.state().playing, true);
+    }
+  }
+});
+
+test('an Adhan whose browser reports a pause just before the end still finishes', () => {
+  const f = player();
+  f.radio();
+  f.media.onplaying();
+  f.audio.suspendForAdhan();
+  f.audio.playAdhan('Fixture', ['alert'], 'adhan');
+  f.media.onplaying();
+  f.media.paused = true;
+  f.media.onpause();
+  f.media.onended();
+  assert.equal(f.state().active, false);
+  assert.equal(f.audio.resumeAfterAdhan(), true);
+  assert.deepEqual(f.calls.map(c => c[1]), ['A', 'alert', 'A']);
 });
 
 test('callbacks from the failed source cannot confirm, end or fail its replacement', () => {
@@ -195,7 +254,6 @@ test('duplicate suspension around an Adhan preserves a pending retry and its abs
   assert.equal(f.audio.resumeAfterAdhan(), false);
   assert.equal(f.state().retryAt, deadline);
   assert.equal(f.state().retryCount, 2);
-  f.listeners.online();
   f.advance(6999);
   assert.equal(f.calls.length, 3);
   f.advance(1);
@@ -846,7 +904,7 @@ test('a page-only USB track keeps its page route, identity and bookmark through 
   assert.equal(f.calls.length, 2);
 });
 
-test('the eighth retry survives interruption without adding a ninth or reopening on a hint', () => {
+test('the eighth retry survives interruption without adding a ninth', () => {
   const f = player();
   f.radio();
   for (const ms of [5000, 15000, 30000, 60000, 60000, 60000, 60000]) {
@@ -861,7 +919,6 @@ test('the eighth retry survives interruption without adding a ninth or reopening
   f.advance(15000);
   assert.equal(f.calls.length, 9);
   f.media.onerror();
-  f.listeners.online();
   f.advance(60000);
   assert.equal(f.calls.length, 9);
   assert.ok(f.state().error);
