@@ -357,6 +357,23 @@ test('confirmed LG recitation resumes the interrupted ayah exactly once after Ad
   assert.equal(h.native.length, 2);
   assert.equal(h.native[1].src, h.native[0].src);
 });
+test('recitation returning after the Adhan leaves a page turned during the dua in place', async () => {
+  for (const moved of [false, true]) {
+    const h = setup();
+    await h.M.playFromAyah(1, 3, 1);
+    h.el.onplaying();
+    h.A.suspendForAdhan();
+    if (moved) await h.M.goToPage(3);
+    const at = h.st().rightPage;
+    assert.equal(h.A.resumeAfterAdhan(), true);
+    await settle();
+    await settle();
+    assert.equal(h.st().rightPage, at);
+    position(h.st().playingAyah, 1, 1, 3);
+    assert.match(h.el.src, /001003\.mp3$/);
+    assert.equal(h.el.starts, 2);
+  }
+});
 test('reconnect cannot undo Pause and a new reading selection after a failed ayah lookup', async () => {
   const h = setup();
   await h.M.goToPage(1);

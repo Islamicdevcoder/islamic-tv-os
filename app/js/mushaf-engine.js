@@ -1182,6 +1182,16 @@
     }
   }
 
+  /** Changes whenever the reader moves to another page or ayah. */
+  function readerPlace() { return navigation; }
+  /** Recite this ayah without moving the book, as when someone browses on during a recitation. */
+  async function playInBackground(ref) {
+    const token = await own();
+    if (token !== session) return;
+    repetitions = 0;
+    start(ref, token, { background: !isRefOnSpread(ref) });
+  }
+
   function playCurrentSpread() {
     const selected = !state.pendingTarget && state.repeatMode === 'page' && state.activeAyah;
     const target = state.pendingTarget || (selected && selected.page) || state.rightPage;
@@ -1531,7 +1541,7 @@
     setTheme,
     cycleTheme,
     toggleNightMode() { setTheme(state.theme === 'night' ? 'day' : 'night'); },
-    playFromAyah,
+    playFromAyah, playInBackground, readerPlace,
     playCurrentSpread,
     resumeAudio,
     togglePlay,

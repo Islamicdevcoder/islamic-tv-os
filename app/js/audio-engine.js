@@ -36,6 +36,7 @@
   // v5.3: gentle fade-in (Suhoor alarm); armed by setNextFadeIn() and applied by the next start()
   let pendingFadeMs = 0;
   let pendingVolume = 1;
+  let sourceVolume = 1; // what this source plays at once its fade ends (the Adhan has its own)
   let fadeTimer = null;
   const FADE_FLOOR = 0.04;
   // v5.3: "End of surah" browser fallback — one end per playback, even when both 'ended' and the watchdog see it
@@ -221,6 +222,7 @@
     // Leave Mushaf and scholar recovery to their own players.
     return { mode: state.mode, reciter: currentReciter, surah: currentSurahNum,
       time: offset(), stationId: currentRadioId, wasPlaying: state.playing || !!(session && state.loading), ref,
+      place: ref && window.MushafEngine.readerPlace ? window.MushafEngine.readerPlace() : null,
       resumeRetry: radioRetryCount ? { count: radioRetryCount, at: state.retryAt } : null,
       session, sleepEndsAt, endOfSurah: sleepEndOfSurah || !!(session && session.pendingEndOfSurah) };
   }
@@ -259,7 +261,9 @@
       return !!window.ScholarLibraries.resumeFromSnapshot(saved.scholar);
     }
     const s = saved.session;
-    if (saved.ref) window.MushafEngine.playFromAyah(saved.ref.surah, saved.ref.ayah, saved.ref.page);
+    // Someone who turned the page during the dua keeps it, and the recitation continues behind it.
+    if (saved.ref && saved.place != null && window.MushafEngine.readerPlace() !== saved.place) window.MushafEngine.playInBackground(saved.ref);
+    else if (saved.ref) window.MushafEngine.playFromAyah(saved.ref.surah, saved.ref.ayah, saved.ref.page);
     else {
       const options = Object.assign({}, s.options, {
         offset: saved.time, endOfSurah: saved.endOfSurah, resumeRetry: saved.resumeRetry
@@ -600,6 +604,7 @@
       publish({loading:true,error:null});
       return true;
     }
+    session.pauseRequested = false;
     resumeOffset = offset();
     radioRetryCount = urlIndex = 0;
     clearTimers();
@@ -625,7 +630,7 @@
     if (fadeTimer) { clearInterval(fadeTimer); fadeTimer = null; }
     if (restore) {
       const el = sharedEl || document.getElementById('tvAudio');
-      if (el) { try { el.volume = 1; } catch (_) {} }
+      if (el) { try { el.volume = sourceVolume; } catch (_) {} }
     }
   }
   function beginFade(el, ms, targetVol) {
@@ -701,6 +706,7 @@
     nativePaused = false;
     radioRetryCount = 0;
     clearTimers();
+    sourceVolume = 1;
     cancelFade(true);
     forceElement = false;
     currentLocal = null;
@@ -720,6 +726,7 @@
     nativePaused = false;
     radioRetryCount = 0;
     clearTimers();
+    sourceVolume = 1;
     cancelFade(true);
     forceElement = false;
     const el = getElement();
@@ -1247,6 +1254,8 @@
     publish({ sleepRemainingSec: 0, sleepEndOfSurah: false });
     // A scheduled Adhan may already own PCM before its start event arrives.
     if (forceElement && useNative()) stopAllPlayback({ pageOnly: true });
+    // A page Adhan finishes. Only what it interrupted stays off.
+    else if (state.mode === 'adhan' && (state.playing || state.loading)) suspended = recentStop = null;
     else stop();
     if (window.TvBridge && typeof window.TvBridge.setDisplayMode === 'function') {
       try { Promise.resolve(window.TvBridge.setDisplayMode(2)).catch(() => {}); } catch (_) {}
@@ -1478,7 +1487,7 @@
       currentRadioId = '';
     }
     const fadeMs = opts.fadeMs > 0 ? Math.min(120000, opts.fadeMs) : pendingFadeMs;
-    const targetVol = pendingVolume;
+    const targetVol = sourceVolume = pendingVolume;
     pendingFadeMs = 0;
     pendingVolume = 1;
     cancelFade(false);
@@ -1527,6 +1536,8 @@
     // During an interruption the transport can already be idle. A user's
     // Pause still cancels the deferred resume, including an LG stop snapshot.
     suspended = recentStop = null;
+    // Play after an earlier Pause is a new wish: the network may help it again.
+    if (session && !busy && command !== 'pause') session.pauseRequested = false;
     if (command === 'pause' && !busy) {
       // A second Pause while temporarily quiet is still a change of intent.
       if (session && state.error) session.pauseRequested = true;
@@ -1616,7 +1627,7 @@
       radioRetryCount = 0;
       nativePaused = true;
       clearTimers();
-      // A paused fade-in resumes at full volume rather than staying whisper-quiet.
+      // A paused fade-in resumes at the source's own volume rather than staying whisper-quiet.
       cancelFade(true);
       el.pause();
       publish({playing:false,loading:false,retryCount:0,retryAt:0});
@@ -1693,6 +1704,7 @@
         nativePaused = false;
         radioRetryCount = 0;
         clearTimers();
+        sourceVolume = 1;
         cancelFade(true);
         detachHandlers(getElement());
         activeUrls = [];

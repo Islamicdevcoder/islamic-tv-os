@@ -130,6 +130,55 @@ test('an explicit Pause after the last retry keeps a returning network quiet', (
   assert.equal(f.calls.length, 9);
 });
 
+test('Play or Retry after a Pause lets the network help again', () => {
+  for (const again of ['play', 'retry']) {
+    const f = player();
+    const drain = () => {
+      for (const ms of [5000, 15000, 30000, 60000, 60000, 60000, 60000, 60000]) { f.media.onerror(); f.advance(ms); }
+      f.media.onerror();
+      assert.ok(f.state().error);
+    };
+    f.radio();
+    drain();
+    f.audio.togglePlay('pause');
+    if (again === 'play') f.audio.togglePlay('play'); else f.audio.retryNow();
+    drain();
+    const before = f.calls.length;
+    f.listeners.online();
+    assert.equal(f.calls.length, before + 1, again);
+  }
+});
+
+test('a paused Adhan resumes at its own volume, and the next source starts at full volume', () => {
+  const f = player();
+  f.audio.playAdhan('Fixture', ['alert'], 'adhan', 25);
+  f.media.onplaying();
+  f.advance(3000);
+  assert.equal(f.media.volume, 0.125);
+  f.audio.togglePlay('pause');
+  assert.equal(f.media.volume, 0.125);
+  f.audio.togglePlay('play');
+  assert.equal(f.media.volume, 0.125);
+  f.radio();
+  assert.equal(f.media.volume, 1);
+});
+
+test('a sleep timer that ends during a page Adhan lets it finish and keeps the rest off', () => {
+  const f = player();
+  f.surah();
+  f.media.onplaying();
+  f.audio.setSleepTimer(1);
+  f.audio.suspendForAdhan();
+  f.audio.playAdhan('Fixture', ['alert'], 'adhan');
+  f.media.onplaying();
+  for (let i = 0; i < 7; i++) { f.media.currentTime += 10; f.advance(10000); }
+  assert.equal(f.state().playing, true);
+  assert.equal(f.state().mode, 'adhan');
+  f.media.onended();
+  assert.equal(f.audio.resumeAfterAdhan(), false);
+  assert.equal(f.state().active, false);
+});
+
 test('a page Adhan paused by the system before it sounds is retried, a paused one is not', async () => {
   for (const user of [false, true]) {
     const f = player();
