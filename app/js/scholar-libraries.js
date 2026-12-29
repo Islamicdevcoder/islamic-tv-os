@@ -2468,8 +2468,21 @@
     }
     spSyncExternalState(false);
   }
+  // The iframe's own Play bypasses our button. Keep it unmounted until
+  // Android returns the pending Play, including a change of episode.
+  function waitForPhoneAdhan() {
+    var ae = window.AudioEngine;
+    if (!ae || !ae.nativeAdhanPlaying || !ae.nativeAdhanPlaying()) return false;
+    if (SP.yt) {
+      try { SP.yt.destroy(); } catch (_) {}
+      SP.yt = null;
+      SP.ytReady = false;
+    }
+    return true;
+  }
   function mountYtPlayer(vid, startSec, token) {
     ensurePlayerDom();
+    if (waitForPhoneAdhan()) { spRenderUi(); return; }
     // A fresh iframe binds every callback to one episode, including late ENDED events.
     function current(ev) {
       if (!SP.active || token !== SP.playToken || vid !== SP.vid || !ev || ev.target !== SP.yt) return false;
@@ -2481,7 +2494,7 @@
     SP.pendingVid = vid;
     SP.pendingStart = startSec || 0;
     ensureYtApi(function (ok) {
-      if (!SP.active || token !== SP.playToken) return;
+      if (!SP.active || token !== SP.playToken || waitForPhoneAdhan()) return;
       if (!ok || !window.YT || typeof window.YT.Player !== 'function') {
         SP.loading = false;
         SP.playing = false;
@@ -2513,7 +2526,7 @@
           playerVars: vars,
           events: {
             onReady: function (ev) {
-              if (!current(ev)) return;
+              if (!current(ev) || waitForPhoneAdhan()) return;
               SP.ytReady = true;
               spConfigureIframe();
               try { if (SP.playIntent) ev.target.playVideo(); else ev.target.pauseVideo(); } catch (_) {}
@@ -2622,7 +2635,7 @@
     SP.playIntent = false;
     SP.playing = false;
     SP.loading = false;
-    try { if (SP.yt && SP.ytReady && typeof SP.yt.pauseVideo === 'function') SP.yt.pauseVideo(); } catch (_) {}
+    try { if (!waitForPhoneAdhan() && SP.yt && SP.ytReady && typeof SP.yt.pauseVideo === 'function') SP.yt.pauseVideo(); } catch (_) {}
     spSyncExternalState(false);
   }
   function spResume() {
@@ -2635,6 +2648,7 @@
     }
     SP.loading = true;
     SP.error = '';
+    if (waitForPhoneAdhan()) { spSyncExternalState(false); return; }
     try {
       if (SP.yt && SP.ytReady && typeof SP.yt.playVideo === 'function') SP.yt.playVideo();
       else if (!SP.yt) mountYtPlayer(SP.vid, SP.positionSec, ++SP.playToken);

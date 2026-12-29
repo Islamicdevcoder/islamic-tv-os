@@ -557,9 +557,9 @@ public final class QuranMediaService extends PlaybackService {
         startForeground(ID, controls());
         if (playWhenReady) {
             // Android 15 requires a foreground service before requesting focus.
-            // WebView takes focus itself for an ayah or a recording it plays. A
+            // WebView takes focus itself for an ayah, recording or lesson. A
             // second request from the proxy makes the two pause each other.
-            boolean pageOwnsFocus = "mushaf".equals(proxyKind) || "local".equals(proxyKind);
+            boolean pageOwnsFocus = "mushaf".equals(proxyKind) || "local".equals(proxyKind) || "scholar".equals(proxyKind);
             if (!pageOwnsFocus && !requestFocus(AudioManager.AUDIOFOCUS_GAIN)) {
                 proxyRemotePause("focus-denied", false);
                 return;

@@ -1036,6 +1036,16 @@
     }
     watchTrack(el, ref, token);
     el.onwaiting = el.onstalled = () => { if (current()) external(true); };
+    // WebView itself can pause on another app's focus gain. This is
+    // not a stalled connection. A retry would take focus back.
+    el.onpause = () => {
+      if (!current() || !el.paused || el.ended || el.error) return;
+      clearTimeout(trackWatch);
+      clearRetryTimer();
+      state.playing = false;
+      external();
+      notify();
+    };
     el.onerror = () => {
       if (!current()) return;
       clearRetryTimer();

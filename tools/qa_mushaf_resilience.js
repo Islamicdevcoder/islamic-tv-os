@@ -374,6 +374,20 @@ test('recitation returning after the Adhan leaves a page turned during the dua i
     assert.equal(h.el.starts, 2);
   }
 });
+test('an ayah another app silenced stays paused until Play', async () => {
+  const h = setup();
+  await h.M.playFromAyah(2, 5, 2);
+  h.el.onplaying();
+  h.el.paused = true; // Chromium pauses the element when another app takes the sound
+  h.el.onpause();
+  assert.equal(h.A.getState().playing, false);
+  assert.throws(() => h.fire(15000), /no timer/, 'a stall check would take the sound back');
+  assert.equal(h.el.starts, 1);
+  h.A.togglePlay('play');
+  await settle();
+  assert.equal(h.el.starts, 2);
+  position(h.st().playingAyah, 2, 2, 5);
+});
 test('reconnect cannot undo Pause and a new reading selection after a failed ayah lookup', async () => {
   const h = setup();
   await h.M.goToPage(1);

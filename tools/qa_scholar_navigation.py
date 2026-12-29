@@ -354,6 +354,31 @@ def phone(c, lang, theme, width):
     print('PASS phone', lang, theme, width, 'long lists, browser Back and one visible scholar')
 
 
+def adhan(c):
+    """On Android a lesson must not take the speaker from the phone's own Adhan. The YouTube player is a stand-in."""
+    c.load('phone')
+    c.js("""(()=>{
+      window.made=[]; window.sounding=true;
+      window.YT={PlayerState:{ENDED:0,PLAYING:1,PAUSED:2,BUFFERING:3,CUED:5},Player:function(host,o){
+        made.push(o.videoId); this.destroy=()=>made.push('gone'); this.playVideo=()=>{}; this.pauseVideo=()=>{};
+        this.getIframe=()=>null; this.getCurrentTime=()=>0; this.getDuration=()=>0;}};
+      window.IslamicAndroid={isNativeAdhanPlaying:()=>sounding};
+      return lib().resumeFromSnapshot({sid:'huwayni',vid:'abcdefghijk',positionSec:5})})()""")
+    c.settle()
+    c.check("lib().isPlaying() && made.length===0")
+    # The media service answers a waiting Play with a pause, and sends Play when the Adhan ends.
+    c.js("window.fromService=type=>lib().handleNativeMediaEvent({source:'proxy',type});fromService('remote-pause');1")
+    c.check("made.length===0")
+    c.js("sounding=false;fromService('remote-play');1")
+    c.wait("made.length===1")
+    c.js("sounding=true;fromService('remote-pause');1")
+    c.check("made.join()==='abcdefghijk,gone'")
+    c.js("sounding=false;fromService('remote-play');1")
+    c.wait("made.filter(x=>x!=='gone').length===2")
+    c.js("lib().stopPlayer();1")
+    print('PASS a lesson waits for the phone Adhan, then plays')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--screenshots', type=Path)
@@ -367,6 +392,7 @@ def main():
         offline(c)
         tv(c)
         saved_place(c)
+        adhan(c)
         for theme, lang, width in zip(THEMES, ('en', 'ur', 'fr', 'ar', 'de'), (390, 360, 320, 390, 360)):
             phone(c, lang, theme, width)
 
