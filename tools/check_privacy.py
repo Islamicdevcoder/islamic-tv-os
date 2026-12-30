@@ -34,7 +34,7 @@ for name in filter(None, paths):
         print('Restricted tracked filename')
         continue
     # Scholar titles also contain ordinary Arabic words with matching substrings.
-    prose = name in ('app/js/i18n.js', 'tools/wallpaper/wallpaper-sky.js') or name.startswith('app/assets/library/scholars/')
+    prose = name in ('app/js/i18n.js', 'tools/wallpaper/wallpaper-sky.js') or name.startswith('app/assets/library/scholars/') or name == 'app/assets/library/heweny-library.json'
     audio = translated if prose else policy
     data = p.read_bytes()
     if b'\0' in data:
