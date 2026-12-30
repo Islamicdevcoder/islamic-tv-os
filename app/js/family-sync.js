@@ -42,7 +42,7 @@
   var TAB_CATALOG = [
     { id: 'mushaf', key: 'mushaf' }, { id: 'audio', key: 'tabListen' },
     { id: 'adhkar', key: 'nav.adhkar' }, { id: 'youtube', key: 'nav.scholars' },
-    { id: 'channels', key: 'nav.live' }, { id: 'qibla', key: 'qiblaLabel' }
+    { id: 'channels', key: 'pn.channels' }, { id: 'qibla', key: 'qiblaLabel' }
   ];
 
   /* ═══════════════════════════════════════════════════ ES5 utilities */
@@ -843,8 +843,9 @@
       if (t === 'qibla') rules.push('#qibla-btn, #set-qibla, [data-action="openQibla"] { display:none !important; }');
       if (t === 'library') rules.push('[data-action="openBooks"] { display:none !important; }');
       if (t === 'adhkar') rules.push('#nd-qs-sleep, [data-action="openAdhkar"] { display:none !important; }');
-      // Live and the TV section close together; sections.js hides their tabs and tiles.
-      rules.push('.room[data-room="' + t + '"]' + (t === 'channels' ? ', .room[data-room="tv"]' : '') + ' { display: none !important; }');
+      // Live also holds the radios, so it stays while either part is shown; sections.js hides the parts, tabs and tiles.
+      if (t !== 'channels') rules.push('.room[data-room="' + t + '"] { display: none !important; }');
+      else rules.push((list.indexOf('audio') >= 0 ? '.room[data-room="channels"], ' : '') + '.room[data-room="tv"] { display: none !important; }');
     }
     if (!el) {
       el = document.createElement('style');

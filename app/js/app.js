@@ -17,7 +17,7 @@
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const pad = (n) => (n < 10 ? '0' : '') + n;
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-  const APP_VERSION = (document.documentElement && document.documentElement.getAttribute('data-app-version')) || '6.7.0';
+  const APP_VERSION = (document.documentElement && document.documentElement.getAttribute('data-app-version')) || '6.7.1';
   /** v5.3: tells local-quran.js / ramadan-mode.js what changed ('itv:room', 'itv:settings', …) without coupling. */
   function emitV53(name, detail) {
     try { window.dispatchEvent(new CustomEvent('itv:' + name, { detail: detail || {} })); } catch (_) {}
@@ -516,9 +516,9 @@
   function refreshDynamicI18nLabels() {
     platformLabels();
     if (typeof refreshQuickLaunch === 'function' && $('#ql-mushaf-sub')) refreshQuickLaunch();
+    if (AU.radios) { renderRadios(); markCurrentRadio(audioState()); }
     if (AU.built) {
       const focused = Focus.cur && Focus.cur.matches('#adhkar-switch .chip') ? Focus.cur.dataset : null;
-      renderRadios();
       renderPlayer();
       renderAdhkarSwitch();
       if (AU.tab === 'adhkar') renderAdhkar();
@@ -633,6 +633,8 @@
     }, 0);
   }
   function hiddenRoom(name) { return SEC.closed(name); }
+  /** A part the family hid. Live stays open for its radios when only the channels are hidden. */
+  function familyOff(name) { return SEC.isOff(name); }
   /** The TV section holds apps and inputs, so Simple Mode leaves it out. */
   function advancedOnly(name) { return name === 'tv' && S.uiMode === 'simple'; }
   function applyUiMode(mode) {
@@ -657,7 +659,7 @@
     if (hiddenRoom('library') && topModal() === $('#books-modal')) closeModal();
     if (hiddenRoom('qibla') && topModal() === $('#qibla-modal')) closeModal();
     if (hiddenRoom('adhkar') && DF.open) closeDhikrFocus();
-    if (hiddenRoom('channels') && topModal() === $('#picker-modal') && PK.tag === 'stream') closeModal();
+    if (familyOff('channels') && topModal() === $('#picker-modal') && PK.tag === 'stream') closeModal();
     if (hiddenRoom(activeRoom) || advancedOnly(activeRoom)) {
       showRoom('home');
     } else if (changed && activeRoom === 'youtube') {
@@ -735,7 +737,7 @@
     YT.filtersBuilt = false;
     YT.cache = {};
     if (activeRoom === 'youtube') ROOM_ENTER.youtube();
-    if (AU.built) { renderRadios(); markCurrentRadio(audioState()); }
+    if (AU.radios) { renderRadios(); markCurrentRadio(audioState()); }
     renderLive();
     if (CH.seen) { CH.at = 0; if (activeRoom === 'tv' || (activeRoom === 'channels' && liveFromDish())) enterTv(); }
     refreshQuickLaunch();
@@ -3001,7 +3003,7 @@
     else if (activeRoom === 'youtube') el = extFocus('youtube') || firstUsable('#yt-grid .yt-card') || firstUsable('#yt-filters .chip.is-on');
     else if (activeRoom === 'audio') el = firstUsable('#audio-tabs .seg-btn.is-on');
     else if (activeRoom === 'adhkar') el = firstUsable('#adhkar-switch .chip.is-on');
-    else if (activeRoom === 'channels') el = firstUsable('#ch-fav [data-focusable]') || firstUsable('.pc-studio .pc-tab.is-on', room);
+    else if (activeRoom === 'channels') el = firstUsable('#ch-fav [data-focusable]') || firstUsable('#radio-grid [data-focusable]') || firstUsable('.pc-studio .pc-tab.is-on', room);
     else if (activeRoom === 'tv') el = firstUsable('#apps-row [data-focusable]') || firstUsable('#sat-grid [data-focusable]');
     return el || firstUsable('[data-focusable]', room) || $('#dock .dock-tab.is-active');
   }
@@ -3536,7 +3538,7 @@
   function npRoom(st) {
     const room = st.mode === 'mushaf' ? 'mushaf' : st.originRoom;
     if (room === 'scholars' || room === 'youtube' || room === 'mushaf') return room;
-    return 'audio';
+    return st.mode === 'radio' ? 'channels' : 'audio';
   }
   /** The "open" button carries the name of the section it goes to. */
   const npTab = (st) => T(SEC.labelOf(SEC.of(ROOM_ALIAS[npRoom(st)] || npRoom(st))));
@@ -3569,6 +3571,12 @@
     const resume = $('#audio-resume'), retry = $('#audio-retry');
     const failed = !!(st && st.mode === 'radio' && (st.error || st.retryAt || st.retryCount));
     if (resume.hidden === !!last || retry.hidden === failed) invalidateFocusCache();
+    // "Continue" sits with what it continues: a station in Live, a recitation in Quran.
+    const host = last && last.source === 'radio' ? $('#live-radio') : $('#audio-listen');
+    if (resume.parentNode !== host) {
+      host.insertBefore(resume, host.id === 'live-radio' ? retry : host.firstChild);
+      invalidateFocusCache();
+    }
     resume.hidden = !last;
     if (last) $('span', resume).textContent = T('resumeListening') + ' · ' + (last.title || T('holyQuran'));
     retry.hidden = !failed;
@@ -4560,14 +4568,12 @@
       const now = Date.now();
       AU.surah = P && clock && P.isFriday(clock, now) ? 18 : (P && clock && now >= daySchedule(now).T0[5] ? 67 : 1);
       syncAutoAdhkarGroup();
-      renderRadios();
       renderPlayer();
       renderAdhkarSwitch();
     } else {
       syncAutoAdhkarGroup();
     }
     if (AU.tab === 'adhkar') renderAdhkar();
-    markCurrentRadio(audioState());
   }
   /** On a computer an emptied list says so and opens the page that fills it again. */
   function noneShown(part) {
@@ -4588,6 +4594,12 @@
       : noneShown('radios') || '<p class="room-note">' + esc(T('dt.noneShown')) + '</p>';
     invalidateFocusCache();
     if (focusArg != null && inLayer(grid)) setFocus(byArg(grid, focusArg) || defaultFocus(), { noScroll: true });
+  }
+  /** Live opened for its radios: the station that is playing, or the first one. */
+  function focusRadios() {
+    if (activeRoom !== 'channels') return;
+    const el = firstUsable('#radio-grid .is-current') || firstUsable('#radio-grid [data-focusable]');
+    if (el) setFocus(el);
   }
   function markCurrentRadio(st) {
     const stopLbl = '■ ' + T('stop');
@@ -5010,6 +5022,9 @@
     platformLabels();
     if (liveFromDish()) enterTv(); // reads the dish channels, then draws Live again
     renderLive();
+    syncListeningControls(audioState());
+    if (!AU.radios) { AU.radios = true; renderRadios(); }
+    markCurrentRadio(audioState());
   }
   function enterTv() {
     const caps = capabilities();
@@ -5101,7 +5116,7 @@
    * never the result of OK on a channel: the user picks it here. After a failed tuner lookup, Retry comes first.
    */
   function askStream(id) {
-    if (hiddenRoom('channels')) return;
+    if (familyOff('channels')) return;
     const ch = channelById(id);
     if (!ch) return;
     const dish = capabilities().hasSatellite, items = [];
@@ -5165,7 +5180,7 @@
     if (!ch) return;
     const name = channelText(ch, 'name'), link = channelLink(ch);
     guardSafeMode(() => {
-      if (hiddenRoom('channels')) return;
+      if (familyOff('channels')) return;
       if (link && canOpenLive(ch)) {
         toast(() => T('tstOpeningLive', { name }));
         return Promise.resolve(IS_TV && !capabilities().isAndroidTv ? bridge('openWebOnTv', link) : openExternal(link)).then((ok) => { if (!ok) toast(T('tstChannelFail')); });
@@ -5175,14 +5190,14 @@
     }, name);
   }
   function openFav(id) {
-    if (hiddenRoom('channels')) return;
+    if (familyOff('channels')) return;
     const ch = channelById(id);
     if (!ch) return;
     const s = CH.sat[ch.id];
     if (s) {
       toast(() => T('tstOpenSat', { name: channelText(ch, 'name'), n: N(s.number) }));
       guardSafeMode(() => {
-        if (hiddenRoom('channels')) return;
+        if (familyOff('channels')) return;
         return bridge('openChannel', s.id).then(ok => { if (!ok) toast(T('tstChannelFail')); });
       }, channelText(ch, 'name'));
     } else if (s === undefined && !CH.failed) {
@@ -5223,12 +5238,12 @@
   /** Rooted LG: straight to the tuner. */
   function openLiveTv() {
     guardSafeMode(() => {
-      if (hiddenRoom('channels')) return;
+      if (familyOff('channels')) return;
       const verified = S.safeMode;
       toast(T('tstOpeningLiveTv'));
       return bridge('getCatalogue').then((res) => {
         // A family update can arrive while the tuner list is in flight.
-        if (hiddenRoom('channels') || (S.safeMode && !verified)) return;
+        if (familyOff('channels') || (S.safeMode && !verified)) return;
         const inputs = (res && Array.isArray(res.inputs)) ? res.inputs : [];
         const tuner = inputs.find(isTuner);
         const launch = tuner ? bridge('openInput', tuner.id) : bridge('openApp', 'com.webos.app.livetv');
@@ -6943,6 +6958,7 @@
       const room = npRoom(st);
       showRoom(room);
       if (room === 'audio') setFocus(defaultFocus());
+      if (room === 'channels') focusRadios();
     },
     resumeLast: () => { if (!ae('resumeLastListening', DATA.radios)) toast(T('playFailed')); },
     retryAudio: () => { if (!ae('retryNow')) toast(T('playFailed')); },
@@ -7786,7 +7802,9 @@
                 if (MJ.open) closeMasjid();
                 // The Studio's channels button means the dish channels, which are in the TV section.
                 showRoom(pl.room === 'channels' && SEC.hasTv && !advancedOnly('tv') ? 'tv' : pl.room || 'home');
-                if (pl.room === 'audio' && pl.view) ACTIONS.audioTab(pl.view);
+                // "Open the radios" on the phone or the Studio says "audio, listen view"; the radios are in Live.
+                if (pl.room === 'audio' && pl.view === 'listen' && !familyOff('audio')) { showRoom('channels'); focusRadios(); }
+                else if (pl.room === 'audio' && pl.view) ACTIONS.audioTab(pl.view);
               }
             } else if (act === 'play-surah') {
               const recId = pl.reciter || S.audioReciter || (DATA.reciters[0] && DATA.reciters[0].id);
@@ -8618,7 +8636,7 @@
       activeRoom: () => activeRoom,
       hiddenRoom: (name) => hiddenRoom(name) || advancedOnly(name),
       /** Family "hidden sections" only (mushaf, adhkar, youtube, audio, channels, qibla, library). */
-      familyHidden: (name) => hiddenRoom(name),
+      familyHidden: (name) => familyOff(name),
       /** Safe Mode: runs fn after the parent PIN (or straight away when Safe Mode is off), once settings are loaded. */
       guard: (fn, label) => guardSafeMode(fn, label || T('safeVerifySettings')),
       /**

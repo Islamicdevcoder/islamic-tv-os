@@ -1,0 +1,4 @@
+Islamic TV OS 6.7.1
+• Quran radio is back in Live, under the channels on one page.
+• The surah player has its own row in Quran.
+• Channels without an online stream are no longer listed.

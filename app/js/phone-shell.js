@@ -123,10 +123,8 @@
   /* ── family hidden sections and Safe Mode ────────────────────────── */
   function hidden(id) { var a = app(); return !!(a && a.familyHidden(id)); }
   function tabHidden(t) { return t.id !== 'home' && !SEC.openRooms(t.id).length; }
-  /** Quran holds the surahs and juz' of the Mushaf, and the radio; a hidden part leaves the tab. */
-  function quranSegs() {
-    return (hidden('mushaf') ? [] : ['surah', 'juz']).concat(hidden('audio') ? [] : ['radio']);
-  }
+  /** Quran holds the surahs and juz' of the Mushaf; the surah player has its own row. The radios are in Live. */
+  function quranSegs() { return hidden('mushaf') ? [] : ['surah', 'juz']; }
   function safeOn() { var a = app(), st = a && a.state(); return !!(st && st.safeMode); }
   /**
    * Anything that changes settings asks for the parent PIN in Safe Mode, exactly like the app's Settings dialog.
@@ -255,9 +253,8 @@
       if (!ST.active) return false;
       if (ST.sheet || ST.menu) { closeOverlays(); return true; }
       if (ST.route) { closeRoute(); return true; }
-      if (ST.view === 'shell' && ST.tab === 'quran' && ST.quranSeg === 'radio' && ST.radioOrigin) {
+      if (ST.view === 'shell' && ST.tab === 'live' && ST.radioOrigin) {
         var from = ST.radioOrigin;
-        ST.quranSeg = from.segment;
         goTab(from.tab);
         returnToList(from);
         return true;
@@ -751,7 +748,7 @@
     var scr = $('#pn-quran');
     if (!st || !scr) return;
     var input = $('#pn-surah-q', scr);
-    // The search field leaves the DOM on the Juz and Radio tabs.
+    // The search field leaves the DOM on the Juz tab.
     if (input) ST.surahQuery = input.value;
     var editing = input && input === document.activeElement;
     var lp = st.lastPage || st.khatmah.lastPage || 1;
@@ -759,7 +756,7 @@
     var pct = Math.min(100, Math.round(Math.max(st.khatmah.doneJuz.length / 30, (st.khatmah.lastPage - 1) / 603) * 100));
     var segs = quranSegs();
     if (segs.indexOf(ST.quranSeg) < 0) ST.quranSeg = segs[0] || 'surah';
-    var seg = ST.quranSeg, names = { surah: 'pn.surahs', juz: 'pn.juzs', radio: 'pn.radios' };
+    var seg = ST.quranSeg, names = { surah: 'pn.surahs', juz: 'pn.juzs' };
     scr.innerHTML = appbar(T('nav.quran'), T('pn.quranSub')) +
       (hidden('mushaf') ? '' : '<section class="pn-section first"><div class="pn-feature" style="' + artVar(MUSHAF_ART[st.theme] || MUSHAF_ART.def) + '">' +
         '<span class="eyebrow">' + esc(T(lp > 1 ? 'pn.continueReading' : 'pn.startReading')) + '</span>' +
@@ -772,13 +769,14 @@
         '<span class="pn-lead-ic">' + ic('users') + '</span>' +
         '<span class="t"><b>' + esc(T('khatmahTitle')) + '</b><span class="num">' + esc(T('pn.khatmahProg', { p: pctText(pct), page: N(st.khatmah.lastPage) })) + '</span>' +
         '<span class="pn-progress mini"><i style="width:' + pct + '%"></i></span></span>' + ic('chev', 'chev flip') + '</button></div></section>') +
+      (hidden('audio') ? '' : '<section class="pn-section' + (hidden('mushaf') ? ' first' : '') + '"><div class="pn-card pn-list"><button type="button" class="pn-row" data-pn="room" data-arg="audio">' +
+        '<span class="pn-lead-ic">' + ic('headphones') + '</span><span class="t"><b>' + esc(T('pn.surahPlayer')) + '</b><span>' + esc(T('pn.surahPlayerSub')) + '</span></span>' + ic('chev', 'chev flip') + '</button></div></section>') +
       (segs.length > 1 ? '<section class="pn-section"><div class="pn-seg" role="tablist" aria-label="' + esc(T('nav.quran')) + '">' + segs.map(function (id) {
         return '<button type="button" role="tab" id="pn-seg-' + id + '" aria-controls="pn-quran-list" tabindex="' + (seg === id ? 0 : -1) +
           '" data-pn="quranSeg" data-arg="' + id + '" aria-selected="' + (seg === id) + '">' + esc(T(names[id])) + '</button>';
       }).join('') + '</div></section>' : '') +
-      '<section class="pn-section' + (hidden('mushaf') ? ' first' : '') + '" id="pn-quran-list"' +
-        (segs.length > 1 ? ' role="tabpanel" aria-labelledby="pn-seg-' + seg + '"' : '') + '>' +
-        (seg === 'juz' ? juzHtml(st) : seg === 'radio' ? radiosHtml() : surahsHtml()) + '</section>';
+      (segs.length ? '<section class="pn-section" id="pn-quran-list" role="tabpanel" aria-labelledby="pn-seg-' + seg + '">' +
+        (seg === 'juz' ? juzHtml(st) : surahsHtml()) + '</section>' : '');
     var search = $('#pn-surah-q', scr);
     if (search && ST.surahQuery) {
       search.value = ST.surahQuery;
@@ -934,7 +932,7 @@
       if (!groups[k]) { groups[k] = []; order.push(k); }
       groups[k].push(r);
     });
-    var html = order.map(function (k) {
+    return order.map(function (k) {
       return '<p class="pn-grp">' + esc(T('pn.cat.' + k)) + '</p><ul class="pn-list pn-card">' + groups[k].map(function (r) {
         // The active station stays selected while paused or reconnecting.
         // Tapping its row stops it. Pause and resume live in the mini player.
@@ -946,14 +944,9 @@
           '</button></li>';
       }).join('') + '</ul>';
     }).join('');
-    if (!hidden('audio')) {
-      html += '<ul class="pn-list pn-card pn-gap"><li><button type="button" class="pn-row" data-pn="room" data-arg="audio">' +
-        '<span class="pn-lead-ic">' + ic('headphones') + '</span><span class="t"><b>' + esc(T('pn.surahPlayer')) + '</b><span>' + esc(T('pn.surahPlayerSub')) + '</span></span>' + ic('chev', 'chev flip') + '</button></li></ul>';
-    }
-    return html;
   }
 
-  /* Live */
+  /* Live: the channels, then the radios. The family can hide either part. */
   function renderLive() {
     var a = app();
     var scr = $('#pn-live');
@@ -963,8 +956,10 @@
         (c.art ? '<img class="pn-thumb" src="' + esc(c.art) + '" alt="" loading="lazy" decoding="async">' : '<span class="pn-lead-ic">' + ic('tv') + '</span>') +
         '<span class="t"><b>' + esc(c.name) + '</b>' + (c.subtitle ? '<span>' + esc(c.subtitle) + '</span>' : '') + '</span>' + ic('chev', 'chev flip') + '</button></li>';
     }).join('');
+    var none = '<p class="pn-note">' + esc(T('dt.noneShown')) + '</p>', tv = !hidden('channels'), radio = !hidden('audio');
     scr.innerHTML = appbar(T('nav.live'), T('sec.liveSub')) + '<section class="pn-section first" id="pn-live-list">' +
-      (list ? '<ul class="pn-list pn-card">' + list + '</ul>' : '<p class="pn-note">' + esc(T('dt.noneShown')) + '</p>') +
+      (tv ? (radio ? '<div class="pn-sechead"><h2>' + esc(T('pn.channels')) + '</h2></div>' : '') + (list ? '<ul class="pn-list pn-card">' + list + '</ul>' : none) : '') +
+      (radio ? (tv ? '<div class="pn-sechead" id="pn-live-radio"><h2>' + esc(T('pn.radios')) + '</h2></div>' : '') + (radiosHtml() || none) : '') +
       '<ul class="pn-list pn-card pn-gap"><li><button type="button" class="pn-row" data-pn="room" data-arg="channels">' +
         '<span class="pn-lead-ic">' + ic('layers') + '</span><span class="t"><b>' + esc(T('dt.content')) + '</b><span>' + esc(T('dt.contentHint')) + '</span></span>' + ic('chev', 'chev flip') + '</button></li></ul></section>';
   }
@@ -1343,7 +1338,7 @@
     requestAnimationFrame(function () {
       var a = app();
       if (!ST.active || a.activeRoom() !== room || a.topModal()) return;
-      var target = room === 'audio' ? $('#radio-grid + .sec-title') :
+      var target = room === 'audio' ? $('#audio-listen .sec-title') :
         room === 'channels' ? $('#room-channels .pc-studio') : null;
       if (target && target.offsetHeight) target.scrollIntoView({ block: 'start', behavior: 'instant' });
     });
@@ -1422,13 +1417,11 @@
           if (hidden('audio')) break;
           // A mini player shortcut is reversible even though radio is a tab,
           // unlike the shared recitation room. Explicit tab changes clear it.
-          if (!from || ST.tab !== 'quran' || ST.quranSeg !== 'radio') {
-            if (from) from.segment = ST.quranSeg;
-            ST.quranSeg = 'radio';
-            goTab('quran');
+          if (!from || ST.tab !== 'live') {
+            goTab('live');
             ST.radioOrigin = from;
           }
-          var station = $('#pn-quran [data-pn="radio"][aria-pressed="true"]');
+          var station = $('#pn-live [data-pn="radio"][aria-pressed="true"]');
           if (station) {
             station.focus({ preventScroll: true });
             station.scrollIntoView({ block: 'center' });
@@ -1547,7 +1540,7 @@
     var sig = [st.active, st.mode, st.radioId, st.playing, st.loading, !!st.error, !!st.retryAt].join('|');
     if (sig === lastAudioSig) return;
     lastAudioSig = sig;
-    if (ST.view === 'shell' && !ST.route && ST.tab === 'quran' && ST.quranSeg === 'radio') {
+    if (ST.view === 'shell' && !ST.route && ST.tab === 'live') {
       var y = window.scrollY;
       var focused = rememberControl(document.activeElement);
       renderScreen(ST.tab);

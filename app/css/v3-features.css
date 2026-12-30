@@ -2258,8 +2258,8 @@ body.is-android-phone #room-mushaf .page-inner::after,
 }
 
 /* Playback recovery and prayer reminders */
-#audio-listen #audio-resume,
-#audio-listen #audio-retry {
+.room-scroll #audio-resume,
+.room-scroll #audio-retry {
   min-height: 60px;
   height: auto;
   padding: 10px 20px;
@@ -2274,9 +2274,9 @@ body.is-android-phone #room-mushaf .page-inner::after,
 }
 #audio-resume span, #audio-retry span { min-width: 0; overflow-wrap: break-word; white-space: normal; }
 #audio-resume i, #audio-retry i { flex: none; color: var(--gold-hi); }
-#audio-listen #audio-retry { border-style: dashed; }
-#audio-listen #audio-resume.is-focused,
-#audio-listen #audio-retry.is-focused { transform: none; box-shadow: var(--halo); }
+.room-scroll #audio-retry { border-style: dashed; }
+.room-scroll #audio-resume.is-focused,
+.room-scroll #audio-retry.is-focused { transform: none; box-shadow: var(--halo); }
 #suhoor-modal .pin-card { width: 680px; max-width: 94%; height: auto; padding: 32px; text-align: center; }
 #suhoor-message { color: var(--alabaster); font: 700 32px/1.5 var(--f-ui); }
 #suhoor-modal .set-controls { display: flex; flex-wrap: wrap; justify-content: center; margin-top: 20px; }
@@ -2325,8 +2325,8 @@ body.is-android-phone #room-mushaf .page-inner::after,
   border-radius: var(--r-s);
   color: var(--gold-hi);
 }
-#stage.is-mobile-portrait #audio-listen #audio-resume,
-#stage.is-mobile-portrait #audio-listen #audio-retry,
+#stage.is-mobile-portrait .room-scroll #audio-resume,
+#stage.is-mobile-portrait .room-scroll #audio-retry,
 #stage.is-mobile-portrait #set-desktop .set-btn,
 #stage.is-mobile-portrait #suhoor-modal .set-btn {
   min-height: 44px;

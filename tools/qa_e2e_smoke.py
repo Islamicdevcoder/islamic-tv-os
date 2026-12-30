@@ -108,8 +108,13 @@ class Smoke(CDP):
         else:
             self.eval(f"q({sel}).click()")
 
+    def radios(self):
+        """Live, which holds the radios under the channels."""
+        self.click('.dock-tab[data-arg="live"]')
+        self.check("q('#room-channels.is-active') && q('#room-channels .radio-card')?.offsetWidth")
+
     def recitations(self):
-        """Quran section, recitations and radio side."""
+        """Quran section, recitations side."""
         self.click('.dock-tab[data-arg="quran"]')
         self.click('.room.is-active .dt-seg [data-arg="audio"]')
         self.check("q('#room-audio.is-active')")
@@ -161,6 +166,8 @@ class Smoke(CDP):
         stopped = "!state().active && !state().playing && !state().loading && silent() && q('#global-np').hidden"
         for selector, mode in [('[data-action="slRadio"]', 'radio'), ('.radio-card', 'radio'), ('#pl-go', 'surah')]:
             if selector == '.radio-card':
+                self.radios()
+            elif mode == 'surah':
                 self.recitations()
             for stop in (selector, "#gnp-stop"):
                 self.click(selector)
@@ -168,9 +175,10 @@ class Smoke(CDP):
                 self.click(stop)
                 self.check(stopped)
             print("PASS same control and global stop", selector)
+        self.radios()
         self.click(".radio-card")
         self.check("state().playing && !silent()")
-        self.eval("__ISLAMIC_APP__.v54.setFocus(all('#audio-listen [data-focusable]').filter(e => e.offsetWidth).pop())")
+        self.eval("__ISLAMIC_APP__.v54.setFocus(all('#live-radio [data-focusable]').filter(e => e.offsetWidth).pop())")
         self.key("ArrowDown", 40)
         self.check("q('#global-np .is-focused')")
         self.key("ArrowDown", 40)
@@ -195,7 +203,7 @@ class Smoke(CDP):
         self.click('[data-action="settings"]')
         self.click('[data-action="setLang"][data-arg="fr"]')
         self.click('#settings-modal [data-action="closeModal"]')
-        self.recitations()
+        self.radios()
         self.check("""q('.radio-card.is-current b')?.textContent === 'Radio du Saint Coran, Le Caire' &&
             q('#gnp-title').textContent === q('.radio-card b').textContent &&
             state().playing && state().radioId === 'cairo' && !silent() &&
@@ -213,7 +221,7 @@ class Smoke(CDP):
         self.check("!q('#toast').textContent.includes('hors ligne')")
         self.click('#settings-modal [data-action="closeModal"]')
         self.eval("Date.now = () => fajr + 2000")
-        self.recitations()
+        self.radios()
         self.check("""!TvBridge.isCompanionReachable() && state().mode === 'adhan' &&
             state().playing && !state().radioId && !q('.radio-card.is-current') &&
             q('#tvAudio').currentSrc === 'https://www.islamcan.com/audio/adhan/azan20.mp3' &&
@@ -237,14 +245,14 @@ class Smoke(CDP):
                    && !opened.length && q('#content-modal.is-open')""")
         self.click('#content-modal [data-action="closeModal"]')
         self.click('#settings-modal [data-action="closeModal"]')
-        self.recitations()
+        self.radios()
         hidden = "all('.radio-card').length === count - 1 && all('.radio-card b').every(b => b.textContent !== firstStation)"
-        self.check(hidden + " && !opened.length && location.hash === '#audio'")
+        self.check(hidden + " && !opened.length && location.hash === '#channels'")
         station, count = self.eval("[firstStation, count]")
         self.send("Page.reload")
         self.check(ready + " && typeof firstStation === 'undefined'")
         self.eval(f"window.firstStation = {json.dumps(station)}; window.count = {count}")
-        self.check(hidden + " && q('#room-audio.is-active') && q('#nd-qs-cairo').hidden")
+        self.check(hidden + " && q('#room-channels.is-active') && q('#nd-qs-cairo').hidden")
         print("PASS Studio Enter, hidden station and reload")
 
         # The TV Remote window opens from Settings; the D-pad must reach its address field.
@@ -398,8 +406,8 @@ class Smoke(CDP):
         self.check("q('#sat-count').textContent.includes('1')")
         ok_on("Sunnah Channel")
         self.check("q('#picker-modal.is-open')")
-        self.eval(moved)
-        self.check(applied)
+        self.eval(moved)  # neither Al-Resalah nor Al-Rahma is on this dish, and they have no stream to offer instead
+        self.check("app().v54.sheikh('qa-content') && all('.room.is-active .ch-card').map(e => e.dataset.arg).join() === 'madinah,majd'")
         self.click("#picker-grid .pk-item")
         self.check("tv.urls.length === 1")
         self.check("tv.urls[0].includes('SaudiSunnahTv')")
@@ -418,7 +426,7 @@ class Smoke(CDP):
         # The engine only notes the station, so nothing is played.
         def stations(name):
             load(True, "home", extra="&content=held")
-            self.eval("window.played = []; AudioEngine.playRadio = r => { played.push(r.id); }; app().v54.showRoom('audio'); 1")
+            self.eval("window.played = []; AudioEngine.playRadio = r => { played.push(r.id); }; app().v54.showRoom('channels'); 1")
             self.check("all('#radio-grid .radio-card').length > 5")
             self.eval(f"app().v54.setFocus(all('#radio-grid .radio-card').find(e => e.textContent.includes('{name}'))); 1")
             self.check(focus % name)
@@ -443,7 +451,7 @@ class Smoke(CDP):
         # Next and Previous pass over a station hidden after playback began. A scholar's radio keeps its own list.
         # Playback is stubbed: the engine picks the station, and nothing is loaded.
         load(True, "home", extra="&content=held")
-        self.eval("HTMLMediaElement.prototype.play = () => Promise.resolve(); HTMLMediaElement.prototype.load = () => {}; app().v54.showRoom('audio'); 1")
+        self.eval("HTMLMediaElement.prototype.play = () => Promise.resolve(); HTMLMediaElement.prototype.load = () => {}; app().v54.showRoom('channels'); 1")
         self.check("all('#radio-grid .radio-card').length > 5")
         order = self.eval("all('#radio-grid .radio-card').map(e => e.dataset.arg)")
         self.eval(f"app().phone.playRadio('{order[0]}'); 1")
@@ -466,7 +474,7 @@ class Smoke(CDP):
             self.check("tv.opened.length === 1 && tv.opened[0].join() === 'input,tv'")
         # A plain LG TV has no tuner tile and no TV section, and its streams ask too.
         load(True, "channels", glass=0)
-        self.check("!q('#ql-tv').offsetWidth && !q('#dock [data-arg=tv]') && all('#ch-fav .ch-card').length > 3 && q('#ch-fav-title').textContent === 'Islamic Live Streams'")
+        self.check("!q('#ql-tv').offsetWidth && !q('#dock [data-arg=tv]') && all('#ch-fav .ch-card').length === 3 && q('#ch-fav-title').textContent === 'Islamic Live Streams'")
         ok_on_makkah()
         self.check(items + " === 'Open in the browser,Cancel' && !tv.opened.length")
         self.click("#picker-grid .pk-item:last-child")
@@ -590,12 +598,11 @@ class Smoke(CDP):
         self.check("""q('#room-youtube.is-active') && q('.sl-card')?.offsetWidth > 0 &&
             document.documentElement.scrollWidth <= window.innerWidth""")
 
-        # Radio play and stop from the Quran tab and the mini player.
+        # Radio play and stop from the Live tab and the mini player.
         stopped = "!state().active && !state().playing && !state().loading && silent() && q('#pn-mini').hidden"
-        self.click('#pn-nav [data-arg="quran"]')
-        self.click('#pn-quran [data-pn="quranSeg"][data-arg="radio"]')
-        self.check("q('#pn-quran:not([hidden]) [data-pn=\"radio\"]')?.offsetWidth > 0")
-        self.click('#pn-quran [data-pn="radio"]')
+        self.click('#pn-nav [data-arg="live"]')
+        self.check("q('#pn-live:not([hidden]) [data-pn=\"radio\"]')?.offsetWidth > 0")
+        self.click('#pn-live [data-pn="radio"]')
         self.check("state().mode === 'radio' && state().playing && !silent() && !q('#pn-mini').hidden")
         self.click('#pn-mini [data-pn="miniStop"]')
         self.check(stopped)

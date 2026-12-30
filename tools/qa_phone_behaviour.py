@@ -125,7 +125,6 @@ CHECKS = {
   // A shortcut below the list should reveal its tool, not repeat the list from the top.
   for (const [tab, room, control] of [['live','channels','.pc-studio-tabs .pc-tab.is-on'], ['quran','audio','#pl-go']]) {
     P.tab(tab);
-    if (room === 'audio') $('#pn-quran [data-arg="radio"]').click();
     const link = $('#pn-' + tab + ' [data-pn="room"][data-arg="' + room + '"]');
     link.scrollIntoView({ block:'center' });
     await sleep(300);
@@ -249,8 +248,10 @@ CHECKS = {
   window.open = () => ({ location: { replace: url => opened.push(String(url)) } }); // the app opens a blank tab, then sends it on
   const rows = () => $$('#pn-live [data-pn="channel"]');
   const row = name => rows().find(r => r.textContent.includes(name));
-  const moved = { hiddenChannels: ['makkah'], channelGuideOrder: ['resala', 'rahma', 'madinah'].map(id => ({ builtinId: id })) };
-  P.tab('live'); await until(() => rows().length > 3);
+  const moved = { hiddenChannels: ['makkah'], channelGuideOrder: ['majd', 'madinah'].map(id => ({ builtinId: id })) };
+  P.tab('live'); await until(() => rows().length === 3);
+  // Al-Rahma, Al-Resalah and Al-Nada do not broadcast on YouTube, so a phone has nothing to open for them.
+  expect(rows().map(r => r.dataset.arg).join() === 'makkah,madinah,majd', 'Live lists ' + rows().map(r => r.dataset.arg));
   // 1. The tap lands in the same moment as the change, on the row still on screen.
   const sunnah = row('Sunnah Channel');
   expect(!!sunnah && row('Holy Quran Channel') === rows()[0], 'Live does not start with the usual channels');
@@ -258,31 +259,32 @@ CHECKS = {
   await until(() => opened.length);
   expect(opened.length === 1 && opened[0].includes('SaudiSunnahTv'), 'Sunnah Channel, tapped as the list changed, opened ' + opened);
   // 2. The list on screen follows the change by itself, and each row opens its own channel.
-  expect(await until(() => rows()[0].textContent.includes('Al-Resalah') && !row('Holy Quran Channel')), 'Live still shows the old list: ' + rows().map(r => r.querySelector('b').textContent));
-  opened.length = 0; row('Al-Rahma').click(); await until(() => opened.length);
-  expect(opened.length === 1 && opened[0].includes('ALRAHMATV'), 'Al-Rahma opened ' + opened);
+  expect(await until(() => rows()[0].dataset.arg === 'majd' && !row('Holy Quran Channel')), 'Live still shows the old list: ' + rows().map(r => r.querySelector('b').textContent));
+  opened.length = 0; rows()[0].click(); await until(() => opened.length);
+  expect(opened.length === 1 && opened[0].includes('AlmajdChannels'), 'Al-Majd opened ' + opened);
   // 3. A channel hidden in the moment it is tapped opens nothing in its place.
-  opened.length = 0; const resala = row('Al-Resalah');
-  app.applyLocalCustom({ hiddenChannels: ['resala'] }); resala.click(); await sleep(400);
+  opened.length = 0; const majd = rows()[0];
+  app.applyLocalCustom({ hiddenChannels: ['majd'] }); majd.click(); await sleep(400);
   expect(!opened.length, 'a channel hidden as it was tapped opened ' + opened);
-  expect(await until(() => !row('Al-Resalah') && row('Holy Quran Channel')), 'Live still lists the hidden channel');
+  expect(await until(() => !rows().some(r => r.dataset.arg === 'majd') && row('Holy Quran Channel')), 'Live still lists the hidden channel');
   return fails;
 }""",
 
     'radios': r"""async () => {""" + HELPERS + r"""
-  // Quran radio: the same as Live. The engine only notes the station, so nothing is played.
+  // The radios, under the channels in Live. The engine only notes the station, so nothing is played.
   await until(() => A.settingsReady(), 8000);
   const played = [];
   window.AudioEngine.playRadio = r => { played.push(r.id); };
-  const rows = () => $$('#pn-quran-list [data-pn="radio"]');
+  const rows = () => $$('#pn-live [data-pn="radio"]');
   const row = name => rows().find(r => r.textContent.includes(name));
-  P.tab('quran'); await until(() => $('[data-pn="quranSeg"][data-arg="radio"]'));
-  $('[data-pn="quranSeg"][data-arg="radio"]').click(); await until(() => rows().length > 5);
+  P.tab('quran'); await until(() => $('#pn-quran [data-pn="listenSurah"]'));
+  expect(!$('#pn-quran [data-pn="radio"]') && !$('#pn-quran [data-arg="radio"]'), 'Quran still holds the radios');
   // 0. Listen works on a new phone, before the full player was ever opened.
   const recited = [];
   window.AudioEngine.playSurah = (reciter, surah) => { recited.push((reciter && reciter.id ? 'reciter' : 'nobody') + ':' + surah); };
   $('#pn-quran [data-pn="listenSurah"]').click(); await until(() => recited.length);
   expect(recited.join() === 'reciter:1', 'Listen on a new phone played ' + (recited.join() || 'nothing'));
+  P.tab('live'); await until(() => rows().length > 5);
   // 1. The tap lands in the same moment as the change, on the row still on screen.
   const madinah = row('Madinah');
   expect(!!madinah && !!row('Cairo'), 'the radios do not start with the usual stations');
@@ -385,13 +387,16 @@ CHECKS = {
   // adhkar + qibla + channels + library hidden.
   expect(await family({ hiddenTabs: ['adhkar', 'qibla', 'channels', 'library'] }), 'applyFamilySync refused the test config');
   await home();
-  expect(nav().join() === 'home,quran,scholars', 'tabs with adhkar and channels hidden: ' + nav().join());
+  expect(nav().join() === 'home,quran,scholars,live', 'tabs with adhkar and channels hidden: ' + nav().join());
   expect(!shown('#qibla-btn'), 'Home Qibla button shown while qibla is hidden');
-  expect(!shown('#ql-live') && !shown('#ql-tv'), 'Home Live tile shown while channels is hidden');
+  expect(!shown('#ql-tv'), 'Home TV tile shown while channels is hidden');
+  P.tab('live'); await sleep(250);
+  expect($$('#pn-live [data-pn="radio"]').length > 5 && !$('#pn-live [data-pn="channel"]'), 'Live with the channels hidden should hold the radios only');
+  await family({ hiddenTabs: ['channels', 'audio'] }); await home();
+  expect(nav().indexOf('live') < 0 && !shown('#ql-live'), 'Live shown with its channels and radios hidden');
   P.tab('live'); await sleep(250);
   expect(!$('#pn-live') || $('#pn-live').hidden, 'hidden Live tab opened through PhoneShell.tab');
-  P.tab('quran'); await sleep(250); $('#pn-quran [data-pn="quranSeg"][data-arg="radio"]').click(); await sleep(150);
-  expect($$('#pn-quran [data-pn="radio"]').length > 0, 'radio list missing from Quran');
+  await family({ hiddenTabs: ['adhkar', 'qibla', 'channels', 'library'] });
   await home();
   $('#room-home [data-pn="menu"]').click(); await sleep(200);
   const menu = $$('#pn-menu [data-pn]').map(b => b.dataset.pn + (b.dataset.arg ? ':' + b.dataset.arg : ''));
@@ -409,17 +414,17 @@ CHECKS = {
   expect(!$('#pn-sheet.open') && !A.topModal() && !shown('#qibla-screen.is-open'), 'openQibla action opened while qibla is hidden');
   P.tab('adhkar'); await sleep(250);
   expect(!$('#pn-adhkar') || $('#pn-adhkar').hidden, 'hidden Adhkar tab opened through PhoneShell.tab');
-  // Radio hidden: Quran keeps the surahs without the radio, and Live is untouched.
+  // Recitations and radio hidden: Quran keeps the surahs, and Live its channels.
   await family({ hiddenTabs: ['audio'] }); await home();
   expect(nav().join() === 'home,quran,adhkar,scholars,live', 'tabs with radio hidden: ' + nav().join());
   P.tab('quran'); await sleep(250);
-  expect(!$('#pn-quran [data-arg="radio"]') && $$('#pn-quran [data-pn="openSurah"]').length === 114, 'Quran with radio hidden should list surahs only');
+  expect(!$('#pn-quran [data-pn="room"]') && $$('#pn-quran [data-pn="openSurah"]').length === 114, 'Quran with radio hidden should list surahs only');
   P.tab('live'); await sleep(250);
   expect($$('#pn-live [data-pn="channel"]').length > 0 && !$('#pn-live [data-pn="radio"]'), 'Live should list channels only');
-  // Mushaf hidden: Quran holds the radio only; both hidden: no Quran tab.
+  // Mushaf hidden: Quran holds the surah player only; both hidden: no Quran tab.
   await family({ hiddenTabs: ['mushaf'] }); await home();
   P.tab('quran'); await sleep(250);
-  expect($$('#pn-quran [data-pn="radio"]').length > 0 && !$('#pn-quran [data-pn="openSurah"]') && !$('#pn-quran [data-pn="openPage"]'), 'Quran with the Mushaf hidden should hold the radio only');
+  expect(!!$('#pn-quran [data-pn="room"][data-arg="audio"]') && !$('#pn-quran [data-pn="openSurah"]') && !$('#pn-quran [data-pn="openPage"]'), 'Quran with the Mushaf hidden should hold the surah player only');
   await family({ hiddenTabs: ['mushaf', 'audio'] }); await home();
   expect(nav().indexOf('quran') < 0, 'Quran tab shown with the Mushaf and radio hidden');
   // mushaf and youtube.

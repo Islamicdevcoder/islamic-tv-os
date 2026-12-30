@@ -198,7 +198,7 @@ async function tunerAttempt(inputs, change) {
     S, settingsAuthoritative: true, T: key => key, PIN: {},
     $: () => ({}), topModal: () => null,
     openPinModal(mode, label, approve) { verify = approve; },
-    hiddenRoom(room) { return room === 'channels' && closed; },
+    familyOff(part) { return part === 'channels' && closed; },
     toast(key) { notices.push(key); },
     bridge(method, arg) {
       calls.push([method, arg]);
@@ -354,7 +354,9 @@ test('a move or a deliberate pointer choice accepts a new target, while a late k
     assert.equal(f.room(), 'channels');
     f.showRoom('home');
     f.at('ql-live');
-    f.patch(['channels']);
+    f.patch(['channels']); // Live keeps its radios
+    f.at('ql-live');
+    f.patch(['channels', 'audio']);
     f.at('ql-scholars');
     f.click('ql-scholars');
     assert.equal(f.room(), 'youtube');
@@ -409,15 +411,15 @@ test('a forced return Home cannot launch the tuner on the next OK', () => {
   assert.deepEqual(f.calls, ['guard']);
 });
 
-test('audio-only Quran stays in the dock when every Home shortcut is unavailable', () => {
+test('audio-only Quran stays in the dock, and Live is the last Home shortcut for its radios', () => {
   const f = fixture();
   f.patch(['mushaf', 'adhkar', 'youtube', 'channels']);
-  assert.ok(f.row.children.every(el => !f.isUsable(el)));
+  assert.deepEqual(f.row.children.filter(f.isUsable).map(el => el.id), ['ql-live']);
   assert.equal(f.SEC.roomFor('quran'), 'audio');
   assert.equal(f.SEC.roomFor('tv'), 'home');
-  f.at('pc-read');
   f.key(13);
   assert.deepEqual(f.calls, []);
+  f.focus('ql-live');
   f.key(40);
   assert.equal(f.Focus.cur.dataset.arg, 'home');
   f.key(39);
@@ -510,16 +512,18 @@ test('all family masks retain eligible defaults, dock order, and safe single-sec
   const devices = [{}, { isAndroidTv: true }, { hasLgApps: true }, { hasSatellite: true }, { hasSatellite: true, hasLgApps: true }];
   const flags = ['mushaf', 'audio', 'adhkar', 'youtube', 'channels'];
   const sections = ['quran', 'adhkar', 'scholars', 'live', 'tv'];
-  const flag = { quran: 'mushaf', adhkar: 'adhkar', scholars: 'youtube', live: 'channels', tv: 'channels' };
+  // The Home tile of Quran opens the Mushaf itself. Live holds the channels and the radios, so it takes both to close it.
+  const flag = { quran: ['mushaf'], adhkar: ['adhkar'], scholars: ['youtube'], live: ['channels', 'audio'], tv: ['channels'] };
+  const shut = (id, hidden) => flag[id].every(part => hidden.includes(part));
   let layouts = 0, removals = 0, broadcasts = 0, empty = 0;
   for (const caps of devices) for (const mode of ['simple', 'advanced']) for (const rtl of [false, true]) {
     const tv = mode === 'advanced' && !!(caps.hasLgApps || caps.hasSatellite || caps.isAndroidTv);
     for (let mask = 0; mask < 32; mask++) {
       const hidden = flags.filter((_, bit) => mask & (1 << bit));
       const f = fixture(caps, rtl, hidden, mode);
-      const visible = sections.filter(id => !hidden.includes(flag[id]) && (id !== 'tv' || tv || caps.hasSatellite));
+      const visible = sections.filter(id => !shut(id, hidden) && (id !== 'tv' || tv || caps.hasSatellite));
       const dock = sections.filter(id => id === 'quran' ? !hidden.includes('audio') || !hidden.includes('mushaf') :
-        !hidden.includes(flag[id]) && (id !== 'tv' || tv));
+        !shut(id, hidden) && (id !== 'tv' || tv));
       assert.deepEqual(f.dock.children.filter(f.isUsable).map(el => el.dataset.arg), ['home', ...dock]);
       assert.deepEqual(f.row.children.filter(f.isUsable).map(el => el.id), visible.map(id => 'ql-' + id));
       const broadcast = caps.hasSatellite && visible.includes('tv');
@@ -533,7 +537,7 @@ test('all family masks retain eligible defaults, dock order, and safe single-sec
       for (const id of visible) {
         f.focus('ql-' + id);
         f.patch(hidden.concat(flag[id]));
-        const survivors = visible.filter(other => flag[id] !== flag[other]);
+        const survivors = visible.filter(other => !shut(other, hidden.concat(flag[id])));
         if (!survivors.length) {
           f.at('pc-read');
           empty++;

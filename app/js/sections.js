@@ -5,10 +5,11 @@
 
      Section   Rooms            Holds
      home      home             prayer times and the reading card
-     quran     mushaf + audio   the Mushaf; recitations, local files and Quran radio
+     quran     mushaf + audio   the Mushaf; recitations and local files
      adhkar    adhkar           adhkar, hadith and the dhikr counter
      scholars  youtube          scholar libraries
-     live      channels         the Islamic channels: from the dish on a TV with a tuner, live streams elsewhere
+     live      channels         the Islamic channels (from the dish on a TV with a tuner, live streams elsewhere),
+                                then the radios
      tv        tv               the whole tuner, installed apps and inputs (only a TV that has them)
 
    Room ids stay as they are: saved state, deep links and the companion use them.
@@ -16,7 +17,8 @@
 (function () {
   'use strict';
 
-  /* `off` names the family "hidden section" (family-sync.js) that closes a room; "channels" closes Live and TV.
+  /* `off` names the family "hidden section" (family-sync.js) that closes a room; "channels" closes TV and the channels in Live,
+     "audio" the recitations and the radios in Live. Live itself closes when both are hidden.
      `adv`: Simple Mode leaves the section out. `phoneIcon` is phone-shell.js's own icon set. */
   var ROOMS = {
     mushaf: 'mushaf', audio: 'audio', adhkar: 'adhkar', youtube: 'youtube', channels: 'channels', tv: 'channels'
@@ -48,6 +50,7 @@
   /** A room the family settings hide, or one this device does not have. */
   function closed(room) {
     if (room === 'tv' && !hasTv) return true;
+    if (room === 'channels') return isOff('channels') && isOff('audio');
     return room !== 'home' && isOff(ROOMS[room] || room);
   }
   function openRooms(id) { var s = get(id); return s ? s.rooms.filter(function (r) { return !closed(r); }) : []; }
@@ -61,6 +64,7 @@
       var shut = !openRooms(s.id).length;
       [$('#dock [data-arg="' + s.id + '"]'), $('#quick-launch [data-arg="' + s.id + '"]')].forEach(function (b) { if (b) b.hidden = shut; });
     });
+    [['#live-tv', 'channels'], ['#live-radio', 'audio']].forEach(function (p) { var part = $(p[0]); if (part) part.hidden = isOff(p[1]); });
     // "Continue from page …" always opens the Mushaf itself.
     $('#ql-quran').hidden = closed('mushaf');
     var segs = document.querySelectorAll('.dt-seg');
@@ -105,6 +109,7 @@
     openRooms: openRooms,
     roomFor: roomFor,
     closed: closed,
+    isOff: isOff,
     hide: hide,
     hasTv: hasTv,
     entered: function (room) { var id = of(room); if (last[id]) last[id] = room; }

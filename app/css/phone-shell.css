@@ -153,6 +153,7 @@ html.pn-on .pn-largetitle { padding: var(--s-2) var(--gutter) var(--s-3); }
 html.pn-on .pn-section { margin: var(--s-6) var(--gutter) 0; }
 html.pn-on .pn-section.first { margin-top: var(--s-2); }
 html.pn-on .pn-sechead { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); margin-bottom: var(--s-2); min-height: 2rem; }
+html.pn-on .pn-card + #pn-live-radio, html.pn-on .pn-note + #pn-live-radio { margin-top: var(--s-5, 1.5rem); }
 html.pn-on .pn-sechead :is(h2, h3) { margin: 0; font: 700 var(--t-title)/1.3 var(--f-ui); display: flex; align-items: center; gap: .5rem; min-width: 0; }
 html.pn-on .pn-sechead :is(h2, h3)::before { content: ""; width: .5rem; height: .5rem; transform: rotate(45deg); background: var(--p-accent); border-radius: 1px; flex: none; }
 html.pn-on .pn-grp { font: 700 var(--t-caption)/1.4 var(--f-ui); color: var(--p-accent-hi); margin: 1.25rem .25rem .5rem; }

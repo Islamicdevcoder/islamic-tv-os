@@ -27,7 +27,7 @@ Islamic TV OS replaces your New Tab page with a prayer clock and a daily reading
 
 Choose your city and calculation method. Prayer times, Adhkar and the built-in reading cards work offline. Open a card in full-screen Reading Mode, pause the rotation or mark a favorite. Choose one of five Appearance & Colors themes (starting in Royal Navy), use any of 15 languages or switch to the Arabic right-to-left layout.
 
-Browse the same five sections across devices — Home, Quran (Mushaf, recitations and Quran radio), Adhkar, Scholars and Live. Open the two-page Mushaf to follow a recitation, repeat a verse or read an explanation. Online pages, audio and live streams need a connection. Lists of scholars, live channels and radio stations are open and customizable in Settings.
+Browse the same five sections across devices — Home, Quran (Mushaf and recitations), Adhkar, Scholars and Live (channels and Quran radio). Open the two-page Mushaf to follow a recitation, repeat a verse or read an explanation. Online pages, audio and live streams need a connection. Lists of scholars, live channels and radio stations are open and customizable in Settings.
 
 No account, analytics or tracking. The extension requests zero browser permissions.
 
@@ -61,7 +61,7 @@ The developer collects no user data and uses no analytics, telemetry, accounts o
 
 اختر مدينتك وطريقة الحساب. تعمل مواقيت الصلاة والأذكار وبطاقات القراءة المدمجة دون اتصال بالإنترنت. افتح البطاقة في وضع القراءة بملء الشاشة، وأوقف التقليب التلقائي متى شئت. اختر من خمسة خيارات للمظهر والألوان (تبدأ بالكحلي الملكي) ومن خمس عشرة لغة، واستمتع بواجهة عربية من اليمين إلى اليسار.
 
-تنقّل بين الأقسام الموحدة: الرئيسية، القرآن (المصحف والتلاوات وإذاعات القرآن)، الأذكار، المشايخ، والبث المباشر. تصفح المصحف في صفحتين متقابلتين، وتابع التلاوة أو كرر آية أو اقرأ تفسيرها. تحتاج صفحات المصحف عبر الإنترنت والتلاوات والبث المباشر إلى اتصال بالشبكة. قوائم المشايخ والقنوات والإذاعات مفتوحة وقابلة للتخصيص من الإعدادات.
+تنقّل بين الأقسام الموحدة: الرئيسية، القرآن (المصحف والتلاوات)، الأذكار، المشايخ، والبث المباشر (القنوات وإذاعات القرآن). تصفح المصحف في صفحتين متقابلتين، وتابع التلاوة أو كرر آية أو اقرأ تفسيرها. تحتاج صفحات المصحف عبر الإنترنت والتلاوات والبث المباشر إلى اتصال بالشبكة. قوائم المشايخ والقنوات والإذاعات مفتوحة وقابلة للتخصيص من الإعدادات.
 
 لا حاجة إلى حساب، ولا توجد تحليلات أو أدوات تتبع. الإضافة لا تطلب أي أذونات من المتصفح.
 

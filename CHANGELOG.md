@@ -4,6 +4,26 @@ All notable changes to **Islamic TV OS** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [6.7.1] - 2026-12-30
+
+### الجديد في هذا الإصدار
+
+- **الإذاعات رجعت «البث المباشر»**: كل إذاعات القرآن تحت القنوات في صفحة واحدة، على التلفزيون والكمبيوتر والموبايل والمتصفح.
+- **القنوات اللي ملهاش بث على الإنترنت** (الرحمة والرسالة والندى) بقت تظهر بس على التلفزيون اللي بيستقبلها من الدش.
+- **نسخة 6.7 كاملة معاها**: خلفية «سطوح القاهرة»، والأذكار في «شاشة المسجد»، والأذان اللي بيكمل للآخر.
+
+### Changed
+
+- **Quran radio is back in Live**, under the Islamic channels, on TVs, computers, phones and in the browser. 6.6 had moved it into Quran. Quran keeps the Mushaf, the surah player and your own recordings. On phones the surah player has its own row in Quran.
+- "Open the radios" in the TV Remote, the now-playing bar and "Continue listening" lead to Live.
+- **Hiding sections:** "Channels" in the family settings now hides only the channels, so Live stays open for the radios. Hide "Quran Radio & Recitations" as well to close Live.
+
+### Fixed
+
+- Al-Rahma, Al-Resalah and Al-Nada opened an empty YouTube page because they do not broadcast there. They now appear only on a TV that receives them by satellite.
+
+Get the [installer for your device](https://islamicdevcoder.github.io/islamic-tv-os/get.html) or choose a file below. Store updates appear after each store completes its review.
+
 ## [6.7.0] - 2026-12-30
 
 ### الجديد في هذا الإصدار

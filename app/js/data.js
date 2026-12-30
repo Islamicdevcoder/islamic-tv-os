@@ -447,13 +447,15 @@
   ].map(([id, name, everyayahFolder, mp3quranBase]) => ({
     id, name, everyayahFolder, mp3quranBase, style: everyayahFolder ? 'مرتل · حفص عن عاصم' : 'مرتل · السور الكاملة'
   }));
+  // A link only where the channel really broadcasts on YouTube (checked 30 December 2026). Al-Rahma and Al-Nada last
+  // did over a year ago and Al-Resalah never has, so without a dish they would open an empty page.
   const ISLAMIC_CHANNELS = [
     ['makkah','قناة القرآن الكريم','مكة المكرمة',['SAUDI CH For Quran','Quran HD','Makkah'],'assets/img/cards/art-makkah.webp','https://www.youtube.com/@SaudiQuranTv/live'],
     ['madinah','قناة السنة النبوية','المدينة المنورة',['SAUDI CH For Sunnah','Sunnah HD','Madinah'],'assets/img/cards/art-madinah.webp','https://www.youtube.com/@SaudiSunnahTv/live'],
     ['misr','قناة مصر للقرآن الكريم','تلاوات من مصر',['Misr Quran'],'assets/img/cards/art-cairo.webp',''],
-    ['rahma','قناة الرحمة','دروس وبرامج إيمانية',['AL RAHMA','RAHMA'],'assets/img/cards/art-rahma.webp','https://www.youtube.com/@ALRAHMATVOFFICIAL/live'],
-    ['resala','قناة الرسالة','علوم الشريعة والحياة',['AL Resala','Resala'],'assets/img/cards/art-resala.webp','https://www.youtube.com/@alresalahtv/live'],
-    ['nada','قناة الندى','دروس ومجالس علم',['AL NADA','NADA'],'assets/img/cards/art-nada.webp','https://www.youtube.com/@AlNadaTV/live'],
+    ['rahma','قناة الرحمة','دروس وبرامج إيمانية',['AL RAHMA','RAHMA'],'assets/img/cards/art-rahma.webp',''],
+    ['resala','قناة الرسالة','علوم الشريعة والحياة',['AL Resala','Resala'],'assets/img/cards/art-resala.webp',''],
+    ['nada','قناة الندى','دروس ومجالس علم',['AL NADA','NADA'],'assets/img/cards/art-nada.webp',''],
     ['sharjah','قناة الشارقة للقرآن الكريم','تلاوة وتفسير',['Sharjah Quran'],'assets/img/cards/art-sharjah.webp',''],
     ['majd','قناة المجد','القرآن الكريم والعلوم الشرعية',['Al-Majd','Majd'],'assets/img/cards/art-majd.webp','https://www.youtube.com/@AlmajdChannels/live']
   ].map(([id, name, subtitle, satKeywords, art, webUrl]) => ({id, name, subtitle, satKeywords, art, webUrl, badge:'قمر صناعي'}));

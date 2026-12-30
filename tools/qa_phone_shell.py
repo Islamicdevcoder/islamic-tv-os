@@ -55,7 +55,7 @@ STEP = r"""async (view) => {
     case 'quran': await tab('quran'); (await get('[data-pn="quranSeg"][data-arg="surah"]')).click(); await get('#pn-surahs'); break;
     case 'quran-juz': await tab('quran'); (await get('[data-pn="quranSeg"][data-arg="juz"]')).click(); await get('.juz-grid'); break;
     case 'adhkar': await tab('adhkar'); await get('#pn-adhkar .pn-feature'); break;
-    case 'radio': await tab('quran'); (await get('[data-pn="quranSeg"][data-arg="radio"]')).click(); await get('#pn-quran-list [data-pn="radio"]'); break;
+    case 'radio': await tab('live'); (await get('#pn-live-radio')).scrollIntoView(); await get('#pn-live [data-pn="radio"]'); break;
     case 'live': await tab('live'); await get('#pn-live-list [data-pn="channel"]'); break;
     case 'settings': if (A.state().uiMode !== 'advanced') { A.act('setUiMode', 'advanced'); await sleep(80); } P.route('settings'); await get('#pn-all-settings'); break;
     case 'settings-simple': P.route('settings'); (await get('[data-pn="uiMode"][data-arg="simple"]')).click(); await sleep(200); await get('[data-pn="simpleTab"]'); break;

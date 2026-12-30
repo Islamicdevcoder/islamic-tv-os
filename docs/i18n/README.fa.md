@@ -10,9 +10,9 @@
 
 در تلویزیون، گوشی یا رایانه قرآن بخوانید، تلاوت گوش کنید و اوقات شرعی را ببینید.
 
-[![Islamic TV OS v6.7.0](https://img.shields.io/badge/Islamic%20TV%20OS-v6.7.0-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
-[![برنامهٔ اندروید v6.7.0](https://img.shields.io/badge/%D8%A8%D8%B1%D9%86%D8%A7%D9%85%D9%87%D9%94%20%D8%A7%D9%86%D8%AF%D8%B1%D9%88%DB%8C%D8%AF-v6.7.0-297342?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk)
-[![Android TV APK v6.7.0](https://img.shields.io/badge/Android%20TV%20APK-v6.7.0-08665B?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk)
+[![Islamic TV OS v6.7.1](https://img.shields.io/badge/Islamic%20TV%20OS-v6.7.1-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
+[![برنامهٔ اندروید v6.7.1](https://img.shields.io/badge/%D8%A8%D8%B1%D9%86%D8%A7%D9%85%D9%87%D9%94%20%D8%A7%D9%86%D8%AF%D8%B1%D9%88%DB%8C%D8%AF-v6.7.1-297342?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk)
+[![Android TV APK v6.7.1](https://img.shields.io/badge/Android%20TV%20APK-v6.7.1-08665B?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk)
 [![زبان 15](https://img.shields.io/badge/%D8%B2%D8%A8%D8%A7%D9%86-15-264653?style=for-the-badge)](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=fa)
 [![مجوز MIT](https://img.shields.io/badge/%D9%85%D8%AC%D9%88%D8%B2-MIT-8C641F?style=for-the-badge)](../../LICENSE)
 
@@ -25,7 +25,7 @@
 
 macOS (Apple Silicon) · [Homebrew](../stores/homebrew/README.md)
 
-[Islamic TV OS v6.7.0](https://github.com/Islamicdevcoder/islamic-tv-os/releases/tag/v6.7.0) · [متن آماده برای راه‌اندازی با هوش مصنوعی](../../AI_SETUP_PROMPT.md) · [معماری نرم‌افزار](../../ARCHITECTURE.md) · [منابع و مجوزها](../../LICENSES.md) · [مجوز MIT](../../LICENSE)
+[Islamic TV OS v6.7.1](https://github.com/Islamicdevcoder/islamic-tv-os/releases/tag/v6.7.1) · [متن آماده برای راه‌اندازی با هوش مصنوعی](../../AI_SETUP_PROMPT.md) · [معماری نرم‌افزار](../../ARCHITECTURE.md) · [منابع و مجوزها](../../LICENSES.md) · [مجوز MIT](../../LICENSE)
 
 ## ویدیوی معرفی در ۲ دقیقه و ۵۲ ثانیه، بدون موسیقی
 
@@ -51,7 +51,7 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 
 | روش استفاده | پیش‌نیازها | امکانات |
 | --- | --- | --- |
-| **Android TV / Google TV / Fire TV مبتنی بر اندروید** | [APK v6.7.0](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk) · بدون نیاز به روت | D-Pad · Leanback · OTA (SHA-256) |
+| **Android TV / Google TV / Fire TV مبتنی بر اندروید** | [APK v6.7.1](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk) · بدون نیاز به روت | D-Pad · Leanback · OTA (SHA-256) |
 | **Web / PWA** | Chrome · Edge · Firefox · Safari | پس از ذخیره شدن روی دستگاه، اوقات شرعی و ۱۰ کتاب بدون اینترنت در دسترس‌اند. برای دیدن صفحات مصحف و تفسیر در مرورگر به اینترنت نیاز دارید. |
 | **برنامهٔ بومی دسکتاپ** | [Windows x64 · macOS (Apple silicon) · Linux x64](../../desktop-app/README.md) | در نوار بالا **تلویزیون** (کنترل تلویزیون) را باز کنید و تلویزیون را انتخاب کنید. کنترل در همان پنجره باز می‌شود. برای برگشتن به برنامه **بازگشت** و برای عوض کردن دستگاه **انتخاب تلویزیون** را بزنید. |
 | **افزونهٔ زبانهٔ جدید** | Chrome / Edge / Firefox (`islamic-tv-extension-*.zip`, Manifest V3, بدون هیچ مجوزی) | در صفحهٔ **خانه**، **تلویزیون** (کنترل تلویزیون) را باز کنید. بار اول نشانی IP محلی تلویزیون را وارد کنید و **ذخیره و باز کردن** را بزنید. صفحهٔ کنترل از تلویزیون انتخاب‌شده در یک زبانهٔ عادی مرورگر باز می‌شود. برای عوض کردن تلویزیون، در **تنظیمات** گزینهٔ **کنترل تلویزیون** را باز کنید. |
@@ -60,14 +60,14 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 | نسخهٔ کامل برای تلویزیون ال‌جی با webOS | تلویزیون ال‌جی سازگار که سرویس همراه روی آن فعال است | صفحهٔ اصلی را جایگزین کنید، نور پس‌زمینه را تنظیم کنید و حتی هنگام تماشای محتوای ورودی HDMI صدای اذان را بشنوید. |
 | **برنامهٔ اندروید** | Android 8.0+ · [`Islamic-TV-Remote.apk`](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk) | برنامه بدون تلویزیون هم کار می‌کند. استفاده از کنترل اختیاری است. |
 
-## تازه‌های v6.7.0 · چه چیزهایی بدون اینترنت کار می‌کند
+## تازه‌های v6.7.1 · چه چیزهایی بدون اینترنت کار می‌کند
 
 **خانه · قرآن · اذکار · علما · زنده**
 
 - **بام‌های قاهره.** پس‌زمینه‌ای تازه برای تلویزیون و رایانه: مناره‌ها و گنبدها پشت خانه و نمایشگر مسجد، با رنگ‌هایی که همراه اوقات نماز تغییر می‌کنند. آن را از **تنظیمات** ← **پس‌زمینه صفحه** روشن کنید.
 - **اذکار در نمایشگر مسجد.** اذکار صبح یا شام یکی پس از دیگری زیر اوقات نماز نمایش داده می‌شوند.
 - اذان همیشه تا پایان پخش می‌شود. تلاوت، درس‌ها و رادیو منتظر می‌مانند و پس از آن ادامه می‌یابند.
-- مصحف، تلاوت‌ها و رادیوهای قرآن را در بخش **قرآن** پیدا می‌کنید. شبکه‌های اسلامی در بخش **زنده** هستند. در دستگاه‌های سازگار، بخش **تلویزیون** برنامه‌ها و ورودی‌های موجود را هم نشان می‌دهد.
+- مصحف و تلاوت‌ها را در بخش **قرآن** پیدا می‌کنید. شبکه‌های اسلامی و رادیوهای قرآن در بخش **زنده** هستند. در دستگاه‌های سازگار، بخش **تلویزیون** برنامه‌ها و ورودی‌های موجود را هم نشان می‌دهد.
 - اگر گیرندهٔ تلویزیون پشتیبانی شود، در صفحهٔ اصلی **تلویزیون زنده** از پیش انتخاب شده است. حتی در حالت ساده کافی است یک بار **OK** را فشار دهید.
 - در اولین اجرا، پوستهٔ **سرمه‌ای سلطنتی** نمایش داده می‌شود. اگر قبلاً پوسته‌ای انتخاب کرده باشید، همان حفظ می‌شود.
 - کدهای جدید خانواده روش محاسبهٔ اوقات شرعی و اصلاحات زمانی را هم در بر می‌گیرند. پیش از اعمال کد، تنظیمات را بررسی کنید.

@@ -229,6 +229,10 @@
 .sk-line { height: 18px; border-radius: 9px; margin-top: 4px; }
 .sk-line.short { width: 55%; }
 
+/* Live: the radios under the channels */
+#live-tv:not([hidden]) + #live-radio { margin-top: 30px; }
+#stage.is-mobile-portrait #live-tv:not([hidden]) + #live-radio { margin-top: 18px; }
+
 /* ── Audio: radios ─────────────────────────────────────────────────── */
 .radio-grid {
   display: grid;

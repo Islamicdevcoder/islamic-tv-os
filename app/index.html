@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ar" dir="rtl" data-app-version="6.7.0">
+<html lang="ar" dir="rtl" data-app-version="6.7.1">
 <head>
   <meta charset="utf-8">
   <meta name="google-site-verification" content="LsYjLMHHfWYV75E5jJo5KgW4shAFnd--4oVwPYnazb0">
@@ -259,7 +259,7 @@
             <button class="ql-card has-art" data-focusable data-zone="strip" data-action="section" data-arg="live" id="ql-live">
               <span class="ql-art-bg" style="background-image:url('assets/img/cards/art-makkah.webp')"></span>
               <span class="ql-medal has-art"><img alt="" width="66" height="66" decoding="async" src="assets/img/cards/art-makkah.webp"></span>
-              <span class="ql-text"><b data-i18n="nav.live">البث المباشر</b><small id="ql-live-sub" data-i18n="ql.liveSub">قنوات إسلامية</small></span>
+              <span class="ql-text"><b data-i18n="nav.live">البث المباشر</b><small id="ql-live-sub" data-i18n="ql.liveSub">إذاعات وقنوات إسلامية</small></span>
             </button>
             <!-- Only on a TV: its installed apps, or straight to the tuner where it has one (sections.js) -->
             <button class="ql-card has-art" hidden data-adv data-focusable data-zone="strip" data-action="section" data-arg="tv" id="ql-tv">
@@ -304,7 +304,7 @@
       <button id="m-return-recite" class="m-chip m-return-chip" data-focusable data-focus data-zone="mtop" data-action="m-return-recite" data-act="m-return-recite" hidden data-i18n="returnRecite">العودة للتلاوة</button>
       <div class="seg dt-seg" role="tablist">
         <button type="button" class="seg-btn is-on" role="tab" aria-selected="true" data-focusable data-zone="qseg" data-action="quranView" data-arg="mushaf"><i data-icon="mushaf"></i><span data-i18n="mushaf">المصحف</span></button>
-        <button type="button" class="seg-btn" role="tab" aria-selected="false" data-focusable data-zone="qseg" data-action="quranView" data-arg="audio"><i data-icon="headphones"></i><span data-i18n="tabListen">إذاعات وتلاوات القرآن</span></button>
+        <button type="button" class="seg-btn" role="tab" aria-selected="false" data-focusable data-zone="qseg" data-action="quranView" data-arg="audio"><i data-icon="headphones"></i><span data-i18n="tabRecite">التلاوات</span></button>
       </div>
     </header>
 
@@ -420,26 +420,23 @@
     </div>
   </section>
 
-  <!-- ═══════════════════════════════ 4. QURAN: RECITATIONS & RADIO ═══════════════════════════════ -->
+  <!-- ═══════════════════════════════ 4. QURAN: RECITATIONS ═══════════════════════════════ -->
   <section id="room-audio" class="room room-generic" data-room="audio" data-tab="listen">
     <div class="room-bg" aria-hidden="true"></div>
     <header class="room-head">
       <div class="rh-title">
         <span class="rh-emblem"><i data-icon="mushaf"></i></span>
-        <div><h1 data-i18n="nav.quran">القرآن</h1><p data-i18n="sec.quranSub">إذاعات القرآن الكريم وتلاوات كاملة بأصوات القرّاء</p></div>
+        <div><h1 data-i18n="nav.quran">القرآن</h1><p data-i18n="sec.quranSub">تلاوات كاملة بأصوات القرّاء، وملفاتك الصوتية</p></div>
       </div>
       <div class="seg dt-seg" id="audio-tabs" role="tablist">
         <button type="button" class="seg-btn" role="tab" aria-selected="false" data-focusable data-zone="qseg" data-action="quranView" data-arg="mushaf"><i data-icon="mushaf"></i><span data-i18n="mushaf">المصحف</span></button>
-        <button type="button" class="seg-btn is-on" role="tab" aria-selected="true" data-focusable data-zone="qseg" data-action="quranView" data-arg="audio"><i data-icon="headphones"></i><span data-i18n="tabListen">إذاعات وتلاوات القرآن</span></button>
+        <button type="button" class="seg-btn is-on" role="tab" aria-selected="true" data-focusable data-zone="qseg" data-action="quranView" data-arg="audio"><i data-icon="headphones"></i><span data-i18n="tabRecite">التلاوات</span></button>
       </div>
       <div class="rh-status"><span class="rh-next" data-bind="next"></span><span class="rh-time" data-bind="time"></span></div>
     </header>
 
     <div class="room-scroll" id="audio-listen" data-scroll>
       <button id="audio-resume" hidden class="set-btn" data-focusable data-zone="radios" data-action="resumeLast"><i data-icon="play"></i><span></span></button>
-      <button id="audio-retry" hidden class="set-btn" data-focusable data-zone="radios" data-action="retryAudio"><i data-icon="refresh"></i><span data-i18n="retryNow">أعد المحاولة الآن</span></button>
-      <h2 class="sec-title"><span data-i18n="secRadios">إذاعات القرآن الكريم</span><small data-i18n="secRadiosSub">بث مباشر على مدار الساعة</small></h2>
-      <div class="radio-grid" id="radio-grid"></div>
 
       <h2 class="sec-title"><span data-i18n="fullSurahPlayer">مشغّل السور الكاملة</span><small data-i18n="secPlayerSub">اختر القارئ والسورة · يستمر التشغيل أثناء التصفح</small></h2>
       <div class="listen-row">
@@ -508,20 +505,27 @@
     </div>
   </section>
 
-  <!-- ═══════════════════════════════ 6. LIVE STREAMS ═══════════════════════════════ -->
+  <!-- ═══════════════════════════════ 6. LIVE: CHANNELS & RADIO ═══════════════════════════════ -->
   <section id="room-channels" class="room room-generic" data-room="channels">
     <div class="room-bg" aria-hidden="true"></div>
     <header class="room-head">
       <div class="rh-title">
         <span class="rh-emblem"><i data-icon="live"></i></span>
-        <div><h1 data-i18n="nav.live">البث المباشر</h1><p data-i18n="sec.liveSub">الحرمان وقنوات إسلامية</p></div>
+        <div><h1 data-i18n="nav.live">البث المباشر</h1><p data-i18n="sec.liveSub">قنوات إسلامية وإذاعات القرآن الكريم</p></div>
       </div>
       <div class="rh-status"><span class="rh-next" data-bind="next"></span><span class="rh-time" data-bind="time"></span></div>
     </header>
     <div class="room-scroll" id="ch-scroll" data-scroll>
-      <h2 class="sec-title"><span id="ch-fav-title" data-i18n="pcStreams">القنوات الإسلامية (بث مباشر)</span><small id="ch-fav-sub" data-i18n="pcStreamsSub">تُفتح مباشرة في المتصفح</small></h2>
-      <div class="sat-fail" hidden><span data-i18n="chSatFail">تعذّرت قراءة قنوات التلفاز</span><button class="set-btn" data-focusable data-zone="satretry" data-action="satRetry"><i data-icon="refresh"></i><span data-i18n="retryNow">أعد المحاولة الآن</span></button></div>
-      <div class="ch-grid" id="ch-fav"></div>
+      <div id="live-tv">
+        <h2 class="sec-title"><span id="ch-fav-title" data-i18n="pcStreams">القنوات الإسلامية (بث مباشر)</span><small id="ch-fav-sub" data-i18n="pcStreamsSub">تُفتح مباشرة في المتصفح</small></h2>
+        <div class="sat-fail" hidden><span data-i18n="chSatFail">تعذّرت قراءة قنوات التلفاز</span><button class="set-btn" data-focusable data-zone="satretry" data-action="satRetry"><i data-icon="refresh"></i><span data-i18n="retryNow">أعد المحاولة الآن</span></button></div>
+        <div class="ch-grid" id="ch-fav"></div>
+      </div>
+      <div id="live-radio">
+        <h2 class="sec-title"><span data-i18n="secRadios">إذاعات القرآن الكريم</span><small data-i18n="secRadiosSub">بث مباشر على مدار الساعة</small></h2>
+        <button id="audio-retry" hidden class="set-btn" data-focusable data-zone="radios" data-action="retryAudio"><i data-icon="refresh"></i><span data-i18n="retryNow">أعد المحاولة الآن</span></button>
+        <div class="radio-grid" id="radio-grid"></div>
+      </div>
     </div>
   </section>
 

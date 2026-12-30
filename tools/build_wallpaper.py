@@ -26,7 +26,7 @@ OUT_DIR = DIST / "wallpaper"
 LAYOUT_DIR = ROOT / "tools" / "wallpaper"
 ZIP_PATH = DIST / "islamic-tv-wallpaper.zip"
 PREVIEW_SRC = ROOT / "docs" / "gallery" / "07-live-wallpaper.webp"
-VERSION = "6.7.0"
+VERSION = "6.7.1"
 
 SKIP_FILES = {"get.html", "appinfo.json", "manifest.webmanifest", "sw.js", ".nojekyll", "README-STANDALONE.md", "resources"}
 

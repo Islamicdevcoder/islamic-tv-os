@@ -115,7 +115,7 @@ function phone(dir = 'ltr') {
     audio: () => null, registerBack(fn) { back = fn; }, registerLayer() {}, syncHistory() {},
     langs: () => [{ code: 'en', name: 'English' }], adhanInfo: () => ({}), exactAlarms: () => null, themes: () => [],
     surahs: () => [2, 114].map(num => ({ num, page: num, name: 'Test', ar: num === 2 ? 'البقرة' : 'الناس' })),
-    juzPages: () => [1, 22], radios: () => [{ id: 'a|b', name: 'Station' }], openSurah() { room = 'mushaf'; },
+    juzPages: () => [1, 22], radios: () => [{ id: 'a|b', name: 'Station' }], channels: () => [], openSurah() { room = 'mushaf'; },
     openPage() { room = 'mushaf'; }, qibla: () => null,
     adhkar: () => groups, hadith: () => ({}), openAdhkar() { dhikr.hidden = false; }
   };
@@ -161,7 +161,6 @@ test('Arabic search survives Juz and Radio, including a refresh', () => {
   nodes.pn.input({ target: quran.search });
   quran.button('quranSeg', 'juz').click();
   document.visibilitychange();
-  quran.button('quranSeg', 'radio').click();
   quran.button('quranSeg', 'surah').click();
   assert.equal(quran.search.value, 'البَقَره');
   assert.deepEqual(quran.rows.map(row => row.hidden), [false, true]);
@@ -177,8 +176,9 @@ for (const dir of ['ltr', 'rtl']) test(dir + ' tabs follow visual order and skip
   assert.equal(document.activeElement.dataset.arg, 'juz');
   assert.equal(document.activeElement.getAttribute('tabindex'), '0');
   assert.match(quran.html, /role="tabpanel" aria-labelledby="pn-seg-juz"/);
+  key('Home');
   key('End');
-  assert.equal(document.activeElement.dataset.arg, 'radio');
+  assert.equal(document.activeElement.dataset.arg, 'juz');
   key('Home');
   blocked.add('audio');
   document['itv:ui-sync']();
@@ -363,27 +363,26 @@ test('mini player keeps keyboard focus through playback changes and returns to t
 });
 
 test('mini radio opens at the playing station and keeps it focused on refresh', () => {
-  const { app, tab, nodes, quran, ticks, document } = phone();
+  const { app, tab, nodes, ticks, document } = phone(), live = nodes['pn-live'];
   app.audio = () => ({ mode: 'radio', active: true, playing: true, radioId: 'a|b' });
   app.radios = () => [{ id: 'first' }, { id: 'a|b', active: true }];
   tab('adhkar');
   nodes['pn-mini'].button('miniOpen').click();
   assert.equal(document.activeElement?.dataset.arg, 'a|b');
   ticks[1000]();
-  assert.equal(document.activeElement, quran.button('radio', 'a|b'));
+  assert.equal(document.activeElement, live.button('radio', 'a|b'));
   document.visibilitychange();
-  assert.equal(document.activeElement, quran.button('radio', 'a|b'));
+  assert.equal(document.activeElement, live.button('radio', 'a|b'));
 });
 
 test('selected radio row identifies Stop and reports pause, failure, retry and loading without changing selection', () => {
-  const { app, tab, nodes, quran, ticks } = phone();
+  const { app, tab, nodes, ticks } = phone(), live = nodes['pn-live'];
   const audio = { mode: 'radio', active: true, playing: true, radioId: 'a', subtitle: 'Station subtitle' };
   app.audio = () => audio;
   app.radios = () => [{ id: 'a', name: 'Station', active: true }];
-  tab('quran');
-  quran.button('quranSeg', 'radio').click();
-  assert.match(quran.html, /href="#pni-stop"/);
-  assert.equal(quran.button('radio').getAttribute('aria-label'), 'Station · pn.playing · pn.stop');
+  tab('live');
+  assert.match(live.html, /href="#pni-stop"/);
+  assert.equal(live.button('radio').getAttribute('aria-label'), 'Station · pn.playing · pn.stop');
   // The mini player keeps the reciter or station line while paused: its button shows the rest.
   for (const [change, expected, mini] of [
     [{ playing: false }, 'pn.paused', 'Station subtitle'], [{ error: true }, 'playFailed'],
@@ -391,9 +390,9 @@ test('selected radio row identifies Stop and reports pause, failure, retry and l
   ].map(([change, expected, mini = expected]) => [change, expected, mini])) {
     Object.assign(audio, change);
     ticks[1000]();
-    assert.equal(quran.button('radio').getAttribute('aria-pressed'), 'true');
-    assert.ok(quran.button('radio').getAttribute('aria-label').includes(expected));
-    assert.ok(!quran.html.includes('dot-live" aria-hidden="true"></i>pn.playing'));
+    assert.equal(live.button('radio').getAttribute('aria-pressed'), 'true');
+    assert.ok(live.button('radio').getAttribute('aria-label').includes(expected));
+    assert.ok(!live.html.includes('dot-live" aria-hidden="true"></i>pn.playing'));
     assert.ok(nodes['pn-mini'].html.includes(mini));
   }
 });

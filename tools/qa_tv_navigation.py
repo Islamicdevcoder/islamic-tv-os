@@ -207,9 +207,10 @@ class TV(CDP):
         self.wait("tv.waiting.length === 1")
         self.js("reply(tv.guide)")
         self.press('Back', 'ql-tv')
+        # Live keeps its radios when only the channels are hidden.
         self.js("patch({hiddenTabs:['channels']})")
         self.expect('ql-quran')
-        self.wait("!q('#ql-live').offsetWidth && !q('#ql-tv').offsetWidth")
+        self.wait("q('#ql-live').offsetWidth && !q('#ql-tv').offsetWidth")
         self.js("patch({hiddenTabs:['channels','mushaf']})")
         self.expect('ql-adhkar')
         self.press('Blue', 'ql-adhkar')
@@ -256,15 +257,17 @@ class TV(CDP):
         self.press(forward, 'openFav/madinah')
         self.key('Enter')
         self.wait("tv.opened.join() === 'channel,c2'")
-        self.press(forward, 'openFav/rahma')
+        self.press(forward, 'openFav/majd')
         self.press('Enter', 'pickerPick/0')
         # A changed channel order underneath the question must not lose the opener.
-        self.js("tv.sendContent({channelGuideOrder:[{builtinId:'rahma'}]})")
-        self.wait("q('#ch-fav .ch-card').dataset.arg === 'rahma'")
-        self.press('Back', 'openFav/rahma')
+        self.js("tv.sendContent({channelGuideOrder:[{builtinId:'majd'}]})")
+        self.wait("q('#ch-fav .ch-card').dataset.arg === 'majd'")
+        self.press('Back', 'openFav/majd')
         self.press('Enter', 'pickerPick/0')
+        # The family hides the channels: the question closes, and Live goes on with its radios. Hiding those too leaves Live.
         self.js("patch({hiddenTabs:['channels']})")
-        self.expect('ql-quran')
+        self.wait("!app().v54.topModal() && !tv.urls.length && app().v54.activeRoom() === 'channels' && !q('#ch-fav').offsetWidth && q('#radio-grid').contains(app().v54.focused())")
+        self.js("patch({hiddenTabs:['channels','audio']})")
         self.wait("!app().v54.topModal() && !tv.urls.length && app().v54.activeRoom() === 'home'")
 
     def hidden_channel(self):
@@ -274,10 +277,10 @@ class TV(CDP):
         self.wait("tv.waiting.length === 1")
         self.js("reply(tv.guide)")
         self.wait("!!q('#ch-fav .is-sat')")
-        self.focus('#ch-fav [data-arg=rahma]')
+        self.focus('#ch-fav [data-arg=majd]')
         self.press('Enter', 'pickerPick/0')
-        self.js("tv.sendContent({hiddenChannels:['rahma']})")
-        self.wait("!q('#ch-fav [data-arg=rahma]')")
+        self.js("tv.sendContent({hiddenChannels:['majd']})")
+        self.wait("!q('#ch-fav [data-arg=majd]')")
         self.expect('openFav/makkah')
         self.wait("!app().v54.topModal() && !tv.urls.length && !tv.opened.length")
 

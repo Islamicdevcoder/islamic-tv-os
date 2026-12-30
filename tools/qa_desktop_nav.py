@@ -123,7 +123,7 @@ def tabs(p):
         p.room(room, tab, f"tab {tab} does not open {room} and light itself")
         p.check(f"!q('#room-{room} h1')||q('#room-{room} h1').textContent===q('#dock [data-arg={tab}] span').textContent", f"the title of {tab} is not the tab's name")
     # What each place holds. The old last tab's Studio and TV card are gone from the rooms.
-    p.check("qa('#ch-fav .ch-card').length>=5 && !q('#room-channels .radio-card')", "Live lacks channels, or still has the radios")
+    p.check("qa('#ch-fav .ch-card').map(e=>e.dataset.arg).join()==='makkah,madinah,majd' && qa('#room-channels #radio-grid .radio-card').filter(seen).length>=10", "Live lacks its channels or radios, or lists a channel that never broadcasts")
     p.check("app().getBaseData().channels.map(c=>c.id).sort().join()===qa('#ch-fav .ch-card').map(b=>b.dataset.arg).sort().join()",
             "the default content editor should list exactly the channels this desktop can open")
     p.check("!q('#room-channels .pc-studio, #room-channels .pc-tvcard, .pc-tvcard') && !qa('#room-tv,#ql-tv,[data-action=screenOff],.key').some(seen)", "the Studio, the TV card or TV-only parts still show")
@@ -132,7 +132,7 @@ def tabs(p):
     p.js("press('#room-mushaf .dt-seg [data-arg=audio]')")
     p.room("audio", "quran", "the switch does not open the recitations inside Quran")
     p.check("['#surah-player','#pl-go','#local-quran','#lq-pick-folder','#lq-pick-files'].every(s=>seen(q(s))) && qa('#pl-all .pl-item').length===114", "recitations lack the player, local files or the index")
-    p.check("qa('#room-audio #radio-grid .radio-card').length>=10 && !q('#room-audio #adhkar-grid') && !qa('#room-audio [data-action=screenOff],#room-audio .key').some(seen)", "Quran lacks the radios, or shows adhkar or TV remote keys")
+    p.check("!q('#room-audio .radio-card') && !q('#room-audio #adhkar-grid') && !qa('#room-audio [data-action=screenOff],#room-audio .key').some(seen)", "Quran shows radios, adhkar or TV remote keys")
     p.tab("scholars")
     p.tab("quran")
     p.room("audio", "quran", "Quran does not come back to the view it was left on")
@@ -168,7 +168,7 @@ def tabs(p):
     p.key("Enter")
     p.room("mushaf", "quran", "Enter on the switch does not open the Mushaf")
     # Sound goes on across tabs; its bar and card lead to the tab that holds it.
-    for start, room, tab in (("app().v54.playRadio(IslamicData.QURAN_RADIOS[1],{originRoom:'audio'})", "audio", "quran"),
+    for start, room, tab in (("app().v54.playRadio(IslamicData.QURAN_RADIOS[1],{originRoom:'audio'})", "channels", "live"),
                              ("AudioEngine.playSurah(IslamicData.RECITERS[0],36,{originRoom:'audio'})", "audio", "quran")):
         p.js(start + ";1")
         for other in TABS:
@@ -180,15 +180,15 @@ def tabs(p):
         p.js("press('#global-np .gnp-info')")
         p.room(room, tab, f"the now-playing bar does not lead to {tab}")
         p.js("AudioEngine.stopAllPlayback();1")
-    # A surah or a station heard before can be continued from the top of Quran's recitations and radio, and nowhere else.
+    # What was heard before can be continued where it lives: a surah in Quran's recitations, a station in Live.
     p.check("!seen(q('#audio-resume'))", "continue listening shows with nothing to continue")
-    for source in ("surah", "radio"):
-        p.js(f"localStorage.setItem('itv.lastListening',JSON.stringify({{source:'{source}',title:'Kept {source}',originRoom:'audio'}}));app().v54.showRoom('audio');AudioEngine.stopAllPlayback();1")
-        p.check(f"seen(q('#audio-listen > #audio-resume')) && q('#audio-resume').textContent.includes('Kept {source}') && qa('#audio-resume').length===1", f"continue listening ({source}) is not in Quran's recitations")
+    for source, place, box in (("surah", "audio", "#audio-listen"), ("radio", "channels", "#live-radio")):
+        p.js(f"localStorage.setItem('itv.lastListening',JSON.stringify({{source:'{source}',title:'Kept {source}',originRoom:'audio'}}));app().v54.showRoom('{place}');AudioEngine.stopAllPlayback();1")
+        p.check(f"seen(q('{box} > #audio-resume')) && q('#audio-resume').textContent.includes('Kept {source}') && qa('#audio-resume').length===1", f"continue listening ({source}) is not in {place}")
     p.js("localStorage.removeItem('itv.lastListening');AudioEngine.stopAllPlayback();1")
     # Family settings hide a section wherever it is now; Quran closes only when all it holds is hidden.
     p.js("window.family=async h=>{const s=app().getFamilySnapshot();s.hiddenTabs=h;return app().applyFamilySync(s)};1")
-    for hidden, open_, gone in ((["channels"], ["quran", "adhkar", "scholars"], "#room-channels"), (["audio"], ["quran", "adhkar", "scholars", "live"], "#room-audio,.dt-seg"),
+    for hidden, open_, gone in ((["channels"], ["quran", "adhkar", "scholars", "live"], "#live-tv,.ch-card"), (["audio"], ["quran", "adhkar", "scholars", "live"], "#room-audio,.dt-seg,#live-radio,.radio-card"),
                                 (["mushaf"], ["quran", "adhkar", "scholars", "live"], ".dt-seg,#ql-quran"), (["audio", "channels"], ["quran", "adhkar", "scholars"], "#room-channels"),
                                 (["mushaf", "audio"], ["adhkar", "scholars", "live"], "#room-mushaf"), (["adhkar", "youtube"], ["quran", "live"], "#room-adhkar")):
         p.js("app().v54.showRoom('home');1")
@@ -205,10 +205,10 @@ def tabs(p):
     for tab, (room, _) in TABS.items():
         p.tab(tab)
         p.room(room, tab, f"{tab} does not open in Simple Mode")
-    p.check("qa('#ch-fav .ch-card').some(seen)", "Live is incomplete in Simple Mode")
+    p.check("qa('#ch-fav .ch-card').some(seen) && qa('#radio-grid .radio-card').some(seen)", "Live is incomplete in Simple Mode")
     p.js("app().v54.showRoom('audio');1")
     p.room("audio", "quran", "the recitations do not open in Simple Mode")
-    p.check("qa('#radio-grid .radio-card').some(seen) && seen(q('#pl-go'))", "Quran radio or recitations are missing in Simple Mode")
+    p.check("seen(q('#pl-go'))", "the recitations are missing in Simple Mode")
     p.tab("home")
     p.check("qa('#quick-launch .ql-card').filter(seen).length===4 && seen(q('#dt-tv-btn'))", "Home is incomplete in Simple Mode")
     p.finish()
@@ -383,7 +383,6 @@ def content(p):
     p.js("shut();1")
     p.tab("live")
     p.check("qa('#ch-fav .ch-card').length===1", "Live does not follow the content page")
-    p.js("app().v54.showRoom('audio');1")
     p.check("!q('#radio-grid .radio-card') && seen(q('#radio-grid .dt-none .set-btn'))", "the radios do not follow the content page")
     p.js("press('#radio-grid .dt-none .set-btn')")
     p.check("top_()==='content-modal' && q('.pc-tab.is-on')===q('.pc-studio .pc-tab:nth-child(3)')", "the emptied list does not open its own part")

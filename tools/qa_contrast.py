@@ -499,6 +499,9 @@ def main():
                   if (b) b.click();
                 })()""", "#room-youtube"),
                 ("audio-radios", close_all_modals + """; (() => {
+                  document.querySelector('#dock [data-arg="live"]').click();
+                })()""", "#room-channels"),
+                ("audio-recitations", close_all_modals + """; (() => {
                   document.querySelector('#dock [data-arg="quran"]').click();
                   document.querySelector('.room.is-active .dt-seg [data-arg="audio"]').click();
                 })()""", "#room-audio"),

@@ -11,7 +11,7 @@
 [![جرّب مباشرة](https://img.shields.io/badge/%D8%AC%D8%B1%D9%91%D8%A8%20%D9%85%D8%A8%D8%A7%D8%B4%D8%B1%D8%A9-%E2%96%B6-0d4a46?style=for-the-badge)](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=ar)
 [![نزّل لجهازك](https://img.shields.io/badge/%D9%86%D8%B2%D9%91%D9%84%20%D9%84%D8%AC%D9%87%D8%A7%D8%B2%D9%83-%E2%86%93-9a6b1f?style=for-the-badge)](https://islamicdevcoder.github.io/islamic-tv-os/get.html?lang=ar)
 
-[![Version v6.7.0](https://img.shields.io/badge/version-v6.7.0-0d4a46?style=flat-square)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
+[![Version v6.7.1](https://img.shields.io/badge/version-v6.7.1-0d4a46?style=flat-square)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
 [![License MIT](https://img.shields.io/badge/license-MIT-9a6b1f?style=flat-square)](LICENSE)
 ![15 Languages](https://img.shields.io/badge/languages-15-465880?style=flat-square)
 ![Zero Telemetry](https://img.shields.io/badge/telemetry-zero-146c42?style=flat-square)
@@ -49,7 +49,7 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 | ![اختيار الكتب والقراءة بملء الشاشة](docs/gallery/03-reading-10books.webp)<br>**اختر من بين 10 كتب ومجموعات** | ![شاشة المسجد وعدّاد التسبيح](docs/gallery/04-masjid-dhikr.webp)<br>**اعرض المواقيت أو ركّز على ذكر واحد** |
 | ![إعدادات المظهر واللغة](docs/gallery/05-themes-languages.webp)<br>**اختر المظهر واللغة المناسبتين لأسرتك** | ![جهاز التحكم على أندرويد](docs/gallery/06-android-remote.webp)<br>**تحكّم في التلفاز من هاتفك** |
 
-## الجديد في الإصدار v6.7.0
+## الجديد في الإصدار v6.7.1
 
 ![شاشة المسجد وقت الغروب وخلف الساعة سطوح القاهرة وتحت المواقيت ذكر من أذكار المساء](docs/gallery/08-cairo-rooftops.webp)
 
@@ -58,6 +58,7 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 - **الأذان يكتمل دائمًا.** تنتظره التلاوات والدروس والإذاعات ثم تعود بعده، ولا يقطعه مؤقت النوم.
 - **استماع أثبت على أندرويد.** تستمر التلاوة إلى السورة التالية والشاشة مقفلة، وتنتظر انتهاء المكالمة، وتعود عند رجوع الإنترنت.
 - **تقويم واحد على كل الأجهزة.** يتبع رمضان والعيد ووقت العشاء تقويم أم القرى نفسه، حتى على تلفزيونات LG الأقدم.
+- **الإذاعات عادت إلى البث المباشر.** تجد إذاعات القرآن تحت القنوات، بضغطة واحدة من الرئيسية. والقنوات التي لا تبث عبر الإنترنت تظهر فقط على تلفاز يستقبلها من الدش.
 - **مكتبة الشيخ الحويني.** فهرس مصحّح يضم 144 سلسلة و1,609 دروس، والمقاطع القصيرة في قسم مستقل.
 
 ### ما الذي يعمل دون إنترنت؟
@@ -75,7 +76,7 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 
 **الرئيسية · القرآن · الأذكار · المشايخ · البث المباشر**
 
-- **الأقسام نفسها على أجهزتك.** افتح «القرآن» للمصحف والتلاوات وإذاعات القرآن، و«البث المباشر» للقنوات الإسلامية. على الأجهزة المدعومة تجد أيضًا قسم «التلفاز» للتطبيقات المثبّتة والقنوات والمداخل المتاحة.
+- **الأقسام نفسها على أجهزتك.** افتح «القرآن» للمصحف والتلاوات، و«البث المباشر» للقنوات الإسلامية وإذاعات القرآن. على الأجهزة المدعومة تجد أيضًا قسم «التلفاز» للتطبيقات المثبّتة والقنوات والمداخل المتاحة.
 - **ضغطة واحدة من الرئيسية.** إذا كان موالف التلفاز مدعومًا، يبدأ التحديد على بطاقة «البث التلفزيوني». اضغط **OK** للمشاهدة، حتى في الوضع البسيط.
 - **ريموت التلفاز بـ 15 لغة.** استخدمه داخل برنامج الكمبيوتر، أو افتحه من إضافة التبويب الجديد في تبويب عادي بالمتصفح. يلزم تلفاز LG تعمل عليه الخدمة المرافقة في الشبكة المنزلية نفسها.
 - **الخلفية الحية في ويندوز.** اختر «إعدادات الخلفية» من الشريط العلوي أو الإعدادات أو قائمة أيقونة البرنامج بجوار الساعة. تُفتح لوحة الخيارات في النافذة نفسها. فعّل «عرض الخلفية الحية» لتظهر خلف أيقونات سطح المكتب.
@@ -93,13 +94,13 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 
 ## ثبّت على جهازك
 
-ابدأ من **[صفحة اختيار الجهاز](https://islamicdevcoder.github.io/islamic-tv-os/get.html?lang=ar)** أو اختر التنزيل المناسب أدناه. تحقّق من رقم النسخة في [صفحة الإصدار](https://github.com/Islamicdevcoder/islamic-tv-os/releases/tag/v6.7.0)، فقد يختلف الإصدار المتاح في المتاجر أو عبر مديري الحزم.
+ابدأ من **[صفحة اختيار الجهاز](https://islamicdevcoder.github.io/islamic-tv-os/get.html?lang=ar)** أو اختر التنزيل المناسب أدناه. تحقّق من رقم النسخة في [صفحة الإصدار](https://github.com/Islamicdevcoder/islamic-tv-os/releases/tag/v6.7.1)، فقد يختلف الإصدار المتاح في المتاجر أو عبر مديري الحزم.
 
 ### تلفازي
 
 | الجهاز | التنزيل | ملاحظات |
 |---|---|---|
-| **Android TV · Google TV · Fire TV بنظام أندرويد** ‏(v6.7.0) | [`Islamic-TV-AndroidTV.apk`](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk) · [Obtainium](https://raw.githubusercontent.com/Islamicdevcoder/islamic-tv-os/main/docs/obtainium-tv.json) | ثبّت التطبيق على تلفاز متوافق وتنقّل بأزرار الاتجاهات. يتحقّق التطبيق من ملف التحديث، ثم يطلب منك أندرويد تأكيد التثبيت. ويمكنك متابعة الإصدارات عبر Obtainium. |
+| **Android TV · Google TV · Fire TV بنظام أندرويد** ‏(v6.7.1) | [`Islamic-TV-AndroidTV.apk`](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk) · [Obtainium](https://raw.githubusercontent.com/Islamicdevcoder/islamic-tv-os/main/docs/obtainium-tv.json) | ثبّت التطبيق على تلفاز متوافق وتنقّل بأزرار الاتجاهات. يتحقّق التطبيق من ملف التحديث، ثم يطلب منك أندرويد تأكيد التثبيت. ويمكنك متابعة الإصدارات عبر Obtainium. |
 | **تلفاز LG الذكي — بلا روت** | [حزمة `.ipk` من أحدث إصدار](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest) | إذا كان التلفاز مهيّأً للتثبيت، فاستخدم وضع المطوّر ([webOS Dev Manager](https://github.com/webosbrew/dev-manager-desktop)) أو [webOS Homebrew Channel](https://github.com/webosbrew/webos-homebrew-channel). تبقى شاشة LG الرئيسية كما هي. |
 | **متصفح تلفاز ذكي متوافق** | [افتح التطبيق مباشرة](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=ar) | بلا تثبيت. |
 | **تلفاز LG — مع روت** | [`islamic-tv.zip`](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/islamic-tv.zip) | واجهة رئيسية كاملة مع الخدمة المرافقة. راجع [الإعداد المتقدم](#إعداد-متقدم-تلفاز-lg-مع-روت) بالأسفل. |
@@ -126,7 +127,7 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 
 | الجهاز | التنزيل | ملاحظات |
 |---|---|---|
-| **تطبيق أندرويد الكامل + ريموت التلفاز** ‏(v6.7.0) | [`Islamic-TV-Remote.apk`](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk) · [Obtainium](https://raw.githubusercontent.com/Islamicdevcoder/islamic-tv-os/main/docs/obtainium.json) | أندرويد 8.0 أو أحدث. يمكنك استخدام التطبيق دون تلفاز. اختر «ربط التلفاز» إذا كانت الخدمة المرافقة تعمل على تلفاز LG. لمتابعة التحديثات، استورد [ملف الهاتف](docs/obtainium.json) في [Obtainium](docs/stores/obtainium/README.md). |
+| **تطبيق أندرويد الكامل + ريموت التلفاز** ‏(v6.7.1) | [`Islamic-TV-Remote.apk`](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk) · [Obtainium](https://raw.githubusercontent.com/Islamicdevcoder/islamic-tv-os/main/docs/obtainium.json) | أندرويد 8.0 أو أحدث. يمكنك استخدام التطبيق دون تلفاز. اختر «ربط التلفاز» إذا كانت الخدمة المرافقة تعمل على تلفاز LG. لمتابعة التحديثات، استورد [ملف الهاتف](docs/obtainium.json) في [Obtainium](docs/stores/obtainium/README.md). |
 | **iPhone و iPad** | [افتح التطبيق](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=ar) | تطبيق ويب. في Safari اضغط **مشاركة** ثم **إضافة إلى الشاشة الرئيسية**. بعد اكتمال الحفظ على الجهاز تعمل الكتب العشرة وحساب المواقيت دون إنترنت، أما تسجيل الأذان والمصحف والتفسير والصوت فتحتاج إلى الإنترنت. |
 
 <details>

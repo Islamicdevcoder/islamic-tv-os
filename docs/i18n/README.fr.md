@@ -5,9 +5,9 @@
 Retrouvez les horaires de prière, le Coran et les lectures du jour sur votre téléviseur, votre téléphone ou votre ordinateur.
 
 [![Démo en ligne ▶](https://img.shields.io/badge/D%C3%A9mo%20en%20ligne-%E2%96%B6-13795B?style=for-the-badge)](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=fr)
-[![Version v6.7.0](https://img.shields.io/badge/Version-v6.7.0-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
-[![Application Android v6.7.0](https://img.shields.io/badge/Application%20Android-v6.7.0-297342?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk)
-[![Android TV APK v6.7.0](https://img.shields.io/badge/Android%20TV%20APK-v6.7.0-08665B?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk)
+[![Version v6.7.1](https://img.shields.io/badge/Version-v6.7.1-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
+[![Application Android v6.7.1](https://img.shields.io/badge/Application%20Android-v6.7.1-297342?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk)
+[![Android TV APK v6.7.1](https://img.shields.io/badge/Android%20TV%20APK-v6.7.1-08665B?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk)
 ![Langues 15](https://img.shields.io/badge/Langues-15-465880?style=for-the-badge)
 ![Commande locale 100%](https://img.shields.io/badge/Commande%20locale-100%25-08665B?style=for-the-badge)
 [![Licence MIT](https://img.shields.io/badge/Licence-MIT-775511?style=for-the-badge)](../../LICENSE)
@@ -23,7 +23,7 @@ Retrouvez les horaires de prière, le Coran et les lectures du jour sur votre t�
 
 macOS (Apple Silicon) · [Homebrew](../stores/homebrew/README.md)
 
-> [Islamic TV OS v6.7.0](https://github.com/Islamicdevcoder/islamic-tv-os/releases/tag/v6.7.0) · [Guide d’installation avec un assistant IA](../../AI_SETUP_PROMPT.md)
+> [Islamic TV OS v6.7.1](https://github.com/Islamicdevcoder/islamic-tv-os/releases/tag/v6.7.1) · [Guide d’installation avec un assistant IA](../../AI_SETUP_PROMPT.md)
 
 ## Visite guidée · 2 min 52 s · Sans musique
 
@@ -45,7 +45,7 @@ Pour utiliser la télécommande sur un téléphone, un ordinateur ou dans le nav
 
 | Mode | Prérequis | Fonctions disponibles |
 |---|---|---|
-| **Android TV / Google TV / Fire TV sous Android** | [APK v6.7.0](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk) · Sans accès root | D-Pad · Leanback · OTA (SHA-256) |
+| **Android TV / Google TV / Fire TV sous Android** | [APK v6.7.1](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk) · Sans accès root | D-Pad · Leanback · OTA (SHA-256) |
 | **Web / PWA** | Chrome · Edge · Firefox · Safari | Une fois les fichiers en cache, les horaires de prière et les dix livres restent accessibles hors ligne. Les pages du Coran et le tafsir nécessitent Internet dans le navigateur. |
 | **Application de bureau native** | [Windows x64 · macOS (Apple silicon) · Linux x64](../../desktop-app/README.md) | Cliquez sur **Télé** (Télécommande TV) en haut de la fenêtre et choisissez votre téléviseur. Les commandes s’ouvrent dans la même fenêtre. Utilisez **Retour** pour revenir ou **Choisir une TV** pour changer de téléviseur. |
 | **Extension Nouvel onglet** | Chrome / Edge / Firefox (`islamic-tv-extension-*.zip`, Manifest V3, zéro autorisation) | Depuis **Accueil**, ouvrez **Télé** (Télécommande TV). À la première connexion, saisissez l’adresse IP locale du téléviseur et choisissez **Enregistrer et ouvrir**. Le téléviseur sélectionné fournit la télécommande qui s’ouvre dans un onglet ordinaire. Pour changer de téléviseur, ouvrez **Paramètres** → **Télécommande TV**. |
@@ -54,14 +54,14 @@ Pour utiliser la télécommande sur un téléphone, un ordinateur ou dans le nav
 | **LG webOS avec accès root** | Téléviseur LG compatible avec le service compagnon déjà configuré | Les mêmes fonctions, plus le remplacement de l’accueil, l’adhan sur HDMI, la télévision en direct et YouTube, le réglage du rétroéclairage, l’extinction de la dalle, le satellite sans Internet, la réaffectation des touches et le cache hors ligne. |
 | **Application Android** | Android 8.0+ · [`Islamic-TV-Remote.apk`](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk) | L’application fonctionne sans téléviseur. La télécommande est facultative. |
 
-## Nouveautés de la v6.7.0 · ce qui fonctionne sans Internet
+## Nouveautés de la v6.7.1 · ce qui fonctionne sans Internet
 
 **Accueil · Coran · Adhkar · Savants · Direct**
 
 - **Toits du Caire.** Un nouveau fond pour téléviseurs et ordinateurs : minarets et coupoles derrière l’accueil et l’écran de la mosquée, dont les couleurs suivent les heures de prière. Activez-le dans **Paramètres** → **Fond d’écran**.
 - **Adhkar sur l’écran de la mosquée.** Les adhkar du matin ou du soir s’affichent l’un après l’autre sous les horaires.
 - L’adhan va toujours jusqu’au bout. Les récitations, les cours et la radio attendent, puis reprennent.
-- Ouvrez **Coran** pour lire le Coran, écouter une récitation ou choisir une radio coranique. **Direct** regroupe les chaînes islamiques. Sur les téléviseurs compatibles, **Télé** donne aussi accès aux applications et aux sources disponibles.
+- Ouvrez **Coran** pour lire le Coran ou écouter une récitation. **Direct** regroupe les chaînes islamiques et les radios coraniques. Sur les téléviseurs compatibles, **Télé** donne aussi accès aux applications et aux sources disponibles.
 - Si le tuner est pris en charge, **TV en direct** est sélectionné à l’ouverture de l’accueil. Une pression sur **OK** suffit, même en mode simple.
 - Le thème **Bleu marine royal** s’applique au premier démarrage. Si vous avez déjà choisi un thème, vous le conservez.
 - Les nouveaux codes familiaux incluent la méthode de calcul des prières et les corrections horaires. Vérifiez ces réglages avant de les appliquer.
