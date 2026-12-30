@@ -93,7 +93,9 @@ class Page:
                     ("document.body.classList.contains('mode-newtab')" if newtab else "!!q('#dt-tv-btn')"), 25)
         if not hash_:
             try:
-                self.c.wait("top_()==='wizard-modal'", 2.5)
+                # A cleared profile always gets the welcome window. On a busy computer it can open late,
+                # and would then cover the page in the middle of a check.
+                self.c.wait("top_()==='wizard-modal'", 15 if fresh else 2.5)
             except TimeoutError:
                 pass
             self.js("shut()")
