@@ -325,6 +325,8 @@ def check_ui(version, shot_dir=None):
         checks = "window.__QA_CALLS__.filter(x=>x.cmd==='check_app_update').length"
         before = c.js(checks)
         for _ in range(4):  # Settings may draw itself again just then on a busy computer, which moves the focus
+            # ... to Close, where Enter shuts Settings. Open it again before the next try.
+            c.js("if(!document.querySelector('#settings-modal.is-open'))window.__ISLAMIC_APP__.phone.act('settings');1")
             c.wait("(()=>{const b=document.querySelector('[data-action=otaCheck]');if(b.classList.contains('is-focused'))return true;window.__ISLAMIC_APP__.v54.setFocus(b);return false})()")
             for kind in ("keyDown", "keyUp"):
                 c.call("Input.dispatchKeyEvent", type=kind, key="Enter", code="Enter", windowsVirtualKeyCode=13)

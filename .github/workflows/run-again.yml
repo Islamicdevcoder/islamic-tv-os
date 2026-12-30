@@ -1,0 +1,31 @@
+name: Run a workflow again
+
+# For a release computer that can push but has no access to the Actions page.
+# Push a branch, and delete it once the run has started:
+#   run/pages          updates the website from main
+#   run/macos-v1.2.3   builds the Apple Silicon files and attaches them to that release
+"on":
+  push:
+    branches: ["run/**"]
+
+permissions:
+  actions: write
+
+jobs:
+  start:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          WANTED: ${{ github.ref_name }}
+        run: |
+          if [[ "$WANTED" == run/pages ]]; then
+            gh workflow run pages.yml --ref main
+          elif [[ "$WANTED" =~ ^run/macos-(v[0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
+            gh workflow run release-desktop.yml --ref main -f macos_only=true -f "release_tag=${BASH_REMATCH[1]}"
+          else
+            echo "::error::Unknown request"
+            exit 1
+          fi
