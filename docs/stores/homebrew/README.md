@@ -6,7 +6,9 @@ The [Islamicdevcoder/homebrew-tap](https://github.com/Islamicdevcoder/homebrew-t
 
 On each `v*` tag, the [desktop release workflow](../../../.github/workflows/release-desktop.yml) updates the tap’s `Casks/islamic-tv-os.rb` version and SHA-256 from the Apple Silicon DMG when the repository secret `HOMEBREW_TAP_TOKEN` is configured. The token needs contents write access to the tap. If absent, CI skips the tap update and the previous cask stays available.
 
-For v6.7.2, verify that [GitHub Releases](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest) serves `Islamic.TV.OS_6.7.2_aarch64.dmg` and that its SHA-256 matches both the published checksums and the live cask. If automation skipped or failed, update the version to `6.7.2` and the verified digest together in the tap. Preserve the version interpolation in the URL. The [local example](islamic-tv-os.rb) shows version `6.7.2` with a TODO in place of its digest. Fill it in only from the published DMG, never by hand.
+The [local example](islamic-tv-os.rb) and live cask were checked against the [v6.7.2 release](https://github.com/Islamicdevcoder/islamic-tv-os/releases/tag/v6.7.2). The SHA-256 of `Islamic.TV.OS_6.7.2_aarch64.dmg` matches the published checksums and signed update manifest.
+
+After each release, verify the downloaded DMG before updating the example. If automation skipped or failed, update the version and verified digest together in the tap. Preserve the version interpolation in the URL.
 
 ## Mac verification
 
