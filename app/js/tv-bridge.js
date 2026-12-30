@@ -366,27 +366,45 @@
       return true;
     } catch (_) { return false; }
   }
+  // Only the companion can read YouTube's channel feeds. The other editions read the same list from the project's
+  // GitHub branch, which .github/workflows/latest-videos.yml refreshes every few hours. The last copy works offline.
+  const LATEST_URL = 'https://raw.githubusercontent.com/Islamicdevcoder/islamic-tv-os/latest-videos/latest.json';
+  const LATEST_KEY = 'itv.latestVideos.v1';
+  let latestList = null;
+  function readLatest(text) {
+    const rows = text && text.length < 1024 * 1024 ? JSON.parse(text).videos : null;
+    return Array.isArray(rows) ? rows.filter(v => v && /^[\w-]{11}$/.test(v.id) && typeof v.title === 'string' && v.title &&
+      typeof v.channelId === 'string' && Date.parse(v.published)) : [];
+  }
+  async function publishedVideos() {
+    if (latestList && Date.now() - latestList.at < 20 * 60000) return latestList;
+    const mode = document.documentElement.dataset;
+    if (mode.offline !== '1' && mode.mode !== 'wallpaper' && navigator.onLine !== false) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(),12000);
+      try {
+        const response = await fetch(LATEST_URL,{cache:'no-cache',credentials:'omit',signal:controller.signal});
+        const text = response.ok ? await response.text() : '';
+        const videos = readLatest(text);
+        if (videos.length) {
+          latestList = {videos,at:Date.now(),fromCache:false};
+          try { localStorage.setItem(LATEST_KEY,text); } catch (_) {}
+          return latestList;
+        }
+      } catch (_) { /* offline: the last copy below */ }
+      finally { clearTimeout(timer); }
+    }
+    try { return {videos:readLatest(localStorage.getItem(LATEST_KEY)),fromCache:true}; } catch (_) { return {videos:[]}; }
+  }
   async function fetchYouTubeFeed(channelId,limit = 36) {
     const q = new URLSearchParams({limit:String(limit)});
     if (channelId) q.set('channelId',channelId);
     try { return await api('/api/youtube/feed?'+q); }
     catch (_) {
-      const videos = [];
-      for (const s of data.SHEIKHS) {
-        if (channelId && channelId !== s.channelId && channelId !== s.legacyChannelId) continue;
-        for (const v of s.featuredVideos) {
-          const isYtId = typeof v.id === 'string' && /^[\w-]{11}$/.test(v.id);
-          videos.push(Object.assign({}, v, {
-            channelId: s.channelId,
-            sheikhName: s.name,
-            category: s.specialty,
-            published: null,
-            thumbnail: isYtId ? ('https://i.ytimg.com/vi/' + v.id + '/hqdefault.jpg') : 'assets/img/cards/art-library.webp',
-            url: isYtId ? ('https://www.youtube.com/watch?v=' + v.id) : v.id
-          }));
-        }
-      }
-      return {ok:videos.length > 0,videos:videos.slice(0,limit),fromCache:true};
+      // Nothing at all: the app shows its own selected lessons and says so.
+      const list = await publishedVideos();
+      const videos = list.videos.filter(v => !channelId || v.channelId === channelId).slice(0,limit);
+      return {ok:videos.length > 0,videos,fromCache:!!list.fromCache};
     }
   }
   const STANDALONE_TR = {

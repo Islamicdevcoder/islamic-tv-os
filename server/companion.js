@@ -837,13 +837,18 @@ function channelVideos(sheikh) {
   return cached('feed-' + sheikh.channelId, 1200000, async () => {
     const feed = (await download('https://www.youtube.com/feeds/videos.xml?channel_id=' + sheikh.channelId, 'application/atom+xml', 5500)).toString();
     if (!feed.includes('<feed ')) throw new Error('Invalid YouTube feed');
-    return (feed.match(/<entry>[\s\S]*?<\/entry>/g) || []).map(entry => {
+    // Like tools/build_latest_videos.py: no Shorts unless a channel has nothing else, and no all-day broadcast.
+    const shorts = new Set();
+    const rows = (feed.match(/<entry>[\s\S]*?<\/entry>/g) || []).map(entry => {
       const id = tag(entry, 'yt:videoId');
       const published = tag(entry, 'published');
+      if (/<link [^>]*href="[^"]*\/shorts\//.test(entry)) shorts.add(id);
       return { id, title:tag(entry,'title'), channelId:sheikh.channelId, sheikhName:sheikh.name,
         category:sheikh.specialty, published, publishedMs: Date.parse(published) || 0,
         thumbnail:'https://i.ytimg.com/vi/' + id + '/hqdefault.jpg', url:'https://www.youtube.com/watch?v=' + id };
-    }).filter(v => /^[A-Za-z0-9_-]{11}$/.test(v.id) && v.title);
+    }).filter(v => /^[A-Za-z0-9_-]{11}$/.test(v.id) && v.title && !v.title.includes('البث المباشر لقناة'));
+    const lessons = rows.filter(v => !shorts.has(v.id));
+    return lessons.length ? lessons : rows;
   });
 }
 const feedMemo = new Map();

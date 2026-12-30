@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 import tempfile
 
+import build_latest_videos as latest
 from qa_contrast import find_chrome
 from qa_full_matrix import APP, CDP, THEMES, TV_STUBS, browser, serve
 
@@ -41,6 +42,7 @@ KEYS = {'ArrowLeft': 37, 'ArrowUp': 38, 'ArrowRight': 39, 'ArrowDown': 40, 'Ente
 
 class Scholars(CDP):
     blocked_catalog = ''
+    published = None  # the list of latest videos on the internet, or None while it cannot be reached
 
     def offline(self):
         self.call('Fetch.enable', patterns=[{'urlPattern': 'http*://*'}])
@@ -50,6 +52,11 @@ class Scholars(CDP):
         params = {'requestId': p['requestId']}
         if url.startswith(self.origin + '/') and not (self.blocked_catalog and self.blocked_catalog in url):
             method = 'Fetch.continueRequest'
+        elif url == latest.PUBLISHED and self.published is not None:
+            method = 'Fetch.fulfillRequest'
+            body = json.dumps({'v': 1, 'videos': self.published}).encode()
+            params.update(responseCode=200, body=base64.b64encode(body).decode(),
+                          responseHeaders=[{'name': 'Access-Control-Allow-Origin', 'value': '*'}])
         else:
             method = 'Fetch.failRequest'
             params['errorReason'] = 'InternetDisconnected'
@@ -127,10 +134,117 @@ def catalog():
     return next(row for row in data['lists'] if len(row['e']) >= 90)
 
 
+def list_builder():
+    """The published list: no Shorts, no all-day broadcast, one scholar after another, and a silent channel keeps its videos."""
+    ids = latest.channels()
+    assert len(ids) > 10, ids
+
+    def feed(url):
+        n = ids.index(url.split('=')[1])
+        if n == 1:
+            raise OSError('no answer')
+        rows = [('video', f'lesson-{n:02}-a', 'A &amp; B', '2026-12-02'), ('video', f'lesson-{n:02}-b', 'B', '2026-12-03'),
+                ('shorts', f'short-{n:03}-a', 'C', '2026-12-04'), ('video', f'channel-{n:02}x', 'البث المباشر لقناة', '2026-12-05')]
+        return ('<feed xmlns="http://www.w3.org/2005/Atom" xmlns:yt="http://www.youtube.com/xml/schemas/2015">' + ''.join(
+            f'<entry><yt:videoId>{i}</yt:videoId><title>{t}</title><link href="https://www.youtube.com/{"shorts/" if k == "shorts" else "watch?v="}{i}"/>'
+            f'<published>{d}T00:00:00+00:00</published></entry>' for k, i, t, d in rows) + '</feed>').encode()
+
+    kept = {'id': 'kept-video1', 'title': 'K', 'channelId': ids[1], 'published': '2026-12-01T00:00:00+00:00'}
+    videos, errors = latest.build([kept], feed)
+    assert [v['channelId'] for v in videos[:len(ids)]] == ids and videos[1] == kept and len(errors) == 1, (videos[:3], errors)
+    assert len(videos) == 2 * len(ids) - 1 and videos[0]['title'] == 'B' and videos[len(ids)]['title'] == 'A & B', videos
+    print('PASS the published list of latest videos')
+
+
+def videos(c):
+    """One page: the libraries, a row of the latest videos, and a page with all of them."""
+    ids = latest.channels()
+    row = lambda i, name, day: {'id': name, 'title': name, 'channelId': ids[i], 'published': f'2026-12-{day}T00:00:00+00:00'}
+    c.published = [row(0, 'huwayni-old', 20), row(1, 'sayed-video', 21), row(2, 'arabi-video', 25), row(3, 'adawi-video', 22),
+                   row(4, 'khamis-new1', 26), row(0, 'huwayni-new', 24)]
+    shown = "all('#sl-latest .yt-card').map(e=>e.dataset.id).join()"
+    c.load('tv')
+    c.check("!q('#sl-switch') && lib().subView()==='libraries'")
+    c.wait("!!q('#sl-latest .yt-card:not(.sk)')")
+    # The newest video of each scholar, newest first.
+    c.check(shown + " === 'khamis-new1,arabi-video,huwayni-new,adawi-video'")
+    c.check("q('#sl-latest .sl-sec').textContent === IslamicI18n.t('sl.latest')")
+    c.focus('.sl-card')
+    c.key('ArrowDown')
+    c.check("api().focused().closest('#sl-latest')")
+    c.key('ArrowDown')
+    c.check("api().focused().matches('#sl-latest .yt-card, .sl-feat')")
+    c.focus('#sl-latest .yt-card')
+    for _ in range(4):
+        if c.js("here()==='videos'"):
+            break
+        c.key('ArrowUp' if c.js("api().focused().matches('#sl-latest .yt-card:last-child')") else 'ArrowLeft')
+    c.target('videos')
+    c.key('Enter')
+    c.wait("lib().subView()==='youtube' && api().focused().matches('#yt-grid .yt-card')")
+    c.check("all('#yt-grid .yt-card').length===6 && !q('#slib').offsetHeight && !q('#room-youtube > .room-head').offsetHeight")
+    c.shot('all-videos')
+    c.key('GoBack')
+    c.target('videos')
+    c.check("lib().subView()==='libraries' && api().activeRoom()==='youtube' && !q('#yt-top').offsetHeight")
+    c.key('GoBack')
+    c.check("api().focused().matches('#dock .dock-tab')")
+    # A scholar the family hid leaves the row as well. Another section and back starts at the libraries.
+    c.js("lib().setHidden('othman-alkhamis',true)")
+    c.check(shown + " === 'arabi-video,huwayni-new,adawi-video,sayed-video'")
+    c.click('#sl-latest .sl-all')
+    c.js("api().showRoom('home');api().showRoom('scholars')")
+    c.settle()
+    c.check("lib().subView()==='libraries' && q('.sl-card').offsetHeight>0")
+    # With one scholar there is no list of scholars, so the videos open from the library.
+    c.js("lib().setHidden(lib().scholars().map(s=>s.id).filter(id=>id!=='huwayni'))")
+    c.wait("lib().view()==='grid' && !!q('.hlib-card')")
+    c.click('.sl-top .sl-all')
+    c.check("lib().subView()==='youtube'")
+    c.key('GoBack')
+    c.target('videos')
+    c.clean()
+
+    # The saved copy works without internet. With no copy at all the page does not call its own choices the latest.
+    c.published = None
+    c.load('pc', extra='&a')
+    c.wait("!!q('#sl-latest .yt-card:not(.sk)')")
+    c.check("q('#sl-latest .sl-sec').textContent === IslamicI18n.t('sl.picked')")
+    c.js("localStorage.setItem('itv.latestVideos.v1'," + json.dumps(json.dumps({'videos': [row(0, 'saved-video', 20)]})) + ")")
+    c.js("window.TvBridge.fetchYouTubeFeed(undefined,40).then(r=>{window.saved=r})")
+    c.check("saved.fromCache && saved.videos.length===1 && saved.videos[0].id==='saved-video'")
+    # The browser's own Back leaves the page with all the videos, then Scholars.
+    c.click('#sl-latest .sl-all')
+    c.settle()
+    c.js('history.back()')
+    c.settle()
+    c.check("lib().subView()==='libraries' && api().activeRoom()==='youtube' && here()==='videos'")
+    c.js('history.back()')
+    c.settle()
+    c.check("api().activeRoom()==='home'")
+
+    c.published = [row(i, f'phone-vid-{i}', 20 + i) for i in range(5)]
+    c.load('phone')
+    c.wait("!!q('#sl-latest .yt-card:not(.sk)')")
+    c.check("all('#sl-latest .yt-card').filter(e=>e.offsetHeight).length===2")
+    c.js("q('#sl-latest .sl-all').scrollIntoView({block:'center'})")
+    c.settle()
+    c.tap('#sl-latest .sl-all')
+    c.wait("lib().subView()==='youtube' && scrollY===0")
+    c.js('scrollTo(0,700)')
+    c.settle()
+    c.tap('#yt-top .hlib-back')  # stays in reach while scrolling
+    c.settle()
+    c.target('videos')
+    c.clean()
+    c.published = None
+    print('PASS latest videos: row, page with all, Back, hidden scholar, one scholar, no internet, phone')
+
+
 def partial_search(c):
     c.blocked_catalog = '/scholars/tim-humble.json'
     c.load('tv', 'en', extra='&ui=simple')
-    c.check("window.__ISLAMIC_APP__.v53.isSimple() && !q('#sl-switch').offsetWidth")
+    c.check("window.__ISLAMIC_APP__.v53.isSimple() && !q('#sl-latest').offsetWidth")
     c.click('[data-hk="lang:en"]')
     c.js((APP.parent / 'android-tv-app/tv-input.js').read_text(encoding='utf8'))
     c.js("q('#sl-q').focus()")
@@ -391,11 +505,13 @@ def main():
     with tempfile.TemporaryDirectory() as tmp, serve() as origin, browser(
             find_chrome(), Path(tmp), offline=True, client_class=Scholars) as c:
         c.origin, c.out = origin, args.screenshots
+        list_builder()
         partial_search(c)
         offline(c)
         tv(c)
         saved_place(c)
         adhan(c)
+        videos(c)  # opens a library, which offline() needs to find missing
         for theme, lang, width in zip(THEMES, ('en', 'ur', 'fr', 'ar', 'de'), (390, 360, 320, 390, 360)):
             phone(c, lang, theme, width)
 

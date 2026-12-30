@@ -4,6 +4,22 @@ All notable changes to **Islamic TV OS** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### الجديد في هذا الإصدار
+
+- **المشايخ في صفحة واحدة**: المكتبات فوق، وتحتها صف «آخر الفيديوهات» وزر «عرض الكل»، من غير تبديل من فوق.
+- **آخر الفيديوهات بقت جديدة فعلًا على كل الأجهزة**، وبتتحدّث كذا مرة في اليوم. قبل كده كانت بتتحدّث على تلفزيون LG المفتوح بس.
+
+### Changed
+
+- **Scholars is one page.** The libraries come first, then a row with the latest videos. "Show all" opens the page with every video, and Back returns to the same place. The switch at the top is gone.
+- A scholar the family hides also leaves the row of latest videos.
+
+### Fixed
+
+- The latest videos were a fixed old list everywhere except on a rooted LG TV. Every edition now reads a list that is refreshed every three hours, without Shorts, and keeps the last copy for when there is no internet.
+
 ## [6.7.1] - 2026-12-30
 
 ### الجديد في هذا الإصدار

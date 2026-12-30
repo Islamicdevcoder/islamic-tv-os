@@ -736,6 +736,7 @@
     // Refresh open surfaces cleanly
     YT.filtersBuilt = false;
     YT.cache = {};
+    YT.loading = {};
     if (activeRoom === 'youtube') ROOM_ENTER.youtube();
     if (AU.radios) { renderRadios(); markCurrentRadio(audioState()); }
     renderLive();
@@ -3038,8 +3039,8 @@
   const ROOM_ENTER = {
     home: () => { refreshQuickLaunch(); },
     mushaf: () => enterMushaf(),
-    // v5.5: the Scholars room opens on «Scholar Libraries» (scholar-libraries.js); the raw feed loads only when the
-    // «Latest on YouTube» sub-view is chosen (never in Simple Mode).
+    // The Scholars room opens on its libraries with a row of the latest videos (scholar-libraries.js). The page with
+    // all the videos opens from that row (never in Simple Mode).
     youtube: () => {
       const SL = window.ScholarLibraries;
       if (SL && typeof SL.onRoomEnter === 'function') {
@@ -4255,7 +4256,7 @@
   }
 
   /* ══════════════════════════════════════════════════════════ sheikhs & youtube */
-  const YT = { filter: 'all', cache: {}, req: 0, filtersBuilt: false };
+  const YT = { filter: 'all', cache: {}, loading: {}, req: 0, filtersBuilt: false };
   function initials(s) { return s.initials || String(s.name || '').replace(/^(الشيخ|الإمام|د\.|الدكتور)\s*/, '').trim().split(/\s+/).slice(0, 2).map((w) => w.charAt(0)).join(' '); }
   function enterYouTube() {
     if (!DATA.sheikhs.length) {
@@ -4355,19 +4356,55 @@
     if (cached) renderYtGrid(cached.videos, cached.note, sameFilter);
     else { grid._sig = ''; grid._html = ''; grid.classList.add('is-loading'); grid.innerHTML = skeletons(8); invalidateFocusCache(); }
     if (!sameFilter) $('#yt-scroll').scrollTop = 0;
-    if (cached && Date.now() - cached.at < 20 * 60000) return;
+    fetchYt(filter).then((c) => { if (req === YT.req && c !== cached) renderYtGrid(c.videos, c.note, true); });
+  }
+  /** One request per list at a time, shared by the row in the Scholars page and the page with all the videos. */
+  function fetchYt(filter) {
+    const cache = YT.cache, loading = YT.loading;
+    if (cache[filter] && Date.now() - cache[filter].at < 20 * 60000) return Promise.resolve(cache[filter]);
+    if (loading[filter]) return loading[filter];
     const sh = sheikhById(filter);
-    bridge('fetchYouTubeFeed', sh ? sh.channelId : undefined, sh ? 24 : 40).then((res) => {
-      if (req !== YT.req) return;
+    return (loading[filter] = bridge('fetchYouTubeFeed', sh ? sh.channelId : undefined, sh ? 24 : 40).then((res) => {
+      delete loading[filter];
       let videos = res && res.ok !== false && Array.isArray(res.videos) ? res.videos.map(normVideo).filter((v) => v.id && v.sheikh) : [];
       let note = '';
       if (!videos.length) {
         videos = featuredFor(sh);
         note = 'ytFeaturedNote';
       } else if (res.fromCache) note = 'ytCachedNote';
-      YT.cache[filter] = { videos: videos, note: note, at: Date.now() };
-      renderYtGrid(videos, note, true);
-    });
+      // Without a fresh list, ask again after a minute instead of twenty.
+      return (cache[filter] = { videos: videos, note: note, at: Date.now() - (note ? 19 * 60000 : 0) });
+    }));
+  }
+  /** The newest video of each scholar, newest first, as cards. Null until the list has loaded. */
+  function latestVideos(count, hidden) {
+    const c = YT.cache.all;
+    if (!c) return null;
+    const seen = {};
+    const rows = c.videos.map((v, i) => ({ v: v, i: i, t: Date.parse(v.published) || 0 })).sort((a, b) => b.t - a.t || a.i - b.i)
+      .filter((r) => {
+        const id = r.v.sheikh ? r.v.sheikh.id : '';
+        if (seen[id] || (hidden || []).indexOf(id) >= 0) return false;
+        return (seen[id] = true);
+      }).slice(0, count);
+    return { html: rows.map((r) => ytCard(r.v, 'yt:' + r.v.id)).join(''), selected: c.note === 'ytFeaturedNote' };
+  }
+  function ytCard(v, key) {
+    const nowMs = Date.now();
+    const sh = v.sheikh || DATA.sheikhs.find((s) => (v.channelId && s.channelId === v.channelId) || (v.sheikhId && s.id === v.sheikhId)) || null;
+    const sheikhName = sh ? sh.name : (v.author || T('heweny.single'));
+    const avatar = sh && sh.avatar ? sh.avatar : '';
+    const pubMs = v.published ? Date.parse(v.published) : NaN;
+    const isNew = !isNaN(pubMs) && pubMs <= nowMs && (nowMs - pubMs) < 48 * 3600 * 1000;
+    return '<button class="yt-card" data-focusable data-zone="ytg" data-action="ytOpen" data-arg="' + esc(v.id) + '" data-id="' + esc(v.id) + '"' + (key ? ' data-hk="' + esc(key) + '"' : '') + '>' +
+      '<span class="yt-thumb"><img loading="lazy" decoding="async" width="320" height="180" alt="" src="' + esc(v.thumb) + '" data-fb="' + esc(v.fallbackThumb || '') + '">' +
+      (isNew ? '<span class="yt-new" data-i18n="ytNew">' + esc(T('ytNew')) + '</span>' : '') +
+      '<span class="yt-play">' + ic('play') + '</span>' + (v.duration ? '<span class="yt-dur">' + esc(v.duration) + '</span>' : '') + '</span>' +
+      '<span class="yt-body"><span class="yt-title">' + esc(v.title) + '</span><span class="yt-meta">' +
+      '<span class="yt-sheikh" style="--av:' + esc((sh && sh.accentColor) || '#D4AF37') + '">' +
+      (avatar ? '<img class="yt-avatar" loading="lazy" decoding="async" width="28" height="28" src="' + esc(avatar) + '" alt="">' : '') +
+      '<span class="yt-sheikh-name">' + esc(sheikhName) + '</span></span>' +
+      '<span class="yt-date">' + esc(relDate(v.published)) + '</span></span></span></button>';
   }
   function renderYtGrid(videos, note, preservePos) {
     const grid = $('#yt-grid');
@@ -4392,22 +4429,7 @@
     const prevScroll = sc ? sc.scrollTop : 0;
     const hadFocus = Focus.cur && grid.contains(Focus.cur);
     const focusedId = hadFocus ? (Focus.cur.dataset.id || Focus.cur.dataset.arg || '') : '';
-    const html = (note ? '<p class="room-note inline" data-i18n="' + esc(note) + '">' + esc(T(note)) + '</p>' : '') + videos.map((v) => {
-      const sh = v.sheikh || DATA.sheikhs.find((s) => (v.channelId && s.channelId === v.channelId) || (v.sheikhId && s.id === v.sheikhId)) || null;
-      const sheikhName = sh ? sh.name : (v.author || T('heweny.single'));
-      const avatar = sh && sh.avatar ? sh.avatar : '';
-      const pubMs = v.published ? Date.parse(v.published) : NaN;
-      const isNew = !isNaN(pubMs) && pubMs <= nowMs && (nowMs - pubMs) < 48 * 3600 * 1000;
-      return '<button class="yt-card" data-focusable data-zone="ytg" data-action="ytOpen" data-arg="' + esc(v.id) + '" data-id="' + esc(v.id) + '">' +
-        '<span class="yt-thumb"><img loading="lazy" decoding="async" width="320" height="180" alt="" src="' + esc(v.thumb) + '" data-fb="' + esc(v.fallbackThumb || '') + '">' +
-        (isNew ? '<span class="yt-new" data-i18n="ytNew">' + esc(T('ytNew')) + '</span>' : '') +
-        '<span class="yt-play">' + ic('play') + '</span>' + (v.duration ? '<span class="yt-dur">' + esc(v.duration) + '</span>' : '') + '</span>' +
-        '<span class="yt-body"><span class="yt-title">' + esc(v.title) + '</span><span class="yt-meta">' +
-        '<span class="yt-sheikh" style="--av:' + esc((sh && sh.accentColor) || '#D4AF37') + '">' +
-        (avatar ? '<img class="yt-avatar" loading="lazy" decoding="async" width="28" height="28" src="' + esc(avatar) + '" alt="">' : '') +
-        '<span class="yt-sheikh-name">' + esc(sheikhName) + '</span></span>' +
-        '<span class="yt-date">' + esc(relDate(v.published)) + '</span></span></span></button>';
-    }).join('');
+    const html = (note ? '<p class="room-note inline" data-i18n="' + esc(note) + '">' + esc(T(note)) + '</p>' : '') + videos.map((v) => ytCard(v)).join('');
     if (grid._html === html) return;
     grid._html = html;
     grid.innerHTML = html;
@@ -8225,7 +8247,8 @@
             if (tvList.length) bridge('syncTvChannels', tvList);
           });
         }
-        if (!YT.cache.all) {
+        // Without a companion the list comes from the internet, so it waits until Scholars is opened.
+        if (!YT.cache.all && reachableCompanionBase()) {
           bridge('fetchYouTubeFeed', null, 36).then((res) => {
             if (YT.cache.all || !res || res.ok === false || !Array.isArray(res.videos)) return;
             const videos = res.videos.map(normVideo).filter((v) => v.id && v.sheikh);
@@ -8570,8 +8593,17 @@
       openVideo: (id) => openVideo(id),
       guardSafeMode: (fn, label) => guardSafeMode(fn, label),
       ytFilter: () => YT.filter,
-      /** v5.5: load / refresh the «Latest on YouTube» feed (scholar-libraries.js sub-view switch). */
-      loadFeed: () => { if (S.uiMode !== 'simple') enterYouTube(); },
+      /** The page with all the videos (scholar-libraries.js): it opens on every scholar. */
+      loadFeed: (fresh) => {
+        if (S.uiMode === 'simple') return;
+        if (fresh && YT.filtersBuilt && DATA.sheikhs.length && YT.filter !== 'all') loadYt('all');
+        else enterYouTube();
+        if (fresh) $('#yt-scroll').scrollTop = 0;
+      },
+      hasVideos: () => S.uiMode !== 'simple' && DATA.sheikhs.length > 0,
+      latestVideos,
+      loadLatest: () => fetchYt('all'),
+      videoSkeletons: (n) => skeletons(n),
       sheikh: (id) => sheikhById(id),
       playRadio: (r, options) => {
         if (!r) return;

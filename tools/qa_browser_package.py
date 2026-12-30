@@ -120,7 +120,8 @@ class Page(CDP):
             print("PWA requests blocked:", *sorted(self.outbound))
             expected = {"https://api.github.com/repos/Islamicdevcoder/islamic-tv-os/releases/latest",
                         "https://api.open-meteo.com/v1/forecast",
-                        "https://islamicdevcoder.github.io/islamic-tv-os/assets/library/scholars/index.json"}
+                        "https://islamicdevcoder.github.io/islamic-tv-os/assets/library/scholars/index.json",
+                        "https://raw.githubusercontent.com/Islamicdevcoder/islamic-tv-os/latest-videos/latest.json"}
             check(self.outbound <= expected, f"Unrecognized web requests: {self.outbound - expected}")
 
 

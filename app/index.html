@@ -398,7 +398,7 @@
     </div>
   </section>
 
-  <!-- ═══════════════════════════════ 3. SCHOLARS (libraries | latest on YouTube) ═══════════════════════════════ -->
+  <!-- ═══════════════════════════════ 3. SCHOLARS (libraries, then the latest videos) ═══════════════════════════════ -->
   <!-- Room id stays "youtube" (saved state, deep links, companion); showRoom('scholars') and #scholars are aliases. -->
   <section id="room-youtube" class="room room-generic" data-room="youtube" data-sub="libraries">
     <div class="room-bg" aria-hidden="true"></div>
@@ -407,13 +407,10 @@
         <span class="rh-emblem"><i data-icon="scholar"></i></span>
         <div><h1 data-i18n="nav.scholars">المشايخ</h1><p data-i18n="roomYoutubeSub">مكتبات المشايخ الكاملة وأحدث دروسهم على يوتيوب</p></div>
       </div>
-      <div class="seg sl-switch" id="sl-switch" role="tablist" data-adv>
-        <button type="button" class="seg-btn sl-sw is-on" role="tab" aria-selected="true" data-focusable data-zone="slsw" data-action="slSub" data-arg="libraries"><i data-icon="book"></i><span data-i18n="sl.libraries">مكتبات المشايخ</span></button>
-        <button type="button" class="seg-btn sl-sw" role="tab" aria-selected="false" data-focusable data-zone="slsw" data-action="slSub" data-arg="youtube"><i data-icon="youtube"></i><span data-i18n="sl.latest">آخر فيديوهات يوتيوب</span></button>
-      </div>
       <div class="rh-status"><span class="rh-next" data-bind="next"></span><span class="rh-time" data-bind="time"></span></div>
     </header>
     <div class="slib" id="slib" aria-live="polite"></div>
+    <div id="yt-top"></div>
     <div class="chip-row" id="yt-filters" data-scroll data-adv></div>
     <div class="room-scroll" id="yt-scroll" data-scroll data-adv>
       <div class="yt-grid" id="yt-grid"></div>

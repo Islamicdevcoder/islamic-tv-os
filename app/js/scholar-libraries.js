@@ -7,9 +7,9 @@
                → index.remoteBase + catalog (HTTPS only). sha256 verified with crypto.subtle when available.
    - Progress: localStorage itv.scholars.progress.v1 (legacy itv.heweny.progress.v1 migrated once into
                scholars.huwayni) + companion GET/POST /api/scholars/progress (falls back to /api/heweny/progress).
-   - Prefs:    localStorage itv.scholars.prefs.v1 { hidden, pinned, langFilter, subView } (hidden/pinned synced).
+   - Prefs:    localStorage itv.scholars.prefs.v1 { hidden, pinned, langFilter } (hidden/pinned synced).
    - Views:    Scholars hub (continue-watching rail, language pills, cross-scholar search, customise modal,
-               scholar cards) → a scholar's library (hero, category chips from THAT catalog, search, series grid)
+               scholar cards, the latest videos → the page with all of them) → a scholar's library (hero, category chips from THAT catalog, search, series grid)
                → series detail (episodes with Play + Watched). D-pad, mouse, touch, keyboard.
    Chromium 68 safe: ES5 only, no optional chaining / nullish coalescing / Object.fromEntries / flex gap on TV rows.
    ════════════════════════════════════════════════════════════════════════ */
@@ -47,6 +47,7 @@
   var H = {
     index: null, scholars: [], byId: {}, indexLoading: null, indexFailed: false, remoteBase: '',
     cat: {},                       // per-scholar catalog state { data, lists, byId, cats, total, loading, failed, offline }
+    sub: 'libraries',              // 'youtube' while the page with all the videos is open
     view: 'hub', sid: '', listId: '', direct: false,
     hubReturn: '', gridReturn: '', gridFilters: null, retry: null, detailStart: 0,
     catFilter: 'all', status: 'all', query: '', tokens: [],
@@ -136,14 +137,13 @@
 
   /* ─────────────────────────────────────────────── prefs */
   function loadPrefs() {
-    var p = { hidden: [], pinned: [], langFilter: '', subView: 'libraries', dirty: false, synced: '' };
+    var p = { hidden: [], pinned: [], langFilter: '', dirty: false, synced: '' };
     try {
       var raw = JSON.parse(localStorage.getItem(PREFS_KEY) || 'null');
       if (raw && typeof raw === 'object') {
         if (Array.isArray(raw.hidden)) p.hidden = raw.hidden.filter(function (x) { return VALID_SID.test(String(x)); });
         if (Array.isArray(raw.pinned)) p.pinned = raw.pinned.filter(function (x) { return VALID_SID.test(String(x)); });
         if (raw.langFilter === 'all' || raw.langFilter === 'ar' || raw.langFilter === 'en') p.langFilter = raw.langFilter;
-        if (raw.subView === 'youtube') p.subView = 'youtube';
         p.dirty = !!raw.dirty;
         p.synced = typeof raw.synced === 'string' ? raw.synced : '';
       }
@@ -1118,8 +1118,8 @@
   }
   // On phones the room scrolls with the document. The shared TV focus manager
   // only scrolls the nested data-scroll panels, which have no overflow here.
-  function phoneRoom() {
-    return document.documentElement.classList.contains('is-mobile-portrait') && activeHere() && !v54().topModal();
+  function phoneRoom(anyPage) {
+    return document.documentElement.classList.contains('is-mobile-portrait') && (anyPage || activeHere()) && !v54().topModal();
   }
   function revealTarget(el) {
     if (!el || !phoneRoom()) return;
@@ -1179,31 +1179,40 @@
     return null;
   }
 
-  /* ─────────────────────────────────────────────── sub-view switch: Libraries | YouTube */
-  function effectiveSub() { return isSimple() ? 'libraries' : (H.prefs.subView === 'youtube' ? 'youtube' : 'libraries'); }
+  /* ─────────────────────────────────────────────── the libraries, and the page with all the videos */
+  function effectiveSub() { return isSimple() ? 'libraries' : H.sub; }
   function applySub() {
     var rm = room(), sub = effectiveSub();
     if (rm) {
       rm.setAttribute('data-sub', sub);
-      rm.classList.toggle('sl-inlib', sub === 'libraries' && H.view !== 'hub' && !H.direct);
+      rm.classList.toggle('sl-inlib', sub === 'youtube' || (H.view !== 'hub' && !H.direct));
     }
-    $$('#sl-switch .sl-sw').forEach(function (b) {
-      var on = b.getAttribute('data-arg') === sub;
-      b.classList.toggle('is-on', on);
-      b.setAttribute('aria-selected', on ? 'true' : 'false');
-    });
+    var top = document.getElementById('yt-top');
+    if (top) {
+      var html = sub !== 'youtube' ? '' :
+        btn('hlib-back', 'slSub', 'libraries', 'videos:back', icon('back') + '<span>' + esc(T('sl.back', null, 'العودة إلى المشايخ')) + '</span>') +
+        '<div class="hlib-top-text"><h2>' + esc(T('sl.latest', null, 'آخر الفيديوهات')) + '</h2></div>';
+      if (top._html !== html) { top._html = html; top.innerHTML = html; }
+      top.className = html ? 'hlib-top sl-top' : '';
+    }
     invalidate();
     return sub;
   }
   function setSubView(sub) {
     sub = sub === 'youtube' ? 'youtube' : 'libraries';
-    if (H.prefs.subView === sub && room() && room().getAttribute('data-sub') === sub) return;
-    H.prefs.subView = sub;
-    savePrefs(false);
+    if (H.sub === sub && room() && room().getAttribute('data-sub') === sub) return;
+    H.sub = sub;
     applySub();
     var a = v54();
-    if (sub === 'youtube') { if (a && typeof a.loadFeed === 'function') a.loadFeed(); }
-    else ensureView();
+    if (sub === 'youtube') {
+      if (!a || typeof a.loadFeed !== 'function') return;
+      a.loadFeed(true);
+      focusEl($('#yt-grid .yt-card:not(.sk)') || $('#yt-top .hlib-back'), { noScroll: true });
+      if (phoneRoom(true)) window.scrollTo(0, 0);
+    } else {
+      ensureView();
+      restoreFocus('videos', true);
+    }
   }
   function onRoomEnter() {
     var sub = applySub();
@@ -1243,6 +1252,7 @@
       else openScholar(H.sid, { keepFocus: true });
     } else if (H.view === 'hub') {
       refreshRail();
+      loadLatest();
     } else {
       refreshAll();
     }
@@ -1352,22 +1362,53 @@
           accentStyle(s));
       }).join('') + '</div></section>';
   }
+  /* ─────────────────────────────────────────────── the latest videos, under the scholars */
+  var LATEST = 4;
+  // The videos and the libraries use their own ids. A library the family hid also leaves this row.
+  var VIDEO_IDS = { huwayni: 'huwayni', 'ahmed-elsayed': 'ahmad-sayed', 'mohammed-khairy': 'khairy', 'othman-alkhamis': 'khamis' };
+  function latestInner() {
+    var a = v54();
+    if (!a || typeof a.hasVideos !== 'function' || !a.hasVideos()) return '';
+    var got = a.latestVideos(LATEST, H.prefs.hidden.map(function (id) { return VIDEO_IDS[id] || ''; }).filter(Boolean));
+    if (got && !got.html) return '';
+    return '<div class="sl-sec-row"><h3 class="sl-sec">' +
+        esc(got && got.selected ? T('sl.picked', null, 'فيديوهات مختارة') : T('sl.latest', null, 'آخر الفيديوهات')) + '</h3>' +
+        btn('hlib-act sl-all', 'slSub', 'youtube', 'videos', '<span>' + esc(T('sl.showAll', null, 'عرض الكل')) + '</span>') + '</div>' +
+      '<div class="sl-latest-row">' + (got ? got.html : a.videoSkeletons(LATEST)) + '</div>';
+  }
+  function latestHtml() {
+    return '<section class="sl-latest" id="sl-latest">' + latestInner() + '</section>';
+  }
+  function loadLatest() {
+    var a = v54();
+    if (!activeHere() || H.view !== 'hub' || typeof a.hasVideos !== 'function' || !a.hasVideos()) return;
+    a.loadLatest().then(function () {
+      var box = document.getElementById('sl-latest'), html = box ? latestInner() : '';
+      if (!box || box._html === html) return;
+      var keep = box.contains(focusedEl()) ? hkOfFocus() : '';
+      box._html = html;
+      box.innerHTML = html;
+      bindImages(box);
+      invalidate();
+      if (keep) restoreFocus($('[data-hk="' + keep + '"]', box) ? keep : 'videos');
+    }).catch(function () {});
+  }
   function gridHtml() {
     var vis = visibleScholars();
     if (!vis.length) {
       return '<div class="sl-empty"><b>' + esc(T('sl.none', null, 'لا يوجد مشايخ ظاهرون')) + '</b>' +
         '<p>' + esc(T('sl.noneSub', null, 'كل المشايخ مخفيون الآن، ويمكنك إظهارهم في أي وقت.')) + '</p>' +
-        btn('hlib-act is-primary', 'slRestore', null, 'restore', icon('refresh') + '<span>' + esc(T('sl.restore', null, 'إظهار المشايخ المخفيين')) + '</span>') + '</div>';
+        btn('hlib-act is-primary', 'slRestore', null, 'restore', icon('refresh') + '<span>' + esc(T('sl.restore', null, 'إظهار المشايخ المخفيين')) + '</span>') + '</div>' + latestHtml();
     }
     var list = orderedScholars(vis);
     if (!list.length) {
       return '<p class="hlib-empty">' + esc(T('heweny.noResults', null, 'لا توجد نتائج مطابقة')) + ' ' +
-        btn('hlib-link', 'slLang', 'all', 'lang:clear', esc(T('sl.all', null, 'الكل'))) + '</p>';
+        btn('hlib-link', 'slLang', 'all', 'lang:clear', esc(T('sl.all', null, 'الكل'))) + '</p>' + latestHtml();
     }
     var n = list.length;
     var cls = n <= 8 ? ' is-row is-n' + n : ' is-many';
     return '<h3 class="sl-sec">' + esc(T('sl.pick', null, 'اختر الشيخ لتصفّح مكتبته الكاملة')) + '</h3>' +
-      '<div class="sl-grid' + cls + '">' + list.map(scholarCard).join('') + '</div>' + featuredHtml();
+      '<div class="sl-grid' + cls + '">' + list.map(scholarCard).join('') + '</div>' + latestHtml() + featuredHtml();
   }
   function renderHub(focusKey) {
     var r = root();
@@ -1430,7 +1471,7 @@
     if (!box) return;
     var rail = document.getElementById('sl-rail-wrap');
     if (rail) rail.hidden = !!H.hubTokens.length;
-    if (!H.hubTokens.length || !visibleScholars().length) { box.innerHTML = gridHtml(); bindImages(box); invalidate(); return; }
+    if (!H.hubTokens.length || !visibleScholars().length) { box.innerHTML = gridHtml(); bindImages(box); invalidate(); loadLatest(); return; }
     var scholars = orderedScholars(visibleScholars());
     var result = rankedMatches(H.hubTokens, scholars), hitsS = result.scholars, series = result.series,
       eps = result.episodes, unloaded = result.unloaded;
@@ -1676,9 +1717,12 @@
   function renderLibShell() {
     var r = root();
     if (!r) return;
+    // A family that shows one scholar has no list of scholars, so the videos open from here.
+    var videos = H.direct && v54() && v54().hasVideos && v54().hasVideos();
     r.innerHTML =
-      '<div class="hlib-top sl-top">' + libraryLead() +
+      '<div class="hlib-top sl-top' + (videos ? ' has-videos' : '') + '">' + libraryLead() +
         '<div class="hlib-top-text"><h2 id="sl-top-title"></h2><p id="sl-top-sub"></p></div>' +
+        (videos ? btn('hlib-act sl-all', 'slSub', 'youtube', 'videos', '<span>' + esc(T('sl.latest', null, 'آخر الفيديوهات')) + '</span>') : '') +
       '</div>' +
       '<div class="hlib-scroll sl-lib-scroll" id="sl-lib-scroll" data-scroll><div class="hlib-body" id="sl-lib-body"></div></div>';
     H.cards = {};
@@ -3023,14 +3067,12 @@
           return true;
         }
         if (activeRoom !== 'youtube') return false;
-        var sub = effectiveSub();
-        if (sub === 'libraries') {
-          var ae = document.activeElement;
-          if (ae && (ae.id === 'sl-q' || ae.id === 'sl-lq')) { ae.blur(); focusEl(ae.parentNode); return true; }
-          if (H.view === 'detail') { backFromDetail(); return true; }
-          if (H.view === 'grid' && !H.direct) { backToHub(); return true; }
-          if (H.view === 'hub' && H.hubTokens.length) { H.hubQuery = ''; H.hubTokens = []; renderHub('hubsearch'); return true; }
-        }
+        if (effectiveSub() === 'youtube') { setSubView('libraries'); return true; }
+        var ae = document.activeElement;
+        if (ae && (ae.id === 'sl-q' || ae.id === 'sl-lq')) { ae.blur(); focusEl(ae.parentNode); return true; }
+        if (H.view === 'detail') { backFromDetail(); return true; }
+        if (H.view === 'grid' && !H.direct) { backToHub(); return true; }
+        if (H.view === 'hub' && H.hubTokens.length) { H.hubQuery = ''; H.hubTokens = []; renderHub('hubsearch'); return true; }
         // TV remote: the room's last Back step lands on the dock (Scholars tab); the next Back goes Home.
         if (isTv()) {
           var f = focusedEl(), dock = document.getElementById('dock');
@@ -3051,9 +3093,7 @@
 
   function onLangChange() {
     H.scholars.forEach(function (s) { s._f = ''; });
-    var sw = document.getElementById('sl-switch');
-    var a = v53();
-    if (sw && a && typeof a.hydrateIcons === 'function') a.hydrateIcons(sw);
+    applySub();
     if (!H.rendered || !root()) return;
     var keep = hkOfFocus() || null;
     if (H.view === 'hub') renderHub(keep);
@@ -3074,8 +3114,6 @@
     if (H.booted) return;
     if (!registerActions()) { setTimeout(boot, 120); return; }
     H.booted = true;
-    var a = v53();
-    if (a && typeof a.hydrateIcons === 'function') a.hydrateIcons(document.getElementById('sl-switch'));
     applySub();
     // Back from YouTube on the TV / tab switch on PC: pick up progress recorded elsewhere.
     document.addEventListener('visibilitychange', function () {
@@ -3084,7 +3122,8 @@
     });
     window.addEventListener('itv:room', function (e) {
       var r = e && e.detail ? e.detail.room : '';
-      if (r === 'youtube' && effectiveSub() === 'libraries' && H.rendered && H.view === 'hub') refreshRail();
+      if (r !== 'youtube') { if (H.sub === 'youtube') { H.sub = 'libraries'; applySub(); } return; }
+      if (effectiveSub() === 'libraries' && H.rendered && H.view === 'hub') refreshRail();
     });
     if (typeof MutationObserver === 'function') {
       new MutationObserver(onLangChange).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });

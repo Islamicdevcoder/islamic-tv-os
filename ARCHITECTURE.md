@@ -70,7 +70,7 @@ Glasshouse supplies `/assets/home-kit.js` (`window.Glasshouse`) on LG. The theme
 13. `js/desktop-modes.js` — Desktop and browser integration for New Tab mode (`?newtab=1`, keeping search in the browser’s native address bar), Live Desktop Wallpaper (`?wallpaper=1` with `livelyPropertyListener` & `wallpaperPropertyListener`), Tauri v2 Desktop bridge (`?desktop=1`), offline PWA Service Worker registration (`sw.js`), and pointer-friendly PC hints.
 14. `js/mobile-ux.js` and [`app/js/pwa-install.js`](app/js/pwa-install.js) — Phone controls, Android installation prompts, iOS Safari **Add to Home Screen** instructions and offline library checks. [`mobile-pwa.css`](app/css/mobile-pwa.css) provides the portrait layout.
 15. [`app/js/ota-check.js`](app/js/ota-check.js) — Desktop and web release notifications. It skips LG, new tabs, extensions and wallpaper. The native TV APK omits this script.
-16. `js/scholar-libraries.js` — **Scholars Hub** with curated scholar portraits/emblems, featured series showcase, and weekly refreshed playlist catalogs (`app/assets/library/scholars/`).
+16. `js/scholar-libraries.js` — **Scholars Hub** with curated scholar portraits/emblems, featured series showcase, weekly refreshed playlist catalogs (`app/assets/library/scholars/`) and a row of the latest videos. A rooted TV reads them through its companion; every other edition reads `latest.json` from the `latest-videos` branch, which `latest-videos.yml` refreshes every three hours.
 
 ### Reading, audio, Scholars Hub, Content Studio and prayer features in v6.7.1
 

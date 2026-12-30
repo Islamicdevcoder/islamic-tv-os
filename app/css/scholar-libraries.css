@@ -1,6 +1,6 @@
 /* ════════════════════════════════════════════════════════════════════════
    Islamic TV OS · scholar-libraries.css (v6.0)
-   The Scholars room: «Scholar Libraries | Latest on YouTube» switch, the multi-scholar hub
+   The Scholars room: the multi-scholar hub with a row of the latest videos and the page with all of them
    (continue-watching rail, language pills, search, customise, scholar cards), a scholar's hero,
    search results and the Customize Scholars modal. Series grid / detail reuse heweny-library.css (.hlib-*).
    Theme tokens only (all 5 themes), 1920×1080 TV D-pad (scaled to 4K), ultrawide, 360–430px phone
@@ -16,11 +16,8 @@
 /* Inside a scholar's library the library's own top bar replaces the room head. */
 #room-youtube.sl-inlib > .room-head { display: none; }
 
-/* Switch in the room head (TV / desktop) */
 #room-youtube .room-head .rh-title { flex: 1 1 auto; min-width: 0; }
 #room-youtube .room-head .rh-status { flex: none; }
-.sl-switch { flex: none; }
-.sl-switch .seg-btn { height: 56px; padding: 0 26px; font-size: 21px; }
 
 /* ── Frame ─────────────────────────────────────────────────────────── */
 .slib { flex: 1; min-height: 0; display: flex; flex-direction: column; }
@@ -318,7 +315,12 @@ html[dir="ltr"] .sl-card > .sl-live { left: 14px; }
 .sl-card.is-focused .sl-medal.has-img { border-color: var(--gold-hi); box-shadow: 0 0 0 1px rgba(var(--scrim-rgb, 5, 11, 21), .55), 0 0 30px -2px rgba(229, 197, 107, .8); }
 
 /* ── Featured curated series (under the scholars grid) ─────────────── */
+.sl-latest,
 .sl-feats { margin-top: 34px; }
+.sl-latest:empty { display: none; }
+.sl-latest .sl-sec-row { align-items: center; justify-content: space-between; }
+.sl-latest-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-gap: 22px; }
+.sl-all { flex: none; }
 .sl-sec-row { display: flex; flex-wrap: wrap; align-items: baseline; margin: 22px 4px 14px; }
 .sl-sec-row .sl-sec { margin: 0; }
 .sl-sec-sub { font-size: 18px; color: var(--alabaster-70); }
@@ -682,19 +684,8 @@ html.is-mobile-portrait body:has(#stage[data-room="youtube"] .sl-top),
 #stage.is-mobile-portrait #room-youtube .rh-emblem { width: 34px; height: 34px; font-size: 16px; }
 #stage.is-mobile-portrait #room-youtube .rh-title h1 { font: 800 17px/1.25 var(--f-ui); }
 #stage.is-mobile-portrait #room-youtube .rh-title p { display: none; }
-#stage.is-mobile-portrait .sl-switch { display: flex; width: 100%; gap: 2px; padding: 2px; }
-#stage.is-mobile-portrait .sl-switch .seg-btn {
-  flex: 1 1 0;
-  min-width: 0;
-  justify-content: center;
-  height: 44px;
-  padding: 0 6px;
-  font-size: 13px;
-  white-space: normal;
-  line-height: 1.2;
-  text-align: center;
-}
-#stage.is-mobile-portrait .sl-switch .seg-btn i[data-icon] { flex: none; font-size: 16px; }
+#stage.is-mobile-portrait #yt-top.sl-top { margin: 0 0 8px; }
+#stage.is-mobile-portrait .sl-top.has-videos #sl-top-sub { display: none; }
 #stage.is-mobile-portrait .slib { display: block; padding: 0 12px; }
 #stage.is-mobile-portrait #room-youtube[data-sub="youtube"] > #slib { display: none !important; }
 #stage.is-mobile-portrait #room-youtube.sl-inlib .slib { padding-top: 0; }
@@ -788,7 +779,10 @@ html[dir="rtl"] #stage.is-mobile-portrait .sl-amb-veil {
 #stage.is-mobile-portrait .sl-topic { margin: 2px; padding: 0 8px; font-size: 11px; }
 #stage.is-mobile-portrait .sl-topic:nth-child(n+3) { display: none; }
 #stage.is-mobile-portrait .sl-statpill { padding: 0 8px; font-size: 11px; }
+#stage.is-mobile-portrait .sl-latest,
 #stage.is-mobile-portrait .sl-feats { margin-top: 16px; }
+#stage.is-mobile-portrait .sl-latest-row { grid-template-columns: minmax(0, 1fr); grid-gap: 12px; }
+#stage.is-mobile-portrait .sl-latest-row > :nth-child(n+3) { display: none; }
 #stage.is-mobile-portrait .sl-sec-row { margin: 18px 2px 10px; }
 #stage.is-mobile-portrait .sl-sec-row .sl-sec { margin: 0; }
 #stage.is-mobile-portrait .sl-sec-sub { flex: 1 1 100%; font-size: 12px; line-height: 1.6; }
@@ -870,7 +864,6 @@ html[data-fs="large"] #stage.is-mobile-portrait .sl-card-honor { font-size: 13px
 html[data-fs="large"] #stage.is-mobile-portrait .sl-card-spec,
 html[data-fs="large"] #stage.is-mobile-portrait .sl-row-text small,
 html[data-fs="large"] #stage.is-mobile-portrait .sl-rail-text small { font-size: 14px; }
-html[data-fs="large"] #stage.is-mobile-portrait .sl-switch .seg-btn { font-size: 14px; }
 
 html[data-fs="large"] .sl-feat-t { font-size: 23px; }
 html[data-fs="large"] .sl-topic,

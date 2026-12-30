@@ -90,7 +90,7 @@ view('scholar', 'scholars', '.hlib-card', '.sl-card')
 view('episodes', 'scholars', '.hlib-ep', '.sl-card', '.hlib-card')
 # On a computer this button opens the content page of Settings instead (the studio-* views).
 view('scholar-customize', 'scholars', '#sl-custom-modal.is-open', action('slCustomize'), on=('phone', 'phone-land', 'lg', 'lg-plain', 'android-tv'))
-view('youtube', 'scholars', '#room-youtube[data-sub="youtube"]', '.sl-sw[data-arg="youtube"]')
+view('youtube', 'scholars', '#room-youtube[data-sub="youtube"]', '#sl-latest .sl-all')
 view('audio', 'audio', '#room-audio.is-active')
 view('adhkar', 'adhkar', '#adhkar-grid .dk-card')
 view('dhikr-focus', 'adhkar', '#dhikr-focus.is-open', '#dk-focus-open')
