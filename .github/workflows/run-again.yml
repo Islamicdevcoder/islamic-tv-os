@@ -4,6 +4,7 @@ name: Run a workflow again
 # Push a branch, and delete it once the run has started:
 #   run/pages          updates the website from main
 #   run/macos-v1.2.3   builds the Apple Silicon files and attaches them to that release
+#   run/edge-v1.2.3    sends that release to Edge Add-ons, once its earlier review is over
 "on":
   push:
     branches: ["run/**"]
@@ -13,6 +14,7 @@ permissions:
 
 jobs:
   start:
+    if: ${{ !startsWith(github.ref_name, 'run/edge-') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -29,3 +31,41 @@ jobs:
             echo "::error::Unknown request"
             exit 1
           fi
+
+  edge:
+    if: ${{ startsWith(github.ref_name, 'run/edge-v') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          WANTED: ${{ github.ref_name }}
+          EDGE_API_KEY: ${{ secrets.EDGE_API_KEY }}
+          EDGE_CLIENT_ID: ${{ secrets.EDGE_CLIENT_ID }}
+          EDGE_PRODUCT_ID: ${{ secrets.EDGE_PRODUCT_ID }}
+        run: |
+          tag="${WANTED#run/edge-}"
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          gh release download "$tag" -p islamic-tv-extension-chrome.zip -p SHA256SUMS.txt
+          sha256sum --ignore-missing --strict -c SHA256SUMS.txt
+          base="https://api.addons.microsoftedge.microsoft.com/v1/products/$EDGE_PRODUCT_ID/submissions"
+          auth=(-H "Authorization: ApiKey $EDGE_API_KEY" -H "X-ClientID: $EDGE_CLIENT_ID")
+          # Each POST is sent once. Its operation is then followed to an answer.
+          send() {
+            local url="$1" code op state; shift
+            code=$(curl -sS -o body.txt -D head.txt -w '%{http_code}' "${auth[@]}" -X POST "$@" "$url")
+            op=$(tr -d '\r' < head.txt | sed -n 's/^[Ll]ocation: *//p' | sed 's#.*/##')
+            [[ "$code" == 202 && "$op" =~ ^[A-Za-z0-9_-]+$ ]] || { echo "::error::HTTP $code, check Partner Center"; exit 1; }
+            for _ in $(seq 60); do
+              sleep 10
+              state=$(curl -sS "${auth[@]}" "$url/operations/$op" | jq -r '.status + " " + (.errorCode // "")') || continue
+              echo "$state"
+              case "$state" in Succeeded*) return;; Failed*) echo "::error::$state, check Partner Center"; exit 1;; esac
+            done
+            echo "::error::No answer, check Partner Center"; exit 1
+          }
+          send "$base/draft/package" -H 'Content-Type: application/zip' --data-binary @islamic-tv-extension-chrome.zip
+          send "$base" -H 'Content-Type: application/json' --data "{\"notes\":\"Islamic TV OS $tag\"}"
