@@ -1,0 +1,43 @@
+name: Refresh latest videos
+
+# The apps read latest.json from the "latest-videos" branch. It holds that one file and no history.
+"on":
+  schedule:
+    - cron: '17 */3 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "tools/build_latest_videos.py"
+      - ".github/workflows/latest-videos.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: latest-videos
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - run: python3 tools/build_latest_videos.py out/latest.json
+      - name: Publish the list when it changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ -f out/latest.json ]] || exit 0
+          cd out
+          git init -q -b latest-videos
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add latest.json
+          git commit -qm "Latest videos"
+          gh auth setup-git
+          git push -q --force "https://github.com/$GITHUB_REPOSITORY.git" latest-videos
