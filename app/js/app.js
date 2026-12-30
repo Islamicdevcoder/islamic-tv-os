@@ -3237,7 +3237,7 @@
    * focus) one history entry is kept, so Back closes it (goBack) instead of leaving the app. LG webOS (Back = key
    * 461, handled in onKey) and the wallpaper never use history; Android TV routes Back through dispatchTvKey.
    */
-  const HIST = { armed: !!(history.state && history.state.itvLayer), ignoreNext: false, timer: null };
+  const HIST = { armed: !!(history.state && history.state.itvLayer), ignoreNext: false, timer: null, wait: null };
   const HIST_OFF = IS_TV || location.hostname === 'appassets.islamic.tv' || typeof window.dispatchTvKey === 'function' || (() => {
     try { return new URLSearchParams(location.search || '').get('wallpaper') === '1' || document.documentElement.dataset.mode === 'wallpaper'; } catch (e) { return true; }
   })();
@@ -3259,6 +3259,7 @@
     if (HIST_OFF || HIST.timer || !window.history || typeof history.pushState !== 'function') return;
     HIST.timer = setTimeout(() => {
       HIST.timer = null;
+      if (HIST.ignoreNext) return; // our own Back is still on its way: its popstate continues from here
       const open = backLayerOpen();
       try {
         const base = location.pathname + location.search;
@@ -3272,7 +3273,11 @@
           HIST.armed = true;
         } else if (!open && HIST.armed && history.state && history.state.itvLayer) {
           HIST.armed = false;
+          // The browser goes back later, and on a busy computer much later. An entry added meanwhile would be the one
+          // it removes, and the page just opened would close by itself, so nothing is added until it has arrived.
           HIST.ignoreNext = true;
+          clearTimeout(HIST.wait);
+          HIST.wait = setTimeout(() => { if (HIST.ignoreNext) { HIST.ignoreNext = false; syncHistory(); } }, 5000);
           history.back();
         } else if (location.hash !== hash) {
           history.replaceState(history.state, '', base + hash);
@@ -3282,7 +3287,7 @@
   }
   if (!HIST_OFF) {
     window.addEventListener('popstate', () => {
-      if (HIST.ignoreNext) { HIST.ignoreNext = false; return; }
+      if (HIST.ignoreNext) { HIST.ignoreNext = false; clearTimeout(HIST.wait); syncHistory(); return; }
       if (!HIST.armed || location.hash) return;
       HIST.armed = false;
       if (backLayerOpen()) goBack();

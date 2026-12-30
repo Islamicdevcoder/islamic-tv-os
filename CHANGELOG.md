@@ -20,6 +20,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- On a busy computer or phone browser, Settings or a section opened right after going back could close by itself.
 - Al-Rahma, Al-Resalah and Al-Nada opened an empty YouTube page because they do not broadcast there. They now appear only on a TV that receives them by satellite.
 
 Get the [installer for your device](https://islamicdevcoder.github.io/islamic-tv-os/get.html) or choose a file below. Store updates appear after each store completes its review.

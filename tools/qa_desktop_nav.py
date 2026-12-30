@@ -67,6 +67,10 @@ class Page:
         elif test:
             return
         self.failures.append(what)
+        try:
+            what += " | " + self.js("[app().v54.activeRoom(),top_(),document.activeElement.id||document.activeElement.className,location.hash,JSON.stringify(history.state)].join(' ')")
+        except RuntimeError:
+            pass
         print("FAIL", what, flush=True)
 
     def key(self, name, shift=False):
@@ -89,7 +93,8 @@ class Page:
         self.c.call("Page.navigate", url="about:blank")
         mode = "newtab" if newtab else "desktop"
         self.c.call("Page.navigate", url=f"{self.origin}/index.html?{mode}=1{query}{hash_}")
-        self.c.wait("!!window.app && !!app() && app().v53.ready() && !!window.DesktopTabs.openContent && " +
+        # Nothing is saved, and the welcome window is still to come, until the stored settings have been read.
+        self.c.wait("!!window.app && !!app() && app().v53.ready() && __ISLAMIC_APP__.phone.settingsReady() && !!window.DesktopTabs.openContent && " +
                     ("document.body.classList.contains('mode-newtab')" if newtab else "!!q('#dt-tv-btn')"), 25)
         if not hash_:
             try:
@@ -99,6 +104,8 @@ class Page:
             except TimeoutError:
                 pass
             self.js("shut()")
+            # Closing it takes one step back in the browser's history. Keys sent before that has landed can be lost.
+            self.c.wait("!app().v54.topModal() && !(history.state&&history.state.itvLayer)", 10)
 
     def tab(self, name):
         self.js(f"press('#dock [data-arg={name}]')")
@@ -472,6 +479,22 @@ def tv(p):
 def slow(p):
     """The same on a busy computer, where a frame comes long after it was asked for: nothing may take the focus late."""
     p.c.call("Page.addScriptToEvaluateOnNewDocument", source="(()=>{const r=requestAnimationFrame.bind(window);window.requestAnimationFrame=f=>r(()=>setTimeout(()=>f(performance.now()),200))})()")
+    # The browser's own Back is late there too. It must not take away what was opened after it was asked for.
+    p.c.call("Page.addScriptToEvaluateOnNewDocument", source="(()=>{const b=history.back.bind(history);history.back=()=>setTimeout(b,450)})()")
+    p.size(1366, 768)
+    p.open(fresh=True)
+    for room in ("quran", "live"):
+        p.tab(room)
+        time.sleep(.6)
+        p.key("Escape")
+        p.check("app().v54.activeRoom()==='home'", f"slow: Escape did not leave {room}")
+        time.sleep(.05)
+        p.js("press('#room-home [data-action=settings]')")
+        time.sleep(1.2)
+        p.check(p.js("top_()") == "settings-modal", f"slow: Settings closed by itself after leaving {room}")
+        p.js("history.go(-1);1")
+        p.check("!top_() && app().v54.activeRoom()==='home'", f"slow: the browser's Back did not close Settings after {room}")
+        time.sleep(.6)
     content(p)
 
 
@@ -496,7 +519,10 @@ def main():
     if any((SITE / f).read_bytes() != (ROOT / "app" / f).read_bytes() for f in ("js/sections.js", "js/desktop-tabs.js", "css/desktop-modes.css", "js/app.js")):
         print("FAIL dist/desktop is stale: run tools/build_desktop.py")
         return 1
-    with serve_dir(SITE) as origin, ThreadPoolExecutor(len(names)) as pool:
+    # One browser for every two cores: six on GitHub's four-core machine starve each other and miss their deadlines.
+    # The `slow` part covers a busy computer on purpose.
+    at_once = max(1, min(len(names), (os.cpu_count() or 2) // 2))
+    with serve_dir(SITE) as origin, ThreadPoolExecutor(at_once) as pool:
         failures = sum((f.result() for f in [pool.submit(run, n, origin) for n in names]), [])
     print("PASS desktop tabs" if not failures else f"{len(failures)} failure(s)")
     return int(bool(failures))
