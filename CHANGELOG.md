@@ -4,6 +4,46 @@ All notable changes to **Islamic TV OS** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [6.7.0] - 2026-12-30
+
+### الجديد في هذا الإصدار
+
+- **خلفية «سطوح القاهرة»** للتلفزيون والكمبيوتر: مآذن وقباب خلف الرئيسية وخلف ساعة «شاشة المسجد»، وألوانها بتمشي مع مواقيت الصلاة في مدينتك. تختارها من الإعدادات ← «خلفية الشاشة»، ومقفولة لحد ما تختارها.
+- **الأذكار في «شاشة المسجد»**: أذكار الصباح أو المساء تحت المواقيت، ذكر ورا ذكر، وكل واحد بياخد وقت يكفي لقرايته.
+- **الأذان بيكمل للآخر**: التلاوة والدروس والراديو بيستنوا الأذان ويرجعوا بعده، ومؤقت النوم ما بيقطعوش.
+- **على أندرويد** التلاوة تكمّل للسورة اللي بعدها والشاشة مقفولة، وترجع بعد المكالمة. ولو النت قطع ورجع، الصوت بيرجع لوحده.
+- **بداية رمضان والعيد وميعاد العشاء** بقوا واحد على كل الأجهزة حسب تقويم أم القرى. قبل كده تلفزيونات LG والمتصفحات القديمة كان ممكن تفرق يوم أو يومين.
+- **مكتبة الشيخ الحويني** اتراجعت: 144 سلسلة و1,609 درس، والمقاطع القصيرة في قسم لوحدها.
+
+### Added
+
+- **Cairo Rooftops** (TV and computer): minarets and domes behind Home and behind the Masjid Board clock, in colours that follow the day's prayer times. Turn it on in Settings under **Screen Background**. It is off by default.
+- **Adhkar on the Masjid Board:** the morning or evening adhkar appear under the prayer times, one after the other, each long enough to be read. They stay away if the Adhkar section is hidden.
+
+### Prayer times and Adhan
+
+- Every device now uses the same Umm al-Qura months for Ramadan, Eid and Isha. LG TVs with the companion and older TV browsers used an approximate calendar that could be up to two days off. On the eve of Eid, that moved Isha by 30 minutes in Saudi cities.
+- The Adhan plays to its end and at its own volume. A sleep timer that ends during it no longer cuts it, and an Adhan the system interrupts finishes afterwards.
+- On Android, recitations, the Mushaf, your own recordings and scholars' lessons wait for the Adhan and come back by themselves. If you paused or stopped, they stay that way.
+
+### Listening
+
+- Sound returns when the network does. Pause always wins over a pending retry.
+- On Android, recitation continues to the next surah with the screen locked, waits for a phone call to end, and recovers after airplane mode. A verse silenced by another app stays paused until you press Play.
+- **Listen** works on a phone that has just been set up, and the player shows the reciter's name, also while paused.
+
+### Phone, TV and computer
+
+- The phone Mushaf keeps its controls in one place, forgives an uneven swipe, and its Close button is always within reach.
+- After a section closes on the TV, a late press of OK is no longer swallowed. The first dhikr count is kept.
+- Desktop dialogs return the keyboard to where it was. The download page recognises more devices and says when a file opens from the Releases page.
+
+### Scholars
+
+- The Huwayni library has a corrected catalogue: 144 series and 1,609 lessons, with short clips in a section of their own. Playlists of the other scholars were refreshed.
+
+Get the [installer for your device](https://islamicdevcoder.github.io/islamic-tv-os/get.html) or choose a file below. Store updates appear after each store completes its review.
+
 ## [6.6.0] - 2026-12-26
 
 ### الجديد في هذا الإصدار

@@ -4,9 +4,9 @@
 
 Consulta los horarios de oración, lee el Corán y escucha recitaciones en el televisor, el móvil o el ordenador.
 
-[![Islamic TV OS v6.6.0](https://img.shields.io/badge/Islamic%20TV%20OS-v6.6.0-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
-[![Aplicación para Android v6.6.0](https://img.shields.io/badge/Aplicaci%C3%B3n%20para%20Android-v6.6.0-297342?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk)
-[![Android TV APK v6.6.0](https://img.shields.io/badge/Android%20TV%20APK-v6.6.0-08665B?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk)
+[![Islamic TV OS v6.7.0](https://img.shields.io/badge/Islamic%20TV%20OS-v6.7.0-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
+[![Aplicación para Android v6.7.0](https://img.shields.io/badge/Aplicaci%C3%B3n%20para%20Android-v6.7.0-297342?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk)
+[![Android TV APK v6.7.0](https://img.shields.io/badge/Android%20TV%20APK-v6.7.0-08665B?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk)
 [![Idiomas 15](https://img.shields.io/badge/Idiomas-15-264653?style=for-the-badge)](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=es)
 [![Licencia MIT](https://img.shields.io/badge/Licencia-MIT-8C641F?style=for-the-badge)](../../LICENSE)
 
@@ -19,7 +19,7 @@ Consulta los horarios de oración, lee el Corán y escucha recitaciones en el te
 
 macOS (Apple Silicon) · [Homebrew](../stores/homebrew/README.md)
 
-[Islamic TV OS v6.6.0](https://github.com/Islamicdevcoder/islamic-tv-os/releases/tag/v6.6.0) · [Guía de configuración con IA](../../AI_SETUP_PROMPT.md) · [Arquitectura](../../ARCHITECTURE.md) · [Licencias y créditos](../../LICENSES.md) · [Licencia MIT](../../LICENSE)
+[Islamic TV OS v6.7.0](https://github.com/Islamicdevcoder/islamic-tv-os/releases/tag/v6.7.0) · [Guía de configuración con IA](../../AI_SETUP_PROMPT.md) · [Arquitectura](../../ARCHITECTURE.md) · [Licencias y créditos](../../LICENSES.md) · [Licencia MIT](../../LICENSE)
 
 ## Recorrido en vídeo de 2 min y 52 s · sin música
 
@@ -41,7 +41,7 @@ Para usar el mando desde el móvil, el ordenador o el navegador, necesitas un te
 
 | Modalidad | Qué necesitas | Qué puedes hacer |
 | --- | --- | --- |
-| **Android TV / Google TV / Fire TV con Android** | [APK v6.6.0](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk) · Sin acceso root | D-Pad · Leanback · OTA (SHA-256) |
+| **Android TV / Google TV / Fire TV con Android** | [APK v6.7.0](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk) · Sin acceso root | D-Pad · Leanback · OTA (SHA-256) |
 | **Web / PWA** | Chrome · Edge · Firefox · Safari | Una vez guardados en el dispositivo, los horarios y los diez libros se pueden consultar sin conexión. En el navegador necesitas internet para las páginas del mushaf y el tafsir. |
 | **Aplicación nativa de escritorio** | [Windows x64 · macOS (Apple silicon) · Linux x64](../../desktop-app/README.md) | Pulsa **TV** (Mando de TV) en la barra superior y elige tu televisor. El mando se abre en la misma ventana. Pulsa **Atrás** para volver a la aplicación o **Elige un televisor** para cambiar de equipo. |
 | **Extensión para pestañas nuevas** | Chrome / Edge / Firefox (`islamic-tv-extension-*.zip`, Manifest V3, cero permisos) | Desde **Inicio**, abre **TV** (Mando de TV). La primera vez, introduce la dirección IP local del televisor y pulsa **Guardar y abrir**. El mando del televisor elegido se abre en una pestaña normal del navegador. Para cambiar de televisor, ve a **Ajustes** → **Mando de TV**. |
@@ -50,10 +50,13 @@ Para usar el mando desde el móvil, el ordenador o el navegador, necesitas un te
 | Versión completa para LG webOS | Televisor LG compatible con el servicio auxiliar ya configurado | Sustituir la pantalla de inicio, escuchar el adhan incluso al usar HDMI y ajustar la retroiluminación. |
 | **Aplicación para Android** | Android 8.0+ · [`Islamic-TV-Remote.apk`](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk) | La aplicación funciona sin televisor. El mando es opcional. |
 
-## Novedades de v6.6.0 · qué funciona sin internet
+## Novedades de v6.7.0 · qué funciona sin internet
 
 **Inicio · Corán · Adhkar · Eruditos · En directo**
 
+- **Azoteas de El Cairo.** Un nuevo fondo para televisores y ordenadores: minaretes y cúpulas detrás de Inicio y de la pantalla de mezquita, con colores que siguen las horas de oración. Actívalo en **Ajustes** → **Fondo de pantalla**.
+- **Adhkar en la pantalla de mezquita.** Los adhkar de la mañana o de la tarde aparecen uno tras otro debajo de los horarios.
+- El adhan siempre suena hasta el final. Las recitaciones, las lecciones y la radio esperan y luego continúan.
 - En **Corán** encontrarás el mushaf, las recitaciones y las emisoras de radio del Corán. **En directo** reúne los canales islámicos. En televisores compatibles, **TV** también da acceso a las aplicaciones y entradas disponibles.
 - Si el sintonizador es compatible, al abrir la pantalla de inicio ya estará seleccionado **TV en directo**. Pulsa **OK** una vez, incluso en el modo sencillo.
 - La primera vez se usa el tema **Azul marino real**. Si ya elegiste otro, se conserva.

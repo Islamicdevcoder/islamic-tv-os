@@ -7,9 +7,9 @@
 ٹی وی، فون یا کمپیوٹر پر قرآن پڑھیے، تلاوت سنیے اور نماز کے اوقات دیکھیے۔
 
 [![براہ راست ڈیمو ▶](https://img.shields.io/badge/%D8%A8%D8%B1%D8%A7%DB%81%20%D8%B1%D8%A7%D8%B3%D8%AA%20%DA%88%DB%8C%D9%85%D9%88-%E2%96%B6-13795B?style=for-the-badge)](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=ur)
-[![ورژن v6.6.0](https://img.shields.io/badge/%D9%88%D8%B1%DA%98%D9%86-v6.6.0-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
-[![اینڈرائیڈ ایپ v6.6.0](https://img.shields.io/badge/%D8%A7%DB%8C%D9%86%DA%88%D8%B1%D8%A7%D8%A6%DB%8C%DA%88%20%D8%A7%DB%8C%D9%BE-v6.6.0-297342?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk)
-[![Android TV APK v6.6.0](https://img.shields.io/badge/Android%20TV%20APK-v6.6.0-08665B?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk)
+[![ورژن v6.7.0](https://img.shields.io/badge/%D9%88%D8%B1%DA%98%D9%86-v6.7.0-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
+[![اینڈرائیڈ ایپ v6.7.0](https://img.shields.io/badge/%D8%A7%DB%8C%D9%86%DA%88%D8%B1%D8%A7%D8%A6%DB%8C%DA%88%20%D8%A7%DB%8C%D9%BE-v6.7.0-297342?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk)
+[![Android TV APK v6.7.0](https://img.shields.io/badge/Android%20TV%20APK-v6.7.0-08665B?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk)
 ![زبانیں 15](https://img.shields.io/badge/%D8%B2%D8%A8%D8%A7%D9%86%DB%8C%DA%BA-15-465880?style=for-the-badge)
 ![مقامی کنٹرول 100%](https://img.shields.io/badge/%D9%85%D9%82%D8%A7%D9%85%DB%8C%20%DA%A9%D9%86%D9%B9%D8%B1%D9%88%D9%84-100%25-08665B?style=for-the-badge)
 [![لائسنس MIT](https://img.shields.io/badge/%D9%84%D8%A7%D8%A6%D8%B3%D9%86%D8%B3-MIT-775511?style=for-the-badge)](../../LICENSE)
@@ -25,7 +25,7 @@
 
 macOS (Apple Silicon) · [Homebrew](../stores/homebrew/README.md)
 
-> [Islamic TV OS v6.6.0](https://github.com/Islamicdevcoder/islamic-tv-os/releases/tag/v6.6.0) · [اے آئی معاون کی مدد سے تنصیب کی رہنمائی](../../AI_SETUP_PROMPT.md)
+> [Islamic TV OS v6.7.0](https://github.com/Islamicdevcoder/islamic-tv-os/releases/tag/v6.7.0) · [اے آئی معاون کی مدد سے تنصیب کی رہنمائی](../../AI_SETUP_PROMPT.md)
 
 ## تعارفی ویڈیو · 2 منٹ 52 سیکنڈ · موسیقی کے بغیر
 
@@ -51,7 +51,7 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 
 | طریقہ | کیا درکار ہے؟ | کیا سہولتیں ملیں گی؟ |
 |---|---|---|
-| **Android TV / Google TV / اینڈرائیڈ پر چلنے والا Fire TV** | [APK v6.6.0](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk) · روٹ کی ضرورت نہیں | D-Pad · Leanback · OTA (SHA-256) |
+| **Android TV / Google TV / اینڈرائیڈ پر چلنے والا Fire TV** | [APK v6.7.0](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk) · روٹ کی ضرورت نہیں | D-Pad · Leanback · OTA (SHA-256) |
 | **Web / PWA** | Chrome · Edge · Firefox · Safari | ایک بار محفوظ ہو جانے کے بعد نماز کے اوقات اور دسوں کتابیں انٹرنیٹ کے بغیر دستیاب ہیں۔ براؤزر میں مصحف کے صفحات اور تفسیر کے لیے انٹرنیٹ چاہیے۔ |
 | **مقامی ڈیسک ٹاپ ایپ** | [Windows x64 · macOS (Apple silicon) · Linux x64](../../desktop-app/README.md) | اوپر کی پٹی میں **ٹی وی** (ٹی وی ریموٹ) کھولیے اور اپنا ٹی وی چنیے۔ ریموٹ اسی ونڈو میں کھلے گا۔ ایپ میں لوٹنے کے لیے **واپس** اور دوسرا ٹی وی چننے کے لیے **ٹی وی منتخب کریں** دبائیے۔ |
 | **نئے ٹیب کی ایکسٹینشن** | Chrome / Edge / Firefox (`islamic-tv-extension-*.zip`, Manifest V3, صفر اجازتیں) | **ہوم** پر **ٹی وی** (ٹی وی ریموٹ) کھولیے۔ پہلی بار ٹی وی کا مقامی IP پتا لکھیے اور **محفوظ کریں اور کھولیں** دبائیے۔ منتخب ٹی وی کا اپنا ریموٹ براؤزر کے ایک عام ٹیب میں کھلتا ہے۔ دوسرا ٹی وی چننے کے لیے **ترتیبات** میں **ٹی وی ریموٹ** کھولیے۔ |
@@ -60,10 +60,13 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 | **روٹ شدہ LG webOS** | ایسا موزوں LG ٹی وی جس پر معاون سروس پہلے سے چل رہی ہو | یہ تمام سہولتیں، نیز نئی ہوم اسکرین، HDMI، براہ راست ٹی وی اور YouTube کے دوران اذان، بیک لائٹ مدھم کرنا، پینل بند کرنا، بغیر انٹرنیٹ سیٹلائٹ نشریات، بٹنوں کی تبدیلی اور آف لائن ذخیرہ۔ |
 | **اینڈرائیڈ ایپ** | Android 8.0+ · [`Islamic-TV-Remote.apk`](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk) | ایپ ٹی وی کے بغیر بھی چلتی ہے۔ ریموٹ استعمال کرنا اختیاری ہے۔ |
 
-## v6.6.0 میں نیا · انٹرنیٹ کے بغیر کیا چلتا ہے
+## v6.7.0 میں نیا · انٹرنیٹ کے بغیر کیا چلتا ہے
 
 **ہوم · قرآن · اذکار · علماء · براہِ راست**
 
+- **قاہرہ کی چھتیں۔** ٹی وی اور کمپیوٹر کے لیے نیا پس منظر: ہوم اور مسجد اسکرین کے پیچھے مینار اور گنبد، جن کے رنگ نماز کے اوقات کے ساتھ بدلتے ہیں۔ اسے **ترتیبات** ← **اسکرین کا پس منظر** سے چالو کیجیے۔
+- **مسجد اسکرین پر اذکار۔** صبح یا شام کے اذکار نماز کے اوقات کے نیچے ایک ایک کر کے نظر آتے ہیں۔
+- اذان ہمیشہ مکمل ہوتی ہے۔ تلاوت، دروس اور ریڈیو انتظار کرتے ہیں اور اس کے بعد دوبارہ شروع ہو جاتے ہیں۔
 - مصحف، تلاوت اور قرآنی ریڈیو کے لیے **قرآن** کھولیے۔ اسلامی چینل **براہِ راست** میں ہیں۔ موزوں ٹی وی پر **ٹی وی** میں نصب ایپس اور دستیاب اِن پٹ بھی نظر آتے ہیں۔
 - اگر ایپ آپ کے ٹی وی کے ٹیونر کے ساتھ کام کرتی ہے تو ہوم اسکرین پر **لائیو ٹی وی** پہلے سے منتخب ہوتا ہے۔ آسان موڈ میں بھی صرف ایک بار **OK** دبائیے۔
 - پہلی بار ایپ **شاہی گہرا نیلا** تھیم کے ساتھ کھلتی ہے۔ اگر آپ پہلے کوئی تھیم منتخب کر چکے ہیں تو وہی برقرار رہتی ہے۔

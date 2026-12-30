@@ -5,9 +5,9 @@
 Baca Al-Qur’an, dengarkan tilawah, dan lihat jadwal salat di TV, ponsel, atau komputer.
 
 [![Demo langsung ▶](https://img.shields.io/badge/Demo%20langsung-%E2%96%B6-13795B?style=for-the-badge)](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=id)
-[![Versi v6.6.0](https://img.shields.io/badge/Versi-v6.6.0-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
-[![Aplikasi Android v6.6.0](https://img.shields.io/badge/Aplikasi%20Android-v6.6.0-297342?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk)
-[![Android TV APK v6.6.0](https://img.shields.io/badge/Android%20TV%20APK-v6.6.0-08665B?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk)
+[![Versi v6.7.0](https://img.shields.io/badge/Versi-v6.7.0-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
+[![Aplikasi Android v6.7.0](https://img.shields.io/badge/Aplikasi%20Android-v6.7.0-297342?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk)
+[![Android TV APK v6.7.0](https://img.shields.io/badge/Android%20TV%20APK-v6.7.0-08665B?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk)
 ![Bahasa 15](https://img.shields.io/badge/Bahasa-15-465880?style=for-the-badge)
 ![Kendali lokal 100%](https://img.shields.io/badge/Kendali%20lokal-100%25-08665B?style=for-the-badge)
 [![Lisensi MIT](https://img.shields.io/badge/Lisensi-MIT-775511?style=for-the-badge)](../../LICENSE)
@@ -23,7 +23,7 @@ Baca Al-Qur’an, dengarkan tilawah, dan lihat jadwal salat di TV, ponsel, atau 
 
 macOS (Apple Silicon) · [Homebrew](../stores/homebrew/README.md)
 
-> [Islamic TV OS v6.6.0](https://github.com/Islamicdevcoder/islamic-tv-os/releases/tag/v6.6.0) · [Panduan pemasangan dengan asisten AI](../../AI_SETUP_PROMPT.md)
+> [Islamic TV OS v6.7.0](https://github.com/Islamicdevcoder/islamic-tv-os/releases/tag/v6.7.0) · [Panduan pemasangan dengan asisten AI](../../AI_SETUP_PROMPT.md)
 
 ## Video pengenalan · 2 menit 52 detik · Tanpa musik
 
@@ -45,7 +45,7 @@ Untuk menggunakan remote dari ponsel, komputer, atau peramban, Anda perlu TV LG 
 
 | Pilihan | Kebutuhan | Fitur |
 |---|---|---|
-| **Android TV / Google TV / Fire TV berbasis Android** | [APK v6.6.0](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk) · Tanpa root | D-Pad · Leanback · OTA (SHA-256) |
+| **Android TV / Google TV / Fire TV berbasis Android** | [APK v6.7.0](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk) · Tanpa root | D-Pad · Leanback · OTA (SHA-256) |
 | **Web / PWA** | Chrome · Edge · Firefox · Safari | Setelah tersimpan di perangkat, jadwal salat dan 10 kitab bisa dibuka secara luring. Di peramban, halaman mushaf dan tafsir memerlukan internet. |
 | **Aplikasi desktop native** | [Windows x64 · macOS (Apple silicon) · Linux x64](../../desktop-app/README.md) | Klik **TV** (Remote TV) di bilah atas lalu pilih TV. Remote terbuka di jendela yang sama. Tekan **Kembali** untuk kembali ke aplikasi atau **Pilih TV** untuk beralih ke TV lain. |
 | **Ekstensi tab baru** | Chrome / Edge / Firefox (`islamic-tv-extension-*.zip`, Manifest V3, tanpa izin apa pun) | Dari **Beranda**, buka **TV** (Remote TV). Saat pertama kali terhubung, masukkan alamat IP lokal TV lalu pilih **Simpan & buka**. Halaman remote dari TV yang dipilih terbuka di tab biasa pada peramban. Untuk berganti TV, buka **Pengaturan** → **Remote TV**. |
@@ -54,10 +54,13 @@ Untuk menggunakan remote dari ponsel, komputer, atau peramban, Anda perlu TV LG 
 | **LG webOS dengan root** | TV LG yang kompatibel dan sudah menjalankan layanan pendamping | Semua fitur di atas ditambah penggantian layar utama, azan saat menonton HDMI, siaran TV atau YouTube, peredupan lampu latar, pemadaman panel, siaran satelit tanpa internet, pengaturan tombol fisik, serta penyimpanan luring. |
 | **Aplikasi Android** | Android 8.0+ · [`Islamic-TV-Remote.apk`](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk) | Aplikasi bisa digunakan tanpa TV. Fitur remote bersifat opsional. |
 
-## Baru di v6.6.0 · yang berfungsi tanpa internet
+## Baru di v6.7.0 · yang berfungsi tanpa internet
 
 **Beranda · Al-Qur'an · Zikir · Ulama · Langsung**
 
+- **Atap Kairo.** Latar baru untuk TV dan komputer: menara dan kubah di belakang Beranda dan Layar Masjid, dengan warna yang mengikuti waktu salat. Aktifkan di **Pengaturan** → **Latar layar**.
+- **Zikir di Layar Masjid.** Zikir pagi atau petang tampil bergantian di bawah jadwal salat.
+- Azan selalu diputar sampai selesai. Tilawah, kajian, dan radio menunggu, lalu berlanjut kembali.
 - Buka **Al-Qur'an** untuk membaca mushaf, mendengarkan tilawah, atau memilih radio Al-Qur’an. Saluran Islami tersedia di **Langsung**. Pada TV yang didukung, **TV** juga memuat aplikasi dan sumber masukan yang tersedia.
 - Jika penala TV didukung, **TV Langsung** sudah terpilih saat beranda terbuka. Cukup tekan **OK** sekali, termasuk dalam mode sederhana.
 - Tema awalnya adalah **Biru Dongker**. Jika Anda sudah memilih tema lain, pilihan Anda tetap berlaku.

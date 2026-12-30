@@ -4,9 +4,9 @@
 
 टीवी, फ़ोन या कंप्यूटर पर क़ुरआन पढ़ें, तिलावत सुनें और नमाज़ के समय देखें।
 
-[![Islamic TV OS v6.6.0](https://img.shields.io/badge/Islamic%20TV%20OS-v6.6.0-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
-[![Android ऐप v6.6.0](https://img.shields.io/badge/Android%20%E0%A4%90%E0%A4%AA-v6.6.0-297342?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk)
-[![Android TV APK v6.6.0](https://img.shields.io/badge/Android%20TV%20APK-v6.6.0-08665B?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk)
+[![Islamic TV OS v6.7.0](https://img.shields.io/badge/Islamic%20TV%20OS-v6.7.0-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
+[![Android ऐप v6.7.0](https://img.shields.io/badge/Android%20%E0%A4%90%E0%A4%AA-v6.7.0-297342?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk)
+[![Android TV APK v6.7.0](https://img.shields.io/badge/Android%20TV%20APK-v6.7.0-08665B?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk)
 [![भाषाएँ 15](https://img.shields.io/badge/%E0%A4%AD%E0%A4%BE%E0%A4%B7%E0%A4%BE%E0%A4%8F%E0%A4%81-15-264653?style=for-the-badge)](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=hi)
 [![लाइसेंस MIT](https://img.shields.io/badge/%E0%A4%B2%E0%A4%BE%E0%A4%87%E0%A4%B8%E0%A5%87%E0%A4%82%E0%A4%B8-MIT-8C641F?style=for-the-badge)](../../LICENSE)
 
@@ -19,7 +19,7 @@
 
 macOS (Apple Silicon) · [Homebrew](../stores/homebrew/README.md)
 
-[Islamic TV OS v6.6.0](https://github.com/Islamicdevcoder/islamic-tv-os/releases/tag/v6.6.0) · [एआई से सेटअप कराने के लिए तैयार निर्देश](../../AI_SETUP_PROMPT.md) · [सिस्टम की बनावट](../../ARCHITECTURE.md) · [स्रोत और लाइसेंस](../../LICENSES.md) · [MIT लाइसेंस](../../LICENSE)
+[Islamic TV OS v6.7.0](https://github.com/Islamicdevcoder/islamic-tv-os/releases/tag/v6.7.0) · [एआई से सेटअप कराने के लिए तैयार निर्देश](../../AI_SETUP_PROMPT.md) · [सिस्टम की बनावट](../../ARCHITECTURE.md) · [स्रोत और लाइसेंस](../../LICENSES.md) · [MIT लाइसेंस](../../LICENSE)
 
 ## बिना संगीत के 2 मिनट 52 सेकंड में पूरी झलक
 
@@ -41,7 +41,7 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 
 | तरीक़ा | क्या चाहिए | क्या कर सकते हैं |
 | --- | --- | --- |
-| **Android TV / Google TV / Android पर चलने वाला Fire TV** | [APK v6.6.0](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk) · रूट की ज़रूरत नहीं | D-Pad · Leanback · OTA (SHA-256) |
+| **Android TV / Google TV / Android पर चलने वाला Fire TV** | [APK v6.7.0](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk) · रूट की ज़रूरत नहीं | D-Pad · Leanback · OTA (SHA-256) |
 | **Web / PWA** | Chrome · Edge · Firefox · Safari | डिवाइस पर सहेजे जाने के बाद नमाज़ के समय और सभी 10 किताबें बिना इंटरनेट के उपलब्ध रहती हैं। ब्राउज़र में मुसहफ़ के पन्नों और तफ़सीर के लिए इंटरनेट चाहिए। |
 | **नेटिव डेस्कटॉप ऐप** | [Windows x64 · macOS (Apple silicon) · Linux x64](../../desktop-app/README.md) | ऊपर की पट्टी में **टीवी** (टीवी रिमोट) खोलें और अपना टीवी चुनें। रिमोट उसी विंडो में खुलता है। ऐप में लौटने के लिए **वापस** और दूसरा टीवी चुनने के लिए **टीवी चुनें** दबाएँ। |
 | **नए टैब का एक्सटेंशन** | Chrome / Edge / Firefox (`islamic-tv-extension-*.zip`, Manifest V3, शून्य अनुमतियाँ) | **होम** पर **टीवी** (टीवी रिमोट) खोलें। पहली बार टीवी का स्थानीय IP पता डालें और **सहेजें और खोलें** दबाएँ। चुने हुए टीवी का अपना रिमोट ब्राउज़र के एक सामान्य टैब में खुलता है। टीवी बदलने के लिए **सेटिंग्स** में **टीवी रिमोट** खोलें। |
@@ -50,10 +50,13 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 | LG webOS पर सभी सुविधाएँ | ऐसा संगत LG टीवी जिस पर सहायक सेवा पहले से चल रही हो | होम स्क्रीन बदलें, बैकलाइट कम करें और HDMI पर कुछ देखते समय भी अज़ान सुनें। |
 | **Android ऐप** | Android 8.0+ · [`Islamic-TV-Remote.apk`](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk) | ऐप बिना टीवी के भी काम करता है। रिमोट का इस्तेमाल करना आपकी मर्ज़ी है। |
 
-## v6.6.0 में नया · इंटरनेट के बिना क्या चलता है
+## v6.7.0 में नया · इंटरनेट के बिना क्या चलता है
 
 **होम · क़ुरआन · अज़कार · उलमा · लाइव**
 
+- **काहिरा की छतें।** टीवी और कंप्यूटर के लिए नई पृष्ठभूमि: होम और मस्जिद स्क्रीन के पीछे मीनारें और गुंबद, जिनके रंग नमाज़ के समय के साथ बदलते हैं। इसे **सेटिंग्स** → **स्क्रीन की पृष्ठभूमि** से चालू करें।
+- **मस्जिद स्क्रीन पर अज़कार।** नमाज़ के समय के नीचे सुबह या शाम के अज़कार एक-एक करके दिखते हैं।
+- अज़ान अब हमेशा पूरी चलती है। तिलावत, दर्स और रेडियो रुकते हैं और उसके बाद फिर शुरू हो जाते हैं।
 - मुसहफ़, तिलावत और क़ुरआन रेडियो के लिए **क़ुरआन** खोलें। इस्लामी चैनल **लाइव** में मिलते हैं। जिन टीवी पर यह सुविधा है, उनमें **टीवी** से इंस्टॉल किए गए ऐप और उपलब्ध इनपुट भी खोल सकते हैं।
 - अगर ऐप आपके टीवी के ट्यूनर को सपोर्ट करता है, तो होम स्क्रीन पर **लाइव टीवी** पहले से चुना रहता है। सरल मोड में भी बस एक बार **OK** दबाएँ।
 - पहली बार ऐप **शाही नेवी ब्लू** थीम में खुलता है। अगर आपने पहले कोई थीम चुनी थी, तो वही रहेगी।

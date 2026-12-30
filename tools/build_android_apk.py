@@ -17,8 +17,8 @@ APP_DIR = ROOT / "android-app"
 BUILD_DIR = APP_DIR / "build"
 DIST_DIR = ROOT / "dist"
 OUT_APK = DIST_DIR / "Islamic-TV-Remote.apk"
-VERSION = "6.6.0"
-VERSION_CODE = 60600
+VERSION = "6.7.0"
+VERSION_CODE = 60700
 KEYSTORE = Path(os.environ.get("ANDROID_KEYSTORE_PATH") or APP_DIR / "release.keystore")
 KEYSTORE_ENV = ROOT / ".keystore.env"
 

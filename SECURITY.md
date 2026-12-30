@@ -6,8 +6,8 @@ Security fixes are released on the latest minor release line and distributed thr
 
 | Version | Supported |
 | --- | --- |
-| `6.6.x` | Yes |
-| `< 6.6.0` | No — please update to the latest `6.6.x` release |
+| `6.7.x` | Yes |
+| `< 6.7.0` | No — please update to the latest `6.7.x` release |
 
 ## Reporting a Vulnerability
 

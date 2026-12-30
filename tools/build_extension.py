@@ -25,7 +25,7 @@ ROOT = Path(__file__).resolve().parent.parent
 DIST = Path(DIST_DIR)
 STANDALONE_DIR = DIST / "standalone"
 ICON_SRC = ROOT / "server" / "mobile-assets" / "app-icon-512.png"
-VERSION = "6.6.0"
+VERSION = "6.7.0"
 
 SKIP_FILES = {"get.html", "appinfo.json", "manifest.webmanifest", "sw.js", ".nojekyll", "README-STANDALONE.md", "resources"}
 

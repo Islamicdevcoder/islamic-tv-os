@@ -1,0 +1,5 @@
+Islamic TV OS 6.7.0
+• The Adhan always finishes. Recitation, the Mushaf and lessons wait for it and come back.
+• Recitation continues with the screen locked, waits for phone calls and returns with the network.
+• Morning and evening adhkar under the prayer times on the Masjid Board.
+• Ramadan and Eid follow the same Umm al-Qura dates on all your devices.

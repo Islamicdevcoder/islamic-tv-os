@@ -88,8 +88,8 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
 public class MainActivity extends Activity {
-    private static final int APP_VERSION_CODE = 60600;
-    private static final String APP_VERSION_NAME = "6.6.0";
+    private static final int APP_VERSION_CODE = 60700;
+    private static final String APP_VERSION_NAME = "6.7.0";
     private int resolvedVersionCode = APP_VERSION_CODE;
     private String resolvedVersionName = APP_VERSION_NAME;
     private boolean versionResolved = false;

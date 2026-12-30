@@ -1,0 +1,5 @@
+Islamic TV OS 6.7.0
+• Cairo Rooftops: a background behind Home and the Masjid Board that follows the prayer times. Turn it on in Settings, Screen Background.
+• Morning or evening adhkar under the prayer times on the Masjid Board.
+• The Adhan always finishes, even when a sleep timer ends.
+• Sound returns when the network does.
