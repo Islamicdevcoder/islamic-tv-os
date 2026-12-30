@@ -4,7 +4,7 @@ All notable changes to **Islamic TV OS** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [6.7.2] - 2026-12-30
 
 ### الجديد في هذا الإصدار
 
@@ -19,6 +19,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Fixed
 
 - The latest videos were a fixed old list everywhere except on a rooted LG TV. Every edition now reads a list that is refreshed every three hours, without Shorts, and keeps the last copy for when there is no internet.
+
+Get the [installer for your device](https://islamicdevcoder.github.io/islamic-tv-os/get.html) or choose a file below. Store updates appear after each store completes its review.
 
 ## [6.7.1] - 2026-12-30
 

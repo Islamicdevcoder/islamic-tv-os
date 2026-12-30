@@ -4,9 +4,9 @@
 
 Lies den Koran, höre Rezitationen und sieh die Gebetszeiten auf dem Fernseher, dem Smartphone oder dem Computer nach.
 
-[![Islamic TV OS v6.7.1](https://img.shields.io/badge/Islamic%20TV%20OS-v6.7.1-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
-[![Android-App v6.7.1](https://img.shields.io/badge/Android-App-v6.7.1-297342?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk)
-[![Android TV APK v6.7.1](https://img.shields.io/badge/Android%20TV%20APK-v6.7.1-08665B?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk)
+[![Islamic TV OS v6.7.2](https://img.shields.io/badge/Islamic%20TV%20OS-v6.7.2-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
+[![Android-App v6.7.2](https://img.shields.io/badge/Android-App-v6.7.2-297342?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk)
+[![Android TV APK v6.7.2](https://img.shields.io/badge/Android%20TV%20APK-v6.7.2-08665B?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk)
 [![Sprachen 15](https://img.shields.io/badge/Sprachen-15-264653?style=for-the-badge)](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=de)
 [![Lizenz MIT](https://img.shields.io/badge/Lizenz-MIT-8C641F?style=for-the-badge)](../../LICENSE)
 
@@ -19,7 +19,7 @@ Lies den Koran, höre Rezitationen und sieh die Gebetszeiten auf dem Fernseher, 
 
 macOS (Apple Silicon) · [Homebrew](../stores/homebrew/README.md)
 
-[Islamic TV OS v6.7.1](https://github.com/Islamicdevcoder/islamic-tv-os/releases/tag/v6.7.1) · [Einrichtung mit KI-Assistent](../../AI_SETUP_PROMPT.md) · [Architektur](../../ARCHITECTURE.md) · [Lizenzen und Quellen](../../LICENSES.md) · [MIT-Lizenz](../../LICENSE)
+[Islamic TV OS v6.7.2](https://github.com/Islamicdevcoder/islamic-tv-os/releases/tag/v6.7.2) · [Einrichtung mit KI-Assistent](../../AI_SETUP_PROMPT.md) · [Architektur](../../ARCHITECTURE.md) · [Lizenzen und Quellen](../../LICENSES.md) · [MIT-Lizenz](../../LICENSE)
 
 ## Videorundgang in 2 Minuten und 52 Sekunden · ohne Musik
 
@@ -41,7 +41,7 @@ Für die Fernbedienung am Handy, am Computer oder im Browser brauchst du einen k
 
 | Variante | Voraussetzungen | Funktionen |
 | --- | --- | --- |
-| **Android TV / Google TV / Fire TV mit Android** | [APK v6.7.1](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk) · Ohne Root-Zugriff | D-Pad · Leanback · OTA (SHA-256) |
+| **Android TV / Google TV / Fire TV mit Android** | [APK v6.7.2](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk) · Ohne Root-Zugriff | D-Pad · Leanback · OTA (SHA-256) |
 | **Web / PWA** | Chrome · Edge · Firefox · Safari | Nach dem Zwischenspeichern sind Gebetszeiten und alle zehn Bücher offline verfügbar. Für die Mushaf-Seiten und den Tafsir brauchst du im Browser Internet. |
 | **Native Desktop-App** | [Windows x64 · macOS (Apple silicon) · Linux x64](../../desktop-app/README.md) | Wähle oben **TV** (TV-Fernbedienung) und dann deinen Fernseher. Die Bedienung öffnet sich im selben Fenster. Mit **Zurück** kehrst du zur App zurück. Über **Fernseher wählen** wechselst du das Gerät. |
 | **Erweiterung für neue Tabs** | Chrome / Edge / Firefox (`islamic-tv-extension-*.zip`, Manifest V3, null Berechtigungen) | Öffne auf der Seite **Start** **TV** (TV-Fernbedienung). Gib beim ersten Mal die lokale IP-Adresse des Fernsehers ein und wähle **Speichern & öffnen**. Die Fernbedienung des gewählten Geräts öffnet sich in einem normalen Browser-Tab. Den Fernseher wechselst du über **Einstellungen** → **TV-Fernbedienung**. |
@@ -50,7 +50,7 @@ Für die Fernbedienung am Handy, am Computer oder im Browser brauchst du einen k
 | Voller Funktionsumfang auf LG webOS | Kompatibler LG-Fernseher mit eingerichtetem Begleitdienst | Den Startbildschirm ersetzen, den Adhan auch bei HDMI-Wiedergabe hören und die Hintergrundbeleuchtung steuern. |
 | **Android-App** | Android 8.0+ · [`Islamic-TV-Remote.apk`](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk) | Die App funktioniert auch ohne Fernseher. Die Fernbedienung ist optional. |
 
-## Neu in v6.7.1 · was ohne Internet funktioniert
+## Neu in v6.7.2 · was ohne Internet funktioniert
 
 **Start · Koran · Adhkar · Gelehrte · Live**
 

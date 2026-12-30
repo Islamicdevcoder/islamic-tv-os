@@ -4,9 +4,9 @@
 
 在电视、手机或电脑上阅读《古兰经》、聆听诵读，随时查看礼拜时间。
 
-[![Islamic TV OS v6.7.1](https://img.shields.io/badge/Islamic%20TV%20OS-v6.7.1-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
-[![安卓手机应用 v6.7.1](https://img.shields.io/badge/%E5%AE%89%E5%8D%93%E6%89%8B%E6%9C%BA%E5%BA%94%E7%94%A8-v6.7.1-297342?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk)
-[![Android TV APK v6.7.1](https://img.shields.io/badge/Android%20TV%20APK-v6.7.1-08665B?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk)
+[![Islamic TV OS v6.7.2](https://img.shields.io/badge/Islamic%20TV%20OS-v6.7.2-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
+[![安卓手机应用 v6.7.2](https://img.shields.io/badge/%E5%AE%89%E5%8D%93%E6%89%8B%E6%9C%BA%E5%BA%94%E7%94%A8-v6.7.2-297342?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk)
+[![Android TV APK v6.7.2](https://img.shields.io/badge/Android%20TV%20APK-v6.7.2-08665B?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk)
 [![界面语言 15](https://img.shields.io/badge/%E7%95%8C%E9%9D%A2%E8%AF%AD%E8%A8%80-15-264653?style=for-the-badge)](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=zh)
 [![许可证 MIT](https://img.shields.io/badge/%E8%AE%B8%E5%8F%AF%E8%AF%81-MIT-8C641F?style=for-the-badge)](../../LICENSE)
 
@@ -19,7 +19,7 @@
 
 macOS (Apple Silicon) · [Homebrew](../stores/homebrew/README.md)
 
-[Islamic TV OS v6.7.1](https://github.com/Islamicdevcoder/islamic-tv-os/releases/tag/v6.7.1) · [AI 安装助手提示词](../../AI_SETUP_PROMPT.md) · [系统架构](../../ARCHITECTURE.md) · [许可与来源](../../LICENSES.md) · [MIT 许可证](../../LICENSE)
+[Islamic TV OS v6.7.2](https://github.com/Islamicdevcoder/islamic-tv-os/releases/tag/v6.7.2) · [AI 安装助手提示词](../../AI_SETUP_PROMPT.md) · [系统架构](../../ARCHITECTURE.md) · [许可与来源](../../LICENSES.md) · [MIT 许可证](../../LICENSE)
 
 ## 视频导览（2 分 52 秒，无背景音乐）
 
@@ -41,7 +41,7 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 
 | 方式 | 所需条件 | 主要用途 |
 | --- | --- | --- |
-| **Android TV / Google TV / 搭载安卓系统的 Fire TV** | [APK v6.7.1](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk) · 无需 root 权限 | D-Pad · Leanback · OTA (SHA-256) |
+| **Android TV / Google TV / 搭载安卓系统的 Fire TV** | [APK v6.7.2](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk) · 无需 root 权限 | D-Pad · Leanback · OTA (SHA-256) |
 | **Web / PWA** | Chrome · Edge · Firefox · Safari | 缓存完成后，无需联网就能查看礼拜时间、阅读 10 部典籍。在浏览器中查看《古兰经》书页和经注需要联网。 |
 | **原生桌面应用** | [Windows x64 · macOS (Apple silicon) · Linux x64](../../desktop-app/README.md) | 点击顶部的「电视」按钮（电视遥控）并选择电视。遥控器会在同一窗口内打开。点击「返回」回到应用，或点击「选择电视」切换设备。 |
 | **新标签页扩展** | Chrome / Edge / Firefox (`islamic-tv-extension-*.zip`, Manifest V3, 零权限) | 在「首页」点击「电视」按钮（电视遥控）。首次使用时，输入电视的局域网 IP 地址，点击「保存并打开」。浏览器会在普通标签页中打开由所选电视提供的遥控页面。要切换电视，请打开「设置」中的「电视遥控」。 |
@@ -50,7 +50,7 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 | LG webOS 完整版 | 已配置配套服务的兼容 LG 电视 | 替换主屏幕、调节背光，观看 HDMI 信号源时也能听到宣礼。 |
 | **安卓手机应用** | Android 8.0+ · [`Islamic-TV-Remote.apk`](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk) | 无需电视也能使用手机应用，遥控功能可按需启用。 |
 
-## v6.7.1 新功能 · 离线可用的内容
+## v6.7.2 新功能 · 离线可用的内容
 
 **首页、古兰经、记主、学者、直播**
 
