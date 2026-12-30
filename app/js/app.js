@@ -270,7 +270,7 @@
     adhan: JSON.parse(JSON.stringify(DEFAULT_ADHAN)),
     khatmah: { doneJuz: [], lastPage: 1 },
     safeMode: false, safePinSet: false, safePinHash: '', wizardDone: false, wizardPending: false,
-    cardPalette: 'auto', readingIntervalSec: 45, favoriteIds: [], cardFilter: '', booksRev: 5,
+    homeScene: 'theme', cardPalette: 'auto', readingIntervalSec: 45, favoriteIds: [], cardFilter: '', booksRev: 5,
     // v5.3: Sunnah-fast switches (Prayer.FAST_LABELS bits; bit 6 = Mondays & Thursdays together) and Ramadan Mode
     fastBits: 127,
     ramadan: { preview: false, suhoor: false, suhoorMin: 45 },
@@ -364,6 +364,7 @@
     s.booksRev = 5;
     s.hiddenTabs = familyTabs.filter(id => Array.isArray(s.hiddenTabs) && s.hiddenTabs.indexOf(id) >= 0);
     s.hiddenBooks = ALL_BOOK_IDS.filter(id => s.books.indexOf(id) < 0);
+    s.homeScene = s.homeScene === 'cairo' ? 'cairo' : 'theme';
     s.cardPalette = ['auto', 'parchment', 'night'].indexOf(s.cardPalette) >= 0 ? s.cardPalette : 'auto';
     s.readingIntervalSec = [15, 30, 45, 60, 90, 120].indexOf(s.readingIntervalSec | 0) >= 0 ? (s.readingIntervalSec | 0) : 45;
     s.favoriteIds = Array.isArray(s.favoriteIds)
@@ -1856,6 +1857,7 @@
     if (cached.fresh && !minChanged) { renderDates(now); resetDayCounts(now); }
     if (minChanged) {
       lastTickMinute = minute;
+      paintScene(now);
       updateRamadanAndEid(now, ps);
       renderPrayers(ps);
       renderDates(now);
@@ -2680,7 +2682,7 @@
   const playBtnEl = () => $('#mb-play');
   const activeDockEl = () => $('#dock .dock-tab.is-active') || $('#dock .dock-btn.is-on') || $('#dock .dock-tab') || $('#dock .dock-btn') || firstUsable('[data-focusable]', $('#dock'));
 
-  const MJ = { open: false, prevFocus: null };
+  const MJ = { open: false, prevFocus: null, dkGroup: '', dkIdx: 0, dkUntil: 0, dkSig: '' };
   function layerRoots() {
     const m = topModal();
     if (m) return [m];
@@ -6079,10 +6081,60 @@
     scheduleTick();
     setFocus(MJ.prevFocus && isUsable(MJ.prevFocus) ? MJ.prevFocus : defaultFocus(), { noScroll: true });
   }
+  /** Cairo rooftops behind Home and the Masjid board, when Settings asks for it. Phones and the live wallpaper keep their own. */
+  function paintScene(now) {
+    const on = S.homeScene === 'cairo' && !!(window.HomeScene && P && clock) && !isWallpaperSurface &&
+      !stage.classList.contains('is-mobile-portrait');
+    let slot = '';
+    if (on) {
+      const d = daySchedule(now);
+      // Until the Isha of a night that crosses midnight, the evening in progress is yesterday's.
+      slot = window.HomeScene.slotAt(now, now < d.Tm[5] ? d.Tm : d.T0);
+      document.documentElement.dataset.scene = 'cairo';
+    } else document.documentElement.removeAttribute('data-scene');
+    [[$('#home-scene'), 'home', true], [$('#mj-scene'), 'board', MJ.open]].forEach(([el, id, seen]) => {
+      const want = seen ? slot : '';
+      if (!el || (el._slot === undefined ? '' : el._slot) === want) return;
+      el._slot = want;
+      el.innerHTML = want === '' ? '' : window.HomeScene.svg(want, id);
+    });
+  }
+  /** Under the board's times: the morning or evening adhkar, one after the other, each long enough to be read. */
+  function renderMasjidDhikr(now) {
+    const box = $('#mj-dhikr');
+    if (!box) return;
+    const g = P && !hiddenRoom('adhkar') && DATA.adhkar.find((x) => x.id === defaultGroup());
+    const items = (g && g.items) || [];
+    box.hidden = !items.length;
+    if (!items.length) return;
+    const readMs = (it) => clamp(10 + it.text.length * .13, 20, 60) * 1000;
+    if (g.id !== MJ.dkGroup) { MJ.dkGroup = g.id; MJ.dkIdx = 0; MJ.dkUntil = 0; }
+    else if (now >= MJ.dkUntil) { MJ.dkIdx = (MJ.dkIdx + 1) % items.length; MJ.dkUntil = 0; }
+    const it = items[MJ.dkIdx];
+    // A turn never lasts over a minute: a later end means the clock was set back.
+    if (!MJ.dkUntil || MJ.dkUntil - now > 60000) MJ.dkUntil = now + readMs(it);
+    const sig = [g.id, MJ.dkIdx, S.lang, S.digits, stage.classList.contains('is-mobile-portrait')].join('|');
+    if (sig === MJ.dkSig) return;
+    MJ.dkSig = sig;
+    $('#mj-dk-title').textContent = dataText('adhkar', g, 'title', RAW.ADHKAR_GROUPS);
+    $('#mj-dk-ref').textContent = it.ref || '';
+    const count = $('#mj-dk-count'), text = $('#mj-dk-text');
+    count.hidden = !(it.count > 1);
+    count.textContent = N(it.count) + '×';
+    text.textContent = it.text;
+    text.style.fontSize = '';
+    // The strip keeps one height, so the board never moves; a long dhikr is set smaller.
+    for (let px = 44; !stage.classList.contains('is-mobile-portrait') && px >= 26; px -= 2) {
+      text.style.fontSize = px + 'px';
+      if (text.scrollHeight <= text.clientHeight) break;
+    }
+  }
   const AR_GMON = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
   const MJ_KEYS = ['fajr', 'sunrise', 'dhuhr', 'asr', 'maghrib', 'isha'];
   function renderMasjid(now, ps) {
     if (!MJ.open || !clock) return;
+    paintScene(now);
+    renderMasjidDhikr(now);
     const els = masjidEls();
     const c = city || { ar: 'القاهرة', countryAr: 'مصر', en: 'Cairo', countryEn: 'Egypt' };
     const cityText = cityLabel(c);
@@ -6348,6 +6400,9 @@
       '<button class="set-btn theme-btn' + (S.theme === t.id ? ' is-on' : '') + '" data-focusable data-zone="set" data-action="setTheme" data-act="setTheme" data-arg="' + esc(t.id) + '">' +
       '<span class="th-swatch" style="--th-bg:' + t.bg + ';--th-ring:' + t.ring + ';--th-acc:' + t.acc + '"></span><span>' + esc(themeLabel(t)) + '</span></button>'
     ).join('');
+    const sceneRow = isWallpaperSurface || stage.classList.contains('is-mobile-portrait') ? '' :
+      setRow(T('sceneLabel'), T('sceneHint'), setBtn('setScene', 'theme', T('cardPaletteAuto'), null, S.homeScene !== 'cairo') +
+        setBtn('setScene', 'cairo', T('sceneCairo'), 'mosque', S.homeScene === 'cairo'), true, 'set-scene');
     const enabledCount = activeBookIds().length;
     const paletteBtns = ['auto', 'parchment', 'night'].map((p) =>
       setBtn('setCardPalette', p, TT(PALETTE_KEYS[p], p), p === 'night' ? 'moon' : (p === 'parchment' ? 'scroll' : 'sparkles'), S.cardPalette === p)).join('');
@@ -6457,6 +6512,7 @@
         toolsRow +
         setRow(T('langLabel') || 'اللغة', '', langBtns, true, 'set-lang') +
         setRow(T('themeLabel') || 'المظهر والألوان', '', themeBtns, true, 'set-theme') +
+        sceneRow +
         setRow(T('cityLabel') || 'المدينة', '', cityBtn, true) +
         weatherRow +
         qiblaRow +
@@ -6473,6 +6529,7 @@
         setRow(T('largePrintLabel') || 'الخط الكبير لكبار السن', T('largePrintSub') || 'تكبير الخط لكبار السن', largePrintBtns, true, 'set-accessibility') +
         toolsRow +
         setRow(T('themeLabel') || 'المظهر والألوان', T('themeHint') || 'يُطبَّق فورًا على كل شاشات البرنامج', themeBtns, true, 'set-theme') +
+        sceneRow +
         setRow(T('langLabel') || 'اللغة', T('langHint') || 'يُطبَّق فورًا على كل الشاشات', langBtns, true, 'set-lang') +
         (hiddenRoom('library') ? '' : setRow(T('booksLabel') || 'مصادر كتب الواجهة الرئيسية', esc(libTotal ? T('booksHint', { n: N(libTotal) }) : T('booksSub')), setBtn('openBooks', '', T('booksEnabled', { n: N(enabledCount), total: N(ALL_BOOK_IDS.length) }), 'book'), true)) +
         setRow(T('cardPaletteLabel') || 'لون بطاقة القراءة', TT('readingTitle', 'وضع القراءة المتأمّلة'), paletteBtns, true, 'set-card-palette') +
@@ -6864,6 +6921,13 @@
       if (topModal() === $('#wizard-modal')) renderWizard();
       refitAll();
       toast(T('tstTheme', { name: t ? themeLabel(t) : id }));
+    },
+    setScene: (id) => {
+      S.homeScene = id === 'cairo' ? 'cairo' : 'theme';
+      paintScene(Date.now());
+      saveSettings();
+      if (topModal() === $('#settings-modal')) renderSettings();
+      toast(T('sceneLabel') + ': ' + T(S.homeScene === 'cairo' ? 'sceneCairo' : 'cardPaletteAuto'));
     },
     closeModal: () => closeModal(),
     cardPrev: () => cycleCard(-1),

@@ -31,6 +31,7 @@
   <link rel="stylesheet" href="css/v61-polish.css">
   <link rel="stylesheet" href="css/phone-shell.css">
   <script defer src="js/themes.js"></script>
+  <script defer src="js/home-scene.js"></script>
   <script defer src="js/adhan.js"></script>
   <script defer src="js/prayer.js"></script>
   <script defer src="js/i18n.js"></script>
@@ -108,7 +109,7 @@
 
   <!-- ═══════════════════════════════ 1. HOME SANCTUARY ═══════════════════════════════ -->
   <section id="room-home" class="room is-active" data-room="home">
-    <div class="home-bg" aria-hidden="true"></div>
+    <div class="home-bg" aria-hidden="true"><div class="scene" id="home-scene"></div></div>
 
     <header class="topbar">
       <div class="tb-side tb-right">
@@ -759,6 +760,7 @@
 
   <!-- ═══════════════════════════════ 8B. FULL-SCREEN MASJID PRAYER BOARD ═══════════════════════════════ -->
   <div id="masjid-overlay" class="masjid-overlay" hidden aria-hidden="true">
+    <div class="scene" id="mj-scene" aria-hidden="true"></div>
     <header class="mj-head">
       <div>
         <h1 id="mj-city">—</h1>
@@ -778,6 +780,10 @@
       </div>
     </div>
     <div class="mj-grid" id="mj-grid"></div>
+    <section class="mj-dhikr" id="mj-dhikr" hidden>
+      <header><h2 id="mj-dk-title"></h2><span id="mj-dk-ref" dir="rtl" lang="ar"></span><b id="mj-dk-count"></b></header>
+      <p id="mj-dk-text" dir="rtl" lang="ar"></p>
+    </section>
   </div>
 
   <!-- ═══════════════════════════════ 8. SINGLE-DHIKR FOCUS OVERLAY ═══════════════════════════════ -->

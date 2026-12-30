@@ -55,7 +55,8 @@ def main():
     run("JavaScript syntax", *(["node", "--check", path] for path in scripts))
     run("Companion auth", ["node", TOOLS / "qa_companion_auth.js"])
     run("Prayer, sleep and audio", ["node", "--test", TOOLS / "qa_power.js",
-                                    TOOLS / "qa_prayer_continuity.js", TOOLS / "qa_reading_flows.js"])
+                                    TOOLS / "qa_prayer_continuity.js", TOOLS / "qa_reading_flows.js",
+                                    TOOLS / "qa_home_scene.js"])
     run("Playback and navigation", ["node", "--test", "--test-concurrency=2",
                                     TOOLS / "qa_audio_resilience.js", TOOLS / "qa_mushaf_resilience.js",
                                     TOOLS / "qa_focus_recovery.js", TOOLS / "qa_phone_edge.js",

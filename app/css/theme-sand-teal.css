@@ -472,6 +472,23 @@ html[data-theme="andalus-sand"] .room-bg {
     linear-gradient(180deg, #F3ECE0 0%, #E6DAC6 100%);
 }
 
+/* Cairo rooftops: the picture is darker than this theme, so the words lying straight on it turn light. */
+html[data-theme="andalus-sand"][data-scene="cairo"] #stage:not(.is-mobile-portrait) .home-bg::after {
+  background:
+    linear-gradient(180deg, rgba(30, 21, 11, .62) 0%, rgba(30, 21, 11, 0) 15%),
+    linear-gradient(0deg, rgba(30, 21, 11, .7) 0%, rgba(30, 21, 11, 0) 20%);
+}
+html[data-theme="andalus-sand"][data-scene="cairo"] #stage:not(.is-mobile-portrait) .tb-hijri { color: #F6DE9E; text-shadow: none; }
+html[data-theme="andalus-sand"][data-scene="cairo"] #stage:not(.is-mobile-portrait) .tb-greg,
+html[data-theme="andalus-sand"][data-scene="cairo"] #stage:not(.is-mobile-portrait) .tb-temp,
+html[data-theme="andalus-sand"][data-scene="cairo"] #stage:not(.is-mobile-portrait) .tb-cond,
+html[data-theme="andalus-sand"][data-scene="cairo"] #stage:not(.is-mobile-portrait) .tb-loc:not(.is-focused) { color: #F7EEDC; }
+html[data-theme="andalus-sand"][data-scene="cairo"] #stage:not(.is-mobile-portrait) .tb-weather i[data-icon],
+html[data-theme="andalus-sand"][data-scene="cairo"] #stage:not(.is-mobile-portrait) .tb-loc:not(.is-focused) i[data-icon] { color: #F6DE9E; }
+html[data-theme="andalus-sand"][data-scene="cairo"] #stage:not(.is-mobile-portrait) .emblem svg { stroke: #EBCB7A; }
+html[data-theme="andalus-sand"][data-scene="cairo"] #stage:not(.is-mobile-portrait) .emblem svg circle { stroke: #F6DE9E; }
+html[data-theme="andalus-sand"][data-scene="cairo"] #mj-scene::after { background: #1E150B; }
+
 /* ── Top strip ─────────────────────────────────────────────────────── */
 html[data-theme="andalus-sand"] .tb-hijri { text-shadow: 0 1px 0 rgba(255, 255, 255, .7); }
 html[data-theme="andalus-sand"] .emblem svg circle { fill: rgba(154, 107, 34, .14); }
