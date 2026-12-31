@@ -20,7 +20,7 @@ let createSmartHome = null;
 try { createSmartHome = require('./smarthome.js'); } catch (_) {}
 let OtaCtrl = null;
 try { OtaCtrl = require('./ota.js'); } catch (_) {}
-const COMPANION_VERSION = '6.7.2';
+const COMPANION_VERSION = '6.7.3';
 let SmartHomeCtrl = null;
 
 function gzipAsync(buf, level) {
@@ -602,6 +602,7 @@ function refresh(key, ttl, loader, binary, fallback, noMem) {
         for (const [k, exp] of coldFailUntil) {
           if (exp <= now) coldFailUntil.delete(k);
         }
+        while (coldFailUntil.size > 1000) coldFailUntil.delete(coldFailUntil.keys().next().value);
       }
       coldFailUntil.set(key, now + COLD_FAIL_BACKOFF_MS);
       throw err;
@@ -6831,6 +6832,9 @@ async function requireParent(req, force) {
   const local = CustomCtrl.isLoopbackReq(req);
   PinGuard.gate('parent', ip, local);
   const cutoff = Date.now() - 60000;
+  for (const [key, list] of parentAttempts) {
+    if (list[list.length - 1] <= cutoff) parentAttempts.delete(key);
+  }
   const times = (parentAttempts.get(ip) || []).filter(t => t > cutoff);
   if (times.length >= 5) PinGuard.tooMany(times[0] - cutoff, 'Too many parent PIN attempts');
   // One scrypt at a time per address and two overall: parallel guesses cannot outrun the failure count.
@@ -8890,6 +8894,13 @@ const server = http.createServer(async (req,res) => {
     if (cacheControl) res.setHeader('Cache-Control', cacheControl);
     return await sendJson(req, res, result);
   } catch (err) {
+    // An error must not keep the page's own type and caching time, or it is shown again after the internet is back.
+    if (!res.headersSent) {
+      res.setHeader('Content-Type', 'application/json; charset=utf-8');
+      res.setHeader('Cache-Control', 'no-store');
+      res.removeHeader('ETag');
+      res.removeHeader('Content-Length');
+    }
     res.statusCode = err.status || 502;
     if (err.retryAfter) res.setHeader('Retry-After', String(err.retryAfter));
     res.end(JSON.stringify({ ok:false, error:err.message, code:err.status ? err.code : undefined, field:err.field, index:err.index }));

@@ -1,0 +1,3 @@
+Islamic TV OS 6.7.3
+• A reminder before the Adhan runs out when the app has not been opened for weeks.
+• Morocco's times, surah search and memorising mode corrected.

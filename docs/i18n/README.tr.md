@@ -5,9 +5,9 @@
 Televizyonunuzda, telefonunuzda veya bilgisayarınızda namaz vakitlerine bakın, Kur’an okuyun ve tilavet dinleyin.
 
 [![Canlı demo ▶](https://img.shields.io/badge/Canl%C4%B1%20demo-%E2%96%B6-13795B?style=for-the-badge)](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=tr)
-[![Sürüm v6.7.2](https://img.shields.io/badge/S%C3%BCr%C3%BCm-v6.7.2-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
-[![Android uygulaması v6.7.2](https://img.shields.io/badge/Android%20uygulamas%C4%B1-v6.7.2-297342?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk)
-[![Android TV APK v6.7.2](https://img.shields.io/badge/Android%20TV%20APK-v6.7.2-08665B?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk)
+[![Sürüm v6.7.3](https://img.shields.io/badge/S%C3%BCr%C3%BCm-v6.7.3-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
+[![Android uygulaması v6.7.3](https://img.shields.io/badge/Android%20uygulamas%C4%B1-v6.7.3-297342?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk)
+[![Android TV APK v6.7.3](https://img.shields.io/badge/Android%20TV%20APK-v6.7.3-08665B?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk)
 ![Dil 15](https://img.shields.io/badge/Dil-15-465880?style=for-the-badge)
 ![Yerel denetim 100%](https://img.shields.io/badge/Yerel%20denetim-100%25-08665B?style=for-the-badge)
 [![Lisans MIT](https://img.shields.io/badge/Lisans-MIT-775511?style=for-the-badge)](../../LICENSE)
@@ -23,7 +23,7 @@ Televizyonunuzda, telefonunuzda veya bilgisayarınızda namaz vakitlerine bakın
 
 macOS (Apple Silicon) · [Homebrew](../stores/homebrew/README.md)
 
-> [Islamic TV OS v6.7.2](https://github.com/Islamicdevcoder/islamic-tv-os/releases/tag/v6.7.2) · [Yapay zekâ asistanıyla kurulum kılavuzu](../../AI_SETUP_PROMPT.md)
+> [Islamic TV OS v6.7.3](https://github.com/Islamicdevcoder/islamic-tv-os/releases/tag/v6.7.3) · [Yapay zekâ asistanıyla kurulum kılavuzu](../../AI_SETUP_PROMPT.md)
 
 ## Tanıtım videosu · 2 dk 52 sn · Müziksiz
 
@@ -45,7 +45,7 @@ Kumandayı telefonda, bilgisayarda veya tarayıcıda kullanmak için aynı ev a�
 
 | Seçenek | Gerekenler | Yapabilecekleriniz |
 |---|---|---|
-| **Android TV / Google TV / Android tabanlı Fire TV** | [APK v6.7.2](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk) · Root gerekmez | D-Pad · Leanback · OTA (SHA-256) |
+| **Android TV / Google TV / Android tabanlı Fire TV** | [APK v6.7.3](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk) · Root gerekmez | D-Pad · Leanback · OTA (SHA-256) |
 | **Web / PWA** | Chrome · Edge · Firefox · Safari | Namaz vakitleri ve 10 kitap önbelleğe alındıktan sonra çevrimdışı kullanılabilir. Tarayıcıda Mushaf sayfaları ve tefsir için internet gerekir. |
 | **Yerel masaüstü uygulaması** | [Windows x64 · macOS (Apple silicon) · Linux x64](../../desktop-app/README.md) | Üst çubukta **TV** (TV Kumandası) düğmesine basıp televizyonunuzu seçin. Kumanda aynı pencerede açılır. Uygulamaya dönmek için **Geri**, başka bir televizyona geçmek için **TV seçin** düğmesini kullanın. |
 | **Yeni sekme eklentisi** | Chrome / Edge / Firefox (`islamic-tv-extension-*.zip`, Manifest V3, sıfır izin) | **Ana sayfa** ekranında **TV** (TV Kumandası) düğmesine basın. İlk bağlantıda televizyonun yerel IP adresini girip **Kaydet ve aç** seçeneğini kullanın. Seçtiğiniz televizyonun kumandası normal bir tarayıcı sekmesinde açılır. Televizyonu değiştirmek için **Ayarlar** → **TV Kumandası** yolunu izleyin. |
@@ -54,7 +54,7 @@ Kumandayı telefonda, bilgisayarda veya tarayıcıda kullanmak için aynı ev a�
 | **Root erişimli LG webOS** | Yardımcı hizmetin kurulu olduğu uyumlu bir LG televizyon | Bunlara ek olarak ana ekranı değiştirme, HDMI, canlı TV ve YouTube’da ezan, arka ışığı kısma, paneli kapatma, internetsiz uydu yayını, fiziksel tuşlara işlev atama ve çevrimdışı önbellek. |
 | **Android uygulaması** | Android 8.0+ · [`Islamic-TV-Remote.apk`](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk) | Uygulama televizyon olmadan da çalışır. Kumandayı kullanmak isteğe bağlıdır. |
 
-## v6.7.2’daki yenilikler · internetsiz neler çalışır
+## v6.7.3’daki yenilikler · internetsiz neler çalışır
 
 **Ana sayfa · Kur'an · Zikirler · Hocalar · Canlı**
 
@@ -69,7 +69,7 @@ Kumandayı telefonda, bilgisayarda veya tarayıcıda kullanmak için aynı ev a�
 - Namaz vakitleri ve 10 kitap uygulamada çevrimdışı kullanılabilir. Tarayıcıda ise önce dosyaların önbelleğe alınması gerekir.
 - **Android telefon uygulamasında ayrıca internetsiz:** Mushaf’ın tam metni ve yerleşik beş ezan kaydı (Mekke, Medine, Mısır, Aksa ve sabah ezanı). Tefsir ve çevrimiçi tilavetler internet ister.
 - **Yardımcı hizmetli rootlu LG’de ayrıca internetsiz:** indirildikten sonra 604 Mushaf sayfası ve tefsir, ilk indirmeden sonra her ezan kaydı, USB ses dosyaları ve uydu kanalları.
-- **Her zaman çevrimiçi:** radyolar, canlı yayınlar ve YouTube’da açılan âlim videoları; seri listeleri ise çevrimdışı gezilebilir. Tarayıcıda, masaüstü uygulamasında ve Android TV’de ezan kaydı, Mushaf, tefsir ve tilavetler de internetten gelir.
+- **Her zaman çevrimiçi:** radyolar, canlı yayınlar ve YouTube’da açılan âlim videoları; seri listeleri ise çevrimdışı gezilebilir. Tarayıcıda, masaüstü uygulamasında ve Android TV’de Mushaf, tefsir ve tilavetler de internetten gelir.
 
 ## Temel özellikler
 

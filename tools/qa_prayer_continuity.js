@@ -70,6 +70,31 @@ test('city clocks change at the UTC boundary and keep the intended calculation d
   }
 });
 
+test('Morocco stays on GMT all year, whatever time-zone data the device has', () => {
+  const old = vm.createContext({ Intl: { DateTimeFormat: class {
+    formatToParts(d) { return [{ type: 'hour', value: String((d.getUTCHours() + 1) % 24) }, { type: 'minute', value: String(d.getUTCMinutes()) }]; }
+  } } });
+  vm.runInContext(read('app/js/adhan.js'), old);
+  vm.runInContext(read('app/js/prayer.js'), old);
+  for (const lib of [P, page, old.Prayer]) for (const day of ['2026-12-31', '2027-02-20', '2027-04-15', '2028-07-01']) {
+    assert.equal(cityClock('casablanca', lib).offset(Date.parse(day)), 0, day);
+  }
+});
+
+test('where the sun does not rise or set, the countdown goes to the times that exist', () => {
+  const lat = 69.6492, lng = 18.9553; // Tromso
+  for (const day of ['2027-06-21', '2027-12-21', '2027-03-21']) for (let hour = 0; hour < 24; hour += 3) {
+    const time = { now: Date.parse(day) + hour * 3600000 }, told = [];
+    const city = Object.assign({}, page.cityById('stpetersburg'), { lat, lng });
+    const h = launcher('stpetersburg', time, { city, clock: new page.Clock(city, false), toast: () => told.push(1), iqamaOf: () => 0 });
+    vm.runInContext(section(app, '  function prayerState(', '  const psCache =') + 'this.result = prayerState(' + time.now + ');', h);
+    const { next, prev, rows, progress } = h.result, polar = day !== '2027-03-21';
+    assert.ok(next.t > time.now && prev.t <= time.now && progress >= 0 && progress <= 1, day + ' ' + hour);
+    assert.equal(rows.some(r => !Number.isFinite(r.t)), polar, day);
+    assert.equal(told.length, polar ? 1 : 0, day);
+  }
+});
+
 function launcher(id, time, extra = {}, source = app) {
   const S = { adhan: { enabled: true, prayers: Object.fromEntries(keys.map(k => [k, true])),
     muezzin: 'makkah', fajrSpecial: true, volume: 20, fajrVolume: 12 } };

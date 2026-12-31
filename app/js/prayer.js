@@ -358,7 +358,7 @@
    * Standard offset in minutes and the summer-time rule, as of 2026: a country's code, or for the United States
    * and Canada the zone's (ET, CT, PT), and CE for the Central European countries. Written out rather than taken
    * from the engines' time-zone data: Chromium 68 and Node 8 predate Egypt's return to summer time (2023) and
-   * Jordan's and Syria's move to +3 all year (2022).
+   * Jordan's and Syria's move to +3 all year (2022). Morocco stays on GMT all year, Ramadan too, since 20 September 2026.
    */
   var ZONES = {
     EG: { std: 120, dst: 'egypt' }, SA: { std: 180 }, AE: { std: 240 }, KW: { std: 180 }, QA: { std: 180 },
@@ -369,7 +369,7 @@
     IDC: { std: 480 }, IDE: { std: 540 },
     MY: { std: 480 }, SG: { std: 480 }, BN: { std: 480 }, TH: { std: 420 }, JP: { std: 540 }, KR: { std: 540 },
     TR: { std: 180 }, GB: { std: 0, dst: 'eu' }, CE: { std: 60, dst: 'eu' }, KE: { std: 180 }, NG: { std: 60 },
-    MA: { std: 0, iana: 'Africa/Casablanca' }, DZ: { std: 60 }, TN: { std: 60 }, LY: { std: 120 }, SD: { std: 120 },
+    MA: { std: 0 }, DZ: { std: 60 }, TN: { std: 60 }, LY: { std: 120 }, SD: { std: 120 },
     ZA: { std: 120 }, AU: { std: 600, dst: 'australia' }, NZ: { std: 720, dst: 'newzealand' },
     CN: { std: 480 }, HK: { std: 480 }, RU: { std: 180 }, UZ: { std: 300 }, KZ: { std: 300 },
     AZ: { std: 240 }, KG: { std: 360 }, IR: { std: 210 }, AF: { std: 270 },
@@ -437,26 +437,8 @@
     return [utcAt(y, 2, saturdayOnOrBefore30(y, 2), 2) - 2 * 3600000, utcAt(y, 9, saturdayOnOrBefore30(y, 9), 2) - 3 * 3600000];
   }
 
-  var moroccoClock;
-  function moroccoOffset(ms) {
-    // Ramadan changes are announced locally. Use the installed IANA rules when available.
-    try {
-      if (moroccoClock === undefined) moroccoClock = new Intl.DateTimeFormat('en-GB', {
-        timeZone: ZONES.MA.iana, hour: '2-digit', minute: '2-digit', hour12: false
-      });
-      if (moroccoClock) {
-        var fields = {}, date = new Date(ms);
-        moroccoClock.formatToParts(date).forEach(function (p) { fields[p.type] = Number(p.value); });
-        var delta = (fields.hour - date.getUTCHours()) * 60 + fields.minute - date.getUTCMinutes();
-        if (isFinite(delta)) return (delta + 2160) % 1440 - 720;
-      }
-    } catch (e) { moroccoClock = null; }
-    return -new Date(ms).getTimezoneOffset();
-  }
-
   /** Minutes east of UTC for a zone code at a moment. */
   function zoneOffset(zone, ms) {
-    if (zone === 'MA') return moroccoOffset(ms);
     var z = ZONES[zone] || ZONES.EG;
     if (!z.dst) return z.std;
     var r = dstRange(z.dst, new Date(ms).getUTCFullYear(), z.std);

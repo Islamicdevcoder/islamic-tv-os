@@ -50,6 +50,7 @@
     <string name="no_link_app">یہ لنک کھولنے کے لیے کوئی ایپ نہیں</string>
     <string name="adhan">اذان</string>
     <string name="adhan_tap">اذان چلانے کے لیے دبائیں</string>
+    <string name="adhan_renew">اذان چند دن میں بند ہو جائے گی۔ جاری رکھنے کے لیے ایپ ایک بار کھولیں۔</string>
     <string name="media_channel">تلاوتیں اور دروس</string>
     <string name="play">چلائیں</string>
     <string name="pause">روکیں</string>

@@ -834,7 +834,7 @@
     }
     function fold(s) {
       if (lib() && lib().normalizeSearch) return lib().normalizeSearch(s);
-      return String(s || '').toLowerCase().replace(/[ً-ْـ]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي');
+      return String(s || '').toLowerCase().replace(/[ً-ْـ]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ؤ/g, 'و').replace(/[ىئ]/g, 'ي');
     }
     function stopKeys(input) {
       input.addEventListener('keydown', function (ev) {

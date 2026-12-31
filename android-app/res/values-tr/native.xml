@@ -50,6 +50,7 @@
     <string name="no_link_app">Bu bağlantıyı açacak uygulama yok</string>
     <string name="adhan">Ezan</string>
     <string name="adhan_tap">Ezanı çalmak için dokunun</string>
+    <string name="adhan_renew">Ezan birkaç gün içinde duracak. Devam etmesi için uygulamayı bir kez açın.</string>
     <string name="media_channel">Tilavetler ve dersler</string>
     <string name="play">Oynat</string>
     <string name="pause">Duraklat</string>

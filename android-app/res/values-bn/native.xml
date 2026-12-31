@@ -50,6 +50,7 @@
     <string name="no_link_app">এই লিংক খোলার মতো কোনো অ্যাপ নেই</string>
     <string name="adhan">আযান</string>
     <string name="adhan_tap">আযান চালাতে চাপুন</string>
+    <string name="adhan_renew">কয়েক দিনের মধ্যে আযান বন্ধ হয়ে যাবে। চালু রাখতে অ্যাপটি একবার খুলুন।</string>
     <string name="media_channel">তিলাওয়াত ও দরস</string>
     <string name="play">চালান</string>
     <string name="pause">বিরতি দিন</string>

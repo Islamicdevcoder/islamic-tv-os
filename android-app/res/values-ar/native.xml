@@ -50,6 +50,7 @@
     <string name="no_link_app">لا يوجد تطبيق لفتح هذا الرابط</string>
     <string name="adhan">الأذان</string>
     <string name="adhan_tap">اضغط لتشغيل الأذان</string>
+    <string name="adhan_renew">سيتوقف الأذان بعد أيام. افتح التطبيق مرة واحدة ليستمر.</string>
     <string name="media_channel">التلاوات والدروس</string>
     <string name="play">تشغيل</string>
     <string name="pause">إيقاف مؤقت</string>

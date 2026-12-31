@@ -50,6 +50,7 @@
     <string name="no_link_app">यह लिंक खोलने के लिए कोई ऐप नहीं है</string>
     <string name="adhan">अज़ान</string>
     <string name="adhan_tap">अज़ान चलाने के लिए टैप करें</string>
+    <string name="adhan_renew">कुछ दिनों में अज़ान बंद हो जाएगी। इसे जारी रखने के लिए ऐप एक बार खोलें।</string>
     <string name="media_channel">तिलावत और दर्स</string>
     <string name="play">चलाएँ</string>
     <string name="pause">रोकें</string>

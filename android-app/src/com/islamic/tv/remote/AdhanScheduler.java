@@ -29,6 +29,8 @@ final class AdhanScheduler {
     private static final int DAYS_AHEAD = 30;
     private static final int MAX_OCCURRENCES = (DAYS_AHEAD + 1) * 5;
     static final long MAX_LATE_MS = 15 * 60_000L;
+    private static final String REMINDED = "renewalReminded";
+    private static final long REMIND_BEFORE_MS = 4 * 86_400_000L, REMIND_AGAIN_MS = 20 * 3_600_000L;
 
     private static SharedPreferences prefs(Context context) {
         return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
@@ -177,7 +179,21 @@ final class AdhanScheduler {
             if (rearm || time > now) armed &= arm(context, manager, time);
         }
         prefs.edit().putBoolean(ARMED, armed).apply();
+        if (horizon - now > REMIND_BEFORE_MS) AdhanPlaybackService.cancelRenewal(context);
         return armed;
+    }
+
+    /** Only the open app can add alarms. Asked at each Adhan: are the last days near, and was nothing said today? */
+    static boolean renewalDue(long horizon, long now, long reminded) {
+        return horizon - now <= REMIND_BEFORE_MS && now - reminded >= REMIND_AGAIN_MS;
+    }
+
+    static synchronized void remindRenewal(Context context) {
+        SharedPreferences prefs = prefs(context);
+        long now = System.currentTimeMillis();
+        if (!renewalDue(prefs.getLong(HORIZON, 0), now, prefs.getLong(REMINDED, 0))) return;
+        prefs.edit().putLong(REMINDED, now).apply();
+        AdhanPlaybackService.showRenewal(context);
     }
 
     static boolean notificationsAllowed(Context context) {

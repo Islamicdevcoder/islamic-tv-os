@@ -24,7 +24,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 APP_DIR = os.environ.get("ITV_APP") or os.path.join(ROOT, "app")
 DIST_DIR = os.environ.get("ITV_DIST") or os.path.join(ROOT, "dist")  # both can move, so two builds can run side by side
 OUT_DIR = os.path.join(DIST_DIR, "standalone")
-VERSION = "6.7.2"
+VERSION = "6.7.3"
 TITLE = f"Islamic TV OS v{VERSION}"
 DESCRIPTION = (
     "15 Global Languages · 263 Global Cities · 10-Book 851-Entry Library · "
@@ -275,7 +275,8 @@ def build():
     }
     on_demand = []
     for pattern in ("js/*.js", "css/*.css", "assets/library/**/*.json", "assets/presets/*.json",
-                    "assets/fonts/*.woff2", "assets/img/**/*.webp", "assets/img/**/*.svg", "assets/img/*.png"):
+                    "assets/fonts/*.woff2", "assets/img/**/*.webp", "assets/img/**/*.svg", "assets/img/*.png",
+                    "assets/adhan/*.mp3"):
         for path in sorted(out.glob(pattern)):
             relative = path.relative_to(out)
             rel_posix = relative.as_posix()
@@ -312,8 +313,8 @@ self.addEventListener('install', event => {
       try {
         await cache.put(path, await checkedFetch(request));
       } catch (error) {
-        // A missing decorative image should not block offline prayer times.
-        if (!path.endsWith('.webp') && !path.endsWith('/social-preview.png')) throw error;
+        // A missing decorative image or recording should not block offline prayer times.
+        if (!path.endsWith('.webp') && !path.endsWith('.mp3') && !path.endsWith('/social-preview.png')) throw error;
       }
     }
     for (let offset = 0; offset < CORE.length; offset += 8) {
@@ -331,6 +332,20 @@ self.addEventListener('activate', event => {
   })());
 });
 
+// A player asks for a part of the Adhan. Safari accepts nothing but that part.
+async function recording(request, href) {
+  const cached = await caches.match(href, { cacheName: CACHE }).catch(() => null);
+  if (!cached) return fetch(request);
+  const range = /^bytes=(\d+)-(\d*)$/.exec(request.headers.get('range') || '');
+  if (!range) return cached;
+  const data = await cached.blob();
+  const start = Number(range[1]), end = Math.min(range[2] ? Number(range[2]) : data.size - 1, data.size - 1);
+  if (start > end) return new Response(null, { status: 416, headers: { 'Content-Range': 'bytes */' + data.size } });
+  return new Response(data.slice(start, end + 1), { status: 206, headers: {
+    'Content-Type': 'audio/mpeg', 'Accept-Ranges': 'bytes', 'Content-Length': String(end - start + 1),
+    'Content-Range': 'bytes ' + start + '-' + end + '/' + data.size } });
+}
+
 // The page must use the active version, even during a rolling update.
 self.addEventListener('message', event => {
   if (event.data !== 'itv:offline-assets' || !event.ports[0]) return;
@@ -340,9 +355,11 @@ self.addEventListener('message', event => {
 
 self.addEventListener('fetch', event => {
   const request = event.request;
-  if (request.method !== 'GET' || request.headers.has('range')) return;
+  if (request.method !== 'GET') return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
+  if (url.pathname.endsWith('.mp3') && assets.has(url.href)) { event.respondWith(recording(request, url.href)); return; }
+  if (request.headers.has('range')) return;
   // Canonical keys allow offline demo links without storing query parameters
   // or caching unrelated same-origin requests (e.g. private companion APIs).
   url.search = '';

@@ -50,6 +50,7 @@
     <string name="no_link_app">没有可打开此链接的应用</string>
     <string name="adhan">宣礼</string>
     <string name="adhan_tap">点按播放宣礼</string>
+    <string name="adhan_renew">宣礼将在几天后停止。打开一次应用即可继续。</string>
     <string name="media_channel">诵读与课程</string>
     <string name="play">播放</string>
     <string name="pause">暂停</string>

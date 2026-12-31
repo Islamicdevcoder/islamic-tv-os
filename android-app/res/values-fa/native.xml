@@ -50,6 +50,7 @@
     <string name="no_link_app">برنامه‌ای برای باز کردن این پیوند نیست</string>
     <string name="adhan">اذان</string>
     <string name="adhan_tap">برای پخش اذان ضربه بزنید</string>
+    <string name="adhan_renew">اذان تا چند روز دیگر متوقف می‌شود. برای ادامه، یک بار برنامه را باز کنید.</string>
     <string name="media_channel">تلاوت‌ها و درس‌ها</string>
     <string name="play">پخش</string>
     <string name="pause">مکث</string>

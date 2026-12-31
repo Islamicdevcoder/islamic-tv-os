@@ -37,6 +37,7 @@ public final class AdhanAlarmReceiver extends BroadcastReceiver {
         }
         JSONObject prayer = AdhanScheduler.claim(context, intent.getLongExtra("timeMs", 0));
         if (prayer == null) return;
+        AdhanScheduler.remindRenewal(context);
         if (!audible(context, prayer)) {
             ended(context, prayer, false);
             return;

@@ -1,0 +1,3 @@
+Islamic TV OS 6.7.3
+• The Adhan recordings come with the app and play without internet.
+• Morocco's times and memorising mode corrected.

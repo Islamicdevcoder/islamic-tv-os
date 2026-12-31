@@ -5,9 +5,9 @@
 Retrouvez les horaires de prière, le Coran et les lectures du jour sur votre téléviseur, votre téléphone ou votre ordinateur.
 
 [![Démo en ligne ▶](https://img.shields.io/badge/D%C3%A9mo%20en%20ligne-%E2%96%B6-13795B?style=for-the-badge)](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=fr)
-[![Version v6.7.2](https://img.shields.io/badge/Version-v6.7.2-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
-[![Application Android v6.7.2](https://img.shields.io/badge/Application%20Android-v6.7.2-297342?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk)
-[![Android TV APK v6.7.2](https://img.shields.io/badge/Android%20TV%20APK-v6.7.2-08665B?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk)
+[![Version v6.7.3](https://img.shields.io/badge/Version-v6.7.3-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
+[![Application Android v6.7.3](https://img.shields.io/badge/Application%20Android-v6.7.3-297342?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk)
+[![Android TV APK v6.7.3](https://img.shields.io/badge/Android%20TV%20APK-v6.7.3-08665B?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk)
 ![Langues 15](https://img.shields.io/badge/Langues-15-465880?style=for-the-badge)
 ![Commande locale 100%](https://img.shields.io/badge/Commande%20locale-100%25-08665B?style=for-the-badge)
 [![Licence MIT](https://img.shields.io/badge/Licence-MIT-775511?style=for-the-badge)](../../LICENSE)
@@ -23,7 +23,7 @@ Retrouvez les horaires de prière, le Coran et les lectures du jour sur votre t�
 
 macOS (Apple Silicon) · [Homebrew](../stores/homebrew/README.md)
 
-> [Islamic TV OS v6.7.2](https://github.com/Islamicdevcoder/islamic-tv-os/releases/tag/v6.7.2) · [Guide d’installation avec un assistant IA](../../AI_SETUP_PROMPT.md)
+> [Islamic TV OS v6.7.3](https://github.com/Islamicdevcoder/islamic-tv-os/releases/tag/v6.7.3) · [Guide d’installation avec un assistant IA](../../AI_SETUP_PROMPT.md)
 
 ## Visite guidée · 2 min 52 s · Sans musique
 
@@ -45,7 +45,7 @@ Pour utiliser la télécommande sur un téléphone, un ordinateur ou dans le nav
 
 | Mode | Prérequis | Fonctions disponibles |
 |---|---|---|
-| **Android TV / Google TV / Fire TV sous Android** | [APK v6.7.2](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk) · Sans accès root | D-Pad · Leanback · OTA (SHA-256) |
+| **Android TV / Google TV / Fire TV sous Android** | [APK v6.7.3](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk) · Sans accès root | D-Pad · Leanback · OTA (SHA-256) |
 | **Web / PWA** | Chrome · Edge · Firefox · Safari | Une fois les fichiers en cache, les horaires de prière et les dix livres restent accessibles hors ligne. Les pages du Coran et le tafsir nécessitent Internet dans le navigateur. |
 | **Application de bureau native** | [Windows x64 · macOS (Apple silicon) · Linux x64](../../desktop-app/README.md) | Cliquez sur **Télé** (Télécommande TV) en haut de la fenêtre et choisissez votre téléviseur. Les commandes s’ouvrent dans la même fenêtre. Utilisez **Retour** pour revenir ou **Choisir une TV** pour changer de téléviseur. |
 | **Extension Nouvel onglet** | Chrome / Edge / Firefox (`islamic-tv-extension-*.zip`, Manifest V3, zéro autorisation) | Depuis **Accueil**, ouvrez **Télé** (Télécommande TV). À la première connexion, saisissez l’adresse IP locale du téléviseur et choisissez **Enregistrer et ouvrir**. Le téléviseur sélectionné fournit la télécommande qui s’ouvre dans un onglet ordinaire. Pour changer de téléviseur, ouvrez **Paramètres** → **Télécommande TV**. |
@@ -54,7 +54,7 @@ Pour utiliser la télécommande sur un téléphone, un ordinateur ou dans le nav
 | **LG webOS avec accès root** | Téléviseur LG compatible avec le service compagnon déjà configuré | Les mêmes fonctions, plus le remplacement de l’accueil, l’adhan sur HDMI, la télévision en direct et YouTube, le réglage du rétroéclairage, l’extinction de la dalle, le satellite sans Internet, la réaffectation des touches et le cache hors ligne. |
 | **Application Android** | Android 8.0+ · [`Islamic-TV-Remote.apk`](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk) | L’application fonctionne sans téléviseur. La télécommande est facultative. |
 
-## Nouveautés de la v6.7.2 · ce qui fonctionne sans Internet
+## Nouveautés de la v6.7.3 · ce qui fonctionne sans Internet
 
 **Accueil · Coran · Adhkar · Savants · Direct**
 
@@ -69,7 +69,7 @@ Pour utiliser la télécommande sur un téléphone, un ordinateur ou dans le nav
 - Les horaires de prière et les dix livres sont disponibles hors ligne dans l’application, et dans le navigateur après la mise en cache.
 - **Application Android pour téléphone, également hors ligne :** le texte complet du Mushaf et cinq enregistrements de l’adhan intégrés (La Mecque, Médine, Égypte, Al-Aqsa et Fajr). Le tafsir et les récitations en ligne nécessitent Internet.
 - **LG rooté avec le service compagnon, également hors ligne :** les 604 pages du Mushaf et le tafsir une fois téléchargés, chaque enregistrement de l’adhan après son premier téléchargement, l’audio sur clé USB et les chaînes satellite.
-- **Toujours en ligne :** les radios, les directs et les vidéos des savants, qui s’ouvrent dans YouTube ; la liste des séries reste consultable hors ligne. Dans le navigateur, l’application de bureau et sur Android TV, l’enregistrement de l’adhan, le Mushaf, le tafsir et les récitations sont aussi diffusés en ligne.
+- **Toujours en ligne :** les radios, les directs et les vidéos des savants, qui s’ouvrent dans YouTube ; la liste des séries reste consultable hors ligne. Dans le navigateur, l’application de bureau et sur Android TV, le Mushaf, le tafsir et les récitations sont aussi diffusés en ligne.
 
 ## Fonctionnalités principales
 

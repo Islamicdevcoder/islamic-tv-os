@@ -4,9 +4,9 @@
 
 Soma Qur’ani, sikiliza kisomo na uangalie nyakati za swala kwenye televisheni, simu au kompyuta.
 
-[![Islamic TV OS v6.7.2](https://img.shields.io/badge/Islamic%20TV%20OS-v6.7.2-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
-[![Programu ya Android v6.7.2](https://img.shields.io/badge/Programu%20ya%20Android-v6.7.2-297342?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk)
-[![Android TV APK v6.7.2](https://img.shields.io/badge/Android%20TV%20APK-v6.7.2-08665B?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk)
+[![Islamic TV OS v6.7.3](https://img.shields.io/badge/Islamic%20TV%20OS-v6.7.3-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
+[![Programu ya Android v6.7.3](https://img.shields.io/badge/Programu%20ya%20Android-v6.7.3-297342?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk)
+[![Android TV APK v6.7.3](https://img.shields.io/badge/Android%20TV%20APK-v6.7.3-08665B?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk)
 [![Lugha 15](https://img.shields.io/badge/Lugha-15-264653?style=for-the-badge)](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=sw)
 [![Leseni MIT](https://img.shields.io/badge/Leseni-MIT-8C641F?style=for-the-badge)](../../LICENSE)
 
@@ -19,7 +19,7 @@ Soma Qur’ani, sikiliza kisomo na uangalie nyakati za swala kwenye televisheni,
 
 macOS (Apple Silicon) · [Homebrew](../stores/homebrew/README.md)
 
-[Islamic TV OS v6.7.2](https://github.com/Islamicdevcoder/islamic-tv-os/releases/tag/v6.7.2) · [Maelekezo ya kuanza na msaidizi wa AI](../../AI_SETUP_PROMPT.md) · [Muundo wa mfumo](../../ARCHITECTURE.md) · [Leseni na vyanzo](../../LICENSES.md) · [Leseni ya MIT](../../LICENSE)
+[Islamic TV OS v6.7.3](https://github.com/Islamicdevcoder/islamic-tv-os/releases/tag/v6.7.3) · [Maelekezo ya kuanza na msaidizi wa AI](../../AI_SETUP_PROMPT.md) · [Muundo wa mfumo](../../ARCHITECTURE.md) · [Leseni na vyanzo](../../LICENSES.md) · [Leseni ya MIT](../../LICENSE)
 
 ## Tazama jinsi inavyofanya kazi kwa dakika 2 na sekunde 52, bila muziki
 
@@ -41,7 +41,7 @@ Ili kutumia rimoti kwenye simu, kompyuta au kivinjari, unahitaji TV ya LG inayoo
 
 | Njia | Unachohitaji | Unachoweza kufanya |
 | --- | --- | --- |
-| **Android TV / Google TV / Fire TV yenye Android** | [APK v6.7.2](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk) · Huhitaji root | D-Pad · Leanback · OTA (SHA-256) |
+| **Android TV / Google TV / Fire TV yenye Android** | [APK v6.7.3](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk) · Huhitaji root | D-Pad · Leanback · OTA (SHA-256) |
 | **Web / PWA** | Chrome · Edge · Firefox · Safari | Baada ya kuhifadhiwa kwenye kifaa, nyakati za swala na vitabu 10 hupatikana bila intaneti. Kurasa za Msahafu na tafsiri zinahitaji intaneti kwenye kivinjari. |
 | **Programu asilia ya kompyuta** | [Windows x64 · macOS (Apple silicon) · Linux x64](../../desktop-app/README.md) | Bonyeza **TV** (Rimoti ya TV) kwenye upau wa juu, kisha uchague TV. Rimoti hufunguka kwenye dirisha hilohilo. Bonyeza **Rudi** kurudi kwenye programu au **Chagua TV** kubadili TV. |
 | **Kiendelezi cha kichupo kipya** | Chrome / Edge / Firefox (`islamic-tv-extension-*.zip`, Manifest V3, bila ruhusa zozote) | Fungua **TV** (Rimoti ya TV) kwenye ukurasa wa **Mwanzo**. Mara ya kwanza, andika anwani ya IP ya TV kwenye mtandao wako na uchague **Hifadhi na ufungue**. Ukurasa wa rimoti kutoka kwenye TV uliyochagua hufunguka katika kichupo cha kawaida cha kivinjari. Kubadili TV, fungua **Mipangilio** → **Rimoti ya TV**. |
@@ -50,7 +50,7 @@ Ili kutumia rimoti kwenye simu, kompyuta au kivinjari, unahitaji TV ya LG inayoo
 | Toleo kamili la LG webOS | TV ya LG inayooana na ambayo tayari ina huduma saidizi | Badili skrini ya mwanzo, punguza mwanga wa skrini na usikie adhana hata unapotazama kupitia HDMI. |
 | **Programu ya Android** | Android 8.0+ · [`Islamic-TV-Remote.apk`](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk) | Unaweza kutumia programu bila TV. Unaweza kuunganisha rimoti ukitaka. |
 
-## Mapya katika v6.7.2 · kinachofanya kazi bila intaneti
+## Mapya katika v6.7.3 · kinachofanya kazi bila intaneti
 
 **Mwanzo · Qur'ani · Adhkari · Wanazuoni · Mubashara**
 
@@ -65,7 +65,7 @@ Ili kutumia rimoti kwenye simu, kompyuta au kivinjari, unahitaji TV ya LG inayoo
 - Nyakati za swala na vitabu 10 hupatikana bila intaneti katika programu. Kwenye kivinjari, subiri hadi faili zihifadhiwe kwenye kifaa.
 - **Programu ya Android ya simu, pia bila intaneti:** maandishi kamili ya Msahafu na rekodi tano za adhana zilizojengwa ndani (Makka, Madina, Misri, Al-Aqsa na Alfajiri). Tafsiri na visomo vya mtandaoni vinahitaji intaneti.
 - **LG yenye root na huduma saidizi, pia bila intaneti:** kurasa 604 za Msahafu na tafsiri baada ya kupakuliwa, kila rekodi ya adhana baada ya kupakuliwa mara ya kwanza, sauti kutoka USB na chaneli za setilaiti.
-- **Daima mtandaoni:** redio, matangazo mubashara na video za wanazuoni zinazofunguka katika YouTube; orodha za mfululizo zinaweza kuvinjariwa bila intaneti. Kwenye kivinjari, programu ya kompyuta na Android TV, rekodi ya adhana, Msahafu, tafsiri na visomo pia hupakiwa mtandaoni.
+- **Daima mtandaoni:** redio, matangazo mubashara na video za wanazuoni zinazofunguka katika YouTube; orodha za mfululizo zinaweza kuvinjariwa bila intaneti. Kwenye kivinjari, programu ya kompyuta na Android TV, Msahafu, tafsiri na visomo pia hupakiwa mtandaoni.
 
 ## Vipengele muhimu
 

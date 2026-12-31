@@ -228,6 +228,9 @@ class Smoke(CDP):
             !q('#tvAudio').paused && [...players].filter(el => !el.paused).length === 1 &&
             !q('#global-np').hidden && q('#gnp-title').textContent === "C'est l'heure de la prière de Fajr" &&
             adhanEvents.length === 1 && adhanEvents[0].label === q('#gnp-title').textContent""")
+        self.eval("q('#tvAudio').dispatchEvent(new Event('error'))")
+        self.check("state().mode === 'adhan' && state().playing && q('#tvAudio').currentSrc.endsWith('/assets/adhan/fajr.mp3')")
+        print("PASS the Adhan plays from the app itself when its site cannot be reached")
         self.click("#gnp-stop")
         self.check(stopped)
         self.eval("Date.now = realNow; __ISLAMIC_APP__.setLang('en')")

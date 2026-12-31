@@ -50,6 +50,7 @@
     <string name="no_link_app">Keine App zum Öffnen dieses Links vorhanden</string>
     <string name="adhan">Adhan</string>
     <string name="adhan_tap">Zum Abspielen des Adhan tippen</string>
+    <string name="adhan_renew">Der Adhan endet in wenigen Tagen. Öffne die App einmal, damit er weiterläuft.</string>
     <string name="media_channel">Rezitationen und Vorträge</string>
     <string name="play">Abspielen</string>
     <string name="pause">Pause</string>

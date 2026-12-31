@@ -4,6 +4,35 @@ All notable changes to **Islamic TV OS** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [6.7.3] - 2026-12-31
+
+### الجديد في هذا الإصدار
+
+- **الأذان بقى جوه البرنامج نفسه** على الكمبيوتر وتلفزيون أندرويد وتلفزيون LG والمتصفح، فبيشتغل حتى لو النت قاطع.
+- **على موبايل أندرويد:** لو البرنامج ما اتفتحش فترة طويلة، هيجيلك إشعار قبل ما الأذان يقف بكام يوم.
+- **مواقيت المغرب** مظبوطة على التوقيت الجديد حتى على الأجهزة القديمة.
+- **تصليحات صغيرة** في الحفظ والبحث عن السور وحالة الصوت على الموبايل.
+
+### Added
+
+- The five Adhan recordings now come with the computer app, the Android TV app, the LG app, the browser extension and the website. They play when IslamCan cannot be reached.
+- The Android phone app holds a month of Adhans and only opening it adds more. A notification now says so in the last four days, at most once a day.
+
+### Fixed
+
+- **Morocco** has stayed on GMT all year since 20 September 2026. Devices with older time-zone data could show its times an hour late.
+- Where the sun does not rise or set for weeks, such as northern Norway, missing times show a dash with a short note, and the countdown goes to the next time that exists.
+- On phones, a recitation or station waiting for the network said "Loading". It now says that it is trying again.
+- A verse hidden for memorising was still readable in the commentary beside it.
+- Searching for a surah, or for a city in the TV Studio, works without the hamza: المايده finds المائدة.
+
+### Performance
+
+- The clock and countdown update with less work every second, and the phone app no longer checks for closed dialogs several times a second.
+- On rooted LG TVs, an error is never kept in place of the page that failed, and the companion limits its record of failed attempts.
+
+Get the [installer for your device](https://islamicdevcoder.github.io/islamic-tv-os/get.html) or choose a file below. Store updates appear after each store completes its review.
+
 ## [6.7.2] - 2026-12-30
 
 ### الجديد في هذا الإصدار

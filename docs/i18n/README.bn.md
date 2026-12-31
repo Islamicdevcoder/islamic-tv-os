@@ -5,9 +5,9 @@
 টিভি, ফোন বা কম্পিউটারে কুরআন পড়ুন, তিলাওয়াত শুনুন আর নামাজের সময় দেখুন।
 
 [![সরাসরি ডেমো ▶](https://img.shields.io/badge/%E0%A6%B8%E0%A6%B0%E0%A6%BE%E0%A6%B8%E0%A6%B0%E0%A6%BF%20%E0%A6%A1%E0%A7%87%E0%A6%AE%E0%A7%8B-%E2%96%B6-13795B?style=for-the-badge)](https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=bn)
-[![সংস্করণ v6.7.2](https://img.shields.io/badge/%E0%A6%B8%E0%A6%82%E0%A6%B8%E0%A7%8D%E0%A6%95%E0%A6%B0%E0%A6%A3-v6.7.2-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
-[![Android অ্যাপ v6.7.2](https://img.shields.io/badge/Android%20%E0%A6%85%E0%A7%8D%E0%A6%AF%E0%A6%BE%E0%A6%AA-v6.7.2-297342?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk)
-[![Android TV APK v6.7.2](https://img.shields.io/badge/Android%20TV%20APK-v6.7.2-08665B?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk)
+[![সংস্করণ v6.7.3](https://img.shields.io/badge/%E0%A6%B8%E0%A6%82%E0%A6%B8%E0%A7%8D%E0%A6%95%E0%A6%B0%E0%A6%A3-v6.7.3-1B3554?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest)
+[![Android অ্যাপ v6.7.3](https://img.shields.io/badge/Android%20%E0%A6%85%E0%A7%8D%E0%A6%AF%E0%A6%BE%E0%A6%AA-v6.7.3-297342?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk)
+[![Android TV APK v6.7.3](https://img.shields.io/badge/Android%20TV%20APK-v6.7.3-08665B?style=for-the-badge)](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk)
 ![ভাষা 15](https://img.shields.io/badge/%E0%A6%AD%E0%A6%BE%E0%A6%B7%E0%A6%BE-15-465880?style=for-the-badge)
 ![স্থানীয় নিয়ন্ত্রণ 100%](https://img.shields.io/badge/%E0%A6%B8%E0%A7%8D%E0%A6%A5%E0%A6%BE%E0%A6%A8%E0%A7%80%E0%A6%AF%E0%A6%BC%20%E0%A6%A8%E0%A6%BF%E0%A6%AF%E0%A6%BC%E0%A6%A8%E0%A7%8D%E0%A6%A4%E0%A7%8D%E0%A6%B0%E0%A6%A3-100%25-08665B?style=for-the-badge)
 [![লাইসেন্স MIT](https://img.shields.io/badge/%E0%A6%B2%E0%A6%BE%E0%A6%87%E0%A6%B8%E0%A7%87%E0%A6%A8%E0%A7%8D%E0%A6%B8-MIT-775511?style=for-the-badge)](../../LICENSE)
@@ -23,7 +23,7 @@
 
 macOS (Apple Silicon) · [Homebrew](../stores/homebrew/README.md)
 
-> [Islamic TV OS v6.7.2](https://github.com/Islamicdevcoder/islamic-tv-os/releases/tag/v6.7.2) · [এআই সহকারীর সাহায্যে ইনস্টল করার নির্দেশিকা](../../AI_SETUP_PROMPT.md)
+> [Islamic TV OS v6.7.3](https://github.com/Islamicdevcoder/islamic-tv-os/releases/tag/v6.7.3) · [এআই সহকারীর সাহায্যে ইনস্টল করার নির্দেশিকা](../../AI_SETUP_PROMPT.md)
 
 ## পরিচিতি ভিডিও · ২ মিনিট ৫২ সেকেন্ড · সংগীত ছাড়া
 
@@ -45,7 +45,7 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 
 | পদ্ধতি | যা লাগবে | যা করতে পারবেন |
 |---|---|---|
-| **Android TV / Google TV / Android-চালিত Fire TV** | [APK v6.7.2](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk) · রুটের প্রয়োজন নেই | D-Pad · Leanback · OTA (SHA-256) |
+| **Android TV / Google TV / Android-চালিত Fire TV** | [APK v6.7.3](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-AndroidTV.apk) · রুটের প্রয়োজন নেই | D-Pad · Leanback · OTA (SHA-256) |
 | **Web / PWA** | Chrome · Edge · Firefox · Safari | ডিভাইসে সংরক্ষণ হয়ে গেলে নামাজের সময় ও ১০টি কিতাব ইন্টারনেট ছাড়াই দেখা যায়। ব্রাউজারে মুসহাফের পৃষ্ঠা ও তাফসির দেখতে ইন্টারনেট লাগে। |
 | **নেটিভ ডেস্কটপ অ্যাপ** | [Windows x64 · macOS (Apple silicon) · Linux x64](../../desktop-app/README.md) | ওপরের বারে **টিভি** (টিভি রিমোট) খুলে আপনার টিভি বেছে নিন। একই উইন্ডোতে রিমোট খুলবে। অ্যাপে ফিরতে **ফিরে যান** আর অন্য টিভিতে যেতে **টিভি বেছে নিন** চাপুন। |
 | **নতুন ট্যাবের এক্সটেনশন** | Chrome / Edge / Firefox (`islamic-tv-extension-*.zip`, Manifest V3, শূন্য অনুমতি) | **হোম** থেকে **টিভি** (টিভি রিমোট) খুলুন। প্রথমবার টিভির স্থানীয় IP ঠিকানা লিখে **সংরক্ষণ করে খুলুন** চাপুন। বেছে নেওয়া টিভির নিজস্ব রিমোট ব্রাউজারের একটি সাধারণ ট্যাবে খুলবে। অন্য টিভি বেছে নিতে **সেটিংস** থেকে **টিভি রিমোট** খুলুন। |
@@ -54,7 +54,7 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 | **রুট করা LG webOS** | উপযুক্ত LG টিভি যাতে সহায়ক সেবা আগে থেকেই চালু আছে | উপরের সব সুবিধার সঙ্গে নতুন হোম স্ক্রিন, HDMI, সরাসরি টিভি সম্প্রচার ও YouTube চলাকালেও আজান, ব্যাকলাইট কমানো, প্যানেল বন্ধ রাখা, ইন্টারনেট ছাড়া স্যাটেলাইট টিভি, বোতামের কাজ বদলানো ও অফলাইন সংরক্ষণ। |
 | **Android অ্যাপ** | Android 8.0+ · [`Islamic-TV-Remote.apk`](https://github.com/Islamicdevcoder/islamic-tv-os/releases/latest/download/Islamic-TV-Remote.apk) | টিভি ছাড়াও অ্যাপ চলে। চাইলে রিমোট ব্যবহার করতে পারেন। |
 
-## v6.7.2-এ নতুন · ইন্টারনেট ছাড়া কী চলে
+## v6.7.3-এ নতুন · ইন্টারনেট ছাড়া কী চলে
 
 **হোম · কুরআন · যিকির · আলেমগণ · লাইভ**
 
@@ -69,7 +69,7 @@ https://github.com/user-attachments/assets/0939e22a-9741-4ccb-81b7-e089bf52b977
 - অ্যাপে নামাজের সময় ও ১০টি কিতাব ইন্টারনেট ছাড়াই পাওয়া যায়। ব্রাউজারে আগে ফাইলগুলো সংরক্ষণ হতে দিন।
 - **অ্যান্ড্রয়েড ফোন অ্যাপে আরও যা অফলাইনে চলে:** মুসহাফের পূর্ণ লেখা এবং অ্যাপে থাকা আজানের পাঁচটি রেকর্ডিং (মক্কা, মদিনা, মিসর, আল-আকসা ও ফজর)। তাফসির ও অনলাইন তিলাওয়াতের জন্য ইন্টারনেট লাগে।
 - **সহায়ক সেবাসহ রুট করা LG-তে আরও যা অফলাইনে চলে:** ডাউনলোডের পর মুসহাফের ৬০৪ পৃষ্ঠা ও তাফসির, প্রথম ডাউনলোডের পর আজানের প্রতিটি রেকর্ডিং, USB অডিও ও স্যাটেলাইট চ্যানেল।
-- **সবসময় অনলাইনে:** রেডিও, সরাসরি সম্প্রচার এবং ইউটিউবে খোলা শাইখদের ভিডিও; তবে সিরিজের তালিকা অফলাইনেও দেখা যায়। ব্রাউজার, ডেস্কটপ অ্যাপ ও Android TV-তে আজানের রেকর্ডিং, মুসহাফ, তাফসির ও তিলাওয়াতও অনলাইনে চলে।
+- **সবসময় অনলাইনে:** রেডিও, সরাসরি সম্প্রচার এবং ইউটিউবে খোলা শাইখদের ভিডিও; তবে সিরিজের তালিকা অফলাইনেও দেখা যায়। ব্রাউজার, ডেস্কটপ অ্যাপ ও Android TV-তে মুসহাফ, তাফসির ও তিলাওয়াতও অনলাইনে চলে।
 
 ## মূল সুবিধাসমূহ
 

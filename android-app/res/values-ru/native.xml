@@ -50,6 +50,7 @@
     <string name="no_link_app">Нет приложения для открытия этой ссылки</string>
     <string name="adhan">Азан</string>
     <string name="adhan_tap">Нажмите, чтобы включить азан</string>
+    <string name="adhan_renew">Через несколько дней азан перестанет звучать. Откройте приложение один раз, чтобы продолжить.</string>
     <string name="media_channel">Чтение Корана и уроки</string>
     <string name="play">Воспроизвести</string>
     <string name="pause">Пауза</string>

@@ -15,7 +15,7 @@ import org.json.JSONObject;
 
 public final class AdhanPlaybackService extends PlaybackService {
     static final String CHANNEL = "adhan_alerts";
-    private static final int ID = 4101;
+    private static final int ID = 4101, RENEWAL_ID = 4102;
     /** Set on the main looper, also read by the WebView bridge before it starts an ayah. */
     static volatile String sounding;
     /** Told when an Adhan starts or ends, while the app is on screen. */
@@ -31,6 +31,26 @@ public final class AdhanPlaybackService extends PlaybackService {
         return notification(context, CHANNEL, adhan, NotificationManager.IMPORTANCE_HIGH,
                 item.optString("title", item.optString("prayer", adhan)), item.optString("subtitle", words.getString(R.string.app_name)))
                 .setCategory(Notification.CATEGORY_ALARM);
+    }
+
+    /** The coming Adhans run out in a few days: opening the app adds another month. */
+    static void showRenewal(Context context) {
+        try {
+            Context words = AppLook.words(context);
+            String text = words.getString(R.string.adhan_renew);
+            context.getSystemService(NotificationManager.class).notify(RENEWAL_ID,
+                    notification(context, CHANNEL, words.getString(R.string.adhan), NotificationManager.IMPORTANCE_HIGH,
+                            words.getString(R.string.adhan), text)
+                            .setStyle(new Notification.BigTextStyle().bigText(text))
+                            .setOngoing(false).setAutoCancel(true).build());
+        } catch (RuntimeException unavailable) {
+            // The Adhan itself must still play.
+        }
+    }
+
+    static void cancelRenewal(Context context) {
+        try { context.getSystemService(NotificationManager.class).cancel(RENEWAL_ID); }
+        catch (RuntimeException unavailable) { /* nothing is showing */ }
     }
 
     static void offerPlayback(Context context, Intent play, JSONObject item) {

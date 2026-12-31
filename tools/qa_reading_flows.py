@@ -403,6 +403,12 @@ def commentary(c):
     c.js("q('tf-tab-tr').click()")
     c.wait("!q('tf-source').parentElement.hidden && q('tf-source').textContent==='[provider]' && q('tf-retry').hidden")
     check(c, 'cached text restores the correct source', "q('tf-text').textContent==='[offline QA]'")
+    c.js("q('m-hifz-hide').click()")
+    check(c, 'a verse hidden for memorising is hidden in the commentary too',
+          """q('tf-ayah').hidden && document.querySelector('[data-action=tfExpand]').hidden &&
+             !q('tf-text').hidden""")
+    c.js("q('m-hifz-hide').click()")
+    check(c, 'showing the text brings the verse back', "!q('tf-ayah').hidden && q('tf-ayah').textContent.includes(fixtureVerse)")
 
 
 def main():

@@ -17,7 +17,7 @@
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const pad = (n) => (n < 10 ? '0' : '') + n;
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-  const APP_VERSION = (document.documentElement && document.documentElement.getAttribute('data-app-version')) || '6.7.2';
+  const APP_VERSION = (document.documentElement && document.documentElement.getAttribute('data-app-version')) || '6.7.3';
   /** v5.3: tells local-quran.js / ramadan-mode.js what changed ('itv:room', 'itv:settings', …) without coupling. */
   function emitV53(name, detail) {
     try { window.dispatchEvent(new CustomEvent('itv:' + name, { detail: detail || {} })); } catch (_) {}
@@ -911,6 +911,7 @@
   };
   function displayWall(ms) { return clock.wall(ms + (S.tzAdjustHr | 0) * 3600000); }
   function hm(ms) {
+    if (!isFinite(ms)) return { text: '—', suf: '' };
     const w = displayWall(ms);
     let h = w.getUTCHours();
     const m = w.getUTCMinutes();
@@ -922,6 +923,7 @@
     return { text: N((S.clock24 ? pad(h) : h) + ':' + pad(m)), suf: suf };
   }
   function hms(ms, withSec) {
+    if (!isFinite(ms)) return '—';
     let s = Math.max(0, Math.floor(ms / 1000));
     const h = Math.floor(s / 3600); s -= h * 3600;
     const m = Math.floor(s / 60); s -= m * 60;
@@ -1088,6 +1090,7 @@
   }
   const prayerParams = () => ({ method: S.method || city.method, madhab: S.madhab || city.madhab, adjust: S.adjust, hijriAdjust: S.hijriAdjust });
 
+  let timesMissingTold = false;
   function daySchedule(now) {
     const key = clock.dayStart(now, 0);
     if (dayCache.key === key) return dayCache;
@@ -1098,12 +1101,19 @@
     // الثلث الأخير: Maghrib + 2/3 of the night up to the next Fajr.
     const thirdTonight = T0[4] + Math.round((T1[0] - T0[4]) * 2 / 3);
     const thirdLastNight = Tm[4] + Math.round((T0[0] - Tm[4]) * 2 / 3);
-    const events = [
+    let events = [
       { key: 'maghrib', t: Tm[4] }, { key: 'isha', t: Tm[5] }, { key: 'third', t: thirdLastNight },
       { key: 'fajr', t: T0[0] }, { key: 'sunrise', t: T0[1] }, { key: 'dhuhr', t: T0[2] },
       { key: 'asr', t: T0[3] }, { key: 'maghrib', t: T0[4] }, { key: 'isha', t: T0[5] },
       { key: 'third', t: thirdTonight }, { key: 'fajr', t: T1[0] }
-    ].sort((a, b) => a.t - b.t);
+    ];
+    if (!events.every((e) => isFinite(e.t))) {
+      // Far north or south the sun may not rise or set for weeks. Count to the times this place does have.
+      events = [];
+      [Tm, T0, T1].forEach((day) => day.forEach((t, i) => { if (isFinite(t)) events.push({ key: ROWS.find((r) => r.idx === i).key, t: t }); }));
+      if (!timesMissingTold) { timesMissingTold = true; toast(() => T('timesMissing'), 9000); }
+    }
+    events.sort((a, b) => a.t - b.t);
     dayCache = {
       key: key, T0: T0, T1: T1, Tm: Tm,
       thirdTonight: thirdTonight,
@@ -1259,6 +1269,13 @@
       '<span class="pr-time"><span class="pr-hm">--:--</span><small></small></span></li>').join('');
   }
 
+  /** New text in the same text node: the clock changes every second, all day. */
+  function setText(el, text) {
+    if (!el) return;
+    const node = el.firstChild;
+    if (node && node.nodeType === 3 && !node.nextSibling) node.nodeValue = text;
+    else el.textContent = text;
+  }
   let lastClockMin = null, lastSecText = '';
   function updateClocks(now) {
     if (!clock) return;
@@ -1268,7 +1285,7 @@
     const secText = ':' + N(pad(s));
     if (secText !== lastSecText) {
       lastSecText = secText;
-      if (elDigSec) elDigSec.textContent = secText;
+      setText(elDigSec, secText);
     }
     const minKey = Math.floor(now / 60000);
     if (minKey !== lastClockMin) {
@@ -1276,8 +1293,8 @@
       setHand(elHandM, 'hand-m', m * 6);
       setHand(elHandH, 'hand-h', (h % 12) * 30 + m * 0.5);
       const t = hm(now);
-      if (elDigTime) elDigTime.textContent = t.text;
-      if (elDigAmpm) elDigAmpm.textContent = t.suf;
+      setText(elDigTime, t.text);
+      setText(elDigAmpm, t.suf);
     }
   }
 
@@ -1356,7 +1373,7 @@
     }
     if (countText !== lastCountText) {
       lastCountText = countText;
-      if (elNextCount) elNextCount.textContent = countText;
+      setText(elNextCount, countText);
     }
     const pct = ps.progress.toFixed(3);
     if (pct !== lastProgressPct) {
@@ -1455,6 +1472,8 @@
     }
     const base = reachableCompanionBase();
     const urls = [STANDALONE_ADHAN_URLS[id] || STANDALONE_ADHAN_URLS.makkah];
+    // The same recordings come with the app, for when there is no internet or the site is gone.
+    if (id !== 'eid') urls.push('assets/adhan/' + (STANDALONE_ADHAN_URLS[id] ? id : 'makkah') + '.mp3');
     if (base && preview) urls.unshift(base + '/api/adhan/audio/' + encodeURIComponent(id));
     if (!preview && id !== 'eid') {
       window.dispatchEvent(new CustomEvent('islamic:adhan', { detail: { id, label } }));
@@ -4174,7 +4193,7 @@
     const verse = $('#tf-ayah'), expand = $('#tf-tools [data-action="tfExpand"]'), retry = $('#tf-retry');
     if (titleEl) titleEl.textContent = T(wantTr ? 'tafsirTabTr' : 'tafsirTabAr');
     $('#tf-ref').hidden = !v;
-    verse.hidden = expand.hidden = !(v && v.text);
+    verse.hidden = expand.hidden = !(v && v.text) || !!M.hifzHidden; // no peeking at a verse being tested
     if (verse.hidden && verse.classList.contains('is-expanded')) setTafsirExpanded(false);
     const displaced = verse.hidden && (Focus.cur === verse || Focus.cur === expand);
     if (!v) {
@@ -5832,6 +5851,7 @@
     if (topModal() === $('#reading-modal')) { startCardTimer(); wakeReadingControls(); }
     if (!modalStack.length && activeRoom === 'home' && !ND.open) startCardTimer();
     if (!modalStack.length && activeRoom === 'mushaf' && !ND.open) wakeMushafZen();
+    if (!modalStack.length) document.dispatchEvent(new CustomEvent('itv:modals-closed'));
   }
   function closeAllModals() { while (modalStack.length) closeModal(); }
 
@@ -6207,7 +6227,7 @@
     const secText = ':' + N(pad(s));
     if (secText !== MJ_CACHE.secText) {
       MJ_CACHE.secText = secText;
-      if (els.sec) els.sec.textContent = secText;
+      setText(els.sec, secText);
     }
     const clockMinSig = minKey + '|' + (S.clock24 ? '24' : '12') + '|' + S.digits + '|' + S.lang + '|' + (S.tzAdjustHr | 0);
     if (clockMinSig !== MJ_CACHE.clockMinSig) {
@@ -6237,7 +6257,7 @@
     const nextCnt = hms(Math.max(0, ps.next.t - now), true);
     if (nextCnt !== MJ_CACHE.nextCount) {
       MJ_CACHE.nextCount = nextCnt;
-      if (els.nextCount) els.nextCount.textContent = nextCnt;
+      setText(els.nextCount, nextCnt);
     }
     if (els.iqama) {
       const iqMin = iqamaOf(ps.prev.key);
@@ -6322,6 +6342,7 @@
     M.hifzHidden = force != null ? !!force : !M.hifzHidden;
     const bk = bookEl();
     if (bk) bk.classList.toggle('is-hifz-hidden', M.hifzHidden);
+    if (M.tafsirOpen) syncTafsir();
     const btn = $('#m-hifz-hide');
     if (btn) {
       btn.classList.toggle('is-on', M.hifzHidden);

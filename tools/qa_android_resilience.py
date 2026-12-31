@@ -503,6 +503,25 @@ class PhoneChecks extends Checks {
 '''
 
 
+def renewal_harness():
+    source = (PHONE / 'AdhanScheduler.java').read_text(encoding='utf-8')
+    limits = next(line for line in source.splitlines() if 'REMIND_BEFORE_MS =' in line)
+    return '''
+class RenewalChecks extends Checks {
+''' + limits + '\n' + member(source, 'static boolean renewalDue(') + r'''
+    void run() {
+        long day = 86_400_000L, now = 1000 * day;
+        check(!renewalDue(now + 30 * day, now, 0), "a phone opened today must not be reminded");
+        check(!renewalDue(now + 5 * day, now, 0), "too early to remind");
+        check(renewalDue(now + 4 * day, now, 0), "the last days must remind");
+        check(!renewalDue(now + 4 * day, now, now - day / 2), "one reminder a day");
+        check(renewalDue(now + 3 * day, now, now - day), "remind again the next day");
+        check(renewalDue(now, now, now - day), "the last Adhan must remind");
+    }
+}
+'''
+
+
 def main():
     source = r'''
 import java.util.ArrayList;
@@ -521,11 +540,12 @@ class Checks {
         new MediaChecks().run();
         new TvChecks().run();
         new PhoneChecks().run();
+        new RenewalChecks().run();
         System.out.println(passed + " passed, " + failed + " failed");
         if (failed > 0) throw new AssertionError("Android regression");
     }
 }
-''' + media_harness() + tv_harness() + phone_harness()
+''' + media_harness() + tv_harness() + phone_harness() + renewal_harness()
     with tempfile.TemporaryDirectory(prefix='itv-android-') as directory:
         java = Path(directory) / 'Checks.java'
         java.write_text(source, encoding='utf-8')

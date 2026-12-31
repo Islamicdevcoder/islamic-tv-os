@@ -154,6 +154,7 @@ CHECKS = {
   };
   expect(find('١١٤') === '114' && find('۱۱۳') === '113', 'local digits did not find the displayed surah number');
   expect(find('البَقَره') === '2', 'Arabic name with vowel marks did not match');
+  expect(find('المايده') === '5' && find('المومنون') === '23', 'a name typed without its hamza did not match');
   expect(!find('xyzzy') && shown('#pn-surah-empty') && !shown('#pn-surahs'), 'no-results feedback missing');
   expect(find('114') === '114' && !shown('#pn-surah-empty'), 'empty result did not recover');
   query().focus(); query().setSelectionRange(1, 2);

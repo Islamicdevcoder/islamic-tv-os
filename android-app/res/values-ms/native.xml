@@ -50,6 +50,7 @@
     <string name="no_link_app">Tiada aplikasi untuk membuka pautan ini</string>
     <string name="adhan">Azan</string>
     <string name="adhan_tap">Ketik untuk memainkan azan</string>
+    <string name="adhan_renew">Azan akan berhenti dalam beberapa hari. Buka aplikasi sekali untuk meneruskannya.</string>
     <string name="media_channel">Bacaan dan kuliah</string>
     <string name="play">Main</string>
     <string name="pause">Jeda</string>

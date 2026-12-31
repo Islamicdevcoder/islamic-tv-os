@@ -2663,7 +2663,7 @@ off:إيقاف الأذان|Turn off|Désactiver|Kapat|بند کریں|Matikan|�
   const AND = () => remoteLang === 'ar' ? ' و' : ' ';
   const arMinutes = n => (Number(n) || 0) === 0 ? '٠ دقيقة' : arCount(n, U_MIN);
   const normDigits = s => String(s || '').replace(/[٠-٩]/g, d => String(AR_DIGITS.indexOf(d))).replace(/[۰-۹]/g, d => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)));
-  const stripAr = s => String(s || '').toLowerCase().replace(/[ً-ْـ]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي');
+  const stripAr = s => String(s || '').toLowerCase().replace(/[ً-ْـ]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ؤ/g, 'و').replace(/[ىئ]/g, 'ي');
   let lastHapticAt = 0;
   function haptic(kind) {
     const now = Date.now();
@@ -6286,7 +6286,7 @@ off:إيقاف الأذان|Turn off|Désactiver|Kapat|بند کریں|Matikan|�
       if (inst) inst.style.display = 'none';
       return;
     }
-    const cur = d.currentVersion || remote.tvVersion || '6.7.2';
+    const cur = d.currentVersion || remote.tvVersion || '6.7.3';
     const latest = d.latestVersion || cur;
     const avail = !!d.updateAvailable;
     setHTML(box,

@@ -1,6 +1,6 @@
-# AI Zero-to-Hero Setup & Concierge Prompt — Islamic TV OS v6.7.2
+# AI Zero-to-Hero Setup & Concierge Prompt — Islamic TV OS v6.7.3
 
-[Choose your device](https://islamicdevcoder.github.io/islamic-tv-os/get.html) · [اختر جهازك](https://islamicdevcoder.github.io/islamic-tv-os/get.html?lang=ar) · [v6.7.2](https://github.com/Islamicdevcoder/islamic-tv-os/releases/tag/v6.7.2)
+[Choose your device](https://islamicdevcoder.github.io/islamic-tv-os/get.html) · [اختر جهازك](https://islamicdevcoder.github.io/islamic-tv-os/get.html?lang=ar) · [v6.7.3](https://github.com/Islamicdevcoder/islamic-tv-os/releases/tag/v6.7.3)
 
 Copy either prompt into your coding assistant in the project folder. You can ask for guidance in your own language. Most editions work without a TV. The optional TV Remote needs a compatible LG TV running the companion.
 
@@ -13,17 +13,17 @@ Copy either prompt into your coding assistant in the project folder. You can ask
 ## English setup prompt
 
 ```text
-Help me set up Islamic TV OS v6.7.2. Ask which device I want to use and whether I want to use the app on it, control a TV, or both. Ask only for information needed for that choice. Guide me through one step at a time in my language.
+Help me set up Islamic TV OS v6.7.3. Ask which device I want to use and whether I want to use the app on it, control a TV, or both. Ask only for information needed for that choice. Guide me through one step at a time in my language.
 
 Choose and verify the download
-1. Start at https://islamicdevcoder.github.io/islamic-tv-os/get.html and check the files at https://github.com/Islamicdevcoder/islamic-tv-os/releases/tag/v6.7.2. Check the operating system and processor where relevant. A store or package manager may offer a different version.
+1. Start at https://islamicdevcoder.github.io/islamic-tv-os/get.html and check the files at https://github.com/Islamicdevcoder/islamic-tv-os/releases/tag/v6.7.3. Check the operating system and processor where relevant. A store or package manager may offer a different version.
 2. For a release download, compare the exact filename and SHA-256 digest with SHA256SUMS.txt from that same release. Stop and explain if a file is missing or verification fails. Never substitute an unverified file, request private keys or bypass a warning.
 3. Ask before installing, replacing or removing anything, setting an alarm, playing audio or changing saved settings. Keep my current theme, reading progress and family restrictions. Leave passwords and pairing codes for me to enter on my device. Do not change device security or obtain elevated access.
 
 Set up only the edition I choose
 - Android phone (Android 8.0 or later). Use Islamic-TV-Remote.apk. It includes the full phone app. I can skip TV pairing. Check the built-in Mushaf text, prayer times, readings and five Adhan recordings. Tafsir, translations and streamed recitations need internet.
 - Android TV, Google TV or compatible Android-based Fire TV. Use Islamic-TV-AndroidTV.apk. Let me confirm installation on the TV. Check the launcher, directional buttons, OK and Back. The TV section includes installed apps. The update check does not install an APK without confirmation.
-- LG webOS. Offer the standalone com.islamic.tv.sanctuary_6.7.2_all.ipk first if my TV is already set up for it. Open the app from LG Home and leave LG Home in place. If installation is unavailable, offer the web app in a compatible browser.
+- LG webOS. Offer the standalone com.islamic.tv.sanctuary_6.7.3_all.ipk first if my TV is already set up for it. Open the app from LG Home and leave LG Home in place. If installation is unavailable, offer the web app in a compatible browser.
 - Computer. Check desktop-app/README.md for the appropriate Windows x64, Apple silicon or Linux x64 package. Check F11 and the tray menu. On Windows, open Wallpaper settings from the top bar, Settings or the tray. The options appear in the main window. If the wallpaper is off, opening the panel leaves it off. Choose Show the live wallpaper to turn it on. Esc goes back one level. Lively and Wallpaper Engine have a separate optional ZIP.
 - Browser, iPhone or iPad. Try https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=en. Use the browser’s install option if available, or Share and Add to Home Screen in Safari. Let the page finish caching before checking offline access.
 - New Tab extension. Check the browser and the version offered. The extension requests no API permissions. Check that a new tab shows the app and search stays in the address bar.
@@ -56,17 +56,17 @@ Finish with what was installed, what you verified, what still needs a device che
 ## تعليمات إعداد الواجهة الإسلامية بالعربية
 
 ```text
-ساعدني في إعداد الواجهة الإسلامية (Islamic TV OS v6.7.2). اسألني عن الجهاز الذي أريد استخدامه، وهل أريد تشغيل التطبيق عليه أم التحكّم في تلفاز أم الأمرين معًا. اسألني فقط عمّا يلزم لاختياري، وأرشدني خطوة خطوة بلغتي.
+ساعدني في إعداد الواجهة الإسلامية (Islamic TV OS v6.7.3). اسألني عن الجهاز الذي أريد استخدامه، وهل أريد تشغيل التطبيق عليه أم التحكّم في تلفاز أم الأمرين معًا. اسألني فقط عمّا يلزم لاختياري، وأرشدني خطوة خطوة بلغتي.
 
 اختيار الملف والتحقّق منه
-1. ابدأ من https://islamicdevcoder.github.io/islamic-tv-os/get.html?lang=ar وراجع ملفات الإصدار في https://github.com/Islamicdevcoder/islamic-tv-os/releases/tag/v6.7.2. تحقّق من نظام التشغيل ونوع المعالج عند الحاجة، فقد يختلف الإصدار المتاح في المتجر أو عبر مدير الحزم.
+1. ابدأ من https://islamicdevcoder.github.io/islamic-tv-os/get.html?lang=ar وراجع ملفات الإصدار في https://github.com/Islamicdevcoder/islamic-tv-os/releases/tag/v6.7.3. تحقّق من نظام التشغيل ونوع المعالج عند الحاجة، فقد يختلف الإصدار المتاح في المتجر أو عبر مدير الحزم.
 2. عند التنزيل من صفحة الإصدار، طابق اسم الملف وبصمته من نوع SHA-256 مع السطر المقابل في ملف SHA256SUMS.txt من الإصدار نفسه. إذا غاب ملف أو فشل التحقّق، فتوقّف واشرح السبب. لا تستخدم ملفًا لم تتحقّق منه، ولا تطلب مفاتيح خاصة أو تتجاوز تحذيرات الأمان.
 3. استأذنّي قبل التثبيت أو الاستبدال أو الإزالة أو ضبط منبّه أو تشغيل صوت أو تغيير إعدادات محفوظة. احتفظ بالمظهر الذي اخترته وموضع القراءة وقيود العائلة. اترك لي إدخال كلمات المرور ورموز الربط على جهازي. لا تغيّر إعدادات أمان الجهاز ولا تسعَ للحصول على صلاحيات إضافية.
 
 إعداد النسخة التي أختارها فقط
 - هاتف أندرويد 8.0 أو أحدث. استخدم ملف Islamic-TV-Remote.apk فهو يضمّ تطبيق الهاتف كاملًا. يمكنني تخطّي ربط التلفاز. تحقّق من نص المصحف المدمج والمواقيت والقراءات وتسجيلات الأذان الخمسة. يحتاج التفسير والترجمات وبثّ التلاوات إلى الإنترنت.
 - تلفاز Android TV أو Google TV أو جهاز Fire TV متوافق يعمل بنظام أندرويد. استخدم ملف Islamic-TV-AndroidTV.apk واترك لي تأكيد التثبيت على التلفاز. تحقّق من ظهور التطبيق واختبر أزرار الاتجاهات والموافقة والرجوع. يضمّ قسم «التلفاز» التطبيقات المثبّتة. لا يؤدّي البحث عن تحديث إلى تثبيته دون تأكيد.
-- تلفاز LG بنظام webOS. اعرض أولًا حزمة com.islamic.tv.sanctuary_6.7.2_all.ipk المستقلة إذا كان جهازي مهيّأً لتثبيتها. افتح التطبيق من شاشة LG الرئيسية وأبقِها كما هي. إذا تعذّر التثبيت، فاقترح نسخة الويب في متصفح متوافق.
+- تلفاز LG بنظام webOS. اعرض أولًا حزمة com.islamic.tv.sanctuary_6.7.3_all.ipk المستقلة إذا كان جهازي مهيّأً لتثبيتها. افتح التطبيق من شاشة LG الرئيسية وأبقِها كما هي. إذا تعذّر التثبيت، فاقترح نسخة الويب في متصفح متوافق.
 - الكمبيوتر. راجع desktop-app/README.md لاختيار الحزمة المناسبة لويندوز أو Linux بمعمارية x64 أو لأجهزة ماك بمعالجات Apple silicon. اختبر F11 وقائمة أيقونة البرنامج. في ويندوز افتح «إعدادات الخلفية» من الشريط العلوي أو الإعدادات أو قائمة الأيقونة بجوار الساعة. تظهر الخيارات في النافذة نفسها. إذا كانت الخلفية متوقفة فلن تعمل بمجرد فتح الخيارات. لتشغيلها اختر «عرض الخلفية الحية». يعيدك زر Esc خطوة إلى الوراء. يتوفّر ملف ZIP منفصل لمن يستخدم Lively أو Wallpaper Engine.
 - المتصفح أو iPhone أو iPad. جرّب https://islamicdevcoder.github.io/islamic-tv-os/?demo=1&lang=ar واختر التثبيت من المتصفح إن كان متاحًا، أو «مشاركة» ثم «إضافة إلى الشاشة الرئيسية» في Safari. انتظر اكتمال حفظ الملفات على الجهاز قبل اختبار العمل دون إنترنت.
 - إضافة التبويب الجديد. تحقّق من المتصفح والإصدار المعروض. لا تطلب الإضافة أذونات للمتصفح. تأكّد من ظهور التطبيق عند فتح تبويب جديد ومن بقاء البحث في شريط العناوين.

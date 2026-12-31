@@ -50,6 +50,7 @@
     <string name="no_link_app">Hakuna programu ya kufungua kiungo hiki</string>
     <string name="adhan">Adhana</string>
     <string name="adhan_tap">Gusa ili kucheza adhana</string>
+    <string name="adhan_renew">Adhana itasimama baada ya siku chache. Fungua programu mara moja ili iendelee.</string>
     <string name="media_channel">Visomo na darsa</string>
     <string name="play">Cheza</string>
     <string name="pause">Sitisha</string>

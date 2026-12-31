@@ -184,7 +184,6 @@
     renderCurrent();
     if (ST.pendingRoute) { var r = ST.pendingRoute; ST.pendingRoute = null; route(r); }
     startTicker();
-    startModalPoll();
   }
   function deactivate() {
     ST.active = false;
@@ -204,7 +203,6 @@
     root.removeAttribute('data-pn-nonav');
     stopSensor();
     stopTicker();
-    stopModalPoll();
   }
 
   function build() {
@@ -813,7 +811,7 @@
   // Match the number printed on the row and common Arabic spellings, without changing the displayed name.
   function surahKey(s) {
     return s.trim().toLowerCase().replace(/[٠-٩۰-۹]/g, function (d) { return String(d.charCodeAt(0) & 15); })
-      .replace(/[\u0640\u064b-\u065f\u0670]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي');
+      .replace(/[\u0640\u064b-\u065f\u0670]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ؤ/g, 'و').replace(/[ىئ]/g, 'ي');
   }
   function surahsHtml() {
     return '<label class="pn-search">' + ic('search', 'sm') + '<span class="vh">' + esc(T('pn.findSurah')) + '</span>' +
@@ -920,8 +918,9 @@
 
   /* Radio, a part of the Quran tab */
   function playbackStatus(st) {
+    if (st.retryAt) return T('pn.audioError'); // waiting to try again also counts as loading
     if (st.loading) return T('pn.loading');
-    if (st.error) return T(st.retryAt ? 'pn.audioError' : 'playFailed');
+    if (st.error) return T('playFailed');
     return T(st.playing ? 'pn.playing' : 'pn.paused');
   }
   function radiosHtml() {
@@ -1501,20 +1500,6 @@
   }
 
   /* ── live updates ────────────────────────────────────────────────── */
-  // Choices made inside the app's own dialogs (city, method, Khatmah) show up when the dialog closes. The poll
-  // only runs while the shell is on.
-  var modalPoll = null, hadModal = false;
-  function startModalPoll() {
-    if (modalPoll) return;
-    hadModal = false;
-    modalPoll = setInterval(function () {
-      if (!ST.active) return;
-      var open = app().topModal();
-      if (hadModal && !open) refresh();
-      hadModal = open;
-    }, 400);
-  }
-  function stopModalPoll() { clearInterval(modalPoll); modalPoll = null; }
   var ticker = null;
   function startTicker() { if (!ticker) ticker = setInterval(tick, 1000); }
   function stopTicker() { clearInterval(ticker); ticker = null; }
@@ -1588,6 +1573,11 @@
     if (ST.sheet === 'bells' && safeOn() && ST.pinOk !== 'pin') closeOverlays(true);
     syncView();
     refresh();
+  });
+  // Choices made inside the app's own dialogs (city, method, Khatmah) show up when the last dialog closes. Wait for
+  // the action that closed it to finish.
+  document.addEventListener('itv:modals-closed', function () {
+    setTimeout(function () { if (ST.active && !app().topModal()) refresh(); }, 0);
   });
   document.addEventListener('visibilitychange', function () { if (!document.hidden && ST.active) { applyFontScale(); refresh(); } });
   // Run before the shared TV key handler. Its D-pad cursor may still point at a different

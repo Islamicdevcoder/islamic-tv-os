@@ -386,7 +386,7 @@ test('selected radio row identifies Stop and reports pause, failure, retry and l
   // The mini player keeps the reciter or station line while paused: its button shows the rest.
   for (const [change, expected, mini] of [
     [{ playing: false }, 'pn.paused', 'Station subtitle'], [{ error: true }, 'playFailed'],
-    [{ retryAt: 12345 }, 'pn.audioError'], [{ loading: true, error: false }, 'pn.loading']
+    [{ retryAt: 12345 }, 'pn.audioError'], [{ loading: true, error: false }, 'pn.audioError'], [{ retryAt: 0 }, 'pn.loading']
   ].map(([change, expected, mini = expected]) => [change, expected, mini])) {
     Object.assign(audio, change);
     ticks[1000]();

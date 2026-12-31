@@ -17,8 +17,8 @@ APP_DIR = ROOT / "android-app"
 BUILD_DIR = APP_DIR / "build"
 DIST_DIR = ROOT / "dist"
 OUT_APK = DIST_DIR / "Islamic-TV-Remote.apk"
-VERSION = "6.7.2"
-VERSION_CODE = 60702
+VERSION = "6.7.3"
+VERSION_CODE = 60703
 KEYSTORE = Path(os.environ.get("ANDROID_KEYSTORE_PATH") or APP_DIR / "release.keystore")
 KEYSTORE_ENV = ROOT / ".keystore.env"
 
@@ -147,6 +147,8 @@ def stage_assets(dest=None):
         directory = Path(directory)
         if directory == catalogs:
             return {name for name in names if name.endswith(".json") and name not in keep}
+        if directory == src / "assets":
+            return {"adhan"}  # the phone has its own copies in offline/
         if directory == src / "assets/img":
             return {"get"}
         return EXCLUDE.intersection(names)

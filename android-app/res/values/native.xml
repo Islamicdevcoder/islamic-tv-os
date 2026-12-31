@@ -50,6 +50,7 @@
     <string name="no_link_app">No app available to open this link</string>
     <string name="adhan">Adhan</string>
     <string name="adhan_tap">Tap to play the adhan</string>
+    <string name="adhan_renew">The Adhan stops in a few days. Open the app once to keep it going.</string>
     <string name="media_channel">Recitations and lessons</string>
     <string name="play">Play</string>
     <string name="pause">Pause</string>

@@ -50,6 +50,7 @@
     <string name="no_link_app">Aucune application pour ouvrir ce lien</string>
     <string name="adhan">Adhan</string>
     <string name="adhan_tap">Touchez pour lancer l\'adhan</string>
+    <string name="adhan_renew">L\'adhan s\'arrêtera dans quelques jours. Ouvrez l\'application une fois pour le prolonger.</string>
     <string name="media_channel">Récitations et cours</string>
     <string name="play">Lire</string>
     <string name="pause">Pause</string>
