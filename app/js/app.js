@@ -1473,7 +1473,7 @@
     const base = reachableCompanionBase();
     const urls = [STANDALONE_ADHAN_URLS[id] || STANDALONE_ADHAN_URLS.makkah];
     // The same recordings come with the app, for when there is no internet or the site is gone.
-    if (id !== 'eid') urls.push('assets/adhan/' + (STANDALONE_ADHAN_URLS[id] ? id : 'makkah') + '.mp3');
+    if (id !== 'eid') urls[navigator.onLine === false ? 'unshift' : 'push']('assets/adhan/' + (STANDALONE_ADHAN_URLS[id] ? id : 'makkah') + '.mp3');
     if (base && preview) urls.unshift(base + '/api/adhan/audio/' + encodeURIComponent(id));
     if (!preview && id !== 'eid') {
       window.dispatchEvent(new CustomEvent('islamic:adhan', { detail: { id, label } }));
