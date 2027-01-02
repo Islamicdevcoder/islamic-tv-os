@@ -11,6 +11,7 @@ import shlex
 import subprocess
 import sys
 import tempfile
+import time
 from zipfile import ZipFile
 
 import deploy
@@ -30,7 +31,8 @@ echo "uid=$(id -u)"
 for p in /usr/bin/node /usr/bin/curl /usr/bin/mpg123 /usr/bin/paplay /usr/bin/luna-send /bin/df; do
     if [ -x "$p" ]; then echo "$p=1"; else echo "$p=0"; fi
 done
-for p in flock tar wget mktemp nohup grep tr chmod cp mv cat rm rmdir mkdir sleep; do
+if [ -x /usr/bin/node ]; then echo "node_version=$(/usr/bin/node -v 2>/dev/null || true)"; fi
+for p in flock tar gunzip wget mktemp nohup grep tr chmod cp mv cat rm rmdir mkdir sleep; do
     if command -v "$p" >/dev/null 2>&1; then echo "$p=1"; else echo "$p=0"; fi
 done
 if [ -w /var/lib ]; then echo writable=1; fi
@@ -56,7 +58,7 @@ def hostname(value):
 
 def ssh_command(args):
     dest = hostname(args.ssh_host or args.tv)
-    cmd = ["ssh", "-T", "-o", "ConnectTimeout=8"]
+    cmd = ["ssh", "-T", "-o", "ConnectTimeout=15", "-o", "ServerAliveInterval=15"]
     user = args.ssh_user or (None if args.ssh_host else "root")
     if user:
         if not re.fullmatch(r"[a-zA-Z0-9_][\w.-]*", user):
@@ -135,10 +137,13 @@ def preflight(ssh, gh):
         record("/var/lib", values.get("writable") == "1", "Companion installation directory")
         optional = {"/usr/bin/curl", "/usr/bin/mpg123", "/usr/bin/paplay", "/usr/bin/luna-send"}
         for name in ("/usr/bin/node", "/usr/bin/curl", "/usr/bin/mpg123", "/usr/bin/paplay",
-                     "/usr/bin/luna-send", "flock", "/bin/df", "wget", "tar", "mktemp", "nohup"):
+                     "/usr/bin/luna-send", "flock", "/bin/df", "wget", "tar", "gunzip", "mktemp", "nohup"):
             present = values.get(name) == "1"
-            reason = "available" if present else ("missing; browser audio / limited TV controls"
-                                                  if name in optional else "missing")
+            if name == "/usr/bin/node" and present and values.get("node_version"):
+                reason = values["node_version"]
+            else:
+                reason = "available" if present else ("missing; browser audio / limited TV controls"
+                                                      if name in optional else "missing")
             record(name, present, reason, name in optional)
         missing = [p for p in "grep tr chmod cp mv cat rm rmdir mkdir sleep".split() if values.get(p) != "1"]
         record("Shell utilities", not missing, ", ".join(missing) or "available")
@@ -212,7 +217,7 @@ def run_remote(ssh, script, data=None, dry=False):
         print(subprocess.list2cmdline(ssh) if os.name == "nt" else shlex.join(ssh))
         print("Remote shell command:\n" + script)
     else:
-        subprocess.run(ssh + [script], input=data, check=True, timeout=120)
+        subprocess.run(ssh + [script], input=data, check=True, timeout=180)
 
 
 def show_plan(args, ssh, gh):
@@ -236,10 +241,29 @@ def show_plan(args, ssh, gh):
         if args.activate:
             print("POST", gh.origin + HOME + "/launcher", '{"choose":"own"}')
             print("POST", gh.origin + HOME + "/enable", "{}")
+            if args.start_on_home:
+                print("POST", gh.origin + HOME + "/start-on-home", '{"startOnHome":true}')
     if args.action == "uninstall":
         print("POST", gh.origin + HOME + "/disable", "{}")
         print("GET", gh.origin + HOME)
         run_remote(ssh, serialized(uninstall_script(args.keep_data)), dry=True)
+
+
+def enable_sideload(gh, wait_seconds=60):
+    reply = gh.request(SIDELOAD, {"enabled": True})
+    if reply.get("sideload") is True or not reply.get("asking"):
+        return
+    print("Glasshouse requested approval on the TV screen — press Allow on the TV (waiting up to 60s)...", flush=True)
+    deadline = time.monotonic() + wait_seconds
+    while time.monotonic() < deadline:
+        time.sleep(2)
+        st = gh.request("/api/apps/install/status")
+        if st.get("sideload") is True:
+            return
+    raise ValueError(
+        "Timed out waiting for sideload approval on the TV. "
+        "Press Allow on the TV screen (or set GLASSHOUSE_TOKEN) and retry."
+    )
 
 
 def execute(args, ssh, gh):
@@ -269,12 +293,14 @@ def execute(args, ssh, gh):
     data = package()
     print("Installing companion and checking its health...", flush=True)
     run_remote(ssh, serialized(deploy.INSTALL), bundle())
+    sideload_changed = False
     try:
         if not status["sideload"]:
-            gh.request(SIDELOAD, {"enabled": True})
+            enable_sideload(gh)
+            sideload_changed = True
         gh.request(UPLOAD, data)
     finally:
-        if not status["sideload"]:
+        if sideload_changed:
             try:
                 gh.request(SIDELOAD, {"enabled": False})
             except (OSError, HTTPException, ValueError) as exc:
@@ -282,6 +308,11 @@ def execute(args, ssh, gh):
     if args.activate:
         gh.request(HOME + "/launcher", {"choose": "own"})
         gh.request(HOME + "/enable", {})
+        if args.start_on_home:
+            try:
+                gh.request(HOME + "/start-on-home", {"startOnHome": True})
+            except (OSError, HTTPException, ValueError) as exc:
+                print(f"[warn] Could not enable Start on Home: {exc}", file=sys.stderr)
         print("Glasshouse Custom Home activated.")
     print("Uploaded", ZIP.name)
     print("Phone/PC Customization Studio: http://" + authority(gh.host, 8085) + "/customize")
@@ -306,6 +337,8 @@ def interactive(args):
     if args.action == "install":
         print("Uploading replaces Glasshouse's 'own' launcher slot.")
         args.activate = input("Select it and enable Custom Home? [y/N]: ").strip().lower() in ("y", "yes")
+        if args.activate:
+            args.start_on_home = input("Also start on Islamic TV OS when powered on? [y/N]: ").strip().lower() in ("y", "yes")
     if args.action == "uninstall":
         choice = input("Companion settings and downloads: keep / erase [keep]: ").strip().lower() or "keep"
         if choice not in ("keep", "erase"):
@@ -328,6 +361,7 @@ def main():
     parser.add_argument("--glasshouse-port", type=port, default=8080, help="Glasshouse HTTP port (default: 8080)")
     parser.add_argument("--dry-run", action="store_true", help="Print the plan offline (default action: install)")
     parser.add_argument("--activate", action="store_true", help="Select the uploaded launcher and enable Custom Home")
+    parser.add_argument("--start-on-home", action="store_true", help="Also tell Glasshouse to open Islamic TV OS on power-on")
     parser.add_argument("--keep-data", action="store_true", help="Preserve companion settings and cache on uninstall")
     args = parser.parse_args()
     try:
@@ -339,6 +373,8 @@ def main():
             parser.error("choose an action and supply --tv or --ssh-host")
         if args.activate and args.action != "install":
             parser.error("--activate requires --install")
+        if args.start_on_home and not args.activate:
+            parser.error("--start-on-home requires --activate")
         if args.keep_data and args.action != "uninstall":
             parser.error("--keep-data requires --uninstall")
         ssh = ssh_command(args)

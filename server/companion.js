@@ -1,5 +1,151 @@
 'use strict';
 
+// webOS 5 (Node v8.12) compatibility layer — activates only on Node < 10.
+(function initNodeCompat() {
+  var nodeMajor = Number(String(process.versions && process.versions.node || '0').split('.')[0]) || 0;
+  var utilMod = require('util');
+  var fsMod = require('fs');
+  var pathMod = require('path');
+  var urlMod = require('url');
+  var httpMod = require('http');
+  var httpsMod = require('https');
+  if (typeof global.URL === 'undefined' && urlMod.URL) global.URL = urlMod.URL;
+  if (typeof global.URLSearchParams === 'undefined' && urlMod.URLSearchParams) global.URLSearchParams = urlMod.URLSearchParams;
+  if (typeof Object.fromEntries !== 'function') {
+    Object.fromEntries = function fromEntries(entries) {
+      var obj = {};
+      for (var pair of entries) obj[pair[0]] = pair[1];
+      return obj;
+    };
+  }
+  if (typeof Promise.allSettled !== 'function') {
+    Promise.allSettled = function allSettled(promises) {
+      return Promise.all(Array.from(promises).map(function (p) {
+        return Promise.resolve(p).then(
+          function (value) { return { status: 'fulfilled', value: value }; },
+          function (reason) { return { status: 'rejected', reason: reason }; }
+        );
+      }));
+    };
+  }
+  if (nodeMajor > 0 && nodeMajor < 10) {
+    var origMkdirSync = fsMod.mkdirSync;
+    var mkdirpSync = function (dir, mode) {
+      try { origMkdirSync(dir, mode); } catch (err) {
+        if (err && err.code === 'EEXIST') return;
+        if (err && err.code === 'ENOENT') {
+          var parent = pathMod.dirname(dir);
+          if (parent && parent !== dir) {
+            mkdirpSync(parent, mode);
+            origMkdirSync(dir, mode);
+            return;
+          }
+        }
+        throw err;
+      }
+    };
+    fsMod.mkdirSync = function mkdirSyncCompat(target, opts) {
+      if (opts && typeof opts === 'object') {
+        return opts.recursive ? mkdirpSync(target, opts.mode) : origMkdirSync(target, opts.mode);
+      }
+      return origMkdirSync(target, opts);
+    };
+    [httpMod, httpsMod].forEach(function (mod) {
+      ['request', 'get'].forEach(function (fn) {
+        var orig = mod[fn];
+        mod[fn] = function compatHttpCall(a, b, c) {
+          if ((typeof a === 'string' || (a && typeof a.href === 'string')) && b && typeof b === 'object') {
+            var parsed = urlMod.parse(typeof a === 'string' ? a : a.href);
+            var merged = Object.assign({
+              protocol: parsed.protocol,
+              hostname: parsed.hostname,
+              port: parsed.port,
+              path: parsed.path,
+              auth: parsed.auth
+            }, b);
+            return orig.call(mod, merged, c);
+          }
+          return orig.apply(mod, arguments);
+        };
+      });
+    });
+  }
+  if (!fsMod.promises) {
+    var pOpen = utilMod.promisify(fsMod.open);
+    var pClose = utilMod.promisify(fsMod.close);
+    var pFstat = utilMod.promisify(fsMod.fstat);
+    var pFsync = utilMod.promisify(fsMod.fsync);
+    var pWrite = utilMod.promisify(fsMod.write);
+    var pRead = utilMod.promisify(fsMod.read);
+    var pReaddir = utilMod.promisify(fsMod.readdir);
+    var pLstat = utilMod.promisify(fsMod.lstat);
+    fsMod.promises = {
+      access: utilMod.promisify(fsMod.access),
+      copyFile: utilMod.promisify(fsMod.copyFile),
+      lstat: pLstat,
+      stat: utilMod.promisify(fsMod.stat),
+      readFile: utilMod.promisify(fsMod.readFile),
+      writeFile: utilMod.promisify(fsMod.writeFile),
+      rename: utilMod.promisify(fsMod.rename),
+      rmdir: utilMod.promisify(fsMod.rmdir),
+      unlink: utilMod.promisify(fsMod.unlink),
+      chmod: utilMod.promisify(fsMod.chmod),
+      mkdir: function mkdirCompat(target, opts) {
+        return new Promise(function (resolve, reject) {
+          try { fsMod.mkdirSync(target, opts); resolve(); } catch (err) { reject(err); }
+        });
+      },
+      readdir: function readdirCompat(target, opts) {
+        if (opts && opts.withFileTypes) {
+          return pReaddir(target).then(function (names) {
+            return Promise.all(names.map(function (name) {
+              return pLstat(pathMod.join(target, name)).then(function (st) {
+                return {
+                  name: name,
+                  isDirectory: function () { return st.isDirectory(); },
+                  isFile: function () { return st.isFile(); },
+                  isSymbolicLink: function () { return st.isSymbolicLink(); }
+                };
+              }, function () {
+                return {
+                  name: name,
+                  isDirectory: function () { return false; },
+                  isFile: function () { return false; },
+                  isSymbolicLink: function () { return false; }
+                };
+              });
+            }));
+          });
+        }
+        return pReaddir(target, opts);
+      },
+      open: function openCompat(target, flags, mode) {
+        return pOpen(target, flags, mode).then(function (fd) {
+          return {
+            fd: fd,
+            stat: function () { return pFstat(fd); },
+            sync: function () { return pFsync(fd); },
+            close: function () { return pClose(fd); },
+            read: function (buf, off, len, pos) { return pRead(fd, buf, off, len, pos); },
+            writeFile: function (data) {
+              var buf = Buffer.isBuffer(data) ? data : Buffer.from(String(data));
+              var pos = 0;
+              var next = function () {
+                if (pos >= buf.length) return Promise.resolve();
+                return pWrite(fd, buf, pos, buf.length - pos, null).then(function (res) {
+                  pos += (typeof res === 'number' ? res : res.bytesWritten);
+                  return next();
+                });
+              };
+              return next();
+            }
+          };
+        });
+      }
+    };
+  }
+})();
+
 const http = require('http');
 const https = require('https');
 const fs = require('fs');
@@ -4334,7 +4480,7 @@ const CustomCtrl = (() => {
     if (waiting && pairReq.ip !== ip) fail(409, 'Another phone is waiting for approval');
     const awake = DisplayCtrl.getStatus().powerState === 'Active';
     if (!awake) return { ok: true, awake: false, approve: false };
-    const name = cleanStr(body.name, 40).replace(/[^\p{L}\p{N} ._()'-]/gu, '').trim();
+    const name = cleanStr(body.name, 40).replace(/[^A-Za-z0-9\u00C0-\u024F\u0400-\u04FF\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\u4E00-\u9FFF\uFB50-\uFDFF\uFE70-\uFEFF ._()'-]/g, '').trim();
     if (!waiting || now - pairReq.at > 3000) {
       if (waiting) endPairReq('replaced');
       pairReq = { id: crypto.randomBytes(8).toString('hex'), secret: crypto.randomBytes(16).toString('hex'), ip, name,
@@ -4639,7 +4785,7 @@ const CustomCtrl = (() => {
   function normChStr(s) {
     return String(s || '').toLowerCase()
       .replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي')
-      .replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+      .replace(/[^A-Za-z0-9\u00C0-\u024F\u0400-\u04FF\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\u4E00-\u9FFF\uFB50-\uFDFF\uFE70-\uFEFF]+/g, ' ').trim();
   }
 
   function commitTvChannels(out, ts, sourceRev) {
@@ -5361,7 +5507,7 @@ const Satellite = (() => {
   const backupRoot = path.join(storageDir, 'channel-backups');
   const categories = ['islamic', 'docs', 'news', 'educational', 'general', 'junk', 'kids'];
   const key = name => name.toLowerCase().replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه')
-    .replace(/\b(?:full hd|uhd|hd|sd|4k)\b/g, '').replace(/[^\p{L}\p{N}]/gu, '');
+    .replace(/\b(?:full hd|uhd|hd|sd|4k)\b/g, '').replace(/[^A-Za-z0-9\u00C0-\u024F\u0400-\u04FF\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\u4E00-\u9FFF\uFB50-\uFDFF\uFE70-\uFEFF]/g, '');
   const priority = [
     ['Misr Quran Kareem', 'مصر قرآن كريم', 'مصر للقرآن الكريم'],
     ['SAUDI Quran', 'Saudi Quran Kareem', 'السعودية قرآن كريم', 'القرآن الكريم السعودية'],
@@ -5808,7 +5954,7 @@ const ChannelPresetCtrl = (() => {
     return String(s || '').toLowerCase()
       .replace(/[ً-ْـ]/g, '')
       .replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي')
-      .replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+      .replace(/[^A-Za-z0-9\u00C0-\u024F\u0400-\u04FF\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\u4E00-\u9FFF\uFB50-\uFDFF\uFE70-\uFEFF]+/g, ' ').trim();
   }
   function stripQuality(s) {
     return normStr(s).replace(/\b(?:full\s*hd|uhd|fhd|hd|sd|4k)\b/g, ' ').replace(/\s+/g, ' ').trim();
@@ -8198,8 +8344,8 @@ async function scanUsb() {
   const found = new Map();
   let budget = 12000, errors = 0;
   async function walk(parent, parts) {
-    const dir = await fsp.opendir('/proc/self/fd/' + parent.fd);
-    for await (const entry of dir) {
+    const dir = await fsp.readdir('/proc/self/fd/' + parent.fd, { withFileTypes: true });
+    for (const entry of dir) {
       if (--budget < 0 || found.size >= 2048) break;
       const name = entry.name;
       if (name.startsWith('.') || entry.isSymbolicLink() || (!parts.length && !name.startsWith('usb'))) continue;
@@ -8290,20 +8436,17 @@ async function streamUsb(req, res, id) {
     }
     res.setHeader('Content-Range', 'bytes ' + start + '-' + end + '/' + size);
   }
-  // Keep one owner for the descriptor on Node 12, which lacks FileHandle.createReadStream.
-  async function* chunks() {
-    for (let offset = start; offset <= end;) {
-      const buffer = Buffer.allocUnsafe(Math.min(65536, end - offset + 1));
-      const { bytesRead } = await handle.read(buffer, 0, buffer.length, offset);
-      if (!bytesRead) throw new Error('USB track truncated');
-      offset += bytesRead;
-      yield buffer.slice(0, bytesRead);
-    }
-  }
-  const { Readable, pipeline } = require('stream');
+  // Keep one owner for the descriptor across Node 8 and Node 12+, which lack FileHandle.createReadStream.
   res.writeHead(range ? 206 : 200, { 'Content-Type': item.mime, 'Accept-Ranges': 'bytes',
     'Content-Length': end - start + 1, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
-  pipeline(Readable.from(chunks(), { objectMode: false }), res, () => handle.close().catch(() => {}));
+  const rs = fs.createReadStream(null, { fd: handle.fd, start, end, autoClose: false });
+  let closed = false;
+  const done = () => { if (!closed) { closed = true; handle.close().catch(() => {}); } };
+  rs.once('close', done);
+  rs.once('end', done);
+  rs.once('error', () => { done(); try { res.end(); } catch (_) {} });
+  res.once('close', () => { try { rs.destroy(); } catch (_) {} done(); });
+  rs.pipe(res);
 }
 
 async function sendJson(req, res, payload) {

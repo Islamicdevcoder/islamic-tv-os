@@ -8,6 +8,7 @@ const https = require('https');
 const crypto = require('crypto');
 const zlib = require('zlib');
 const child = require('child_process');
+const { URL } = require('url');
 const execFile = require('util').promisify(child.execFile);
 
 const REPO = 'Islamicdevcoder/islamic-tv-os';
@@ -83,9 +84,17 @@ function request(url, limit, timeout, body) {
       headers['Content-Type'] = Buffer.isBuffer(body) ? 'application/octet-stream' : 'application/json';
       headers['Content-Length'] = Buffer.byteLength(body);
     }
-    const req = (remote ? https : http).request(url, {
-      method: body ? 'POST' : 'GET', headers, agent: false, rejectUnauthorized: true
-    }, res => {
+    const reqOpts = {
+      protocol: url.protocol,
+      hostname: url.hostname,
+      port: url.port || undefined,
+      path: url.pathname + url.search,
+      method: body ? 'POST' : 'GET',
+      headers,
+      agent: false,
+      rejectUnauthorized: true
+    };
+    const req = (remote ? https : http).request(reqOpts, res => {
       const code = res.statusCode;
       res.on('error', fail);
       res.on('aborted', () => fail(new Error('Interrupted OTA response')));
@@ -249,16 +258,28 @@ function safeName(name) {
   return name;
 }
 
-// Node 12 lacks maxOutputLength on inflateRawSync. Bound actual bytes as they arrive.
+// Node 8/12 lack maxOutputLength on inflateRawSync. Bound actual bytes as they arrive.
 async function inflate(bytes, expected) {
   const stream = zlib.createInflateRaw();
   const out = Buffer.alloc(expected);
   let offset = 0;
-  stream.end(bytes);
-  for await (const chunk of stream) {
-    if (offset + chunk.length > expected) throw new Error('Oversized ZIP entry');
-    offset += chunk.copy(out, offset);
-  }
+  await new Promise((resolve, reject) => {
+    let settled = false;
+    const fail = err => {
+      if (settled) return;
+      settled = true;
+      try { stream.destroy(); } catch (_) {}
+      reject(err);
+    };
+    stream.on('data', chunk => {
+      if (settled) return;
+      if (offset + chunk.length > expected) return fail(new Error('Oversized ZIP entry'));
+      offset += chunk.copy(out, offset);
+    });
+    stream.on('end', () => { if (!settled) { settled = true; resolve(); } });
+    stream.on('error', fail);
+    stream.end(bytes);
+  });
   if (offset !== expected) throw new Error('Truncated ZIP entry');
   return out;
 }

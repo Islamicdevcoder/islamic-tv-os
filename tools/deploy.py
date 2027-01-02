@@ -1,5 +1,6 @@
 """Package the launcher, install the TV companion and optionally select Custom Home."""
 import argparse
+import gzip
 import hashlib
 import io
 import json
@@ -10,6 +11,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import time
 from urllib.parse import quote
 from urllib.request import Request, urlopen
 from zipfile import ZIP_DEFLATED, ZipFile
@@ -82,7 +84,7 @@ cleanup() {
     rm -rf "$stage"
 }
 trap cleanup EXIT
-tar -xf - -C "$stage"
+gunzip -c | tar -xf - -C "$stage"
 /usr/bin/node --check "$stage/companion.js"
 /usr/bin/node --check "$stage/smarthome.js"
 /usr/bin/node --check "$stage/ota.js"
@@ -230,43 +232,79 @@ def companion_bundle():
             entry.size = len(content)
             entry.mode = 0o600
             archive.addfile(entry, io.BytesIO(content))
-    return bundle.getvalue()
+    return gzip.compress(bundle.getvalue(), compresslevel=6)
 
 
 def install_companion(ssh_host):
-    subprocess.run(["ssh", "-T", "-o", "ConnectTimeout=8", "--", ssh_host, INSTALL],
-                   input=companion_bundle(), check=True, timeout=100)
+    subprocess.run(["ssh", "-T", "-o", "ConnectTimeout=15", "-o", "ServerAliveInterval=15", "--", ssh_host, INSTALL],
+                   input=companion_bundle(), check=True, timeout=180)
+
+
+def _gh_headers(content_type=None):
+    headers = {}
+    token = os.environ.get("GLASSHOUSE_TOKEN")
+    if token:
+        headers["Authorization"] = "Bearer " + token
+    if content_type:
+        headers["Content-Type"] = content_type
+    return headers
+
+
+def get_json(base, route):
+    request = Request(base.rstrip("/") + route, headers=_gh_headers())
+    with urlopen(request, timeout=60) as response:
+        return json.load(response)
 
 
 def post(base, route, body, content_type="application/json"):
     request = Request(base.rstrip("/") + route, data=body, method="POST",
-                      headers={"Content-Type": content_type})
+                      headers=_gh_headers(content_type))
     with urlopen(request, timeout=60) as response:
         reply = json.load(response)
     if not reply.get("ok"):
         raise RuntimeError(reply.get("error", "Glasshouse rejected the request"))
+    return reply
+
+
+def enable_sideload(base, wait_seconds=60):
+    reply = post(base, "/api/apps/install/sideload", b'{"enabled":true}')
+    if reply.get("sideload") is True or not reply.get("asking"):
+        return
+    print("Glasshouse requested approval on the TV screen — press Allow on the TV (waiting up to 60s)...", flush=True)
+    deadline = time.monotonic() + wait_seconds
+    while time.monotonic() < deadline:
+        time.sleep(2)
+        st = get_json(base, "/api/apps/install/status")
+        if st.get("sideload") is True:
+            return
+    raise RuntimeError(
+        "Timed out waiting for sideload approval on the TV. "
+        "Press Allow on the TV screen (or set GLASSHOUSE_TOKEN) and retry."
+    )
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--activate", action="store_true", help="Select the uploaded launcher and enable Glasshouse Home")
+    parser.add_argument("--start-on-home", action="store_true", help="Also tell Glasshouse to open Islamic TV OS on power-on")
     parser.add_argument("--glasshouse", default=GLASSHOUSE, help="Glasshouse HTTP origin (or set GLASSHOUSE_URL / .deploy.local.json)")
     parser.add_argument("--ssh-host", default=DEFAULT_SSH_HOST, help="SSH host alias for the same TV (or set TV_SSH_HOST / .deploy.local.json)")
     args = parser.parse_args()
     destination = ROOT / "islamic-tv.zip"
     rev = package(destination)
-    with urlopen(args.glasshouse.rstrip("/") + "/api/apps/install/status", timeout=60) as response:
-        status = json.load(response)
+    status = get_json(args.glasshouse, "/api/apps/install/status")
     if not isinstance(status.get("sideload"), bool):
         raise ValueError("Glasshouse did not report its sideload setting")
     install_companion(args.ssh_host)
+    sideload_changed = False
     try:
         if not status["sideload"]:
-            post(args.glasshouse, "/api/apps/install/sideload", b'{"enabled":true}')
+            enable_sideload(args.glasshouse)
+            sideload_changed = True
         post(args.glasshouse, "/api/home/launcher/upload?name=" + quote(destination.name),
              destination.read_bytes(), "application/octet-stream")
     finally:
-        if not status["sideload"]:
+        if sideload_changed:
             try:
                 post(args.glasshouse, "/api/apps/install/sideload", b'{"enabled":false}')
             except Exception as exc:
@@ -274,6 +312,11 @@ def main():
     if args.activate:
         post(args.glasshouse, "/api/home/launcher", b'{"choose":"own"}')
         post(args.glasshouse, "/api/home/enable", b'{}')
+        if args.start_on_home:
+            try:
+                post(args.glasshouse, "/api/home/start-on-home", b'{"startOnHome":true}')
+            except Exception as exc:
+                print(f"[warn] Could not enable Start on Home: {exc}", file=sys.stderr)
     print(f"Uploaded {destination.name} (launcher rev={rev}) and verified the TV companion on port 8085.")
     if args.activate:
         print("Glasshouse Custom Home activated.")
